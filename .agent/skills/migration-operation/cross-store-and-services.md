@@ -44,8 +44,10 @@ Use an **injected provider**:
 3. Wrap it in a small source type that resolves the provider on first use, so phases that do not need
    it never build the services behind it. A nil provider yields no extra data.
 4. Pass the source to the operation constructor in `release.go`.
-5. Build the concrete provider in `backend/cmd/server`, from the real service, and pass it through
-   `current` to the release. The engine never imports business packages.
+5. Build the concrete provider in `backend/cmd/server` and pass it through `current` to the release.
+   For declarative resource files, read the files directly with the resource loader and parse only the
+   fields the operation needs, as the three 2.0.0 providers do. Build a real service only when no file
+   read can supply the information. The engine never imports business packages.
 
 ```go
 type Dependencies struct {
@@ -58,9 +60,13 @@ func newBackfillWidgetOperation(policies *widgetPolicySource) engine.Operation {
 
 Cautions:
 
-- **Prefer read only providers.** Every provider in release 2.0.0 only reads (declared entity types and
-  connections) and the operation writes through its own execution access, so the engine's write fence,
-  verifiers and transaction boundary all apply. Use a service to decide or look up, and write with SQL.
+- **Prefer read only providers.** Every provider in release 2.0.0 only reads (declared entity types,
+  connections and organization units) and the operation writes through its own execution access, so the
+  engine's write fence, verifiers and transaction boundary all apply. Look up information through a
+  provider, and write with SQL.
+- **Prefer a direct file read over a service.** A service is written for the final schema and changes
+  between releases, while a migration must give the same result on every run. The 2.0.0 providers read
+  the declarative YAML themselves and build no service.
 - **A service that writes is allowed by the design but carries extra obligations.** It bypasses the
   write fence, so it must use the migration execution context and resolved deployment identity, take
   part in the migration transaction, be idempotent, and have its side effects and caches assessed. The

@@ -225,6 +225,14 @@ a prerequisite for release migrations.
 An operation can implement its work with SQL, ThunderID business-service calls or both. SQL versus
 programmatic implementation is independent of atomic versus resumable execution.
 
+Release 2.0.0 builds no business service. The only information its operations need beyond SQL is held in
+declarative resource files (entity types, connections and organization units), and the migration command
+reads those files directly with the declarative resource loader and parses only the fields it needs. Data
+is written with SQL through the operation's own execution access, so the write fence, verifiers and
+transaction boundary apply. A live business service is reserved for a need that neither a file read nor
+SQL can meet, because a service is written for the final schema and changes between releases, while a
+migration must behave the same on every run.
+
 Standalone commands that execute service-dependent operations must initialize the required service
 graph before constructing the executable release plan. They must not start the HTTP server or
 unrelated background workers. Database-only commands and phases must not initialize normal business

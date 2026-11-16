@@ -126,7 +126,7 @@ func runMigrationCommand(
 	}
 
 	releaseDefinition, err := current.DefinitionWithDependencies(current.Dependencies{
-		DeclarativeEntityTypes:       newDeclarativeEntityTypesProvider(cfg),
+		DeclarativeEntityTypes:       newDeclarativeEntityTypesProvider(),
 		DeclarativeConnections:       newDeclarativeConnectionsProvider(),
 		DeclarativeOrganizationUnits: newDeclarativeOrganizationUnitsProvider(),
 		SystemOrganizationUnitID:     cfg.Server.SystemOUID,

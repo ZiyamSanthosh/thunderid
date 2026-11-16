@@ -27,6 +27,13 @@ through `current` and `cmd/server`.
 Do not add speculative dependency fields, a global service registry or a separate "programmatic
 operation" executor before a real migration requires them.
 
+Most of what an operation needs beyond SQL is information the database does not hold, such as the
+declarative resource files. Read those files directly with the resource loader and parse only the
+fields the operation needs. Every provider in release 2.0.0 works this way. Write data with SQL
+through the operation's own execution access. Reserve a live ThunderID service for a need that no
+file read and no SQL can meet, and then follow the obligations below. A service is written for the
+final schema and changes over time, while a migration must behave the same on every run.
+
 ## The seam
 
 ```text
@@ -137,12 +144,14 @@ type DeclarativeEntityTypes = operations.DeclarativeEntityTypes
 
 ### 5. Construct the service in `cmd/server`
 
-The composition layer owns configuration dependent initialisation. It builds only the service graph the
-release needs, lazily, and adapts the real service to the narrow interface.
+The composition layer owns configuration dependent initialisation. It builds only what the release
+needs, lazily. For declarative resource files that is a reader of the files and no service at all. For
+anything else it builds the service graph the release needs and adapts the real service to the narrow
+interface.
 
 ```go
 releaseDefinition, err := current.DefinitionWithDependencies(current.Dependencies{
-	DeclarativeEntityTypes: newDeclarativeEntityTypesProvider(cfg),
+	DeclarativeEntityTypes: newDeclarativeEntityTypesProvider(),
 	DeclarativeConnections: newDeclarativeConnectionsProvider(),
 })
 ```
@@ -158,10 +167,12 @@ command ends.
 Entity types defined in declarative resource files have no `ENTITY_TYPES` row. Operations that map
 stored names to handles, and the handle backfill, must still know them.
 
-- `cmd/server/migration_declarative_entity_types.go`: `newDeclarativeEntityTypesProvider(cfg)` lazily
-  builds the system authorization service, the cache manager, the organization unit service and the
-  entity type service **over the declarative store only** (no routes, no MCP, no database reads), then
-  adapts `GetEntityTypeList` for the user and agent categories to the narrow interface.
+- `cmd/server/migration_declarative_entity_types.go`: `newDeclarativeEntityTypesProvider()` reads the
+  entity type documents with the declarative resource loader, in the same order of precedence as the
+  server (a file given with `--resources`, then the multi-document files in the resources root, then
+  the `user_types` directory), and keeps the category, handle, display name and whether the schema
+  declares `sub` or a string `name`. It builds no service, so it needs no organization unit, no
+  authorization, no cache and no database.
 - Only the declarative half is injected. Database entity types are still read by the operations' own SQL.
 - Declarative types are not bound to a deployment (the file store has no such concept), so they apply to
   every deployment being migrated. Merge them by category and value, not by deployment.
@@ -174,10 +185,14 @@ stored names to handles, and the handle backfill, must still know them.
 
 Pitfalls found while building it:
 
-- The list call sets `IsReadOnly` only in the composite store. The declarative only store leaves it
-  false, so the adapter must not filter on it.
-- Calling the service with `security.WithRuntimeContext` makes access checks allow everything. A
-  migration has no user, so it needs that runtime context.
+- A document without a `category` is a user type, as in the server. The schema is an inline object or a
+  JSON string. A category other than `user` or `agent` is an error that names the handle.
+- The reader does not run the server's validation (handle format, unique handles, one agent type per
+  organization unit, organization unit resolution). A migration reads what the files say and does not
+  reject a resource set the server would refuse at startup.
+- The result is ordered users first, then agents, each by handle, so it does not depend on file order.
+- If the server changes the entity type document format, update the parser here. The tests in
+  `cmd/server/migration_declarative_entity_types_test.go` cover each field the migration reads.
 - A nil provider is treated as "no declarative types" so tools and tests that omit it keep working.
   `cmd/server` always supplies it. See "Missing provider behaviour" below.
 
