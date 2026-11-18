@@ -1,7 +1,7 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-package main
+package declarative
 
 import (
 	"context"
@@ -34,7 +34,7 @@ name: Engineering
 	require.NoError(t, config.InitializeServerRuntime(serverHome, &config.Config{}))
 	t.Cleanup(config.ResetServerRuntime)
 
-	lister, err := newDeclarativeOrganizationUnitsProvider()()
+	lister, err := NewOrganizationUnitsProvider()()
 	require.NoError(t, err)
 	listed, err := lister.ListDeclarativeOrganizationUnits(context.Background())
 

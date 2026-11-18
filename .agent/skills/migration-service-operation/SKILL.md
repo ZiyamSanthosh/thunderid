@@ -24,6 +24,10 @@ interface it needs, receives it through its constructor, and is returned to the 
 operation. The `operations` package keeps one `Dependencies` struct shared by every release, and the forwarding path runs
 through `current` and `cmd/server`.
 
+The boundary is enforced by `internal/system/migration/boundary_test.go`: the engine, operations, releases and
+`current` import only database and utility infrastructure, never a business package, `declarative_resource` or the
+`declarative` package, and no server package imports migration.
+
 Do not add speculative dependency fields, a global service registry or a separate "programmatic
 operation" executor before a real migration requires them.
 
@@ -38,7 +42,7 @@ final schema and changes over time, while a migration must behave the same on ev
 
 ```text
 cmd/server composition
-        | constructs concrete services when required (lazily)
+        | calls the declarative package, or builds a service when required (lazily)
         v
 current release selector           (alias of operations.Dependencies, forwards them)
         | forwards the dependencies to the selected release
@@ -58,7 +62,8 @@ migration engine                   (never imports business packages)
 | `operations/dependencies.go` | The `Dependencies` struct |
 | `release.go` | Constructing sources, operation order and phase membership |
 | `current/current.go` | Release selection. Forwards types with aliases. No initialisation, no logic |
-| `cmd/server/migration_*.go` | Concrete provider construction from real services and configuration |
+| `migration/declarative/` | The readers of declarative resource files. The only migration package that knows the server's resource formats and loader |
+| `cmd/server/migration_cmd.go` | Calls the declarative constructors and any other concrete provider construction, and fills `Dependencies` |
 | Engine | Dispatching atomic, online or resumable operations. Nothing service specific |
 
 ## Adding a service backed operation
@@ -151,8 +156,9 @@ interface.
 
 ```go
 releaseDefinition, err := current.DefinitionWithDependencies(current.Dependencies{
-	DeclarativeEntityTypes: newDeclarativeEntityTypesProvider(),
-	DeclarativeConnections: newDeclarativeConnectionsProvider(),
+	DeclarativeEntityTypes:       declarative.NewEntityTypesProvider(),
+	DeclarativeConnections:       declarative.NewConnectionsProvider(),
+	DeclarativeOrganizationUnits: declarative.NewOrganizationUnitsProvider(),
 })
 ```
 
@@ -167,7 +173,7 @@ command ends.
 Entity types defined in declarative resource files have no `ENTITY_TYPES` row. Operations that map
 stored names to handles, and the handle backfill, must still know them.
 
-- `cmd/server/migration_declarative_entity_types.go`: `newDeclarativeEntityTypesProvider()` reads the
+- `migration/declarative/entity_types.go`: `NewEntityTypesProvider()` reads the
   entity type documents with the declarative resource loader, in the same order of precedence as the
   server (a file given with `--resources`, then the multi-document files in the resources root, then
   the `user_types` directory), and keeps the category, handle, display name and whether the schema
@@ -192,20 +198,20 @@ Pitfalls found while building it:
   reject a resource set the server would refuse at startup.
 - The result is ordered users first, then agents, each by handle, so it does not depend on file order.
 - If the server changes the entity type document format, update the parser here. The tests in
-  `cmd/server/migration_declarative_entity_types_test.go` cover each field the migration reads.
+  `migration/declarative/entity_types_test.go` cover each field the migration reads.
 - A nil provider is treated as "no declarative types" so tools and tests that omit it keep working.
   `cmd/server` always supplies it. See "Missing provider behaviour" below.
 
 ### Declarative organization units
 
-`cmd/server/migration_declarative_organization_units.go` reads the organization unit documents and keeps only the id and
+`migration/declarative/organization_units.go` reads the organization unit documents and keeps only the id and
 handle. `Dependencies.SystemOrganizationUnitID` (from `server.system_ou_id`) is a plain string, not a provider, and is carried
 inside `operations.NewDeclarativeOrganizationUnitSource(provider, systemID)`. The organization unit owner operations
 (`82_90_`) use both to find the owner of rows that had none.
 
 ### Declarative connections
 
-`cmd/server/migration_declarative_connections.go` reads every connection document the declarative
+`migration/declarative/connections.go` reads every connection document the declarative
 loader would read, in the same order of precedence, with the resource loader, and keeps only the
 identifier and vendor type of each. Operations use it to find which connection issued a legacy value.
 The provider holds no services at all, which keeps it cheap and read only.
@@ -273,7 +279,7 @@ Test in layers proportional to the operation:
    propagation, including a conflict between database and declarative data.
 2. **Release construction.** With the required dependency, with it nil, and with a failing provider.
 3. **Standalone command with the real service graph** when initialisation or transaction participation
-   is material. The `cmd/server` tests for the providers show the pattern.
+   is material. The tests in `migration/declarative` show the pattern for the file readers.
 4. **PostgreSQL integration** for any operation whose service writes: prove rollback on failure and
    completed migration progress on success. For read only providers, assert the migrated data in the
    Docker suite using the declarative resource files in `backend/tests/migration/resources`.
@@ -288,6 +294,6 @@ data and the durable migration state.
 - SQL and service access may be used by any execution style.
 - The release owns operation order and phase membership.
 - `current` owns release selection.
-- `cmd/server` owns concrete dependency construction.
+- `cmd/server` fills `Dependencies`. The `declarative` package owns reading the resource files.
 
 Only release specific operation code should know which ThunderID services it needs.

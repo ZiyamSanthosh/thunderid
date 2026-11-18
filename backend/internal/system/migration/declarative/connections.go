@@ -1,7 +1,7 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-package main
+package declarative
 
 import (
 	"context"
@@ -13,10 +13,10 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/migration/current"
 )
 
-// newDeclarativeConnectionsProvider returns a lazy provider of the connections defined in declarative
+// NewConnectionsProvider returns a lazy provider of the connections defined in declarative
 // resource files. The files are only read when an operation first asks for them, so phases and commands that
 // do not need the connections never load the resource files.
-func newDeclarativeConnectionsProvider() func() (current.DeclarativeConnections, error) {
+func NewConnectionsProvider() func() (current.DeclarativeConnections, error) {
 	return func() (current.DeclarativeConnections, error) {
 		return declarativeConnectionLister{}, nil
 	}

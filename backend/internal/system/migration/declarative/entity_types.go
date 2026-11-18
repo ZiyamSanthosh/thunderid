@@ -1,7 +1,10 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-package main
+// Package declarative reads the resources that are defined in declarative resource files and have no database
+// row, so the migration operations that need them can look them up. It is the only migration package that knows
+// the server's resource file formats and loader; the engine, operations and releases import none of that.
+package declarative
 
 import (
 	"context"
@@ -20,10 +23,10 @@ const (
 	declarativeEntityTypeCategoryAgent = "agent"
 )
 
-// newDeclarativeEntityTypesProvider returns a lazy provider of the read-only entity types defined in
+// NewEntityTypesProvider returns a lazy provider of the read-only entity types defined in
 // declarative resource files. The files are only read when an operation first asks for them, so phases and
 // commands that do not need the entity types never load the resource files.
-func newDeclarativeEntityTypesProvider() func() (current.DeclarativeEntityTypes, error) {
+func NewEntityTypesProvider() func() (current.DeclarativeEntityTypes, error) {
 	return func() (current.DeclarativeEntityTypes, error) {
 		return declarativeEntityTypeLister{}, nil
 	}

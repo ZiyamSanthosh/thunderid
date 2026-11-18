@@ -1,7 +1,7 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-package main
+package declarative
 
 import (
 	"context"
@@ -40,7 +40,7 @@ type: github
 	require.NoError(t, config.InitializeServerRuntime(serverHome, &config.Config{}))
 	t.Cleanup(config.ResetServerRuntime)
 
-	lister, err := newDeclarativeConnectionsProvider()()
+	lister, err := NewConnectionsProvider()()
 	require.NoError(t, err)
 	listed, err := lister.ListDeclarativeConnections(context.Background())
 

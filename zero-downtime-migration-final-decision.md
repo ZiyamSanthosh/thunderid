@@ -875,7 +875,7 @@ guarantee, because the complete mixed-version topology has not been qualified un
 | Operation readiness (ready, deferred, blocked) and mandatory verifiers | `engine/preflight.go` |
 | Rollback of a failed operation, a failed phase, or everything before contract | `engine/rollback.go` |
 | Restricted operating mode and feature gates | `middleware/operatingmode.go`, `featuregate` |
-| Service backed operations through declarative providers (entity types, connections, organization units) | `operations/dependencies.go`, `cmd/server/migration_declarative_*.go` |
+| Service backed operations through declarative providers (entity types, connections, organization units) | `operations/dependencies.go`, `migration/declarative/` |
 | About 110 operations for 2.0.0-m1 and a frozen plan golden file | `operations/`, `testdata/plan_definitions.golden` |
 | Docker PostgreSQL integration suite, including a real previous and target server | `backend/tests/migration` |
 

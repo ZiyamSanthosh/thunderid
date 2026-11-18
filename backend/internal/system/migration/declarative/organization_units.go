@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //nolint:dupl // Mirrors the declarative connection lister; only the resource type, directory and fields differ.
-package main
+package declarative
 
 import (
 	"context"
@@ -14,10 +14,10 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/migration/current"
 )
 
-// newDeclarativeOrganizationUnitsProvider returns a lazy provider of the organization units defined in
+// NewOrganizationUnitsProvider returns a lazy provider of the organization units defined in
 // declarative resource files. The files are only read when an operation first asks for them, so phases and
 // commands that do not need the organization units never load the resource files.
-func newDeclarativeOrganizationUnitsProvider() func() (current.DeclarativeOrganizationUnits, error) {
+func NewOrganizationUnitsProvider() func() (current.DeclarativeOrganizationUnits, error) {
 	return func() (current.DeclarativeOrganizationUnits, error) {
 		return declarativeOrganizationUnitLister{}, nil
 	}

@@ -1,7 +1,7 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-package main
+package declarative
 
 import (
 	"context"
@@ -31,7 +31,7 @@ func useServerHome(t *testing.T, serverHome string) {
 
 func listDeclarativeEntityTypes(t *testing.T) []current.DeclarativeEntityType {
 	t.Helper()
-	lister, err := newDeclarativeEntityTypesProvider()()
+	lister, err := NewEntityTypesProvider()()
 	require.NoError(t, err)
 	listed, err := lister.ListDeclarativeEntityTypes(context.Background())
 	require.NoError(t, err)
@@ -148,7 +148,7 @@ func TestDeclarativeEntityTypeListerReportsInvalidDocument(t *testing.T) {
 		"id: 1\ncategory: robot\nhandle: bad\ndisplayName: Bad\n")
 	useServerHome(t, serverHome)
 
-	lister, err := newDeclarativeEntityTypesProvider()()
+	lister, err := NewEntityTypesProvider()()
 	require.NoError(t, err)
 	_, err = lister.ListDeclarativeEntityTypes(context.Background())
 

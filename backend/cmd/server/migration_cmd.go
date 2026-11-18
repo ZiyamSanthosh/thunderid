@@ -14,6 +14,7 @@ import (
 	dbprovider "github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/migration/current"
+	"github.com/thunder-id/thunderid/internal/system/migration/declarative"
 	"github.com/thunder-id/thunderid/internal/system/migration/engine"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -126,9 +127,9 @@ func runMigrationCommand(
 	}
 
 	releaseDefinition, err := current.DefinitionWithDependencies(current.Dependencies{
-		DeclarativeEntityTypes:       newDeclarativeEntityTypesProvider(),
-		DeclarativeConnections:       newDeclarativeConnectionsProvider(),
-		DeclarativeOrganizationUnits: newDeclarativeOrganizationUnitsProvider(),
+		DeclarativeEntityTypes:       declarative.NewEntityTypesProvider(),
+		DeclarativeConnections:       declarative.NewConnectionsProvider(),
+		DeclarativeOrganizationUnits: declarative.NewOrganizationUnitsProvider(),
 		SystemOrganizationUnitID:     cfg.Server.SystemOUID,
 	})
 	if err != nil {
