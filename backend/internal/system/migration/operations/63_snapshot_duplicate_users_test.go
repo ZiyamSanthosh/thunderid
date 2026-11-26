@@ -42,11 +42,11 @@ func TestSnapshotDuplicateUsersBatchRecordsEveryUserWithOneStatement(t *testing.
 	access := newFakeAccess().on(queryUserEmailKeys, emailKeyRow("a@example.com"), emailKeyRow("b@example.com"))
 
 	checkpoint, completed, err := snapshotDuplicateUsersBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{})
+		engine.ExecutionTarget{DeploymentID: "dep"}, snapshotDuplicateUsersCheckpoint{})
 
 	require.NoError(t, err)
 	assert.True(t, completed, "fewer groups than the batch size means nothing is left")
-	assert.Equal(t, batchCheckpoint{DeploymentID: "dep", Key: "b@example.com"}, checkpoint)
+	assert.Equal(t, snapshotDuplicateUsersCheckpoint{DeploymentID: "dep", Key: "b@example.com"}, checkpoint)
 	require.Len(t, access.executed, 1, "one INSERT ... SELECT records the whole batch")
 	statement := access.executed[0]
 	assert.Equal(t, queryInsertMigrationUsers.GetID(), statement.queryID)
@@ -66,11 +66,12 @@ func TestSnapshotDuplicateUsersBatchPagesByEmail(t *testing.T) {
 	})
 
 	checkpoint, completed, err := snapshotDuplicateUsersBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{DeploymentID: "dep", Key: "a@example.com"})
+		engine.ExecutionTarget{DeploymentID: "dep"}, snapshotDuplicateUsersCheckpoint{DeploymentID: "dep",
+			Key: "a@example.com"})
 
 	require.NoError(t, err)
 	assert.True(t, completed)
-	assert.Equal(t, batchCheckpoint{DeploymentID: "dep", Key: "a@example.com"}, checkpoint)
+	assert.Equal(t, snapshotDuplicateUsersCheckpoint{DeploymentID: "dep", Key: "a@example.com"}, checkpoint)
 	assert.Equal(t, []interface{}{"dep", "dep", "a@example.com", snapshotDuplicateUsersBatchSize}, seenArgs)
 	assert.Empty(t, access.executed)
 }
@@ -83,7 +84,7 @@ func TestSnapshotDuplicateUsersBatchIsNotCompleteAfterAFullPage(t *testing.T) {
 	access := newFakeAccess().on(queryUserEmailKeys, rows...)
 
 	checkpoint, completed, err := snapshotDuplicateUsersBatch(context.Background(), access,
-		engine.ExecutionTarget{}, batchCheckpoint{})
+		engine.ExecutionTarget{}, snapshotDuplicateUsersCheckpoint{})
 
 	require.NoError(t, err)
 	assert.False(t, completed)
@@ -166,7 +167,7 @@ func TestClearMigrationTableBatch(t *testing.T) {
 	access.affected[queryClearMigrationUsers.GetID()] = func([]interface{}) int64 { return 3 }
 
 	checkpoint, completed, err := clearMigrationTableBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{Processed: 500})
+		engine.ExecutionTarget{DeploymentID: "dep"}, snapshotDuplicateUsersCheckpoint{Processed: 500})
 
 	require.NoError(t, err)
 	assert.True(t, completed)

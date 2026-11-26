@@ -40,57 +40,57 @@ func TestTranslateUsesDeclarativeEntityTypes(t *testing.T) {
 	customer := DeclarativeEntityType{Category: "user", Handle: "customer", DisplayName: "Customer"}
 	mapping := mappingWith(customer)
 
-	forward, changed, err := mapping.translate("dep", "user", "Customer", entityTypeReferenceForward)
+	forward, changed, err := translateForTest(mapping, "dep", "user", "Customer", entityTypeReferenceForward)
 	require.NoError(t, err)
 	assert.Equal(t, "customer", forward)
 	assert.True(t, changed)
 
 	// A value that is already a handle is accepted unchanged, so the migration can be repeated.
-	again, changed, err := mapping.translate("dep", "user", "customer", entityTypeReferenceForward)
+	again, changed, err := translateForTest(mapping, "dep", "user", "customer", entityTypeReferenceForward)
 	require.NoError(t, err)
 	assert.Equal(t, "customer", again)
 	assert.False(t, changed)
 
-	back, changed, err := mapping.translate("dep", "user", "customer", entityTypeReferenceRollback)
+	back, changed, err := translateForTest(mapping, "dep", "user", "customer", entityTypeReferenceRollback)
 	require.NoError(t, err)
 	assert.Equal(t, "Customer", back)
 	assert.True(t, changed)
 
 	// The declarative types apply to every deployment, not only one.
-	other, _, err := mapping.translate("another-deployment", "user", "Customer", entityTypeReferenceForward)
+	other, _, err := translateForTest(mapping, "another-deployment", "user", "Customer", entityTypeReferenceForward)
 	require.NoError(t, err)
 	assert.Equal(t, "customer", other)
 
 	// Database types keep working next to declarative ones.
-	stored, _, err := mapping.translate("dep", "user", "PAUMStaff", entityTypeReferenceForward)
+	stored, _, err := translateForTest(mapping, "dep", "user", "PAUMStaff", entityTypeReferenceForward)
 	require.NoError(t, err)
 	assert.Equal(t, "paumstaff", stored)
 }
 
 func TestTranslateWithoutDeclarativeEntityTypesStillFails(t *testing.T) {
-	_, _, err := mappingWith().translate("dep", "user", "Customer", entityTypeReferenceForward)
+	_, _, err := translateForTest(mappingWith(), "dep", "user", "Customer", entityTypeReferenceForward)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `entity-type reference "Customer" has no forward mapping`)
 }
 
 func TestTranslateRejectsConflictingDatabaseAndDeclarativeTypes(t *testing.T) {
 	mapping := mappingWith(DeclarativeEntityType{Category: "user", Handle: "staff", DisplayName: "PAUMStaff"})
-	_, _, err := mapping.translate("dep", "user", "PAUMStaff", entityTypeReferenceForward)
+	_, _, err := translateForTest(mapping, "dep", "user", "PAUMStaff", entityTypeReferenceForward)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "is defined differently")
 
 	// Agreeing on the handle is not a conflict.
 	agreeing := mappingWith(DeclarativeEntityType{Category: "user", Handle: "paumstaff", DisplayName: "PAUMStaff"})
-	handle, _, err := agreeing.translate("dep", "user", "PAUMStaff", entityTypeReferenceForward)
+	handle, _, err := translateForTest(agreeing, "dep", "user", "PAUMStaff", entityTypeReferenceForward)
 	require.NoError(t, err)
 	assert.Equal(t, "paumstaff", handle)
 }
 
 func TestTranslateDeclarativeEntityTypesAreCategoryScoped(t *testing.T) {
 	mapping := mappingWith(DeclarativeEntityType{Category: "agent", Handle: "bot", DisplayName: "Bot"})
-	_, _, err := mapping.translate("dep", "user", "Bot", entityTypeReferenceForward)
+	_, _, err := translateForTest(mapping, "dep", "user", "Bot", entityTypeReferenceForward)
 	require.Error(t, err)
-	handle, _, err := mapping.translate("dep", "agent", "Bot", entityTypeReferenceForward)
+	handle, _, err := translateForTest(mapping, "dep", "agent", "Bot", entityTypeReferenceForward)
 	require.NoError(t, err)
 	assert.Equal(t, "bot", handle)
 }
@@ -131,8 +131,7 @@ func mustList(t *testing.T, source *declarativeEntityTypeSource) []DeclarativeEn
 }
 
 func TestEntityRecordTransformSkipsCategoriesWithoutEntityTypes(t *testing.T) {
-	transform := entityTypeReferencesOperationConfig(
-		migrateEntityTypeReferencesOperationID, "", entityTypeReferenceForward).transform
+	transform := (&migrateEntityTypeReferencesOperation{}).transform
 	mapping := mappingWith(DeclarativeEntityType{Category: "user", Handle: "customer", DisplayName: "Customer"})
 
 	// App entities always carry the fixed type "application"; it is not an entity-type reference.

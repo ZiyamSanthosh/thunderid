@@ -69,31 +69,181 @@ var (
 // own unit and to the unit of every duplicate. The policy names each unit as a direct child with unit reach
 // and carries no overlay rules, because users get their roles through the groups of each unit.
 func NewCreateOriginalUserSharePoliciesOperation() engine.Operation {
-	return newBatchOperation(createOriginalUserSharePoliciesOperationID,
-		"Share each original user to its own organization unit and to those of its duplicates",
-		engine.StoreIDConfigDB, []engine.StoreID{engine.StoreIDEntityDB},
-		readinessAfterMigrationTable(snapshotDuplicateUsersOperationID, verifyOriginalUserSharePolicies),
-		verifyOriginalUserSharePolicies, createOriginalUserSharePoliciesBatch)
+	return &createOriginalUserSharePoliciesOperation{}
+}
+
+type createOriginalUserSharePoliciesOperation struct{}
+
+func (*createOriginalUserSharePoliciesOperation) Definition() engine.OperationDefinition {
+	return engine.OperationDefinition{
+		ID:               createOriginalUserSharePoliciesOperationID,
+		Description:      "Share each original user to its own organization unit and to those of its duplicates",
+		StoreID:          engine.StoreIDConfigDB,
+		ReadStoreIDs:     []engine.StoreID{engine.StoreIDEntityDB},
+		Kind:             engine.OperationKindDataChange,
+		InterruptionMode: engine.InterruptionModeResumable,
+	}
+}
+
+func (*createOriginalUserSharePoliciesOperation) ResolveTargets(
+	_ context.Context,
+	_ engine.ReadAccess,
+	selection engine.MigrationSelection,
+) ([]engine.ExecutionTarget, error) {
+	if len(selection.DeploymentIDs) == 0 {
+		return []engine.ExecutionTarget{{}}, nil
+	}
+	targets := make([]engine.ExecutionTarget, 0, len(selection.DeploymentIDs))
+	for _, deploymentID := range selection.DeploymentIDs {
+		targets = append(targets, engine.ExecutionTarget{DeploymentID: deploymentID})
+	}
+	return targets, nil
+}
+
+func (*createOriginalUserSharePoliciesOperation) CheckReadiness(
+	ctx context.Context,
+	access engine.ReadAccess,
+	_ engine.PlanContext,
+) (engine.ReadinessResult, error) {
+	return readinessAfterMigrationTable(
+		snapshotDuplicateUsersOperationID, verifyOriginalUserSharePolicies)(ctx, access)
+}
+
+func (*createOriginalUserSharePoliciesOperation) PreVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyOriginalUserSharePolicies(ctx, access, target.DeploymentID)
+}
+
+func (*createOriginalUserSharePoliciesOperation) ExecuteBatch(
+	ctx context.Context,
+	execution engine.OperationExecution,
+	checkpointData json.RawMessage,
+) (engine.ResumableBatchResult, error) {
+	checkpoint := createOriginalUserSharePoliciesCheckpoint{}
+	if len(checkpointData) > 0 {
+		if err := json.Unmarshal(checkpointData, &checkpoint); err != nil {
+			return engine.ResumableBatchResult{}, fmt.Errorf(
+				"decode %s checkpoint: %w", createOriginalUserSharePoliciesOperationID, err)
+		}
+	}
+	next, completed, err := createOriginalUserSharePoliciesBatch(ctx, execution.Access(), execution.Target(),
+		checkpoint)
+	if err != nil {
+		return engine.ResumableBatchResult{}, err
+	}
+	encoded, err := json.Marshal(next)
+	if err != nil {
+		return engine.ResumableBatchResult{}, fmt.Errorf(
+			"encode %s checkpoint: %w", createOriginalUserSharePoliciesOperationID, err)
+	}
+	return engine.ResumableBatchResult{CheckpointData: encoded, Completed: completed}, nil
+}
+
+func (*createOriginalUserSharePoliciesOperation) PostVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyOriginalUserSharePolicies(ctx, access, target.DeploymentID)
 }
 
 // NewRollbackCreateOriginalUserSharePoliciesOperation returns the rollback of the matching forward operation.
 func NewRollbackCreateOriginalUserSharePoliciesOperation() engine.RollbackOperation {
-	return &rollbackBatchOperation{
-		batchOperation: newBatchOperation(createOriginalUserSharePoliciesRollbackID,
-			"Remove the sharing policies created for original users",
-			engine.StoreIDConfigDB, []engine.StoreID{engine.StoreIDEntityDB}, nil,
-			verifyOriginalUserSharePoliciesRemoved, removeOriginalUserSharePoliciesBatch),
-		forwardID: createOriginalUserSharePoliciesOperationID,
+	return &rollbackCreateOriginalUserSharePoliciesOperation{}
+}
+
+type rollbackCreateOriginalUserSharePoliciesOperation struct{}
+
+func (*rollbackCreateOriginalUserSharePoliciesOperation) Definition() engine.OperationDefinition {
+	return engine.OperationDefinition{
+		ID:               createOriginalUserSharePoliciesRollbackID,
+		Description:      "Remove the sharing policies created for original users",
+		StoreID:          engine.StoreIDConfigDB,
+		ReadStoreIDs:     []engine.StoreID{engine.StoreIDEntityDB},
+		Kind:             engine.OperationKindDataChange,
+		InterruptionMode: engine.InterruptionModeResumable,
 	}
+}
+
+func (*rollbackCreateOriginalUserSharePoliciesOperation) ResolveTargets(
+	_ context.Context,
+	_ engine.ReadAccess,
+	selection engine.MigrationSelection,
+) ([]engine.ExecutionTarget, error) {
+	if len(selection.DeploymentIDs) == 0 {
+		return []engine.ExecutionTarget{{}}, nil
+	}
+	targets := make([]engine.ExecutionTarget, 0, len(selection.DeploymentIDs))
+	for _, deploymentID := range selection.DeploymentIDs {
+		targets = append(targets, engine.ExecutionTarget{DeploymentID: deploymentID})
+	}
+	return targets, nil
+}
+
+func (*rollbackCreateOriginalUserSharePoliciesOperation) CheckReadiness(
+	ctx context.Context,
+	access engine.ReadAccess,
+	_ engine.PlanContext,
+) (engine.ReadinessResult, error) {
+	return readinessFromVerification(ctx, access, verifyOriginalUserSharePoliciesRemoved)
+}
+
+func (*rollbackCreateOriginalUserSharePoliciesOperation) PreVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyOriginalUserSharePoliciesRemoved(ctx, access, target.DeploymentID)
+}
+
+func (*rollbackCreateOriginalUserSharePoliciesOperation) ExecuteBatch(
+	ctx context.Context,
+	execution engine.OperationExecution,
+	checkpointData json.RawMessage,
+) (engine.ResumableBatchResult, error) {
+	checkpoint := createOriginalUserSharePoliciesCheckpoint{}
+	if len(checkpointData) > 0 {
+		if err := json.Unmarshal(checkpointData, &checkpoint); err != nil {
+			return engine.ResumableBatchResult{}, fmt.Errorf(
+				"decode %s checkpoint: %w", createOriginalUserSharePoliciesRollbackID, err)
+		}
+	}
+	next, completed, err := removeOriginalUserSharePoliciesBatch(ctx, execution.Access(), execution.Target(),
+		checkpoint)
+	if err != nil {
+		return engine.ResumableBatchResult{}, err
+	}
+	encoded, err := json.Marshal(next)
+	if err != nil {
+		return engine.ResumableBatchResult{}, fmt.Errorf(
+			"encode %s checkpoint: %w", createOriginalUserSharePoliciesRollbackID, err)
+	}
+	return engine.ResumableBatchResult{CheckpointData: encoded, Completed: completed}, nil
+}
+
+func (*rollbackCreateOriginalUserSharePoliciesOperation) PostVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyOriginalUserSharePoliciesRemoved(ctx, access, target.DeploymentID)
+}
+
+func (*rollbackCreateOriginalUserSharePoliciesOperation) ForwardOperationID() engine.OperationID {
+	return createOriginalUserSharePoliciesOperationID
 }
 
 func createOriginalUserSharePoliciesBatch(
 	ctx context.Context,
 	access engine.ExecutionAccess,
 	target engine.ExecutionTarget,
-	checkpoint batchCheckpoint,
-) (batchCheckpoint, bool, error) {
-	return groupBatch(ctx, access, target, checkpoint, createOriginalUserSharePoliciesBatchSize,
+	checkpoint createOriginalUserSharePoliciesCheckpoint,
+) (createOriginalUserSharePoliciesCheckpoint, bool, error) {
+	return createOriginalUserSharePoliciesGroupBatch(ctx, access, target, checkpoint,
+		createOriginalUserSharePoliciesBatchSize,
 		func(group migrationGroup) error {
 			original := group.original
 			if original.sharingPolicyID == "" || original.ownerOUID == "" {
@@ -118,9 +268,10 @@ func removeOriginalUserSharePoliciesBatch(
 	ctx context.Context,
 	access engine.ExecutionAccess,
 	target engine.ExecutionTarget,
-	checkpoint batchCheckpoint,
-) (batchCheckpoint, bool, error) {
-	return groupBatch(ctx, access, target, checkpoint, createOriginalUserSharePoliciesBatchSize,
+	checkpoint createOriginalUserSharePoliciesCheckpoint,
+) (createOriginalUserSharePoliciesCheckpoint, bool, error) {
+	return createOriginalUserSharePoliciesGroupBatch(ctx, access, target, checkpoint,
+		createOriginalUserSharePoliciesBatchSize,
 		func(group migrationGroup) error {
 			if group.original.sharingPolicyID == "" {
 				return nil
@@ -161,7 +312,7 @@ func verifyOriginalUserSharePolicies(
 	access engine.ReadAccess,
 	deploymentID string,
 ) (engine.VerificationResult, error) {
-	groups, err := readMigrationGroups(ctx, access, deploymentID)
+	groups, err := createOriginalUserSharePoliciesGroups(ctx, access, deploymentID)
 	if err != nil {
 		return engine.VerificationResult{}, err
 	}
@@ -205,7 +356,7 @@ func verifyOriginalUserSharePoliciesRemoved(
 	access engine.ReadAccess,
 	deploymentID string,
 ) (engine.VerificationResult, error) {
-	groups, err := readMigrationGroups(ctx, access, deploymentID)
+	groups, err := createOriginalUserSharePoliciesGroups(ctx, access, deploymentID)
 	if err != nil {
 		return engine.VerificationResult{}, err
 	}
@@ -342,4 +493,79 @@ func readUserSharingPolicies(
 		}
 	}
 	return policies, nil
+}
+
+// createOriginalUserSharePoliciesCheckpoint is the durable position of this operation: the last deployment and key
+// it committed.
+type createOriginalUserSharePoliciesCheckpoint struct {
+	DeploymentID string `json:"deploymentId,omitempty"`
+	Key          string `json:"key,omitempty"`
+	Processed    int64  `json:"processed,omitempty"`
+}
+
+// createOriginalUserSharePoliciesGroups reads the working table and pairs each original with its duplicates,
+// ordered by
+// deployment and original user ID.
+func createOriginalUserSharePoliciesGroups(ctx context.Context, access engine.ReadAccess, deploymentID string) (
+	[]migrationGroup, error) {
+	users, err := readMigrationUsers(ctx, access, deploymentID)
+	if err != nil {
+		return nil, err
+	}
+	groups, err := groupMigrationUsers(users)
+	if err != nil {
+		return nil, err
+	}
+	// The database collation may order IDs differently from Go; paging compares in Go.
+	sort.SliceStable(groups, func(i, j int) bool {
+		if groups[i].original.deploymentID != groups[j].original.deploymentID {
+			return groups[i].original.deploymentID < groups[j].original.deploymentID
+		}
+		return groups[i].original.userID < groups[j].original.userID
+	})
+	return groups, nil
+}
+
+// createOriginalUserSharePoliciesNextGroups returns up to size groups after the checkpoint, which names the last
+// original
+// processed. The working table holds only duplicate groups, so it is read whole and paged in memory.
+func createOriginalUserSharePoliciesNextGroups(groups []migrationGroup,
+	checkpoint createOriginalUserSharePoliciesCheckpoint, size int) []migrationGroup {
+	start := sort.Search(len(groups), func(index int) bool {
+		group := groups[index].original
+		return group.deploymentID > checkpoint.DeploymentID ||
+			(group.deploymentID == checkpoint.DeploymentID && group.userID > checkpoint.Key)
+	})
+	end := start + size
+	if end > len(groups) {
+		end = len(groups)
+	}
+	return groups[start:end]
+}
+
+// createOriginalUserSharePoliciesGroupBatch runs one batch of groups after the checkpoint and advances it past the
+// last group.
+//
+//nolint:unparam // each operation passes its own batch size constant, which may differ in future
+func createOriginalUserSharePoliciesGroupBatch(
+	ctx context.Context,
+	access engine.ExecutionAccess,
+	target engine.ExecutionTarget,
+	checkpoint createOriginalUserSharePoliciesCheckpoint,
+	size int,
+	apply func(group migrationGroup) error,
+) (createOriginalUserSharePoliciesCheckpoint, bool, error) {
+	groups, err := createOriginalUserSharePoliciesGroups(ctx, access, target.DeploymentID)
+	if err != nil {
+		return checkpoint, false, err
+	}
+	batch := createOriginalUserSharePoliciesNextGroups(groups, checkpoint, size)
+	for _, group := range batch {
+		if err := apply(group); err != nil {
+			return checkpoint, false, err
+		}
+		checkpoint = createOriginalUserSharePoliciesCheckpoint{DeploymentID: group.original.deploymentID,
+			Key: group.original.userID}
+	}
+	return checkpoint, len(batch) < size, nil
 }

@@ -8,25 +8,34 @@ import (
 	"fmt"
 )
 
+// entityTypeTranslator maps one entity-type reference between its legacy name and its handle. Each operation
+// supplies its own.
+type entityTypeTranslator func(
+	deploymentID string,
+	category string,
+	value string,
+	direction entityTypeReferenceDirection,
+) (string, bool, error)
+
 func transformInboundClientEntityTypeReferences(
 	payload string,
 	deploymentID string,
-	mapping entityTypeReferenceMapping,
+	translate entityTypeTranslator,
 	direction entityTypeReferenceDirection,
 ) (string, bool, error) {
 	return transformJSONObject(payload, func(object map[string]interface{}) (bool, error) {
 		changed, err := transformEntityTypeStringArray(
-			object, "allowedUserTypes", deploymentID, "user", mapping, direction)
+			object, "allowedUserTypes", deploymentID, "user", translate, direction)
 		if err != nil {
 			return false, err
 		}
 		agentChanged, err := transformEntityTypeStringArray(
-			object, "allowedAgentTypes", deploymentID, "agent", mapping, direction)
+			object, "allowedAgentTypes", deploymentID, "agent", translate, direction)
 		if err != nil {
 			return false, err
 		}
 		subjectChanged, err := transformEntityTypeMapKeys(
-			object, "subjectAttribute", deploymentID, "user", mapping, direction)
+			object, "subjectAttribute", deploymentID, "user", translate, direction)
 		return changed || agentChanged || subjectChanged, err
 	})
 }
@@ -34,7 +43,7 @@ func transformInboundClientEntityTypeReferences(
 func transformIDPEntityTypeReferences(
 	payload string,
 	deploymentID string,
-	mapping entityTypeReferenceMapping,
+	translate entityTypeTranslator,
 	direction entityTypeReferenceDirection,
 ) (string, bool, error) {
 	return transformJSONObject(payload, func(object map[string]interface{}) (bool, error) {
@@ -45,7 +54,7 @@ func transformIDPEntityTypeReferences(
 				return false, fmt.Errorf("IDP userTypeResolution must be an object")
 			}
 			defaultChanged, err := transformEntityTypeString(
-				resolution, "default", deploymentID, "user", mapping, direction)
+				resolution, "default", deploymentID, "user", translate, direction)
 			if err != nil {
 				return false, err
 			}
@@ -60,7 +69,7 @@ func transformIDPEntityTypeReferences(
 					if !ok {
 						return false, fmt.Errorf("IDP userTypeResolution.valueMapping[%q] must be a string", key)
 					}
-					translated, valueChanged, err := mapping.translate(
+					translated, valueChanged, err := translate(
 						deploymentID, "user", value, direction)
 					if err != nil {
 						return false, err
@@ -84,7 +93,7 @@ func transformIDPEntityTypeReferences(
 					return false, fmt.Errorf("IDP userTypeAttributeMappings[%d] must be an object", index)
 				}
 				itemChanged, err := transformEntityTypeString(
-					item, "userType", deploymentID, "user", mapping, direction)
+					item, "userType", deploymentID, "user", translate, direction)
 				if err != nil {
 					return false, err
 				}
@@ -98,7 +107,7 @@ func transformIDPEntityTypeReferences(
 func transformFlowEntityTypeReferences(
 	payload string,
 	deploymentID string,
-	mapping entityTypeReferenceMapping,
+	translate entityTypeTranslator,
 	direction entityTypeReferenceDirection,
 ) (string, bool, error) {
 	if payload == "" {
@@ -141,7 +150,7 @@ func transformFlowEntityTypeReferences(
 			return "", false, fmt.Errorf("flow node %d properties must be an object", index)
 		}
 		nodeChanged, err := transformEntityTypeStringArray(
-			properties, field, deploymentID, category, mapping, direction)
+			properties, field, deploymentID, category, translate, direction)
 		if err != nil {
 			return "", false, err
 		}
@@ -187,7 +196,7 @@ func transformEntityTypeString(
 	field string,
 	deploymentID string,
 	category string,
-	mapping entityTypeReferenceMapping,
+	translate entityTypeTranslator,
 	direction entityTypeReferenceDirection,
 ) (bool, error) {
 	rawValue, exists := object[field]
@@ -198,7 +207,7 @@ func transformEntityTypeString(
 	if !ok {
 		return false, fmt.Errorf("entity-type reference field %q must be a string", field)
 	}
-	translated, changed, err := mapping.translate(deploymentID, category, value, direction)
+	translated, changed, err := translate(deploymentID, category, value, direction)
 	if err != nil {
 		return false, err
 	}
@@ -213,7 +222,7 @@ func transformEntityTypeStringArray(
 	field string,
 	deploymentID string,
 	category string,
-	mapping entityTypeReferenceMapping,
+	translate entityTypeTranslator,
 	direction entityTypeReferenceDirection,
 ) (bool, error) {
 	rawValues, exists := object[field]
@@ -230,7 +239,7 @@ func transformEntityTypeStringArray(
 		if !ok {
 			return false, fmt.Errorf("entity-type reference field %q item %d must be a string", field, index)
 		}
-		translated, valueChanged, err := mapping.translate(deploymentID, category, value, direction)
+		translated, valueChanged, err := translate(deploymentID, category, value, direction)
 		if err != nil {
 			return false, err
 		}
@@ -247,7 +256,7 @@ func transformEntityTypeMapKeys(
 	field string,
 	deploymentID string,
 	category string,
-	mapping entityTypeReferenceMapping,
+	translate entityTypeTranslator,
 	direction entityTypeReferenceDirection,
 ) (bool, error) {
 	rawValues, exists := object[field]
@@ -261,7 +270,7 @@ func transformEntityTypeMapKeys(
 	updated := make(map[string]interface{}, len(values))
 	changed := false
 	for key, value := range values {
-		translated, keyChanged, err := mapping.translate(deploymentID, category, key, direction)
+		translated, keyChanged, err := translate(deploymentID, category, key, direction)
 		if err != nil {
 			return false, err
 		}

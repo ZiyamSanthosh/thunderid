@@ -5,8 +5,10 @@ package operations
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
 	"github.com/thunder-id/thunderid/internal/system/migration/engine"
@@ -66,30 +68,176 @@ var (
 // shares it to its former unit and to its duplicates' units. It runs in migrate, because the previous release
 // lists and manages users by their own organization unit only.
 func NewRehomeOriginalUsersOperation() engine.Operation {
-	return newBatchOperation(rehomeOriginalUsersOperationID,
-		"Move each original user to the organization unit that shares it",
-		engine.StoreIDEntityDB, nil,
-		readinessAfterMigrationTable(snapshotDuplicateUsersOperationID, verifyOriginalsRehomed),
-		verifyOriginalsRehomed, rehomeOriginalUsersBatch)
+	return &rehomeOriginalUsersOperation{}
+}
+
+type rehomeOriginalUsersOperation struct{}
+
+func (*rehomeOriginalUsersOperation) Definition() engine.OperationDefinition {
+	return engine.OperationDefinition{
+		ID:               rehomeOriginalUsersOperationID,
+		Description:      "Move each original user to the organization unit that shares it",
+		StoreID:          engine.StoreIDEntityDB,
+		Kind:             engine.OperationKindDataChange,
+		InterruptionMode: engine.InterruptionModeResumable,
+	}
+}
+
+func (*rehomeOriginalUsersOperation) ResolveTargets(
+	_ context.Context,
+	_ engine.ReadAccess,
+	selection engine.MigrationSelection,
+) ([]engine.ExecutionTarget, error) {
+	if len(selection.DeploymentIDs) == 0 {
+		return []engine.ExecutionTarget{{}}, nil
+	}
+	targets := make([]engine.ExecutionTarget, 0, len(selection.DeploymentIDs))
+	for _, deploymentID := range selection.DeploymentIDs {
+		targets = append(targets, engine.ExecutionTarget{DeploymentID: deploymentID})
+	}
+	return targets, nil
+}
+
+func (*rehomeOriginalUsersOperation) CheckReadiness(
+	ctx context.Context,
+	access engine.ReadAccess,
+	_ engine.PlanContext,
+) (engine.ReadinessResult, error) {
+	return readinessAfterMigrationTable(
+		snapshotDuplicateUsersOperationID, verifyOriginalsRehomed)(ctx, access)
+}
+
+func (*rehomeOriginalUsersOperation) PreVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyOriginalsRehomed(ctx, access, target.DeploymentID)
+}
+
+func (*rehomeOriginalUsersOperation) ExecuteBatch(
+	ctx context.Context,
+	execution engine.OperationExecution,
+	checkpointData json.RawMessage,
+) (engine.ResumableBatchResult, error) {
+	checkpoint := rehomeOriginalUsersCheckpoint{}
+	if len(checkpointData) > 0 {
+		if err := json.Unmarshal(checkpointData, &checkpoint); err != nil {
+			return engine.ResumableBatchResult{}, fmt.Errorf(
+				"decode %s checkpoint: %w", rehomeOriginalUsersOperationID, err)
+		}
+	}
+	next, completed, err := rehomeOriginalUsersBatch(ctx, execution.Access(), execution.Target(), checkpoint)
+	if err != nil {
+		return engine.ResumableBatchResult{}, err
+	}
+	encoded, err := json.Marshal(next)
+	if err != nil {
+		return engine.ResumableBatchResult{}, fmt.Errorf(
+			"encode %s checkpoint: %w", rehomeOriginalUsersOperationID, err)
+	}
+	return engine.ResumableBatchResult{CheckpointData: encoded, Completed: completed}, nil
+}
+
+func (*rehomeOriginalUsersOperation) PostVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyOriginalsRehomed(ctx, access, target.DeploymentID)
 }
 
 // NewRollbackRehomeOriginalUsersOperation returns the rollback operation that undoes rehome original users.
 func NewRollbackRehomeOriginalUsersOperation() engine.RollbackOperation {
-	return &rollbackBatchOperation{
-		batchOperation: newBatchOperation(rehomeOriginalUsersRollbackID,
-			"Move each original user back to its former organization unit",
-			engine.StoreIDEntityDB, nil, nil, verifyOriginalsReturned, returnOriginalUsersBatch),
-		forwardID: rehomeOriginalUsersOperationID,
+	return &rollbackRehomeOriginalUsersOperation{}
+}
+
+type rollbackRehomeOriginalUsersOperation struct{}
+
+func (*rollbackRehomeOriginalUsersOperation) Definition() engine.OperationDefinition {
+	return engine.OperationDefinition{
+		ID:               rehomeOriginalUsersRollbackID,
+		Description:      "Move each original user back to its former organization unit",
+		StoreID:          engine.StoreIDEntityDB,
+		Kind:             engine.OperationKindDataChange,
+		InterruptionMode: engine.InterruptionModeResumable,
 	}
+}
+
+func (*rollbackRehomeOriginalUsersOperation) ResolveTargets(
+	_ context.Context,
+	_ engine.ReadAccess,
+	selection engine.MigrationSelection,
+) ([]engine.ExecutionTarget, error) {
+	if len(selection.DeploymentIDs) == 0 {
+		return []engine.ExecutionTarget{{}}, nil
+	}
+	targets := make([]engine.ExecutionTarget, 0, len(selection.DeploymentIDs))
+	for _, deploymentID := range selection.DeploymentIDs {
+		targets = append(targets, engine.ExecutionTarget{DeploymentID: deploymentID})
+	}
+	return targets, nil
+}
+
+func (*rollbackRehomeOriginalUsersOperation) CheckReadiness(
+	ctx context.Context,
+	access engine.ReadAccess,
+	_ engine.PlanContext,
+) (engine.ReadinessResult, error) {
+	return readinessFromVerification(ctx, access, verifyOriginalsReturned)
+}
+
+func (*rollbackRehomeOriginalUsersOperation) PreVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyOriginalsReturned(ctx, access, target.DeploymentID)
+}
+
+func (*rollbackRehomeOriginalUsersOperation) ExecuteBatch(
+	ctx context.Context,
+	execution engine.OperationExecution,
+	checkpointData json.RawMessage,
+) (engine.ResumableBatchResult, error) {
+	checkpoint := rehomeOriginalUsersCheckpoint{}
+	if len(checkpointData) > 0 {
+		if err := json.Unmarshal(checkpointData, &checkpoint); err != nil {
+			return engine.ResumableBatchResult{}, fmt.Errorf(
+				"decode %s checkpoint: %w", rehomeOriginalUsersRollbackID, err)
+		}
+	}
+	next, completed, err := returnOriginalUsersBatch(ctx, execution.Access(), execution.Target(), checkpoint)
+	if err != nil {
+		return engine.ResumableBatchResult{}, err
+	}
+	encoded, err := json.Marshal(next)
+	if err != nil {
+		return engine.ResumableBatchResult{}, fmt.Errorf(
+			"encode %s checkpoint: %w", rehomeOriginalUsersRollbackID, err)
+	}
+	return engine.ResumableBatchResult{CheckpointData: encoded, Completed: completed}, nil
+}
+
+func (*rollbackRehomeOriginalUsersOperation) PostVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyOriginalsReturned(ctx, access, target.DeploymentID)
+}
+
+func (*rollbackRehomeOriginalUsersOperation) ForwardOperationID() engine.OperationID {
+	return rehomeOriginalUsersOperationID
 }
 
 func rehomeOriginalUsersBatch(
 	ctx context.Context,
 	access engine.ExecutionAccess,
 	target engine.ExecutionTarget,
-	checkpoint batchCheckpoint,
-) (batchCheckpoint, bool, error) {
-	return groupBatchWithIDs(ctx, access, target, checkpoint, rehomeOriginalUsersBatchSize,
+	checkpoint rehomeOriginalUsersCheckpoint,
+) (rehomeOriginalUsersCheckpoint, bool, error) {
+	return rehomeOriginalUsersGroupBatchWithIDs(ctx, access, target, checkpoint, rehomeOriginalUsersBatchSize,
 		func(originalIDs []string) error {
 			if _, err := access.Execute(ctx, engine.StoreIDEntityDB, queryMoveOriginals,
 				textArray(originalIDs), target.DeploymentID); err != nil {
@@ -103,9 +251,9 @@ func returnOriginalUsersBatch(
 	ctx context.Context,
 	access engine.ExecutionAccess,
 	target engine.ExecutionTarget,
-	checkpoint batchCheckpoint,
-) (batchCheckpoint, bool, error) {
-	return groupBatchWithIDs(ctx, access, target, checkpoint, rehomeOriginalUsersBatchSize,
+	checkpoint rehomeOriginalUsersCheckpoint,
+) (rehomeOriginalUsersCheckpoint, bool, error) {
+	return rehomeOriginalUsersGroupBatchWithIDs(ctx, access, target, checkpoint, rehomeOriginalUsersBatchSize,
 		func(originalIDs []string) error {
 			if _, err := access.Execute(ctx, engine.StoreIDEntityDB, queryReturnOriginals,
 				textArray(originalIDs), target.DeploymentID); err != nil {
@@ -160,4 +308,82 @@ func verifyOriginalOUs(ctx context.Context, access engine.ReadAccess, deployment
 	}
 	return engine.VerificationResult{State: engine.VerificationSource, Summary: fmt.Sprintf(
 		"%d of %d original users are still to be moved", pending, done+pending)}, nil
+}
+
+// rehomeOriginalUsersCheckpoint is the durable position of this operation: the last deployment and key it committed.
+type rehomeOriginalUsersCheckpoint struct {
+	DeploymentID string `json:"deploymentId,omitempty"`
+	Key          string `json:"key,omitempty"`
+	Processed    int64  `json:"processed,omitempty"`
+}
+
+// rehomeOriginalUsersGroups reads the working table and pairs each original with its duplicates, ordered by
+// deployment and original user ID.
+func rehomeOriginalUsersGroups(ctx context.Context, access engine.ReadAccess, deploymentID string) (
+	[]migrationGroup, error) {
+	users, err := readMigrationUsers(ctx, access, deploymentID)
+	if err != nil {
+		return nil, err
+	}
+	groups, err := groupMigrationUsers(users)
+	if err != nil {
+		return nil, err
+	}
+	// The database collation may order IDs differently from Go; paging compares in Go.
+	sort.SliceStable(groups, func(i, j int) bool {
+		if groups[i].original.deploymentID != groups[j].original.deploymentID {
+			return groups[i].original.deploymentID < groups[j].original.deploymentID
+		}
+		return groups[i].original.userID < groups[j].original.userID
+	})
+	return groups, nil
+}
+
+// rehomeOriginalUsersNextGroups returns up to size groups after the checkpoint, which names the last original
+// processed. The working table holds only duplicate groups, so it is read whole and paged in memory.
+func rehomeOriginalUsersNextGroups(groups []migrationGroup, checkpoint rehomeOriginalUsersCheckpoint,
+	size int) []migrationGroup {
+	start := sort.Search(len(groups), func(index int) bool {
+		group := groups[index].original
+		return group.deploymentID > checkpoint.DeploymentID ||
+			(group.deploymentID == checkpoint.DeploymentID && group.userID > checkpoint.Key)
+	})
+	end := start + size
+	if end > len(groups) {
+		end = len(groups)
+	}
+	return groups[start:end]
+}
+
+// rehomeOriginalUsersGroupBatchWithIDs runs one batch of groups after the checkpoint with a single call that
+// receives the IDs of
+// the batch's originals, and advances the checkpoint past the last group. It is for operations that change
+// the database with one set-based statement joined to the working table.
+//
+//nolint:unparam // each operation passes its own batch size constant, which may differ in future
+func rehomeOriginalUsersGroupBatchWithIDs(
+	ctx context.Context,
+	access engine.ExecutionAccess,
+	target engine.ExecutionTarget,
+	checkpoint rehomeOriginalUsersCheckpoint,
+	size int,
+	apply func(originalIDs []string) error,
+) (rehomeOriginalUsersCheckpoint, bool, error) {
+	groups, err := rehomeOriginalUsersGroups(ctx, access, target.DeploymentID)
+	if err != nil {
+		return checkpoint, false, err
+	}
+	batch := rehomeOriginalUsersNextGroups(groups, checkpoint, size)
+	if len(batch) == 0 {
+		return checkpoint, true, nil
+	}
+	ids := make([]string, 0, len(batch))
+	for _, group := range batch {
+		ids = append(ids, group.original.userID)
+	}
+	if err := apply(ids); err != nil {
+		return checkpoint, false, err
+	}
+	last := batch[len(batch)-1].original
+	return rehomeOriginalUsersCheckpoint{DeploymentID: last.deploymentID, Key: last.userID}, len(batch) < size, nil
 }

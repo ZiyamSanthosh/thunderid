@@ -56,11 +56,11 @@ func TestAddOriginalsToDuplicateGroupsBatchUsesOneStatementPerBatch(t *testing.T
 	access := newFakeAccess().on(queryMigrationUsers, recordedGroupRows()...)
 
 	checkpoint, completed, err := addOriginalsToDuplicateGroupsBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{})
+		engine.ExecutionTarget{DeploymentID: "dep"}, addOriginalsToDuplicateGroupsCheckpoint{})
 
 	require.NoError(t, err)
 	assert.True(t, completed)
-	assert.Equal(t, batchCheckpoint{DeploymentID: "dep", Key: "b1"}, checkpoint)
+	assert.Equal(t, addOriginalsToDuplicateGroupsCheckpoint{DeploymentID: "dep", Key: "b1"}, checkpoint)
 	require.Len(t, access.executed, 1)
 	assert.Equal(t, queryAddOriginalMemberships.GetID(), access.executed[0].queryID)
 	assert.Equal(t, []interface{}{`{"a1","b1"}`, "dep"}, access.executed[0].args)
@@ -122,7 +122,7 @@ func TestRemoveAddedMemberships(t *testing.T) {
 	access := newFakeAccess().on(queryMigrationUsers, rows...)
 
 	_, completed, err := removeAddedMembershipsBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{})
+		engine.ExecutionTarget{DeploymentID: "dep"}, addOriginalsToDuplicateGroupsCheckpoint{})
 
 	require.NoError(t, err)
 	assert.True(t, completed)

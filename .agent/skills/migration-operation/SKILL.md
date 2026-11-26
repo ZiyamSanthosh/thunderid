@@ -23,14 +23,33 @@ Background: [migration-system](../migration-system/SKILL.md).
 | concurrent index | `newOnlineIndexOperation` (`online_index_operation.go`) | [online.md](online.md) |
 | primary key swap to a deployment scoped key | `newOnlinePrimaryKeyOperation` (`online_primary_key_operation.go`), with `references` for inbound keys that are re-created and `droppedReferences` for ones the target schema drops. The contract side comes from `NewLegacyPrimaryKeyContractOperations` | [online.md](online.md) |
 | data change over many rows, per deployment, restartable | custom type implementing `ResumableOperation` | [resumable.md](resumable.md) |
-| batched data change with a keyset checkpoint | `newBatchOperation` and `rollbackBatchOperation` (`batch_operation.go`) | [resumable.md](resumable.md) |
-| entity type reference rewrite (name to handle) | `newEntityTypeReferenceOperation` and `newRollbackEntityTypeReferenceOperation`, with the config store variant in `config_entity_type_reference_operation.go` | [rollback-operations.md](rollback-operations.md) |
+| batched data change with a keyset checkpoint | custom type implementing `ResumableOperation`, as `04_backfill_entity_type_handle.go` and operations 63 to 70 do | [resumable.md](resumable.md) |
+| entity type reference rewrite (name to handle) | custom type implementing `ResumableOperation`, as operations 42 to 45 do | [rollback-operations.md](rollback-operations.md) |
 | undo of a data change | custom type implementing `RollbackOperation` | [rollback-operations.md](rollback-operations.md) |
 | needs entities or settings declared outside the database | any of the above plus an injected provider | [cross-store-and-services.md](cross-store-and-services.md) |
 
 Rules for the combination of kind and mode are in [concepts](../migration-system/concepts.md): resumable
 needs a data change, online needs a schema change, a data change needs a target resolver, a schema
 change must not have one.
+
+## Independence rule
+
+An operation defines its own behaviour. The engine owns execution and safety; the operation owns what it
+does. A released operation must keep doing exactly what it did, so nothing outside its file may change it.
+
+- **The engine owns:** the interfaces, the three executors, `engine.SQLOperation`, access fencing,
+  reservation checks, progress and checkpoint validation, and the requirement that post-verify reports the
+  target state. Rely on these.
+- **The operation owns, in its own file:** its definition, target resolution, queries, source, target and
+  invalid classification, readiness, checkpoint type and paging, and its rollback.
+- **Do not** build a resumable operation on a constructor or config struct that supplies behaviour.
+  Implement the interface directly, as `04_backfill_entity_type_handle.go` does. Duplicating the small
+  skeleton is intended.
+- **Shared helpers are allowed only when they are pure utilities with no migration meaning:** formatting a
+  value (`textArray`), reading a column from a row (`row.String`, `optionalString`), building a result
+  value (`invalidVerification`). If changing the helper could change what a released migration does, it is
+  not a utility: write that code inside the operation.
+- A query, a verification rule, a paging rule or a checkpoint shape is never shared across operations.
 
 ## Step 2: Implement the contract
 

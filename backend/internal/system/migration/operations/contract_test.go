@@ -20,11 +20,11 @@ func TestDeleteDuplicateUserSessionsBatch(t *testing.T) {
 		relations("SSO_SESSION_CONTEXT", "SESSION_PARTICIPANT", "SESSION", "CONSENT_AUTHORIZATION")
 
 	checkpoint, completed, err := deleteDuplicateUserSessionsBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{})
+		engine.ExecutionTarget{DeploymentID: "dep"}, deleteDuplicateUserSessionsCheckpoint{})
 
 	require.NoError(t, err)
 	assert.True(t, completed)
-	assert.Equal(t, batchCheckpoint{DeploymentID: "dep", Key: "b1"}, checkpoint)
+	assert.Equal(t, deleteDuplicateUserSessionsCheckpoint{DeploymentID: "dep", Key: "b1"}, checkpoint)
 	assert.Equal(t, []string{"MIG-USM-14-01", "MIG-USM-14-03", "MIG-USM-14-05", "MIG-USM-14-09"},
 		access.executedIDs(), "context and participants go before the session; absent ENTITY_RUNTIME_DATA is skipped")
 	for _, statement := range access.executed {
@@ -37,7 +37,7 @@ func TestDeleteDuplicateUserSessionsRequiresSessionTables(t *testing.T) {
 	access := newFakeAccess().on(queryMigrationUsers, recordedGroupRows()...).relations("SSO_SESSION_CONTEXT")
 
 	_, _, err := deleteDuplicateUserSessionsBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{})
+		engine.ExecutionTarget{DeploymentID: "dep"}, deleteDuplicateUserSessionsCheckpoint{})
 
 	require.ErrorContains(t, err, "SESSION_PARTICIPANT does not exist")
 }
@@ -64,7 +64,7 @@ func TestDeleteDuplicateUserAssignments(t *testing.T) {
 	access := newFakeAccess().on(queryMigrationUsers, recordedGroupRows()...)
 
 	_, completed, err := deleteDuplicateUserAssignmentsBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{})
+		engine.ExecutionTarget{DeploymentID: "dep"}, deleteDuplicateUserAssignmentsCheckpoint{})
 
 	require.NoError(t, err)
 	assert.True(t, completed)
@@ -97,11 +97,11 @@ func TestDeleteDuplicateUsersBatchDeletesThroughTheWorkingTable(t *testing.T) {
 		on(queryDuplicateCoverage, duplicateCoverageRow(10, 0, 0)).on(queryMissingLinks, missingLinksRow(12, 0, 0))
 
 	checkpoint, completed, err := deleteDuplicateUsersBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{})
+		engine.ExecutionTarget{DeploymentID: "dep"}, deleteDuplicateUsersCheckpoint{})
 
 	require.NoError(t, err)
 	assert.True(t, completed)
-	assert.Equal(t, batchCheckpoint{DeploymentID: "dep", Key: "b1"}, checkpoint)
+	assert.Equal(t, deleteDuplicateUsersCheckpoint{DeploymentID: "dep", Key: "b1"}, checkpoint)
 	assert.Equal(t, []string{queryDeleteDuplicateMemberships.GetID(), queryDeleteDuplicateEntities.GetID()},
 		access.executedIDs())
 	for _, statement := range access.executed {
@@ -130,7 +130,7 @@ func TestDeleteDuplicateUsersBatchKeepsDuplicatesOfAnIncompleteOriginal(t *testi
 				on(queryDuplicateCoverage, test.coverage).on(queryMissingLinks, test.links)
 
 			_, _, err := deleteDuplicateUsersBatch(context.Background(), access,
-				engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{})
+				engine.ExecutionTarget{DeploymentID: "dep"}, deleteDuplicateUsersCheckpoint{})
 			require.ErrorContains(t, err, test.finding)
 			assert.Empty(t, access.executed)
 

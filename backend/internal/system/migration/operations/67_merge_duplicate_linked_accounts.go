@@ -5,8 +5,10 @@ package operations
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
@@ -136,7 +138,8 @@ var (
 						AND EXISTS (SELECT 1 FROM "USER_SHARE_MIGRATION" d
 							WHERE d.DEPLOYMENT_ID = m.DEPLOYMENT_ID AND d.ORIGINAL_USER_ID = m.USER_ID
 								AND NOT d.IS_ORIGINAL)
-						AND (e.SYSTEM_ATTRIBUTES -> 'linkedIds') IS DISTINCT FROM NULLIF(m.LINKED_ACCOUNTS, '{}'::JSONB)
+						AND (e.SYSTEM_ATTRIBUTES -> 'linkedIds') IS DISTINCT FROM NULLIF(m.LINKED_ACCOUNTS,
+							'{}'::JSONB)
 				) AS wrong_links,
 				(SELECT COUNT(*) FROM (
 					SELECT DISTINCT d.DEPLOYMENT_ID AS DEP, d.ORIGINAL_USER_ID AS OID, c.KEY AS IDP, s.KEY AS SUB
@@ -158,30 +161,177 @@ var (
 // The links are taken from the working table and written with set-based statements: SYSTEM_ATTRIBUTES.linkedIds
 // on the original, and one ENTITY_IDENTIFIER row per linked subject, as the entity store does.
 func NewMergeDuplicateLinkedAccountsOperation() engine.Operation {
-	return newBatchOperation(mergeDuplicateLinkedAccountsOperationID,
-		"Link each original user to the federated subjects of its duplicates",
-		engine.StoreIDEntityDB, nil,
-		readinessAfterMigrationTable(snapshotDuplicateUsersOperationID, verifyDuplicateLinksMerged),
-		verifyDuplicateLinksMerged, mergeDuplicateLinkedAccountsBatch)
+	return &mergeDuplicateLinkedAccountsOperation{}
+}
+
+type mergeDuplicateLinkedAccountsOperation struct{}
+
+func (*mergeDuplicateLinkedAccountsOperation) Definition() engine.OperationDefinition {
+	return engine.OperationDefinition{
+		ID:               mergeDuplicateLinkedAccountsOperationID,
+		Description:      "Link each original user to the federated subjects of its duplicates",
+		StoreID:          engine.StoreIDEntityDB,
+		Kind:             engine.OperationKindDataChange,
+		InterruptionMode: engine.InterruptionModeResumable,
+	}
+}
+
+func (*mergeDuplicateLinkedAccountsOperation) ResolveTargets(
+	_ context.Context,
+	_ engine.ReadAccess,
+	selection engine.MigrationSelection,
+) ([]engine.ExecutionTarget, error) {
+	if len(selection.DeploymentIDs) == 0 {
+		return []engine.ExecutionTarget{{}}, nil
+	}
+	targets := make([]engine.ExecutionTarget, 0, len(selection.DeploymentIDs))
+	for _, deploymentID := range selection.DeploymentIDs {
+		targets = append(targets, engine.ExecutionTarget{DeploymentID: deploymentID})
+	}
+	return targets, nil
+}
+
+func (*mergeDuplicateLinkedAccountsOperation) CheckReadiness(
+	ctx context.Context,
+	access engine.ReadAccess,
+	_ engine.PlanContext,
+) (engine.ReadinessResult, error) {
+	return readinessAfterMigrationTable(
+		snapshotDuplicateUsersOperationID, verifyDuplicateLinksMerged)(ctx, access)
+}
+
+func (*mergeDuplicateLinkedAccountsOperation) PreVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyDuplicateLinksMerged(ctx, access, target.DeploymentID)
+}
+
+func (*mergeDuplicateLinkedAccountsOperation) ExecuteBatch(
+	ctx context.Context,
+	execution engine.OperationExecution,
+	checkpointData json.RawMessage,
+) (engine.ResumableBatchResult, error) {
+	checkpoint := mergeDuplicateLinkedAccountsCheckpoint{}
+	if len(checkpointData) > 0 {
+		if err := json.Unmarshal(checkpointData, &checkpoint); err != nil {
+			return engine.ResumableBatchResult{}, fmt.Errorf(
+				"decode %s checkpoint: %w", mergeDuplicateLinkedAccountsOperationID, err)
+		}
+	}
+	next, completed, err := mergeDuplicateLinkedAccountsBatch(ctx, execution.Access(), execution.Target(), checkpoint)
+	if err != nil {
+		return engine.ResumableBatchResult{}, err
+	}
+	encoded, err := json.Marshal(next)
+	if err != nil {
+		return engine.ResumableBatchResult{}, fmt.Errorf(
+			"encode %s checkpoint: %w", mergeDuplicateLinkedAccountsOperationID, err)
+	}
+	return engine.ResumableBatchResult{CheckpointData: encoded, Completed: completed}, nil
+}
+
+func (*mergeDuplicateLinkedAccountsOperation) PostVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyDuplicateLinksMerged(ctx, access, target.DeploymentID)
 }
 
 // NewRollbackMergeDuplicateLinkedAccountsOperation returns the rollback of the matching forward operation.
 func NewRollbackMergeDuplicateLinkedAccountsOperation() engine.RollbackOperation {
-	return &rollbackBatchOperation{
-		batchOperation: newBatchOperation(mergeDuplicateLinkedAccountsRollbackID,
-			"Restore each original user's own federated subject links",
-			engine.StoreIDEntityDB, nil, nil, verifyOriginalLinksRestored, restoreOriginalLinksBatch),
-		forwardID: mergeDuplicateLinkedAccountsOperationID,
+	return &rollbackMergeDuplicateLinkedAccountsOperation{}
+}
+
+type rollbackMergeDuplicateLinkedAccountsOperation struct{}
+
+func (*rollbackMergeDuplicateLinkedAccountsOperation) Definition() engine.OperationDefinition {
+	return engine.OperationDefinition{
+		ID:               mergeDuplicateLinkedAccountsRollbackID,
+		Description:      "Restore each original user's own federated subject links",
+		StoreID:          engine.StoreIDEntityDB,
+		Kind:             engine.OperationKindDataChange,
+		InterruptionMode: engine.InterruptionModeResumable,
 	}
+}
+
+func (*rollbackMergeDuplicateLinkedAccountsOperation) ResolveTargets(
+	_ context.Context,
+	_ engine.ReadAccess,
+	selection engine.MigrationSelection,
+) ([]engine.ExecutionTarget, error) {
+	if len(selection.DeploymentIDs) == 0 {
+		return []engine.ExecutionTarget{{}}, nil
+	}
+	targets := make([]engine.ExecutionTarget, 0, len(selection.DeploymentIDs))
+	for _, deploymentID := range selection.DeploymentIDs {
+		targets = append(targets, engine.ExecutionTarget{DeploymentID: deploymentID})
+	}
+	return targets, nil
+}
+
+func (*rollbackMergeDuplicateLinkedAccountsOperation) CheckReadiness(
+	ctx context.Context,
+	access engine.ReadAccess,
+	_ engine.PlanContext,
+) (engine.ReadinessResult, error) {
+	return readinessFromVerification(ctx, access, verifyOriginalLinksRestored)
+}
+
+func (*rollbackMergeDuplicateLinkedAccountsOperation) PreVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyOriginalLinksRestored(ctx, access, target.DeploymentID)
+}
+
+func (*rollbackMergeDuplicateLinkedAccountsOperation) ExecuteBatch(
+	ctx context.Context,
+	execution engine.OperationExecution,
+	checkpointData json.RawMessage,
+) (engine.ResumableBatchResult, error) {
+	checkpoint := mergeDuplicateLinkedAccountsCheckpoint{}
+	if len(checkpointData) > 0 {
+		if err := json.Unmarshal(checkpointData, &checkpoint); err != nil {
+			return engine.ResumableBatchResult{}, fmt.Errorf(
+				"decode %s checkpoint: %w", mergeDuplicateLinkedAccountsRollbackID, err)
+		}
+	}
+	next, completed, err := restoreOriginalLinksBatch(ctx, execution.Access(), execution.Target(), checkpoint)
+	if err != nil {
+		return engine.ResumableBatchResult{}, err
+	}
+	encoded, err := json.Marshal(next)
+	if err != nil {
+		return engine.ResumableBatchResult{}, fmt.Errorf(
+			"encode %s checkpoint: %w", mergeDuplicateLinkedAccountsRollbackID, err)
+	}
+	return engine.ResumableBatchResult{CheckpointData: encoded, Completed: completed}, nil
+}
+
+func (*rollbackMergeDuplicateLinkedAccountsOperation) PostVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyOriginalLinksRestored(ctx, access, target.DeploymentID)
+}
+
+func (*rollbackMergeDuplicateLinkedAccountsOperation) ForwardOperationID() engine.OperationID {
+	return mergeDuplicateLinkedAccountsOperationID
 }
 
 func mergeDuplicateLinkedAccountsBatch(
 	ctx context.Context,
 	access engine.ExecutionAccess,
 	target engine.ExecutionTarget,
-	checkpoint batchCheckpoint,
-) (batchCheckpoint, bool, error) {
-	return groupBatchWithIDs(ctx, access, target, checkpoint, mergeDuplicateLinkedAccountsBatchSize,
+	checkpoint mergeDuplicateLinkedAccountsCheckpoint,
+) (mergeDuplicateLinkedAccountsCheckpoint, bool, error) {
+	return mergeDuplicateLinkedAccountsGroupBatchWithIDs(ctx, access, target, checkpoint,
+		mergeDuplicateLinkedAccountsBatchSize,
 		func(originalIDs []string) error {
 			conflicts, err := readLinkConflicts(ctx, access, target.DeploymentID)
 			if err != nil {
@@ -207,9 +357,10 @@ func restoreOriginalLinksBatch(
 	ctx context.Context,
 	access engine.ExecutionAccess,
 	target engine.ExecutionTarget,
-	checkpoint batchCheckpoint,
-) (batchCheckpoint, bool, error) {
-	return groupBatchWithIDs(ctx, access, target, checkpoint, mergeDuplicateLinkedAccountsBatchSize,
+	checkpoint mergeDuplicateLinkedAccountsCheckpoint,
+) (mergeDuplicateLinkedAccountsCheckpoint, bool, error) {
+	return mergeDuplicateLinkedAccountsGroupBatchWithIDs(ctx, access, target, checkpoint,
+		mergeDuplicateLinkedAccountsBatchSize,
 		func(originalIDs []string) error {
 			ids := textArray(originalIDs)
 			if _, err := access.Execute(ctx, engine.StoreIDEntityDB, queryRestoreOriginalLinks,
@@ -313,4 +464,85 @@ func verifyOriginalLinksRestored(ctx context.Context, access engine.ReadAccess, 
 	}
 	return engine.VerificationResult{State: engine.VerificationSource, Summary: fmt.Sprintf(
 		"%d original users still hold merged links and %d merged identifiers remain", wrongLinks, remaining)}, nil
+}
+
+// mergeDuplicateLinkedAccountsCheckpoint is the durable position of this operation: the last deployment and key it
+// committed.
+type mergeDuplicateLinkedAccountsCheckpoint struct {
+	DeploymentID string `json:"deploymentId,omitempty"`
+	Key          string `json:"key,omitempty"`
+	Processed    int64  `json:"processed,omitempty"`
+}
+
+// mergeDuplicateLinkedAccountsGroups reads the working table and pairs each original with its duplicates, ordered by
+// deployment and original user ID.
+func mergeDuplicateLinkedAccountsGroups(ctx context.Context, access engine.ReadAccess, deploymentID string) (
+	[]migrationGroup, error) {
+	users, err := readMigrationUsers(ctx, access, deploymentID)
+	if err != nil {
+		return nil, err
+	}
+	groups, err := groupMigrationUsers(users)
+	if err != nil {
+		return nil, err
+	}
+	// The database collation may order IDs differently from Go; paging compares in Go.
+	sort.SliceStable(groups, func(i, j int) bool {
+		if groups[i].original.deploymentID != groups[j].original.deploymentID {
+			return groups[i].original.deploymentID < groups[j].original.deploymentID
+		}
+		return groups[i].original.userID < groups[j].original.userID
+	})
+	return groups, nil
+}
+
+// mergeDuplicateLinkedAccountsNextGroups returns up to size groups after the checkpoint, which names the last
+// original
+// processed. The working table holds only duplicate groups, so it is read whole and paged in memory.
+func mergeDuplicateLinkedAccountsNextGroups(groups []migrationGroup,
+	checkpoint mergeDuplicateLinkedAccountsCheckpoint, size int) []migrationGroup {
+	start := sort.Search(len(groups), func(index int) bool {
+		group := groups[index].original
+		return group.deploymentID > checkpoint.DeploymentID ||
+			(group.deploymentID == checkpoint.DeploymentID && group.userID > checkpoint.Key)
+	})
+	end := start + size
+	if end > len(groups) {
+		end = len(groups)
+	}
+	return groups[start:end]
+}
+
+// mergeDuplicateLinkedAccountsGroupBatchWithIDs runs one batch of groups after the checkpoint with a single call
+// that receives the IDs of
+// the batch's originals, and advances the checkpoint past the last group. It is for operations that change
+// the database with one set-based statement joined to the working table.
+//
+//nolint:unparam // each operation passes its own batch size constant, which may differ in future
+func mergeDuplicateLinkedAccountsGroupBatchWithIDs(
+	ctx context.Context,
+	access engine.ExecutionAccess,
+	target engine.ExecutionTarget,
+	checkpoint mergeDuplicateLinkedAccountsCheckpoint,
+	size int,
+	apply func(originalIDs []string) error,
+) (mergeDuplicateLinkedAccountsCheckpoint, bool, error) {
+	groups, err := mergeDuplicateLinkedAccountsGroups(ctx, access, target.DeploymentID)
+	if err != nil {
+		return checkpoint, false, err
+	}
+	batch := mergeDuplicateLinkedAccountsNextGroups(groups, checkpoint, size)
+	if len(batch) == 0 {
+		return checkpoint, true, nil
+	}
+	ids := make([]string, 0, len(batch))
+	for _, group := range batch {
+		ids = append(ids, group.original.userID)
+	}
+	if err := apply(ids); err != nil {
+		return checkpoint, false, err
+	}
+	last := batch[len(batch)-1].original
+	return mergeDuplicateLinkedAccountsCheckpoint{DeploymentID: last.deploymentID, Key: last.userID},
+		len(batch) < size, nil
 }

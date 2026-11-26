@@ -5,8 +5,10 @@ package operations
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
@@ -80,20 +82,92 @@ type duplicateCoverage struct {
 // is deleted, every original in it must still exist, hold every link of its duplicates and belong to every
 // group of its duplicates; otherwise the batch stops rather than delete the only record of a person's access.
 func NewDeleteDuplicateUsersOperation() engine.Operation {
-	return newBatchOperation(deleteDuplicateUsersOperationID,
-		"Delete the duplicate users and their group memberships",
-		engine.StoreIDEntityDB, nil,
-		readinessAfterMigrationTable(snapshotDuplicateUsersOperationID, verifyDuplicateUsersDeleted),
-		verifyDuplicateUsersDeleted, deleteDuplicateUsersBatch)
+	return &deleteDuplicateUsersOperation{}
+}
+
+type deleteDuplicateUsersOperation struct{}
+
+func (*deleteDuplicateUsersOperation) Definition() engine.OperationDefinition {
+	return engine.OperationDefinition{
+		ID:               deleteDuplicateUsersOperationID,
+		Description:      "Delete the duplicate users and their group memberships",
+		StoreID:          engine.StoreIDEntityDB,
+		Kind:             engine.OperationKindDataChange,
+		InterruptionMode: engine.InterruptionModeResumable,
+	}
+}
+
+func (*deleteDuplicateUsersOperation) ResolveTargets(
+	_ context.Context,
+	_ engine.ReadAccess,
+	selection engine.MigrationSelection,
+) ([]engine.ExecutionTarget, error) {
+	if len(selection.DeploymentIDs) == 0 {
+		return []engine.ExecutionTarget{{}}, nil
+	}
+	targets := make([]engine.ExecutionTarget, 0, len(selection.DeploymentIDs))
+	for _, deploymentID := range selection.DeploymentIDs {
+		targets = append(targets, engine.ExecutionTarget{DeploymentID: deploymentID})
+	}
+	return targets, nil
+}
+
+func (*deleteDuplicateUsersOperation) CheckReadiness(
+	ctx context.Context,
+	access engine.ReadAccess,
+	_ engine.PlanContext,
+) (engine.ReadinessResult, error) {
+	return readinessAfterMigrationTable(
+		snapshotDuplicateUsersOperationID, verifyDuplicateUsersDeleted)(ctx, access)
+}
+
+func (*deleteDuplicateUsersOperation) PreVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyDuplicateUsersDeleted(ctx, access, target.DeploymentID)
+}
+
+func (*deleteDuplicateUsersOperation) ExecuteBatch(
+	ctx context.Context,
+	execution engine.OperationExecution,
+	checkpointData json.RawMessage,
+) (engine.ResumableBatchResult, error) {
+	checkpoint := deleteDuplicateUsersCheckpoint{}
+	if len(checkpointData) > 0 {
+		if err := json.Unmarshal(checkpointData, &checkpoint); err != nil {
+			return engine.ResumableBatchResult{}, fmt.Errorf(
+				"decode %s checkpoint: %w", deleteDuplicateUsersOperationID, err)
+		}
+	}
+	next, completed, err := deleteDuplicateUsersBatch(ctx, execution.Access(), execution.Target(), checkpoint)
+	if err != nil {
+		return engine.ResumableBatchResult{}, err
+	}
+	encoded, err := json.Marshal(next)
+	if err != nil {
+		return engine.ResumableBatchResult{}, fmt.Errorf(
+			"encode %s checkpoint: %w", deleteDuplicateUsersOperationID, err)
+	}
+	return engine.ResumableBatchResult{CheckpointData: encoded, Completed: completed}, nil
+}
+
+func (*deleteDuplicateUsersOperation) PostVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyDuplicateUsersDeleted(ctx, access, target.DeploymentID)
 }
 
 func deleteDuplicateUsersBatch(
 	ctx context.Context,
 	access engine.ExecutionAccess,
 	target engine.ExecutionTarget,
-	checkpoint batchCheckpoint,
-) (batchCheckpoint, bool, error) {
-	return groupBatchWithIDs(ctx, access, target, checkpoint, deleteDuplicateUsersBatchSize,
+	checkpoint deleteDuplicateUsersCheckpoint,
+) (deleteDuplicateUsersCheckpoint, bool, error) {
+	return deleteDuplicateUsersGroupBatchWithIDs(ctx, access, target, checkpoint, deleteDuplicateUsersBatchSize,
 		func(originalIDs []string) error {
 			coverage, err := readDuplicateCoverage(ctx, access, originalIDs, target.DeploymentID)
 			if err != nil {
@@ -104,7 +178,8 @@ func deleteDuplicateUsersBatch(
 			}
 			ids := textArray(originalIDs)
 			for _, query := range []dbmodel.DBQuery{queryDeleteDuplicateMemberships, queryDeleteDuplicateEntities} {
-				if _, err := access.Execute(ctx, engine.StoreIDEntityDB, query, ids, target.DeploymentID); err != nil {
+				if _, err := access.Execute(ctx, engine.StoreIDEntityDB, query, ids,
+					target.DeploymentID); err != nil {
 					return fmt.Errorf("delete duplicate users: %w", err)
 				}
 			}
@@ -150,7 +225,8 @@ func (c duplicateCoverage) finding() string {
 		findings = append(findings, fmt.Sprintf("%d originals no longer exist", c.missingOriginals))
 	}
 	if c.missingLinks > 0 {
-		findings = append(findings, fmt.Sprintf("%d links of duplicates are missing on their original", c.missingLinks))
+		findings = append(findings, fmt.Sprintf("%d links of duplicates are missing on their original",
+			c.missingLinks))
 	}
 	if c.uncoveredMemberships > 0 {
 		findings = append(findings, fmt.Sprintf("%d group memberships of duplicates are missing on their original",
@@ -176,4 +252,82 @@ func verifyDuplicateUsersDeleted(ctx context.Context, access engine.ReadAccess, 
 	}
 	return engine.VerificationResult{State: engine.VerificationSource, Summary: fmt.Sprintf(
 		"%d duplicate users remain", coverage.remaining)}, nil
+}
+
+// deleteDuplicateUsersCheckpoint is the durable position of this operation: the last deployment and key it committed.
+type deleteDuplicateUsersCheckpoint struct {
+	DeploymentID string `json:"deploymentId,omitempty"`
+	Key          string `json:"key,omitempty"`
+	Processed    int64  `json:"processed,omitempty"`
+}
+
+// deleteDuplicateUsersGroups reads the working table and pairs each original with its duplicates, ordered by
+// deployment and original user ID.
+func deleteDuplicateUsersGroups(ctx context.Context, access engine.ReadAccess, deploymentID string) (
+	[]migrationGroup, error) {
+	users, err := readMigrationUsers(ctx, access, deploymentID)
+	if err != nil {
+		return nil, err
+	}
+	groups, err := groupMigrationUsers(users)
+	if err != nil {
+		return nil, err
+	}
+	// The database collation may order IDs differently from Go; paging compares in Go.
+	sort.SliceStable(groups, func(i, j int) bool {
+		if groups[i].original.deploymentID != groups[j].original.deploymentID {
+			return groups[i].original.deploymentID < groups[j].original.deploymentID
+		}
+		return groups[i].original.userID < groups[j].original.userID
+	})
+	return groups, nil
+}
+
+// deleteDuplicateUsersNextGroups returns up to size groups after the checkpoint, which names the last original
+// processed. The working table holds only duplicate groups, so it is read whole and paged in memory.
+func deleteDuplicateUsersNextGroups(groups []migrationGroup, checkpoint deleteDuplicateUsersCheckpoint,
+	size int) []migrationGroup {
+	start := sort.Search(len(groups), func(index int) bool {
+		group := groups[index].original
+		return group.deploymentID > checkpoint.DeploymentID ||
+			(group.deploymentID == checkpoint.DeploymentID && group.userID > checkpoint.Key)
+	})
+	end := start + size
+	if end > len(groups) {
+		end = len(groups)
+	}
+	return groups[start:end]
+}
+
+// deleteDuplicateUsersGroupBatchWithIDs runs one batch of groups after the checkpoint with a single call that
+// receives the IDs of
+// the batch's originals, and advances the checkpoint past the last group. It is for operations that change
+// the database with one set-based statement joined to the working table.
+//
+//nolint:unparam // each operation passes its own batch size constant, which may differ in future
+func deleteDuplicateUsersGroupBatchWithIDs(
+	ctx context.Context,
+	access engine.ExecutionAccess,
+	target engine.ExecutionTarget,
+	checkpoint deleteDuplicateUsersCheckpoint,
+	size int,
+	apply func(originalIDs []string) error,
+) (deleteDuplicateUsersCheckpoint, bool, error) {
+	groups, err := deleteDuplicateUsersGroups(ctx, access, target.DeploymentID)
+	if err != nil {
+		return checkpoint, false, err
+	}
+	batch := deleteDuplicateUsersNextGroups(groups, checkpoint, size)
+	if len(batch) == 0 {
+		return checkpoint, true, nil
+	}
+	ids := make([]string, 0, len(batch))
+	for _, group := range batch {
+		ids = append(ids, group.original.userID)
+	}
+	if err := apply(ids); err != nil {
+		return checkpoint, false, err
+	}
+	last := batch[len(batch)-1].original
+	return deleteDuplicateUsersCheckpoint{DeploymentID: last.deploymentID, Key: last.userID}, len(batch) < size, nil
 }

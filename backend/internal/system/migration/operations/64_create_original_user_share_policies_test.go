@@ -53,11 +53,11 @@ func TestCreateOriginalUserSharePoliciesBatch(t *testing.T) {
 	access := newFakeAccess().on(queryMigrationUsers, recordedGroupRows()...)
 
 	checkpoint, completed, err := createOriginalUserSharePoliciesBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{})
+		engine.ExecutionTarget{DeploymentID: "dep"}, createOriginalUserSharePoliciesCheckpoint{})
 
 	require.NoError(t, err)
 	assert.True(t, completed)
-	assert.Equal(t, batchCheckpoint{DeploymentID: "dep", Key: "b1"}, checkpoint)
+	assert.Equal(t, createOriginalUserSharePoliciesCheckpoint{DeploymentID: "dep", Key: "b1"}, checkpoint)
 	assert.Equal(t, []string{
 		queryInsertUserSharingPolicy.GetID(), queryInsertUserSharingPolicyUnit.GetID(),
 		queryInsertUserSharingPolicyUnit.GetID(), queryInsertUserSharingPolicyUnit.GetID(),
@@ -73,7 +73,8 @@ func TestCreateOriginalUserSharePoliciesBatchResumesAfterCheckpoint(t *testing.T
 	access := newFakeAccess().on(queryMigrationUsers, recordedGroupRows()...)
 
 	checkpoint, completed, err := createOriginalUserSharePoliciesBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{DeploymentID: "dep", Key: "a1"})
+		engine.ExecutionTarget{DeploymentID: "dep"}, createOriginalUserSharePoliciesCheckpoint{DeploymentID: "dep",
+			Key: "a1"})
 
 	require.NoError(t, err)
 	assert.True(t, completed)
@@ -87,7 +88,7 @@ func TestCreateOriginalUserSharePoliciesSharesAPersonWithOneUserToItsOwnUnit(t *
 	access := newFakeAccess().on(queryMigrationUsers, solo...)
 
 	_, _, err := createOriginalUserSharePoliciesBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{})
+		engine.ExecutionTarget{DeploymentID: "dep"}, createOriginalUserSharePoliciesCheckpoint{})
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{queryInsertUserSharingPolicy.GetID(), queryInsertUserSharingPolicyUnit.GetID()},
@@ -103,12 +104,14 @@ func TestNextMigrationGroupsPagesBySize(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	first := nextMigrationGroups(groups, batchCheckpoint{}, 2)
+	first := createOriginalUserSharePoliciesNextGroups(groups, createOriginalUserSharePoliciesCheckpoint{}, 2)
 	require.Len(t, first, 2)
-	second := nextMigrationGroups(groups, batchCheckpoint{DeploymentID: "dep", Key: "b1"}, 2)
+	second := createOriginalUserSharePoliciesNextGroups(groups,
+		createOriginalUserSharePoliciesCheckpoint{DeploymentID: "dep", Key: "b1"}, 2)
 	require.Len(t, second, 1)
 	assert.Equal(t, "c1", second[0].original.userID)
-	assert.Empty(t, nextMigrationGroups(groups, batchCheckpoint{DeploymentID: "dep", Key: "c1"}, 2))
+	assert.Empty(t, createOriginalUserSharePoliciesNextGroups(groups,
+		createOriginalUserSharePoliciesCheckpoint{DeploymentID: "dep", Key: "c1"}, 2))
 }
 
 func TestVerifyOriginalUserSharePolicies(t *testing.T) {
@@ -157,7 +160,7 @@ func TestRemoveOriginalUserSharePolicies(t *testing.T) {
 	access := newFakeAccess().on(queryMigrationUsers, recordedGroupRows()...)
 
 	_, completed, err := removeOriginalUserSharePoliciesBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{})
+		engine.ExecutionTarget{DeploymentID: "dep"}, createOriginalUserSharePoliciesCheckpoint{})
 
 	require.NoError(t, err)
 	assert.True(t, completed)

@@ -134,6 +134,38 @@ An empty deployment id means the whole store.
 Cursor and uniqueness checks must be deployment aware. A generated value must be unique within its
 deployment, not globally.
 
+## Inner loop style
+
+A resumable operation has two loops with different owners. The **outer loop** belongs to the engine. It
+calls `ExecuteBatch` again and again, one transaction per call, until `Completed`. The **inner loop**
+belongs to the operation. It changes the rows of one batch inside the transaction the engine opened and
+never begins or commits one. Only the checkpoint passes from one call to the next.
+
+Choose the inner style from the change, not from habit:
+
+| Style | Use when | Examples |
+|---|---|---|
+| Row by row | A row's new value is computed in Go, or depends on rows handled earlier in the same batch | `04_backfill_entity_type_handle.go` converts each name to a handle and records it in an in memory set so later rows do not collide. `47_migrate_agent_names_to_attributes.go` transforms each record. |
+| Set based | The change needs only the identifiers of the slice | `69_delete_duplicate_user_assignments.go` and `70_delete_duplicate_users.go` delete the whole slice with one statement per table, passing the user ids as an array. |
+
+Prefer set based when the statement needs no per row logic. Row by row costs about one round trip per row,
+set based costs a constant number of statements per batch.
+
+Where the slice comes from also differs:
+
+- **Cursor over the target table.** Select rows that still need work after the checkpoint, ordered by key
+  and limited to the batch size. Operations 04, 42 to 45, 47, 48 and 49, and 50 do this.
+- **Slice of a working list.** Read the computed list of items, take the next batch size items after the
+  checkpoint, and checkpoint the last one. Operations 63 to 70 do this over the user share working table.
+
+Either way:
+
+- Write only through `execution.Access().Execute`, so the statements join the engine's transaction.
+- Advance the checkpoint to the last item handled.
+- Return `Completed` when the slice is shorter than the batch size, and keep one batch size constant for
+  both the SQL `LIMIT` and that test.
+- An empty slice returns `Completed` with the checkpoint unchanged.
+
 ## Batch behaviour
 
 - Default size 100 (bulk clears of helper tables use 500). Pick a size so one batch is a short transaction. Large JSON rows justify smaller.

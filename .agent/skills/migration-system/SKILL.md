@@ -55,7 +55,7 @@ Do not write an operation before the plan exists and the developer has confirmed
    bookkeeping outside the engine's executors.
 5. **Contract is explicit and irreversible by default.** The generic phase command refuses it. Once a
    contract operation completes without a rollback operation, complete rollback is blocked.
-6. **Releases are immutable once shipped.** Never edit the plan or manifest of a released version, or an operation that a released version uses. Operations are shared, so an edit changes every release that lists them. Add a new operation instead.
+6. **Releases are immutable once shipped.** Never edit the plan or manifest of a released version, or an operation that a released version uses. Operations are shared, so an edit changes every release that lists them. Add a new operation instead. The same applies to code an operation depends on: a shared helper must not carry migration behaviour, see the independence rule in [migration-operation](../migration-operation/SKILL.md).
    Fix forward with a new release.
 7. **PostgreSQL only.** Every SQL operation needs an explicit PostgreSQL implementation. A query with no
    text for the active database type is refused.

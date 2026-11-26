@@ -5,6 +5,7 @@ package operations
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -93,31 +94,180 @@ type groupMembership struct {
 // that unit. The original reaches the duplicate's unit through its sharing policy, so the membership is valid
 // there, and it gains that unit's roles only through that unit's groups.
 func NewAddOriginalsToDuplicateGroupsOperation() engine.Operation {
-	return newBatchOperation(addOriginalsToDuplicateGroupsOperationID,
-		"Add each original user to the groups of its duplicates",
-		engine.StoreIDEntityDB, []engine.StoreID{engine.StoreIDConfigDB},
-		readinessAfterMigrationTable(snapshotDuplicateUsersOperationID, verifyOriginalsInDuplicateGroups),
-		verifyOriginalsInDuplicateGroups, addOriginalsToDuplicateGroupsBatch)
+	return &addOriginalsToDuplicateGroupsOperation{}
+}
+
+type addOriginalsToDuplicateGroupsOperation struct{}
+
+func (*addOriginalsToDuplicateGroupsOperation) Definition() engine.OperationDefinition {
+	return engine.OperationDefinition{
+		ID:               addOriginalsToDuplicateGroupsOperationID,
+		Description:      "Add each original user to the groups of its duplicates",
+		StoreID:          engine.StoreIDEntityDB,
+		ReadStoreIDs:     []engine.StoreID{engine.StoreIDConfigDB},
+		Kind:             engine.OperationKindDataChange,
+		InterruptionMode: engine.InterruptionModeResumable,
+	}
+}
+
+func (*addOriginalsToDuplicateGroupsOperation) ResolveTargets(
+	_ context.Context,
+	_ engine.ReadAccess,
+	selection engine.MigrationSelection,
+) ([]engine.ExecutionTarget, error) {
+	if len(selection.DeploymentIDs) == 0 {
+		return []engine.ExecutionTarget{{}}, nil
+	}
+	targets := make([]engine.ExecutionTarget, 0, len(selection.DeploymentIDs))
+	for _, deploymentID := range selection.DeploymentIDs {
+		targets = append(targets, engine.ExecutionTarget{DeploymentID: deploymentID})
+	}
+	return targets, nil
+}
+
+func (*addOriginalsToDuplicateGroupsOperation) CheckReadiness(
+	ctx context.Context,
+	access engine.ReadAccess,
+	_ engine.PlanContext,
+) (engine.ReadinessResult, error) {
+	return readinessAfterMigrationTable(
+		snapshotDuplicateUsersOperationID, verifyOriginalsInDuplicateGroups)(ctx, access)
+}
+
+func (*addOriginalsToDuplicateGroupsOperation) PreVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyOriginalsInDuplicateGroups(ctx, access, target.DeploymentID)
+}
+
+func (*addOriginalsToDuplicateGroupsOperation) ExecuteBatch(
+	ctx context.Context,
+	execution engine.OperationExecution,
+	checkpointData json.RawMessage,
+) (engine.ResumableBatchResult, error) {
+	checkpoint := addOriginalsToDuplicateGroupsCheckpoint{}
+	if len(checkpointData) > 0 {
+		if err := json.Unmarshal(checkpointData, &checkpoint); err != nil {
+			return engine.ResumableBatchResult{}, fmt.Errorf(
+				"decode %s checkpoint: %w", addOriginalsToDuplicateGroupsOperationID, err)
+		}
+	}
+	next, completed, err := addOriginalsToDuplicateGroupsBatch(ctx, execution.Access(), execution.Target(),
+		checkpoint)
+	if err != nil {
+		return engine.ResumableBatchResult{}, err
+	}
+	encoded, err := json.Marshal(next)
+	if err != nil {
+		return engine.ResumableBatchResult{}, fmt.Errorf(
+			"encode %s checkpoint: %w", addOriginalsToDuplicateGroupsOperationID, err)
+	}
+	return engine.ResumableBatchResult{CheckpointData: encoded, Completed: completed}, nil
+}
+
+func (*addOriginalsToDuplicateGroupsOperation) PostVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyOriginalsInDuplicateGroups(ctx, access, target.DeploymentID)
 }
 
 // NewRollbackAddOriginalsToDuplicateGroupsOperation returns the rollback of the matching forward operation.
 func NewRollbackAddOriginalsToDuplicateGroupsOperation() engine.RollbackOperation {
-	return &rollbackBatchOperation{
-		batchOperation: newBatchOperation(addOriginalsToDuplicateGroupsRollbackID,
-			"Remove the group memberships added to original users",
-			engine.StoreIDEntityDB, []engine.StoreID{engine.StoreIDConfigDB}, nil,
-			verifyAddedMembershipsRemoved, removeAddedMembershipsBatch),
-		forwardID: addOriginalsToDuplicateGroupsOperationID,
+	return &rollbackAddOriginalsToDuplicateGroupsOperation{}
+}
+
+type rollbackAddOriginalsToDuplicateGroupsOperation struct{}
+
+func (*rollbackAddOriginalsToDuplicateGroupsOperation) Definition() engine.OperationDefinition {
+	return engine.OperationDefinition{
+		ID:               addOriginalsToDuplicateGroupsRollbackID,
+		Description:      "Remove the group memberships added to original users",
+		StoreID:          engine.StoreIDEntityDB,
+		ReadStoreIDs:     []engine.StoreID{engine.StoreIDConfigDB},
+		Kind:             engine.OperationKindDataChange,
+		InterruptionMode: engine.InterruptionModeResumable,
 	}
+}
+
+func (*rollbackAddOriginalsToDuplicateGroupsOperation) ResolveTargets(
+	_ context.Context,
+	_ engine.ReadAccess,
+	selection engine.MigrationSelection,
+) ([]engine.ExecutionTarget, error) {
+	if len(selection.DeploymentIDs) == 0 {
+		return []engine.ExecutionTarget{{}}, nil
+	}
+	targets := make([]engine.ExecutionTarget, 0, len(selection.DeploymentIDs))
+	for _, deploymentID := range selection.DeploymentIDs {
+		targets = append(targets, engine.ExecutionTarget{DeploymentID: deploymentID})
+	}
+	return targets, nil
+}
+
+func (*rollbackAddOriginalsToDuplicateGroupsOperation) CheckReadiness(
+	ctx context.Context,
+	access engine.ReadAccess,
+	_ engine.PlanContext,
+) (engine.ReadinessResult, error) {
+	return readinessFromVerification(ctx, access, verifyAddedMembershipsRemoved)
+}
+
+func (*rollbackAddOriginalsToDuplicateGroupsOperation) PreVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyAddedMembershipsRemoved(ctx, access, target.DeploymentID)
+}
+
+func (*rollbackAddOriginalsToDuplicateGroupsOperation) ExecuteBatch(
+	ctx context.Context,
+	execution engine.OperationExecution,
+	checkpointData json.RawMessage,
+) (engine.ResumableBatchResult, error) {
+	checkpoint := addOriginalsToDuplicateGroupsCheckpoint{}
+	if len(checkpointData) > 0 {
+		if err := json.Unmarshal(checkpointData, &checkpoint); err != nil {
+			return engine.ResumableBatchResult{}, fmt.Errorf(
+				"decode %s checkpoint: %w", addOriginalsToDuplicateGroupsRollbackID, err)
+		}
+	}
+	next, completed, err := removeAddedMembershipsBatch(ctx, execution.Access(), execution.Target(), checkpoint)
+	if err != nil {
+		return engine.ResumableBatchResult{}, err
+	}
+	encoded, err := json.Marshal(next)
+	if err != nil {
+		return engine.ResumableBatchResult{}, fmt.Errorf(
+			"encode %s checkpoint: %w", addOriginalsToDuplicateGroupsRollbackID, err)
+	}
+	return engine.ResumableBatchResult{CheckpointData: encoded, Completed: completed}, nil
+}
+
+func (*rollbackAddOriginalsToDuplicateGroupsOperation) PostVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyAddedMembershipsRemoved(ctx, access, target.DeploymentID)
+}
+
+func (*rollbackAddOriginalsToDuplicateGroupsOperation) ForwardOperationID() engine.OperationID {
+	return addOriginalsToDuplicateGroupsOperationID
 }
 
 func addOriginalsToDuplicateGroupsBatch(
 	ctx context.Context,
 	access engine.ExecutionAccess,
 	target engine.ExecutionTarget,
-	checkpoint batchCheckpoint,
-) (batchCheckpoint, bool, error) {
-	return groupBatchWithIDs(ctx, access, target, checkpoint, addOriginalsToDuplicateGroupsBatchSize,
+	checkpoint addOriginalsToDuplicateGroupsCheckpoint,
+) (addOriginalsToDuplicateGroupsCheckpoint, bool, error) {
+	return addOriginalsToDuplicateGroupsGroupBatchWithIDs(ctx, access, target, checkpoint,
+		addOriginalsToDuplicateGroupsBatchSize,
 		func(originalIDs []string) error {
 			if _, err := access.Execute(ctx, engine.StoreIDEntityDB, queryAddOriginalMemberships,
 				textArray(originalIDs), target.DeploymentID); err != nil {
@@ -131,9 +281,10 @@ func removeAddedMembershipsBatch(
 	ctx context.Context,
 	access engine.ExecutionAccess,
 	target engine.ExecutionTarget,
-	checkpoint batchCheckpoint,
-) (batchCheckpoint, bool, error) {
-	return groupBatch(ctx, access, target, checkpoint, addOriginalsToDuplicateGroupsBatchSize,
+	checkpoint addOriginalsToDuplicateGroupsCheckpoint,
+) (addOriginalsToDuplicateGroupsCheckpoint, bool, error) {
+	return addOriginalsToDuplicateGroupsGroupBatch(ctx, access, target, checkpoint,
+		addOriginalsToDuplicateGroupsBatchSize,
 		func(group migrationGroup) error {
 			original := group.original
 			for _, groupID := range original.addedGroupIDs {
@@ -162,7 +313,7 @@ func verifyOriginalsInDuplicateGroups(
 	access engine.ReadAccess,
 	deploymentID string,
 ) (engine.VerificationResult, error) {
-	groups, err := readMigrationGroups(ctx, access, deploymentID)
+	groups, err := addOriginalsToDuplicateGroupsGroups(ctx, access, deploymentID)
 	if err != nil {
 		return engine.VerificationResult{}, err
 	}
@@ -284,7 +435,7 @@ func verifyAddedMembershipsRemoved(
 	access engine.ReadAccess,
 	deploymentID string,
 ) (engine.VerificationResult, error) {
-	groups, err := readMigrationGroups(ctx, access, deploymentID)
+	groups, err := addOriginalsToDuplicateGroupsGroups(ctx, access, deploymentID)
 	if err != nil {
 		return engine.VerificationResult{}, err
 	}
@@ -326,4 +477,112 @@ func readGroupMemberships(
 		memberships = append(memberships, groupMembership{memberID: memberID, groupID: groupID, groupOU: groupOU})
 	}
 	return memberships, nil
+}
+
+// addOriginalsToDuplicateGroupsCheckpoint is the durable position of this operation: the last deployment and key
+// it committed.
+type addOriginalsToDuplicateGroupsCheckpoint struct {
+	DeploymentID string `json:"deploymentId,omitempty"`
+	Key          string `json:"key,omitempty"`
+	Processed    int64  `json:"processed,omitempty"`
+}
+
+// addOriginalsToDuplicateGroupsGroups reads the working table and pairs each original with its duplicates, ordered by
+// deployment and original user ID.
+func addOriginalsToDuplicateGroupsGroups(ctx context.Context, access engine.ReadAccess, deploymentID string) (
+	[]migrationGroup, error) {
+	users, err := readMigrationUsers(ctx, access, deploymentID)
+	if err != nil {
+		return nil, err
+	}
+	groups, err := groupMigrationUsers(users)
+	if err != nil {
+		return nil, err
+	}
+	// The database collation may order IDs differently from Go; paging compares in Go.
+	sort.SliceStable(groups, func(i, j int) bool {
+		if groups[i].original.deploymentID != groups[j].original.deploymentID {
+			return groups[i].original.deploymentID < groups[j].original.deploymentID
+		}
+		return groups[i].original.userID < groups[j].original.userID
+	})
+	return groups, nil
+}
+
+// addOriginalsToDuplicateGroupsNextGroups returns up to size groups after the checkpoint, which names the last
+// original
+// processed. The working table holds only duplicate groups, so it is read whole and paged in memory.
+func addOriginalsToDuplicateGroupsNextGroups(groups []migrationGroup,
+	checkpoint addOriginalsToDuplicateGroupsCheckpoint, size int) []migrationGroup {
+	start := sort.Search(len(groups), func(index int) bool {
+		group := groups[index].original
+		return group.deploymentID > checkpoint.DeploymentID ||
+			(group.deploymentID == checkpoint.DeploymentID && group.userID > checkpoint.Key)
+	})
+	end := start + size
+	if end > len(groups) {
+		end = len(groups)
+	}
+	return groups[start:end]
+}
+
+// addOriginalsToDuplicateGroupsGroupBatch runs one batch of groups after the checkpoint and advances it past the
+// last group.
+//
+//nolint:unparam // each operation passes its own batch size constant, which may differ in future
+func addOriginalsToDuplicateGroupsGroupBatch(
+	ctx context.Context,
+	access engine.ExecutionAccess,
+	target engine.ExecutionTarget,
+	checkpoint addOriginalsToDuplicateGroupsCheckpoint,
+	size int,
+	apply func(group migrationGroup) error,
+) (addOriginalsToDuplicateGroupsCheckpoint, bool, error) {
+	groups, err := addOriginalsToDuplicateGroupsGroups(ctx, access, target.DeploymentID)
+	if err != nil {
+		return checkpoint, false, err
+	}
+	batch := addOriginalsToDuplicateGroupsNextGroups(groups, checkpoint, size)
+	for _, group := range batch {
+		if err := apply(group); err != nil {
+			return checkpoint, false, err
+		}
+		checkpoint = addOriginalsToDuplicateGroupsCheckpoint{DeploymentID: group.original.deploymentID,
+			Key: group.original.userID}
+	}
+	return checkpoint, len(batch) < size, nil
+}
+
+// addOriginalsToDuplicateGroupsGroupBatchWithIDs runs one batch of groups after the checkpoint with a single call
+// that receives the IDs of
+// the batch's originals, and advances the checkpoint past the last group. It is for operations that change
+// the database with one set-based statement joined to the working table.
+//
+//nolint:unparam // each operation passes its own batch size constant, which may differ in future
+func addOriginalsToDuplicateGroupsGroupBatchWithIDs(
+	ctx context.Context,
+	access engine.ExecutionAccess,
+	target engine.ExecutionTarget,
+	checkpoint addOriginalsToDuplicateGroupsCheckpoint,
+	size int,
+	apply func(originalIDs []string) error,
+) (addOriginalsToDuplicateGroupsCheckpoint, bool, error) {
+	groups, err := addOriginalsToDuplicateGroupsGroups(ctx, access, target.DeploymentID)
+	if err != nil {
+		return checkpoint, false, err
+	}
+	batch := addOriginalsToDuplicateGroupsNextGroups(groups, checkpoint, size)
+	if len(batch) == 0 {
+		return checkpoint, true, nil
+	}
+	ids := make([]string, 0, len(batch))
+	for _, group := range batch {
+		ids = append(ids, group.original.userID)
+	}
+	if err := apply(ids); err != nil {
+		return checkpoint, false, err
+	}
+	last := batch[len(batch)-1].original
+	return addOriginalsToDuplicateGroupsCheckpoint{DeploymentID: last.deploymentID, Key: last.userID},
+		len(batch) < size, nil
 }

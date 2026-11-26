@@ -5,6 +5,7 @@ package operations
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -137,21 +138,168 @@ type emailGroupKey struct {
 
 // NewSnapshotDuplicateUsersOperation returns the snapshot duplicate users operation.
 func NewSnapshotDuplicateUsersOperation() engine.Operation {
-	return newBatchOperation(snapshotDuplicateUsersOperationID,
-		"Record every user by email, the original that survives and the organization unit that will own it",
-		engine.StoreIDEntityDB, nil,
-		readinessAfterMigrationTable(createUserShareMigrationTableOperationID, verifySnapshotDuplicateUsers),
-		verifySnapshotDuplicateUsers, snapshotDuplicateUsersBatch)
+	return &snapshotDuplicateUsersOperation{}
+}
+
+type snapshotDuplicateUsersOperation struct{}
+
+func (*snapshotDuplicateUsersOperation) Definition() engine.OperationDefinition {
+	return engine.OperationDefinition{
+		ID: snapshotDuplicateUsersOperationID,
+		Description: "Record every user by email, the original that survives and " +
+			"the organization unit that will own it",
+		StoreID:          engine.StoreIDEntityDB,
+		Kind:             engine.OperationKindDataChange,
+		InterruptionMode: engine.InterruptionModeResumable,
+	}
+}
+
+func (*snapshotDuplicateUsersOperation) ResolveTargets(
+	_ context.Context,
+	_ engine.ReadAccess,
+	selection engine.MigrationSelection,
+) ([]engine.ExecutionTarget, error) {
+	if len(selection.DeploymentIDs) == 0 {
+		return []engine.ExecutionTarget{{}}, nil
+	}
+	targets := make([]engine.ExecutionTarget, 0, len(selection.DeploymentIDs))
+	for _, deploymentID := range selection.DeploymentIDs {
+		targets = append(targets, engine.ExecutionTarget{DeploymentID: deploymentID})
+	}
+	return targets, nil
+}
+
+func (*snapshotDuplicateUsersOperation) CheckReadiness(
+	ctx context.Context,
+	access engine.ReadAccess,
+	_ engine.PlanContext,
+) (engine.ReadinessResult, error) {
+	return readinessAfterMigrationTable(
+		createUserShareMigrationTableOperationID, verifySnapshotDuplicateUsers)(ctx, access)
+}
+
+func (*snapshotDuplicateUsersOperation) PreVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifySnapshotDuplicateUsers(ctx, access, target.DeploymentID)
+}
+
+func (*snapshotDuplicateUsersOperation) ExecuteBatch(
+	ctx context.Context,
+	execution engine.OperationExecution,
+	checkpointData json.RawMessage,
+) (engine.ResumableBatchResult, error) {
+	checkpoint := snapshotDuplicateUsersCheckpoint{}
+	if len(checkpointData) > 0 {
+		if err := json.Unmarshal(checkpointData, &checkpoint); err != nil {
+			return engine.ResumableBatchResult{}, fmt.Errorf(
+				"decode %s checkpoint: %w", snapshotDuplicateUsersOperationID, err)
+		}
+	}
+	next, completed, err := snapshotDuplicateUsersBatch(ctx, execution.Access(), execution.Target(), checkpoint)
+	if err != nil {
+		return engine.ResumableBatchResult{}, err
+	}
+	encoded, err := json.Marshal(next)
+	if err != nil {
+		return engine.ResumableBatchResult{}, fmt.Errorf(
+			"encode %s checkpoint: %w", snapshotDuplicateUsersOperationID, err)
+	}
+	return engine.ResumableBatchResult{CheckpointData: encoded, Completed: completed}, nil
+}
+
+func (*snapshotDuplicateUsersOperation) PostVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifySnapshotDuplicateUsers(ctx, access, target.DeploymentID)
 }
 
 // NewRollbackSnapshotDuplicateUsersOperation returns the rollback operation that undoes snapshot duplicate users.
 func NewRollbackSnapshotDuplicateUsersOperation() engine.RollbackOperation {
-	return &rollbackBatchOperation{
-		batchOperation: newBatchOperation(snapshotDuplicateUsersRollbackID,
-			"Remove the recorded users", engine.StoreIDEntityDB, nil, nil,
-			verifyMigrationTableCleared, clearMigrationTableBatch),
-		forwardID: snapshotDuplicateUsersOperationID,
+	return &rollbackSnapshotDuplicateUsersOperation{}
+}
+
+type rollbackSnapshotDuplicateUsersOperation struct{}
+
+func (*rollbackSnapshotDuplicateUsersOperation) Definition() engine.OperationDefinition {
+	return engine.OperationDefinition{
+		ID:               snapshotDuplicateUsersRollbackID,
+		Description:      "Remove the recorded users",
+		StoreID:          engine.StoreIDEntityDB,
+		Kind:             engine.OperationKindDataChange,
+		InterruptionMode: engine.InterruptionModeResumable,
 	}
+}
+
+func (*rollbackSnapshotDuplicateUsersOperation) ResolveTargets(
+	_ context.Context,
+	_ engine.ReadAccess,
+	selection engine.MigrationSelection,
+) ([]engine.ExecutionTarget, error) {
+	if len(selection.DeploymentIDs) == 0 {
+		return []engine.ExecutionTarget{{}}, nil
+	}
+	targets := make([]engine.ExecutionTarget, 0, len(selection.DeploymentIDs))
+	for _, deploymentID := range selection.DeploymentIDs {
+		targets = append(targets, engine.ExecutionTarget{DeploymentID: deploymentID})
+	}
+	return targets, nil
+}
+
+func (*rollbackSnapshotDuplicateUsersOperation) CheckReadiness(
+	ctx context.Context,
+	access engine.ReadAccess,
+	_ engine.PlanContext,
+) (engine.ReadinessResult, error) {
+	return readinessFromVerification(ctx, access, verifyMigrationTableCleared)
+}
+
+func (*rollbackSnapshotDuplicateUsersOperation) PreVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyMigrationTableCleared(ctx, access, target.DeploymentID)
+}
+
+func (*rollbackSnapshotDuplicateUsersOperation) ExecuteBatch(
+	ctx context.Context,
+	execution engine.OperationExecution,
+	checkpointData json.RawMessage,
+) (engine.ResumableBatchResult, error) {
+	checkpoint := snapshotDuplicateUsersCheckpoint{}
+	if len(checkpointData) > 0 {
+		if err := json.Unmarshal(checkpointData, &checkpoint); err != nil {
+			return engine.ResumableBatchResult{}, fmt.Errorf(
+				"decode %s checkpoint: %w", snapshotDuplicateUsersRollbackID, err)
+		}
+	}
+	next, completed, err := clearMigrationTableBatch(ctx, execution.Access(), execution.Target(), checkpoint)
+	if err != nil {
+		return engine.ResumableBatchResult{}, err
+	}
+	encoded, err := json.Marshal(next)
+	if err != nil {
+		return engine.ResumableBatchResult{}, fmt.Errorf(
+			"encode %s checkpoint: %w", snapshotDuplicateUsersRollbackID, err)
+	}
+	return engine.ResumableBatchResult{CheckpointData: encoded, Completed: completed}, nil
+}
+
+func (*rollbackSnapshotDuplicateUsersOperation) PostVerify(
+	ctx context.Context,
+	access engine.ReadAccess,
+	target engine.ExecutionTarget,
+) (engine.VerificationResult, error) {
+	return verifyMigrationTableCleared(ctx, access, target.DeploymentID)
+}
+
+func (*rollbackSnapshotDuplicateUsersOperation) ForwardOperationID() engine.OperationID {
+	return snapshotDuplicateUsersOperationID
 }
 
 // snapshotDuplicateUsersBatch records the next page of email groups with one INSERT ... SELECT over the
@@ -160,8 +308,8 @@ func snapshotDuplicateUsersBatch(
 	ctx context.Context,
 	access engine.ExecutionAccess,
 	target engine.ExecutionTarget,
-	checkpoint batchCheckpoint,
-) (batchCheckpoint, bool, error) {
+	checkpoint snapshotDuplicateUsersCheckpoint,
+) (snapshotDuplicateUsersCheckpoint, bool, error) {
 	keys, err := readEmailKeys(ctx, access, target.DeploymentID, checkpoint, snapshotDuplicateUsersBatchSize)
 	if err != nil {
 		return checkpoint, false, err
@@ -186,7 +334,7 @@ func snapshotDuplicateUsersBatch(
 		return checkpoint, false, fmt.Errorf("record users: %w", err)
 	}
 	last := keys[len(keys)-1]
-	next := batchCheckpoint{DeploymentID: last.deploymentID, Key: last.emailKey}
+	next := snapshotDuplicateUsersCheckpoint{DeploymentID: last.deploymentID, Key: last.emailKey}
 	return next, len(keys) < snapshotDuplicateUsersBatchSize, nil
 }
 
@@ -194,7 +342,7 @@ func readEmailKeys(
 	ctx context.Context,
 	access engine.ReadAccess,
 	deploymentID string,
-	checkpoint batchCheckpoint,
+	checkpoint snapshotDuplicateUsersCheckpoint,
 	limit int,
 ) ([]emailGroupKey, error) {
 	rows, err := access.Query(ctx, engine.StoreIDEntityDB, queryUserEmailKeys,
@@ -218,8 +366,8 @@ func clearMigrationTableBatch(
 	ctx context.Context,
 	access engine.ExecutionAccess,
 	target engine.ExecutionTarget,
-	checkpoint batchCheckpoint,
-) (batchCheckpoint, bool, error) {
+	checkpoint snapshotDuplicateUsersCheckpoint,
+) (snapshotDuplicateUsersCheckpoint, bool, error) {
 	deleted, err := access.Execute(ctx, engine.StoreIDEntityDB, queryClearMigrationUsers,
 		target.DeploymentID, clearMigrationTableBatchSize)
 	if err != nil {
@@ -293,4 +441,12 @@ func verifyMigrationTableCleared(
 	}
 	return engine.VerificationResult{State: engine.VerificationSource, Summary: fmt.Sprintf(
 		"The user share migration table holds %d users", len(users))}, nil
+}
+
+// snapshotDuplicateUsersCheckpoint is the durable position of this operation: the last deployment and key it
+// committed.
+type snapshotDuplicateUsersCheckpoint struct {
+	DeploymentID string `json:"deploymentId,omitempty"`
+	Key          string `json:"key,omitempty"`
+	Processed    int64  `json:"processed,omitempty"`
 }

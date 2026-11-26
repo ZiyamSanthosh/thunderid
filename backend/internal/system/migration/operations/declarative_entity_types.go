@@ -55,12 +55,3 @@ func (s *declarativeEntityTypeSource) list(ctx context.Context) ([]DeclarativeEn
 	})
 	return s.types, s.err
 }
-
-// withDeclaredEntityTypes attaches the declarative entity type source to an operation config.
-func withDeclaredEntityTypes(
-	declared *declarativeEntityTypeSource,
-	config entityTypeReferenceOperationConfig,
-) entityTypeReferenceOperationConfig {
-	config.declared = declared
-	return config
-}

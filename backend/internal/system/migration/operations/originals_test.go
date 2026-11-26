@@ -25,11 +25,11 @@ func TestRehomeOriginalUsersBatchMovesTheBatchWithOneStatement(t *testing.T) {
 	access := newFakeAccess().on(queryMigrationUsers, recordedGroupRows()...)
 
 	checkpoint, completed, err := rehomeOriginalUsersBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{})
+		engine.ExecutionTarget{DeploymentID: "dep"}, rehomeOriginalUsersCheckpoint{})
 
 	require.NoError(t, err)
 	assert.True(t, completed)
-	assert.Equal(t, batchCheckpoint{DeploymentID: "dep", Key: "b1"}, checkpoint)
+	assert.Equal(t, rehomeOriginalUsersCheckpoint{DeploymentID: "dep", Key: "b1"}, checkpoint)
 	require.Len(t, access.executed, 1)
 	assert.Equal(t, queryMoveOriginals.GetID(), access.executed[0].queryID)
 	assert.Equal(t, []interface{}{`{"a1","b1"}`, "dep"}, access.executed[0].args)
@@ -38,7 +38,7 @@ func TestRehomeOriginalUsersBatchMovesTheBatchWithOneStatement(t *testing.T) {
 	assert.Equal(t, rehomeOriginalUsersOperationID, rollback.ForwardOperationID())
 	back := newFakeAccess().on(queryMigrationUsers, recordedGroupRows()...)
 	_, _, err = returnOriginalUsersBatch(context.Background(), back, engine.ExecutionTarget{DeploymentID: "dep"},
-		batchCheckpoint{})
+		rehomeOriginalUsersCheckpoint{})
 	require.NoError(t, err)
 	assert.Equal(t, queryReturnOriginals.GetID(), back.executed[0].queryID)
 }
@@ -107,11 +107,11 @@ func TestMergeDuplicateLinkedAccountsBatchUsesSetStatements(t *testing.T) {
 	access := newFakeAccess().on(queryMigrationUsers, recordedGroupRows()...).on(queryLinkConflicts)
 
 	checkpoint, completed, err := mergeDuplicateLinkedAccountsBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{})
+		engine.ExecutionTarget{DeploymentID: "dep"}, mergeDuplicateLinkedAccountsCheckpoint{})
 
 	require.NoError(t, err)
 	assert.True(t, completed)
-	assert.Equal(t, batchCheckpoint{DeploymentID: "dep", Key: "b1"}, checkpoint)
+	assert.Equal(t, mergeDuplicateLinkedAccountsCheckpoint{DeploymentID: "dep", Key: "b1"}, checkpoint)
 	assert.Equal(t, []string{queryMergeLinkedAccounts.GetID(), queryIndexLinkedAccounts.GetID()},
 		access.executedIDs())
 	for _, statement := range access.executed {
@@ -136,7 +136,7 @@ func TestMergeDuplicateLinkedAccountsRefusesDifferentSubjectsOfOneConnection(t *
 	access := newFakeAccess().on(queryMigrationUsers, recordedGroupRows()...).on(queryLinkConflicts, conflict)
 
 	_, _, err := mergeDuplicateLinkedAccountsBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{})
+		engine.ExecutionTarget{DeploymentID: "dep"}, mergeDuplicateLinkedAccountsCheckpoint{})
 	require.ErrorContains(t, err, `different subjects of connection "google"`)
 	assert.Empty(t, access.executed)
 
@@ -186,7 +186,7 @@ func TestRestoreOriginalLinksBatch(t *testing.T) {
 	access := newFakeAccess().on(queryMigrationUsers, recordedGroupRows()...)
 
 	_, completed, err := restoreOriginalLinksBatch(context.Background(), access,
-		engine.ExecutionTarget{DeploymentID: "dep"}, batchCheckpoint{})
+		engine.ExecutionTarget{DeploymentID: "dep"}, mergeDuplicateLinkedAccountsCheckpoint{})
 
 	require.NoError(t, err)
 	assert.True(t, completed)
