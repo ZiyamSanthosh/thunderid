@@ -1,17 +1,15 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-window.__THUNDERID_RUNTIME_CONFIG__ = {
+window.__IAM_RUNTIME_CONFIG__ = {
   brand: {
-    product_name: 'ThunderID',
+    product_name: 'Choreo Identity & Access Management',
     favicon: {
       light: 'assets/images/favicon.ico',
       dark: 'assets/images/favicon-inverted.ico',
     },
   },
   documentation: {
-    baseUrl: 'https://thunderid.dev/docs/v1.0.x',
-    releasesUrl: 'https://thunderid.dev/data/releases.json',
     links: {
       users: '',
     },
@@ -31,13 +29,13 @@ window.__THUNDERID_RUNTIME_CONFIG__ = {
   //   public_url: 'https://gate.example.com',   // or hostname/port/scheme
   // },
 
-  // Optional: usage telemetry. Off until an endpoint is set. The console adds how the ThunderID API's
+  // Optional: usage telemetry. Off until an endpoint is set. The console adds how the server API's
   // calls are named, so only where events go is needed. Only codes are sent: route patterns, ids and
   // error codes, never a URL with its query or anything a user typed.
   // sdk: {
   //   telemetry: {
   //     endpoint: '/telemetry/v1/logs',   // a path on this origin or a full https URL
-  //     prefix: 'thunderid',
+  //     prefix: 'iam',
   //   },
   // },
 };

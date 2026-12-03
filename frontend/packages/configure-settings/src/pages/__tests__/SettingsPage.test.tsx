@@ -74,17 +74,17 @@ const renderAt = (path = '/settings'): RenderResult => render(pageAt(path));
 const tabNames = (): string[] => screen.getAllByRole('tab').map((tab) => tab.textContent ?? '');
 
 describe('SettingsPage', () => {
-  const runtimeConfig = window.__THUNDERID_RUNTIME_CONFIG__;
+  const runtimeConfig = window.__IAM_RUNTIME_CONFIG__;
 
   beforeAll(() => {
-    window.__THUNDERID_RUNTIME_CONFIG__ = {
+    window.__IAM_RUNTIME_CONFIG__ = {
       brand: {product_name: PRODUCT_NAME, favicon: {light: '', dark: ''}},
       client: {base: '/console', client_id: 'CONSOLE'},
     };
   });
 
   afterAll(() => {
-    window.__THUNDERID_RUNTIME_CONFIG__ = runtimeConfig;
+    window.__IAM_RUNTIME_CONFIG__ = runtimeConfig;
   });
 
   beforeEach(() => {

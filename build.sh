@@ -1022,12 +1022,12 @@ function stage_quickstart_pack() {
     # The browser enforces the CP's own Content-Security-Policy, not auth-dp's, on every fetch the
     # console page makes — including the cross-origin token exchange the trusted_issuer config
     # above now sends to auth-dp. The shared csp.yaml's default connect-src only allows the page's
-    # own origin plus thunderid.dev, so without this the browser blocks that fetch outright
+    # own origin only, so without this the browser blocks that fetch outright
     # (visible as a CSP console error, not an API error). Patched into this copy only, right after
-    # the one other allowed connect-src entry.
+    # the console's own connect-src entry.
     awk -v port="$QUICKSTART_AUTH_DP_PORT" '
         { print }
-        /"https:\/\/thunderid\.dev"/ { print "          - \"https://localhost:" port "\"" }
+        /^        connect-src:$/ { getline; print; print "          - \"https://localhost:" port "\"" }
     ' "$cp_dir/config/resources/server_configs/csp.yaml" > "$cp_dir/config/resources/server_configs/csp.yaml.tmp"
     mv "$cp_dir/config/resources/server_configs/csp.yaml.tmp" "$cp_dir/config/resources/server_configs/csp.yaml"
 
@@ -1069,6 +1069,20 @@ function stage_quickstart_pack() {
         fi
     done
 
+    # This pack signs users in through OAuth 2.0/OIDC and flows only, so the Direct API endpoints
+    # (/auth/**, /register/passkey/**) are not registered on either Data Plane, and the CP Console
+    # does not list them. The AuthZEN /access/** endpoints are not affected.
+    printf '\ndirect_api:\n  enabled: false\n' >> "$auth_dp_dir/deployment.yaml"
+    printf '\ndirect_api:\n  enabled: false\n' >> "$dp_dir/deployment.yaml"
+    awk '
+        /^};$/ { print "  direct_api: { enabled: false }," }
+        { print }
+    ' "$cp_dir/$CONSOLE_APP_DIST_DIR/config.js" > "$cp_dir/$CONSOLE_APP_DIST_DIR/config.js.tmp"
+    mv "$cp_dir/$CONSOLE_APP_DIST_DIR/config.js.tmp" "$cp_dir/$CONSOLE_APP_DIST_DIR/config.js"
+
+    assert_patched "$auth_dp_dir/deployment.yaml" "direct_api:"
+    assert_patched "$dp_dir/deployment.yaml" "direct_api:"
+    assert_patched "$cp_dir/$CONSOLE_APP_DIST_DIR/config.js" "direct_api: { enabled: false },"
     assert_patched "$auth_dp_dir/bootstrap/control-plane-resource-server.yaml" "identifier: https://localhost:$QUICKSTART_CP_PORT"
     assert_patched "$auth_dp_dir/deployment.yaml" "port: $QUICKSTART_AUTH_DP_PORT"
     assert_patched "$dp_dir/bootstrap/01-default-resources.yaml" "Service Desk Administrators"

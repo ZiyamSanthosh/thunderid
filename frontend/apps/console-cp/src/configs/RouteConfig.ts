@@ -110,7 +110,7 @@ export const ROUTE_SEGMENTS = {
   gateways: 'gateways',
   deploy: 'deploy',
   // Where a gateway's own page is, before its id: as the deployment sets it, else under Deploy.
-  deployTargets: window.__THUNDERID_RUNTIME_CONFIG__?.deploy?.gateway_path ?? 'deploy/gateways',
+  deployTargets: window.__IAM_RUNTIME_CONFIG__?.deploy?.gateway_path ?? 'deploy/gateways',
 } as const;
 
 const RouteConfig: RouteConfig = {

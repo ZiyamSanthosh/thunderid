@@ -58,6 +58,7 @@ The result is `target/dist/thunderid-<version>-<os>-<arch>.zip`.
 - sets auth-dp to port 8091
 - turns on `gateway.auto_apply` and `gateway.allow_private_addresses` in the Control Plane's `deployment.yaml`; the second lets it reach dp on `localhost`, which it refuses by default
 - turns on `server.allow_private_addresses` in the `deployment.yaml` of auth-dp, dp and cp, so identity providers, email and SMS providers, HTTP request steps and back-channel logout receivers you run on `localhost` work out of the box. Every other deployment refuses those addresses by default
+- turns off `direct_api` on auth-dp and dp, so the Direct API endpoints (`/auth/**`, `/register/passkey/**`) are not registered, and hides them in the Control Plane's console; the AuthZEN `/access/**` endpoints are not affected
 - adds [bootstrap.sh](bootstrap.sh) as `quickstart-bootstrap.sh` next to `setup.sh` and `start.sh`
 
 ### Bootstrap resources

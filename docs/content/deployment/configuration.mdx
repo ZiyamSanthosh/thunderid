@@ -1429,7 +1429,7 @@ The first stage is where auto apply deploys and where a control plane writes the
 The Console gives each stage's gateway a page of its own, at `/deploy/gateways/{id}`, and at `/projects/{projectId}/deploy/gateways/{id}` within a project. To place these pages elsewhere, set `deploy.gateway_path` in the Console's runtime configuration (`apps/console/config.js`):
 
 ```javascript
-window.__THUNDERID_RUNTIME_CONFIG__ = {
+window.__IAM_RUNTIME_CONFIG__ = {
   // ...
   deploy: {
     gateway_path: 'environments',

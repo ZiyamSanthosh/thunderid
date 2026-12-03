@@ -25,7 +25,7 @@ func RegisterTools(server *mcp.Server, productName string) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "integrate_react_sdk",
 		Description: "Provides instructions and code snippets for integrating " + productName + " authentication " +
-			"via the ThunderID React SDK into a React application. Supports two modes: Mode 1 (default) - hosted " +
+			"via the React SDK into a React application. Supports two modes: Mode 1 (default) - hosted " +
 			"login pages with redirect-based OAuth 2.0/OIDC flow. Mode 2 - Self-hosted login pages using Flow API " +
 			"or direct API calls for custom authentication UI.",
 		Annotations: &mcp.ToolAnnotations{
@@ -50,7 +50,7 @@ func (t *reactSDKTools) integrateReactSDK(
 {{productName}} supports two ways to integrate React authentication:
 
 - **Mode 1 (Default - Recommended)**: Hosted login pages with redirect-based
-  OAuth 2.0/OIDC flow using the ThunderID React SDK. Minimal configuration,
+  OAuth 2.0/OIDC flow using the React SDK. Minimal configuration,
   recommended for most use cases.
 - **Mode 2**: Self-hosted custom login pages using direct API calls or flow
   orchestration for maximum control. Refer to the React Vanilla Sample or React
@@ -61,13 +61,13 @@ This guide covers both integration modes:
 - **Mode 1** (default): Hosted login with redirect-based OAuth 2.0/OIDC.
 - **Mode 2**: Self-hosted app-native login using alternate API-driven patterns.
 
-Mode 1 remains the recommended default path and uses the **ThunderID React SDK**
+Mode 1 remains the recommended default path and uses the **React SDK**
 for a minimal, declarative authentication flow.
 
 ## Project Context
 
 This project is a **React application** that integrates **{{productName}}
-authentication** using the **ThunderID React SDK**, covering both
+authentication** using the **React SDK**, covering both
 hosted login (Mode 1) and app-native/self-hosted flows (Mode 2).
 
 The goal is to demonstrate a **minimal, declarative authentication flow** with minimal setup.
@@ -1105,7 +1105,7 @@ function App() {
 
 ## References
 
-- [ThunderID React SDK Docs](/docs/next/sdks/react/overview)
+- [React SDK Docs](/docs/next/sdks/react/overview)
 - [ThunderIDProvider Configuration](/docs/next/sdks/react/apis/contexts/thunderid-provider)
 - [SDK Components](/docs/next/sdks/react/apis/components/sign-in-button)
 - [useThunderID Hook](/docs/next/sdks/react/apis/hooks/use-thunderid)

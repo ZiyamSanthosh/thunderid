@@ -245,16 +245,16 @@ describe('UserAddFormPage', () => {
   describe('an administrator, added outside any project', () => {
     // The roles come from the console's config, as a packaged Control Plane's names them.
     function giveAdministrators(roleIds: string[]): void {
-      window.__THUNDERID_RUNTIME_CONFIG__ = {
-        ...window.__THUNDERID_RUNTIME_CONFIG__!,
+      window.__IAM_RUNTIME_CONFIG__ = {
+        ...window.__IAM_RUNTIME_CONFIG__!,
         administrators: {role_ids: roleIds},
       };
     }
 
     afterEach(() => {
-      const config = {...window.__THUNDERID_RUNTIME_CONFIG__!};
+      const config = {...window.__IAM_RUNTIME_CONFIG__!};
       delete config.administrators;
-      window.__THUNDERID_RUNTIME_CONFIG__ = config;
+      window.__IAM_RUNTIME_CONFIG__ = config;
     });
 
     async function create(user: ReturnType<typeof userEvent.setup>, page: JSX.Element): Promise<void> {

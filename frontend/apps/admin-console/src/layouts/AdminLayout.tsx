@@ -160,7 +160,7 @@ export default function AdminLayout(): JSX.Element {
 
       <AppShell.Footer>
         <Footer>
-          <Footer.Copyright>© {new Date().getFullYear()} The ThunderID Authors</Footer.Copyright>
+          <Footer.Copyright>© {new Date().getFullYear()} Choreo Labs LLC.</Footer.Copyright>
         </Footer>
       </AppShell.Footer>
     </AppShell>

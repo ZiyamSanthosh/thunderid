@@ -38,7 +38,7 @@ const items: {
 ];
 
 export default function SignInSlogan(): JSX.Element {
-  const slogan = window.__THUNDERID_RUNTIME_CONFIG__?.brand?.slogan;
+  const slogan = window.__IAM_RUNTIME_CONFIG__?.brand?.slogan;
   let configuredItems: SloganItemConfig[] = [];
   if (typeof slogan === 'string') {
     configuredItems = slogan.trim() !== '' ? [{title: slogan}] : [];
@@ -73,7 +73,7 @@ export default function SignInSlogan(): JSX.Element {
       display={{xs: 'none', md: 'flex'}}
       className={cn('SignInSlogan--root')}
     >
-      <ColorSchemeImage src={logoSrc} alt={{light: 'Logo (Light)', dark: 'Logo (Dark)'}} height={50} width="auto" />
+      <ColorSchemeImage src={logoSrc} alt={{light: 'Logo (Light)', dark: 'Logo (Dark)'}} height={28} width="auto" />
       <Stack sx={{flexDirection: 'column', alignSelf: 'center', gap: 4}}>
         {displayItems.map((item) => (
           <Stack key={item.title} direction="row" sx={{gap: 2}}>

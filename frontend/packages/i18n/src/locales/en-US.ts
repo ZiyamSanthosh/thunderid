@@ -2600,11 +2600,11 @@ const translations = {
       'Map {{productName}} subject attribute names to the attribute names expected by the PDP.',
     'subjectMapping.mappings.hint':
       'Select extra user or agent attributes to include in the PDP request. The PDP attribute is optional and is only needed when the PDP expects a different name.',
-    'subjectMapping.mappings.thunderIdAttribute': '{{productName}} attribute',
+    'subjectMapping.mappings.productAttribute': '{{productName}} attribute',
     'subjectMapping.mappings.pdpAttribute': 'PDP attribute',
     'subjectMapping.mappings.pdpAttributeOptional': 'PDP attribute (optional)',
     'subjectMapping.mappings.mapPdpAttribute': 'Map to a different PDP attribute',
-    'subjectMapping.mappings.thunderIdPlaceholder': 'e.g. email',
+    'subjectMapping.mappings.productAttributePlaceholder': 'e.g. email',
     'subjectMapping.mappings.add': 'Add mapping',
     'subjectMapping.mappings.user': 'User mappings',
     'subjectMapping.mappings.agent': 'Agent mappings',

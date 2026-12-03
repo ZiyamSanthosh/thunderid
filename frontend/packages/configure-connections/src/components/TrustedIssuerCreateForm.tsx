@@ -241,7 +241,7 @@ export default function TrustedIssuerCreateForm({
                 sx={{mt: 3}}
                 id="trusted-issuer-token-audience"
                 fullWidth
-                placeholder="api://thunderid"
+                placeholder="api://my-api"
                 value={trustedTokenAudience}
                 helperText={t(
                   'trustedIssuers:detail.tokenExchange.audience.hint',

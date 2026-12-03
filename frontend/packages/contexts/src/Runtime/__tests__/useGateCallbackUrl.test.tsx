@@ -30,7 +30,7 @@ let root: Root;
 let originalConfig: ProductConfig | undefined;
 
 function render(config: ProductConfig, children: ReactNode) {
-  window.__THUNDERID_RUNTIME_CONFIG__ = config;
+  window.__IAM_RUNTIME_CONFIG__ = config;
   act(() => {
     root.render(<ConfigProvider>{children}</ConfigProvider>);
   });
@@ -41,7 +41,7 @@ function gateCallbackUrl(): string {
 }
 
 beforeEach(() => {
-  originalConfig = window.__THUNDERID_RUNTIME_CONFIG__;
+  originalConfig = window.__IAM_RUNTIME_CONFIG__;
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -52,7 +52,7 @@ afterEach(() => {
     root.unmount();
   });
   container.remove();
-  window.__THUNDERID_RUNTIME_CONFIG__ = originalConfig;
+  window.__IAM_RUNTIME_CONFIG__ = originalConfig;
 });
 
 describe('useGateCallbackUrl', () => {

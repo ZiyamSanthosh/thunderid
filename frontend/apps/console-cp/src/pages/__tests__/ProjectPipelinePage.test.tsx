@@ -43,13 +43,13 @@ describe('ProjectPipelinePage', () => {
   it("links to where the project's pipeline is edited, naming the project by its handle", () => {
     // A first render has the test providers set their whole runtime configuration, which the link adds to.
     render(<div />).unmount();
-    const previous = window.__THUNDERID_RUNTIME_CONFIG__;
-    window.__THUNDERID_RUNTIME_CONFIG__ = {
+    const previous = window.__IAM_RUNTIME_CONFIG__;
+    window.__IAM_RUNTIME_CONFIG__ = {
       ...previous!,
       deploy: {edit_pipeline_url: 'https://platform.test/projects/{project}/pipeline'},
     };
     render(<ProjectPipelinePage />);
-    window.__THUNDERID_RUNTIME_CONFIG__ = previous;
+    window.__IAM_RUNTIME_CONFIG__ = previous;
 
     expect(screen.getByTestId('gateways-overview')).toHaveAttribute(
       'data-edit',

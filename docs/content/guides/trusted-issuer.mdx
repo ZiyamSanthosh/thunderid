@@ -61,7 +61,7 @@ The `server.security.trusted_issuer` block controls how <ProductName /> validate
 To delegate Console sign-in to the central authorization server, add a `trusted_issuer` entry to the Console's runtime configuration at `apps/console/config.js`:
 
 ```js
-window.__THUNDERID_RUNTIME_CONFIG__ = {
+window.__IAM_RUNTIME_CONFIG__ = {
   // ...existing client, server, brand entries...
   trusted_issuer: {
     hostname: "auth.example.com",

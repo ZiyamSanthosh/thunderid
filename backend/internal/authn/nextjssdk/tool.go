@@ -25,7 +25,7 @@ func RegisterTools(server *mcp.Server, productName string) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "integrate_nextjs_sdk",
 		Description: "Provides instructions and code snippets for integrating " + productName + " authentication " +
-			"via the ThunderID Next.js SDK into a Next.js application (App Router). Uses hosted login pages " +
+			"via the Next.js SDK into a Next.js application (App Router). Uses hosted login pages " +
 			"with redirect-based OAuth 2.0/OIDC flow and server-side session management via middleware.",
 		Annotations: &mcp.ToolAnnotations{
 			Title:          "Integrate Next.js SDK",
@@ -47,7 +47,7 @@ func (t *nextJSSDKTools) integrateNextJSSDK(
 ## Project Context
 
 This project is a **Next.js application** (App Router) that integrates **{{productName}} authentication**
-using the **ThunderID Next.js SDK** (~@thunderid/nextjs~). It uses hosted login pages with
+using the **Next.js SDK** (~@thunderid/nextjs~). It uses hosted login pages with
 redirect-based OAuth 2.0/OIDC flow and server-side session management.
 
 ---
@@ -144,9 +144,9 @@ export default function RootLayout({
 }
 ~~~
 
-### Step 5: Add the ThunderID proxy
+### Step 5: Add the SDK proxy
 
-Create a ~proxy.ts~ file at your project root to add the ThunderID proxy and protect routes:
+Create a ~proxy.ts~ file at your project root to add the SDK proxy and protect routes:
 
 ~~~ts
 // proxy.ts
@@ -170,9 +170,9 @@ export const config = {
 }
 ~~~
 
-### Step 6: Build with ThunderID components
+### Step 6: Build with the SDK components
 
-Update your home page with ThunderID authentication components:
+Update your home page with the SDK authentication components:
 
 ~~~tsx
 // app/page.tsx
@@ -251,7 +251,7 @@ const isProtectedRoute = createRouteMatcher([
 
 ## References
 
-- [ThunderID Next.js SDK Docs](/docs/next/sdks/nextjs/overview)
+- [Next.js SDK Docs](/docs/next/sdks/nextjs/overview)
 - [ThunderIDProvider Configuration](/docs/next/sdks/nextjs/apis/contexts/thunderid-provider)
 - [SDK Components](/docs/next/sdks/nextjs/apis/components/sign-in-button)
 `

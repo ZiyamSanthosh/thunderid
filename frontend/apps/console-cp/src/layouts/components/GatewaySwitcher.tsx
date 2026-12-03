@@ -37,7 +37,7 @@ export default function GatewaySwitcher(): ReactNode {
   const {state} = useAppShell();
   const stages: PipelineStage[] = pipeline.data?.stages ?? [];
   const openGatewayId = useOpenGatewayId();
-  const manageUrl = window.__THUNDERID_RUNTIME_CONFIG__?.deploy?.manage_environments_url;
+  const manageUrl = window.__IAM_RUNTIME_CONFIG__?.deploy?.manage_environments_url;
   const reportExternalLink = useReportExternalLink();
 
   const openIndex = stages.findIndex((stage: PipelineStage) => stage.gateway.id === openGatewayId);

@@ -370,7 +370,7 @@ export default function OrganizationHomePage({
   const applications = useAcross(projects, applicationsOf);
   const agents = useAcross(projects, agentsOf);
   const stages: PipelineStage[] = pipeline.data?.stages ?? [];
-  const manageGatewaysUrl = window.__THUNDERID_RUNTIME_CONFIG__?.deploy?.manage_environments_url;
+  const manageGatewaysUrl = window.__IAM_RUNTIME_CONFIG__?.deploy?.manage_environments_url;
   const [picking, setPicking] = useState<Pick | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
 

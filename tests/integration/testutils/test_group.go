@@ -27,7 +27,7 @@ var postgresSchemaDirs = map[string]string{
 var (
 	serverPortLine   = regexp.MustCompile(`(?m)^(\s*port:\s*)` + DefaultServerPort + `\s*$`)
 	postgresNameLine = regexp.MustCompile(`(?m)^(\s*name:\s*)(configdb|runtime_transient|entitydb|runtime_persistent)\s*$`)
-	redisPrefixLine  = regexp.MustCompile(`(?m)^(\s*key_prefix:\s*)"thunderid"\s*$`)
+	redisPrefixLine  = regexp.MustCompile(`(?m)^(\s*key_prefix:\s*)"choreo-iam"\s*$`)
 )
 
 // TestGroup returns the test group this process runs, or "" when the run has no groups.

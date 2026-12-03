@@ -29,7 +29,7 @@ describe('SdkTheme', () => {
     );
 
     // The console's own primary color wins over the one the SDK theme above set.
-    await waitFor(() => expect(primaryValues()).toContain('#3688ff'));
+    await waitFor(() => expect(primaryValues()).toContain('#ff4600'));
     expect(primaryValues()).not.toContain('#ff8800');
   });
 });

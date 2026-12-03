@@ -48,7 +48,7 @@ export default function AuthCardLayout({
           className={variant ? cn(`${variant}--logo`) : undefined}
           src={logo.src}
           alt={logo.alt ?? {light: 'Logo (Light)', dark: 'Logo (Dark)'}}
-          height={40}
+          height={24}
           width="auto"
           sx={{display: logoDisplay}}
         />

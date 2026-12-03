@@ -109,7 +109,7 @@ func (o *OTelSubscriber) Initialize() error {
 	o.tracerProvider = tracerProvider
 
 	// Get tracer from the global provider
-	o.tracer = otel.Tracer("thunderid-observability")
+	o.tracer = otel.Tracer("choreo-iam-observability")
 	o.id, err = utils.GenerateUUIDv7()
 	if err != nil {
 		o.logger.Error(ctx, "Failed to generate UUID", log.Error(err))

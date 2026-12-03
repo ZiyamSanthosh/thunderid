@@ -11,15 +11,15 @@ describe('SignInSlogan', () => {
   });
 
   afterEach(() => {
-    window.__THUNDERID_RUNTIME_CONFIG__ = undefined;
+    window.__IAM_RUNTIME_CONFIG__ = undefined;
   });
 
   it('renders configured slogan items with icons instead of the defaults', () => {
-    window.__THUNDERID_RUNTIME_CONFIG__ = {
+    window.__IAM_RUNTIME_CONFIG__ = {
       brand: {
         slogan: [{title: 'Cloud Title', description: 'Cloud description.', icon: 'assets/images/cloud.svg'}],
       },
-    } as unknown as typeof window.__THUNDERID_RUNTIME_CONFIG__;
+    } as unknown as typeof window.__IAM_RUNTIME_CONFIG__;
 
     const {container} = render(<SignInSlogan />);
 
@@ -30,9 +30,9 @@ describe('SignInSlogan', () => {
   });
 
   it('renders a string slogan as a single title', () => {
-    window.__THUNDERID_RUNTIME_CONFIG__ = {
+    window.__IAM_RUNTIME_CONFIG__ = {
       brand: {slogan: 'Sign in to Acme'},
-    } as unknown as typeof window.__THUNDERID_RUNTIME_CONFIG__;
+    } as unknown as typeof window.__IAM_RUNTIME_CONFIG__;
 
     const {container} = render(<SignInSlogan />);
 
@@ -42,9 +42,9 @@ describe('SignInSlogan', () => {
   });
 
   it('renders an object slogan as a single item', () => {
-    window.__THUNDERID_RUNTIME_CONFIG__ = {
+    window.__IAM_RUNTIME_CONFIG__ = {
       brand: {slogan: {title: 'Single Title', description: 'Single description.', icon: 'assets/images/single.svg'}},
-    } as unknown as typeof window.__THUNDERID_RUNTIME_CONFIG__;
+    } as unknown as typeof window.__IAM_RUNTIME_CONFIG__;
 
     const {container} = render(<SignInSlogan />);
 
@@ -55,9 +55,9 @@ describe('SignInSlogan', () => {
   });
 
   it('falls back to the default items when the slogan is a blank string', () => {
-    window.__THUNDERID_RUNTIME_CONFIG__ = {
+    window.__IAM_RUNTIME_CONFIG__ = {
       brand: {slogan: '   '},
-    } as unknown as typeof window.__THUNDERID_RUNTIME_CONFIG__;
+    } as unknown as typeof window.__IAM_RUNTIME_CONFIG__;
 
     render(<SignInSlogan />);
 
@@ -65,9 +65,9 @@ describe('SignInSlogan', () => {
   });
 
   it('falls back to the default items when the configured list is empty', () => {
-    window.__THUNDERID_RUNTIME_CONFIG__ = {
+    window.__IAM_RUNTIME_CONFIG__ = {
       brand: {slogan: []},
-    } as unknown as typeof window.__THUNDERID_RUNTIME_CONFIG__;
+    } as unknown as typeof window.__IAM_RUNTIME_CONFIG__;
 
     render(<SignInSlogan />);
 
@@ -101,6 +101,6 @@ describe('SignInSlogan', () => {
 
     expect(logo).toBeInTheDocument();
     expect(logo).toHaveAttribute('src', expect.stringContaining('/assets/images/logo.svg'));
-    expect(logo).toHaveStyle({height: '50px'});
+    expect(logo).toHaveStyle({height: '28px'});
   });
 });

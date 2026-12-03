@@ -18,7 +18,7 @@ export default function ProjectPipelinePage(): JSX.Element {
   const {selectedProject: project} = useProjectSelection();
   // Where this project's pipeline is edited outside the console: its address names the project by its handle.
   const editPipelineUrl = project
-    ? window.__THUNDERID_RUNTIME_CONFIG__?.deploy?.edit_pipeline_url?.replace(
+    ? window.__IAM_RUNTIME_CONFIG__?.deploy?.edit_pipeline_url?.replace(
         '{project}',
         encodeURIComponent(project.handle),
       )

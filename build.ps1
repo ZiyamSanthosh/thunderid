@@ -1217,10 +1217,10 @@ function Package-Quickstart {
 
     # The browser enforces the CP's own Content-Security-Policy, not auth-dp's, on every fetch the
     # console page makes, including the cross-origin token exchange the trusted_issuer config above
-    # sends to auth-dp. The shared csp.yaml's default connect-src only allows the page's own origin
-    # plus thunderid.dev. Patched into this copy only, right after the one other allowed entry.
+    # sends to auth-dp. The shared csp.yaml's default connect-src only allows the page's own origin.
+    # Patched into this copy only, as the first connect-src entry.
     Add-QuickstartLine -Path (Join-Path $cp_dir "config/resources/server_configs/csp.yaml") `
-        -Pattern '"https://thunderid\.dev"' -Lines "          - `"https://localhost:$QUICKSTART_AUTH_DP_PORT`""
+        -Pattern '^        connect-src:$' -Lines "          - `"https://localhost:$QUICKSTART_AUTH_DP_PORT`""
 
     # Turns on zero-touch propagation for this pack alone: a write on the Control Plane console
     # automatically captures a configuration version and applies it to the managed Data Plane.
@@ -1243,6 +1243,17 @@ function Package-Quickstart {
         Assert-QuickstartPatch $plane_deployment "server:`n  allow_private_addresses: true"
     }
 
+    # This pack signs users in through OAuth 2.0/OIDC and flows only, so the Direct API endpoints
+    # (/auth/**, /register/passkey/**) are not registered on either Data Plane, and the CP Console
+    # does not list them. The AuthZEN /access/** endpoints are not affected.
+    foreach ($plane_deployment in @((Join-Path $auth_dp_dir "deployment.yaml"), (Join-Path $dp_dir "deployment.yaml"))) {
+        Write-QuickstartFile -Path $plane_deployment -Content (
+            (Read-QuickstartFile $plane_deployment).TrimEnd("`n") + "`n`ndirect_api:`n  enabled: false`n")
+        Assert-QuickstartPatch $plane_deployment "direct_api:"
+    }
+    Add-QuickstartLine -Path (Join-Path $cp_dir "$CONSOLE_APP_DIST_DIR/config.js") -Pattern '^};$' -Before `
+        -Lines "  direct_api: { enabled: false },"
+    Assert-QuickstartPatch (Join-Path $cp_dir "$CONSOLE_APP_DIST_DIR/config.js") "direct_api: { enabled: false },"
     Assert-QuickstartPatch (Join-Path $auth_dp_dir "bootstrap/control-plane-resource-server.yaml") "identifier: https://localhost:$QUICKSTART_CP_PORT"
     Assert-QuickstartPatch (Join-Path $auth_dp_dir "deployment.yaml") "port: $QUICKSTART_AUTH_DP_PORT"
     Assert-QuickstartPatch (Join-Path $dp_dir "bootstrap/01-default-resources.yaml") "Service Desk Administrators"

@@ -177,15 +177,15 @@ describe('RouteConfig', () => {
   });
 
   describe('with the gateway page path the deployment sets', () => {
-    const runtimeConfig = window.__THUNDERID_RUNTIME_CONFIG__;
+    const runtimeConfig = window.__IAM_RUNTIME_CONFIG__;
 
     afterEach(() => {
-      window.__THUNDERID_RUNTIME_CONFIG__ = runtimeConfig;
+      window.__IAM_RUNTIME_CONFIG__ = runtimeConfig;
       vi.resetModules();
     });
 
     it("places a gateway's page there, within a project too", async () => {
-      window.__THUNDERID_RUNTIME_CONFIG__ = {...runtimeConfig!, deploy: {gateway_path: 'environments'}};
+      window.__IAM_RUNTIME_CONFIG__ = {...runtimeConfig!, deploy: {gateway_path: 'environments'}};
       vi.resetModules();
       const {default: configured} = await import('../RouteConfig');
 
