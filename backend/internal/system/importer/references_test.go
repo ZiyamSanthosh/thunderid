@@ -12,9 +12,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/secretresolver"
 	"github.com/thunder-id/thunderid/internal/system/valueref"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 )
 
 // unitReferring is an organization unit whose description refers to the variable named.
@@ -29,17 +30,17 @@ func unitReferring(id, reference string) string {
 	}, "\n")
 }
 
-func importWithReferences(t *testing.T, lookup secretresolver.Lookup, content string) (*ImportResponse,
+func importWithReferences(t *testing.T, lookup secretresolver.Lookup, content string) (*tidimporter.ImportResponse,
 	*fakeOUService) {
 	t.Helper()
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	svc := newImportService(
 		nil, nil, nil, nil, ouSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 	if lookup != nil {
 		svc.(*importService).references = secretresolver.New(lookup)
 	}
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 	require.Nil(t, err)
 	return resp, ouSvc
 }
@@ -69,7 +70,7 @@ func TestImportRefusesAResourceWhoseReferenceIsNotHeld(t *testing.T) {
 	resp, ouSvc := importWithReferences(t, heldVariables, content)
 
 	require.Len(t, resp.Results, 2)
-	var refused, imported ImportItemOutcome
+	var refused, imported tidimporter.ImportItemOutcome
 	for _, result := range resp.Results {
 		if result.Status == statusFailed {
 			refused = result
@@ -136,14 +137,17 @@ func TestImportResolvesASecretInACredentialField(t *testing.T) {
 	held := func(_ context.Context, collection valueref.Collection, name string) (string, bool, error) {
 		return "the-secret", collection == valueref.CollectionSecret && name == "TEAM", nil
 	}
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	svc := newImportService(
 		nil, nil, nil, nil, ouSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 	svc.(*importService).references = secretresolver.New(held).
 		WithSecretFields(map[string][]string{resourceTypeOrganizationUnit: {"description"}})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: unitReferring("ou-1", "sec:TEAM")})
+	resp, err := svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: unitReferring("ou-1", "sec:TEAM")},
+	)
 
 	require.Nil(t, err)
 	require.Len(t, ouSvc.created, 1)

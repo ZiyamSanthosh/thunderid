@@ -9,6 +9,7 @@ import (
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 )
 
 // loadDeclarativeResources reads a resource type's documents and declares the policies they carry.
@@ -49,7 +50,7 @@ func loadDeclarativeResources(
 type policySeeder struct {
 	ctx context.Context
 	svc SharingServiceInterface
-	rt  ResourceType
+	rt  tidsharing.ResourceType
 }
 
 // Create declares one document's policies. The id is the resource's, because the object the loader
@@ -96,7 +97,7 @@ func (s *policySeeder) Create(_ string, data interface{}) error {
 //
 // Policies are named by position, because an id-less policy is a separate mistake and this message
 // has to read sensibly before it is fixed.
-func requireOnePolicyPerInitiator(declared *DeclaredResourcePolicies, rt ResourceType) error {
+func requireOnePolicyPerInitiator(declared *DeclaredResourcePolicies, rt tidsharing.ResourceType) error {
 	seen := make(map[string]int, len(declared.Policies))
 	for i, policy := range declared.Policies {
 		initiator := policy.InitiatingOUID

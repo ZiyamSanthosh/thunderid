@@ -10,10 +10,10 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
 	"github.com/thunder-id/thunderid/internal/system/mcp/tool"
-	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth/httpauth"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -225,8 +225,8 @@ func (t *httpConnectionTools) updateHTTPConnection(
 // httpMCPInputToDTO maps a tool input onto the API request and through the API's create or update
 // mapping, so a tool call is mapped and rejected exactly as the REST request is.
 func httpMCPInputToDTO(input httpConnectionMCPInput,
-	mapRequest func(httpConnectionRequest) (*httpconnection.HTTPConnection, error)) (
-	*httpconnection.HTTPConnection, *tidcommon.ServiceError) {
+	mapRequest func(httpConnectionRequest) (*tidhttpconnection.HTTPConnection, error)) (
+	*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError) {
 	req := httpConnectionRequest{
 		Name:        input.Name,
 		Description: input.Description,
@@ -235,10 +235,10 @@ func httpMCPInputToDTO(input httpConnectionMCPInput,
 		TimeoutMS:   input.TimeoutMS,
 	}
 	for _, header := range input.Headers {
-		req.Headers = append(req.Headers, httpconnection.Header{Name: header.Name, Value: header.Value})
+		req.Headers = append(req.Headers, tidhttpconnection.Header{Name: header.Name, Value: header.Value})
 	}
 	if input.Authentication != nil {
-		req.Authentication = &outboundauth.Authentication{
+		req.Authentication = &tidservices.Authentication{
 			Type:       input.Authentication.Type,
 			Properties: input.Authentication.Properties,
 		}
@@ -252,7 +252,7 @@ func httpMCPInputToDTO(input httpConnectionMCPInput,
 }
 
 // httpConnectionToolOutput renders a connection through httpFromDTO, which masks every secret.
-func httpConnectionToolOutput(connection *httpconnection.HTTPConnection, failure string) (
+func httpConnectionToolOutput(connection *tidhttpconnection.HTTPConnection, failure string) (
 	*mcp.CallToolResult, *httpConnectionMCPOutput, error) {
 	resp, err := httpFromDTO(*connection)
 	if err != nil {

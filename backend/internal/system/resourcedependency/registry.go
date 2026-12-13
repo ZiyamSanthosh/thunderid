@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -37,8 +38,8 @@ func isBlocking(behaviorOnDelete string) bool {
 
 // BlockingUsages returns the dependencies in the response whose behaviorOnDelete forbids deletion
 // of the target resource. Returns an empty slice when there are none.
-func BlockingUsages(resp *DependenciesResponse) []ResourceDependency {
-	blocking := make([]ResourceDependency, 0)
+func BlockingUsages(resp *tidservices.DependenciesResponse) []tidservices.ResourceDependency {
+	blocking := make([]tidservices.ResourceDependency, 0)
 	if resp == nil {
 		return blocking
 	}
@@ -53,7 +54,7 @@ func BlockingUsages(resp *DependenciesResponse) []ResourceDependency {
 // PaginateUsages narrows resp.Usages to the [offset, offset+limit) window in place and updates
 // Count to reflect the returned page. TotalResults and Summary continue to describe the full result
 // set. A nil response, or one whose TotalResults is nil (usage unavailable), is returned unchanged.
-func PaginateUsages(resp *DependenciesResponse, limit, offset int) *DependenciesResponse {
+func PaginateUsages(resp *tidservices.DependenciesResponse, limit, offset int) *tidservices.DependenciesResponse {
 	if resp == nil || resp.TotalResults == nil {
 		return resp
 	}
@@ -101,7 +102,7 @@ const (
 
 // SummarizeBlockingUsages renders a deterministic, human-readable summary of blocking dependencies
 // grouped by resource type, e.g. "2 flow(s)".
-func SummarizeBlockingUsages(usages []ResourceDependency) string {
+func SummarizeBlockingUsages(usages []tidservices.ResourceDependency) string {
 	counts := make(map[string]int)
 	for _, u := range usages {
 		counts[u.ResourceType]++
@@ -133,30 +134,11 @@ func humanizeResourceType(rt string) string {
 	return b.String()
 }
 
-// ResourceDependency describes one resource that references another resource.
-type ResourceDependency struct {
-	ResourceType     string `json:"resourceType"`
-	ID               string `json:"id"`
-	DisplayName      string `json:"displayName"`
-	BehaviorOnDelete string `json:"behaviorOnDelete"`
-}
-
-// DependenciesResponse is the aggregated, serialisable result of a dependency lookup.
-// TotalResults and Summary are nil when dependency data is unavailable (i.e. a
-// provider failed to report); callers must treat nil as "unknown" and an empty
-// result as "confirmed empty".
-type DependenciesResponse struct {
-	TotalResults *int                 `json:"totalResults"`
-	Count        int                  `json:"count"`
-	Summary      map[string]int       `json:"summary"`
-	Usages       []ResourceDependency `json:"usages"`
-}
-
 // Provider is the common method implemented by every service that may hold
 // references to other resources. It returns the resources owned by this
 // provider that reference the resource identified by (resourceType, id).
 type Provider interface {
-	GetResourceDependencies(ctx context.Context, resourceType, id string) ([]ResourceDependency, error)
+	GetResourceDependencies(ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error)
 }
 
 // CascadeDeleter is an optional interface a Provider may implement to delete its cascade-behavior
@@ -190,7 +172,7 @@ type OUDependencyReporter interface {
 // Registry fans out dependency lookups to all registered providers.
 type Registry interface {
 	RegisterProvider(p Provider)
-	GetDependencies(ctx context.Context, resourceType, id string) (*DependenciesResponse, error)
+	GetDependencies(ctx context.Context, resourceType, id string) (*tidservices.DependenciesResponse, error)
 	CascadeDelete(ctx context.Context, resourceType, id string) (int, error)
 	SuspensionDependents(ctx context.Context, resourceType, id string) ([]string, error)
 	ValidateReferenceUpdate(ctx context.Context, resourceType, id string) *tidcommon.ServiceError
@@ -234,8 +216,8 @@ func (r *registry) RegisterProvider(p Provider) {
 // (resourceType, id) and aggregates the results. If any provider fails, the
 // response reports the result as unknown (nil TotalResults and Summary).
 func (r *registry) GetDependencies(
-	ctx context.Context, resourceType, id string) (*DependenciesResponse, error) {
-	usages := make([]ResourceDependency, 0)
+	ctx context.Context, resourceType, id string) (*tidservices.DependenciesResponse, error) {
+	usages := make([]tidservices.ResourceDependency, 0)
 	summary := make(map[string]int)
 
 	for _, p := range r.providers {
@@ -243,11 +225,11 @@ func (r *registry) GetDependencies(
 		if err != nil {
 			r.logger.Error(ctx, "Failed to get dependencies from provider",
 				log.String("resourceType", resourceType), log.String("id", id), log.Error(err))
-			return &DependenciesResponse{
+			return &tidservices.DependenciesResponse{
 				TotalResults: nil,
 				Count:        0,
 				Summary:      nil,
-				Usages:       []ResourceDependency{},
+				Usages:       []tidservices.ResourceDependency{},
 			}, nil
 		}
 
@@ -258,7 +240,7 @@ func (r *registry) GetDependencies(
 	}
 
 	total := len(usages)
-	return &DependenciesResponse{
+	return &tidservices.DependenciesResponse{
 		TotalResults: &total,
 		Count:        total,
 		Summary:      summary,

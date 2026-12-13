@@ -13,8 +13,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/serverconfig"
 	sysconfig "github.com/thunder-id/thunderid/internal/system/config"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/serverconfigmock"
@@ -52,7 +53,7 @@ func (s *ConfigTestSuite) readingSource(base accountAccessValue) accountAccessSo
 // serves makes the reader return value for the accountAccess section.
 func (s *ConfigTestSuite) serves(
 	value any) *serverconfigmock.ServerConfigServiceMock_GetMergedConfig_Call {
-	return s.reader.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameAccountAccess)).
+	return s.reader.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameAccountAccess)).
 		Return(value, nil)
 }
 
@@ -213,7 +214,7 @@ func (s *ConfigTestSuite) TestTheShippedDefaultsResolveToTheDocumentedPolicy() {
 	svc := newIdentityGovernanceService(nil, source, nil, nil, nil, nil, discardingBus(s.T()))
 	ctx := context.Background()
 
-	user := svc.resolvePolicy(ctx, GovernedEntity{Category: providers.EntityCategoryUser},
+	user := svc.resolvePolicy(ctx, tidgovernance.GovernedEntity{Category: providers.EntityCategoryUser},
 		providers.AuthenticationMethodCredential)
 	s.True(user.enabled)
 	s.Equal(5, user.threshold)
@@ -222,7 +223,7 @@ func (s *ConfigTestSuite) TestTheShippedDefaultsResolveToTheDocumentedPolicy() {
 		user.lockDurations)
 	s.Equal(24*time.Hour, user.lockDecay)
 	s.Equal(50, user.maxConsecutiveFailures)
-	agent := svc.resolvePolicy(ctx, GovernedEntity{Category: providers.EntityCategoryAgent},
+	agent := svc.resolvePolicy(ctx, tidgovernance.GovernedEntity{Category: providers.EntityCategoryAgent},
 		providers.AuthenticationMethodCredential)
 	s.True(agent.enabled)
 	s.Equal(5, agent.threshold)

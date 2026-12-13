@@ -20,6 +20,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth/httpauth"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 )
 
 const (
@@ -42,7 +43,7 @@ type CustomClient struct {
 }
 
 // newCustomClient creates a new instance of CustomClient.
-func newCustomClient(ctx context.Context, sender common.NotificationSenderDTO,
+func newCustomClient(ctx context.Context, sender tidnotificationsender.NotificationSenderDTO,
 	clients syshttp.OutboundClientFactoryInterface) (MessageClientInterface, error) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, customClientLoggerComponentName))
 

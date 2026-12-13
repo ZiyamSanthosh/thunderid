@@ -14,8 +14,9 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/idp/idpmock"
 	"github.com/thunder-id/thunderid/tests/mocks/notification/notificationmock"
 )
@@ -41,8 +42,8 @@ func (s *TwilioTestSuite) TestToSenderDTOMapsFields() {
 		AccountSID: "AC00000000000000000000000000000000", AuthToken: "tok", SenderID: "+15005550006",
 	})
 	s.Require().NoError(err)
-	s.Equal(ncommon.NotificationSenderTypeMessage, dto.Type)
-	s.Equal(ncommon.NotificationProviderTypeTwilio, dto.Provider)
+	s.Equal(tidnotificationsender.NotificationSenderTypeMessage, dto.Type)
+	s.Equal(tidnotificationsender.NotificationProviderTypeTwilio, dto.Provider)
 	s.Equal("OTP over SMS", dto.Description)
 
 	values, err := propertyValues(dto.Properties)
@@ -55,12 +56,12 @@ func (s *TwilioTestSuite) TestToSenderDTOMapsFields() {
 //nolint:dupl // twilio's create/get tests mirror vonage's identical shape, kept distinct per vendor
 func (s *TwilioTestSuite) TestCreateMasksSecret() {
 	s.mockNotif.On("CreateSender", mock.Anything, mock.Anything).
-		Return(&ncommon.NotificationSenderDTO{
+		Return(&tidnotificationsender.NotificationSenderDTO{
 			ID:       "tw-1",
 			Name:     "My Twilio",
-			Type:     ncommon.NotificationSenderTypeMessage,
-			Provider: ncommon.NotificationProviderTypeTwilio,
-			Properties: []cmodels.Property{
+			Type:     tidnotificationsender.NotificationSenderTypeMessage,
+			Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+			Properties: []providers.Property{
 				mustProperty(s.T(), ncommon.TwilioPropKeyAccountSID, "AC00000000000000000000000000000000", false),
 				mustProperty(s.T(), ncommon.TwilioPropKeyAuthToken, "s3cret", true),
 				mustProperty(s.T(), ncommon.TwilioPropKeySenderID, "+15005550006", false),
@@ -87,12 +88,12 @@ func (s *TwilioTestSuite) TestCreateMasksSecret() {
 
 func (s *TwilioTestSuite) TestGetRoundTrip() {
 	s.mockNotif.On("GetSender", mock.Anything, "tw-1").
-		Return(&ncommon.NotificationSenderDTO{
+		Return(&tidnotificationsender.NotificationSenderDTO{
 			ID:       "tw-1",
 			Name:     "My Twilio",
-			Type:     ncommon.NotificationSenderTypeMessage,
-			Provider: ncommon.NotificationProviderTypeTwilio,
-			Properties: []cmodels.Property{
+			Type:     tidnotificationsender.NotificationSenderTypeMessage,
+			Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+			Properties: []providers.Property{
 				mustProperty(s.T(), ncommon.TwilioPropKeyAccountSID, "AC00000000000000000000000000000000", false),
 				mustProperty(s.T(), ncommon.TwilioPropKeyAuthToken, "s3cret", true),
 				mustProperty(s.T(), ncommon.TwilioPropKeySenderID, "+15005550006", false),
@@ -102,8 +103,8 @@ func (s *TwilioTestSuite) TestGetRoundTrip() {
 	req := httptest.NewRequest(http.MethodGet, "/connections/twilio/tw-1", nil)
 	req.SetPathValue("id", "tw-1")
 	rr := httptest.NewRecorder()
-	getSenderHandler(s.handler, ncommon.NotificationSenderTypeMessage,
-		ncommon.NotificationProviderTypeTwilio, twilioFromSenderDTO)(rr, req)
+	getSenderHandler(s.handler, tidnotificationsender.NotificationSenderTypeMessage,
+		tidnotificationsender.NotificationProviderTypeTwilio, twilioFromSenderDTO)(rr, req)
 
 	s.Equal(http.StatusOK, rr.Code)
 	var resp twilioConnectionResponse
@@ -116,15 +117,17 @@ func (s *TwilioTestSuite) TestGetRoundTrip() {
 
 func (s *TwilioTestSuite) TestGetProviderMismatchReturnsNotFound() {
 	s.mockNotif.On("GetSender", mock.Anything, "vo-1").
-		Return(&ncommon.NotificationSenderDTO{
-			ID: "vo-1", Type: ncommon.NotificationSenderTypeMessage, Provider: ncommon.NotificationProviderTypeVonage,
+		Return(&tidnotificationsender.NotificationSenderDTO{
+			ID:       "vo-1",
+			Type:     tidnotificationsender.NotificationSenderTypeMessage,
+			Provider: tidnotificationsender.NotificationProviderTypeVonage,
 		}, (*tidcommon.ServiceError)(nil))
 
 	req := httptest.NewRequest(http.MethodGet, "/connections/twilio/vo-1", nil)
 	req.SetPathValue("id", "vo-1")
 	rr := httptest.NewRecorder()
-	getSenderHandler(s.handler, ncommon.NotificationSenderTypeMessage,
-		ncommon.NotificationProviderTypeTwilio, twilioFromSenderDTO)(rr, req)
+	getSenderHandler(s.handler, tidnotificationsender.NotificationSenderTypeMessage,
+		tidnotificationsender.NotificationProviderTypeTwilio, twilioFromSenderDTO)(rr, req)
 
 	s.Equal(http.StatusNotFound, rr.Code)
 }

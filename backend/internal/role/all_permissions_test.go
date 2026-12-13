@@ -14,8 +14,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/group"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
 	"github.com/thunder-id/thunderid/tests/mocks/groupmock"
@@ -139,8 +140,8 @@ func TestResourcePermissionsFromMap(t *testing.T) {
 }
 
 func TestMergePermissionsByOU(t *testing.T) {
-	inUnit := func(ouID, resourceServerID string, permissions ...string) map[string][]ResourcePermissions {
-		return map[string][]ResourcePermissions{
+	inUnit := func(ouID, resourceServerID string, permissions ...string) map[string][]tidrole.ResourcePermissions {
+		return map[string][]tidrole.ResourcePermissions{
 			ouID: {{ResourceServerID: resourceServerID, Permissions: permissions}},
 		}
 	}
@@ -152,7 +153,7 @@ func TestMergePermissionsByOU(t *testing.T) {
 			inUnit("ou-2", testRSPayroll, "payroll:read"),
 		)
 
-		assert.Equal(t, map[string][]ResourcePermissions{
+		assert.Equal(t, map[string][]tidrole.ResourcePermissions{
 			"ou-1": {{ResourceServerID: testRSSystem, Permissions: []string{"system:group", "system:user"}}},
 			"ou-2": {{ResourceServerID: testRSPayroll, Permissions: []string{"payroll:read"}}},
 		}, result)
@@ -194,11 +195,11 @@ func TestCompositeGetAllPermissionsForAssignees(t *testing.T) {
 	t.Run("UnionsDatabaseAndDeclarativeSources", func(t *testing.T) {
 		dbStore, fileStore, store := newComposite(t)
 		dbStore.EXPECT().GetAllPermissionsForAssignees(ctx, "user1", []string{}).
-			Return(map[string][]ResourcePermissions{"ou-1": {
+			Return(map[string][]tidrole.ResourcePermissions{"ou-1": {
 				{ResourceServerID: testRSSystem, Permissions: []string{"system:group"}},
 			}}, nil).Once()
 		fileStore.EXPECT().GetAllPermissionsForAssignees(ctx, "user1", []string{}).
-			Return(map[string][]ResourcePermissions{"ou-1": {
+			Return(map[string][]tidrole.ResourcePermissions{"ou-1": {
 				{ResourceServerID: testRSSystem, Permissions: []string{"system:user"}},
 			}}, nil).Once()
 		dbStore.EXPECT().GetEntityRoleAssignmentOUIDs(ctx, "user1", []string{}).
@@ -216,15 +217,15 @@ func TestCompositeGetAllPermissionsForAssignees(t *testing.T) {
 	t.Run("IncludesCrossStoreDeclarativeRoleWithDatabaseAssignment", func(t *testing.T) {
 		dbStore, fileStore, store := newComposite(t)
 		dbStore.EXPECT().GetAllPermissionsForAssignees(ctx, "user1", []string{}).
-			Return(map[string][]ResourcePermissions{}, nil).Once()
+			Return(map[string][]tidrole.ResourcePermissions{}, nil).Once()
 		fileStore.EXPECT().GetAllPermissionsForAssignees(ctx, "user1", []string{}).
-			Return(map[string][]ResourcePermissions{}, nil).Once()
+			Return(map[string][]tidrole.ResourcePermissions{}, nil).Once()
 		dbStore.EXPECT().GetEntityRoleAssignmentOUIDs(ctx, "user1", []string{}).
 			Return(map[string][]string{"declarativeRole": {"ou-1", "ou-2"}}, nil).Once()
 		fileStore.EXPECT().IsRoleExist(ctx, "declarativeRole").Return(true, nil).Once()
-		fileStore.EXPECT().GetRole(ctx, "declarativeRole").Return(RoleWithPermissions{
+		fileStore.EXPECT().GetRole(ctx, "declarativeRole").Return(tidrole.RoleWithPermissions{
 			ID: "declarativeRole",
-			Permissions: []ResourcePermissions{
+			Permissions: []tidrole.ResourcePermissions{
 				{ResourceServerID: testRSSystem, Permissions: []string{"system"}},
 			},
 		}, nil).Once()
@@ -232,7 +233,7 @@ func TestCompositeGetAllPermissionsForAssignees(t *testing.T) {
 		result, err := store.GetAllPermissionsForAssignees(ctx, "user1", []string{})
 
 		require.NoError(t, err)
-		assert.Equal(t, map[string][]ResourcePermissions{
+		assert.Equal(t, map[string][]tidrole.ResourcePermissions{
 			"ou-1": {{ResourceServerID: testRSSystem, Permissions: []string{"system"}}},
 			"ou-2": {{ResourceServerID: testRSSystem, Permissions: []string{"system"}}},
 		}, result, "a declarative role assigned at runtime must still be reported, in each unit it is assigned in")
@@ -241,9 +242,9 @@ func TestCompositeGetAllPermissionsForAssignees(t *testing.T) {
 	t.Run("SkipsDatabaseOnlyRolesInCrossStorePass", func(t *testing.T) {
 		dbStore, fileStore, store := newComposite(t)
 		dbStore.EXPECT().GetAllPermissionsForAssignees(ctx, "user1", []string{}).
-			Return(map[string][]ResourcePermissions{}, nil).Once()
+			Return(map[string][]tidrole.ResourcePermissions{}, nil).Once()
 		fileStore.EXPECT().GetAllPermissionsForAssignees(ctx, "user1", []string{}).
-			Return(map[string][]ResourcePermissions{}, nil).Once()
+			Return(map[string][]tidrole.ResourcePermissions{}, nil).Once()
 		dbStore.EXPECT().GetEntityRoleAssignmentOUIDs(ctx, "user1", []string{}).
 			Return(map[string][]string{"dbRole": {"ou-1"}}, nil).Once()
 		fileStore.EXPECT().IsRoleExist(ctx, "dbRole").Return(false, nil).Once()
@@ -257,13 +258,13 @@ func TestCompositeGetAllPermissionsForAssignees(t *testing.T) {
 	t.Run("SkipsRemovedDeclarativeRole", func(t *testing.T) {
 		dbStore, fileStore, store := newComposite(t)
 		dbStore.EXPECT().GetAllPermissionsForAssignees(ctx, "user1", []string{}).
-			Return(map[string][]ResourcePermissions{}, nil).Once()
+			Return(map[string][]tidrole.ResourcePermissions{}, nil).Once()
 		fileStore.EXPECT().GetAllPermissionsForAssignees(ctx, "user1", []string{}).
-			Return(map[string][]ResourcePermissions{}, nil).Once()
+			Return(map[string][]tidrole.ResourcePermissions{}, nil).Once()
 		dbStore.EXPECT().GetEntityRoleAssignmentOUIDs(ctx, "user1", []string{}).
 			Return(map[string][]string{"gone": {"ou-1"}}, nil).Once()
 		fileStore.EXPECT().IsRoleExist(ctx, "gone").Return(true, nil).Once()
-		fileStore.EXPECT().GetRole(ctx, "gone").Return(RoleWithPermissions{}, ErrRoleNotFound).Once()
+		fileStore.EXPECT().GetRole(ctx, "gone").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound).Once()
 
 		result, err := store.GetAllPermissionsForAssignees(ctx, "user1", []string{})
 
@@ -276,14 +277,14 @@ func TestCompositeGetAllPermissionsForAssignees(t *testing.T) {
 	t.Run("UnexpectedFileStoreErrorPropagates", func(t *testing.T) {
 		dbStore, fileStore, store := newComposite(t)
 		dbStore.EXPECT().GetAllPermissionsForAssignees(ctx, "user1", []string{}).
-			Return(map[string][]ResourcePermissions{}, nil).Once()
+			Return(map[string][]tidrole.ResourcePermissions{}, nil).Once()
 		fileStore.EXPECT().GetAllPermissionsForAssignees(ctx, "user1", []string{}).
-			Return(map[string][]ResourcePermissions{}, nil).Once()
+			Return(map[string][]tidrole.ResourcePermissions{}, nil).Once()
 		dbStore.EXPECT().GetEntityRoleAssignmentOUIDs(ctx, "user1", []string{}).
 			Return(map[string][]string{"r1": {"ou-1"}}, nil).Once()
 		fileStore.EXPECT().IsRoleExist(ctx, "r1").Return(true, nil).Once()
 		fileStore.EXPECT().GetRole(ctx, "r1").
-			Return(RoleWithPermissions{}, errors.New("disk failure")).Once()
+			Return(tidrole.RoleWithPermissions{}, errors.New("disk failure")).Once()
 
 		result, err := store.GetAllPermissionsForAssignees(ctx, "user1", []string{})
 
@@ -320,7 +321,7 @@ func TestRoleServiceGetAllPermissions(t *testing.T) {
 			}).Maybe()
 		return resources
 	}
-	twoUnits := map[string][]ResourcePermissions{
+	twoUnits := map[string][]tidrole.ResourcePermissions{
 		"ou-1": {
 			{ResourceServerID: testRSSystem, Permissions: []string{"system:group"}},
 			{ResourceServerID: testRSPayroll, Permissions: []string{"payroll:read"}},
@@ -370,7 +371,7 @@ func TestRoleServiceGetAllPermissions(t *testing.T) {
 	t.Run("NilGroupsIsNormalized", func(t *testing.T) {
 		store := newRoleStoreInterfaceMock(t)
 		store.EXPECT().GetAllPermissionsForAssignees(ctx, "user1", []string{}).
-			Return(map[string][]ResourcePermissions{}, nil).Once()
+			Return(map[string][]tidrole.ResourcePermissions{}, nil).Once()
 		svc := &roleService{roleStore: store}
 
 		result, svcErr := svc.GetAllPermissions(ctx, "user1", nil)
@@ -423,7 +424,7 @@ func newRefusingRoleAuthz(t *testing.T) sysauthz.SystemAuthorizationServiceInter
 
 func TestRoleAssignmentGuard(t *testing.T) {
 	ctx := context.Background()
-	assignments := []RoleAssignment{{ID: "bob", Type: AssigneeTypeUser}}
+	assignments := []tidrole.RoleAssignment{{ID: "bob", Type: tidrole.AssigneeTypeUser}}
 
 	// Assigning a role transfers its permissions, so a caller that does not hold them is refused
 	// before anything reaches the store.
@@ -484,7 +485,7 @@ func TestRoleAssignmentGuard(t *testing.T) {
 
 func TestToPermissionSet(t *testing.T) {
 	t.Run("GroupsByResourceServer", func(t *testing.T) {
-		result := toPermissionSet([]ResourcePermissions{
+		result := toPermissionSet([]tidrole.ResourcePermissions{
 			{ResourceServerID: testRSSystem, Permissions: []string{"system:user"}},
 			{ResourceServerID: testRSPayroll, Permissions: []string{"payroll:read"}},
 		})
@@ -494,7 +495,7 @@ func TestToPermissionSet(t *testing.T) {
 	})
 
 	t.Run("MergesDuplicateResourceServerEntries", func(t *testing.T) {
-		result := toPermissionSet([]ResourcePermissions{
+		result := toPermissionSet([]tidrole.ResourcePermissions{
 			{ResourceServerID: testRSSystem, Permissions: []string{"system:user"}},
 			{ResourceServerID: testRSSystem, Permissions: []string{"system:group"}},
 		})
@@ -516,14 +517,14 @@ func TestCrossStoreAllPermissions_CorruptRoleFailsClosed(t *testing.T) {
 	store := newCompositeRoleStore(fileStore, dbStore)
 
 	dbStore.EXPECT().GetAllPermissionsForAssignees(ctx, "user1", []string{}).
-		Return(map[string][]ResourcePermissions{}, nil).Once()
+		Return(map[string][]tidrole.ResourcePermissions{}, nil).Once()
 	fileStore.EXPECT().GetAllPermissionsForAssignees(ctx, "user1", []string{}).
-		Return(map[string][]ResourcePermissions{}, nil).Once()
+		Return(map[string][]tidrole.ResourcePermissions{}, nil).Once()
 	dbStore.EXPECT().GetEntityRoleAssignmentOUIDs(ctx, "user1", []string{}).
 		Return(map[string][]string{"corrupt": {"ou-1"}}, nil).Once()
 	fileStore.EXPECT().IsRoleExist(ctx, "corrupt").Return(true, nil).Once()
 	fileStore.EXPECT().GetRole(ctx, "corrupt").
-		Return(RoleWithPermissions{}, ErrRoleDataCorrupted).Once()
+		Return(tidrole.RoleWithPermissions{}, ErrRoleDataCorrupted).Once()
 
 	result, err := store.GetAllPermissionsForAssignees(ctx, "user1", []string{})
 
@@ -540,13 +541,13 @@ func TestCrossStoreAllPermissions_RemovedRoleIsStillSkipped(t *testing.T) {
 	store := newCompositeRoleStore(fileStore, dbStore)
 
 	dbStore.EXPECT().GetAllPermissionsForAssignees(ctx, "user1", []string{}).
-		Return(map[string][]ResourcePermissions{}, nil).Once()
+		Return(map[string][]tidrole.ResourcePermissions{}, nil).Once()
 	fileStore.EXPECT().GetAllPermissionsForAssignees(ctx, "user1", []string{}).
-		Return(map[string][]ResourcePermissions{}, nil).Once()
+		Return(map[string][]tidrole.ResourcePermissions{}, nil).Once()
 	dbStore.EXPECT().GetEntityRoleAssignmentOUIDs(ctx, "user1", []string{}).
 		Return(map[string][]string{"gone": {"ou-1"}}, nil).Once()
 	fileStore.EXPECT().IsRoleExist(ctx, "gone").Return(true, nil).Once()
-	fileStore.EXPECT().GetRole(ctx, "gone").Return(RoleWithPermissions{}, ErrRoleNotFound).Once()
+	fileStore.EXPECT().GetRole(ctx, "gone").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound).Once()
 
 	result, err := store.GetAllPermissionsForAssignees(ctx, "user1", []string{})
 
@@ -575,13 +576,13 @@ func TestModifyAssignments_RechecksInsideTransaction(t *testing.T) {
 			return &sysauthz.ErrorGrantNotPermitted
 		})
 
-	store.EXPECT().GetRole(ctx, "role1").Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil).Once()
+	store.EXPECT().GetRole(ctx, "role1").Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil).Once()
 	store.EXPECT().AddAssignments(mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
 
 	groupSvc := groupmock.NewGroupServiceInterfaceMock(t)
 	groupSvc.EXPECT().ValidateGroupIDs(ctx, []string{"grp1"}).Return(nil).Once()
 	groupSvc.EXPECT().GetGroupsByIDs(ctx, []string{"grp1"}).
-		Return(map[string]*group.Group{"grp1": {ID: "grp1", OUID: "ou1"}}, nil).Once()
+		Return(map[string]*tidgroup.Group{"grp1": {ID: "grp1", OUID: "ou1"}}, nil).Once()
 
 	svc := &roleAssignmentService{
 		bus:           discardingBus{},
@@ -590,7 +591,12 @@ func TestModifyAssignments_RechecksInsideTransaction(t *testing.T) {
 		transactioner: txr,
 		authzService:  authz,
 	}
-	svcErr := svc.AddAssignments(ctx, "role1", "", []RoleAssignment{{ID: "grp1", Type: AssigneeTypeGroup}})
+	svcErr := svc.AddAssignments(
+		ctx,
+		"role1",
+		"",
+		[]tidrole.RoleAssignment{{ID: "grp1", Type: tidrole.AssigneeTypeGroup}},
+	)
 
 	require.NotNil(t, svcErr)
 	assert.Equal(t, sysauthz.ErrorGrantNotPermitted.Code, svcErr.Code,

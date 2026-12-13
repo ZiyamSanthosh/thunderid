@@ -10,6 +10,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/variablestore"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -18,13 +19,13 @@ import (
 // the same whether it is called directly or through this plane.
 type StoreServiceInterface interface {
 	ListVariables(ctx context.Context, gatewayID string,
-		query StoreListQuery) (*StoreAnswer[variablestore.VariableListResponse], *tidcommon.ServiceError)
-	GetVariable(ctx context.Context, gatewayID, name string) (*StoreAnswer[variablestore.Variable],
+		query StoreListQuery) (*StoreAnswer[tidvariable.VariableListResponse], *tidcommon.ServiceError)
+	GetVariable(ctx context.Context, gatewayID, name string) (*StoreAnswer[tidvariable.Variable],
 		*tidcommon.ServiceError)
 	CreateVariable(ctx context.Context, gatewayID string,
-		req variablestore.VariableRequest) (*StoreAnswer[variablestore.Variable], *tidcommon.ServiceError)
+		req tidvariable.VariableRequest) (*StoreAnswer[tidvariable.Variable], *tidcommon.ServiceError)
 	SetVariable(ctx context.Context, gatewayID, name string,
-		req variablestore.VariableUpdateRequest) (*StoreAnswer[variablestore.Variable], *tidcommon.ServiceError)
+		req tidvariable.VariableUpdateRequest) (*StoreAnswer[tidvariable.Variable], *tidcommon.ServiceError)
 	DeleteVariable(ctx context.Context, gatewayID, name string) (*StoreAnswer[struct{}], *tidcommon.ServiceError)
 
 	ListSecrets(ctx context.Context, gatewayID string,
@@ -61,33 +62,33 @@ func newStoreService(gateways storeInterface, client gatewayStoreClientInterface
 }
 
 func (s *storeService) ListVariables(ctx context.Context, gatewayID string,
-	query StoreListQuery) (*StoreAnswer[variablestore.VariableListResponse], *tidcommon.ServiceError) {
+	query StoreListQuery) (*StoreAnswer[tidvariable.VariableListResponse], *tidcommon.ServiceError) {
 	return callGatewayStore(ctx, s, gatewayID,
-		func(gw *Gateway, key string) (*variablestore.VariableListResponse, bool, error) {
+		func(gw *Gateway, key string) (*tidvariable.VariableListResponse, bool, error) {
 			listing, err := s.client.ListVariables(ctx, gw, key, query)
 			return listing, false, err
 		})
 }
 
 func (s *storeService) GetVariable(ctx context.Context, gatewayID,
-	name string) (*StoreAnswer[variablestore.Variable], *tidcommon.ServiceError) {
-	return callGatewayStore(ctx, s, gatewayID, func(gw *Gateway, key string) (*variablestore.Variable, bool, error) {
+	name string) (*StoreAnswer[tidvariable.Variable], *tidcommon.ServiceError) {
+	return callGatewayStore(ctx, s, gatewayID, func(gw *Gateway, key string) (*tidvariable.Variable, bool, error) {
 		variable, err := s.client.GetVariable(ctx, gw, key, name)
 		return variable, false, err
 	})
 }
 
 func (s *storeService) CreateVariable(ctx context.Context, gatewayID string,
-	req variablestore.VariableRequest) (*StoreAnswer[variablestore.Variable], *tidcommon.ServiceError) {
-	return callGatewayStore(ctx, s, gatewayID, func(gw *Gateway, key string) (*variablestore.Variable, bool, error) {
+	req tidvariable.VariableRequest) (*StoreAnswer[tidvariable.Variable], *tidcommon.ServiceError) {
+	return callGatewayStore(ctx, s, gatewayID, func(gw *Gateway, key string) (*tidvariable.Variable, bool, error) {
 		variable, err := s.client.CreateVariable(ctx, gw, key, req)
 		return variable, true, err
 	})
 }
 
 func (s *storeService) SetVariable(ctx context.Context, gatewayID, name string,
-	req variablestore.VariableUpdateRequest) (*StoreAnswer[variablestore.Variable], *tidcommon.ServiceError) {
-	return callGatewayStore(ctx, s, gatewayID, func(gw *Gateway, key string) (*variablestore.Variable, bool, error) {
+	req tidvariable.VariableUpdateRequest) (*StoreAnswer[tidvariable.Variable], *tidcommon.ServiceError) {
+	return callGatewayStore(ctx, s, gatewayID, func(gw *Gateway, key string) (*tidvariable.Variable, bool, error) {
 		return s.client.SetVariable(ctx, gw, key, name, req)
 	})
 }

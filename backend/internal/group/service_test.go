@@ -12,6 +12,11 @@ import (
 	"strings"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/mock"
@@ -19,9 +24,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/entity"
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
-	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/log"
@@ -114,7 +117,7 @@ type groupListExpectations struct {
 }
 
 func (suite *GroupServiceTestSuite) assertGroupListResponse(
-	response *GroupListResponse,
+	response *tidgroup.GroupListResponse,
 	expected *groupListExpectations,
 ) {
 	suite.Require().NotNil(response)
@@ -359,7 +362,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_GetGroupsByPath() {
 					Once()
 
 				ouMock.On("GetOrganizationUnitByPath", mock.Anything, "root/child").
-					Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil).
+					Return(tidou.OrganizationUnit{ID: "ou-123"}, nil).
 					Once()
 				return nil
 			},
@@ -398,7 +401,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_GetGroupsByPath() {
 				ouMock *oumock.OrganizationUnitServiceInterfaceMock,
 			) *tidcommon.ServiceError {
 				ouMock.On("GetOrganizationUnitByPath", mock.Anything, "root/child").
-					Return(oupkg.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound).
+					Return(tidou.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound).
 					Once()
 				return nil
 			},
@@ -421,7 +424,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_GetGroupsByPath() {
 					Type: tidcommon.ServerErrorType,
 				}
 				ouMock.On("GetOrganizationUnitByPath", mock.Anything, "root/child").
-					Return(oupkg.OrganizationUnit{}, expectedErr).
+					Return(tidou.OrganizationUnit{}, expectedErr).
 					Once()
 				return expectedErr
 			},
@@ -437,7 +440,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_GetGroupsByPath() {
 				ouMock *oumock.OrganizationUnitServiceInterfaceMock,
 			) *tidcommon.ServiceError {
 				ouMock.On("GetOrganizationUnitByPath", mock.Anything, "root/child").
-					Return(oupkg.OrganizationUnit{ID: "ou-1"}, nil).
+					Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).
 					Once()
 				return nil
 			},
@@ -460,7 +463,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_GetGroupsByPath() {
 					Once()
 
 				ouMock.On("GetOrganizationUnitByPath", mock.Anything, "root/child").
-					Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil).
+					Return(tidou.OrganizationUnit{ID: "ou-123"}, nil).
 					Once()
 				return nil
 			},
@@ -487,7 +490,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_GetGroupsByPath() {
 					Once()
 
 				ouMock.On("GetOrganizationUnitByPath", mock.Anything, "root/child").
-					Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil).
+					Return(tidou.OrganizationUnit{ID: "ou-123"}, nil).
 					Once()
 				return nil
 			},
@@ -503,7 +506,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_GetGroupsByPath() {
 				ouMock *oumock.OrganizationUnitServiceInterfaceMock,
 			) *tidcommon.ServiceError {
 				ouMock.On("GetOrganizationUnitByPath", mock.Anything, "/org").
-					Return(oupkg.OrganizationUnit{ID: testOUID1}, (*tidcommon.ServiceError)(nil)).Once()
+					Return(tidou.OrganizationUnit{ID: testOUID1}, (*tidcommon.ServiceError)(nil)).Once()
 				return nil
 			},
 			authzSetup: func(t *testing.T) sysauthz.SystemAuthorizationServiceInterface {
@@ -578,7 +581,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_CreateGroup() {
 
 	testCases := []struct {
 		name       string
-		request    CreateGroupRequest
+		request    tidgroup.CreateGroupRequest
 		setup      func(*setupArgs)
 		authzSetup func(*testing.T) sysauthz.SystemAuthorizationServiceInterface
 		expectErr  *tidcommon.ServiceError
@@ -586,13 +589,13 @@ func (suite *GroupServiceTestSuite) TestGroupService_CreateGroup() {
 	}{
 		{
 			name: "success",
-			request: CreateGroupRequest{
+			request: tidgroup.CreateGroupRequest{
 				Name:        "engineering",
 				Description: "Engineers",
 				OUID:        "ou-001",
-				Members: []Member{
-					{ID: "usr-001", Type: MemberTypeUser},
-					{ID: "grp-002", Type: MemberTypeGroup},
+				Members: []tidgroup.Member{
+					{ID: "usr-001", Type: tidgroup.MemberTypeUser},
+					{ID: "grp-002", Type: tidgroup.MemberTypeGroup},
 				},
 			},
 			setup: func(args *setupArgs) {
@@ -624,10 +627,10 @@ func (suite *GroupServiceTestSuite) TestGroupService_CreateGroup() {
 		},
 		{
 			name: "user member outside group OU",
-			request: CreateGroupRequest{
+			request: tidgroup.CreateGroupRequest{
 				Name:    "engineering",
 				OUID:    "ou-001",
-				Members: []Member{{ID: "usr-001", Type: MemberTypeUser}},
+				Members: []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
 			},
 			setup: func(args *setupArgs) {
 				args.ou.On("IsOrganizationUnitExists", mock.Anything, "ou-001").
@@ -642,10 +645,10 @@ func (suite *GroupServiceTestSuite) TestGroupService_CreateGroup() {
 		},
 		{
 			name: "app member outside group OU",
-			request: CreateGroupRequest{
+			request: tidgroup.CreateGroupRequest{
 				Name:    "engineering",
 				OUID:    "ou-001",
-				Members: []Member{{ID: "app-001", Type: MemberTypeApp}},
+				Members: []tidgroup.Member{{ID: "app-001", Type: tidgroup.MemberTypeApp}},
 			},
 			setup: func(args *setupArgs) {
 				args.ou.On("IsOrganizationUnitExists", mock.Anything, "ou-001").
@@ -660,10 +663,10 @@ func (suite *GroupServiceTestSuite) TestGroupService_CreateGroup() {
 		},
 		{
 			name: "group member outside group OU",
-			request: CreateGroupRequest{
+			request: tidgroup.CreateGroupRequest{
 				Name:    "engineering",
 				OUID:    "ou-001",
-				Members: []Member{{ID: "grp-002", Type: MemberTypeGroup}},
+				Members: []tidgroup.Member{{ID: "grp-002", Type: tidgroup.MemberTypeGroup}},
 			},
 			setup: func(args *setupArgs) {
 				args.ou.On("IsOrganizationUnitExists", mock.Anything, "ou-001").
@@ -677,10 +680,10 @@ func (suite *GroupServiceTestSuite) TestGroupService_CreateGroup() {
 		},
 		{
 			name: "member OU check error",
-			request: CreateGroupRequest{
+			request: tidgroup.CreateGroupRequest{
 				Name:    "engineering",
 				OUID:    "ou-001",
-				Members: []Member{{ID: "grp-002", Type: MemberTypeGroup}},
+				Members: []tidgroup.Member{{ID: "grp-002", Type: tidgroup.MemberTypeGroup}},
 			},
 			setup: func(args *setupArgs) {
 				args.ou.On("IsOrganizationUnitExists", mock.Anything, "ou-001").
@@ -694,7 +697,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_CreateGroup() {
 		},
 		{
 			name: "invalid organization unit",
-			request: CreateGroupRequest{
+			request: tidgroup.CreateGroupRequest{
 				Name: "engineering",
 				OUID: "ou-unknown",
 			},
@@ -707,10 +710,10 @@ func (suite *GroupServiceTestSuite) TestGroupService_CreateGroup() {
 		},
 		{
 			name: "invalid user IDs",
-			request: CreateGroupRequest{
+			request: tidgroup.CreateGroupRequest{
 				Name:    "engineering",
 				OUID:    "ou-001",
-				Members: []Member{{ID: "usr-invalid", Type: MemberTypeUser}},
+				Members: []tidgroup.Member{{ID: "usr-invalid", Type: tidgroup.MemberTypeUser}},
 			},
 			setup: func(args *setupArgs) {
 				args.ou.On("IsOrganizationUnitExists", mock.Anything, "ou-001").
@@ -724,7 +727,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_CreateGroup() {
 		},
 		{
 			name: "name conflict",
-			request: CreateGroupRequest{
+			request: tidgroup.CreateGroupRequest{
 				Name: "engineering",
 				OUID: "ou-001",
 			},
@@ -740,7 +743,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_CreateGroup() {
 		},
 		{
 			name: "conflict check error",
-			request: CreateGroupRequest{
+			request: tidgroup.CreateGroupRequest{
 				Name: "engineering",
 				OUID: "ou-001",
 			},
@@ -756,7 +759,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_CreateGroup() {
 		},
 		{
 			name: "create error",
-			request: CreateGroupRequest{
+			request: tidgroup.CreateGroupRequest{
 				Name: "engineering",
 				OUID: "ou-001",
 			},
@@ -775,7 +778,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_CreateGroup() {
 		},
 		{
 			name: "organization unit service error",
-			request: CreateGroupRequest{
+			request: tidgroup.CreateGroupRequest{
 				Name: "engineering",
 				OUID: "ou-001",
 			},
@@ -789,7 +792,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_CreateGroup() {
 		},
 		{
 			name: "access denied",
-			request: CreateGroupRequest{
+			request: tidgroup.CreateGroupRequest{
 				Name: "developers",
 				OUID: testOUID1,
 			},
@@ -873,24 +876,24 @@ func (suite *GroupServiceTestSuite) TestGroupService_CreateGroupByPath() {
 	testCases := []struct {
 		name      string
 		path      string
-		request   CreateGroupByPathRequest
+		request   tidgroup.CreateGroupByPathRequest
 		setup     func(*setupArgs) *tidcommon.ServiceError
 		expectErr *tidcommon.ServiceError
 	}{
 		{
 			name:      "invalid path",
 			path:      " ",
-			request:   CreateGroupByPathRequest{Name: "n"},
+			request:   tidgroup.CreateGroupByPathRequest{Name: "n"},
 			expectErr: &ErrorInvalidRequestFormat,
 		},
 		{
 			name:    "organization unit service error",
 			path:    "root",
-			request: CreateGroupByPathRequest{Name: "n"},
+			request: tidgroup.CreateGroupByPathRequest{Name: "n"},
 			setup: func(args *setupArgs) *tidcommon.ServiceError {
 				expected := &tidcommon.ServiceError{Code: "OU-5000", Type: tidcommon.ServerErrorType}
 				args.ou.On("GetOrganizationUnitByPath", mock.Anything, "root").
-					Return(oupkg.OrganizationUnit{}, expected).
+					Return(tidou.OrganizationUnit{}, expected).
 					Once()
 				return expected
 			},
@@ -899,10 +902,10 @@ func (suite *GroupServiceTestSuite) TestGroupService_CreateGroupByPath() {
 		{
 			name:    "organization unit not found",
 			path:    "root",
-			request: CreateGroupByPathRequest{Name: "n"},
+			request: tidgroup.CreateGroupByPathRequest{Name: "n"},
 			setup: func(args *setupArgs) *tidcommon.ServiceError {
 				args.ou.On("GetOrganizationUnitByPath", mock.Anything, "root").
-					Return(oupkg.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound).
+					Return(tidou.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound).
 					Once()
 				return nil
 			},
@@ -1195,7 +1198,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 	testCases := []struct {
 		name           string
 		groupID        string
-		request        UpdateGroupRequest
+		request        tidgroup.UpdateGroupRequest
 		setup          func(*setupArgs)
 		authzSetup     func(*testing.T) sysauthz.SystemAuthorizationServiceInterface
 		expectErr      *tidcommon.ServiceError
@@ -1210,13 +1213,13 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:      "invalid request",
 			groupID:   "grp-001",
-			request:   UpdateGroupRequest{},
+			request:   tidgroup.UpdateGroupRequest{},
 			expectErr: &ErrorInvalidRequestFormat,
 		},
 		{
 			name:    "success",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{
+			request: tidgroup.UpdateGroupRequest{
 				Name:        "new-name",
 				Description: "New desc",
 				OUID:        "ou-new",
@@ -1251,7 +1254,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:    "move rejected for group with members",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{Name: "old", OUID: "ou-new"},
+			request: tidgroup.UpdateGroupRequest{Name: "old", OUID: "ou-new"},
 			setup: func(args *setupArgs) {
 				args.store.On("IsGroupDeclarative", mock.Anything, "grp-001").Return(false, nil).Once()
 				args.store.On("GetGroup", mock.Anything, "grp-001").
@@ -1268,7 +1271,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:    "move rejected for group with more members than the composite store can count",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{Name: "old", OUID: "ou-new"},
+			request: tidgroup.UpdateGroupRequest{Name: "old", OUID: "ou-new"},
 			setup: func(args *setupArgs) {
 				args.store.On("IsGroupDeclarative", mock.Anything, "grp-001").Return(false, nil).Once()
 				args.store.On("GetGroup", mock.Anything, "grp-001").
@@ -1284,7 +1287,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:    "move rejected for group inside another group",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{Name: "old", OUID: "ou-new"},
+			request: tidgroup.UpdateGroupRequest{Name: "old", OUID: "ou-new"},
 			setup: func(args *setupArgs) {
 				args.store.On("IsGroupDeclarative", mock.Anything, "grp-001").Return(false, nil).Once()
 				args.store.On("GetGroup", mock.Anything, "grp-001").
@@ -1301,7 +1304,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:    "move member count error",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{Name: "old", OUID: "ou-new"},
+			request: tidgroup.UpdateGroupRequest{Name: "old", OUID: "ou-new"},
 			setup: func(args *setupArgs) {
 				args.store.On("IsGroupDeclarative", mock.Anything, "grp-001").Return(false, nil).Once()
 				args.store.On("GetGroup", mock.Anything, "grp-001").
@@ -1317,7 +1320,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:    "move parent fetch error",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{Name: "old", OUID: "ou-new"},
+			request: tidgroup.UpdateGroupRequest{Name: "old", OUID: "ou-new"},
 			setup: func(args *setupArgs) {
 				args.store.On("IsGroupDeclarative", mock.Anything, "grp-001").Return(false, nil).Once()
 				args.store.On("GetGroup", mock.Anything, "grp-001").
@@ -1334,7 +1337,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:    "move rejected for group assigned roles",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{Name: "old", OUID: "ou-new"},
+			request: tidgroup.UpdateGroupRequest{Name: "old", OUID: "ou-new"},
 			setup: func(args *setupArgs) {
 				args.store.On("IsGroupDeclarative", mock.Anything, "grp-001").Return(false, nil).Once()
 				args.store.On("GetGroup", mock.Anything, "grp-001").
@@ -1354,7 +1357,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:    "move role assignment lookup error",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{Name: "old", OUID: "ou-new"},
+			request: tidgroup.UpdateGroupRequest{Name: "old", OUID: "ou-new"},
 			setup: func(args *setupArgs) {
 				args.store.On("IsGroupDeclarative", mock.Anything, "grp-001").Return(false, nil).Once()
 				args.store.On("GetGroup", mock.Anything, "grp-001").
@@ -1374,7 +1377,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:    "move refused without a role assignment resolver",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{Name: "old", OUID: "ou-new"},
+			request: tidgroup.UpdateGroupRequest{Name: "old", OUID: "ou-new"},
 			setup: func(args *setupArgs) {
 				args.store.On("IsGroupDeclarative", mock.Anything, "grp-001").Return(false, nil).Once()
 				args.store.On("GetGroup", mock.Anything, "grp-001").
@@ -1392,7 +1395,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:    "name conflict",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{
+			request: tidgroup.UpdateGroupRequest{
 				Name: "new-name",
 				OUID: "ou-new",
 			},
@@ -1420,7 +1423,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:    "group not found",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{
+			request: tidgroup.UpdateGroupRequest{
 				Name: "name",
 				OUID: "ou",
 			},
@@ -1435,7 +1438,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:    "get group error",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{
+			request: tidgroup.UpdateGroupRequest{
 				Name: "name",
 				OUID: "ou",
 			},
@@ -1450,7 +1453,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:    "validate organization unit error",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{
+			request: tidgroup.UpdateGroupRequest{
 				Name: "name",
 				OUID: "ou-new",
 			},
@@ -1468,7 +1471,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:    "conflict check error",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{
+			request: tidgroup.UpdateGroupRequest{
 				Name: "new",
 				OUID: "ou",
 			},
@@ -1486,7 +1489,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:    "update error",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{
+			request: tidgroup.UpdateGroupRequest{
 				Name: "new",
 				OUID: "ou",
 			},
@@ -1507,7 +1510,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:    "access denied on source OU",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{
+			request: tidgroup.UpdateGroupRequest{
 				Name: "new-name",
 				OUID: testOUID1,
 			},
@@ -1535,7 +1538,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_UpdateGroup() {
 		{
 			name:    "access denied on target OU",
 			groupID: "grp-001",
-			request: UpdateGroupRequest{
+			request: tidgroup.UpdateGroupRequest{
 				Name: "new-name",
 				OUID: testOUID2,
 			},
@@ -1786,9 +1789,9 @@ func (suite *GroupServiceTestSuite) TestGroupService_GetGroupMembers() {
 					Return(3, nil).
 					Once()
 				storeMock.On("GetGroupMembers", mock.Anything, "grp-001", 2, 0).
-					Return([]Member{
-						{ID: "usr-001", Type: memberTypeEntity},
-						{ID: "grp-002", Type: MemberTypeGroup},
+					Return([]tidgroup.Member{
+						{ID: "usr-001", Type: tidgroup.MemberTypeEntity},
+						{ID: "grp-002", Type: tidgroup.MemberTypeGroup},
 					}, nil).
 					Once()
 			},
@@ -1939,8 +1942,8 @@ func (suite *GroupServiceTestSuite) TestGroupService_GetGroupMembers() {
 				suite.Require().Equal(2, response.Count)
 				suite.Require().Equal(1, response.StartIndex)
 				suite.Require().Len(response.Members, 2)
-				suite.Require().Equal(MemberTypeUser, response.Members[0].Type)
-				suite.Require().Equal(MemberTypeGroup, response.Members[1].Type)
+				suite.Require().Equal(tidgroup.MemberTypeUser, response.Members[0].Type)
+				suite.Require().Equal(tidgroup.MemberTypeGroup, response.Members[1].Type)
 			} else {
 				suite.Require().Nil(err)
 			}
@@ -1959,9 +1962,9 @@ func (suite *GroupServiceTestSuite) TestGroupService_GetGroupMembers_WithDisplay
 	storeMock.On("GetGroupMemberCount", mock.Anything, "grp-001").
 		Return(2, nil).Once()
 	storeMock.On("GetGroupMembers", mock.Anything, "grp-001", 5, 0).
-		Return([]Member{
-			{ID: "usr-001", Type: memberTypeEntity},
-			{ID: "grp-002", Type: MemberTypeGroup},
+		Return([]tidgroup.Member{
+			{ID: "usr-001", Type: tidgroup.MemberTypeEntity},
+			{ID: "grp-002", Type: tidgroup.MemberTypeGroup},
 		}, nil).Once()
 
 	entitySvcMock := entitymock.NewEntityServiceInterfaceMock(suite.T())
@@ -1996,8 +1999,8 @@ func (suite *GroupServiceTestSuite) TestGroupService_GetGroupMembers_WithDisplay
 	suite.Require().Nil(err)
 	suite.Require().NotNil(resp)
 	suite.Require().Len(resp.Members, 2)
-	suite.Require().Equal(MemberTypeUser, resp.Members[0].Type)
-	suite.Require().Equal(MemberTypeGroup, resp.Members[1].Type)
+	suite.Require().Equal(tidgroup.MemberTypeUser, resp.Members[0].Type)
+	suite.Require().Equal(tidgroup.MemberTypeGroup, resp.Members[1].Type)
 	suite.Require().Equal("Alice", resp.Members[0].Display)
 	suite.Require().Equal("Engineering", resp.Members[1].Display)
 }
@@ -2007,41 +2010,41 @@ func (suite *GroupServiceTestSuite) TestGroupService_ValidateCreateGroupRequest(
 		bus:          discardingBus{},
 		authzService: newAllowAllAuthz(suite.T())}
 
-	testCases := []groupRequestValidationTestCase[CreateGroupRequest]{
+	testCases := []groupRequestValidationTestCase[tidgroup.CreateGroupRequest]{
 		{
 			name:    "missing fields",
-			request: CreateGroupRequest{},
+			request: tidgroup.CreateGroupRequest{},
 			wantErr: true,
 		},
 		{
 			name:    "missing organization unit",
-			request: CreateGroupRequest{Name: "name"},
+			request: tidgroup.CreateGroupRequest{Name: "name"},
 			wantErr: true,
 		},
 		{
 			name: "invalid member type",
-			request: CreateGroupRequest{
+			request: tidgroup.CreateGroupRequest{
 				Name:    "name",
 				OUID:    "ou",
-				Members: []Member{{ID: "id", Type: "invalid"}},
+				Members: []tidgroup.Member{{ID: "id", Type: "invalid"}},
 			},
 			wantErr: true,
 		},
 		{
 			name: "missing member id",
-			request: CreateGroupRequest{
+			request: tidgroup.CreateGroupRequest{
 				Name:    "name",
 				OUID:    "ou",
-				Members: []Member{{ID: "", Type: MemberTypeUser}},
+				Members: []tidgroup.Member{{ID: "", Type: tidgroup.MemberTypeUser}},
 			},
 			wantErr: true,
 		},
 		{
 			name: "valid request",
-			request: CreateGroupRequest{
+			request: tidgroup.CreateGroupRequest{
 				Name:    "name",
 				OUID:    "ou",
-				Members: []Member{{ID: "usr-1", Type: MemberTypeUser}},
+				Members: []tidgroup.Member{{ID: "usr-1", Type: tidgroup.MemberTypeUser}},
 			},
 			wantErr: false,
 		},
@@ -2055,20 +2058,20 @@ func (suite *GroupServiceTestSuite) TestGroupService_ValidateUpdateGroupRequest(
 		bus:          discardingBus{},
 		authzService: newAllowAllAuthz(suite.T())}
 
-	testCases := []groupRequestValidationTestCase[UpdateGroupRequest]{
+	testCases := []groupRequestValidationTestCase[tidgroup.UpdateGroupRequest]{
 		{
 			name:    "missing fields",
-			request: UpdateGroupRequest{},
+			request: tidgroup.UpdateGroupRequest{},
 			wantErr: true,
 		},
 		{
 			name:    "missing organization unit",
-			request: UpdateGroupRequest{Name: "name"},
+			request: tidgroup.UpdateGroupRequest{Name: "name"},
 			wantErr: true,
 		},
 		{
 			name: "valid request",
-			request: UpdateGroupRequest{
+			request: tidgroup.UpdateGroupRequest{
 				Name: "name",
 				OUID: "ou",
 			},
@@ -2209,10 +2212,10 @@ func (suite *GroupServiceTestSuite) TestGroupService_ValidateGroupIDs() {
 }
 
 func (suite *GroupServiceTestSuite) TestGroupService_AddMembersToGroups() {
-	defaultMembers := []Member{{ID: "usr-001", Type: MemberTypeUser}}
+	defaultMembers := []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}}
 	testCases := []struct {
 		name     string
-		members  []Member
+		members  []tidgroup.Member
 		groupIDs []string
 		setup    func(*groupStoreInterfaceMock, *entitymock.EntityServiceInterfaceMock)
 		txErr    error
@@ -2226,7 +2229,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_AddMembersToGroups() {
 		},
 		{
 			name:     "empty members",
-			members:  []Member{},
+			members:  []tidgroup.Member{},
 			groupIDs: []string{"grp-001"},
 			wantErr:  nil,
 		},
@@ -2354,7 +2357,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_AddMembersToGroups() {
 type groupMemberTestCase struct {
 	name       string
 	groupID    string
-	members    []Member
+	members    []tidgroup.Member
 	setup      func(*groupStoreInterfaceMock, *entitymock.EntityServiceInterfaceMock)
 	authzSetup func(*testing.T) sysauthz.SystemAuthorizationServiceInterface
 	wantErr    *tidcommon.ServiceError
@@ -2379,7 +2382,7 @@ func newAccessDeniedUpdateGroupAuthz(t *testing.T) sysauthz.SystemAuthorizationS
 
 func (suite *GroupServiceTestSuite) runGroupMemberTests(
 	testCases []groupMemberTestCase,
-	op func(*groupService, context.Context, string, []Member) (*Group, *tidcommon.ServiceError),
+	op func(*groupService, context.Context, string, []tidgroup.Member) (*tidgroup.Group, *tidcommon.ServiceError),
 ) {
 	for _, tc := range testCases {
 		tc := tc
@@ -2428,31 +2431,31 @@ func (suite *GroupServiceTestSuite) TestGroupService_AddGroupMembers() {
 		{
 			name:    "missing group id",
 			groupID: "",
-			members: []Member{{ID: "usr-001", Type: MemberTypeUser}},
+			members: []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
 			wantErr: &ErrorMissingGroupID,
 		},
 		{
 			name:    "empty members list",
 			groupID: "grp-001",
-			members: []Member{},
+			members: []tidgroup.Member{},
 			wantErr: &ErrorEmptyMembers,
 		},
 		{
 			name:    "invalid member type",
 			groupID: "grp-001",
-			members: []Member{{ID: "usr-001", Type: "invalid"}},
+			members: []tidgroup.Member{{ID: "usr-001", Type: "invalid"}},
 			wantErr: &ErrorInvalidMemberType,
 		},
 		{
 			name:    "empty member id",
 			groupID: "grp-001",
-			members: []Member{{ID: "", Type: MemberTypeUser}},
+			members: []tidgroup.Member{{ID: "", Type: tidgroup.MemberTypeUser}},
 			wantErr: &ErrorInvalidRequestFormat,
 		},
 		{
 			name:    "group not found",
 			groupID: "grp-001",
-			members: []Member{{ID: "usr-001", Type: MemberTypeUser}},
+			members: []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
 			setup: func(storeMock *groupStoreInterfaceMock, _ *entitymock.EntityServiceInterfaceMock) {
 				storeMock.On("GetGroup", mock.Anything, "grp-001").
 					Return(GroupDAO{}, ErrGroupNotFound).Once()
@@ -2462,7 +2465,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_AddGroupMembers() {
 		{
 			name:    "invalid user member id",
 			groupID: "grp-001",
-			members: []Member{{ID: "usr-invalid", Type: MemberTypeUser}},
+			members: []tidgroup.Member{{ID: "usr-invalid", Type: tidgroup.MemberTypeUser}},
 			setup: func(storeMock *groupStoreInterfaceMock, entityServiceMock *entitymock.EntityServiceInterfaceMock) {
 				storeMock.On("GetGroup", mock.Anything, "grp-001").
 					Return(GroupDAO{ID: "grp-001"}, nil).Once()
@@ -2474,7 +2477,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_AddGroupMembers() {
 		{
 			name:    "store failure",
 			groupID: "grp-001",
-			members: []Member{{ID: "usr-001", Type: MemberTypeUser}},
+			members: []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
 			setup: func(storeMock *groupStoreInterfaceMock, entityServiceMock *entitymock.EntityServiceInterfaceMock) {
 				storeMock.On("GetGroup", mock.Anything, "grp-001").
 					Return(GroupDAO{ID: "grp-001", Name: "test", OUID: testOUID1}, nil).Twice()
@@ -2489,7 +2492,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_AddGroupMembers() {
 		{
 			name:    "success",
 			groupID: "grp-001",
-			members: []Member{{ID: "usr-001", Type: MemberTypeUser}},
+			members: []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
 			setup: func(storeMock *groupStoreInterfaceMock, entityServiceMock *entitymock.EntityServiceInterfaceMock) {
 				storeMock.On("GetGroup", mock.Anything, "grp-001").
 					Return(GroupDAO{ID: "grp-001", Name: "test", OUID: testOUID1}, nil)
@@ -2497,7 +2500,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_AddGroupMembers() {
 					Return([]providers.Entity{
 						{ID: "usr-001", Category: providers.EntityCategoryUser, OUID: testOUID1}}, nil).Once()
 				storeMock.On("AddGroupMembers", mock.Anything, "grp-001",
-					[]Member{{ID: "usr-001", Type: memberTypeEntity}}).
+					[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeEntity}}).
 					Return(nil).Once()
 			},
 			wantErr: nil,
@@ -2505,7 +2508,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_AddGroupMembers() {
 		{
 			name:    "user member outside group OU",
 			groupID: "grp-001",
-			members: []Member{{ID: "usr-001", Type: MemberTypeUser}},
+			members: []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
 			setup: func(storeMock *groupStoreInterfaceMock, entityServiceMock *entitymock.EntityServiceInterfaceMock) {
 				storeMock.On("GetGroup", mock.Anything, "grp-001").
 					Return(GroupDAO{ID: "grp-001", Name: "test", OUID: testOUID1}, nil).Once()
@@ -2518,7 +2521,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_AddGroupMembers() {
 		{
 			name:    "agent member outside group OU",
 			groupID: "grp-001",
-			members: []Member{{ID: "agt-001", Type: MemberTypeAgent}},
+			members: []tidgroup.Member{{ID: "agt-001", Type: tidgroup.MemberTypeAgent}},
 			setup: func(storeMock *groupStoreInterfaceMock, entityServiceMock *entitymock.EntityServiceInterfaceMock) {
 				storeMock.On("GetGroup", mock.Anything, "grp-001").
 					Return(GroupDAO{ID: "grp-001", Name: "test", OUID: testOUID1}, nil).Once()
@@ -2531,7 +2534,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_AddGroupMembers() {
 		{
 			name:    "nested group outside group OU",
 			groupID: "grp-001",
-			members: []Member{{ID: "grp-002", Type: MemberTypeGroup}},
+			members: []tidgroup.Member{{ID: "grp-002", Type: tidgroup.MemberTypeGroup}},
 			setup: func(storeMock *groupStoreInterfaceMock, _ *entitymock.EntityServiceInterfaceMock) {
 				storeMock.On("GetGroup", mock.Anything, "grp-001").
 					Return(GroupDAO{ID: "grp-001", Name: "test", OUID: testOUID1}, nil).Once()
@@ -2543,7 +2546,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_AddGroupMembers() {
 		{
 			name:    "group moved to another OU before the members are added",
 			groupID: "grp-001",
-			members: []Member{{ID: "usr-001", Type: MemberTypeUser}},
+			members: []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
 			setup: func(storeMock *groupStoreInterfaceMock, entityServiceMock *entitymock.EntityServiceInterfaceMock) {
 				storeMock.On("GetGroup", mock.Anything, "grp-001").
 					Return(GroupDAO{ID: "grp-001", Name: "test", OUID: testOUID1}, nil).Once()
@@ -2558,7 +2561,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_AddGroupMembers() {
 		{
 			name:    "access denied",
 			groupID: "grp-001",
-			members: []Member{{ID: "usr-001", Type: MemberTypeUser}},
+			members: []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
 			setup: func(storeMock *groupStoreInterfaceMock, _ *entitymock.EntityServiceInterfaceMock) {
 				storeMock.On("GetGroup", mock.Anything, "grp-001").
 					Return(GroupDAO{ID: "grp-001", OUID: testOUID1}, nil).Once()
@@ -2568,11 +2571,14 @@ func (suite *GroupServiceTestSuite) TestGroupService_AddGroupMembers() {
 		},
 	}
 
-	suite.runGroupMemberTests(testCases, func(svc *groupService, ctx context.Context, id string, members []Member) (
-		*Group, *tidcommon.ServiceError,
-	) {
-		return svc.AddGroupMembers(ctx, id, members)
-	})
+	suite.runGroupMemberTests(
+		testCases,
+		func(svc *groupService, ctx context.Context, id string, members []tidgroup.Member) (
+			*tidgroup.Group, *tidcommon.ServiceError,
+		) {
+			return svc.AddGroupMembers(ctx, id, members)
+		},
+	)
 }
 
 func (suite *GroupServiceTestSuite) TestGroupService_RemoveGroupMembers() {
@@ -2580,31 +2586,31 @@ func (suite *GroupServiceTestSuite) TestGroupService_RemoveGroupMembers() {
 		{
 			name:    "missing group id",
 			groupID: "",
-			members: []Member{{ID: "usr-001", Type: MemberTypeUser}},
+			members: []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
 			wantErr: &ErrorMissingGroupID,
 		},
 		{
 			name:    "empty members list",
 			groupID: "grp-001",
-			members: []Member{},
+			members: []tidgroup.Member{},
 			wantErr: &ErrorEmptyMembers,
 		},
 		{
 			name:    "invalid member type",
 			groupID: "grp-001",
-			members: []Member{{ID: "usr-001", Type: "invalid"}},
+			members: []tidgroup.Member{{ID: "usr-001", Type: "invalid"}},
 			wantErr: &ErrorInvalidMemberType,
 		},
 		{
 			name:    "empty member id",
 			groupID: "grp-001",
-			members: []Member{{ID: "", Type: MemberTypeUser}},
+			members: []tidgroup.Member{{ID: "", Type: tidgroup.MemberTypeUser}},
 			wantErr: &ErrorInvalidRequestFormat,
 		},
 		{
 			name:    "group not found",
 			groupID: "grp-001",
-			members: []Member{{ID: "usr-001", Type: MemberTypeUser}},
+			members: []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
 			setup: func(storeMock *groupStoreInterfaceMock, _ *entitymock.EntityServiceInterfaceMock) {
 				storeMock.On("GetGroup", mock.Anything, "grp-001").
 					Return(GroupDAO{}, ErrGroupNotFound).Once()
@@ -2614,7 +2620,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_RemoveGroupMembers() {
 		{
 			name:    "invalid group member id",
 			groupID: "grp-001",
-			members: []Member{{ID: "grp-invalid", Type: MemberTypeGroup}},
+			members: []tidgroup.Member{{ID: "grp-invalid", Type: tidgroup.MemberTypeGroup}},
 			setup: func(storeMock *groupStoreInterfaceMock, _ *entitymock.EntityServiceInterfaceMock) {
 				storeMock.On("GetGroup", mock.Anything, "grp-001").
 					Return(GroupDAO{ID: "grp-001"}, nil).Once()
@@ -2626,7 +2632,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_RemoveGroupMembers() {
 		{
 			name:    "store failure",
 			groupID: "grp-001",
-			members: []Member{{ID: "usr-001", Type: MemberTypeUser}},
+			members: []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
 			setup: func(storeMock *groupStoreInterfaceMock, entityServiceMock *entitymock.EntityServiceInterfaceMock) {
 				storeMock.On("GetGroup", mock.Anything, "grp-001").
 					Return(GroupDAO{ID: "grp-001", Name: "test"}, nil).Once()
@@ -2642,14 +2648,14 @@ func (suite *GroupServiceTestSuite) TestGroupService_RemoveGroupMembers() {
 		{
 			name:    "success",
 			groupID: "grp-001",
-			members: []Member{{ID: "usr-001", Type: MemberTypeUser}},
+			members: []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
 			setup: func(storeMock *groupStoreInterfaceMock, entityServiceMock *entitymock.EntityServiceInterfaceMock) {
 				storeMock.On("GetGroup", mock.Anything, "grp-001").
 					Return(GroupDAO{ID: "grp-001", Name: "test"}, nil)
 				entityServiceMock.On("GetEntitiesByIDs", mock.Anything, []string{"usr-001"}).
 					Return([]providers.Entity{{ID: "usr-001", Category: providers.EntityCategoryUser}}, nil).Once()
 				storeMock.On("RemoveGroupMembers", mock.Anything, "grp-001",
-					[]Member{{ID: "usr-001", Type: memberTypeEntity}}).
+					[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeEntity}}).
 					Return(nil).Once()
 			},
 			wantErr: nil,
@@ -2657,7 +2663,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_RemoveGroupMembers() {
 		{
 			name:    "success for member outside group OU",
 			groupID: "grp-001",
-			members: []Member{{ID: "usr-001", Type: MemberTypeUser}},
+			members: []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
 			setup: func(storeMock *groupStoreInterfaceMock, entityServiceMock *entitymock.EntityServiceInterfaceMock) {
 				storeMock.On("GetGroup", mock.Anything, "grp-001").
 					Return(GroupDAO{ID: "grp-001", Name: "test", OUID: testOUID1}, nil)
@@ -2665,7 +2671,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_RemoveGroupMembers() {
 					Return([]providers.Entity{
 						{ID: "usr-001", Category: providers.EntityCategoryUser, OUID: testOUID2}}, nil).Once()
 				storeMock.On("RemoveGroupMembers", mock.Anything, "grp-001",
-					[]Member{{ID: "usr-001", Type: memberTypeEntity}}).
+					[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeEntity}}).
 					Return(nil).Once()
 			},
 			wantErr: nil,
@@ -2673,7 +2679,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_RemoveGroupMembers() {
 		{
 			name:    "access denied",
 			groupID: "grp-001",
-			members: []Member{{ID: "usr-001", Type: MemberTypeUser}},
+			members: []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
 			setup: func(storeMock *groupStoreInterfaceMock, _ *entitymock.EntityServiceInterfaceMock) {
 				storeMock.On("GetGroup", mock.Anything, "grp-001").
 					Return(GroupDAO{ID: "grp-001", OUID: testOUID1}, nil).Once()
@@ -2683,11 +2689,14 @@ func (suite *GroupServiceTestSuite) TestGroupService_RemoveGroupMembers() {
 		},
 	}
 
-	suite.runGroupMemberTests(testCases, func(svc *groupService, ctx context.Context, id string, members []Member) (
-		*Group, *tidcommon.ServiceError,
-	) {
-		return svc.RemoveGroupMembers(ctx, id, members)
-	})
+	suite.runGroupMemberTests(
+		testCases,
+		func(svc *groupService, ctx context.Context, id string, members []tidgroup.Member) (
+			*tidgroup.Group, *tidcommon.ServiceError,
+		) {
+			return svc.RemoveGroupMembers(ctx, id, members)
+		},
+	)
 }
 
 // resolveUserDisplay Tests
@@ -2749,9 +2758,9 @@ func TestPopulateMemberDisplayNames_MixedMembers(t *testing.T) {
 	}
 	logger := log.GetLogger()
 
-	members := []Member{
-		{ID: "user-1", Type: memberTypeEntity},
-		{ID: "group-1", Type: MemberTypeGroup},
+	members := []tidgroup.Member{
+		{ID: "user-1", Type: tidgroup.MemberTypeEntity},
+		{ID: "group-1", Type: tidgroup.MemberTypeGroup},
 	}
 
 	resolved, svcErr := service.resolveMembers(context.Background(), members, true, logger)
@@ -2775,18 +2784,18 @@ func TestPopulateMemberDisplayNames_UserAgentAndAppMembers(t *testing.T) {
 		}, nil).Once()
 
 	schemaMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	schemaMock.On("GetDisplayAttributesByHandles", mock.Anything, entitytype.TypeCategoryUser, []string{"shared"}).
+	schemaMock.On("GetDisplayAttributesByHandles", mock.Anything, tidentitytype.TypeCategoryUser, []string{"shared"}).
 		Return(map[string]string{"shared": "username"}, (*tidcommon.ServiceError)(nil)).Once()
-	schemaMock.On("GetDisplayAttributesByHandles", mock.Anything, entitytype.TypeCategoryAgent, []string{"shared"}).
+	schemaMock.On("GetDisplayAttributesByHandles", mock.Anything, tidentitytype.TypeCategoryAgent, []string{"shared"}).
 		Return(map[string]string{"shared": "name"}, (*tidcommon.ServiceError)(nil)).Once()
 
 	service := &groupService{entityService: entitySvcMock, entityTypeService: schemaMock}
 
-	members := []Member{
-		{ID: "user-1", Type: memberTypeEntity},
-		{ID: "agent-1", Type: memberTypeEntity},
-		{ID: "agent-2", Type: memberTypeEntity},
-		{ID: "app-1", Type: memberTypeEntity},
+	members := []tidgroup.Member{
+		{ID: "user-1", Type: tidgroup.MemberTypeEntity},
+		{ID: "agent-1", Type: tidgroup.MemberTypeEntity},
+		{ID: "agent-2", Type: tidgroup.MemberTypeEntity},
+		{ID: "app-1", Type: tidgroup.MemberTypeEntity},
 	}
 
 	resolved, svcErr := service.resolveMembers(context.Background(), members, true, log.GetLogger())
@@ -2816,8 +2825,8 @@ func TestPopulateMemberDisplayNames_UserFallbackToID(t *testing.T) {
 	}
 	logger := log.GetLogger()
 
-	members := []Member{
-		{ID: "user-1", Type: memberTypeEntity},
+	members := []tidgroup.Member{
+		{ID: "user-1", Type: tidgroup.MemberTypeEntity},
 	}
 
 	resolved, svcErr := service.resolveMembers(context.Background(), members, true, logger)
@@ -2837,8 +2846,8 @@ func TestPopulateMemberDisplayNames_UserServiceError(t *testing.T) {
 	}
 	logger := log.GetLogger()
 
-	members := []Member{
-		{ID: "user-1", Type: memberTypeEntity},
+	members := []tidgroup.Member{
+		{ID: "user-1", Type: tidgroup.MemberTypeEntity},
 	}
 
 	// Entity service failure is a hard error.
@@ -2851,7 +2860,7 @@ func TestPopulateMemberDisplayNames_EmptyMembers(t *testing.T) {
 	service := &groupService{}
 	logger := log.GetLogger()
 
-	var members []Member
+	var members []tidgroup.Member
 	result, svcErr := service.resolveMembers(context.Background(), members, true, logger)
 	require.Nil(t, svcErr)
 	require.Empty(t, result)
@@ -2870,8 +2879,8 @@ func TestPopulateMemberDisplayNames_GroupFallbackToID(t *testing.T) {
 	}
 	logger := log.GetLogger()
 
-	members := []Member{
-		{ID: "group-1", Type: MemberTypeGroup},
+	members := []tidgroup.Member{
+		{ID: "group-1", Type: tidgroup.MemberTypeGroup},
 	}
 
 	resolved, svcErr := service.resolveMembers(context.Background(), members, true, logger)
@@ -2904,8 +2913,8 @@ func TestPopulateMemberDisplayNames_SchemaServiceError(t *testing.T) {
 	}
 	logger := log.GetLogger()
 
-	members := []Member{
-		{ID: "user-1", Type: memberTypeEntity},
+	members := []tidgroup.Member{
+		{ID: "user-1", Type: tidgroup.MemberTypeEntity},
 	}
 
 	resolved, svcErr := service.resolveMembers(context.Background(), members, true, logger)
@@ -2944,9 +2953,9 @@ func TestPopulateMemberDisplayNames_SchemaServiceError_WithGroupMember(t *testin
 	}
 	logger := log.GetLogger()
 
-	members := []Member{
-		{ID: "user-1", Type: memberTypeEntity},
-		{ID: "group-1", Type: MemberTypeGroup},
+	members := []tidgroup.Member{
+		{ID: "user-1", Type: tidgroup.MemberTypeEntity},
+		{ID: "group-1", Type: tidgroup.MemberTypeGroup},
 	}
 
 	resolved, svcErr := service.resolveMembers(context.Background(), members, true, logger)
@@ -2992,8 +3001,8 @@ func TestUpdateGroupMembers_EntityFetchFailure(t *testing.T) {
 	logger := log.GetLogger()
 
 	// This calls the internal member resolver method to trigger your modified Line 960
-	resolved, svcErr := service.resolveMembers(context.Background(), []Member{
-		{ID: "user-1", Type: memberTypeEntity},
+	resolved, svcErr := service.resolveMembers(context.Background(), []tidgroup.Member{
+		{ID: "user-1", Type: tidgroup.MemberTypeEntity},
 	}, true, logger)
 
 	require.Nil(t, resolved)
@@ -3077,7 +3086,7 @@ func TestGetGroupList_OUFilter(t *testing.T) {
 			require.Equal(t, "grp-1", response.Groups[0].ID)
 			require.Equal(t, "grp-2", response.Groups[1].ID)
 			filterQuery := "&filter=" + url.QueryEscape(`ouId eq "`+tc.ouID+`"`)
-			require.Equal(t, []utils.Link{
+			require.Equal(t, []tidservices.Link{
 				{Href: "/groups?offset=2&limit=2" + filterQuery, Rel: "next"},
 				{Href: "/groups?offset=2&limit=2" + filterQuery, Rel: "last"},
 			}, response.Links)
@@ -3137,7 +3146,7 @@ func TestUpdateGroup_IsDeclarativeError(t *testing.T) {
 	}
 
 	group, err := service.UpdateGroup(context.Background(), "grp-001",
-		UpdateGroupRequest{Name: "name", OUID: "ou"})
+		tidgroup.UpdateGroupRequest{Name: "name", OUID: "ou"})
 	require.Nil(t, group)
 	require.NotNil(t, err)
 	require.Equal(t, tidcommon.InternalServerError.Code, err.Code)
@@ -3171,7 +3180,7 @@ func TestResolveMembers_GetGroupsByIDsError(t *testing.T) {
 	}
 	logger := log.GetLogger()
 
-	members := []Member{{ID: "group-1", Type: MemberTypeGroup}}
+	members := []tidgroup.Member{{ID: "group-1", Type: tidgroup.MemberTypeGroup}}
 	resolved, svcErr := service.resolveMembers(context.Background(), members, true, logger)
 	require.Nil(t, svcErr)
 	require.Len(t, resolved, 1)
@@ -3189,7 +3198,7 @@ func TestResolveMembers_OrphanedEntityMember(t *testing.T) {
 	}
 	logger := log.GetLogger()
 
-	members := []Member{{ID: "user-1", Type: memberTypeEntity}}
+	members := []tidgroup.Member{{ID: "user-1", Type: tidgroup.MemberTypeEntity}}
 	resolved, svcErr := service.resolveMembers(context.Background(), members, false, logger)
 	require.Nil(t, svcErr)
 	require.Empty(t, resolved)
@@ -3208,7 +3217,7 @@ func TestModifyGroupMembers_GetGroupError(t *testing.T) {
 	}
 
 	group, err := service.AddGroupMembers(context.Background(), "grp-001",
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}})
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}})
 	require.Nil(t, group)
 	require.NotNil(t, err)
 	require.Equal(t, tidcommon.InternalServerError.Code, err.Code)
@@ -3234,7 +3243,7 @@ func TestModifyGroupMembers_InnerGroupNotFound(t *testing.T) {
 	}
 
 	group, err := service.AddGroupMembers(context.Background(), "grp-001",
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}})
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}})
 	require.Nil(t, group)
 	require.NotNil(t, err)
 	require.Equal(t, ErrorGroupNotFound.Code, err.Code)
@@ -3252,7 +3261,7 @@ func TestValidateEntityMembers_GetEntitiesError(t *testing.T) {
 	}
 
 	err := service.validateEntityMembers(context.Background(),
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}}, "ou-1", true, true)
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}}, "ou-1", true, true)
 	require.NotNil(t, err)
 	require.Equal(t, tidcommon.InternalServerError.Code, err.Code)
 }
@@ -3269,14 +3278,14 @@ func TestValidateEntityMembers_TypeMismatch(t *testing.T) {
 	}
 
 	err := service.validateEntityMembers(context.Background(),
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}}, "ou-1", true, true)
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}}, "ou-1", true, true)
 	require.NotNil(t, err)
 	require.Equal(t, ErrorInvalidMemberID.Code, err.Code)
 }
 
 const (
-	testUserSharingType sharing.ResourceType = "user"
-	testAppSharingType  sharing.ResourceType = "application"
+	testUserSharingType tidsharing.ResourceType = "user"
+	testAppSharingType  tidsharing.ResourceType = "application"
 )
 
 // newSharingAwareService returns a service that checks sharing through the given mock.
@@ -3297,7 +3306,7 @@ func registerSharedCategories(entitySvc *entitymock.EntityServiceInterfaceMock) 
 	entitySvc.On("GetSharedResourceType", providers.EntityCategoryUser).Return(testUserSharingType, true).Maybe()
 	entitySvc.On("GetSharedResourceType", providers.EntityCategoryApp).Return(testAppSharingType, true).Maybe()
 	entitySvc.On("GetSharedResourceType", providers.EntityCategoryAgent).
-		Return(sharing.ResourceType(""), false).Maybe()
+		Return(tidsharing.ResourceType(""), false).Maybe()
 }
 
 func (suite *GroupServiceTestSuite) TestFindMembersNotAvailableInOU_SharedEntitiesAreInside() {
@@ -3377,20 +3386,20 @@ func (suite *GroupServiceTestSuite) TestValidateEntityMembers_MemberOutsideGroup
 	cases := []struct {
 		name    string
 		member  providers.Entity
-		memType MemberType
-		rt      sharing.ResourceType
+		memType tidgroup.MemberType
+		rt      tidsharing.ResourceType
 		shared  bool
 		wantErr *tidcommon.ServiceError
 	}{
 		{name: "shared user passes", member: providers.Entity{ID: "usr-001",
 			Category: providers.EntityCategoryUser, OUID: "ou-2"},
-			memType: MemberTypeUser, rt: testUserSharingType, shared: true},
+			memType: tidgroup.MemberTypeUser, rt: testUserSharingType, shared: true},
 		{name: "unshared user is refused", member: providers.Entity{ID: "usr-001",
 			Category: providers.EntityCategoryUser, OUID: "ou-2"},
-			memType: MemberTypeUser, rt: testUserSharingType, wantErr: &ErrorMemberOUMismatch},
+			memType: tidgroup.MemberTypeUser, rt: testUserSharingType, wantErr: &ErrorMemberOUMismatch},
 		{name: "unshared app is refused", member: providers.Entity{ID: "app-001",
 			Category: providers.EntityCategoryApp, OUID: "ou-2"},
-			memType: MemberTypeApp, rt: testAppSharingType, wantErr: &ErrorMemberOUMismatch},
+			memType: tidgroup.MemberTypeApp, rt: testAppSharingType, wantErr: &ErrorMemberOUMismatch},
 	}
 	for _, tc := range cases {
 		suite.Run(tc.name, func() {
@@ -3403,7 +3412,7 @@ func (suite *GroupServiceTestSuite) TestValidateEntityMembers_MemberOutsideGroup
 				Return(tc.shared, (*tidcommon.ServiceError)(nil)).Once()
 
 			err := newSharingAwareService(entitySvcMock, sharingSvcMock).validateEntityMembers(
-				context.Background(), []Member{{ID: tc.member.ID, Type: tc.memType}}, "ou-1", true, true)
+				context.Background(), []tidgroup.Member{{ID: tc.member.ID, Type: tc.memType}}, "ou-1", true, true)
 
 			if tc.wantErr == nil {
 				require.Nil(t, err)
@@ -3426,7 +3435,7 @@ func (suite *GroupServiceTestSuite) TestValidateEntityMembers_WithoutOUCheck() {
 		Once()
 
 	err := newSharingAwareService(entitySvcMock, sharingSvcMock).validateEntityMembers(
-		context.Background(), []Member{{ID: "usr-001", Type: MemberTypeUser}}, "ou-1", false, false)
+		context.Background(), []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}}, "ou-1", false, false)
 
 	require.Nil(t, err)
 	sharingSvcMock.AssertNotCalled(t, "IsVisible", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
@@ -3486,7 +3495,7 @@ func (suite *GroupServiceTestSuite) TestValidateEntityMembers_SharingLookupError
 		Return(false, &tidcommon.InternalServerError).Once()
 
 	err := newSharingAwareService(entitySvcMock, sharingSvcMock).validateEntityMembers(
-		context.Background(), []Member{{ID: "usr-001", Type: MemberTypeUser}}, "ou-1", true, true)
+		context.Background(), []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}}, "ou-1", true, true)
 
 	require.NotNil(t, err)
 	require.Equal(t, tidcommon.InternalServerError.Code, err.Code)
@@ -3494,7 +3503,7 @@ func (suite *GroupServiceTestSuite) TestValidateEntityMembers_SharingLookupError
 
 func (suite *GroupServiceTestSuite) TestValidateEntityMembers_UnassignableKind() {
 	agent := personalAgent("agent-1", "ou-1")
-	members := []Member{{ID: "agent-1", Type: MemberTypeAgent}}
+	members := []tidgroup.Member{{ID: "agent-1", Type: tidgroup.MemberTypeAgent}}
 
 	suite.Run("AddingIsRefused", func() {
 		entitySvcMock := entitymock.NewEntityServiceInterfaceMock(suite.T())
@@ -3607,7 +3616,7 @@ func TestPopulateGroupOUHandles_ServiceError(t *testing.T) {
 	}
 	logger := log.GetLogger()
 
-	groups := []GroupBasic{{ID: "g1", OUID: testOUID1}}
+	groups := []tidgroup.GroupBasic{{ID: "g1", OUID: testOUID1}}
 	service.populateGroupOUHandles(context.Background(), groups, logger)
 	require.Empty(t, groups[0].OUHandle)
 }
@@ -3635,7 +3644,7 @@ func (suite *GroupServiceTestSuite) TestGetResourceDependencies_ReturnsEmpty() {
 
 func (suite *GroupServiceTestSuite) TestCascadeDeleteDependencies_User_DeletesMemberships() {
 	storeMock := newGroupStoreInterfaceMock(suite.T())
-	storeMock.On("DeleteMembershipsByMember", mock.Anything, string(memberTypeEntity), "user-1").
+	storeMock.On("DeleteMembershipsByMember", mock.Anything, string(tidgroup.MemberTypeEntity), "user-1").
 		Return(int64(2), nil)
 	service := &groupService{groupStore: storeMock}
 
@@ -3660,7 +3669,7 @@ func (suite *GroupServiceTestSuite) TestCascadeDeleteDependencies_UnknownType_No
 
 func (suite *GroupServiceTestSuite) TestCascadeDeleteDependencies_StoreError() {
 	storeMock := newGroupStoreInterfaceMock(suite.T())
-	storeMock.On("DeleteMembershipsByMember", mock.Anything, string(memberTypeEntity), "user-1").
+	storeMock.On("DeleteMembershipsByMember", mock.Anything, string(tidgroup.MemberTypeEntity), "user-1").
 		Return(int64(0), errors.New("db error"))
 	service := &groupService{groupStore: storeMock}
 
@@ -3677,8 +3686,8 @@ type noopDepRegistry struct{ cascadeErr error }
 func (noopDepRegistry) RegisterProvider(resourcedependency.Provider) {}
 
 func (noopDepRegistry) GetDependencies(
-	context.Context, string, string) (*resourcedependency.DependenciesResponse, error) {
-	return &resourcedependency.DependenciesResponse{}, nil
+	context.Context, string, string) (*tidservices.DependenciesResponse, error) {
+	return &tidservices.DependenciesResponse{}, nil
 }
 
 func (r noopDepRegistry) CascadeDelete(context.Context, string, string) (int, error) {
@@ -3700,7 +3709,7 @@ func (noopDepRegistry) HasDependenciesInOU(context.Context, string, string, stri
 
 func (suite *GroupServiceTestSuite) TestCascadeDeleteDependencies_Group_DeletesMemberships() {
 	storeMock := newGroupStoreInterfaceMock(suite.T())
-	storeMock.On("DeleteMembershipsByMember", mock.Anything, string(MemberTypeGroup), "group-1").
+	storeMock.On("DeleteMembershipsByMember", mock.Anything, string(tidgroup.MemberTypeGroup), "group-1").
 		Return(int64(1), nil)
 	service := &groupService{groupStore: storeMock}
 
@@ -3841,7 +3850,7 @@ func (suite *GroupServiceTestSuite) TestValidateRemoveGroupMembers_AcceptsWithou
 		Return([]providers.Entity{{ID: "usr-001", Category: providers.EntityCategoryUser}}, nil)
 
 	svcErr := f.service.ValidateRemoveGroupMembers(context.Background(), "grp-001",
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}})
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}})
 
 	suite.Require().Nil(svcErr)
 	f.store.AssertNotCalled(suite.T(), "RemoveGroupMembers", mock.Anything, mock.Anything, mock.Anything)
@@ -3856,7 +3865,7 @@ func (suite *GroupServiceTestSuite) TestValidateRemoveGroupMembers_AllowsAMember
 		Return([]providers.Entity{{ID: "usr-001", Category: providers.EntityCategoryUser, OUID: testOUID2}}, nil)
 
 	svcErr := f.service.ValidateRemoveGroupMembers(context.Background(), "grp-001",
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}})
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}})
 
 	suite.Require().Nil(svcErr)
 }
@@ -3870,7 +3879,7 @@ func (suite *GroupServiceTestSuite) TestValidateRemoveGroupMembers_RefusesACalle
 		Return(&tidcommon.ErrorUnauthorized)
 
 	svcErr := f.service.ValidateRemoveGroupMembers(context.Background(), "grp-001",
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}})
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}})
 
 	suite.Require().NotNil(svcErr)
 	suite.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
@@ -3885,7 +3894,7 @@ func (suite *GroupServiceTestSuite) TestValidateRemoveGroupMembers_RefusesACalle
 	}).Return(false, (*tidcommon.ServiceError)(nil))
 
 	svcErr := f.service.ValidateRemoveGroupMembers(context.Background(), "grp-001",
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}})
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}})
 
 	suite.Require().NotNil(svcErr)
 	suite.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
@@ -3897,13 +3906,13 @@ func (suite *GroupServiceTestSuite) TestValidateRemoveGroupMembers_RefusesAMalfo
 	f := newGroupChangeFixture(suite.T())
 	cases := map[string]struct {
 		groupID string
-		members []Member
+		members []tidgroup.Member
 		want    tidcommon.ServiceError
 	}{
-		"missing group":  {"", []Member{{ID: "usr-001", Type: MemberTypeUser}}, ErrorMissingGroupID},
+		"missing group":  {"", []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}}, ErrorMissingGroupID},
 		"no members":     {"grp-001", nil, ErrorEmptyMembers},
-		"unknown type":   {"grp-001", []Member{{ID: "usr-001", Type: "robot"}}, ErrorInvalidMemberType},
-		"missing member": {"grp-001", []Member{{Type: MemberTypeUser}}, ErrorInvalidRequestFormat},
+		"unknown type":   {"grp-001", []tidgroup.Member{{ID: "usr-001", Type: "robot"}}, ErrorInvalidMemberType},
+		"missing member": {"grp-001", []tidgroup.Member{{Type: tidgroup.MemberTypeUser}}, ErrorInvalidRequestFormat},
 	}
 	for name, tc := range cases {
 		suite.Run(name, func() {
@@ -3922,14 +3931,14 @@ func (suite *GroupServiceTestSuite) TestValidateRemoveGroupMembers_RefusesAnUnkn
 	f.store.On("ValidateGroupIDs", mock.Anything, []string{"child-grp"}).Return([]string{"child-grp"}, nil)
 
 	svcErr := f.service.ValidateRemoveGroupMembers(context.Background(), "grp-001",
-		[]Member{{ID: "child-grp", Type: MemberTypeGroup}})
+		[]tidgroup.Member{{ID: "child-grp", Type: tidgroup.MemberTypeGroup}})
 
 	suite.Require().NotNil(svcErr)
 	suite.Equal(ErrorInvalidGroupMemberID.Code, svcErr.Code)
 }
 
 // readableGroup stubs a group the caller may read, holding the members as the store records them.
-func (f *groupChangeFixture) readableGroup(groupID string, members ...Member) {
+func (f *groupChangeFixture) readableGroup(groupID string, members ...tidgroup.Member) {
 	f.store.On("GetGroup", mock.Anything, groupID).Return(GroupDAO{ID: groupID, OUID: testOUID1}, nil)
 	f.authz.On("IsActionAllowed", mock.Anything, security.ActionReadGroup, &sysauthz.ActionContext{
 		ResourceType: security.ResourceTypeGroup, OUID: testOUID1, ResourceID: groupID,
@@ -3948,9 +3957,15 @@ func (f *groupChangeFixture) knownUsers(ids ...string) {
 
 func (suite *GroupServiceTestSuite) TestGetTransitiveMemberEntities_SurvivesAMembershipCycle() {
 	f := newGroupChangeFixture(suite.T())
-	f.readableGroup("grp-001", Member{ID: "child-grp", Type: MemberTypeGroup})
-	f.readableGroup("child-grp",
-		Member{ID: "grp-001", Type: MemberTypeGroup}, Member{ID: "usr-001", Type: memberTypeEntity})
+	f.readableGroup("grp-001", tidgroup.Member{ID: "child-grp", Type: tidgroup.MemberTypeGroup})
+	f.readableGroup(
+		"child-grp",
+		tidgroup.Member{
+			ID:   "grp-001",
+			Type: tidgroup.MemberTypeGroup,
+		},
+		tidgroup.Member{ID: "usr-001", Type: tidgroup.MemberTypeEntity},
+	)
 	f.knownUsers("usr-001")
 
 	entityIDs, svcErr := f.service.GetTransitiveMemberEntities(context.Background(), "grp-001")
@@ -3961,9 +3976,13 @@ func (suite *GroupServiceTestSuite) TestGetTransitiveMemberEntities_SurvivesAMem
 
 func (suite *GroupServiceTestSuite) TestGetTransitiveMemberEntities_DeduplicatesADiamond() {
 	f := newGroupChangeFixture(suite.T())
-	f.readableGroup("grp-001", Member{ID: "left", Type: MemberTypeGroup}, Member{ID: "right", Type: MemberTypeGroup})
-	f.readableGroup("left", Member{ID: "usr-001", Type: memberTypeEntity})
-	f.readableGroup("right", Member{ID: "usr-001", Type: memberTypeEntity})
+	f.readableGroup(
+		"grp-001",
+		tidgroup.Member{ID: "left", Type: tidgroup.MemberTypeGroup},
+		tidgroup.Member{ID: "right", Type: tidgroup.MemberTypeGroup},
+	)
+	f.readableGroup("left", tidgroup.Member{ID: "usr-001", Type: tidgroup.MemberTypeEntity})
+	f.readableGroup("right", tidgroup.Member{ID: "usr-001", Type: tidgroup.MemberTypeEntity})
 	f.knownUsers("usr-001")
 
 	entityIDs, svcErr := f.service.GetTransitiveMemberEntities(context.Background(), "grp-001")
@@ -3979,9 +3998,9 @@ func (suite *GroupServiceTestSuite) TestGetTransitiveMemberEntities_ReadsEveryPa
 		Return(true, (*tidcommon.ServiceError)(nil))
 	f.store.On("GetGroupMemberCount", mock.Anything, "grp-001").Return(serverconst.MaxPageSize+1, nil)
 	f.store.On("GetGroupMembers", mock.Anything, "grp-001", serverconst.MaxPageSize, 0).
-		Return([]Member{{ID: "usr-001", Type: memberTypeEntity}}, nil)
+		Return([]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeEntity}}, nil)
 	f.store.On("GetGroupMembers", mock.Anything, "grp-001", serverconst.MaxPageSize, serverconst.MaxPageSize).
-		Return([]Member{{ID: "usr-002", Type: memberTypeEntity}}, nil)
+		Return([]tidgroup.Member{{ID: "usr-002", Type: tidgroup.MemberTypeEntity}}, nil)
 	f.knownUsers("usr-001")
 	f.knownUsers("usr-002")
 
@@ -3994,7 +4013,10 @@ func (suite *GroupServiceTestSuite) TestGetTransitiveMemberEntities_ReadsEveryPa
 func (suite *GroupServiceTestSuite) TestGetTransitiveMemberEntities_RefusesNestingBeyondTheBound() {
 	f := newGroupChangeFixture(suite.T())
 	for depth := 0; depth < maxGroupNestingDepth; depth++ {
-		f.readableGroup(fmt.Sprintf("g-%d", depth), Member{ID: fmt.Sprintf("g-%d", depth+1), Type: MemberTypeGroup})
+		f.readableGroup(
+			fmt.Sprintf("g-%d", depth),
+			tidgroup.Member{ID: fmt.Sprintf("g-%d", depth+1), Type: tidgroup.MemberTypeGroup},
+		)
 	}
 
 	_, svcErr := f.service.GetTransitiveMemberEntities(context.Background(), "g-0")
@@ -4009,7 +4031,7 @@ func (suite *GroupServiceTestSuite) TestGetTransitiveMemberEntities_RefusesNesti
 // Every nested group is read with the caller's own access, so a group it cannot read refuses the walk.
 func (suite *GroupServiceTestSuite) TestGetTransitiveMemberEntities_RefusesANestedGroupTheCallerCannotRead() {
 	f := newGroupChangeFixture(suite.T())
-	f.readableGroup("grp-001", Member{ID: "child-grp", Type: MemberTypeGroup})
+	f.readableGroup("grp-001", tidgroup.Member{ID: "child-grp", Type: tidgroup.MemberTypeGroup})
 	f.store.On("GetGroup", mock.Anything, "child-grp").Return(GroupDAO{ID: "child-grp", OUID: testOUID2}, nil)
 	f.authz.On("IsActionAllowed", mock.Anything, security.ActionReadGroup, &sysauthz.ActionContext{
 		ResourceType: security.ResourceTypeGroup, OUID: testOUID2, ResourceID: "child-grp",
@@ -4024,7 +4046,7 @@ func (suite *GroupServiceTestSuite) TestGetTransitiveMemberEntities_RefusesANest
 
 // readableGroupWithMember sets up grp-001 for a caller that can read it, and the store's single-member
 // lookup in it.
-func (f *groupChangeFixture) readableGroupWithMember(memberID string, member *Member) {
+func (f *groupChangeFixture) readableGroupWithMember(memberID string, member *tidgroup.Member) {
 	f.store.On("GetGroup", mock.Anything, "grp-001").Return(GroupDAO{ID: "grp-001", OUID: testOUID1}, nil)
 	f.authz.On("IsActionAllowed", mock.Anything, security.ActionReadGroup, &sysauthz.ActionContext{
 		ResourceType: security.ResourceTypeGroup, OUID: testOUID1, ResourceID: "grp-001",
@@ -4034,24 +4056,24 @@ func (f *groupChangeFixture) readableGroupWithMember(memberID string, member *Me
 
 func (suite *GroupServiceTestSuite) TestGetDirectGroupMember_FindsTheMember() {
 	f := newGroupChangeFixture(suite.T())
-	f.readableGroupWithMember("child-grp", &Member{ID: "child-grp", Type: MemberTypeGroup})
+	f.readableGroupWithMember("child-grp", &tidgroup.Member{ID: "child-grp", Type: tidgroup.MemberTypeGroup})
 
 	member, svcErr := f.service.GetDirectGroupMember(context.Background(), "grp-001", "child-grp")
 
 	suite.Require().Nil(svcErr)
-	suite.Equal(&Member{ID: "child-grp", Type: MemberTypeGroup}, member)
+	suite.Equal(&tidgroup.Member{ID: "child-grp", Type: tidgroup.MemberTypeGroup}, member)
 }
 
 // The member is looked up on its own, so the group's membership is never listed.
 func (suite *GroupServiceTestSuite) TestGetDirectGroupMember_ResolvesAnEntityWithoutListingTheMembership() {
 	f := newGroupChangeFixture(suite.T())
-	f.readableGroupWithMember("usr-002", &Member{ID: "usr-002", Type: memberTypeEntity})
+	f.readableGroupWithMember("usr-002", &tidgroup.Member{ID: "usr-002", Type: tidgroup.MemberTypeEntity})
 	f.knownUsers("usr-002")
 
 	member, svcErr := f.service.GetDirectGroupMember(context.Background(), "grp-001", "usr-002")
 
 	suite.Require().Nil(svcErr)
-	suite.Equal(&Member{ID: "usr-002", Type: MemberTypeUser}, member)
+	suite.Equal(&tidgroup.Member{ID: "usr-002", Type: tidgroup.MemberTypeUser}, member)
 	f.store.AssertNotCalled(suite.T(), "GetGroupMembers", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 	f.store.AssertNotCalled(suite.T(), "GetGroupMemberCount", mock.Anything, mock.Anything)
 }
@@ -4068,7 +4090,7 @@ func (suite *GroupServiceTestSuite) TestGetDirectGroupMember_NilForANonMember() 
 
 func (suite *GroupServiceTestSuite) TestGetDirectGroupMember_NilForAnOrphanedEntity() {
 	f := newGroupChangeFixture(suite.T())
-	f.readableGroupWithMember("usr-002", &Member{ID: "usr-002", Type: memberTypeEntity})
+	f.readableGroupWithMember("usr-002", &tidgroup.Member{ID: "usr-002", Type: tidgroup.MemberTypeEntity})
 	f.entities.On("GetEntitiesByIDs", mock.Anything, []string{"usr-002"}).Return([]providers.Entity{}, nil)
 
 	member, svcErr := f.service.GetDirectGroupMember(context.Background(), "grp-001", "usr-002")
@@ -4161,7 +4183,7 @@ func (suite *GroupServiceTestSuite) TestCreateGroup_InProject() {
 	service, _ := newProjectGroupService(t, storeMock, validator)
 
 	created, err := service.CreateGroup(context.Background(),
-		CreateGroupRequest{Name: "Shoppers", OUID: testOUID1, ProjectID: testProjectID})
+		tidgroup.CreateGroupRequest{Name: "Shoppers", OUID: testOUID1, ProjectID: testProjectID})
 
 	require.Nil(t, err)
 	require.Equal(t, testProjectID, created.ProjectID)
@@ -4182,7 +4204,7 @@ func (suite *GroupServiceTestSuite) TestCreateGroup_InProjectWithoutOUGoesToTheS
 	ouMock.On("GetSystemOUID", mock.Anything).Return(testOUID2, (*tidcommon.ServiceError)(nil)).Once()
 
 	created, err := service.CreateGroup(context.Background(),
-		CreateGroupRequest{Name: "Shoppers", ProjectID: testProjectID})
+		tidgroup.CreateGroupRequest{Name: "Shoppers", ProjectID: testProjectID})
 
 	require.Nil(t, err)
 	require.Equal(t, testOUID2, created.OUID)
@@ -4193,7 +4215,10 @@ func (suite *GroupServiceTestSuite) TestCreateGroup_InProjectSystemOUFailure() {
 	service, ouMock := newProjectGroupService(t, newGroupStoreInterfaceMock(t), newProjectOUValidatorMock(t))
 	ouMock.On("GetSystemOUID", mock.Anything).Return("", &tidcommon.InternalServerError).Once()
 
-	_, err := service.CreateGroup(context.Background(), CreateGroupRequest{Name: "Shoppers", ProjectID: testProjectID})
+	_, err := service.CreateGroup(
+		context.Background(),
+		tidgroup.CreateGroupRequest{Name: "Shoppers", ProjectID: testProjectID},
+	)
 
 	require.NotNil(t, err)
 	require.Equal(t, tidcommon.InternalServerError.Code, err.Code)
@@ -4204,7 +4229,7 @@ func (suite *GroupServiceTestSuite) TestCreateGroup_WithoutOUOrProjectIsRefused(
 	t := suite.T()
 	service, _ := newProjectGroupService(t, newGroupStoreInterfaceMock(t), newProjectOUValidatorMock(t))
 
-	_, err := service.CreateGroup(context.Background(), CreateGroupRequest{Name: "Shoppers"})
+	_, err := service.CreateGroup(context.Background(), tidgroup.CreateGroupRequest{Name: "Shoppers"})
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorInvalidRequestFormat.Code, err.Code)
@@ -4236,7 +4261,7 @@ func (suite *GroupServiceTestSuite) TestCreateGroup_InProjectRefused() {
 			service, _ := newProjectGroupService(t, newGroupStoreInterfaceMock(t), validator)
 
 			_, err := service.CreateGroup(context.Background(),
-				CreateGroupRequest{Name: "Shoppers", OUID: testOUID1, ProjectID: testProjectID})
+				tidgroup.CreateGroupRequest{Name: "Shoppers", OUID: testOUID1, ProjectID: testProjectID})
 
 			require.NotNil(t, err)
 			require.Equal(t, tc.expected, err.Code)
@@ -4255,7 +4280,7 @@ func (suite *GroupServiceTestSuite) TestCreateGroup_InProjectWithoutValidator() 
 	service, _ := newProjectGroupService(t, storeMock, nil)
 
 	_, err := service.CreateGroup(context.Background(),
-		CreateGroupRequest{Name: "Shoppers", OUID: testOUID1, ProjectID: testProjectID})
+		tidgroup.CreateGroupRequest{Name: "Shoppers", OUID: testOUID1, ProjectID: testProjectID})
 
 	require.Nil(t, err)
 }
@@ -4279,7 +4304,7 @@ func (suite *GroupServiceTestSuite) TestUpdateGroup_KeepsTheProject() {
 	service, _ := newProjectGroupService(t, storeMock, newProjectOUValidatorMock(t))
 
 	updated, err := service.UpdateGroup(context.Background(), "grp-001",
-		UpdateGroupRequest{Name: "Shoppers", OUID: testOUID1})
+		tidgroup.UpdateGroupRequest{Name: "Shoppers", OUID: testOUID1})
 
 	require.Nil(t, err)
 	require.Equal(t, testProjectID, updated.ProjectID)
@@ -4297,7 +4322,7 @@ func (suite *GroupServiceTestSuite) TestUpdateGroup_MovesToAProject() {
 	service, _ := newProjectGroupService(t, storeMock, validator)
 
 	updated, err := service.UpdateGroup(context.Background(), "grp-001",
-		UpdateGroupRequest{Name: "Shoppers", OUID: testOUID1, ProjectID: testOtherProjectID})
+		tidgroup.UpdateGroupRequest{Name: "Shoppers", OUID: testOUID1, ProjectID: testOtherProjectID})
 
 	require.Nil(t, err)
 	require.Equal(t, testOtherProjectID, updated.ProjectID)
@@ -4311,7 +4336,7 @@ func (suite *GroupServiceTestSuite) TestUpdateGroup_RefusesAMissingProject() {
 	service, _ := newProjectGroupService(t, newProjectUpdateStore(t, ""), validator)
 
 	_, err := service.UpdateGroup(context.Background(), "grp-001",
-		UpdateGroupRequest{Name: "Shoppers", OUID: testOUID1, ProjectID: testProjectID})
+		tidgroup.UpdateGroupRequest{Name: "Shoppers", OUID: testOUID1, ProjectID: testProjectID})
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorInvalidProject.Code, err.Code)
@@ -4423,7 +4448,7 @@ func (suite *GroupServiceTestSuite) TestCreateGroup_RefusesATooLongProjectID() {
 		suite.Run(name, func() {
 			service, _ := newProjectGroupService(suite.T(), newGroupStoreInterfaceMock(suite.T()), validator)
 
-			_, err := service.CreateGroup(context.Background(), CreateGroupRequest{
+			_, err := service.CreateGroup(context.Background(), tidgroup.CreateGroupRequest{
 				Name: "Shoppers", OUID: testOUID1, ProjectID: strings.Repeat("p", maxProjectIDLength+1)})
 
 			require.NotNil(suite.T(), err)
@@ -4455,7 +4480,7 @@ func (suite *GroupServiceTestSuite) TestUpdateGroup_ChecksTheProjectWhenOnlyTheO
 	service.roleAssignments = resolver
 
 	_, err := service.UpdateGroup(context.Background(), "grp-001",
-		UpdateGroupRequest{Name: "Shoppers", OUID: testOUID2})
+		tidgroup.UpdateGroupRequest{Name: "Shoppers", OUID: testOUID2})
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorOUNotInProject.Code, err.Code)
@@ -4478,7 +4503,7 @@ func (suite *GroupServiceTestSuite) TestUpdateGroup_MovesOUWithinTheProject() {
 	service.roleAssignments = resolver
 
 	updated, err := service.UpdateGroup(context.Background(), "grp-001",
-		UpdateGroupRequest{Name: "Shoppers", OUID: testOUID2})
+		tidgroup.UpdateGroupRequest{Name: "Shoppers", OUID: testOUID2})
 
 	require.Nil(t, err)
 	require.Equal(t, testOUID2, updated.OUID)
@@ -4523,7 +4548,7 @@ func (suite *GroupServiceTestSuite) TestAddMemberToExistingGroups_SkipsMissingGr
 	service := &groupService{groupStore: storeMock}
 
 	svcErr := service.AddMemberToExistingGroups(context.Background(),
-		Member{ID: "user-1", Type: MemberTypeUser}, []string{"deleted-group"})
+		tidgroup.Member{ID: "user-1", Type: tidgroup.MemberTypeUser}, []string{"deleted-group"})
 
 	suite.Require().Nil(svcErr)
 	storeMock.AssertNotCalled(suite.T(), "AddGroupMembers", mock.Anything, mock.Anything, mock.Anything)
@@ -4536,7 +4561,7 @@ func (suite *GroupServiceTestSuite) TestAddMemberToExistingGroups_StoreError() {
 	service := &groupService{groupStore: storeMock}
 
 	svcErr := service.AddMemberToExistingGroups(context.Background(),
-		Member{ID: "user-1", Type: MemberTypeUser}, []string{"group-1"})
+		tidgroup.Member{ID: "user-1", Type: tidgroup.MemberTypeUser}, []string{"group-1"})
 
 	suite.Require().NotNil(svcErr)
 	suite.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
@@ -4553,7 +4578,7 @@ func (suite *GroupServiceTestSuite) TestAddMemberToExistingGroups_SkipsGroupsOut
 	service := &groupService{groupStore: storeMock, entityService: entityMock, logger: log.GetLogger()}
 
 	svcErr := service.AddMemberToExistingGroups(context.Background(),
-		Member{ID: "user-1", Type: MemberTypeUser}, []string{"other-ou-group"})
+		tidgroup.Member{ID: "user-1", Type: tidgroup.MemberTypeUser}, []string{"other-ou-group"})
 
 	suite.Require().Nil(svcErr)
 	storeMock.AssertNotCalled(suite.T(), "AddGroupMembers", mock.Anything, mock.Anything, mock.Anything)
@@ -4569,7 +4594,7 @@ func (suite *GroupServiceTestSuite) TestAddMemberToExistingGroups_MemberLookupEr
 	service := &groupService{groupStore: storeMock, entityService: entityMock, logger: log.GetLogger()}
 
 	svcErr := service.AddMemberToExistingGroups(context.Background(),
-		Member{ID: "user-1", Type: MemberTypeUser}, []string{"group-1"})
+		tidgroup.Member{ID: "user-1", Type: tidgroup.MemberTypeUser}, []string{"group-1"})
 
 	suite.Require().NotNil(svcErr)
 	suite.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
@@ -4585,18 +4610,18 @@ func (suite *GroupServiceTestSuite) TestAddMemberToExistingGroups_DeclarativeSto
 	service := &groupService{groupStore: storeMock}
 
 	svcErr := service.AddMemberToExistingGroups(context.Background(),
-		Member{ID: "user-1", Type: MemberTypeUser}, []string{"group-1"})
+		tidgroup.Member{ID: "user-1", Type: tidgroup.MemberTypeUser}, []string{"group-1"})
 
 	suite.Require().Nil(svcErr)
 	storeMock.AssertNotCalled(suite.T(), "GetGroupsByIDs", mock.Anything, mock.Anything)
 }
 
 func (suite *GroupServiceTestSuite) TestGroupService_GetMemberGroupIDs() {
-	member := Member{ID: "user-1", Type: MemberTypeUser}
+	member := tidgroup.Member{ID: "user-1", Type: tidgroup.MemberTypeUser}
 
 	suite.Run("returns the member's direct groups", func() {
 		storeMock := newGroupStoreInterfaceMock(suite.T())
-		storeMock.On("GetMemberGroupIDs", mock.Anything, string(memberTypeEntity), "user-1").
+		storeMock.On("GetMemberGroupIDs", mock.Anything, string(tidgroup.MemberTypeEntity), "user-1").
 			Return([]string{"group-1"}, nil).Once()
 		service := &groupService{groupStore: storeMock}
 
@@ -4609,7 +4634,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_GetMemberGroupIDs() {
 	suite.Run("rejects an unknown member type", func() {
 		service := &groupService{groupStore: newGroupStoreInterfaceMock(suite.T())}
 
-		_, svcErr := service.GetMemberGroupIDs(context.Background(), Member{ID: "user-1", Type: "device"})
+		_, svcErr := service.GetMemberGroupIDs(context.Background(), tidgroup.Member{ID: "user-1", Type: "device"})
 
 		suite.Require().NotNil(svcErr)
 		suite.Equal(tidcommon.ClientErrorType, svcErr.Type)
@@ -4617,7 +4642,7 @@ func (suite *GroupServiceTestSuite) TestGroupService_GetMemberGroupIDs() {
 
 	suite.Run("returns a server error when the store fails", func() {
 		storeMock := newGroupStoreInterfaceMock(suite.T())
-		storeMock.On("GetMemberGroupIDs", mock.Anything, string(memberTypeEntity), "user-1").
+		storeMock.On("GetMemberGroupIDs", mock.Anything, string(tidgroup.MemberTypeEntity), "user-1").
 			Return(nil, errors.New("db error")).Once()
 		service := &groupService{groupStore: storeMock, logger: log.GetLogger()}
 

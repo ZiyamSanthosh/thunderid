@@ -17,6 +17,7 @@ import (
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -125,9 +126,9 @@ func declarativeProcessorOf(processor *providers.AuthorizationDetailProcessor) (
 		return nil, err
 	}
 	// none is written rather than left out, since an import without the block keeps the stored credential.
-	authentication := &outboundauth.Authentication{Type: string(outboundauth.TypeNone)}
+	authentication := &tidservices.Authentication{Type: string(outboundauth.TypeNone)}
 	if config.Enabled() {
-		authentication = &outboundauth.Authentication{Type: string(config.Type), Properties: config.Properties}
+		authentication = &tidservices.Authentication{Type: string(config.Type), Properties: config.Properties}
 	}
 	return &declarativeProcessor{Endpoint: processor.Endpoint, Authentication: authentication}, nil
 }
@@ -140,7 +141,7 @@ func (e *typeExporter) logger() *log.Logger {
 // ValidateResource validates an authorization details type resource.
 func (e *typeExporter) ValidateResource(ctx context.Context,
 	resource interface{}, id string, logger *log.Logger,
-) (string, *declarativeresource.ExportError) {
+) (string, *tidservices.ExportError) {
 	t, ok := resource.(*typeDeclarativeResource)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(resourceTypeAuthorizationDetailType, id)
@@ -210,8 +211,8 @@ type typeDeclarativeResource struct {
 
 // declarativeProcessor is the declarative form of a type's processor and its outbound authentication.
 type declarativeProcessor struct {
-	Endpoint       string                       `yaml:"endpoint"`
-	Authentication *outboundauth.Authentication `yaml:"authentication,omitempty"`
+	Endpoint       string                      `yaml:"endpoint"`
+	Authentication *tidservices.Authentication `yaml:"authentication,omitempty"`
 }
 
 // schemaText exports a schema as its registered JSON text to keep the property order the consent screen uses.
@@ -262,7 +263,7 @@ func ParseAuthorizationDetailTypeNode(node *yaml.Node) (*providers.Authorization
 		schema = encoded.Bytes()
 	}
 	var processor *providers.AuthorizationDetailProcessor
-	var authentication *outboundauth.Authentication
+	var authentication *tidservices.Authentication
 	if doc.Processor != nil {
 		processor = &providers.AuthorizationDetailProcessor{Endpoint: doc.Processor.Endpoint}
 		authentication = doc.Processor.Authentication

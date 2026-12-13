@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 )
 
 type CompositeStoreTestSuite struct {
@@ -59,8 +60,9 @@ func (s *CompositeStoreTestSuite) newOrderingComposite(dbItems []templateDAO) no
 	loadDeclared(s.T(), fileStore, declaredAlphaYAML)
 
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("CountTemplates", mock.Anything, ChannelTypeEmail).Return(len(dbItems), nil)
-	db.On("ListTemplates", mock.Anything, ChannelTypeEmail, mock.Anything, mock.Anything).Return(dbItems, nil)
+	db.On("CountTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeEmail).Return(len(dbItems), nil)
+	db.On("ListTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, mock.Anything, mock.Anything).
+		Return(dbItems, nil)
 	return newCompositeStore(fileStore, db)
 }
 
@@ -78,7 +80,7 @@ func handlesOf(items []templateDAO) []string {
 func (s *CompositeStoreTestSuite) TestListConcatenatesDeclaredThenDB() {
 	composite := s.newOrderingComposite([]templateDAO{emailDAO("mango", "mango"), emailDAO("apple", "apple")})
 
-	list, err := composite.ListTemplates(s.ctx, ChannelTypeEmail, 100, 0)
+	list, err := composite.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 100, 0)
 	s.Require().NoError(err)
 	// Declared (file-store handle order: alpha, zebra) then DB (as returned: mango, apple).
 	s.Require().Equal([]string{"alpha", "zebra", "mango", "apple"}, handlesOf(list))
@@ -90,9 +92,9 @@ func (s *CompositeStoreTestSuite) TestListConcatenatesDeclaredThenDB() {
 func (s *CompositeStoreTestSuite) TestPaginationNoOverlapOrGap() {
 	composite := s.newOrderingComposite([]templateDAO{emailDAO("mango", "mango"), emailDAO("apple", "apple")})
 
-	page1, err := composite.ListTemplates(s.ctx, ChannelTypeEmail, 2, 0)
+	page1, err := composite.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 2, 0)
 	s.Require().NoError(err)
-	page2, err := composite.ListTemplates(s.ctx, ChannelTypeEmail, 2, 2)
+	page2, err := composite.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 2, 2)
 	s.Require().NoError(err)
 
 	combined := append(handlesOf(page1), handlesOf(page2)...)
@@ -105,7 +107,7 @@ func (s *CompositeStoreTestSuite) TestDeclaredWinsOnHandleCollision() {
 	dbAlpha := emailDAO("alpha", "DB Alpha") // collides with the declared "alpha"
 	composite := s.newOrderingComposite([]templateDAO{dbAlpha, emailDAO("mango", "mango")})
 
-	list, err := composite.ListTemplates(s.ctx, ChannelTypeEmail, 100, 0)
+	list, err := composite.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 100, 0)
 	s.Require().NoError(err)
 	// Declared (alpha, zebra) then the surviving DB item (mango); the DB "alpha" is deduped out.
 	s.Require().Equal([]string{"alpha", "zebra", "mango"}, handlesOf(list))
@@ -119,30 +121,35 @@ func (s *CompositeStoreTestSuite) TestDeclaredWinsOnHandleCollision() {
 func (s *CompositeStoreTestSuite) TestMergesAndRefusesDeclaredWrites() {
 	fileStore := newTestFileStore()
 	loadDeclared(s.T(), fileStore, declaredEmailYAML)
-	declaredID, err := fileStore.GetTemplateByHandle(s.ctx, ChannelTypeEmail, "welcome")
+	declaredID, err := fileStore.GetTemplateByHandle(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "welcome")
 	s.Require().NoError(err)
 
-	reset := templateDAO{ID: "db-1", Channel: ChannelTypeEmail, Handle: "reset", DisplayName: "Reset",
-		Content: TemplateContent{Subject: "S", Body: "B"}}
+	reset := templateDAO{
+		ID:          "db-1",
+		Channel:     tidnotificationtemplate.ChannelTypeEmail,
+		Handle:      "reset",
+		DisplayName: "Reset",
+		Content:     tidnotificationtemplate.TemplateContent{Subject: "S", Body: "B"},
+	}
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("CountTemplates", mock.Anything, ChannelTypeEmail).Return(1, nil)
-	db.On("ListTemplates", mock.Anything, ChannelTypeEmail, mock.Anything, mock.Anything).
+	db.On("CountTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeEmail).Return(1, nil)
+	db.On("ListTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, mock.Anything, mock.Anything).
 		Return([]templateDAO{reset}, nil)
 	db.On("UpdateTemplate", mock.Anything, reset).Return(nil).Once()
 	composite := newCompositeStore(fileStore, db)
 
-	list, err := composite.ListTemplates(s.ctx, ChannelTypeEmail, 100, 0)
+	list, err := composite.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 100, 0)
 	s.Require().NoError(err)
 	s.Require().Len(list, 2, "expected both sources merged")
 
-	count, _ := composite.CountTemplates(s.ctx, ChannelTypeEmail)
+	count, _ := composite.CountTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail)
 	s.Require().Equal(2, count)
 
 	// A DB write goes through to the DB store.
 	s.Require().NoError(composite.UpdateTemplate(s.ctx, reset))
 	// A declared write is refused.
 	s.Require().True(errors.Is(composite.UpdateTemplate(s.ctx, declaredID), errDeclarativeTemplate))
-	err = composite.DeleteTemplate(s.ctx, ChannelTypeEmail, declaredID.ID)
+	err = composite.DeleteTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, declaredID.ID)
 	s.Require().True(errors.Is(err, errDeclarativeTemplate))
 	// Declared writes must never reach the DB store.
 	db.AssertExpectations(s.T())
@@ -164,23 +171,23 @@ func (s *CompositeStoreTestSuite) TestCreateTemplateGoesToDB() {
 func (s *CompositeStoreTestSuite) TestGetTemplatePrefersDBThenFile() {
 	fileStore := newTestFileStore()
 	loadDeclared(s.T(), fileStore, declaredEmailYAML)
-	declared, err := fileStore.GetTemplateByHandle(s.ctx, ChannelTypeEmail, "welcome")
+	declared, err := fileStore.GetTemplateByHandle(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "welcome")
 	s.Require().NoError(err)
 
 	dbRow := emailDAO("db-1", "DB One")
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("GetTemplate", mock.Anything, ChannelTypeEmail, "db-1").Return(dbRow, nil)
-	db.On("GetTemplate", mock.Anything, ChannelTypeEmail, declared.ID).
+	db.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "db-1").Return(dbRow, nil)
+	db.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, declared.ID).
 		Return(templateDAO{}, errTemplateNotFound)
 	composite := newCompositeStore(fileStore, db)
 
 	// DB hit.
-	got, err := composite.GetTemplate(s.ctx, ChannelTypeEmail, "db-1")
+	got, err := composite.GetTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "db-1")
 	s.Require().NoError(err)
 	s.Require().Equal("DB One", got.DisplayName)
 
 	// DB miss falls back to the declared template.
-	got, err = composite.GetTemplate(s.ctx, ChannelTypeEmail, declared.ID)
+	got, err = composite.GetTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, declared.ID)
 	s.Require().NoError(err)
 	s.Require().Equal("Welcome", got.DisplayName)
 }
@@ -194,16 +201,16 @@ func (s *CompositeStoreTestSuite) TestGetTemplateByHandlePrefersDeclared() {
 	dbRow := emailDAO("db-reset", "DB Reset")
 	dbRow.Handle = "reset"
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("GetTemplateByHandle", mock.Anything, ChannelTypeEmail, "reset").Return(dbRow, nil)
+	db.On("GetTemplateByHandle", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "reset").Return(dbRow, nil)
 	composite := newCompositeStore(fileStore, db)
 
 	// Declared handle served from the file store without touching the DB.
-	got, err := composite.GetTemplateByHandle(s.ctx, ChannelTypeEmail, "welcome")
+	got, err := composite.GetTemplateByHandle(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "welcome")
 	s.Require().NoError(err)
 	s.Require().Equal("Welcome", got.DisplayName)
 
 	// Unknown-to-file handle falls back to the DB store.
-	got, err = composite.GetTemplateByHandle(s.ctx, ChannelTypeEmail, "reset")
+	got, err = composite.GetTemplateByHandle(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "reset")
 	s.Require().NoError(err)
 	s.Require().Equal("DB Reset", got.DisplayName)
 }
@@ -215,22 +222,22 @@ func (s *CompositeStoreTestSuite) TestIsHandleExistsChecksBothStores() {
 	loadDeclared(s.T(), fileStore, declaredEmailYAML)
 
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "reset").Return(true, nil)
-	db.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "missing").Return(false, nil)
+	db.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "reset").Return(true, nil)
+	db.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "missing").Return(false, nil)
 	composite := newCompositeStore(fileStore, db)
 
 	// Declared handle: file store short-circuits to true.
-	exists, err := composite.IsHandleExists(s.ctx, ChannelTypeEmail, "welcome")
+	exists, err := composite.IsHandleExists(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "welcome")
 	s.Require().NoError(err)
 	s.Require().True(exists)
 
 	// DB-only handle.
-	exists, err = composite.IsHandleExists(s.ctx, ChannelTypeEmail, "reset")
+	exists, err = composite.IsHandleExists(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "reset")
 	s.Require().NoError(err)
 	s.Require().True(exists)
 
 	// Neither store has it.
-	exists, err = composite.IsHandleExists(s.ctx, ChannelTypeEmail, "missing")
+	exists, err = composite.IsHandleExists(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "missing")
 	s.Require().NoError(err)
 	s.Require().False(exists)
 }
@@ -238,11 +245,11 @@ func (s *CompositeStoreTestSuite) TestIsHandleExistsChecksBothStores() {
 // TestDeleteTemplateDBPath verifies a non-declared delete reaches the DB store.
 func (s *CompositeStoreTestSuite) TestDeleteTemplateDBPath() {
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("DeleteTemplate", mock.Anything, ChannelTypeEmail, "db-1").Return(nil).Once()
+	db.On("DeleteTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "db-1").Return(nil).Once()
 	// The file store is empty, so the id is not declared and the delete falls through to the DB.
 	composite := newCompositeStore(newTestFileStore(), db)
 
-	s.Require().NoError(composite.DeleteTemplate(s.ctx, ChannelTypeEmail, "db-1"))
+	s.Require().NoError(composite.DeleteTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "db-1"))
 	db.AssertExpectations(s.T())
 }
 
@@ -257,26 +264,36 @@ func (s *CompositeStoreTestSuite) TestListTemplatesByOUIDs_MergesDeclaredThenDB(
 
 	dbItems := []templateDAO{emailDAO("mango", "mango"), emailDAO("apple", "apple")}
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("CountTemplatesByOUIDs", mock.Anything, ChannelTypeEmail, []string{ouID}).Return(len(dbItems), nil)
-	db.On("ListTemplatesByOUIDs", mock.Anything, ChannelTypeEmail, []string{ouID}, mock.Anything, 0).Return(
-		func(_ context.Context, _ ChannelType, _ []string, limit, _ int) []templateDAO {
-			return dbItems[:min(limit, len(dbItems))]
-		}, nil)
+	db.On("CountTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, []string{ouID}).
+		Return(len(dbItems), nil)
+	db.On("ListTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, []string{ouID},
+		mock.Anything,
+		0).
+		Return(
+			func(_ context.Context, _ tidnotificationtemplate.ChannelType, _ []string, limit, _ int) []templateDAO {
+				return dbItems[:min(limit, len(dbItems))]
+			}, nil)
 	composite := newCompositeStore(fileStore, db)
 
-	list, err := composite.ListTemplatesByOUIDs(s.ctx, ChannelTypeEmail, []string{ouID}, 100, 0)
+	list, err := composite.ListTemplatesByOUIDs(s.ctx, tidnotificationtemplate.ChannelTypeEmail, []string{ouID}, 100, 0)
 	s.Require().NoError(err)
 	s.Require().Equal([]string{"alpha", "zebra", "mango", "apple"}, handlesOf(list))
 
 	pages := make([]string, 0, len(list))
 	for offset := range len(list) {
-		page, err := composite.ListTemplatesByOUIDs(s.ctx, ChannelTypeEmail, []string{ouID}, 1, offset)
+		page, err := composite.ListTemplatesByOUIDs(
+			s.ctx,
+			tidnotificationtemplate.ChannelTypeEmail,
+			[]string{ouID},
+			1,
+			offset,
+		)
 		s.Require().NoError(err)
 		pages = append(pages, handlesOf(page)...)
 	}
 	s.Require().Equal(handlesOf(list), pages)
 
-	count, err := composite.CountTemplatesByOUIDs(s.ctx, ChannelTypeEmail, []string{ouID})
+	count, err := composite.CountTemplatesByOUIDs(s.ctx, tidnotificationtemplate.ChannelTypeEmail, []string{ouID})
 	s.Require().NoError(err)
 	s.Require().Equal(4, count)
 }
@@ -286,37 +303,38 @@ func (s *CompositeStoreTestSuite) TestListTemplatesByOUID_LimitExceeded() {
 	fileStore := newTestFileStore()
 	loadDeclared(s.T(), fileStore, declaredAlphaYAML)
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("CountTemplatesByOUIDs", mock.Anything, ChannelTypeEmail, []string{ouID}).
+	db.On("CountTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, []string{ouID}).
 		Return(serverconst.MaxCompositeStoreRecords, nil)
 	composite := newCompositeStore(fileStore, db)
 
-	_, err := composite.ListTemplatesByOUIDs(s.ctx, ChannelTypeEmail, []string{ouID}, 10, 0)
+	_, err := composite.ListTemplatesByOUIDs(s.ctx, tidnotificationtemplate.ChannelTypeEmail, []string{ouID}, 10, 0)
 	s.Require().ErrorIs(err, errResultLimitExceededInCompositeMode)
 
-	_, err = composite.CountTemplatesByOUIDs(s.ctx, ChannelTypeEmail, []string{ouID})
+	_, err = composite.CountTemplatesByOUIDs(s.ctx, tidnotificationtemplate.ChannelTypeEmail, []string{ouID})
 	s.Require().ErrorIs(err, errResultLimitExceededInCompositeMode)
 }
 
 func (s *CompositeStoreTestSuite) TestListTemplatesByOUID_SingleStoreOverLimit() {
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("CountTemplatesByOUIDs", mock.Anything, ChannelTypeEmail, []string{"ou-1"}).
+	db.On("CountTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, []string{"ou-1"}).
 		Return(serverconst.MaxCompositeStoreRecords+1, nil)
 	composite := newCompositeStore(newTestFileStore(), db)
 
-	_, err := composite.ListTemplatesByOUIDs(s.ctx, ChannelTypeEmail, []string{"ou-1"}, 10, 0)
+	_, err := composite.ListTemplatesByOUIDs(s.ctx, tidnotificationtemplate.ChannelTypeEmail, []string{"ou-1"}, 10, 0)
 	s.Require().ErrorIs(err, errResultLimitExceededInCompositeMode)
 }
 
 func (s *CompositeStoreTestSuite) TestListTemplatesByOUID_DBError() {
 	storeErr := errors.New("db down")
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("CountTemplatesByOUIDs", mock.Anything, ChannelTypeEmail, []string{"ou-1"}).Return(0, storeErr)
+	db.On("CountTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, []string{"ou-1"}).
+		Return(0, storeErr)
 	composite := newCompositeStore(newTestFileStore(), db)
 
-	_, err := composite.ListTemplatesByOUIDs(s.ctx, ChannelTypeEmail, []string{"ou-1"}, 10, 0)
+	_, err := composite.ListTemplatesByOUIDs(s.ctx, tidnotificationtemplate.ChannelTypeEmail, []string{"ou-1"}, 10, 0)
 	s.Require().ErrorIs(err, storeErr)
 
-	_, err = composite.CountTemplatesByOUIDs(s.ctx, ChannelTypeEmail, []string{"ou-1"})
+	_, err = composite.CountTemplatesByOUIDs(s.ctx, tidnotificationtemplate.ChannelTypeEmail, []string{"ou-1"})
 	s.Require().ErrorIs(err, storeErr)
 }
 
@@ -327,44 +345,48 @@ func (s *CompositeStoreTestSuite) TestListTemplatesByProject_MergesDeclaredThenD
 
 	dbItems := []templateDAO{emailDAO("mango", "mango")}
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("CountTemplatesByProject", mock.Anything, ChannelTypeEmail, "proj-1").Return(len(dbItems), nil)
-	db.On("ListTemplatesByProject", mock.Anything, ChannelTypeEmail, "proj-1", mock.Anything, 0).Return(
-		func(_ context.Context, _ ChannelType, _ string, limit, _ int) []templateDAO {
-			return dbItems[:min(limit, len(dbItems))]
-		}, nil)
+	db.On("CountTemplatesByProject", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "proj-1").
+		Return(len(dbItems), nil)
+	db.On("ListTemplatesByProject", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "proj-1", mock.Anything,
+		0).
+		Return(
+			func(_ context.Context, _ tidnotificationtemplate.ChannelType, _ string, limit, _ int) []templateDAO {
+				return dbItems[:min(limit, len(dbItems))]
+			}, nil)
 	composite := newCompositeStore(fileStore, db)
 
-	list, err := composite.ListTemplatesByProject(s.ctx, ChannelTypeEmail, "proj-1", 100, 0)
+	list, err := composite.ListTemplatesByProject(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "proj-1", 100, 0)
 	s.Require().NoError(err)
 	s.Require().Equal([]string{"plum", "mango"}, handlesOf(list))
 
-	count, err := composite.CountTemplatesByProject(s.ctx, ChannelTypeEmail, "proj-1")
+	count, err := composite.CountTemplatesByProject(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "proj-1")
 	s.Require().NoError(err)
 	s.Require().Equal(2, count)
 }
 
 func (s *CompositeStoreTestSuite) TestListTemplatesByProject_LimitExceeded() {
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("CountTemplatesByProject", mock.Anything, ChannelTypeEmail, "proj-1").
+	db.On("CountTemplatesByProject", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "proj-1").
 		Return(serverconst.MaxCompositeStoreRecords+1, nil)
 	composite := newCompositeStore(newTestFileStore(), db)
 
-	_, err := composite.ListTemplatesByProject(s.ctx, ChannelTypeEmail, "proj-1", 10, 0)
+	_, err := composite.ListTemplatesByProject(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "proj-1", 10, 0)
 	s.Require().ErrorIs(err, errResultLimitExceededInCompositeMode)
 
-	_, err = composite.CountTemplatesByProject(s.ctx, ChannelTypeEmail, "proj-1")
+	_, err = composite.CountTemplatesByProject(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "proj-1")
 	s.Require().ErrorIs(err, errResultLimitExceededInCompositeMode)
 }
 
 func (s *CompositeStoreTestSuite) TestListTemplatesByProject_DBError() {
 	storeErr := errors.New("db down")
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("CountTemplatesByProject", mock.Anything, ChannelTypeEmail, "proj-1").Return(0, storeErr)
+	db.On("CountTemplatesByProject", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "proj-1").
+		Return(0, storeErr)
 	composite := newCompositeStore(newTestFileStore(), db)
 
-	_, err := composite.ListTemplatesByProject(s.ctx, ChannelTypeEmail, "proj-1", 10, 0)
+	_, err := composite.ListTemplatesByProject(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "proj-1", 10, 0)
 	s.Require().ErrorIs(err, storeErr)
 
-	_, err = composite.CountTemplatesByProject(s.ctx, ChannelTypeEmail, "proj-1")
+	_, err = composite.CountTemplatesByProject(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "proj-1")
 	s.Require().ErrorIs(err, storeErr)
 }

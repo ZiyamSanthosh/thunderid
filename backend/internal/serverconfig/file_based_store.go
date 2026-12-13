@@ -11,11 +11,12 @@ import (
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 )
 
 // serverConfigDoc is a parsed declarative server-config document: a config name and its raw value.
 type serverConfigDoc struct {
-	Name  ConfigName
+	Name  tidserverconfig.ConfigName
 	Value json.RawMessage
 }
 
@@ -46,7 +47,7 @@ func (s *fileBasedStore) Create(id string, data any) error {
 }
 
 // GetByName returns the declarative value for name and whether one is set.
-func (s *fileBasedStore) GetByName(name ConfigName) (json.RawMessage, bool) {
+func (s *fileBasedStore) GetByName(name tidserverconfig.ConfigName) (json.RawMessage, bool) {
 	data, err := s.GenericFileBasedStore.Get(string(name))
 	if err != nil || data == nil {
 		return nil, false
@@ -59,7 +60,7 @@ func (s *fileBasedStore) GetByName(name ConfigName) (json.RawMessage, bool) {
 }
 
 // GetServerConfig serves the declarative value as the read-only layer; the writable layer is never set.
-func (s *fileBasedStore) GetServerConfig(_ context.Context, name ConfigName) (storeLayers, error) {
+func (s *fileBasedStore) GetServerConfig(_ context.Context, name tidserverconfig.ConfigName) (storeLayers, error) {
 	value, ok := s.GetByName(name)
 	if !ok {
 		return storeLayers{}, nil

@@ -20,6 +20,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -72,11 +73,11 @@ type IdentityGovernanceServiceInterface interface {
 	RecordLogin(ctx context.Context, entityID string) *tidcommon.ServiceError
 
 	// ReadEntityAccess derives the effective status and last login time for one loaded entity.
-	ReadEntityAccess(ctx context.Context, entity providers.Entity) AccessRead
+	ReadEntityAccess(ctx context.Context, entity providers.Entity) tidgovernance.AccessRead
 
 	// ReadAccess derives what management reads report for each entity, in order: the effective status
 	// and the last login time. Each category's lockout policy is resolved once per call.
-	ReadAccess(ctx context.Context, entities []providers.Entity) []AccessRead
+	ReadAccess(ctx context.Context, entities []providers.Entity) []tidgovernance.AccessRead
 
 	// SetDependencyRegistry injects the registry that names the identities suspended together with another.
 	SetDependencyRegistry(registry resourcedependency.Registry)
@@ -88,7 +89,7 @@ type entityStateProvider interface {
 	// starting state; seedMissing also creates it, for a caller that may write next. It returns nil
 	// when no identity has the ID, which access checks admit as having nothing to govern. Any error
 	// must refuse, never admit.
-	GetGovernedEntity(ctx context.Context, entityID string, seedMissing bool) (*GovernedEntity, error)
+	GetGovernedEntity(ctx context.Context, entityID string, seedMissing bool) (*tidgovernance.GovernedEntity, error)
 
 	// GetEntityProfile reads the profile without the runtime state. An unknown identity is an error.
 	GetEntityProfile(ctx context.Context, entityID string) (*providers.Entity, error)
@@ -96,12 +97,18 @@ type entityStateProvider interface {
 	// IncrementFailure records one failure against a method and returns the resulting counters. It
 	// returns false when nothing was written.
 	IncrementFailure(ctx context.Context, entityID string, method providers.AuthenticationMethod,
-		now, windowStart time.Time) (LockEntry, bool, error)
+		now, windowStart time.Time) (tidgovernance.LockEntry, bool, error)
 
 	// FormLock opens a lock episode if the counters still match observed. It returns false, not an
 	// error, when they changed.
-	FormLock(ctx context.Context, entityID string, method providers.AuthenticationMethod, observed LockEntry,
-		episode LockEpisode, now time.Time) (bool, error)
+	FormLock(
+		ctx context.Context,
+		entityID string,
+		method providers.AuthenticationMethod,
+		observed tidgovernance.LockEntry,
+		episode tidgovernance.LockEpisode,
+		now time.Time,
+	) (bool, error)
 
 	// ClearAccessState removes the lock entries for the given methods. Suspension and activity are kept.
 	ClearAccessState(ctx context.Context, entityID string, methods []providers.AuthenticationMethod) error
@@ -120,7 +127,12 @@ type entityStateProvider interface {
 
 	// ClearSuspension removes the suspension placed at suspendedAt and writes the given hold, if any,
 	// in the same statement. It returns false, not an error, when that suspension is no longer there.
-	ClearSuspension(ctx context.Context, entityID string, hold *AccountHold, suspendedAt string) (bool, error)
+	ClearSuspension(
+		ctx context.Context,
+		entityID string,
+		hold *tidgovernance.AccountHold,
+		suspendedAt string,
+	) (bool, error)
 
 	// SetOwnerSuspension records the owner's suspension and when it was placed. It returns false, not an
 	// error, when the owner's suspension is already in place.
@@ -398,10 +410,10 @@ func (s *identityGovernanceService) Unsuspend(ctx context.Context,
 		return svcErr
 	}
 
-	var hold *AccountHold
+	var hold *tidgovernance.AccountHold
 	if entity.Category == providers.EntityCategoryUser {
 		// The permanent sentinel: this hold does not expire.
-		hold = &AccountHold{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension}
+		hold = &tidgovernance.AccountHold{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension}
 	}
 
 	observedSuspension := ""
@@ -464,15 +476,21 @@ func (s *identityGovernanceService) RecordLogin(ctx context.Context, entityID st
 }
 
 // ReadEntityAccess derives the access facts for one entity. See IdentityGovernanceServiceInterface.
-func (s *identityGovernanceService) ReadEntityAccess(ctx context.Context, entity providers.Entity) AccessRead {
+func (s *identityGovernanceService) ReadEntityAccess(
+	ctx context.Context,
+	entity providers.Entity,
+) tidgovernance.AccessRead {
 	return accessReadFor(&entity, s.enforcementFor(ctx, entity.Category), s.now())
 }
 
 // ReadAccess derives the access facts management reads report. See IdentityGovernanceServiceInterface.
-func (s *identityGovernanceService) ReadAccess(ctx context.Context, entities []providers.Entity) []AccessRead {
+func (s *identityGovernanceService) ReadAccess(
+	ctx context.Context,
+	entities []providers.Entity,
+) []tidgovernance.AccessRead {
 	now := s.now()
 	enforcements := make(map[providers.EntityCategory]lockEnforcement)
-	reads := make([]AccessRead, len(entities))
+	reads := make([]tidgovernance.AccessRead, len(entities))
 	for i := range entities {
 		entity := &entities[i]
 		enforcement, resolved := enforcements[entity.Category]
@@ -499,22 +517,22 @@ func (s *identityGovernanceService) enforcementFor(ctx context.Context,
 // subject, or one with no local identity, admits, since there is no hold to apply; any other read
 // failure refuses.
 func (s *identityGovernanceService) readForCheck(ctx context.Context,
-	entityID string) (GovernedEntity, providers.AccessDecision, bool, *tidcommon.ServiceError) {
+	entityID string) (tidgovernance.GovernedEntity, providers.AccessDecision, bool, *tidcommon.ServiceError) {
 	if entityID == "" {
-		return GovernedEntity{}, admit(), false, nil
+		return tidgovernance.GovernedEntity{}, admit(), false, nil
 	}
 	entity, err := s.entityState.GetGovernedEntity(ctx, entityID, true)
 	if err != nil {
-		return GovernedEntity{}, providers.AccessDecision{}, false,
+		return tidgovernance.GovernedEntity{}, providers.AccessDecision{}, false,
 			s.serverError(ctx, "Failed to read the identity for an access check", entityID, err)
 	}
 	if entity == nil {
 		// For example an identity an external authentication provider asserts with no local record.
 		s.logger.Debug(ctx, "No local identity to govern; admitted", log.MaskedString(log.LoggerKeyEntityID, entityID))
-		return GovernedEntity{}, admit(), false, nil
+		return tidgovernance.GovernedEntity{}, admit(), false, nil
 	}
 	if entity.ValidUntilErr != nil {
-		return GovernedEntity{}, providers.AccessDecision{}, false,
+		return tidgovernance.GovernedEntity{}, providers.AccessDecision{}, false,
 			s.serverError(ctx, "Failed to read the identity's lifespan for an access check", entityID,
 				entity.ValidUntilErr)
 	}
@@ -525,8 +543,12 @@ func (s *identityGovernanceService) readForCheck(ctx context.Context,
 // decide returns the decision for an entity at a plane and method. An identity with nothing that could
 // hold it, and an application that is not suspended, is admitted without reading the policy. An
 // admitted decision carries the entity's lifespan end as NotAfter.
-func (s *identityGovernanceService) decide(ctx context.Context, entity GovernedEntity, plane providers.AccessPlane,
-	method providers.AuthenticationMethod) providers.AccessDecision {
+func (s *identityGovernanceService) decide(
+	ctx context.Context,
+	entity tidgovernance.GovernedEntity,
+	plane providers.AccessPlane,
+	method providers.AuthenticationMethod,
+) providers.AccessDecision {
 	decision := admit()
 	if isSuspended(entity.State, entity.AccessState) ||
 		(entity.ValidUntil != "" && !isLockLive(entity.ValidUntil, s.now())) ||
@@ -546,7 +568,7 @@ func (s *identityGovernanceService) decide(ctx context.Context, entity GovernedE
 }
 
 // decideUnder returns the decision for an entity at a plane and method under a resolved policy.
-func (s *identityGovernanceService) decideUnder(ctx context.Context, entity GovernedEntity,
+func (s *identityGovernanceService) decideUnder(ctx context.Context, entity tidgovernance.GovernedEntity,
 	plane providers.AccessPlane, method providers.AuthenticationMethod, policy lockoutPolicy) providers.AccessDecision {
 	// A suspension refuses at every plane.
 	if isSuspended(entity.State, entity.AccessState) {
@@ -593,7 +615,7 @@ func (s *identityGovernanceService) decideUnder(ctx context.Context, entity Gove
 }
 
 // countFailure records a failure and forms any resulting lock in one transaction.
-func (s *identityGovernanceService) countFailure(ctx context.Context, entity GovernedEntity,
+func (s *identityGovernanceService) countFailure(ctx context.Context, entity tidgovernance.GovernedEntity,
 	method providers.AuthenticationMethod, policy lockoutPolicy) {
 	effective := effectiveMethodFor(policy.granularity, method)
 	now := s.now()
@@ -603,7 +625,7 @@ func (s *identityGovernanceService) countFailure(ctx context.Context, entity Gov
 	if policy.failureWindow > 0 {
 		windowStart = now.Add(-policy.failureWindow)
 	}
-	var episode LockEpisode
+	var episode tidgovernance.LockEpisode
 	formed := false
 	err := s.transactioner.Transact(ctx, func(txCtx context.Context) error {
 		observed, recorded, err := s.entityState.IncrementFailure(txCtx, entity.ID, effective, now, windowStart)
@@ -642,7 +664,7 @@ func (s *identityGovernanceService) countFailure(ctx context.Context, entity Gov
 
 // resolvePolicy returns the lockout policy for the entity's category at a method. Under account
 // granularity the account-wide policy applies, not the presented method's.
-func (s *identityGovernanceService) resolvePolicy(ctx context.Context, entity GovernedEntity,
+func (s *identityGovernanceService) resolvePolicy(ctx context.Context, entity tidgovernance.GovernedEntity,
 	method providers.AuthenticationMethod) lockoutPolicy {
 	category := categoryConfig(s.source.Current(ctx), entity.Category)
 	return policyFor(category, parseGranularity(sysutils.DerefOr(category.LockGranularity, "")), method)
@@ -660,17 +682,21 @@ func (s *identityGovernanceService) resolveActivityPolicies(ctx context.Context)
 // governedForLifecycle reads the subject of a lifecycle operation, records its category on the audit
 // and authorizes the caller.
 func (s *identityGovernanceService) governedForLifecycle(ctx context.Context, entityID string,
-	record *lifecycleAudit) (GovernedEntity, *tidcommon.ServiceError) {
+	record *lifecycleAudit) (tidgovernance.GovernedEntity, *tidcommon.ServiceError) {
 	if entityID == "" {
-		return GovernedEntity{}, &ErrorMissingSubject
+		return tidgovernance.GovernedEntity{}, &ErrorMissingSubject
 	}
 	entity, err := s.entityState.GetGovernedEntity(ctx, entityID, true)
 	if err != nil {
-		return GovernedEntity{}, s.serverError(ctx, "Failed to read the identity for a lifecycle operation",
-			entityID, err)
+		return tidgovernance.GovernedEntity{}, s.serverError(
+			ctx,
+			"Failed to read the identity for a lifecycle operation",
+			entityID,
+			err,
+		)
 	}
 	if entity == nil {
-		return GovernedEntity{}, &ErrorEntityNotFound
+		return tidgovernance.GovernedEntity{}, &ErrorEntityNotFound
 	}
 	record.category = entity.Category
 
@@ -678,7 +704,7 @@ func (s *identityGovernanceService) governedForLifecycle(ctx context.Context, en
 }
 
 // suspendByOwner places the owner's hold, or writes nothing when it is already in place.
-func (s *identityGovernanceService) suspendByOwner(ctx context.Context, entity GovernedEntity,
+func (s *identityGovernanceService) suspendByOwner(ctx context.Context, entity tidgovernance.GovernedEntity,
 	record *lifecycleAudit) *tidcommon.ServiceError {
 	if entity.AccessState.OwnerSuspend != nil {
 		record.message = messageOwnerSuspensionInPlace
@@ -700,7 +726,7 @@ func (s *identityGovernanceService) suspendByOwner(ctx context.Context, entity G
 // the dependency registry names them. Each change, or a failure to make it, is audited as that identity's own
 // suspension or unsuspension, applied by the cascade. A dependent that no longer exists, or already holds the hold as
 // asked, is left as it is.
-func (s *identityGovernanceService) cascadeSuspension(ctx context.Context, entity GovernedEntity,
+func (s *identityGovernanceService) cascadeSuspension(ctx context.Context, entity tidgovernance.GovernedEntity,
 	suspend bool) *tidcommon.ServiceError {
 	// Only a user has identities suspended together with it.
 	if s.dependencyRegistry == nil || entity.Category != providers.EntityCategoryUser {
@@ -747,7 +773,7 @@ func (s *identityGovernanceService) cascadeSuspension(ctx context.Context, entit
 }
 
 // unsuspendByOwner lifts the owner's hold. The organization's, if any, stays.
-func (s *identityGovernanceService) unsuspendByOwner(ctx context.Context, entity GovernedEntity,
+func (s *identityGovernanceService) unsuspendByOwner(ctx context.Context, entity tidgovernance.GovernedEntity,
 	record *lifecycleAudit) *tidcommon.ServiceError {
 	if entity.AccessState.OwnerSuspend == nil {
 		return &ErrorNotApplicable
@@ -778,7 +804,10 @@ func (s *identityGovernanceService) logStoreFailure(ctx context.Context, message
 
 // authorize checks that the caller in ctx may update the subject. It applies to lifecycle operations
 // only. A nil authorizer permits.
-func (s *identityGovernanceService) authorize(ctx context.Context, entity GovernedEntity) *tidcommon.ServiceError {
+func (s *identityGovernanceService) authorize(
+	ctx context.Context,
+	entity tidgovernance.GovernedEntity,
+) *tidcommon.ServiceError {
 	if s.authorizer == nil {
 		return nil
 	}
@@ -892,8 +921,8 @@ func (s *identityGovernanceService) lifecycleAuditDetails(ctx context.Context,
 
 // auditLockFormed records one committed lock formation as an audit event, a log line and, when
 // observability is on, an event. Failed authentication is the trigger, so there is no actor.
-func (s *identityGovernanceService) auditLockFormed(ctx context.Context, entity GovernedEntity,
-	method providers.AuthenticationMethod, episode LockEpisode) {
+func (s *identityGovernanceService) auditLockFormed(ctx context.Context, entity tidgovernance.GovernedEntity,
+	method providers.AuthenticationMethod, episode tidgovernance.LockEpisode) {
 	if name, ok := auditEventNames[entity.Category][audit.ActionLock]; ok {
 		target := audit.PrincipalRef(ctx, string(entity.Category), entity.ID)
 		eventbus.TryPublish(ctx, s.bus, eventbus.NewEvent(ctx, name).

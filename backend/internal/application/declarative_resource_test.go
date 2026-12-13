@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -16,7 +17,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/application"
-	"github.com/thunder-id/thunderid/internal/application/model"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/tests/mocks/applicationmock"
@@ -66,8 +66,8 @@ func (s *ApplicationExporterTestSuite) TestGetParameterizerType() {
 }
 
 func (s *ApplicationExporterTestSuite) TestGetAllResourceIDs_Success() {
-	expectedApps := &model.ApplicationListResponse{
-		Applications: []model.BasicApplicationResponse{
+	expectedApps := &tidapplication.ApplicationListResponse{
+		Applications: []tidapplication.BasicApplicationResponse{
 			{ID: "app1", Name: "App 1"},
 			{ID: "app2", Name: "App 2"},
 		},
@@ -98,8 +98,8 @@ func (s *ApplicationExporterTestSuite) TestGetAllResourceIDs_Error() {
 }
 
 func (s *ApplicationExporterTestSuite) TestGetAllResourceIDs_EmptyList() {
-	expectedApps := &model.ApplicationListResponse{
-		Applications: []model.BasicApplicationResponse{},
+	expectedApps := &tidapplication.ApplicationListResponse{
+		Applications: []tidapplication.BasicApplicationResponse{},
 	}
 
 	s.mockService.EXPECT().GetApplicationList(mock.Anything, mock.Anything).Return(expectedApps, nil)

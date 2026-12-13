@@ -17,6 +17,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/deployment"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -64,13 +65,13 @@ type entityStoreInterface interface {
 		limit, offset int) ([]providers.Entity, error)
 	ProjectHasEntities(ctx context.Context, projectID string) (bool, error)
 	GetEntityListCountBySystemAttributes(ctx context.Context, category string,
-		sysQuery SystemAttributeQuery) (int, error)
+		sysQuery tidentity.SystemAttributeQuery) (int, error)
 	GetEntityListBySystemAttributes(ctx context.Context, category string,
-		sysQuery SystemAttributeQuery, limit, offset int) ([]providers.Entity, error)
+		sysQuery tidentity.SystemAttributeQuery, limit, offset int) ([]providers.Entity, error)
 	GetEntityListCountBySystemAttributesAndOUIDs(ctx context.Context, category string,
-		sysQuery SystemAttributeQuery, ouIDs []string) (int, error)
+		sysQuery tidentity.SystemAttributeQuery, ouIDs []string) (int, error)
 	GetEntityListBySystemAttributesAndOUIDs(ctx context.Context, category string,
-		sysQuery SystemAttributeQuery, ouIDs []string, limit, offset int) ([]providers.Entity, error)
+		sysQuery tidentity.SystemAttributeQuery, ouIDs []string, limit, offset int) ([]providers.Entity, error)
 	GetEntityListByType(ctx context.Context, category, entityType string, limit int) ([]providers.Entity, error)
 	ValidateEntityIDs(ctx context.Context, entityIDs []string) ([]string, error)
 	GetEntitiesByIDs(ctx context.Context, entityIDs []string) ([]providers.Entity, error)
@@ -783,7 +784,7 @@ func (es *entityDBStore) ProjectHasEntities(ctx context.Context, projectID strin
 
 // GetEntityListCountBySystemAttributes retrieves the number of entities a system attribute query selects.
 func (es *entityDBStore) GetEntityListCountBySystemAttributes(ctx context.Context, category string,
-	sysQuery SystemAttributeQuery) (int, error) {
+	sysQuery tidentity.SystemAttributeQuery) (int, error) {
 	dbClient, err := es.dbProvider.GetEntityDBClient()
 	if err != nil {
 		return 0, fmt.Errorf("failed to get database client: %w", err)
@@ -800,7 +801,7 @@ func (es *entityDBStore) GetEntityListCountBySystemAttributes(ctx context.Contex
 
 // GetEntityListBySystemAttributes retrieves the entities a system attribute query selects.
 func (es *entityDBStore) GetEntityListBySystemAttributes(ctx context.Context, category string,
-	sysQuery SystemAttributeQuery, limit, offset int) ([]providers.Entity, error) {
+	sysQuery tidentity.SystemAttributeQuery, limit, offset int) ([]providers.Entity, error) {
 	dbClient, err := es.dbProvider.GetEntityDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)
@@ -840,7 +841,7 @@ func (es *entityDBStore) GetEntityListByType(ctx context.Context, category, enti
 // GetEntityListCountBySystemAttributesAndOUIDs retrieves the number of entities a system attribute query
 // selects within the given organization units.
 func (es *entityDBStore) GetEntityListCountBySystemAttributesAndOUIDs(ctx context.Context, category string,
-	sysQuery SystemAttributeQuery, ouIDs []string) (int, error) {
+	sysQuery tidentity.SystemAttributeQuery, ouIDs []string) (int, error) {
 	if len(ouIDs) == 0 {
 		return 0, nil
 	}
@@ -861,7 +862,7 @@ func (es *entityDBStore) GetEntityListCountBySystemAttributesAndOUIDs(ctx contex
 // GetEntityListBySystemAttributesAndOUIDs retrieves the entities a system attribute query selects within
 // the given organization units.
 func (es *entityDBStore) GetEntityListBySystemAttributesAndOUIDs(ctx context.Context, category string,
-	sysQuery SystemAttributeQuery, ouIDs []string, limit, offset int) ([]providers.Entity, error) {
+	sysQuery tidentity.SystemAttributeQuery, ouIDs []string, limit, offset int) ([]providers.Entity, error) {
 	dbClient, err := es.dbProvider.GetEntityDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)

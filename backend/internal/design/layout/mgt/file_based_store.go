@@ -9,6 +9,7 @@ import (
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
 )
 
 type layoutFileBasedStore struct {
@@ -19,7 +20,7 @@ type layoutFileBasedStore struct {
 func (f *layoutFileBasedStore) Create(id string, data interface{}) error {
 	// The declarative loader has no request behind it, so the configured identifier applies.
 	ctx := context.Background()
-	layout, ok := data.(*Layout)
+	layout, ok := data.(*tidlayout.Layout)
 	if !ok {
 		declarativeresource.LogTypeAssertionError("layout", id)
 		return errors.New("invalid data type: expected *Layout")
@@ -36,7 +37,7 @@ func (f *layoutFileBasedStore) Create(id string, data interface{}) error {
 
 // CreateLayout implements layoutMgtStoreInterface.
 func (f *layoutFileBasedStore) CreateLayout(ctx context.Context, id string, layout CreateLayoutRequest) error {
-	layoutData := &Layout{
+	layoutData := &tidlayout.Layout{
 		ID:          id,
 		Handle:      layout.Handle,
 		DisplayName: layout.DisplayName,
@@ -55,27 +56,27 @@ func (f *layoutFileBasedStore) DeleteLayout(ctx context.Context, id string) erro
 }
 
 // GetLayout implements layoutMgtStoreInterface.
-func (f *layoutFileBasedStore) GetLayout(ctx context.Context, id string) (Layout, error) {
+func (f *layoutFileBasedStore) GetLayout(ctx context.Context, id string) (tidlayout.Layout, error) {
 	data, err := f.GenericFileBasedStore.Get(id)
 	if err != nil {
-		return Layout{}, errLayoutNotFound
+		return tidlayout.Layout{}, errLayoutNotFound
 	}
-	layout, ok := data.(*Layout)
+	layout, ok := data.(*tidlayout.Layout)
 	if !ok {
 		declarativeresource.LogTypeAssertionError("layout", id)
-		return Layout{}, errors.New("layout data corrupted")
+		return tidlayout.Layout{}, errors.New("layout data corrupted")
 	}
 	return *layout, nil
 }
 
 // GetLayoutList implements layoutMgtStoreInterface.
-func (f *layoutFileBasedStore) GetLayoutList(ctx context.Context, limit, offset int) ([]Layout, error) {
+func (f *layoutFileBasedStore) GetLayoutList(ctx context.Context, limit, offset int) ([]tidlayout.Layout, error) {
 	// Validate input parameters to prevent panics
 	if offset < 0 {
 		offset = 0
 	}
 	if limit <= 0 {
-		return []Layout{}, nil
+		return []tidlayout.Layout{}, nil
 	}
 
 	list, err := f.GenericFileBasedStore.List()
@@ -83,9 +84,9 @@ func (f *layoutFileBasedStore) GetLayoutList(ctx context.Context, limit, offset 
 		return nil, err
 	}
 
-	layoutList := make([]Layout, 0)
+	layoutList := make([]tidlayout.Layout, 0)
 	for _, item := range list {
-		if layout, ok := item.Data.(*Layout); ok {
+		if layout, ok := item.Data.(*tidlayout.Layout); ok {
 			layoutList = append(layoutList, *layout)
 		}
 	}
@@ -93,7 +94,7 @@ func (f *layoutFileBasedStore) GetLayoutList(ctx context.Context, limit, offset 
 	// Apply pagination
 	start := offset
 	if start >= len(layoutList) {
-		return []Layout{}, nil
+		return []tidlayout.Layout{}, nil
 	}
 
 	end := start + limit
@@ -105,7 +106,7 @@ func (f *layoutFileBasedStore) GetLayoutList(ctx context.Context, limit, offset 
 
 // GetLayoutListByProject implements layoutMgtStoreInterface.
 func (f *layoutFileBasedStore) GetLayoutListByProject(ctx context.Context, projectID string, limit, offset int) (
-	[]Layout, error) {
+	[]tidlayout.Layout, error) {
 	layouts, err := f.layoutsByProject(projectID)
 	if err != nil {
 		return nil, err
@@ -113,7 +114,7 @@ func (f *layoutFileBasedStore) GetLayoutListByProject(ctx context.Context, proje
 
 	start := max(offset, 0)
 	if start >= len(layouts) {
-		return []Layout{}, nil
+		return []tidlayout.Layout{}, nil
 	}
 	end := min(start+max(limit, 0), len(layouts))
 	return layouts[start:end], nil
@@ -129,15 +130,15 @@ func (f *layoutFileBasedStore) GetLayoutListCountByProject(ctx context.Context, 
 }
 
 // layoutsByProject returns the declarative layouts of a project.
-func (f *layoutFileBasedStore) layoutsByProject(projectID string) ([]Layout, error) {
+func (f *layoutFileBasedStore) layoutsByProject(projectID string) ([]tidlayout.Layout, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
 	}
 
-	layouts := make([]Layout, 0, len(list))
+	layouts := make([]tidlayout.Layout, 0, len(list))
 	for _, item := range list {
-		if layout, ok := item.Data.(*Layout); ok && layout.ProjectID == projectID {
+		if layout, ok := item.Data.(*tidlayout.Layout); ok && layout.ProjectID == projectID {
 			layouts = append(layouts, *layout)
 		}
 	}
@@ -163,7 +164,11 @@ func (f *layoutFileBasedStore) IsLayoutExist(ctx context.Context, id string) (bo
 }
 
 // UpdateLayout implements layoutMgtStoreInterface.
-func (f *layoutFileBasedStore) UpdateLayout(ctx context.Context, id string, layout UpdateLayoutRequest) error {
+func (f *layoutFileBasedStore) UpdateLayout(
+	ctx context.Context,
+	id string,
+	layout tidlayout.UpdateLayoutRequest,
+) error {
 	return errors.New("updateLayout is not supported in file-based store")
 }
 
@@ -180,7 +185,7 @@ func (f *layoutFileBasedStore) IsLayoutHandleConflict(ctx context.Context, handl
 		return false, err
 	}
 	for _, item := range list {
-		if layout, ok := item.Data.(*Layout); ok {
+		if layout, ok := item.Data.(*tidlayout.Layout); ok {
 			if layout.Handle == handle && layout.ID != excludeID {
 				return true, nil
 			}

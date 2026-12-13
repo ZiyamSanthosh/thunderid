@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/serverconfig"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 	"github.com/thunder-id/thunderid/tests/mocks/entitytypemock"
 	"github.com/thunder-id/thunderid/tests/mocks/notification/notificationmock"
@@ -107,7 +107,7 @@ func (s *InitTestSuite) TestInitializeBuildsNoNotifierWithoutEveryDependency() {
 func (s *InitTestSuite) TestTheSectionAndTheSenderAreReadThroughTheServerConfigService() {
 	section := accountAccessValue{User: &accountAccessCategory{Default: &accountAccessPolicy{Threshold: new(3)}}}
 	reader := serverconfigmock.NewServerConfigServiceMock(s.T())
-	reader.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameAccountAccess)).
+	reader.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameAccountAccess)).
 		Return(section, nil).Once()
 	svc, notifier, err := Initialize(s.dbProvider(), newEntityStateProviderMock(s.T()), reader,
 		Config{AccountAccess: testAccountAccessConfig()}, s.notificationDependencies(), nil, nil, discardingBus(s.T()))

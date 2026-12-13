@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
@@ -98,17 +100,17 @@ func (s *SharingTestSuite) serverMissing() {
 		Return(providers.ResourceServer{}, errResourceServerNotFound)
 }
 
-func (s *SharingTestSuite) policyOf(resourceID, initiatingOUID string) sharing.Policy {
-	return sharing.Policy{
+func (s *SharingTestSuite) policyOf(resourceID, initiatingOUID string) tidsharing.Policy {
+	return tidsharing.Policy{
 		ID: testSharingPolicyID, ResourceType: ResourceServerSharingType, ResourceID: resourceID,
 		OwningOUID: testSharingOwnerOU, InitiatingOUID: initiatingOUID,
 	}
 }
 
-func childUnitsRequest(initiatingOUID string) sharing.PolicyRequest {
-	return sharing.PolicyRequest{
+func childUnitsRequest(initiatingOUID string) tidsharing.PolicyRequest {
+	return tidsharing.PolicyRequest{
 		InitiatingOUID: initiatingOUID,
-		ChildUnits:     &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll},
+		ChildUnits:     &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll},
 	}
 }
 
@@ -116,11 +118,11 @@ func (s *SharingTestSuite) TestDeclarationSharesTheWholeServer() {
 	decl := newResourceServerSharingDeclaration(s.svc)
 
 	s.Equal(ResourceServerSharingType, decl.ResourceType())
-	s.Equal(sharing.ResourceType("resource_server"), decl.ResourceType())
+	s.Equal(tidsharing.ResourceType("resource_server"), decl.ResourceType())
 	s.Equal([]sharing.FieldDeclaration{{
 		Key:     permissionsFieldKey,
 		Kind:    sharing.FieldHierarchy,
-		Default: &sharing.OverlayRule{Editable: false},
+		Default: &tidsharing.OverlayRule{Editable: false},
 	}}, decl.Fields(), "with no rule a reached unit gets every permission, fixed")
 }
 
@@ -148,20 +150,22 @@ func (s *SharingTestSuite) TestOnPolicyWrittenRefusesAPermissionsRule() {
 	values := &[]string{"orders"}
 	cases := []struct {
 		name string
-		rule sharing.OverlayRule
+		rule tidsharing.OverlayRule
 		want *tidcommon.ServiceError
 	}{
-		{name: "no value, fixed", rule: sharing.OverlayRule{Editable: false}},
-		{name: "a value", rule: sharing.OverlayRule{Value: values}, want: &ErrorPermissionsRuleNotSupported},
-		{name: "excluded values", rule: sharing.OverlayRule{ExcludedValues: values},
+		{name: "no value, fixed", rule: tidsharing.OverlayRule{Editable: false}},
+		{name: "a value", rule: tidsharing.OverlayRule{Value: values}, want: &ErrorPermissionsRuleNotSupported},
+		{name: "excluded values", rule: tidsharing.OverlayRule{ExcludedValues: values},
 			want: &ErrorPermissionsRuleNotSupported},
-		{name: "a value with others", rule: sharing.OverlayRule{Value: values, ExcludedValues: values},
+		{name: "a value with others", rule: tidsharing.OverlayRule{Value: values, ExcludedValues: values},
 			want: &ErrorPermissionsRuleNotSupported},
 	}
 	for _, tc := range cases {
 		s.Run(tc.name, func() {
 			policy := s.policyOf(testSharingServerID, testSharingOwnerOU)
-			policy.Rules = []sharing.StoredRule{{FieldKey: permissionsFieldKey, Requested: tc.rule, Resolved: tc.rule}}
+			policy.Rules = []tidsharing.StoredRule{
+				{FieldKey: permissionsFieldKey, Requested: tc.rule, Resolved: tc.rule},
+			}
 
 			revocations, svcErr := newResourceServerSharingDeclaration(s.svc).OnPolicyWritten(
 				context.Background(), policy)
@@ -275,7 +279,7 @@ func (s *SharingTestSuite) TestCreateSharingPolicy() {
 		s.serverExists()
 		s.store.On("IsResourceServerDeclarative", testSharingServerID).Return(false)
 		s.sharing.On("CreatePolicy", mock.Anything, ResourceServerSharingType, testSharingServerID,
-			testSharingOwnerOU, mock.Anything).Return(sharing.Policy{}, &sharing.ErrorPolicyExists).Once()
+			testSharingOwnerOU, mock.Anything).Return(tidsharing.Policy{}, &sharing.ErrorPolicyExists).Once()
 
 		_, svcErr := s.svc.CreateSharingPolicy(context.Background(), testSharingServerID, childUnitsRequest(""))
 
@@ -285,7 +289,7 @@ func (s *SharingTestSuite) TestCreateSharingPolicy() {
 		s.serverExists()
 		s.store.On("IsResourceServerDeclarative", testSharingServerID).Return(false)
 		s.sharing.On("CreatePolicy", mock.Anything, ResourceServerSharingType, testSharingServerID,
-			testSharingOwnerOU, mock.Anything).Return(sharing.Policy{}, &ErrorPermissionsRuleNotSupported).Once()
+			testSharingOwnerOU, mock.Anything).Return(tidsharing.Policy{}, &ErrorPermissionsRuleNotSupported).Once()
 
 		_, svcErr := s.svc.CreateSharingPolicy(context.Background(), testSharingServerID, childUnitsRequest(""))
 
@@ -348,7 +352,7 @@ func (s *SharingTestSuite) requireOnlySharingEvent(events []publishedEvent, name
 func (s *SharingTestSuite) TestUpdateSharingPolicyPublishesOneEventPerAttempt() {
 	cases := []struct {
 		name    string
-		policy  sharing.Policy
+		policy  tidsharing.Policy
 		arrange func()
 		outcome audit.Outcome
 	}{
@@ -368,7 +372,7 @@ func (s *SharingTestSuite) TestUpdateSharingPolicyPublishesOneEventPerAttempt() 
 			name: "a stale version", policy: s.policyOf(testSharingServerID, testSharingOwnerOU),
 			arrange: func() {
 				s.sharing.On("UpdatePolicy", mock.Anything, testSharingPolicyID, mock.Anything).
-					Return(sharing.Policy{}, &sharing.ErrorVersionMismatch).Once()
+					Return(tidsharing.Policy{}, &sharing.ErrorVersionMismatch).Once()
 			},
 			outcome: audit.OutcomeFailed("res_1032"),
 		},
@@ -401,7 +405,7 @@ func (s *SharingTestSuite) TestDeleteSharingPolicyPublishesOneEventPerAttempt() 
 	declared.Declared = true
 	cases := []struct {
 		name    string
-		policy  sharing.Policy
+		policy  tidsharing.Policy
 		arrange func()
 		outcome audit.Outcome
 	}{
@@ -440,7 +444,7 @@ func (s *SharingTestSuite) TestDeleteSharingPolicyPublishesOneEventPerAttempt() 
 func (s *SharingTestSuite) TestDeleteSharingPolicyPublishesNothingForAMissingPolicy() {
 	cases := []struct {
 		name   string
-		policy sharing.Policy
+		policy tidsharing.Policy
 		err    *tidcommon.ServiceError
 	}{
 		{name: "no policy has the ID", err: &sharing.ErrorPolicyNotFound},
@@ -486,7 +490,7 @@ func (s *SharingTestSuite) TestGetSharingPolicy() {
 	s.Run("an unknown policy", func() {
 		s.serverExists()
 		s.sharing.On("GetPolicy", mock.Anything, testSharingPolicyID).
-			Return(sharing.Policy{}, &sharing.ErrorPolicyNotFound)
+			Return(tidsharing.Policy{}, &sharing.ErrorPolicyNotFound)
 
 		_, svcErr := s.svc.GetSharingPolicy(context.Background(), testSharingServerID, testSharingPolicyID)
 
@@ -508,8 +512,8 @@ func (s *SharingTestSuite) TestListSharingPolicies() {
 	s.Run("lists the resource server's policies", func() {
 		s.serverExists()
 		s.sharing.On("GetPolicyList", mock.Anything, ResourceServerSharingType, testSharingServerID, 10, 0).
-			Return(sharing.PolicyList{TotalResults: 1, Count: 1,
-				Policies: []sharing.Policy{s.policyOf(testSharingServerID, testSharingOwnerOU)}}, nil)
+			Return(tidsharing.PolicyList{TotalResults: 1, Count: 1,
+				Policies: []tidsharing.Policy{s.policyOf(testSharingServerID, testSharingOwnerOU)}}, nil)
 
 		list, svcErr := s.svc.ListSharingPolicies(context.Background(), testSharingServerID, 10, 0)
 
@@ -526,18 +530,18 @@ func (s *SharingTestSuite) TestListSharingPolicies() {
 		s.serverExists()
 		reshare := s.policyOf(testSharingServerID, testSharingChildOU)
 		s.sharing.On("ListPolicies", mock.Anything, ResourceServerSharingType, testSharingServerID).
-			Return([]sharing.Policy{s.policyOf(testSharingServerID, testSharingOwnerOU), reshare}, nil)
+			Return([]tidsharing.Policy{s.policyOf(testSharingServerID, testSharingOwnerOU), reshare}, nil)
 
 		list, svcErr := s.svc.ListSharingPolicies(context.Background(), testSharingServerID, 10, 0)
 
 		s.Nil(svcErr)
-		s.Equal([]sharing.Policy{reshare}, list.Policies)
+		s.Equal([]tidsharing.Policy{reshare}, list.Policies)
 	})
 	s.Run("a caller who may read resource servers in no unit", func() {
 		s.denyAll()
 		s.serverExists()
 		s.sharing.On("ListPolicies", mock.Anything, ResourceServerSharingType, testSharingServerID).
-			Return([]sharing.Policy{s.policyOf(testSharingServerID, testSharingOwnerOU)}, nil)
+			Return([]tidsharing.Policy{s.policyOf(testSharingServerID, testSharingOwnerOU)}, nil)
 
 		_, svcErr := s.svc.ListSharingPolicies(context.Background(), testSharingServerID, 10, 0)
 
@@ -565,7 +569,7 @@ func (s *SharingTestSuite) TestUpdateSharingPolicy() {
 		s.sharing.On("GetPolicy", mock.Anything, testSharingPolicyID).
 			Return(s.policyOf(testSharingServerID, testSharingOwnerOU), nil)
 		s.sharing.On("UpdatePolicy", mock.Anything, testSharingPolicyID, mock.Anything).
-			Return(sharing.Policy{}, &sharing.ErrorVersionMismatch)
+			Return(tidsharing.Policy{}, &sharing.ErrorVersionMismatch)
 
 		_, svcErr := s.svc.UpdateSharingPolicy(context.Background(), testSharingServerID, testSharingPolicyID,
 			childUnitsRequest(""))
@@ -644,7 +648,7 @@ func (s *SharingTestSuite) TestDeleteSharingPolicy() {
 	s.Run("an unknown policy is already gone", func() {
 		s.serverExists()
 		s.sharing.On("GetPolicy", mock.Anything, testSharingPolicyID).
-			Return(sharing.Policy{}, &sharing.ErrorPolicyNotFound)
+			Return(tidsharing.Policy{}, &sharing.ErrorPolicyNotFound)
 
 		s.Nil(s.svc.DeleteSharingPolicy(context.Background(), testSharingServerID, testSharingPolicyID))
 		s.sharing.AssertNotCalled(s.T(), "DeletePolicy", mock.Anything, mock.Anything)
@@ -674,10 +678,10 @@ func (s *SharingTestSuite) TestDeleteSharingPolicy() {
 }
 
 func (s *SharingTestSuite) TestResolveSharingOverlay() {
-	wholeServer := func() sharing.ResolvedOverlay {
-		return sharing.ResolvedOverlay{OUID: testSharingChildOU, Visible: true,
+	wholeServer := func() tidsharing.ResolvedOverlay {
+		return tidsharing.ResolvedOverlay{OUID: testSharingChildOU, Visible: true,
 			PolicyIDs: []string{testSharingPolicyID},
-			Rules:     map[string]sharing.OverlayRule{permissionsFieldKey: {Editable: false}},
+			Rules:     map[string]tidsharing.OverlayRule{permissionsFieldKey: {Editable: false}},
 			Sources:   map[string]string{permissionsFieldKey: sharing.SourceDefault}}
 	}
 	s.Run("a reached organization unit holds every permission of the server", func() {
@@ -701,7 +705,7 @@ func (s *SharingTestSuite) TestResolveSharingOverlay() {
 
 		s.Nil(svcErr)
 		s.True(overlay.Visible)
-		s.Equal(sharing.OverlayRule{Editable: false, Value: &[]string{
+		s.Equal(tidsharing.OverlayRule{Editable: false, Value: &[]string{
 			"admin", "orders", "orders:items", "orders:items:read", "orders:read"}},
 			overlay.Rules[permissionsFieldKey])
 		s.Nil(resolved.Rules[permissionsFieldKey].Value, "the framework's own copy is left as it was")
@@ -724,7 +728,7 @@ func (s *SharingTestSuite) TestResolveSharingOverlay() {
 	s.Run("a rule that already names its permissions", func() {
 		s.serverExists()
 		resolved := wholeServer()
-		resolved.Rules[permissionsFieldKey] = sharing.OverlayRule{Value: &[]string{"orders"}}
+		resolved.Rules[permissionsFieldKey] = tidsharing.OverlayRule{Value: &[]string{"orders"}}
 		s.sharing.On("ResolveOverlayRules", mock.Anything, ResourceServerSharingType, testSharingServerID,
 			testSharingChildOU).Return(resolved, nil)
 
@@ -819,7 +823,7 @@ func (s *SharingTestSuite) TestResolveSharingOverlay() {
 	s.Run("an organization unit never reached", func() {
 		s.serverExists()
 		s.sharing.On("ResolveOverlayRules", mock.Anything, ResourceServerSharingType, testSharingServerID,
-			testSharingChildOU).Return(sharing.ResolvedOverlay{OUID: testSharingChildOU}, nil)
+			testSharingChildOU).Return(tidsharing.ResolvedOverlay{OUID: testSharingChildOU}, nil)
 
 		_, svcErr := s.svc.ResolveSharingOverlay(context.Background(), testSharingServerID, testSharingChildOU)
 
@@ -828,7 +832,7 @@ func (s *SharingTestSuite) TestResolveSharingOverlay() {
 	s.Run("an organization unit that does not exist", func() {
 		s.serverExists()
 		s.sharing.On("ResolveOverlayRules", mock.Anything, ResourceServerSharingType, testSharingServerID,
-			"ou-missing").Return(sharing.ResolvedOverlay{}, &oupkg.ErrorOrganizationUnitNotFound)
+			"ou-missing").Return(tidsharing.ResolvedOverlay{}, &oupkg.ErrorOrganizationUnitNotFound)
 
 		_, svcErr := s.svc.ResolveSharingOverlay(context.Background(), testSharingServerID, "ou-missing")
 
@@ -1039,9 +1043,9 @@ func (s *SharingTestSuite) TestSharedResourceServerCannotMove() {
 		s.serverExists()
 		s.store.On("IsResourceServerDeclarative", testSharingServerID).Return(false)
 		s.ou.On("GetOrganizationUnit", mock.Anything, "ou-other").
-			Return(oupkg.OrganizationUnit{ID: "ou-other"}, nil)
+			Return(tidou.OrganizationUnit{ID: "ou-other"}, nil)
 		s.sharing.On("ListPolicies", mock.Anything, ResourceServerSharingType, testSharingServerID).
-			Return([]sharing.Policy{s.policyOf(testSharingServerID, testSharingOwnerOU)}, nil)
+			Return([]tidsharing.Policy{s.policyOf(testSharingServerID, testSharingOwnerOU)}, nil)
 
 		_, svcErr := s.svc.UpdateResourceServer(context.Background(), testSharingServerID, providers.ResourceServer{
 			Name: "Booking API", OUID: "ou-other",
@@ -1054,9 +1058,9 @@ func (s *SharingTestSuite) TestSharedResourceServerCannotMove() {
 		s.serverExists()
 		s.store.On("IsResourceServerDeclarative", testSharingServerID).Return(false)
 		s.ou.On("GetOrganizationUnit", mock.Anything, "ou-other").
-			Return(oupkg.OrganizationUnit{ID: "ou-other"}, nil)
+			Return(tidou.OrganizationUnit{ID: "ou-other"}, nil)
 		s.sharing.On("ListPolicies", mock.Anything, ResourceServerSharingType, testSharingServerID).
-			Return([]sharing.Policy{}, nil)
+			Return([]tidsharing.Policy{}, nil)
 		s.store.On("UpdateResourceServer", mock.Anything, testSharingServerID, mock.Anything).Return(nil)
 
 		updated, svcErr := s.svc.UpdateResourceServer(context.Background(), testSharingServerID,

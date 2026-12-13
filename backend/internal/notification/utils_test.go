@@ -7,14 +7,15 @@ import (
 	"errors"
 	"testing"
 
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 type UtilsTestSuite struct {
@@ -40,10 +41,10 @@ func (suite *UtilsTestSuite) SetupSuite() {
 }
 
 func (suite *UtilsTestSuite) TestValidateNotificationSender_EmptyName() {
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		Name:     "",
-		Type:     common.NotificationSenderTypeMessage,
-		Provider: common.NotificationProviderTypeTwilio,
+		Type:     tidnotificationsender.NotificationSenderTypeMessage,
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio,
 	}
 
 	err := validateNotificationSender(sender)
@@ -53,10 +54,10 @@ func (suite *UtilsTestSuite) TestValidateNotificationSender_EmptyName() {
 }
 
 func (suite *UtilsTestSuite) TestValidateNotificationSender_InvalidType() {
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		Name:     "Test Sender",
 		Type:     "INVALID_TYPE",
-		Provider: common.NotificationProviderTypeTwilio,
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio,
 	}
 
 	err := validateNotificationSender(sender)
@@ -66,9 +67,9 @@ func (suite *UtilsTestSuite) TestValidateNotificationSender_InvalidType() {
 }
 
 func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_EmptyProvider() {
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		Name:     "Test Sender",
-		Type:     common.NotificationSenderTypeMessage,
+		Type:     tidnotificationsender.NotificationSenderTypeMessage,
 		Provider: "",
 	}
 
@@ -79,9 +80,9 @@ func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_EmptyProvider
 }
 
 func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_InvalidProvider() {
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		Name:     "Test Sender",
-		Type:     common.NotificationSenderTypeMessage,
+		Type:     tidnotificationsender.NotificationSenderTypeMessage,
 		Provider: "invalid-provider",
 	}
 
@@ -92,11 +93,11 @@ func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_InvalidProvid
 }
 
 func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_Twilio() {
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		Name:     "Test Twilio",
-		Type:     common.NotificationSenderTypeMessage,
-		Provider: common.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{
+		Type:     tidnotificationsender.NotificationSenderTypeMessage,
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{
 			createTestProperty("account_sid", "AC00112233445566778899aabbccddeeff", true),
 			createTestProperty("auth_token", "test-token", true),
 			createTestProperty("sender_id", "+15551234567", false),
@@ -109,11 +110,11 @@ func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_Twilio() {
 }
 
 func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_Vonage() {
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		Name:     "Test Vonage",
-		Type:     common.NotificationSenderTypeMessage,
-		Provider: common.NotificationProviderTypeVonage,
-		Properties: []cmodels.Property{
+		Type:     tidnotificationsender.NotificationSenderTypeMessage,
+		Provider: tidnotificationsender.NotificationProviderTypeVonage,
+		Properties: []providers.Property{
 			createTestProperty("api_key", "test-key", true),
 			createTestProperty("api_secret", "test-secret", true),
 			createTestProperty("sender_id", "TestSender", false),
@@ -126,11 +127,11 @@ func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_Vonage() {
 }
 
 func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_Custom() {
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		Name:     "Test Custom",
-		Type:     common.NotificationSenderTypeMessage,
-		Provider: common.NotificationProviderTypeCustom,
-		Properties: []cmodels.Property{
+		Type:     tidnotificationsender.NotificationSenderTypeMessage,
+		Provider: tidnotificationsender.NotificationProviderTypeCustom,
+		Properties: []providers.Property{
 			createTestProperty("url", "https://api.example.com/sms", false),
 			createTestProperty("http_method", "POST", false),
 			createTestProperty("content_type", "JSON", false),
@@ -143,7 +144,7 @@ func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_Custom() {
 }
 
 func (suite *UtilsTestSuite) TestValidateTwilioProperties() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("account_sid", "AC00112233445566778899aabbccddeeff", true),
 		createTestProperty("auth_token", "test-token", true),
 		createTestProperty("sender_id", "+15551234567", false),
@@ -155,7 +156,7 @@ func (suite *UtilsTestSuite) TestValidateTwilioProperties() {
 }
 
 func (suite *UtilsTestSuite) TestValidateTwilioProperties_MissingAccountSID() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("auth_token", "test-token", true),
 		createTestProperty("sender_id", "+15551234567", false),
 	}
@@ -167,7 +168,7 @@ func (suite *UtilsTestSuite) TestValidateTwilioProperties_MissingAccountSID() {
 }
 
 func (suite *UtilsTestSuite) TestValidateTwilioProperties_MissingAuthToken() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("account_sid", "AC00112233445566778899aabbccddeeff", true),
 		createTestProperty("sender_id", "+15551234567", false),
 	}
@@ -179,7 +180,7 @@ func (suite *UtilsTestSuite) TestValidateTwilioProperties_MissingAuthToken() {
 }
 
 func (suite *UtilsTestSuite) TestValidateTwilioProperties_MissingSenderID() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("account_sid", "AC00112233445566778899aabbccddeeff", true),
 		createTestProperty("auth_token", "test-token", true),
 	}
@@ -191,7 +192,7 @@ func (suite *UtilsTestSuite) TestValidateTwilioProperties_MissingSenderID() {
 }
 
 func (suite *UtilsTestSuite) TestValidateTwilioProperties_InvalidAccountSIDFormat() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("account_sid", "invalid-sid", true),
 		createTestProperty("auth_token", "test-token", true),
 		createTestProperty("sender_id", "+15551234567", false),
@@ -204,7 +205,7 @@ func (suite *UtilsTestSuite) TestValidateTwilioProperties_InvalidAccountSIDForma
 }
 
 func (suite *UtilsTestSuite) TestValidateVonageProperties() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("api_key", "test-key", true),
 		createTestProperty("api_secret", "test-secret", true),
 		createTestProperty("sender_id", "TestSender", false),
@@ -216,7 +217,7 @@ func (suite *UtilsTestSuite) TestValidateVonageProperties() {
 }
 
 func (suite *UtilsTestSuite) TestValidateVonageProperties_MissingAPIKey() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("api_secret", "test-secret", true),
 		createTestProperty("sender_id", "TestSender", false),
 	}
@@ -228,7 +229,7 @@ func (suite *UtilsTestSuite) TestValidateVonageProperties_MissingAPIKey() {
 }
 
 func (suite *UtilsTestSuite) TestValidateVonageProperties_MissingAPISecret() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("api_key", "test-key", true),
 		createTestProperty("sender_id", "TestSender", false),
 	}
@@ -240,7 +241,7 @@ func (suite *UtilsTestSuite) TestValidateVonageProperties_MissingAPISecret() {
 }
 
 func (suite *UtilsTestSuite) TestValidateVonageProperties_MissingSenderID() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("api_key", "test-key", true),
 		createTestProperty("api_secret", "test-secret", true),
 	}
@@ -252,7 +253,7 @@ func (suite *UtilsTestSuite) TestValidateVonageProperties_MissingSenderID() {
 }
 
 func (suite *UtilsTestSuite) TestValidateCustomProperties() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("url", "https://api.example.com/sms", false),
 		createTestProperty("http_method", "POST", false),
 		createTestProperty("content_type", "JSON", false),
@@ -265,7 +266,7 @@ func (suite *UtilsTestSuite) TestValidateCustomProperties() {
 
 // Plaintext stays allowed: the gateway carries any credential in its own headers.
 func (suite *UtilsTestSuite) TestValidateCustomProperties_PlaintextAllowed() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("url", "http://api.example.com/sms", false),
 		createTestProperty("http_method", "POST", false),
 		createTestProperty("content_type", "JSON", false),
@@ -276,7 +277,7 @@ func (suite *UtilsTestSuite) TestValidateCustomProperties_PlaintextAllowed() {
 
 // An Authorization header is how a gateway carries a credential today.
 func (suite *UtilsTestSuite) TestValidateCustomProperties_AuthorizationHeaderAllowed() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("url", "https://api.example.com/sms", false),
 		createTestProperty("http_method", "POST", false),
 		createTestProperty("content_type", "JSON", false),
@@ -287,7 +288,7 @@ func (suite *UtilsTestSuite) TestValidateCustomProperties_AuthorizationHeaderAll
 }
 
 func (suite *UtilsTestSuite) TestValidateCustomProperties_MissingURL() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("http_method", "POST", false),
 		createTestProperty("content_type", "JSON", false),
 	}
@@ -299,7 +300,7 @@ func (suite *UtilsTestSuite) TestValidateCustomProperties_MissingURL() {
 }
 
 func (suite *UtilsTestSuite) TestValidateCustomProperties_InvalidHTTPMethod() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("url", "https://api.example.com/sms", false),
 		createTestProperty("http_method", "DELETE", false),
 	}
@@ -311,7 +312,7 @@ func (suite *UtilsTestSuite) TestValidateCustomProperties_InvalidHTTPMethod() {
 }
 
 func (suite *UtilsTestSuite) TestValidateCustomProperties_InvalidContentType() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("url", "https://api.example.com/sms", false),
 		createTestProperty("http_method", "POST", false),
 		createTestProperty("content_type", "XML", false),
@@ -324,7 +325,7 @@ func (suite *UtilsTestSuite) TestValidateCustomProperties_InvalidContentType() {
 }
 
 func (suite *UtilsTestSuite) TestValidateCustomProperties_EmptyPropertyName() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("url", "https://api.example.com/sms", false),
 		createTestProperty("", "value", false),
 	}
@@ -336,7 +337,7 @@ func (suite *UtilsTestSuite) TestValidateCustomProperties_EmptyPropertyName() {
 }
 
 func (suite *UtilsTestSuite) TestValidateSenderProperties() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("prop1", "value1", false),
 		createTestProperty("prop2", "value2", false),
 	}
@@ -351,7 +352,7 @@ func (suite *UtilsTestSuite) TestValidateSenderProperties() {
 }
 
 func (suite *UtilsTestSuite) TestValidateSenderProperties_MissingRequired() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("prop1", "value1", false),
 	}
 	requiredProps := map[string]bool{
@@ -366,7 +367,7 @@ func (suite *UtilsTestSuite) TestValidateSenderProperties_MissingRequired() {
 }
 
 func (suite *UtilsTestSuite) TestValidateSenderProperties_EmptyName() {
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("", "value1", false),
 	}
 	requiredProps := map[string]bool{}
@@ -378,11 +379,11 @@ func (suite *UtilsTestSuite) TestValidateSenderProperties_EmptyName() {
 }
 
 func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_EmptyProperties() {
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		Name:       "Test Twilio Empty Props",
-		Type:       common.NotificationSenderTypeMessage,
-		Provider:   common.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{},
+		Type:       tidnotificationsender.NotificationSenderTypeMessage,
+		Provider:   tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{},
 	}
 
 	err := validateMessageNotificationSender(sender)
@@ -393,11 +394,11 @@ func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_EmptyProperti
 }
 
 func (suite *UtilsTestSuite) TestValidateNotificationSender() {
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		Name:     "Test Sender",
-		Type:     common.NotificationSenderTypeMessage,
-		Provider: common.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{
+		Type:     tidnotificationsender.NotificationSenderTypeMessage,
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{
 			createTestProperty("account_sid", "AC00112233445566778899aabbccddeeff", true),
 			createTestProperty("auth_token", "test-token", true),
 			createTestProperty("sender_id", "+15551234567", false),
@@ -409,9 +410,9 @@ func (suite *UtilsTestSuite) TestValidateNotificationSender() {
 }
 
 func (suite *UtilsTestSuite) TestValidateMessageNotificationSenderProperties_UnsupportedProvider() {
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		Provider:   "unsupported-provider",
-		Properties: []cmodels.Property{createTestProperty("k", "v", false)},
+		Properties: []providers.Property{createTestProperty("k", "v", false)},
 	}
 
 	err := validateMessageNotificationSenderProperties(sender)
@@ -427,7 +428,7 @@ func (suite *UtilsTestSuite) TestValidateTwilioProperties_RegexError() {
 	}
 	defer func() { matchString = orig }()
 
-	properties := []cmodels.Property{
+	properties := []providers.Property{
 		createTestProperty("account_sid", "AC00112233445566778899aabbccddeeff", true),
 		createTestProperty("auth_token", "test-token", true),
 		createTestProperty("sender_id", "+15551234567", false),
@@ -439,11 +440,11 @@ func (suite *UtilsTestSuite) TestValidateTwilioProperties_RegexError() {
 }
 
 func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_InvalidSupportedChannel() {
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		Name:     "Test Sender Invalid Channel",
-		Type:     common.NotificationSenderTypeMessage,
-		Provider: common.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{
+		Type:     tidnotificationsender.NotificationSenderTypeMessage,
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{
 			createTestProperty("account_sid", "AC00112233445566778899aabbccddeeff", true),
 			createTestProperty("auth_token", "test-token", true),
 			createTestProperty("sender_id", "+15551234567", false),
@@ -459,7 +460,7 @@ func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_InvalidSuppor
 }
 
 func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_SupportedChannelReadError() {
-	properties, err := cmodels.DeserializePropertiesFromJSONObject(
+	properties, err := providers.DeserializePropertiesFromJSONObject(
 		`{"supported_channels": {"value": "invalid-secret", "isSecret": true}}`)
 	suite.NoError(err)
 
@@ -467,10 +468,10 @@ func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_SupportedChan
 	properties = append(properties, createTestProperty("auth_token", "test-token", true))
 	properties = append(properties, createTestProperty("sender_id", "+15551234567", false))
 
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		Name:       "Test Sender Read Error",
-		Type:       common.NotificationSenderTypeMessage,
-		Provider:   common.NotificationProviderTypeTwilio,
+		Type:       tidnotificationsender.NotificationSenderTypeMessage,
+		Provider:   tidnotificationsender.NotificationProviderTypeTwilio,
 		Properties: properties,
 	}
 
@@ -483,7 +484,7 @@ func (suite *UtilsTestSuite) TestValidateMessageNotificationSender_SupportedChan
 
 // smtpProperties builds a valid SMTP property set, applying the given overrides. A nil value
 // removes the property.
-func (suite *UtilsTestSuite) smtpProperties(overrides map[string]*string) []cmodels.Property {
+func (suite *UtilsTestSuite) smtpProperties(overrides map[string]*string) []providers.Property {
 	values := map[string]string{
 		common.SMTPPropKeyHost:        "smtp.example.com",
 		common.SMTPPropKeyPort:        "587",
@@ -497,7 +498,7 @@ func (suite *UtilsTestSuite) smtpProperties(overrides map[string]*string) []cmod
 		values[name] = *value
 	}
 
-	properties := make([]cmodels.Property, 0, len(values))
+	properties := make([]providers.Property, 0, len(values))
 	for name, value := range values {
 		isSecret := name == "authentication_password"
 		properties = append(properties, createTestProperty(name, value, isSecret))
@@ -515,11 +516,11 @@ func basicAuthOverrides(username, password *string) map[string]*string {
 	}
 }
 
-func (suite *UtilsTestSuite) smtpSender(overrides map[string]*string) common.NotificationSenderDTO {
-	return common.NotificationSenderDTO{
+func (suite *UtilsTestSuite) smtpSender(overrides map[string]*string) tidnotificationsender.NotificationSenderDTO {
+	return tidnotificationsender.NotificationSenderDTO{
 		Name:       "Test SMTP Sender",
-		Type:       common.NotificationSenderTypeEmail,
-		Provider:   common.NotificationProviderTypeSMTP,
+		Type:       tidnotificationsender.NotificationSenderTypeEmail,
+		Provider:   tidnotificationsender.NotificationProviderTypeSMTP,
 		Properties: suite.smtpProperties(overrides),
 	}
 }
@@ -545,7 +546,7 @@ func (suite *UtilsTestSuite) TestValidateNotificationSender_ReturnsCause() {
 	suite.Contains(err.Error(), "port must be an integer between 1 and 65535")
 
 	sender := suite.smtpSender(nil)
-	sender.Provider = common.NotificationProviderTypeTwilio
+	sender.Provider = tidnotificationsender.NotificationProviderTypeTwilio
 	err = ValidateNotificationSender(sender)
 	suite.Require().Error(err)
 	suite.Equal(ErrorInvalidProvider.ErrorDescription.DefaultValue, err.Error())
@@ -559,7 +560,7 @@ func (suite *UtilsTestSuite) TestValidateEmailNotificationSender_WithAuthOverTLS
 
 func (suite *UtilsTestSuite) TestValidateEmailNotificationSender_InvalidProvider() {
 	sender := suite.smtpSender(nil)
-	sender.Provider = common.NotificationProviderTypeTwilio
+	sender.Provider = tidnotificationsender.NotificationProviderTypeTwilio
 
 	errSvc := validateNotificationSender(sender)
 	suite.Require().NotNil(errSvc)
@@ -674,10 +675,10 @@ func (suite *UtilsTestSuite) TestApplyDefaultSenderProperties_EmailDefaultsToEma
 }
 
 func (suite *UtilsTestSuite) TestApplyDefaultSenderProperties_MessageDefaultsToSMSChannel() {
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		Name:     "Test Twilio",
-		Type:     common.NotificationSenderTypeMessage,
-		Provider: common.NotificationProviderTypeTwilio,
+		Type:     tidnotificationsender.NotificationSenderTypeMessage,
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio,
 	}
 	applyDefaultSenderProperties(&sender)
 

@@ -15,6 +15,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/session"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidsession "github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -314,11 +315,11 @@ func runtimeDataOrSharedValue(ctx *providers.NodeContext, key string) (string, b
 // readForwardedSSOData returns the session and checkpoint context the paired SSO-Check node read and
 // forwarded, or nils when this node was not reached directly from it. The service re-reads whatever it
 // is not given, so a missing or partial handover costs a query rather than correctness.
-func readForwardedSSOData(ctx *providers.NodeContext) (*session.Session, *session.SessionContext) {
+func readForwardedSSOData(ctx *providers.NodeContext) (*tidsession.Session, *session.SessionContext) {
 	if ctx.ForwardedData == nil {
 		return nil, nil
 	}
-	forwardedSession, _ := ctx.ForwardedData[common.ForwardedDataKeySSOSession].(*session.Session)
+	forwardedSession, _ := ctx.ForwardedData[common.ForwardedDataKeySSOSession].(*tidsession.Session)
 	forwardedContext, _ := ctx.ForwardedData[common.ForwardedDataKeySSOSessionContext].(*session.SessionContext)
 	return forwardedSession, forwardedContext
 }

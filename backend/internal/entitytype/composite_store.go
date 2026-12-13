@@ -8,6 +8,7 @@ import (
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 )
 
 // compositeEntityTypeStore implements a composite store that combines file-based (immutable) and
@@ -30,7 +31,7 @@ func newCompositeEntityTypeStore(fileStore, dbStore entityTypeStoreInterface) *c
 
 // GetEntityTypeListCount retrieves the total count of entity types from both stores within a category.
 func (c *compositeEntityTypeStore) GetEntityTypeListCount(ctx context.Context,
-	category TypeCategory) (int, error) {
+	category tidentitytype.TypeCategory) (int, error) {
 	return declarativeresource.CompositeMergeCountHelper(
 		func() (int, error) { return c.dbStore.GetEntityTypeListCount(ctx, category) },
 		func() (int, error) { return c.fileStore.GetEntityTypeListCount(ctx, category) },
@@ -39,15 +40,15 @@ func (c *compositeEntityTypeStore) GetEntityTypeListCount(ctx context.Context,
 
 // GetEntityTypeList retrieves entity types from both stores with pagination within a category.
 func (c *compositeEntityTypeStore) GetEntityTypeList(
-	ctx context.Context, category TypeCategory, limit, offset int,
-) ([]EntityTypeListItem, error) {
+	ctx context.Context, category tidentitytype.TypeCategory, limit, offset int,
+) ([]tidentitytype.EntityTypeListItem, error) {
 	items, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		func() (int, error) { return c.dbStore.GetEntityTypeListCount(ctx, category) },
 		func() (int, error) { return c.fileStore.GetEntityTypeListCount(ctx, category) },
-		func(count int) ([]EntityTypeListItem, error) {
+		func(count int) ([]tidentitytype.EntityTypeListItem, error) {
 			return c.dbStore.GetEntityTypeList(ctx, category, count, 0)
 		},
-		func(count int) ([]EntityTypeListItem, error) {
+		func(count int) ([]tidentitytype.EntityTypeListItem, error) {
 			return c.fileStore.GetEntityTypeList(ctx, category, count, 0)
 		},
 		mergeAndDeduplicateEntityTypes,
@@ -67,7 +68,7 @@ func (c *compositeEntityTypeStore) GetEntityTypeList(
 // GetEntityTypeListCountByOUIDs retrieves the total count of entity types filtered by OU IDs and
 // category from both stores.
 func (c *compositeEntityTypeStore) GetEntityTypeListCountByOUIDs(ctx context.Context,
-	category TypeCategory, ouIDs []string) (int, error) {
+	category tidentitytype.TypeCategory, ouIDs []string) (int, error) {
 	return declarativeresource.CompositeMergeCountHelper(
 		func() (int, error) { return c.dbStore.GetEntityTypeListCountByOUIDs(ctx, category, ouIDs) },
 		func() (int, error) { return c.fileStore.GetEntityTypeListCountByOUIDs(ctx, category, ouIDs) },
@@ -76,15 +77,15 @@ func (c *compositeEntityTypeStore) GetEntityTypeListCountByOUIDs(ctx context.Con
 
 // GetEntityTypeListByOUIDs retrieves entity types filtered by OU IDs and category from both stores.
 func (c *compositeEntityTypeStore) GetEntityTypeListByOUIDs(
-	ctx context.Context, category TypeCategory, ouIDs []string, limit, offset int,
-) ([]EntityTypeListItem, error) {
+	ctx context.Context, category tidentitytype.TypeCategory, ouIDs []string, limit, offset int,
+) ([]tidentitytype.EntityTypeListItem, error) {
 	items, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		func() (int, error) { return c.dbStore.GetEntityTypeListCountByOUIDs(ctx, category, ouIDs) },
 		func() (int, error) { return c.fileStore.GetEntityTypeListCountByOUIDs(ctx, category, ouIDs) },
-		func(count int) ([]EntityTypeListItem, error) {
+		func(count int) ([]tidentitytype.EntityTypeListItem, error) {
 			return c.dbStore.GetEntityTypeListByOUIDs(ctx, category, ouIDs, count, 0)
 		},
-		func(count int) ([]EntityTypeListItem, error) {
+		func(count int) ([]tidentitytype.EntityTypeListItem, error) {
 			return c.fileStore.GetEntityTypeListByOUIDs(ctx, category, ouIDs, count, 0)
 		},
 		mergeAndDeduplicateEntityTypes,
@@ -103,46 +104,52 @@ func (c *compositeEntityTypeStore) GetEntityTypeListByOUIDs(
 
 // CreateEntityType creates a new entity type in the database store only.
 // Conflict checking is handled at the service layer.
-func (c *compositeEntityTypeStore) CreateEntityType(ctx context.Context, schema EntityType) error {
+func (c *compositeEntityTypeStore) CreateEntityType(ctx context.Context, schema tidentitytype.EntityType) error {
 	return c.dbStore.CreateEntityType(ctx, schema)
 }
 
 // GetEntityTypeByID retrieves an entity type by ID from either store within a category.
 // Checks database store first, then falls back to file store.
-func (c *compositeEntityTypeStore) GetEntityTypeByID(ctx context.Context, category TypeCategory,
-	schemaID string) (EntityType, error) {
+func (c *compositeEntityTypeStore) GetEntityTypeByID(ctx context.Context, category tidentitytype.TypeCategory,
+	schemaID string) (tidentitytype.EntityType, error) {
 	return declarativeresource.CompositeGetHelper(
-		func() (EntityType, error) { return c.dbStore.GetEntityTypeByID(ctx, category, schemaID) },
-		func() (EntityType, error) { return c.fileStore.GetEntityTypeByID(ctx, category, schemaID) },
+		func() (tidentitytype.EntityType, error) { return c.dbStore.GetEntityTypeByID(ctx, category, schemaID) },
+		func() (tidentitytype.EntityType, error) {
+			return c.fileStore.GetEntityTypeByID(ctx, category, schemaID)
+		},
 		ErrEntityTypeNotFound,
 	)
 }
 
 // GetEntityTypeByHandle retrieves an entity type by handle from either store within a category.
-func (c *compositeEntityTypeStore) GetEntityTypeByHandle(ctx context.Context, category TypeCategory,
-	handle string) (EntityType, error) {
+func (c *compositeEntityTypeStore) GetEntityTypeByHandle(ctx context.Context, category tidentitytype.TypeCategory,
+	handle string) (tidentitytype.EntityType, error) {
 	return declarativeresource.CompositeGetHelper(
-		func() (EntityType, error) { return c.dbStore.GetEntityTypeByHandle(ctx, category, handle) },
-		func() (EntityType, error) { return c.fileStore.GetEntityTypeByHandle(ctx, category, handle) },
+		func() (tidentitytype.EntityType, error) {
+			return c.dbStore.GetEntityTypeByHandle(ctx, category, handle)
+		},
+		func() (tidentitytype.EntityType, error) {
+			return c.fileStore.GetEntityTypeByHandle(ctx, category, handle)
+		},
 		ErrEntityTypeNotFound,
 	)
 }
 
 // UpdateEntityTypeByID updates an entity type in the database store only.
 func (c *compositeEntityTypeStore) UpdateEntityTypeByID(
-	ctx context.Context, category TypeCategory, schemaID string, schema EntityType,
+	ctx context.Context, category tidentitytype.TypeCategory, schemaID string, schema tidentitytype.EntityType,
 ) error {
 	return c.dbStore.UpdateEntityTypeByID(ctx, category, schemaID, schema)
 }
 
 // DeleteEntityTypeByID deletes an entity type from the database store only.
-func (c *compositeEntityTypeStore) DeleteEntityTypeByID(ctx context.Context, category TypeCategory,
+func (c *compositeEntityTypeStore) DeleteEntityTypeByID(ctx context.Context, category tidentitytype.TypeCategory,
 	schemaID string) error {
 	return c.dbStore.DeleteEntityTypeByID(ctx, category, schemaID)
 }
 
 // IsEntityTypeDeclarative checks if an entity type is immutable (exists in file store) within a category.
-func (c *compositeEntityTypeStore) IsEntityTypeDeclarative(category TypeCategory, schemaID string) bool {
+func (c *compositeEntityTypeStore) IsEntityTypeDeclarative(category tidentitytype.TypeCategory, schemaID string) bool {
 	return declarativeresource.CompositeIsDeclarativeHelper(
 		schemaID,
 		func(id string) (bool, error) {
@@ -157,7 +164,7 @@ func (c *compositeEntityTypeStore) IsEntityTypeDeclarative(category TypeCategory
 
 // GetDisplayAttributesByHandles retrieves display attributes from both stores within a category.
 func (c *compositeEntityTypeStore) GetDisplayAttributesByHandles(
-	ctx context.Context, category TypeCategory, handles []string,
+	ctx context.Context, category tidentitytype.TypeCategory, handles []string,
 ) (map[string]string, error) {
 	if len(handles) == 0 {
 		return map[string]string{}, nil
@@ -186,10 +193,10 @@ func (c *compositeEntityTypeStore) GetDisplayAttributesByHandles(
 
 // mergeAndDeduplicateEntityTypes merges entity types from both stores and removes duplicates by ID.
 func mergeAndDeduplicateEntityTypes(
-	dbSchemas, fileSchemas []EntityTypeListItem,
-) []EntityTypeListItem {
+	dbSchemas, fileSchemas []tidentitytype.EntityTypeListItem,
+) []tidentitytype.EntityTypeListItem {
 	seen := make(map[string]bool)
-	result := make([]EntityTypeListItem, 0, len(dbSchemas)+len(fileSchemas))
+	result := make([]tidentitytype.EntityTypeListItem, 0, len(dbSchemas)+len(fileSchemas))
 
 	for i := range dbSchemas {
 		if !seen[dbSchemas[i].ID] {

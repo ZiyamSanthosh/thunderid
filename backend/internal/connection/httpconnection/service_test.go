@@ -14,13 +14,15 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/ou"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/oumock"
 	"github.com/thunder-id/thunderid/tests/mocks/resourcedependencymock"
 )
@@ -46,7 +48,7 @@ func (s *HTTPConnectionServiceTestSuite) SetupTest() {
 	s.mockOU.On("ResolveOwner", mock.Anything, "ou-1", "", mock.Anything).Return("ou-1", nil).Maybe()
 	s.mockOU.EXPECT().ResolveOwnerForUpdate(mock.Anything, "", "", mock.Anything, mock.Anything).
 		RunAndReturn(func(
-			_ context.Context, _, _, currentID string, _ ou.OwnerErrors,
+			_ context.Context, _, _, currentID string, _ tidou.OwnerErrors,
 		) (string, *tidcommon.ServiceError) {
 			return currentID, nil
 		}).Maybe()
@@ -54,23 +56,29 @@ func (s *HTTPConnectionServiceTestSuite) SetupTest() {
 	s.service = newHTTPConnectionService(s.mockStore, s.mockOU, discardingBus{})
 }
 
-func (s *HTTPConnectionServiceTestSuite) noneAuth() []cmodels.Property {
+func (s *HTTPConnectionServiceTestSuite) noneAuth() []providers.Property {
 	return authProperties(s.T(), outboundauth.TypeNone, nil)
 }
 
-func (s *HTTPConnectionServiceTestSuite) connection(url string, auth []cmodels.Property) HTTPConnection {
-	return HTTPConnection{Name: "Risk", OUID: "ou-1", URL: url, AuthProperties: auth}
+func (s *HTTPConnectionServiceTestSuite) connection(
+	url string,
+	auth []providers.Property,
+) tidhttpconnection.HTTPConnection {
+	return tidhttpconnection.HTTPConnection{Name: "Risk", OUID: "ou-1", URL: url, AuthProperties: auth}
 }
 
 // expectCreate captures the connection handed to the store.
-func (s *HTTPConnectionServiceTestSuite) expectCreate() *HTTPConnection {
-	stored := &HTTPConnection{}
+func (s *HTTPConnectionServiceTestSuite) expectCreate() *tidhttpconnection.HTTPConnection {
+	stored := &tidhttpconnection.HTTPConnection{}
 	s.mockStore.On("CreateHTTPConnection", mock.Anything, mock.Anything).
-		Run(func(args mock.Arguments) { *stored = args.Get(1).(HTTPConnection) }).Return(nil).Once()
+		Run(func(args mock.Arguments) { *stored = args.Get(1).(tidhttpconnection.HTTPConnection) }).Return(nil).Once()
 	return stored
 }
 
-func (s *HTTPConnectionServiceTestSuite) assertCreateRejected(connection HTTPConnection, want tidcommon.ServiceError) {
+func (s *HTTPConnectionServiceTestSuite) assertCreateRejected(
+	connection tidhttpconnection.HTTPConnection,
+	want tidcommon.ServiceError,
+) {
 	s.T().Helper()
 	created, svcErr := s.service.CreateHTTPConnection(s.ctx, connection)
 	s.Nil(created)
@@ -82,18 +90,23 @@ func (s *HTTPConnectionServiceTestSuite) TestCreateNormalizesAndStores() {
 	stored := s.expectCreate()
 	auth := basicAuthProperties(s.T())
 
-	created, svcErr := s.service.CreateHTTPConnection(s.ctx, HTTPConnection{
+	created, svcErr := s.service.CreateHTTPConnection(s.ctx, tidhttpconnection.HTTPConnection{
 		OUID: "ou-1", Name: " Risk ", Description: "Risk engine", URL: " HTTPS://Risk.Example.COM:443/evaluate?x=1 ",
-		Headers:        []Header{{Name: " X-Tenant ", Value: "acme"}},
+		Headers:        []tidhttpconnection.Header{{Name: " X-Tenant ", Value: "acme"}},
 		AuthProperties: auth,
 	})
 
 	s.Require().Nil(svcErr)
 	s.NotEmpty(created.ID)
-	s.Equal(HTTPConnection{
-		ID: created.ID, Name: "Risk", Description: "Risk engine", OUID: "ou-1",
-		URL:       "https://risk.example.com/evaluate?x=1",
-		TimeoutMS: defaultTimeoutMS, Headers: []Header{{Name: "X-Tenant", Value: "acme"}}, AuthProperties: auth,
+	s.Equal(tidhttpconnection.HTTPConnection{
+		ID:             created.ID,
+		Name:           "Risk",
+		Description:    "Risk engine",
+		OUID:           "ou-1",
+		URL:            "https://risk.example.com/evaluate?x=1",
+		TimeoutMS:      defaultTimeoutMS,
+		Headers:        []tidhttpconnection.Header{{Name: "X-Tenant", Value: "acme"}},
+		AuthProperties: auth,
 	}, *created)
 	s.Equal(*created, *stored)
 }
@@ -101,7 +114,7 @@ func (s *HTTPConnectionServiceTestSuite) TestCreateNormalizesAndStores() {
 func (s *HTTPConnectionServiceTestSuite) TestCreateWithoutAuthenticationStoresNone() {
 	stored := s.expectCreate()
 
-	_, svcErr := s.service.CreateHTTPConnection(s.ctx, HTTPConnection{
+	_, svcErr := s.service.CreateHTTPConnection(s.ctx, tidhttpconnection.HTTPConnection{
 		OUID: "ou-1", Name: "Risk", URL: "http://localhost:9000/x"})
 
 	s.Require().Nil(svcErr)
@@ -159,7 +172,7 @@ func (s *HTTPConnectionServiceTestSuite) TestAuthenticationRequiresHTTPS() {
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestInvalidAuthenticationIsRejected() {
-	cases := map[string][]cmodels.Property{
+	cases := map[string][]providers.Property{
 		"basic without password": authProperties(s.T(), outboundauth.TypeBasic,
 			map[string]string{outboundauth.FieldBasicUsername: "svc-user"}),
 		"basic without username": authProperties(s.T(), outboundauth.TypeBasic,
@@ -178,7 +191,7 @@ func (s *HTTPConnectionServiceTestSuite) TestInvalidAuthenticationIsRejected() {
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestBearerAndAPIKeyAreAccepted() {
-	cases := map[string][]cmodels.Property{
+	cases := map[string][]providers.Property{
 		"bearer": authProperties(s.T(), outboundauth.TypeBearer,
 			map[string]string{outboundauth.FieldBearerToken: testPassword}),
 		"api_key": authProperties(s.T(), outboundauth.TypeAPIKey,
@@ -196,7 +209,7 @@ func (s *HTTPConnectionServiceTestSuite) TestBearerAndAPIKeyAreAccepted() {
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestEveryCredentialMethodRequiresHTTPS() {
-	for name, auth := range map[string][]cmodels.Property{
+	for name, auth := range map[string][]providers.Property{
 		"basic": basicAuthProperties(s.T()),
 		"bearer": authProperties(s.T(), outboundauth.TypeBearer,
 			map[string]string{outboundauth.FieldBearerToken: testPassword}),
@@ -211,7 +224,7 @@ func (s *HTTPConnectionServiceTestSuite) TestEveryCredentialMethodRequiresHTTPS(
 // A secret that reaches the service as the mask was never resolved against a stored value, so
 // storing it would replace the real secret with the placeholder.
 func (s *HTTPConnectionServiceTestSuite) TestMaskedSecretsAreRejected() {
-	cases := map[string][]cmodels.Property{
+	cases := map[string][]providers.Property{
 		"basic password": authProperties(s.T(), outboundauth.TypeBasic, map[string]string{
 			outboundauth.FieldBasicUsername: "svc-user", outboundauth.FieldBasicPassword: testMaskedSecret}),
 		"bearer token": authProperties(s.T(), outboundauth.TypeBearer,
@@ -248,20 +261,22 @@ func (s *HTTPConnectionServiceTestSuite) TestInvalidAPIKeyHeadersAreRejected() {
 func (s *HTTPConnectionServiceTestSuite) TestPlainHeaderMayNotRepeatAnAPIKeyHeader() {
 	auth := authProperties(s.T(), outboundauth.TypeAPIKey, map[string]string{"X-Tenant-Key": testPassword})
 	connection := s.connection(testURL, auth)
-	connection.Headers = []Header{{Name: "x-TENANT-key", Value: "plain"}}
+	connection.Headers = []tidhttpconnection.Header{{Name: "x-TENANT-key", Value: "plain"}}
 
 	s.assertCreateRejected(connection, ErrorInvalidHeaders)
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestNameAndDescriptionLimits() {
-	s.assertCreateRejected(HTTPConnection{OUID: "ou-1", Name: " ", URL: testURL}, ErrorInvalidName)
-	s.assertCreateRejected(HTTPConnection{OUID: "ou-1", Name: strings.Repeat("n", maxNameLength+1), URL: testURL},
-		ErrorInvalidName)
-	s.assertCreateRejected(HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL,
+	s.assertCreateRejected(tidhttpconnection.HTTPConnection{OUID: "ou-1", Name: " ", URL: testURL}, ErrorInvalidName)
+	s.assertCreateRejected(
+		tidhttpconnection.HTTPConnection{OUID: "ou-1", Name: strings.Repeat("n", maxNameLength+1), URL: testURL},
+		ErrorInvalidName,
+	)
+	s.assertCreateRejected(tidhttpconnection.HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL,
 		Description: strings.Repeat("d", maxDescriptionLength+1)}, ErrorInvalidDescription)
 
 	s.expectCreate()
-	_, svcErr := s.service.CreateHTTPConnection(s.ctx, HTTPConnection{
+	_, svcErr := s.service.CreateHTTPConnection(s.ctx, tidhttpconnection.HTTPConnection{
 		OUID: "ou-1", Name: strings.Repeat("é", maxNameLength), URL: testURL,
 		Description: strings.Repeat("é", maxDescriptionLength)})
 	s.Nil(svcErr, "limits count characters, not bytes")
@@ -269,20 +284,25 @@ func (s *HTTPConnectionServiceTestSuite) TestNameAndDescriptionLimits() {
 
 func (s *HTTPConnectionServiceTestSuite) TestTimeoutBounds() {
 	for _, timeout := range []int{-1, maxTimeoutMS + 1} {
-		s.assertCreateRejected(HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL, TimeoutMS: timeout},
-			ErrorInvalidTimeout)
+		s.assertCreateRejected(
+			tidhttpconnection.HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL, TimeoutMS: timeout},
+			ErrorInvalidTimeout,
+		)
 	}
 	for _, timeout := range []int{1, maxTimeoutMS} {
 		stored := s.expectCreate()
-		_, svcErr := s.service.CreateHTTPConnection(s.ctx, HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL,
-			TimeoutMS: timeout})
+		_, svcErr := s.service.CreateHTTPConnection(
+			s.ctx,
+			tidhttpconnection.HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL,
+				TimeoutMS: timeout},
+		)
 		s.Require().Nil(svcErr)
 		s.Equal(timeout, stored.TimeoutMS)
 	}
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestInvalidHeadersAreRejected() {
-	cases := map[string][]Header{
+	cases := map[string][]tidhttpconnection.Header{
 		"invalid name":        {{Name: "Bad Header", Value: "v"}},
 		"empty name":          {{Name: "", Value: "v"}},
 		"repeated name":       {{Name: "X-Tenant", Value: "a"}, {Name: "x-tenant", Value: "b"}},
@@ -293,12 +313,14 @@ func (s *HTTPConnectionServiceTestSuite) TestInvalidHeadersAreRejected() {
 	for _, name := range []string{"Cookie", "Host", "Content-Length", "CONTENT-TYPE", "Transfer-Encoding",
 		"Connection", "TE", "Trailer", "Upgrade", "Keep-Alive", "Expect", "x-api-KEY", "Api-Key", "X-AUTH-TOKEN",
 		"x-access-token"} {
-		cases["reserved "+name] = []Header{{Name: name, Value: "v"}}
+		cases["reserved "+name] = []tidhttpconnection.Header{{Name: name, Value: "v"}}
 	}
 	for name, headers := range cases {
 		s.Run(name, func() {
-			s.assertCreateRejected(HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL, Headers: headers},
-				ErrorInvalidHeaders)
+			s.assertCreateRejected(
+				tidhttpconnection.HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL, Headers: headers},
+				ErrorInvalidHeaders,
+			)
 		})
 	}
 }
@@ -307,7 +329,10 @@ func (s *HTTPConnectionServiceTestSuite) TestNameConflictIsReported() {
 	s.mockStore.On("CreateHTTPConnection", mock.Anything, mock.Anything).
 		Return(errors.Join(errNameConflict, errors.New("unique index"))).Once()
 
-	s.assertCreateRejected(HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL}, ErrorAlreadyExists)
+	s.assertCreateRejected(
+		tidhttpconnection.HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL},
+		ErrorAlreadyExists,
+	)
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestStoreFailuresAreServerErrors() {
@@ -316,25 +341,36 @@ func (s *HTTPConnectionServiceTestSuite) TestStoreFailuresAreServerErrors() {
 	s.mockStore.On("ListHTTPConnections", mock.Anything).Return(nil, failure)
 	s.mockStore.On("GetHTTPConnection", mock.Anything, "id").Return(nil, failure)
 	s.mockStore.On("GetHTTPConnection", mock.Anything, "writable").
-		Return(&HTTPConnection{ID: "writable", OUID: "ou-1"}, nil)
+		Return(&tidhttpconnection.HTTPConnection{ID: "writable", OUID: "ou-1"}, nil)
 	s.mockStore.On("UpdateHTTPConnection", mock.Anything, mock.Anything).Return(failure)
 
-	s.assertCreateRejected(HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL}, tidcommon.InternalServerError)
+	s.assertCreateRejected(
+		tidhttpconnection.HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL},
+		tidcommon.InternalServerError,
+	)
 	_, svcErr := s.service.ListHTTPConnections(s.ctx)
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
 	_, svcErr = s.service.GetHTTPConnection(s.ctx, "id")
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
-	_, svcErr = s.service.UpdateHTTPConnection(s.ctx, "id", HTTPConnection{Name: "Risk", URL: testURL})
+	_, svcErr = s.service.UpdateHTTPConnection(
+		s.ctx,
+		"id",
+		tidhttpconnection.HTTPConnection{Name: "Risk", URL: testURL},
+	)
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
-	_, svcErr = s.service.UpdateHTTPConnection(s.ctx, "writable", HTTPConnection{Name: "Risk", URL: testURL})
+	_, svcErr = s.service.UpdateHTTPConnection(
+		s.ctx,
+		"writable",
+		tidhttpconnection.HTTPConnection{Name: "Risk", URL: testURL},
+	)
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestGetAndList() {
-	stored := &HTTPConnection{ID: "id", Name: "Risk", URL: testURL}
+	stored := &tidhttpconnection.HTTPConnection{ID: "id", Name: "Risk", URL: testURL}
 	s.mockStore.On("GetHTTPConnection", mock.Anything, "id").Return(stored, nil)
 	s.mockStore.On("GetHTTPConnection", mock.Anything, "missing").Return(nil, nil)
-	s.mockStore.On("ListHTTPConnections", mock.Anything).Return([]HTTPConnection{*stored}, nil)
+	s.mockStore.On("ListHTTPConnections", mock.Anything).Return([]tidhttpconnection.HTTPConnection{*stored}, nil)
 
 	got, svcErr := s.service.GetHTTPConnection(s.ctx, "id")
 	s.Require().Nil(svcErr)
@@ -347,18 +383,22 @@ func (s *HTTPConnectionServiceTestSuite) TestGetAndList() {
 
 	listed, svcErr := s.service.ListHTTPConnections(s.ctx)
 	s.Require().Nil(svcErr)
-	s.Equal([]HTTPConnection{*stored}, listed)
+	s.Equal([]tidhttpconnection.HTTPConnection{*stored}, listed)
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestUpdateValidatesAndStores() {
 	s.mockStore.On("GetHTTPConnection", mock.Anything, "id").
-		Return(&HTTPConnection{ID: "id", OUID: "ou-1"}, nil).Once()
-	s.mockStore.On("UpdateHTTPConnection", mock.Anything, mock.MatchedBy(func(c HTTPConnection) bool {
+		Return(&tidhttpconnection.HTTPConnection{ID: "id", OUID: "ou-1"}, nil).Once()
+	s.mockStore.On("UpdateHTTPConnection", mock.Anything, mock.MatchedBy(func(c tidhttpconnection.HTTPConnection) bool {
 		return c.ID == "id" && c.URL == "https://risk.example.com/v2"
 	})).Return(nil).Once()
 
-	updated, svcErr := s.service.UpdateHTTPConnection(s.ctx, "id", HTTPConnection{ID: "ignored", Name: "Risk",
-		URL: "https://risk.example.com:443/v2"})
+	updated, svcErr := s.service.UpdateHTTPConnection(
+		s.ctx,
+		"id",
+		tidhttpconnection.HTTPConnection{ID: "ignored", Name: "Risk",
+			URL: "https://risk.example.com:443/v2"},
+	)
 
 	s.Require().Nil(svcErr)
 	s.Equal("id", updated.ID)
@@ -371,21 +411,33 @@ func (s *HTTPConnectionServiceTestSuite) TestUpdateValidatesAndStores() {
 func (s *HTTPConnectionServiceTestSuite) TestUpdateReportsMissingAndConflict() {
 	s.mockStore.On("GetHTTPConnection", mock.Anything, "missing").Return(nil, nil)
 	s.mockStore.On("GetHTTPConnection", mock.Anything, "gone").
-		Return(&HTTPConnection{ID: "gone", OUID: "ou-1"}, nil)
+		Return(&tidhttpconnection.HTTPConnection{ID: "gone", OUID: "ou-1"}, nil)
 	s.mockStore.On("GetHTTPConnection", mock.Anything, "taken").
-		Return(&HTTPConnection{ID: "taken", OUID: "ou-1"}, nil)
-	s.mockStore.On("UpdateHTTPConnection", mock.Anything, mock.MatchedBy(func(c HTTPConnection) bool {
+		Return(&tidhttpconnection.HTTPConnection{ID: "taken", OUID: "ou-1"}, nil)
+	s.mockStore.On("UpdateHTTPConnection", mock.Anything, mock.MatchedBy(func(c tidhttpconnection.HTTPConnection) bool {
 		return c.ID == "gone"
 	})).Return(errConnectionNotFound)
-	s.mockStore.On("UpdateHTTPConnection", mock.Anything, mock.MatchedBy(func(c HTTPConnection) bool {
+	s.mockStore.On("UpdateHTTPConnection", mock.Anything, mock.MatchedBy(func(c tidhttpconnection.HTTPConnection) bool {
 		return c.ID == "taken"
 	})).Return(errNameConflict)
 
-	_, svcErr := s.service.UpdateHTTPConnection(s.ctx, "missing", HTTPConnection{Name: "Risk", URL: testURL})
+	_, svcErr := s.service.UpdateHTTPConnection(
+		s.ctx,
+		"missing",
+		tidhttpconnection.HTTPConnection{Name: "Risk", URL: testURL},
+	)
 	s.Equal(ErrorNotFound.Code, svcErr.Code)
-	_, svcErr = s.service.UpdateHTTPConnection(s.ctx, "gone", HTTPConnection{Name: "Risk", URL: testURL})
+	_, svcErr = s.service.UpdateHTTPConnection(
+		s.ctx,
+		"gone",
+		tidhttpconnection.HTTPConnection{Name: "Risk", URL: testURL},
+	)
 	s.Equal(ErrorNotFound.Code, svcErr.Code)
-	_, svcErr = s.service.UpdateHTTPConnection(s.ctx, "taken", HTTPConnection{Name: "Risk", URL: testURL})
+	_, svcErr = s.service.UpdateHTTPConnection(
+		s.ctx,
+		"taken",
+		tidhttpconnection.HTTPConnection{Name: "Risk", URL: testURL},
+	)
 	s.Equal(ErrorAlreadyExists.Code, svcErr.Code)
 }
 
@@ -413,31 +465,31 @@ func (s *HTTPConnectionServiceTestSuite) TestDeleteStoreFailureIsAServerError() 
 
 // registryReporting returns a dependency registry that reports the given usages of connection id.
 func (s *HTTPConnectionServiceTestSuite) registryReporting(id string,
-	usages ...resourcedependency.ResourceDependency) *resourcedependencymock.RegistryMock {
+	usages ...tidservices.ResourceDependency) *resourcedependencymock.RegistryMock {
 	total := len(usages)
 	registry := resourcedependencymock.NewRegistryMock(s.T())
 	registry.EXPECT().GetDependencies(mock.Anything, resourcedependency.ResourceTypeHTTPConnection, id).
-		Return(&resourcedependency.DependenciesResponse{
+		Return(&tidservices.DependenciesResponse{
 			TotalResults: &total, Count: total, Summary: map[string]int{}, Usages: usages,
 		}, nil)
 	return registry
 }
 
-func flowUsage(id, name string) resourcedependency.ResourceDependency {
-	return resourcedependency.ResourceDependency{
+func flowUsage(id, name string) tidservices.ResourceDependency {
+	return tidservices.ResourceDependency{
 		ResourceType: resourcedependency.ResourceTypeFlow, ID: id, DisplayName: name,
 		BehaviorOnDelete: resourcedependency.BehaviorRestrict,
 	}
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestUsagesListTheFlowsThatReferenceTheConnection() {
-	s.mockStore.On("GetHTTPConnection", mock.Anything, "id").Return(&HTTPConnection{ID: "id"}, nil)
+	s.mockStore.On("GetHTTPConnection", mock.Anything, "id").Return(&tidhttpconnection.HTTPConnection{ID: "id"}, nil)
 	s.service.SetDependencyRegistry(s.registryReporting("id", flowUsage("flow-1", "Default sign-in")))
 
 	usages, svcErr := s.service.GetHTTPConnectionUsages(s.ctx, "id")
 
 	s.Require().Nil(svcErr)
-	s.Equal([]resourcedependency.ResourceDependency{flowUsage("flow-1", "Default sign-in")}, usages.Usages)
+	s.Equal([]tidservices.ResourceDependency{flowUsage("flow-1", "Default sign-in")}, usages.Usages)
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestUsagesOfAMissingConnectionIsNotFound() {
@@ -449,7 +501,7 @@ func (s *HTTPConnectionServiceTestSuite) TestUsagesOfAMissingConnectionIsNotFoun
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestUsagesAreUnknownWithoutARegistry() {
-	s.mockStore.On("GetHTTPConnection", mock.Anything, "id").Return(&HTTPConnection{ID: "id"}, nil)
+	s.mockStore.On("GetHTTPConnection", mock.Anything, "id").Return(&tidhttpconnection.HTTPConnection{ID: "id"}, nil)
 
 	usages, svcErr := s.service.GetHTTPConnectionUsages(s.ctx, "id")
 
@@ -491,7 +543,7 @@ func (s *HTTPConnectionServiceTestSuite) TestDeleteFailsClosedWhenUsagesCannotBe
 	s.Run("a provider failed to report", func() {
 		registry := resourcedependencymock.NewRegistryMock(s.T())
 		registry.EXPECT().GetDependencies(mock.Anything, resourcedependency.ResourceTypeHTTPConnection, "id").
-			Return(&resourcedependency.DependenciesResponse{TotalResults: nil}, nil)
+			Return(&tidservices.DependenciesResponse{TotalResults: nil}, nil)
 		s.service.SetDependencyRegistry(registry)
 		s.Equal(tidcommon.InternalServerError.Code, s.service.DeleteHTTPConnection(s.ctx, "id").Code)
 	})
@@ -499,9 +551,9 @@ func (s *HTTPConnectionServiceTestSuite) TestDeleteFailsClosedWhenUsagesCannotBe
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestResolvedConnectionCarriesHeadersTimeoutAndBasicCredential() {
-	stored := &HTTPConnection{
+	stored := &tidhttpconnection.HTTPConnection{
 		ID: "id", Name: "Risk", URL: testURL, TimeoutMS: 2500,
-		Headers:        []Header{{Name: "X-Tenant", Value: "acme"}},
+		Headers:        []tidhttpconnection.Header{{Name: "X-Tenant", Value: "acme"}},
 		AuthProperties: basicAuthProperties(s.T()),
 	}
 	s.mockStore.On("GetHTTPConnection", mock.Anything, "id").Return(stored, nil)
@@ -519,14 +571,14 @@ func (s *HTTPConnectionServiceTestSuite) TestResolvedConnectionCarriesHeadersTim
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestResolvedConnectionCarriesBearerAndAPIKeyCredentials() {
-	s.mockStore.On("GetHTTPConnection", mock.Anything, "bearer").Return(&HTTPConnection{
+	s.mockStore.On("GetHTTPConnection", mock.Anything, "bearer").Return(&tidhttpconnection.HTTPConnection{
 		ID: "bearer", URL: testURL, TimeoutMS: defaultTimeoutMS,
 		AuthProperties: authProperties(s.T(), outboundauth.TypeBearer,
 			map[string]string{outboundauth.FieldBearerToken: testPassword}),
 	}, nil)
-	s.mockStore.On("GetHTTPConnection", mock.Anything, "api_key").Return(&HTTPConnection{
+	s.mockStore.On("GetHTTPConnection", mock.Anything, "api_key").Return(&tidhttpconnection.HTTPConnection{
 		ID: "api_key", URL: testURL, TimeoutMS: defaultTimeoutMS,
-		Headers:        []Header{{Name: "X-Tenant", Value: "acme"}},
+		Headers:        []tidhttpconnection.Header{{Name: "X-Tenant", Value: "acme"}},
 		AuthProperties: authProperties(s.T(), outboundauth.TypeAPIKey, map[string]string{"x-tenant-key": testPassword}),
 	}, nil)
 
@@ -540,7 +592,7 @@ func (s *HTTPConnectionServiceTestSuite) TestResolvedConnectionCarriesBearerAndA
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestResolveRefusesACredentialOverClearHTTP() {
-	s.mockStore.On("GetHTTPConnection", mock.Anything, "id").Return(&HTTPConnection{
+	s.mockStore.On("GetHTTPConnection", mock.Anything, "id").Return(&tidhttpconnection.HTTPConnection{
 		ID: "id", URL: "http://risk.example.com/evaluate", TimeoutMS: defaultTimeoutMS,
 		AuthProperties: basicAuthProperties(s.T()),
 	}, nil)
@@ -552,7 +604,7 @@ func (s *HTTPConnectionServiceTestSuite) TestResolveRefusesACredentialOverClearH
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestResolvedConnectionWithoutAuthenticationSendsNoCredential() {
-	s.mockStore.On("GetHTTPConnection", mock.Anything, "id").Return(&HTTPConnection{
+	s.mockStore.On("GetHTTPConnection", mock.Anything, "id").Return(&tidhttpconnection.HTTPConnection{
 		ID: "id", URL: "http://localhost:3000/hook", TimeoutMS: defaultTimeoutMS, AuthProperties: s.noneAuth(),
 	}, nil)
 
@@ -564,7 +616,7 @@ func (s *HTTPConnectionServiceTestSuite) TestResolvedConnectionWithoutAuthentica
 
 func (s *HTTPConnectionServiceTestSuite) TestResolveFailsForAMissingOrUnusableConnection() {
 	s.mockStore.On("GetHTTPConnection", mock.Anything, "missing").Return(nil, nil)
-	s.mockStore.On("GetHTTPConnection", mock.Anything, "unsupported").Return(&HTTPConnection{
+	s.mockStore.On("GetHTTPConnection", mock.Anything, "unsupported").Return(&tidhttpconnection.HTTPConnection{
 		ID: "unsupported", URL: testURL, AuthProperties: s.unsupportedAuth(),
 	}, nil)
 
@@ -575,18 +627,22 @@ func (s *HTTPConnectionServiceTestSuite) TestResolveFailsForAMissingOrUnusableCo
 }
 
 // unsupportedAuth is a stored authentication whose type the HTTP transport cannot present.
-func (s *HTTPConnectionServiceTestSuite) unsupportedAuth() []cmodels.Property {
-	prop, err := cmodels.NewProperty("authentication_type", "digest", false)
+func (s *HTTPConnectionServiceTestSuite) unsupportedAuth() []providers.Property {
+	prop, err := providers.NewProperty("authentication_type", "digest", false)
 	s.Require().NoError(err)
-	return []cmodels.Property{*prop}
+	return []providers.Property{*prop}
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestWritesAreRejectedInDeclarativeMode() {
 	initTestRuntime(s.T(), true)
 
-	s.assertCreateRejected(HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL},
+	s.assertCreateRejected(tidhttpconnection.HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL},
 		declarativeresource.ErrorDeclarativeResourceCreateOperation)
-	_, svcErr := s.service.UpdateHTTPConnection(s.ctx, "id", HTTPConnection{Name: "Risk", URL: testURL})
+	_, svcErr := s.service.UpdateHTTPConnection(
+		s.ctx,
+		"id",
+		tidhttpconnection.HTTPConnection{Name: "Risk", URL: testURL},
+	)
 	s.Equal(declarativeresource.ErrorDeclarativeResourceUpdateOperation.Code, svcErr.Code)
 	s.Equal(declarativeresource.ErrorDeclarativeResourceDeleteOperation.Code,
 		s.service.DeleteHTTPConnection(s.ctx, "id").Code)
@@ -621,21 +677,21 @@ func (s *HTTPConnectionServiceTestSuite) TestAnOwnerNamedByHandleIsPassedOn() {
 	stored := s.expectCreate()
 
 	created, svcErr := s.service.CreateHTTPConnection(s.ctx,
-		HTTPConnection{OUHandle: "acme", Name: "Risk", URL: testURL})
+		tidhttpconnection.HTTPConnection{OUHandle: "acme", Name: "Risk", URL: testURL})
 	s.Require().Nil(svcErr)
 	s.Equal("ou-1", created.OUID)
 	s.Equal("ou-1", stored.OUID)
 
-	current := &HTTPConnection{ID: "http-1", OUID: "ou-1", Name: "Risk", URL: testURL}
+	current := &tidhttpconnection.HTTPConnection{ID: "http-1", OUID: "ou-1", Name: "Risk", URL: testURL}
 	s.mockStore.On("GetHTTPConnectionByName", mock.Anything, "Risk").Return(current, nil)
 	s.mockOU.EXPECT().ResolveOwnerForUpdate(mock.Anything, "", "acme", "ou-1", mock.Anything).
 		Return("ou-1", nil).Once()
 	s.mockOU.EXPECT().ResolveOwnerForUpdate(mock.Anything, "", "other", "ou-1", mock.Anything).
 		Return("", &ErrorOUUpdateNotAllowed).Once()
 	s.Nil(s.service.ValidateHTTPConnectionUpdate(s.ctx, current,
-		&HTTPConnection{OUHandle: "acme", Name: "Risk", URL: testURL}))
+		&tidhttpconnection.HTTPConnection{OUHandle: "acme", Name: "Risk", URL: testURL}))
 	svcErr = s.service.ValidateHTTPConnectionUpdate(s.ctx, current,
-		&HTTPConnection{OUHandle: "other", Name: "Risk", URL: testURL})
+		&tidhttpconnection.HTTPConnection{OUHandle: "other", Name: "Risk", URL: testURL})
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorOUUpdateNotAllowed.Code, svcErr.Code)
 }
@@ -659,9 +715,12 @@ func (s *HTTPConnectionServiceTestSuite) TestUpdateKeepsOU() {
 				s.mockOU.On("ResolveOwnerForUpdate", mock.Anything, "ou-2", "", "ou-1", mock.Anything).
 					Return("", test.wantErr).Once()
 			} else {
-				s.mockStore.On("UpdateHTTPConnection", mock.Anything, mock.MatchedBy(func(c HTTPConnection) bool {
-					return c.OUID == "ou-1"
-				})).Return(nil).Once()
+				s.mockStore.On("UpdateHTTPConnection", mock.Anything,
+					mock.MatchedBy(func(c tidhttpconnection.HTTPConnection) bool {
+						return c.OUID == "ou-1"
+					})).
+					Return(nil).
+					Once()
 			}
 			request := s.connection("https://risk.example.com", s.noneAuth())
 			request.OUID = test.requested
@@ -683,7 +742,7 @@ func (s *HTTPConnectionServiceTestSuite) TestUpdateKeepsOU() {
 func (s *HTTPConnectionServiceTestSuite) TestCreateIsRefusedWhenOnlyTheConnectionStoreIsDeclarative() {
 	s.service = newHTTPConnectionService(newFileBasedStore(), s.mockOU, discardingBus{})
 
-	s.assertCreateRejected(HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL},
+	s.assertCreateRejected(tidhttpconnection.HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL},
 		declarativeresource.ErrorDeclarativeResourceCreateOperation)
 }
 
@@ -700,8 +759,10 @@ func (s *HTTPConnectionServiceTestSuite) TestCreateConflictsAndRefusalsAreClient
 			s.SetupTest()
 			s.mockStore.On("CreateHTTPConnection", mock.Anything, mock.Anything).Return(tc.storeErr).Once()
 
-			s.assertCreateRejected(HTTPConnection{ID: "imported-id", OUID: "ou-1", Name: "Risk", URL: testURL},
-				tc.want)
+			s.assertCreateRejected(
+				tidhttpconnection.HTTPConnection{ID: "imported-id", OUID: "ou-1", Name: "Risk", URL: testURL},
+				tc.want,
+			)
 		})
 	}
 }
@@ -719,8 +780,11 @@ func (s *HTTPConnectionServiceTestSuite) TestListOverTheCompositeLimitIsAClientE
 func (s *HTTPConnectionServiceTestSuite) TestCreateKeepsASuppliedID() {
 	stored := s.expectCreate()
 
-	created, svcErr := s.service.CreateHTTPConnection(s.ctx, HTTPConnection{ID: "imported-id", OUID: "ou-1",
-		Name: "Risk", URL: testURL})
+	created, svcErr := s.service.CreateHTTPConnection(
+		s.ctx,
+		tidhttpconnection.HTTPConnection{ID: "imported-id", OUID: "ou-1",
+			Name: "Risk", URL: testURL},
+	)
 
 	s.Require().Nil(svcErr)
 	s.Equal("imported-id", created.ID)
@@ -729,12 +793,16 @@ func (s *HTTPConnectionServiceTestSuite) TestCreateKeepsASuppliedID() {
 
 func (s *HTTPConnectionServiceTestSuite) TestDeclarativeConnectionsAreReadOnly() {
 	s.mockStore.On("GetHTTPConnection", mock.Anything, "file-1").
-		Return(&HTTPConnection{ID: "file-1", OUID: "ou-1", IsReadOnly: true}, nil)
+		Return(&tidhttpconnection.HTTPConnection{ID: "file-1", OUID: "ou-1", IsReadOnly: true}, nil)
 	s.mockStore.On("UpdateHTTPConnection", mock.Anything, mock.Anything).Return(errHTTPConnectionIsImmutable)
 	s.mockStore.On("DeleteHTTPConnection", mock.Anything, "file-1").Return(errHTTPConnectionIsImmutable)
 	s.service.SetDependencyRegistry(s.registryReporting("file-1"))
 
-	_, svcErr := s.service.UpdateHTTPConnection(s.ctx, "file-1", HTTPConnection{Name: "Risk", URL: testURL})
+	_, svcErr := s.service.UpdateHTTPConnection(
+		s.ctx,
+		"file-1",
+		tidhttpconnection.HTTPConnection{Name: "Risk", URL: testURL},
+	)
 	s.Equal(declarativeresource.ErrorDeclarativeResourceUpdateOperation.Code, svcErr.Code)
 	s.Equal(declarativeresource.ErrorDeclarativeResourceDeleteOperation.Code,
 		s.service.DeleteHTTPConnection(s.ctx, "file-1").Code)
@@ -745,30 +813,38 @@ func (s *HTTPConnectionServiceTestSuite) TestDeclarativeConnectionsAreReadOnly()
 func (s *HTTPConnectionServiceTestSuite) TestHeaderNamesAreComparedInAnyCase() {
 	for _, name := range []string{"Authorization", "authorization", "AUTHORIZATION", "aUtHoRiZaTiOn"} {
 		s.Run(name, func() {
-			s.assertCreateRejected(HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL,
-				Headers: []Header{{Name: name, Value: "Basic c3ZjOnB3"}}}, ErrorInvalidHeaders)
+			s.assertCreateRejected(tidhttpconnection.HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL,
+				Headers: []tidhttpconnection.Header{{Name: name, Value: "Basic c3ZjOnB3"}}}, ErrorInvalidHeaders)
 		})
 	}
-	s.assertCreateRejected(HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL,
-		Headers: []Header{{Name: "x-tenant", Value: "a"}, {Name: "X-TENANT", Value: "b"}}}, ErrorInvalidHeaders)
+	s.assertCreateRejected(tidhttpconnection.HTTPConnection{
+		OUID: "ou-1",
+		Name: "Risk",
+		URL:  testURL,
+		Headers: []tidhttpconnection.Header{
+			{Name: "x-tenant", Value: "a"},
+			{Name: "X-TENANT", Value: "b"},
+		},
+	}, ErrorInvalidHeaders)
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestValidateHTTPConnectionAppliesTheServiceRules() {
-	connection := HTTPConnection{Name: " Risk ", URL: "HTTPS://Risk.Example.COM:443/x"}
+	connection := tidhttpconnection.HTTPConnection{Name: " Risk ", URL: "HTTPS://Risk.Example.COM:443/x"}
 	s.Require().Nil(s.service.ValidateHTTPConnection(s.ctx, &connection))
 	s.Equal("Risk", connection.Name)
 	s.Equal("https://risk.example.com/x", connection.URL)
 	s.Equal(defaultTimeoutMS, connection.TimeoutMS)
 
 	for name, tc := range map[string]struct {
-		invalid HTTPConnection
+		invalid tidhttpconnection.HTTPConnection
 		want    tidcommon.ServiceError
 	}{
-		"credential over http": {HTTPConnection{Name: "Risk", URL: "http://risk.example.com/x",
+		"credential over http": {tidhttpconnection.HTTPConnection{Name: "Risk", URL: "http://risk.example.com/x",
 			AuthProperties: basicAuthProperties(s.T())}, ErrorInvalidURL},
-		"reserved header": {HTTPConnection{Name: "Risk", URL: testURL,
-			Headers: []Header{{Name: "Authorization", Value: "Basic c3ZjOnB3"}}}, ErrorInvalidHeaders},
-		"missing name": {HTTPConnection{URL: testURL}, ErrorInvalidName},
+		"reserved header": {tidhttpconnection.HTTPConnection{Name: "Risk", URL: testURL,
+			Headers: []tidhttpconnection.Header{{Name: "Authorization",
+				Value: "Basic c3ZjOnB3"}}}, ErrorInvalidHeaders},
+		"missing name": {tidhttpconnection.HTTPConnection{URL: testURL}, ErrorInvalidName},
 	} {
 		s.Run(name, func() {
 			svcErr := s.service.ValidateHTTPConnection(s.ctx, &tc.invalid)
@@ -784,31 +860,38 @@ func (s *HTTPConnectionServiceTestSuite) withDeclared() *httpConnectionStoreInte
 	fileStore := &fileBasedStore{
 		GenericFileBasedStore: declarativeresource.NewGenericFileBasedStoreForTest(entity.KeyTypeHTTPConnection),
 	}
-	s.Require().NoError(fileStore.Create("file-1", &HTTPConnection{ID: "file-1", Name: "Declared", OUID: "ou-1",
-		URL: testURL}))
+	s.Require().
+		NoError(fileStore.Create("file-1",
+			&tidhttpconnection.HTTPConnection{ID: "file-1", Name: "Declared", OUID: "ou-1",
+				URL: testURL}))
 	dbStore := newHttpConnectionStoreInterfaceMock(s.T())
 	s.service = newHTTPConnectionService(newCompositeStore(fileStore, dbStore), s.mockOU, discardingBus{})
 	return dbStore
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestValidateHTTPConnectionCreateRefusesWhatCreateRefuses() {
-	stored := &HTTPConnection{ID: "db-1", Name: "Stored", OUID: "ou-1", URL: testURL}
+	stored := &tidhttpconnection.HTTPConnection{ID: "db-1", Name: "Stored", OUID: "ou-1", URL: testURL}
 	for name, tc := range map[string]struct {
-		connection HTTPConnection
+		connection tidhttpconnection.HTTPConnection
 		want       tidcommon.ServiceError
 	}{
-		"the ID of a declared connection": {HTTPConnection{ID: "file-1", OUID: "ou-1", Name: "Risk",
+		"the ID of a declared connection": {tidhttpconnection.HTTPConnection{ID: "file-1", OUID: "ou-1", Name: "Risk",
 			URL: testURL}, ErrorAlreadyExists},
-		"the ID of a stored connection": {HTTPConnection{ID: "db-1", OUID: "ou-1", Name: "Risk", URL: testURL},
+		"the ID of a stored connection": {tidhttpconnection.HTTPConnection{ID: "db-1", OUID: "ou-1", Name: "Risk",
+			URL: testURL},
 			ErrorAlreadyExists},
-		"the name of a declared connection": {HTTPConnection{ID: "new-1", OUID: "ou-1", Name: "Declared",
-			URL: testURL}, ErrorAlreadyExists},
-		"the name of a stored connection": {HTTPConnection{OUID: "ou-1", Name: "Stored", URL: testURL},
+		"the name of a declared connection": {tidhttpconnection.HTTPConnection{ID: "new-1", OUID: "ou-1",
+			Name: "Declared",
+			URL:  testURL}, ErrorAlreadyExists},
+		"the name of a stored connection": {tidhttpconnection.HTTPConnection{OUID: "ou-1", Name: "Stored",
+			URL: testURL},
 			ErrorAlreadyExists},
-		"an invalid connection": {HTTPConnection{ID: "new-1", OUID: "ou-1", URL: testURL}, ErrorInvalidName},
-		"no owner": {HTTPConnection{ID: "new-1", Name: "Risk", URL: testURL},
+		"an invalid connection": {tidhttpconnection.HTTPConnection{ID: "new-1", OUID: "ou-1", URL: testURL},
+			ErrorInvalidName},
+		"no owner": {tidhttpconnection.HTTPConnection{ID: "new-1", Name: "Risk", URL: testURL},
 			ErrorOURequired},
-		"an unknown owner": {HTTPConnection{ID: "new-1", OUID: "ou-missing", Name: "Risk", URL: testURL},
+		"an unknown owner": {tidhttpconnection.HTTPConnection{ID: "new-1", OUID: "ou-missing", Name: "Risk",
+			URL: testURL},
 			ErrorInvalidOU},
 	} {
 		s.Run(name, func() {
@@ -831,8 +914,8 @@ func (s *HTTPConnectionServiceTestSuite) TestValidateHTTPConnectionCreateRefuses
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestValidateHTTPConnectionUpdateRefusesWhatUpdateRefuses() {
-	stored := &HTTPConnection{ID: "db-1", Name: "Risk", OUID: "ou-1", URL: testURL}
-	other := &HTTPConnection{ID: "db-2", Name: "Other", OUID: "ou-1", URL: testURL}
+	stored := &tidhttpconnection.HTTPConnection{ID: "db-1", Name: "Risk", OUID: "ou-1", URL: testURL}
+	other := &tidhttpconnection.HTTPConnection{ID: "db-2", Name: "Other", OUID: "ou-1", URL: testURL}
 	for name, tc := range map[string]struct {
 		id, name, ouID string
 		want           *tidcommon.ServiceError
@@ -862,7 +945,7 @@ func (s *HTTPConnectionServiceTestSuite) TestValidateHTTPConnectionUpdateRefuses
 			s.Require().Nil(svcErr)
 
 			svcErr = s.service.ValidateHTTPConnectionUpdate(s.ctx, existing,
-				&HTTPConnection{Name: tc.name, OUID: tc.ouID, URL: testURL})
+				&tidhttpconnection.HTTPConnection{Name: tc.name, OUID: tc.ouID, URL: testURL})
 
 			if tc.want == nil {
 				s.Nil(svcErr)
@@ -877,11 +960,16 @@ func (s *HTTPConnectionServiceTestSuite) TestValidateHTTPConnectionUpdateRefuses
 func (s *HTTPConnectionServiceTestSuite) TestValidateIsRefusedInDeclarativeMode() {
 	initTestRuntime(s.T(), true)
 
-	s.Equal(declarativeresource.ErrorDeclarativeResourceCreateOperation.Code,
-		s.service.ValidateHTTPConnectionCreate(s.ctx, &HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL}).Code)
+	s.Equal(
+		declarativeresource.ErrorDeclarativeResourceCreateOperation.Code,
+		s.service.ValidateHTTPConnectionCreate(
+			s.ctx,
+			&tidhttpconnection.HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL},
+		).Code,
+	)
 	s.Equal(declarativeresource.ErrorDeclarativeResourceUpdateOperation.Code,
-		s.service.ValidateHTTPConnectionUpdate(s.ctx, &HTTPConnection{ID: "id"},
-			&HTTPConnection{Name: "Risk", URL: testURL}).Code)
+		s.service.ValidateHTTPConnectionUpdate(s.ctx, &tidhttpconnection.HTTPConnection{ID: "id"},
+			&tidhttpconnection.HTTPConnection{Name: "Risk", URL: testURL}).Code)
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestValidateLookupFailuresAreServerErrors() {
@@ -890,11 +978,16 @@ func (s *HTTPConnectionServiceTestSuite) TestValidateLookupFailuresAreServerErro
 	s.mockStore.On("GetHTTPConnectionByName", mock.Anything, "Risk").Return(nil, failure)
 
 	s.Equal(tidcommon.InternalServerError.Code, s.service.ValidateHTTPConnectionCreate(s.ctx,
-		&HTTPConnection{ID: "conn-1", OUID: "ou-1", Name: "Risk", URL: testURL}).Code)
+		&tidhttpconnection.HTTPConnection{ID: "conn-1", OUID: "ou-1", Name: "Risk", URL: testURL}).Code)
 	s.Equal(tidcommon.InternalServerError.Code, s.service.ValidateHTTPConnectionCreate(s.ctx,
-		&HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL}).Code)
-	s.Equal(tidcommon.InternalServerError.Code, s.service.ValidateHTTPConnectionUpdate(s.ctx,
-		&HTTPConnection{ID: "conn-1"}, &HTTPConnection{Name: "Risk", URL: testURL}).Code)
+		&tidhttpconnection.HTTPConnection{OUID: "ou-1", Name: "Risk", URL: testURL}).Code)
+	s.Equal(tidcommon.InternalServerError.Code, s.service.ValidateHTTPConnectionUpdate(
+		s.ctx,
+		&tidhttpconnection.HTTPConnection{
+			ID: "conn-1",
+		},
+		&tidhttpconnection.HTTPConnection{Name: "Risk", URL: testURL},
+	).Code)
 }
 
 func (s *HTTPConnectionServiceTestSuite) TestAPIKeyHeaderNamesAreStoredCanonical() {

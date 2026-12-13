@@ -12,6 +12,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/deployment"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -22,45 +23,52 @@ var getDBProvider = provider.GetDBProvider
 // roleStoreInterface defines the interface for role store operations.
 type roleStoreInterface interface {
 	GetRoleListCount(ctx context.Context) (int, error)
-	GetRoleList(ctx context.Context, limit, offset int) ([]Role, error)
+	GetRoleList(ctx context.Context, limit, offset int) ([]tidrole.Role, error)
 	GetRoleListCountByOUID(ctx context.Context, ouID string) (int, error)
-	GetRoleListByOUID(ctx context.Context, ouID string, limit, offset int) ([]Role, error)
+	GetRoleListByOUID(ctx context.Context, ouID string, limit, offset int) ([]tidrole.Role, error)
 	GetRoleListCountByProject(ctx context.Context, projectID, ouID string) (int, error)
-	GetRoleListByProject(ctx context.Context, projectID, ouID string, limit, offset int) ([]Role, error)
-	CreateRole(ctx context.Context, id string, role RoleCreationDetail) error
-	GetRole(ctx context.Context, id string) (RoleWithPermissions, error)
-	GetRolesByNames(ctx context.Context, names []string) ([]Role, error)
-	GetRolesByIDs(ctx context.Context, ids []string) ([]Role, error)
+	GetRoleListByProject(ctx context.Context, projectID, ouID string, limit, offset int) ([]tidrole.Role, error)
+	CreateRole(ctx context.Context, id string, role tidrole.RoleCreationDetail) error
+	GetRole(ctx context.Context, id string) (tidrole.RoleWithPermissions, error)
+	GetRolesByNames(ctx context.Context, names []string) ([]tidrole.Role, error)
+	GetRolesByIDs(ctx context.Context, ids []string) ([]tidrole.Role, error)
 	IsRoleExist(ctx context.Context, id string) (bool, error)
 	// The assignment reads take the organization unit the assignments were made in. An empty ouID
 	// reads the assignments made in every organization unit.
-	GetRoleAssignments(ctx context.Context, id, ouID string, limit, offset int) ([]RoleAssignment, error)
+	GetRoleAssignments(ctx context.Context, id, ouID string, limit, offset int) ([]tidrole.RoleAssignment, error)
 	GetRoleAssignmentsByType(ctx context.Context, id, ouID string,
-		limit, offset int, assigneeType string) ([]RoleAssignment, error)
+		limit, offset int, assigneeType string) ([]tidrole.RoleAssignment, error)
 	GetRoleAssignmentsCount(ctx context.Context, id, ouID string) (int, error)
 	GetRoleAssignmentsCountByType(ctx context.Context, id, ouID string, assigneeType string) (int, error)
-	UpdateRole(ctx context.Context, id string, role RoleUpdateDetail) error
+	UpdateRole(ctx context.Context, id string, role tidrole.RoleUpdateDetail) error
 	DeleteRole(ctx context.Context, id string) error
-	DeleteAssignmentsByRoleID(ctx context.Context, id string) ([]RoleAssignment, error)
-	DeleteAssignmentsInOU(ctx context.Context, id, ouID string) ([]RoleAssignment, error)
+	DeleteAssignmentsByRoleID(ctx context.Context, id string) ([]tidrole.RoleAssignment, error)
+	DeleteAssignmentsInOU(ctx context.Context, id, ouID string) ([]tidrole.RoleAssignment, error)
 	DeleteAssignmentsByAssignee(ctx context.Context, assigneeType, assigneeID string) (int64, error)
 	HasAssigneeAssignments(ctx context.Context, assigneeType, assigneeID string) (bool, error)
-	AddAssignments(ctx context.Context, id string, assignments []RoleAssignment) error
-	RemoveAssignments(ctx context.Context, id string, assignments []RoleAssignment) error
+	AddAssignments(ctx context.Context, id string, assignments []tidrole.RoleAssignment) error
+	RemoveAssignments(ctx context.Context, id string, assignments []tidrole.RoleAssignment) error
 	// The mandated assignment methods write the rows a sharing policy owns. Direct assignments and
 	// the methods above never touch them, except the deletes that remove every row of a role,
 	// an assignee or an organization unit.
-	AddMandatedAssignments(ctx context.Context, policyID, roleID, ouID string, assignee RoleAssignment) error
+	AddMandatedAssignments(ctx context.Context, policyID, roleID, ouID string, assignee tidrole.RoleAssignment) error
 	ListMandatedAssignments(ctx context.Context, policyID string) ([]MandatedAssignment, error)
 	DeleteMandatedAssignments(ctx context.Context, policyID string, filter MandatedFilter) error
 	// ListMandatedRoleUnits lists each role a sharing policy mandates in an organization unit, once.
 	ListMandatedRoleUnits(ctx context.Context) ([]MandatedRoleUnit, error)
 	// ListMandatedAssignmentsForRole lists a role's mandated assignments in ouID, or in every unit when it is empty.
-	ListMandatedAssignmentsForRole(ctx context.Context, roleID, ouID string) ([]RoleAssignment, error)
+	ListMandatedAssignmentsForRole(ctx context.Context, roleID, ouID string) ([]tidrole.RoleAssignment, error)
 	// ListMandatedAssignmentsOfAssignee lists the role's mandated assignments to the assignee in ouID.
-	ListMandatedAssignmentsOfAssignee(ctx context.Context, roleID, ouID, assigneeID string) ([]RoleAssignment, error)
+	ListMandatedAssignmentsOfAssignee(
+		ctx context.Context,
+		roleID, ouID, assigneeID string,
+	) ([]tidrole.RoleAssignment, error)
 	// GetDirectAssignments returns the direct assignments of the role in ouID to any of assigneeIDs.
-	GetDirectAssignments(ctx context.Context, roleID, ouID string, assigneeIDs []string) ([]RoleAssignment, error)
+	GetDirectAssignments(
+		ctx context.Context,
+		roleID, ouID string,
+		assigneeIDs []string,
+	) ([]tidrole.RoleAssignment, error)
 	CheckRoleNameExists(ctx context.Context, ouID, name string) (bool, error)
 	CheckRoleNameExistsExcludingID(ctx context.Context, ouID, name, excludeRoleID string) (bool, error)
 	// GetAuthorizedPermissionsByResourceServer counts only assignments made in assignmentOUID when
@@ -75,7 +83,7 @@ type roleStoreInterface interface {
 	// their assigned roles, keyed by the organization unit the roles are assigned in and grouped by resource server
 	// there. It takes no filters: it enumerates.
 	GetAllPermissionsForAssignees(ctx context.Context, entityID string, groupIDs []string,
-	) (map[string][]ResourcePermissions, error)
+	) (map[string][]tidrole.ResourcePermissions, error)
 	// GetEntityRoleAssignmentOUIDs returns, for each role assigned to the entity directly or through the groups, the
 	// organization units it is assigned in.
 	GetEntityRoleAssignmentOUIDs(ctx context.Context, entityID string, groupIDs []string,
@@ -84,9 +92,9 @@ type roleStoreInterface interface {
 	GetUserRoles(ctx context.Context, entityID string, groupIDs []string, assignmentOUID string) ([]string, error)
 	// GetReferencedPermissions returns the distinct permissions referenced by any role, grouped by
 	// resource server. Used to detect permissions left dangling by a resource deletion.
-	GetReferencedPermissions(ctx context.Context) ([]ResourcePermissions, error)
+	GetReferencedPermissions(ctx context.Context) ([]tidrole.ResourcePermissions, error)
 	// GetRolesByPermission returns the roles that grant a permission on a resource server.
-	GetRolesByPermission(ctx context.Context, resourceServerID, permission string) ([]Role, error)
+	GetRolesByPermission(ctx context.Context, resourceServerID, permission string) ([]tidrole.Role, error)
 	// IsResourceServerUsedInOU reports whether a role the organization unit owns holds a permission of the
 	// resource server.
 	IsResourceServerUsedInOU(ctx context.Context, resourceServerID, ouID string) (bool, error)
@@ -148,7 +156,7 @@ func (s *roleStore) GetRoleListCount(ctx context.Context) (int, error) {
 }
 
 // GetRoleList retrieves roles with pagination.
-func (s *roleStore) GetRoleList(ctx context.Context, limit, offset int) ([]Role, error) {
+func (s *roleStore) GetRoleList(ctx context.Context, limit, offset int) ([]tidrole.Role, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return nil, err
@@ -159,7 +167,7 @@ func (s *roleStore) GetRoleList(ctx context.Context, limit, offset int) ([]Role,
 		return nil, fmt.Errorf("failed to execute role list query: %w", err)
 	}
 
-	roles := make([]Role, 0)
+	roles := make([]tidrole.Role, 0)
 	for _, row := range results {
 		role, err := buildRoleBasicInfoFromResultRow(row)
 		if err != nil {
@@ -187,7 +195,7 @@ func (s *roleStore) GetRoleListCountByOUID(ctx context.Context, ouID string) (in
 }
 
 // GetRoleListByOUID retrieves roles belonging to the given organization unit with pagination.
-func (s *roleStore) GetRoleListByOUID(ctx context.Context, ouID string, limit, offset int) ([]Role, error) {
+func (s *roleStore) GetRoleListByOUID(ctx context.Context, ouID string, limit, offset int) ([]tidrole.Role, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return nil, err
@@ -198,7 +206,7 @@ func (s *roleStore) GetRoleListByOUID(ctx context.Context, ouID string, limit, o
 		return nil, fmt.Errorf("failed to execute role list query: %w", err)
 	}
 
-	roles := make([]Role, 0)
+	roles := make([]tidrole.Role, 0)
 	for _, row := range results {
 		role, err := buildRoleBasicInfoFromResultRow(row)
 		if err != nil {
@@ -236,7 +244,7 @@ func (s *roleStore) GetRoleListCountByProject(ctx context.Context, projectID, ou
 // organization unit owns when ouID is set.
 func (s *roleStore) GetRoleListByProject(
 	ctx context.Context, projectID, ouID string, limit, offset int,
-) ([]Role, error) {
+) ([]tidrole.Role, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return nil, err
@@ -253,7 +261,7 @@ func (s *roleStore) GetRoleListByProject(
 		return nil, fmt.Errorf("failed to execute role list query: %w", err)
 	}
 
-	roles := make([]Role, 0, len(results))
+	roles := make([]tidrole.Role, 0, len(results))
 	for _, row := range results {
 		role, err := buildRoleBasicInfoFromResultRow(row)
 		if err != nil {
@@ -266,7 +274,7 @@ func (s *roleStore) GetRoleListByProject(
 }
 
 // CreateRole creates a new role in the database.
-func (s *roleStore) CreateRole(ctx context.Context, id string, role RoleCreationDetail) error {
+func (s *roleStore) CreateRole(ctx context.Context, id string, role tidrole.RoleCreationDetail) error {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return err
@@ -290,9 +298,9 @@ func (s *roleStore) CreateRole(ctx context.Context, id string, role RoleCreation
 	}
 
 	// A role is created in its owner, so that is where the assignments it is created with are made.
-	assignments := make([]RoleAssignment, 0, len(role.Assignments))
+	assignments := make([]tidrole.RoleAssignment, 0, len(role.Assignments))
 	for _, a := range role.Assignments {
-		assignments = append(assignments, RoleAssignment{ID: a.ID, Type: a.Type, OUID: role.OUID})
+		assignments = append(assignments, tidrole.RoleAssignment{ID: a.ID, Type: a.Type, OUID: role.OUID})
 	}
 	if err := addAssignmentsToRole(ctx, dbClient, id, assignments, s.scope(ctx)); err != nil {
 		return err
@@ -302,37 +310,37 @@ func (s *roleStore) CreateRole(ctx context.Context, id string, role RoleCreation
 }
 
 // GetRole retrieves a role by its id.
-func (s *roleStore) GetRole(ctx context.Context, id string) (RoleWithPermissions, error) {
+func (s *roleStore) GetRole(ctx context.Context, id string) (tidrole.RoleWithPermissions, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
-		return RoleWithPermissions{}, err
+		return tidrole.RoleWithPermissions{}, err
 	}
 
 	results, err := dbClient.QueryContext(ctx, queryGetRoleByID, id, s.scope(ctx))
 	if err != nil {
-		return RoleWithPermissions{}, fmt.Errorf("failed to execute query: %w", err)
+		return tidrole.RoleWithPermissions{}, fmt.Errorf("failed to execute query: %w", err)
 	}
 
 	if len(results) == 0 {
-		return RoleWithPermissions{}, ErrRoleNotFound
+		return tidrole.RoleWithPermissions{}, ErrRoleNotFound
 	}
 
 	if len(results) != 1 {
-		return RoleWithPermissions{}, fmt.Errorf("unexpected number of results: %d", len(results))
+		return tidrole.RoleWithPermissions{}, fmt.Errorf("unexpected number of results: %d", len(results))
 	}
 
 	row := results[0]
 	roleBasicInfo, err := buildRoleBasicInfoFromResultRow(row)
 	if err != nil {
-		return RoleWithPermissions{}, err
+		return tidrole.RoleWithPermissions{}, err
 	}
 
 	permissions, err := s.getRolePermissions(ctx, dbClient, id)
 	if err != nil {
-		return RoleWithPermissions{}, fmt.Errorf("failed to get role permissions: %w", err)
+		return tidrole.RoleWithPermissions{}, fmt.Errorf("failed to get role permissions: %w", err)
 	}
 
-	return RoleWithPermissions{
+	return tidrole.RoleWithPermissions{
 		ID:          roleBasicInfo.ID,
 		Name:        roleBasicInfo.Name,
 		Description: roleBasicInfo.Description,
@@ -343,9 +351,9 @@ func (s *roleStore) GetRole(ctx context.Context, id string) (RoleWithPermissions
 }
 
 // GetRolesByNames retrieves roles by a list of names, regardless of organization unit.
-func (s *roleStore) GetRolesByNames(ctx context.Context, names []string) ([]Role, error) {
+func (s *roleStore) GetRolesByNames(ctx context.Context, names []string) ([]tidrole.Role, error) {
 	if len(names) == 0 {
-		return []Role{}, nil
+		return []tidrole.Role{}, nil
 	}
 
 	dbClient, err := s.getConfigDBClient()
@@ -363,7 +371,7 @@ func (s *roleStore) GetRolesByNames(ctx context.Context, names []string) ([]Role
 		return nil, fmt.Errorf("failed to execute query: %w", err)
 	}
 
-	roles := make([]Role, 0, len(results))
+	roles := make([]tidrole.Role, 0, len(results))
 	for _, row := range results {
 		role, err := buildRoleBasicInfoFromResultRow(row)
 		if err != nil {
@@ -376,9 +384,9 @@ func (s *roleStore) GetRolesByNames(ctx context.Context, names []string) ([]Role
 }
 
 // GetRolesByIDs retrieves the roles with the given IDs. An ID naming no role is left out.
-func (s *roleStore) GetRolesByIDs(ctx context.Context, ids []string) ([]Role, error) {
+func (s *roleStore) GetRolesByIDs(ctx context.Context, ids []string) ([]tidrole.Role, error) {
 	if len(ids) == 0 {
-		return []Role{}, nil
+		return []tidrole.Role{}, nil
 	}
 
 	dbClient, err := s.getConfigDBClient()
@@ -396,7 +404,7 @@ func (s *roleStore) GetRolesByIDs(ctx context.Context, ids []string) ([]Role, er
 		return nil, fmt.Errorf("failed to execute query: %w", err)
 	}
 
-	roles := make([]Role, 0, len(results))
+	roles := make([]tidrole.Role, 0, len(results))
 	for _, row := range results {
 		role, err := buildRoleBasicInfoFromResultRow(row)
 		if err != nil {
@@ -426,7 +434,7 @@ func (s *roleStore) IsRoleExist(ctx context.Context, id string) (bool, error) {
 // GetRoleAssignments retrieves assignments for a role with pagination.
 func (s *roleStore) GetRoleAssignments(
 	ctx context.Context, id, ouID string, limit, offset int,
-) ([]RoleAssignment, error) {
+) ([]tidrole.RoleAssignment, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return nil, err
@@ -449,7 +457,7 @@ func (s *roleStore) GetRoleAssignments(
 // GetRoleAssignmentsByType retrieves assignments for a role filtered by assignee type with pagination.
 func (s *roleStore) GetRoleAssignmentsByType(
 	ctx context.Context, id, ouID string, limit, offset int, assigneeType string,
-) ([]RoleAssignment, error) {
+) ([]tidrole.RoleAssignment, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return nil, err
@@ -471,8 +479,8 @@ func (s *roleStore) GetRoleAssignmentsByType(
 }
 
 // parseAssignmentResults parses database query results into role assignments.
-func parseAssignmentResults(results []map[string]interface{}) ([]RoleAssignment, error) {
-	assignments := make([]RoleAssignment, 0)
+func parseAssignmentResults(results []map[string]interface{}) ([]tidrole.RoleAssignment, error) {
+	assignments := make([]tidrole.RoleAssignment, 0)
 	for _, row := range results {
 		assigneeID, err := parseStringField(row, "assignee_id")
 		if err != nil {
@@ -490,9 +498,9 @@ func parseAssignmentResults(results []map[string]interface{}) ([]RoleAssignment,
 		if err != nil {
 			return nil, err
 		}
-		assignments = append(assignments, RoleAssignment{
+		assignments = append(assignments, tidrole.RoleAssignment{
 			ID:       assigneeID,
-			Type:     AssigneeType(assigneeType),
+			Type:     tidrole.AssigneeType(assigneeType),
 			OUID:     ouID,
 			PolicyID: policyID,
 		})
@@ -546,7 +554,7 @@ func (s *roleStore) GetRoleAssignmentsCountByType(
 }
 
 // UpdateRole updates an existing role.
-func (s *roleStore) UpdateRole(ctx context.Context, id string, role RoleUpdateDetail) error {
+func (s *roleStore) UpdateRole(ctx context.Context, id string, role tidrole.RoleUpdateDetail) error {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return err
@@ -600,7 +608,7 @@ func (s *roleStore) DeleteRole(ctx context.Context, id string) error {
 // DeleteAssignmentsByRoleID deletes all assignments for a role and returns the ones it removed. Used for
 // cascade delete. The rows are those the delete itself removed, so an assignment changed concurrently is
 // reported exactly when it is removed.
-func (s *roleStore) DeleteAssignmentsByRoleID(ctx context.Context, id string) ([]RoleAssignment, error) {
+func (s *roleStore) DeleteAssignmentsByRoleID(ctx context.Context, id string) ([]tidrole.RoleAssignment, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return nil, err
@@ -614,7 +622,7 @@ func (s *roleStore) DeleteAssignmentsByRoleID(ctx context.Context, id string) ([
 }
 
 // DeleteAssignmentsInOU deletes the assignments made in one organization unit for a role, and returns them.
-func (s *roleStore) DeleteAssignmentsInOU(ctx context.Context, id, ouID string) ([]RoleAssignment, error) {
+func (s *roleStore) DeleteAssignmentsInOU(ctx context.Context, id, ouID string) ([]tidrole.RoleAssignment, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return nil, err
@@ -663,7 +671,7 @@ func (s *roleStore) HasAssigneeAssignments(
 
 // GetReferencedPermissions returns the distinct permissions referenced by any role, grouped by
 // resource server.
-func (s *roleStore) GetReferencedPermissions(ctx context.Context) ([]ResourcePermissions, error) {
+func (s *roleStore) GetReferencedPermissions(ctx context.Context) ([]tidrole.ResourcePermissions, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return nil, err
@@ -692,7 +700,7 @@ func (s *roleStore) GetReferencedPermissions(ctx context.Context) ([]ResourcePer
 
 // GetRolesByPermission returns the roles that grant a permission on a resource server.
 func (s *roleStore) GetRolesByPermission(
-	ctx context.Context, resourceServerID, permission string) ([]Role, error) {
+	ctx context.Context, resourceServerID, permission string) ([]tidrole.Role, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return nil, err
@@ -703,7 +711,7 @@ func (s *roleStore) GetRolesByPermission(
 		return nil, fmt.Errorf("failed to get roles by permission: %w", err)
 	}
 
-	roles := make([]Role, 0, len(results))
+	roles := make([]tidrole.Role, 0, len(results))
 	for _, row := range results {
 		role, err := buildRoleBasicInfoFromResultRow(row)
 		if err != nil {
@@ -747,7 +755,7 @@ func (s *roleStore) DeleteRolePermission(
 }
 
 // AddAssignments adds assignments to a role.
-func (s *roleStore) AddAssignments(ctx context.Context, id string, assignments []RoleAssignment) error {
+func (s *roleStore) AddAssignments(ctx context.Context, id string, assignments []tidrole.RoleAssignment) error {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return err
@@ -757,7 +765,7 @@ func (s *roleStore) AddAssignments(ctx context.Context, id string, assignments [
 }
 
 // RemoveAssignments removes assignments from a role.
-func (s *roleStore) RemoveAssignments(ctx context.Context, id string, assignments []RoleAssignment) error {
+func (s *roleStore) RemoveAssignments(ctx context.Context, id string, assignments []tidrole.RoleAssignment) error {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return err
@@ -775,7 +783,7 @@ func (s *roleStore) RemoveAssignments(ctx context.Context, id string, assignment
 
 // AddMandatedAssignments adds the assignment a sharing policy mandates for a role in an organization unit.
 func (s *roleStore) AddMandatedAssignments(
-	ctx context.Context, policyID, roleID, ouID string, assignee RoleAssignment) error {
+	ctx context.Context, policyID, roleID, ouID string, assignee tidrole.RoleAssignment) error {
 	if policyID == "" {
 		return errEmptyPolicyID
 	}
@@ -876,7 +884,7 @@ func (s *roleStore) ListMandatedRoleUnits(ctx context.Context) ([]MandatedRoleUn
 
 // ListMandatedAssignmentsForRole lists a role's mandated assignments in ouID, or in every unit when it is empty.
 func (s *roleStore) ListMandatedAssignmentsForRole(
-	ctx context.Context, roleID, ouID string) ([]RoleAssignment, error) {
+	ctx context.Context, roleID, ouID string) ([]tidrole.RoleAssignment, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return nil, err
@@ -897,7 +905,7 @@ func (s *roleStore) ListMandatedAssignmentsForRole(
 
 // ListMandatedAssignmentsOfAssignee lists the role's mandated assignments to the assignee in ouID.
 func (s *roleStore) ListMandatedAssignmentsOfAssignee(
-	ctx context.Context, roleID, ouID, assigneeID string) ([]RoleAssignment, error) {
+	ctx context.Context, roleID, ouID, assigneeID string) ([]tidrole.RoleAssignment, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return nil, err
@@ -912,9 +920,9 @@ func (s *roleStore) ListMandatedAssignmentsOfAssignee(
 
 // GetDirectAssignments returns the direct assignments of the role in ouID to any of assigneeIDs.
 func (s *roleStore) GetDirectAssignments(
-	ctx context.Context, roleID, ouID string, assigneeIDs []string) ([]RoleAssignment, error) {
+	ctx context.Context, roleID, ouID string, assigneeIDs []string) ([]tidrole.RoleAssignment, error) {
 	if len(assigneeIDs) == 0 {
-		return []RoleAssignment{}, nil
+		return []tidrole.RoleAssignment{}, nil
 	}
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
@@ -934,7 +942,7 @@ func (s *roleStore) GetDirectAssignments(
 
 // getRolePermissions retrieves all permissions for a role.
 func (s *roleStore) getRolePermissions(
-	ctx context.Context, dbClient provider.DBClientInterface, id string) ([]ResourcePermissions, error) {
+	ctx context.Context, dbClient provider.DBClientInterface, id string) ([]tidrole.ResourcePermissions, error) {
 	results, err := dbClient.QueryContext(ctx, queryGetRolePermissions, id, s.scope(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("failed to get role permissions: %w", err)
@@ -964,9 +972,9 @@ func (s *roleStore) getRolePermissions(
 	}
 
 	// Convert map to array of ResourcePermissions
-	permissions := make([]ResourcePermissions, 0, len(permMap))
+	permissions := make([]tidrole.ResourcePermissions, 0, len(permMap))
 	for _, rsID := range resourceServerOrder {
-		permissions = append(permissions, ResourcePermissions{
+		permissions = append(permissions, tidrole.ResourcePermissions{
 			ResourceServerID: rsID,
 			Permissions:      permMap[rsID],
 		})
@@ -976,16 +984,16 @@ func (s *roleStore) getRolePermissions(
 }
 
 // buildRoleSummaryFromResultRow constructs a Role from a database result row.
-func buildRoleBasicInfoFromResultRow(row map[string]interface{}) (Role, error) {
+func buildRoleBasicInfoFromResultRow(row map[string]interface{}) (tidrole.Role, error) {
 	fields, err := parseStringFields(row, "id", "name", "description", "ou_id")
 	if err != nil {
-		return Role{}, err
+		return tidrole.Role{}, err
 	}
 
 	// A role in no project has no project ID.
 	projectID, _ := row["project_id"].(string)
 
-	return Role{
+	return tidrole.Role{
 		ID:          fields[0],
 		Name:        fields[1],
 		Description: fields[2],
@@ -999,7 +1007,7 @@ func addPermissionsToRole(
 	ctx context.Context,
 	dbClient provider.DBClientInterface,
 	id string,
-	permissions []ResourcePermissions,
+	permissions []tidrole.ResourcePermissions,
 	deploymentID string,
 ) error {
 	for _, resPerm := range permissions {
@@ -1019,7 +1027,7 @@ func addAssignmentsToRole(
 	ctx context.Context,
 	dbClient provider.DBClientInterface,
 	id string,
-	assignments []RoleAssignment,
+	assignments []tidrole.RoleAssignment,
 	deploymentID string,
 ) error {
 	for _, assignment := range assignments {
@@ -1038,7 +1046,7 @@ func updateRolePermissions(
 	ctx context.Context,
 	dbClient provider.DBClientInterface,
 	id string,
-	permissions []ResourcePermissions,
+	permissions []tidrole.ResourcePermissions,
 	deploymentID string,
 ) error {
 	_, err := dbClient.ExecuteContext(ctx, queryDeleteRolePermissions, id, deploymentID)
@@ -1092,9 +1100,9 @@ func (s *roleStore) CheckRoleNameExistsExcludingID(
 // their assigned database-backed roles, keyed by assignment organization unit and grouped by resource server.
 func (s *roleStore) GetAllPermissionsForAssignees(
 	ctx context.Context, entityID string, groupIDs []string,
-) (map[string][]ResourcePermissions, error) {
+) (map[string][]tidrole.ResourcePermissions, error) {
 	if entityID == "" && len(groupIDs) == 0 {
-		return map[string][]ResourcePermissions{}, nil
+		return map[string][]tidrole.ResourcePermissions{}, nil
 	}
 
 	dbClient, err := s.getConfigDBClient()

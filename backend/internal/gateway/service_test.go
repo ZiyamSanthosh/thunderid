@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	kmcommon "github.com/thunder-id/thunderid/internal/system/kmprovider/common"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // testCreatedAt stands in for the timestamp a database assigns on insert.
@@ -159,8 +159,8 @@ func validRequest(name string) RegisterRequest {
 
 func newTestService(t *testing.T, store storeInterface) ServiceInterface {
 	t.Helper()
-	cmodels.SetConfigCryptoProvider(reversingCrypto{})
-	t.Cleanup(func() { cmodels.SetConfigCryptoProvider(nil) })
+	providers.SetConfigCryptoProvider(reversingCrypto{})
+	t.Cleanup(func() { providers.SetConfigCryptoProvider(nil) })
 	return newService(store, newPipeline(), discardingBus{})
 }
 
@@ -310,7 +310,7 @@ func TestRegisterStoresTheCredentialEncrypted(t *testing.T) {
 	}
 
 	// It must still be recoverable, or nothing could ever authenticate to the gateway.
-	props, err := cmodels.DeserializePropertiesFromJSON(stored)
+	props, err := providers.DeserializePropertiesFromJSON(stored)
 	if err != nil || len(props) != 1 {
 		t.Fatalf("stored credential is unreadable: %v", err)
 	}
@@ -403,8 +403,8 @@ func TestListReportsAStoreFailure(t *testing.T) {
 // independently and drift apart, and the second registration is usually the same one being added
 // under a different hostname.
 func TestRegisterRefusesAnAddressAlreadyRegistered(t *testing.T) {
-	cmodels.SetConfigCryptoProvider(reversingCrypto{})
-	t.Cleanup(func() { cmodels.SetConfigCryptoProvider(nil) })
+	providers.SetConfigCryptoProvider(reversingCrypto{})
+	t.Cleanup(func() { providers.SetConfigCryptoProvider(nil) })
 
 	// The limit is raised so this test exercises the uniqueness rule rather than max_gateways,
 	// which by default admits only one and would refuse the second registration first.
@@ -430,8 +430,8 @@ func TestRegisterRefusesAnAddressAlreadyRegistered(t *testing.T) {
 
 // A registration is incomplete without the three things needed to reach the gateway.
 func TestRegisterRequiresWhatItTakesToReachTheGateway(t *testing.T) {
-	cmodels.SetConfigCryptoProvider(reversingCrypto{})
-	t.Cleanup(func() { cmodels.SetConfigCryptoProvider(nil) })
+	providers.SetConfigCryptoProvider(reversingCrypto{})
+	t.Cleanup(func() { providers.SetConfigCryptoProvider(nil) })
 
 	for name, req := range map[string]RegisterRequest{
 		"no base url": {Name: "dev"},
@@ -613,8 +613,8 @@ func TestRegisterStoresTheBaseURLNormalized(t *testing.T) {
 // Every service method reports a store failure as an internal error rather than as a client mistake
 // or, worse, as an empty result.
 func TestAStoreFailureIsAnInternalError(t *testing.T) {
-	cmodels.SetConfigCryptoProvider(reversingCrypto{})
-	t.Cleanup(func() { cmodels.SetConfigCryptoProvider(nil) })
+	providers.SetConfigCryptoProvider(reversingCrypto{})
+	t.Cleanup(func() { providers.SetConfigCryptoProvider(nil) })
 	allowSeveralGateways(t)
 
 	for name, call := range map[string]func(ServiceInterface) *tidcommon.ServiceError{
@@ -677,7 +677,7 @@ func TestDeletingAGatewayThatIsNotRegistered(t *testing.T) {
 func TestNothingIsStoredWhenTheKeyCannotBeSealed(t *testing.T) {
 	allowSeveralGateways(t)
 	// No crypto provider, so sealing fails the way it would if the key manager were unavailable.
-	cmodels.SetConfigCryptoProvider(nil)
+	providers.SetConfigCryptoProvider(nil)
 
 	store := &fakeStore{}
 	_, svcErr := newService(store, newPipeline(), discardingBus{}).Register(context.Background(), validRequest("dev"))
@@ -772,8 +772,8 @@ func TestUpdateRefusesWhatItCannotApply(t *testing.T) {
 // a gateway safe: its gateway keeps answering to the credential it already holds.
 func TestUpdateWithoutAKeyLeavesItAlone(t *testing.T) {
 	allowSeveralGateways(t)
-	cmodels.SetConfigCryptoProvider(reversingCrypto{})
-	t.Cleanup(func() { cmodels.SetConfigCryptoProvider(nil) })
+	providers.SetConfigCryptoProvider(reversingCrypto{})
+	t.Cleanup(func() { providers.SetConfigCryptoProvider(nil) })
 
 	store := &fakeStore{}
 	svc := newService(store, newPipeline(), discardingBus{})
@@ -801,8 +801,8 @@ func TestUpdateWithoutAKeyLeavesItAlone(t *testing.T) {
 // there is no route of its own for it.
 func TestUpdateWithAKeyReplacesIt(t *testing.T) {
 	allowSeveralGateways(t)
-	cmodels.SetConfigCryptoProvider(reversingCrypto{})
-	t.Cleanup(func() { cmodels.SetConfigCryptoProvider(nil) })
+	providers.SetConfigCryptoProvider(reversingCrypto{})
+	t.Cleanup(func() { providers.SetConfigCryptoProvider(nil) })
 
 	store := &fakeStore{}
 	svc := newService(store, newPipeline(), discardingBus{})

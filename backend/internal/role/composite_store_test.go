@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 )
 
 // CompositeRoleStoreTestSuite contains tests for the composite role store.
@@ -34,8 +35,8 @@ func (suite *CompositeRoleStoreTestSuite) SetupTest() {
 }
 
 func (suite *CompositeRoleStoreTestSuite) TestGetRoleListCount_Deduplicates() {
-	dbRoles := []Role{{ID: "role1"}, {ID: "role2"}}
-	fileRoles := []Role{{ID: "role2"}, {ID: "role3"}}
+	dbRoles := []tidrole.Role{{ID: "role1"}, {ID: "role2"}}
+	fileRoles := []tidrole.Role{{ID: "role2"}, {ID: "role3"}}
 
 	suite.mockDBStore.On("GetRoleListCount", mock.Anything).Return(2, nil)
 	suite.mockFileStore.On("GetRoleListCount", mock.Anything).Return(2, nil)
@@ -49,8 +50,8 @@ func (suite *CompositeRoleStoreTestSuite) TestGetRoleListCount_Deduplicates() {
 }
 
 func (suite *CompositeRoleStoreTestSuite) TestGetRoleList_Pagination() {
-	dbRoles := []Role{{ID: "role1"}, {ID: "role2"}}
-	fileRoles := []Role{{ID: "role2"}, {ID: "role3"}}
+	dbRoles := []tidrole.Role{{ID: "role1"}, {ID: "role2"}}
+	fileRoles := []tidrole.Role{{ID: "role2"}, {ID: "role3"}}
 
 	suite.mockDBStore.On("GetRoleListCount", mock.Anything).Return(2, nil)
 	suite.mockFileStore.On("GetRoleListCount", mock.Anything).Return(2, nil)
@@ -64,8 +65,8 @@ func (suite *CompositeRoleStoreTestSuite) TestGetRoleList_Pagination() {
 }
 
 func (suite *CompositeRoleStoreTestSuite) TestGetRoleListCountByOUID_Deduplicates() {
-	dbRoles := []Role{{ID: "role1"}, {ID: "role2"}}
-	fileRoles := []Role{{ID: "role2"}, {ID: "role3"}}
+	dbRoles := []tidrole.Role{{ID: "role1"}, {ID: "role2"}}
+	fileRoles := []tidrole.Role{{ID: "role2"}, {ID: "role3"}}
 
 	suite.mockDBStore.On("GetRoleListCountByOUID", mock.Anything, "ou-1").Return(2, nil)
 	suite.mockFileStore.On("GetRoleListCountByOUID", mock.Anything, "ou-1").Return(2, nil)
@@ -79,8 +80,8 @@ func (suite *CompositeRoleStoreTestSuite) TestGetRoleListCountByOUID_Deduplicate
 }
 
 func (suite *CompositeRoleStoreTestSuite) TestGetRoleListByOUID_Pagination() {
-	dbRoles := []Role{{ID: "role1"}, {ID: "role2"}}
-	fileRoles := []Role{{ID: "role2"}, {ID: "role3"}}
+	dbRoles := []tidrole.Role{{ID: "role1"}, {ID: "role2"}}
+	fileRoles := []tidrole.Role{{ID: "role2"}, {ID: "role3"}}
 
 	suite.mockDBStore.On("GetRoleListCountByOUID", mock.Anything, "ou-1").Return(2, nil)
 	suite.mockFileStore.On("GetRoleListCountByOUID", mock.Anything, "ou-1").Return(2, nil)
@@ -113,7 +114,7 @@ func (suite *CompositeRoleStoreTestSuite) TestGetRoleListByOUID_DBStoreError() {
 
 // Only database assignments can be removed, so the removed set comes from the database store alone.
 func (suite *CompositeRoleStoreTestSuite) TestDeleteAssignmentsByRoleID_RemovesFromTheDBStoreOnly() {
-	removed := []RoleAssignment{{ID: "user1", Type: assigneeTypeEntity}}
+	removed := []tidrole.RoleAssignment{{ID: "user1", Type: tidrole.AssigneeTypeEntity}}
 	suite.mockDBStore.On("DeleteAssignmentsByRoleID", mock.Anything, "role1").Return(removed, nil).Once()
 
 	got, err := suite.store.DeleteAssignmentsByRoleID(context.Background(), "role1")
@@ -124,13 +125,13 @@ func (suite *CompositeRoleStoreTestSuite) TestDeleteAssignmentsByRoleID_RemovesF
 }
 
 func (suite *CompositeRoleStoreTestSuite) TestGetRoleAssignmentsCount_Deduplicates() {
-	dbAssignments := []RoleAssignment{
-		{ID: "user1", Type: assigneeTypeEntity},
-		{ID: "group1", Type: AssigneeTypeGroup},
+	dbAssignments := []tidrole.RoleAssignment{
+		{ID: "user1", Type: tidrole.AssigneeTypeEntity},
+		{ID: "group1", Type: tidrole.AssigneeTypeGroup},
 	}
-	fileAssignments := []RoleAssignment{
-		{ID: "user1", Type: assigneeTypeEntity},
-		{ID: "group2", Type: AssigneeTypeGroup},
+	fileAssignments := []tidrole.RoleAssignment{
+		{ID: "user1", Type: tidrole.AssigneeTypeEntity},
+		{ID: "group2", Type: tidrole.AssigneeTypeGroup},
 	}
 
 	suite.mockDBStore.On("GetRoleAssignmentsCount", mock.Anything, "role1", mock.Anything).Return(2, nil)
@@ -146,13 +147,13 @@ func (suite *CompositeRoleStoreTestSuite) TestGetRoleAssignmentsCount_Deduplicat
 }
 
 func (suite *CompositeRoleStoreTestSuite) TestGetRoleAssignments_Pagination() {
-	dbAssignments := []RoleAssignment{
-		{ID: "user1", Type: assigneeTypeEntity},
-		{ID: "group1", Type: AssigneeTypeGroup},
+	dbAssignments := []tidrole.RoleAssignment{
+		{ID: "user1", Type: tidrole.AssigneeTypeEntity},
+		{ID: "group1", Type: tidrole.AssigneeTypeGroup},
 	}
-	fileAssignments := []RoleAssignment{
-		{ID: "user1", Type: assigneeTypeEntity},
-		{ID: "group2", Type: AssigneeTypeGroup},
+	fileAssignments := []tidrole.RoleAssignment{
+		{ID: "user1", Type: tidrole.AssigneeTypeEntity},
+		{ID: "group2", Type: tidrole.AssigneeTypeGroup},
 	}
 
 	suite.mockDBStore.On("GetRoleAssignmentsCount", mock.Anything, "role1", mock.Anything).Return(2, nil)
@@ -203,7 +204,7 @@ func (suite *CompositeRoleStoreTestSuite) TestGetRoleListCount_DBRolesListError(
 
 func (suite *CompositeRoleStoreTestSuite) TestGetRoleListCount_FileRolesListError() {
 	testErr := errors.New("test error")
-	dbRoles := []Role{{ID: "role1"}}
+	dbRoles := []tidrole.Role{{ID: "role1"}}
 	suite.mockDBStore.On("GetRoleListCount", mock.Anything).Return(1, nil)
 	suite.mockFileStore.On("GetRoleListCount", mock.Anything).Return(2, nil)
 	suite.mockDBStore.On("GetRoleList", mock.Anything, 1, 0).Return(dbRoles, nil)
@@ -250,7 +251,7 @@ func (suite *CompositeRoleStoreTestSuite) TestGetRoleList_DBRolesListError() {
 
 func (suite *CompositeRoleStoreTestSuite) TestGetRoleList_FileRolesListError() {
 	testErr := errors.New("test error")
-	dbRoles := []Role{{ID: "role1"}}
+	dbRoles := []tidrole.Role{{ID: "role1"}}
 	suite.mockDBStore.On("GetRoleListCount", mock.Anything).Return(1, nil)
 	suite.mockFileStore.On("GetRoleListCount", mock.Anything).Return(2, nil)
 	suite.mockDBStore.On("GetRoleList", mock.Anything, 1, 0).Return(dbRoles, nil)
@@ -331,7 +332,7 @@ func (suite *CompositeRoleStoreTestSuite) TestGetRoleAssignmentsCount_DBAssignme
 
 func (suite *CompositeRoleStoreTestSuite) TestGetRoleAssignmentsCount_FileAssignmentsListError() {
 	testErr := errors.New("test error")
-	dbAssignments := []RoleAssignment{{ID: "user1", Type: assigneeTypeEntity}}
+	dbAssignments := []tidrole.RoleAssignment{{ID: "user1", Type: tidrole.AssigneeTypeEntity}}
 	suite.mockDBStore.On("GetRoleAssignmentsCount", mock.Anything, "role1", mock.Anything).Return(1, nil)
 	suite.mockFileStore.On("GetRoleAssignmentsCount", mock.Anything, "role1", mock.Anything).Return(2, nil)
 	suite.mockDBStore.On("GetRoleAssignments", mock.Anything, "role1", mock.Anything, 1, 0).Return(dbAssignments, nil)
@@ -378,7 +379,7 @@ func (suite *CompositeRoleStoreTestSuite) TestGetRoleAssignments_DBAssignmentsLi
 
 func (suite *CompositeRoleStoreTestSuite) TestGetRoleAssignments_FileAssignmentsListError() {
 	testErr := errors.New("test error")
-	dbAssignments := []RoleAssignment{{ID: "user1", Type: assigneeTypeEntity}}
+	dbAssignments := []tidrole.RoleAssignment{{ID: "user1", Type: tidrole.AssigneeTypeEntity}}
 	suite.mockDBStore.On("GetRoleAssignmentsCount", mock.Anything, "role1", mock.Anything).Return(1, nil)
 	suite.mockFileStore.On("GetRoleAssignmentsCount", mock.Anything, "role1", mock.Anything).Return(2, nil)
 	suite.mockDBStore.On("GetRoleAssignments", mock.Anything, "role1", mock.Anything, 1, 0).Return(dbAssignments, nil)
@@ -393,7 +394,7 @@ func (suite *CompositeRoleStoreTestSuite) TestGetRoleAssignments_FileAssignments
 // Only database-backed role permissions are prunable, so both cascade hooks must bypass the file
 // store entirely rather than consulting or mutating declarative roles.
 func (suite *CompositeRoleStoreTestSuite) TestCascadeHooks_UseDatabaseStoreOnly() {
-	referenced := []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"read"}}}
+	referenced := []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"read"}}}
 	suite.mockDBStore.On("GetReferencedPermissions", mock.Anything).Return(referenced, nil)
 	suite.mockDBStore.On("DeleteRolePermission", mock.Anything, "rs1", "read").Return(int64(2), nil)
 
@@ -434,9 +435,9 @@ func (suite *CompositeRoleStoreTestSuite) TestIsResourceServerUsedInOU() {
 
 func (suite *CompositeRoleStoreTestSuite) TestGetRolesByPermission_MergesBothStores() {
 	suite.mockDBStore.On("GetRolesByPermission", mock.Anything, "rs1", "orders:read").
-		Return([]Role{{ID: "db-role", Name: "DB"}}, nil).Once()
+		Return([]tidrole.Role{{ID: "db-role", Name: "DB"}}, nil).Once()
 	suite.mockFileStore.On("GetRolesByPermission", mock.Anything, "rs1", "orders:read").
-		Return([]Role{{ID: "file-role", Name: "File"}}, nil).Once()
+		Return([]tidrole.Role{{ID: "file-role", Name: "File"}}, nil).Once()
 
 	roles, err := suite.store.GetRolesByPermission(context.Background(), "rs1", "orders:read")
 
@@ -448,8 +449,8 @@ func (suite *CompositeRoleStoreTestSuite) TestGetRolesByPermission_MergesBothSto
 }
 
 func (suite *CompositeRoleStoreTestSuite) TestGetRoleListByProject_MergesStores() {
-	dbRoles := []Role{{ID: "role1", ProjectID: "proj1"}, {ID: "role2", ProjectID: "proj1"}}
-	fileRoles := []Role{{ID: "role3", ProjectID: "proj1"}}
+	dbRoles := []tidrole.Role{{ID: "role1", ProjectID: "proj1"}, {ID: "role2", ProjectID: "proj1"}}
+	fileRoles := []tidrole.Role{{ID: "role3", ProjectID: "proj1"}}
 
 	suite.mockDBStore.On("GetRoleListCountByProject", mock.Anything, "proj1", "").Return(2, nil)
 	suite.mockFileStore.On("GetRoleListCountByProject", mock.Anything, "proj1", "").Return(1, nil)
@@ -495,16 +496,18 @@ func (suite *CompositeRoleStoreTestSuite) TestGetRoleListCountByProject_FileErro
 
 func (suite *CompositeRoleStoreTestSuite) TestGetDirectAssignments_MergesBothStores() {
 	named := []string{"user1", "user2", "user3"}
-	user := func(id string) RoleAssignment { return RoleAssignment{ID: id, Type: assigneeTypeEntity, OUID: "ou1"} }
+	user := func(id string) tidrole.RoleAssignment {
+		return tidrole.RoleAssignment{ID: id, Type: tidrole.AssigneeTypeEntity, OUID: "ou1"}
+	}
 	suite.mockDBStore.On("GetDirectAssignments", mock.Anything, "role1", "ou1", named).
-		Return([]RoleAssignment{user("user1"), user("user2")}, nil).Once()
+		Return([]tidrole.RoleAssignment{user("user1"), user("user2")}, nil).Once()
 	suite.mockFileStore.On("GetDirectAssignments", mock.Anything, "role1", "ou1", named).
-		Return([]RoleAssignment{user("user2"), user("user3")}, nil).Once()
+		Return([]tidrole.RoleAssignment{user("user2"), user("user3")}, nil).Once()
 
 	assignments, err := suite.store.GetDirectAssignments(context.Background(), "role1", "ou1", named)
 
 	suite.NoError(err)
-	suite.Equal([]RoleAssignment{user("user1"), user("user2"), user("user3")}, assignments)
+	suite.Equal([]tidrole.RoleAssignment{user("user1"), user("user2"), user("user3")}, assignments)
 }
 
 func (suite *CompositeRoleStoreTestSuite) TestGetDirectAssignments_StoreErrors() {
@@ -516,7 +519,7 @@ func (suite *CompositeRoleStoreTestSuite) TestGetDirectAssignments_StoreErrors()
 	suite.Error(err)
 
 	suite.mockDBStore.On("GetDirectAssignments", mock.Anything, "role2", "ou1", named).
-		Return([]RoleAssignment{}, nil).Once()
+		Return([]tidrole.RoleAssignment{}, nil).Once()
 	suite.mockFileStore.On("GetDirectAssignments", mock.Anything, "role2", "ou1", named).
 		Return(nil, errors.New("file error")).Once()
 
@@ -626,9 +629,9 @@ func (suite *CompositeRoleStoreTestSuite) TestAssignmentReads_OneStoreOverTheLim
 
 // A role with exactly the limit in one store is still counted.
 func (suite *CompositeRoleStoreTestSuite) TestGetRoleAssignmentsCount_OneStoreAtTheLimit() {
-	assignments := make([]RoleAssignment, serverconst.MaxCompositeStoreRecords)
+	assignments := make([]tidrole.RoleAssignment, serverconst.MaxCompositeStoreRecords)
 	for i := range assignments {
-		assignments[i] = RoleAssignment{ID: fmt.Sprintf("user%d", i), Type: assigneeTypeEntity}
+		assignments[i] = tidrole.RoleAssignment{ID: fmt.Sprintf("user%d", i), Type: tidrole.AssigneeTypeEntity}
 	}
 	suite.mockDBStore.On("GetRoleAssignmentsCount", mock.Anything, "role1", mock.Anything).
 		Return(serverconst.MaxCompositeStoreRecords, nil).Once()
@@ -636,7 +639,7 @@ func (suite *CompositeRoleStoreTestSuite) TestGetRoleAssignmentsCount_OneStoreAt
 	suite.mockDBStore.On("GetRoleAssignments", mock.Anything, "role1", mock.Anything,
 		serverconst.MaxCompositeStoreRecords, 0).Return(assignments, nil).Once()
 	suite.mockFileStore.On("GetRoleAssignments", mock.Anything, "role1", mock.Anything, 0, 0).
-		Return([]RoleAssignment{}, nil).Once()
+		Return([]tidrole.RoleAssignment{}, nil).Once()
 
 	count, err := suite.store.GetRoleAssignmentsCount(context.Background(), "role1", "")
 

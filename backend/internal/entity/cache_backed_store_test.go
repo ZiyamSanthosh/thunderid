@@ -17,6 +17,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/cache"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/cachemock"
 )
@@ -783,7 +784,7 @@ func (s *CacheBackedEntityStoreTestSuite) TestLockEntityWithCredentials_Bypasses
 }
 
 func (s *CacheBackedEntityStoreTestSuite) TestGetEntityListBySystemAttributes_PassThrough() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 	s.mockStore.On("GetEntityListCountBySystemAttributes", mock.Anything, "agent", sysQuery).Return(2, nil)
 	s.mockStore.On("GetEntityListBySystemAttributes", mock.Anything, "agent", sysQuery, 10, 0).
 		Return([]providers.Entity{{ID: "e1"}}, nil)
@@ -797,7 +798,7 @@ func (s *CacheBackedEntityStoreTestSuite) TestGetEntityListBySystemAttributes_Pa
 }
 
 func (s *CacheBackedEntityStoreTestSuite) TestGetEntityListBySystemAttributesAndOUIDs_PassThrough() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 	ouIDs := []string{"ou1"}
 	s.mockStore.On("GetEntityListCountBySystemAttributesAndOUIDs", mock.Anything, "agent", sysQuery, ouIDs).
 		Return(2, nil)

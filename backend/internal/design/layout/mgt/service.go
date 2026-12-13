@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"unicode/utf8"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
@@ -36,18 +38,25 @@ const maxProjectIDLength = 36
 
 // LayoutMgtServiceInterface defines the interface for the layout management service.
 type LayoutMgtServiceInterface interface {
-	GetLayoutList(ctx context.Context, limit, offset int) (*LayoutList, *tidcommon.ServiceError)
-	GetLayoutListByProject(ctx context.Context, projectID string, limit, offset int) (*LayoutList,
+	GetLayoutList(ctx context.Context, limit, offset int) (*tidlayout.LayoutList, *tidcommon.ServiceError)
+	GetLayoutListByProject(ctx context.Context, projectID string, limit, offset int) (*tidlayout.LayoutList,
 		*tidcommon.ServiceError)
 	ProjectHasLayouts(ctx context.Context, projectID string) (bool, *tidcommon.ServiceError)
-	CreateLayout(ctx context.Context, layout CreateLayoutRequestWithID) (*Layout, *tidcommon.ServiceError)
-	GetLayout(ctx context.Context, id string) (*Layout, *tidcommon.ServiceError)
-	UpdateLayout(ctx context.Context, id string, layout UpdateLayoutRequest) (*Layout, *tidcommon.ServiceError)
+	CreateLayout(
+		ctx context.Context,
+		layout tidlayout.CreateLayoutRequestWithID,
+	) (*tidlayout.Layout, *tidcommon.ServiceError)
+	GetLayout(ctx context.Context, id string) (*tidlayout.Layout, *tidcommon.ServiceError)
+	UpdateLayout(
+		ctx context.Context,
+		id string,
+		layout tidlayout.UpdateLayoutRequest,
+	) (*tidlayout.Layout, *tidcommon.ServiceError)
 	DeleteLayout(ctx context.Context, id string) *tidcommon.ServiceError
 	IsLayoutExist(ctx context.Context, id string) (bool, *tidcommon.ServiceError)
 	SetDependencyRegistry(r resourcedependency.Registry)
 	GetLayoutUsages(ctx context.Context, id string, limit, offset int) (
-		*resourcedependency.DependenciesResponse, *tidcommon.ServiceError)
+		*tidservices.DependenciesResponse, *tidcommon.ServiceError)
 }
 
 // layoutMgtService is the default implementation of the LayoutMgtServiceInterface.
@@ -94,7 +103,7 @@ func newLayoutMgtService(layoutMgtStore layoutMgtStoreInterface, bus eventbus.Ev
 }
 
 // GetLayoutList retrieves a list of layout configurations.
-func (ls *layoutMgtService) GetLayoutList(ctx context.Context, limit, offset int) (*LayoutList,
+func (ls *layoutMgtService) GetLayoutList(ctx context.Context, limit, offset int) (*tidlayout.LayoutList,
 	*tidcommon.ServiceError) {
 	if err := validatePaginationParams(limit, offset); err != nil {
 		return nil, err
@@ -113,13 +122,13 @@ func (ls *layoutMgtService) GetLayoutList(ctx context.Context, limit, offset int
 	}
 
 	if err := managedresource.MarkDeployed(ctx, ls.managed, layouts,
-		func(t *Layout) string { return t.ID }, func(t *Layout) { t.IsReadOnly = true },
+		func(t *tidlayout.Layout) string { return t.ID }, func(t *tidlayout.Layout) { t.IsReadOnly = true },
 		managedresource.TypeLayout); err != nil {
 		// Every write to such a layout is refused whatever the list says, so it is served without the flag.
 		ls.logger.Error(ctx, "Failed to read which layouts a control plane deployed", log.Error(err))
 	}
 
-	response := &LayoutList{
+	response := &tidlayout.LayoutList{
 		TotalResults: totalCount,
 		Layouts:      layouts,
 		StartIndex:   offset + 1,
@@ -132,15 +141,15 @@ func (ls *layoutMgtService) GetLayoutList(ctx context.Context, limit, offset int
 
 // GetLayoutListByProject retrieves the layouts of a project. A project that does not exist has none.
 func (ls *layoutMgtService) GetLayoutListByProject(ctx context.Context, projectID string, limit, offset int) (
-	*LayoutList, *tidcommon.ServiceError) {
+	*tidlayout.LayoutList, *tidcommon.ServiceError) {
 	if err := validatePaginationParams(limit, offset); err != nil {
 		return nil, err
 	}
 
 	extraQuery := "&" + projectIDQueryParam + "=" + url.QueryEscape(projectID)
 	if projectID == "" {
-		return &LayoutList{
-			Layouts:    []Layout{},
+		return &tidlayout.LayoutList{
+			Layouts:    []tidlayout.Layout{},
 			StartIndex: offset + 1,
 			Links:      buildPaginationLinks(limit, offset, 0, extraQuery),
 		}, nil
@@ -160,7 +169,7 @@ func (ls *layoutMgtService) GetLayoutListByProject(ctx context.Context, projectI
 		return nil, &tidcommon.InternalServerError
 	}
 
-	return &LayoutList{
+	return &tidlayout.LayoutList{
 		TotalResults: totalCount,
 		Layouts:      layouts,
 		StartIndex:   offset + 1,
@@ -181,7 +190,10 @@ func (ls *layoutMgtService) ProjectHasLayouts(ctx context.Context, projectID str
 }
 
 // CreateLayout creates a new layout configuration.
-func (ls *layoutMgtService) CreateLayout(ctx context.Context, layout CreateLayoutRequestWithID) (*Layout,
+func (ls *layoutMgtService) CreateLayout(
+	ctx context.Context,
+	layout tidlayout.CreateLayoutRequestWithID,
+) (*tidlayout.Layout,
 	*tidcommon.ServiceError) {
 	created, svcErr := ls.createLayout(ctx, layout)
 	var layoutID string
@@ -193,7 +205,10 @@ func (ls *layoutMgtService) CreateLayout(ctx context.Context, layout CreateLayou
 }
 
 // createLayout creates a new layout configuration without publishing its audit event.
-func (ls *layoutMgtService) createLayout(ctx context.Context, layout CreateLayoutRequestWithID) (*Layout,
+func (ls *layoutMgtService) createLayout(
+	ctx context.Context,
+	layout tidlayout.CreateLayoutRequestWithID,
+) (*tidlayout.Layout,
 	*tidcommon.ServiceError) {
 	ls.logger.Debug(ctx, "Creating layout configuration")
 
@@ -260,7 +275,7 @@ func (ls *layoutMgtService) createLayout(ctx context.Context, layout CreateLayou
 		return nil, &tidcommon.InternalServerError
 	}
 
-	createdLayout := &Layout{
+	createdLayout := &tidlayout.Layout{
 		ID:          id,
 		Handle:      layout.Handle,
 		DisplayName: layout.DisplayName,
@@ -274,7 +289,7 @@ func (ls *layoutMgtService) createLayout(ctx context.Context, layout CreateLayou
 }
 
 // GetLayout retrieves a specific layout configuration by its id.
-func (ls *layoutMgtService) GetLayout(ctx context.Context, id string) (*Layout, *tidcommon.ServiceError) {
+func (ls *layoutMgtService) GetLayout(ctx context.Context, id string) (*tidlayout.Layout, *tidcommon.ServiceError) {
 	ls.logger.Debug(ctx, "Retrieving layout", log.String("id", id))
 
 	if id == "" {
@@ -322,7 +337,7 @@ func (ls *layoutMgtService) refuseManaged(ctx context.Context, id string) *tidco
 
 // UpdateLayout updates an existing layout configuration.
 func (ls *layoutMgtService) UpdateLayout(ctx context.Context,
-	id string, layout UpdateLayoutRequest) (*Layout, *tidcommon.ServiceError) {
+	id string, layout tidlayout.UpdateLayoutRequest) (*tidlayout.Layout, *tidcommon.ServiceError) {
 	updated, svcErr := ls.updateLayout(ctx, id, layout)
 	ls.publishLayoutEvent(ctx, audit.EventLayoutUpdate, audit.ActionUpdate, id, svcErr)
 	return updated, svcErr
@@ -330,7 +345,7 @@ func (ls *layoutMgtService) UpdateLayout(ctx context.Context,
 
 // updateLayout updates an existing layout configuration without publishing its audit event.
 func (ls *layoutMgtService) updateLayout(ctx context.Context,
-	id string, layout UpdateLayoutRequest) (*Layout, *tidcommon.ServiceError) {
+	id string, layout tidlayout.UpdateLayoutRequest) (*tidlayout.Layout, *tidcommon.ServiceError) {
 	ls.logger.Debug(ctx, "Updating layout", log.String("id", id))
 
 	if svcErr := ls.checkWriteAccess(ctx, security.ActionUpdateDesign); svcErr != nil {
@@ -387,7 +402,7 @@ func (ls *layoutMgtService) updateLayout(ctx context.Context,
 		return nil, &tidcommon.InternalServerError
 	}
 
-	updatedLayout := &Layout{
+	updatedLayout := &tidlayout.Layout{
 		ID:          id,
 		Handle:      existingLayout.Handle,
 		DisplayName: layout.DisplayName,
@@ -491,7 +506,7 @@ func (ls *layoutMgtService) SetDependencyRegistry(r resourcedependency.Registry)
 // GetLayoutUsages returns the resources that reference this layout.
 func (ls *layoutMgtService) GetLayoutUsages(
 	ctx context.Context, id string, limit, offset int,
-) (*resourcedependency.DependenciesResponse, *tidcommon.ServiceError) {
+) (*tidservices.DependenciesResponse, *tidcommon.ServiceError) {
 	if id == "" {
 		return nil, &ErrorInvalidLayoutID
 	}
@@ -511,11 +526,11 @@ func (ls *layoutMgtService) GetLayoutUsages(
 
 	if ls.dependencyRegistry == nil {
 		ls.logger.Warn(ctx, "Dependency registry not set; returning unknown dependencies", log.String("id", id))
-		return &resourcedependency.DependenciesResponse{
+		return &tidservices.DependenciesResponse{
 			TotalResults: nil,
 			Count:        0,
 			Summary:      nil,
-			Usages:       []resourcedependency.ResourceDependency{},
+			Usages:       []tidservices.ResourceDependency{},
 		}, nil
 	}
 
@@ -599,8 +614,8 @@ func validatePaginationParams(limit, offset int) *tidcommon.ServiceError {
 
 // buildPaginationLinks builds pagination links for the response. extraQuery is appended to each link, so a
 // page of a filtered list links to the next page of the same list.
-func buildPaginationLinks(limit, offset, totalCount int, extraQuery string) []Link {
-	links := make([]Link, 0)
+func buildPaginationLinks(limit, offset, totalCount int, extraQuery string) []tidlayout.Link {
+	links := make([]tidlayout.Link, 0)
 
 	// Previous link
 	if offset > 0 {
@@ -608,7 +623,7 @@ func buildPaginationLinks(limit, offset, totalCount int, extraQuery string) []Li
 		if prevOffset < 0 {
 			prevOffset = 0
 		}
-		links = append(links, Link{
+		links = append(links, tidlayout.Link{
 			Href: fmt.Sprintf("/design/layouts?limit=%d&offset=%d%s", limit, prevOffset, extraQuery),
 			Rel:  "previous",
 		})
@@ -617,7 +632,7 @@ func buildPaginationLinks(limit, offset, totalCount int, extraQuery string) []Li
 	// Next link
 	if offset+limit < totalCount {
 		nextOffset := offset + limit
-		links = append(links, Link{
+		links = append(links, tidlayout.Link{
 			Href: fmt.Sprintf("/design/layouts?limit=%d&offset=%d%s", limit, nextOffset, extraQuery),
 			Rel:  "next",
 		})

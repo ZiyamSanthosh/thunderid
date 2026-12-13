@@ -9,10 +9,11 @@ import (
 	"encoding/json"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/entitytype"
-	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
-	"github.com/thunder-id/thunderid/internal/user"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/user"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -1128,23 +1129,23 @@ func (_c *UserServiceInterfaceMock_GetUserOrganizationUnits_Call) RunAndReturn(r
 }
 
 // GetUserUsages provides a mock function for the type UserServiceInterfaceMock
-func (_mock *UserServiceInterfaceMock) GetUserUsages(ctx context.Context, userID string) (*resourcedependency.DependenciesResponse, *common.ServiceError) {
+func (_mock *UserServiceInterfaceMock) GetUserUsages(ctx context.Context, userID string) (*services.DependenciesResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, userID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetUserUsages")
 	}
 
-	var r0 *resourcedependency.DependenciesResponse
+	var r0 *services.DependenciesResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*resourcedependency.DependenciesResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*services.DependenciesResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, userID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *resourcedependency.DependenciesResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *services.DependenciesResponse); ok {
 		r0 = returnFunc(ctx, userID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*resourcedependency.DependenciesResponse)
+			r0 = ret.Get(0).(*services.DependenciesResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) *common.ServiceError); ok {
@@ -1187,12 +1188,12 @@ func (_c *UserServiceInterfaceMock_GetUserUsages_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *UserServiceInterfaceMock_GetUserUsages_Call) Return(dependenciesResponse *resourcedependency.DependenciesResponse, serviceError *common.ServiceError) *UserServiceInterfaceMock_GetUserUsages_Call {
+func (_c *UserServiceInterfaceMock_GetUserUsages_Call) Return(dependenciesResponse *services.DependenciesResponse, serviceError *common.ServiceError) *UserServiceInterfaceMock_GetUserUsages_Call {
 	_c.Call.Return(dependenciesResponse, serviceError)
 	return _c
 }
 
-func (_c *UserServiceInterfaceMock_GetUserUsages_Call) RunAndReturn(run func(ctx context.Context, userID string) (*resourcedependency.DependenciesResponse, *common.ServiceError)) *UserServiceInterfaceMock_GetUserUsages_Call {
+func (_c *UserServiceInterfaceMock_GetUserUsages_Call) RunAndReturn(run func(ctx context.Context, userID string) (*services.DependenciesResponse, *common.ServiceError)) *UserServiceInterfaceMock_GetUserUsages_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -310,17 +310,6 @@ type IDJAGAssertionClaims struct {
 	Authorization MappedAuthorization
 }
 
-// AccessTokenClaims represents the validated claims from an access token.
-type AccessTokenClaims struct {
-	Sub       string
-	Iss       string
-	Aud       []string
-	GrantType string
-	Scopes    []string
-	ClientID  string
-	Claims    map[string]interface{}
-}
-
 // SessionBinding is the session and token family a grant's tokens carry.
 type SessionBinding struct {
 	SessionID     string

@@ -13,6 +13,7 @@ import (
 	"go/token"
 	"testing"
 
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -68,7 +69,7 @@ func (suite *DefaultAuthnProviderTestSuite) TestAuthenticate_Success() {
 	identifiers := map[string]interface{}{"username": "testuser"}
 	credentials := map[string]interface{}{"password": "password123"}
 
-	authResult := &entity.AuthenticateResult{
+	authResult := &tidentity.AuthenticateResult{
 		EntityID:       "user123",
 		EntityCategory: providers.EntityCategoryUser,
 		EntityType:     "customer",
@@ -174,7 +175,7 @@ func (suite *DefaultAuthnProviderTestSuite) TestAuthenticate_GetEntityFails() {
 	identifiers := map[string]interface{}{"username": "testuser"}
 	credentials := map[string]interface{}{"password": "password123"}
 
-	authResult := &entity.AuthenticateResult{
+	authResult := &tidentity.AuthenticateResult{
 		EntityID:       "user123",
 		EntityCategory: providers.EntityCategoryUser,
 		EntityType:     "customer",
@@ -197,7 +198,7 @@ func (suite *DefaultAuthnProviderTestSuite) TestAuthenticate_GetEntityEmptyAttri
 	identifiers := map[string]interface{}{"username": "testuser"}
 	credentials := map[string]interface{}{"password": "password123"}
 
-	authResult := &entity.AuthenticateResult{
+	authResult := &tidentity.AuthenticateResult{
 		EntityID:       "user123",
 		EntityCategory: providers.EntityCategoryUser,
 		EntityType:     "customer",
@@ -231,7 +232,7 @@ func (suite *DefaultAuthnProviderTestSuite) TestAuthenticate_InvalidAttributeJSO
 	identifiers := map[string]interface{}{"username": "testuser"}
 	credentials := map[string]interface{}{"password": "password123"}
 
-	authResult := &entity.AuthenticateResult{
+	authResult := &tidentity.AuthenticateResult{
 		EntityID:       "user123",
 		EntityCategory: providers.EntityCategoryUser,
 		EntityType:     "customer",
@@ -263,7 +264,7 @@ func (suite *DefaultAuthnProviderTestSuite) TestAuthenticate_ByPreResolvedUserID
 	identifiers := map[string]interface{}{"userID": "resolved-user-123"}
 	credentials := map[string]interface{}{"password": "password123"}
 
-	authResult := &entity.AuthenticateResult{
+	authResult := &tidentity.AuthenticateResult{
 		EntityID:       "resolved-user-123",
 		EntityCategory: providers.EntityCategoryUser,
 		EntityType:     "customer",
@@ -335,7 +336,7 @@ func (suite *DefaultAuthnProviderTestSuite) TestAuthenticate_EmptyUserID_FallsBa
 	identifiers := map[string]interface{}{"userID": "", "username": "testuser"}
 	credentials := map[string]interface{}{"password": "password123"}
 
-	authResult := &entity.AuthenticateResult{
+	authResult := &tidentity.AuthenticateResult{
 		EntityID:       "user123",
 		EntityCategory: providers.EntityCategoryUser,
 		EntityType:     "customer",
@@ -534,7 +535,7 @@ func (suite *DefaultAuthnProviderTestSuite) TestAuthenticate_TokenWithUserID() {
 	identifiers := map[string]interface{}{"username": "testuser"}
 	credentials := map[string]interface{}{"password": "password123"}
 
-	authResult := &entity.AuthenticateResult{
+	authResult := &tidentity.AuthenticateResult{
 		EntityID: "user123",
 	}
 
@@ -793,7 +794,7 @@ func (suite *DefaultAuthnProviderTestSuite) TestAuthenticate_MarksVerifiedContac
 		Attributes: json.RawMessage(`{"email":"test@example.com","mobile":"+94771234567"}`),
 	}
 	svc.On("AuthenticateEntity", mock.Anything, identifiers, credentials).
-		Return(&entity.AuthenticateResult{EntityID: "user123", EntityCategory: providers.EntityCategoryUser,
+		Return(&tidentity.AuthenticateResult{EntityID: "user123", EntityCategory: providers.EntityCategoryUser,
 			EntityType: "customer"}, "", nil).Once()
 	svc.On("GetEntityProfile", mock.Anything, "user123").Return(entityObj, nil).Once()
 	verification.On("GetVerifiedAttributes", mock.Anything, *entityObj).
@@ -2071,7 +2072,7 @@ func (suite *DefaultAuthnProviderTestSuite) authenticate(ctx context.Context,
 // expectVerified makes the credential comparison succeed for entityID.
 func (suite *DefaultAuthnProviderTestSuite) expectVerified(entityID string, credentials map[string]interface{}) {
 	suite.mockService.On("AuthenticateEntity", mock.Anything, mock.Anything, credentials).
-		Return(&entity.AuthenticateResult{
+		Return(&tidentity.AuthenticateResult{
 			EntityID:       entityID,
 			EntityCategory: providers.EntityCategoryUser,
 			EntityType:     "person",
@@ -2507,7 +2508,7 @@ func (suite *DefaultAuthnProviderTestSuite) TestCredentialAuthenticationMethod()
 func (suite *DefaultAuthnProviderTestSuite) TestAuthenticate_SubjectWithNoEntityYetIsNotChecked() {
 	credentials := map[string]interface{}{"password": "correct"}
 	suite.mockService.On("AuthenticateEntity", mock.Anything, mock.Anything, credentials).
-		Return(&entity.AuthenticateResult{EntityID: ""}, "", nil).Once()
+		Return(&tidentity.AuthenticateResult{EntityID: ""}, "", nil).Once()
 	suite.mockService.On("IdentifyEntity", mock.Anything, mock.Anything).
 		Return(nil, entity.ErrEntityNotFound).Once()
 

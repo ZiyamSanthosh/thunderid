@@ -10,6 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
+
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 )
 
 func viewDocument(t *testing.T, content string) *yaml.Node {
@@ -20,7 +22,7 @@ func viewDocument(t *testing.T, content string) *yaml.Node {
 }
 
 // exportedEntityType writes an entity type as the export does, with its schema as a JSON string.
-func exportedEntityType(t *testing.T, resourceType string, entityType *EntityType, schema string) string {
+func exportedEntityType(t *testing.T, resourceType string, entityType *tidentitytype.EntityType, schema string) string {
 	t.Helper()
 	var node yaml.Node
 	require.NoError(t, node.Encode(entityType))
@@ -38,23 +40,23 @@ func exportedEntityType(t *testing.T, resourceType string, entityType *EntityTyp
 func TestViewResourceShowsAnExportedEntityTypeAsItsRead(t *testing.T) {
 	for _, tc := range []struct {
 		resourceType string
-		category     TypeCategory
+		category     tidentitytype.TypeCategory
 	}{
-		{resourceTypeEntityType, TypeCategoryUser},
-		{resourceTypeAgentType, TypeCategoryAgent},
+		{resourceTypeEntityType, tidentitytype.TypeCategoryUser},
+		{resourceTypeAgentType, tidentitytype.TypeCategoryAgent},
 	} {
 		t.Run(tc.resourceType, func(t *testing.T) {
-			document := exportedEntityType(t, tc.resourceType, &EntityType{
+			document := exportedEntityType(t, tc.resourceType, &tidentitytype.EntityType{
 				ID: "type-1", Category: tc.category, Handle: "employee", DisplayName: "var:EMPLOYEE_NAME",
 				OUID: "ou-1", AllowSelfRegistration: true,
-				SystemAttributes: &SystemAttributes{Display: "email"},
+				SystemAttributes: &tidentitytype.SystemAttributes{Display: "email"},
 			}, `{"email":{"type":"string"}}`)
 
 			view, err := newEntityTypeExporter(nil, tc.category).ViewResource(context.Background(),
 				viewDocument(t, document))
 
 			require.NoError(t, err)
-			entityType, ok := view.(*EntityType)
+			entityType, ok := view.(*tidentitytype.EntityType)
 			require.True(t, ok)
 			assert.Equal(t, "type-1", entityType.ID)
 			assert.Equal(t, tc.category, entityType.Category)
@@ -70,7 +72,7 @@ func TestViewResourceShowsAnExportedEntityTypeAsItsRead(t *testing.T) {
 
 // A document that is not an entity type is refused.
 func TestViewResourceRefusesAnUnreadableDocument(t *testing.T) {
-	exporter := newEntityTypeExporter(nil, TypeCategoryUser)
+	exporter := newEntityTypeExporter(nil, tidentitytype.TypeCategoryUser)
 
 	_, err := exporter.ViewResource(context.Background(), viewDocument(t, "handle: [not, a, handle]"))
 	assert.Error(t, err)

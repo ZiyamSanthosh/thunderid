@@ -16,6 +16,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -48,26 +50,26 @@ type RoleAssignmentResolver interface {
 // GroupServiceInterface defines the interface for the group service.
 type GroupServiceInterface interface {
 	GetGroupList(ctx context.Context, limit, offset int, filters map[string]interface{},
-		includeDisplay bool) (*GroupListResponse, *tidcommon.ServiceError)
+		includeDisplay bool) (*tidgroup.GroupListResponse, *tidcommon.ServiceError)
 	GetGroupListByProject(ctx context.Context, projectID string, limit, offset int,
-		filters map[string]interface{}, includeDisplay bool) (*GroupListResponse, *tidcommon.ServiceError)
+		filters map[string]interface{}, includeDisplay bool) (*tidgroup.GroupListResponse, *tidcommon.ServiceError)
 	// ProjectHasGroups reports whether any group, runtime or declared, belongs to the project.
 	ProjectHasGroups(ctx context.Context, projectID string) (bool, *tidcommon.ServiceError)
 	GetGroupsByPath(ctx context.Context, handlePath string, limit, offset int, includeDisplay bool) (
-		*GroupListResponse, *tidcommon.ServiceError)
-	CreateGroup(ctx context.Context, request CreateGroupRequest) (*Group, *tidcommon.ServiceError)
-	CreateGroupByPath(ctx context.Context, handlePath string, request CreateGroupByPathRequest) (
-		*Group, *tidcommon.ServiceError)
-	GetGroup(ctx context.Context, groupID string, includeDisplay bool) (*Group, *tidcommon.ServiceError)
-	UpdateGroup(ctx context.Context, groupID string, request UpdateGroupRequest) (
-		*Group, *tidcommon.ServiceError)
+		*tidgroup.GroupListResponse, *tidcommon.ServiceError)
+	CreateGroup(ctx context.Context, request tidgroup.CreateGroupRequest) (*tidgroup.Group, *tidcommon.ServiceError)
+	CreateGroupByPath(ctx context.Context, handlePath string, request tidgroup.CreateGroupByPathRequest) (
+		*tidgroup.Group, *tidcommon.ServiceError)
+	GetGroup(ctx context.Context, groupID string, includeDisplay bool) (*tidgroup.Group, *tidcommon.ServiceError)
+	UpdateGroup(ctx context.Context, groupID string, request tidgroup.UpdateGroupRequest) (
+		*tidgroup.Group, *tidcommon.ServiceError)
 	DeleteGroup(ctx context.Context, groupID string) *tidcommon.ServiceError
 	// ValidateDeleteGroup runs the checks DeleteGroup runs before it changes anything.
 	ValidateDeleteGroup(ctx context.Context, groupID string) *tidcommon.ServiceError
 	GetGroupMembers(ctx context.Context, groupID string, limit, offset int, includeDisplay bool) (
-		*MemberListResponse, *tidcommon.ServiceError)
+		*tidgroup.MemberListResponse, *tidcommon.ServiceError)
 	// GetDirectGroupMember returns the group's direct member with the given ID, or nil when there is none.
-	GetDirectGroupMember(ctx context.Context, groupID, memberID string) (*Member, *tidcommon.ServiceError)
+	GetDirectGroupMember(ctx context.Context, groupID, memberID string) (*tidgroup.Member, *tidcommon.ServiceError)
 	ValidateGroupIDs(ctx context.Context, groupIDs []string) *tidcommon.ServiceError
 	// GetTransitiveAncestorGroups returns the IDs of every group containing the given group,
 	// directly or through nesting, excluding the group itself. It performs no authorization check
@@ -76,26 +78,34 @@ type GroupServiceInterface interface {
 	// GetTransitiveMemberEntities returns the distinct IDs of the non-group members reachable from the
 	// group, directly or through nesting. Nesting too deep to expand is refused rather than truncated.
 	GetTransitiveMemberEntities(ctx context.Context, groupID string) ([]string, *tidcommon.ServiceError)
-	GetGroupsByIDs(ctx context.Context, groupIDs []string) (map[string]*Group, *tidcommon.ServiceError)
+	GetGroupsByIDs(ctx context.Context, groupIDs []string) (map[string]*tidgroup.Group, *tidcommon.ServiceError)
 	// GetGroupsByNames returns the groups an organization unit owns that match each name, keyed by name.
 	// A name is not guaranteed unique: the caller decides how to handle more than one match for a name.
 	GetGroupsByNames(
-		ctx context.Context, names []string, ouID string) (map[string][]*Group, *tidcommon.ServiceError)
-	AddGroupMembers(ctx context.Context, groupID string, members []Member) (*Group, *tidcommon.ServiceError)
-	RemoveGroupMembers(ctx context.Context, groupID string, members []Member) (*Group, *tidcommon.ServiceError)
+		ctx context.Context, names []string, ouID string) (map[string][]*tidgroup.Group, *tidcommon.ServiceError)
+	AddGroupMembers(
+		ctx context.Context,
+		groupID string,
+		members []tidgroup.Member,
+	) (*tidgroup.Group, *tidcommon.ServiceError)
+	RemoveGroupMembers(
+		ctx context.Context,
+		groupID string,
+		members []tidgroup.Member,
+	) (*tidgroup.Group, *tidcommon.ServiceError)
 	// ValidateRemoveGroupMembers runs the checks RemoveGroupMembers runs before it changes anything.
-	ValidateRemoveGroupMembers(ctx context.Context, groupID string, members []Member) *tidcommon.ServiceError
-	AddMemberToExistingGroups(ctx context.Context, member Member, groupIDs []string) *tidcommon.ServiceError
+	ValidateRemoveGroupMembers(ctx context.Context, groupID string, members []tidgroup.Member) *tidcommon.ServiceError
+	AddMemberToExistingGroups(ctx context.Context, member tidgroup.Member, groupIDs []string) *tidcommon.ServiceError
 	// GetMemberGroupIDs returns the IDs of the groups the member directly belongs to. It performs no
 	// authorization check of its own.
-	GetMemberGroupIDs(ctx context.Context, member Member) ([]string, *tidcommon.ServiceError)
+	GetMemberGroupIDs(ctx context.Context, member tidgroup.Member) ([]string, *tidcommon.ServiceError)
 	// IsDeclarativeOnly reports whether groups are kept only in declarative files, which hold no
 	// writable memberships.
 	IsDeclarativeOnly() bool
-	AddMembersToGroups(ctx context.Context, members []Member,
+	AddMembersToGroups(ctx context.Context, members []tidgroup.Member,
 		groupIDs []string) *tidcommon.ServiceError
 	GetResourceDependencies(
-		ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error)
+		ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error)
 	CascadeDeleteDependencies(ctx context.Context, resourceType, id string) (int, error)
 	SetDependencyRegistry(r resourcedependency.Registry)
 	SetRoleAssignmentResolver(r RoleAssignmentResolver)
@@ -157,7 +167,7 @@ func newGroupServiceWithStore(
 // GetGroupList retrieves a list of groups. limit should be a positive integer & offset should be non-negative
 // integer. An organization unit filter lists the groups that unit owns.
 func (gs *groupService) GetGroupList(ctx context.Context, limit, offset int, filters map[string]interface{},
-	includeDisplay bool) (*GroupListResponse, *tidcommon.ServiceError) {
+	includeDisplay bool) (*tidgroup.GroupListResponse, *tidcommon.ServiceError) {
 	if err := validatePaginationParams(limit, offset); err != nil {
 		return nil, err
 	}
@@ -192,7 +202,7 @@ func (gs *groupService) GetGroupList(ctx context.Context, limit, offset int, fil
 // organization unit owns when the filter names one. A project that does not exist has none. A caller
 // limited to some organization units lists only the project's groups in those units.
 func (gs *groupService) GetGroupListByProject(ctx context.Context, projectID string, limit, offset int,
-	filters map[string]interface{}, includeDisplay bool) (*GroupListResponse, *tidcommon.ServiceError) {
+	filters map[string]interface{}, includeDisplay bool) (*tidgroup.GroupListResponse, *tidcommon.ServiceError) {
 	if err := validatePaginationParams(limit, offset); err != nil {
 		return nil, err
 	}
@@ -203,7 +213,11 @@ func (gs *groupService) GetGroupListByProject(ctx context.Context, projectID str
 	}
 	listQuery := "&" + projectIDQueryParam + "=" + url.QueryEscape(projectID) +
 		utils.FilterQueryParam(filters) + utils.DisplayQueryParam(includeDisplay)
-	empty := &GroupListResponse{Groups: []GroupBasic{}, StartIndex: offset + 1, Links: []utils.Link{}}
+	empty := &tidgroup.GroupListResponse{
+		Groups:     []tidgroup.GroupBasic{},
+		StartIndex: offset + 1,
+		Links:      []tidservices.Link{},
+	}
 	if projectID == "" {
 		return empty, nil
 	}
@@ -237,7 +251,7 @@ func (gs *groupService) GetGroupListByProject(ctx context.Context, projectID str
 		return nil, &tidcommon.InternalServerError
 	}
 
-	groupBasics := make([]GroupBasic, 0, len(groups))
+	groupBasics := make([]tidgroup.GroupBasic, 0, len(groups))
 	for _, groupDAO := range groups {
 		groupBasics = append(groupBasics, buildGroupBasic(groupDAO))
 	}
@@ -245,7 +259,7 @@ func (gs *groupService) GetGroupListByProject(ctx context.Context, projectID str
 		gs.populateGroupOUHandles(ctx, groupBasics, logger)
 	}
 
-	return &GroupListResponse{
+	return &tidgroup.GroupListResponse{
 		TotalResults: totalCount,
 		Groups:       groupBasics,
 		StartIndex:   offset + 1,
@@ -270,7 +284,7 @@ func (gs *groupService) ProjectHasGroups(ctx context.Context, projectID string) 
 }
 
 func (gs *groupService) listAllGroups(ctx context.Context, limit, offset int, includeDisplay bool,
-	listQuery string) (*GroupListResponse, *tidcommon.ServiceError) {
+	listQuery string) (*tidgroup.GroupListResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 	totalCount, err := gs.groupStore.GetGroupListCount(ctx)
 	if err != nil {
@@ -284,7 +298,7 @@ func (gs *groupService) listAllGroups(ctx context.Context, limit, offset int, in
 		return nil, &tidcommon.InternalServerError
 	}
 
-	groupBasics := make([]GroupBasic, 0, len(groups))
+	groupBasics := make([]tidgroup.GroupBasic, 0, len(groups))
 	for _, groupDAO := range groups {
 		groupBasics = append(groupBasics, buildGroupBasic(groupDAO))
 	}
@@ -294,7 +308,7 @@ func (gs *groupService) listAllGroups(ctx context.Context, limit, offset int, in
 		gs.populateGroupOUHandles(ctx, groupBasics, logger)
 	}
 
-	response := &GroupListResponse{
+	response := &tidgroup.GroupListResponse{
 		TotalResults: totalCount,
 		Groups:       groupBasics,
 		StartIndex:   offset + 1,
@@ -306,16 +320,16 @@ func (gs *groupService) listAllGroups(ctx context.Context, limit, offset int, in
 }
 
 func (gs *groupService) listGroupsByOUIDs(ctx context.Context, ouIDs []string, limit, offset int,
-	includeDisplay bool, listQuery string) (*GroupListResponse, *tidcommon.ServiceError) {
+	includeDisplay bool, listQuery string) (*tidgroup.GroupListResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
 	if len(ouIDs) == 0 {
-		return &GroupListResponse{
+		return &tidgroup.GroupListResponse{
 			TotalResults: 0,
-			Groups:       []GroupBasic{},
+			Groups:       []tidgroup.GroupBasic{},
 			StartIndex:   offset + 1,
 			Count:        0,
-			Links:        []utils.Link{},
+			Links:        []tidservices.Link{},
 		}, nil
 	}
 
@@ -326,12 +340,12 @@ func (gs *groupService) listGroupsByOUIDs(ctx context.Context, ouIDs []string, l
 	}
 
 	if totalCount == 0 {
-		return &GroupListResponse{
+		return &tidgroup.GroupListResponse{
 			TotalResults: 0,
-			Groups:       []GroupBasic{},
+			Groups:       []tidgroup.GroupBasic{},
 			StartIndex:   offset + 1,
 			Count:        0,
-			Links:        []utils.Link{},
+			Links:        []tidservices.Link{},
 		}, nil
 	}
 
@@ -341,7 +355,7 @@ func (gs *groupService) listGroupsByOUIDs(ctx context.Context, ouIDs []string, l
 		return nil, &tidcommon.InternalServerError
 	}
 
-	groupBasics := make([]GroupBasic, 0, len(groups))
+	groupBasics := make([]tidgroup.GroupBasic, 0, len(groups))
 	for _, groupDAO := range groups {
 		groupBasics = append(groupBasics, buildGroupBasic(groupDAO))
 	}
@@ -351,7 +365,7 @@ func (gs *groupService) listGroupsByOUIDs(ctx context.Context, ouIDs []string, l
 		gs.populateGroupOUHandles(ctx, groupBasics, logger)
 	}
 
-	response := &GroupListResponse{
+	response := &tidgroup.GroupListResponse{
 		TotalResults: totalCount,
 		Groups:       groupBasics,
 		StartIndex:   offset + 1,
@@ -365,7 +379,7 @@ func (gs *groupService) listGroupsByOUIDs(ctx context.Context, ouIDs []string, l
 // GetGroupsByPath retrieves a list of groups by hierarchical handle path.
 func (gs *groupService) GetGroupsByPath(
 	ctx context.Context, handlePath string, limit, offset int, includeDisplay bool,
-) (*GroupListResponse, *tidcommon.ServiceError) {
+) (*tidgroup.GroupListResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 	logger.Debug(ctx, "Getting groups by path", log.String("path", handlePath))
 
@@ -403,7 +417,7 @@ func (gs *groupService) GetGroupsByPath(
 		return nil, &tidcommon.InternalServerError
 	}
 
-	groupBasics := make([]GroupBasic, 0, len(groups))
+	groupBasics := make([]tidgroup.GroupBasic, 0, len(groups))
 	for _, groupDAO := range groups {
 		g := buildGroupBasic(groupDAO)
 		if includeDisplay {
@@ -414,7 +428,7 @@ func (gs *groupService) GetGroupsByPath(
 	gs.markManagedReadOnly(ctx, groupBasics, logger)
 
 	displayQuery := utils.DisplayQueryParam(includeDisplay)
-	response := &GroupListResponse{
+	response := &tidgroup.GroupListResponse{
 		TotalResults: totalCount,
 		Groups:       groupBasics,
 		StartIndex:   offset + 1,
@@ -426,16 +440,16 @@ func (gs *groupService) GetGroupsByPath(
 }
 
 // CreateGroup creates a new group with the members it names.
-func (gs *groupService) CreateGroup(ctx context.Context, request CreateGroupRequest) (
-	*Group, *tidcommon.ServiceError) {
+func (gs *groupService) CreateGroup(ctx context.Context, request tidgroup.CreateGroupRequest) (
+	*tidgroup.Group, *tidcommon.ServiceError) {
 	created, svcErr := gs.createGroup(ctx, request)
 	gs.publishCreate(ctx, created, svcErr)
 	return created, svcErr
 }
 
 // createGroup creates a new group without publishing its audit events.
-func (gs *groupService) createGroup(ctx context.Context, request CreateGroupRequest) (
-	*Group, *tidcommon.ServiceError) {
+func (gs *groupService) createGroup(ctx context.Context, request tidgroup.CreateGroupRequest) (
+	*tidgroup.Group, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 	logger.Debug(ctx, "Creating group", log.String("name", request.Name))
 
@@ -484,7 +498,7 @@ func (gs *groupService) createGroup(ctx context.Context, request CreateGroupRequ
 
 	request.Members = normalizeMembers(request.Members)
 
-	var createdGroup *Group
+	var createdGroup *tidgroup.Group
 	var capturedSvcErr *tidcommon.ServiceError
 
 	err := gs.transactioner.Transact(ctx, func(txCtx context.Context) error {
@@ -548,8 +562,8 @@ func (gs *groupService) createGroup(ctx context.Context, request CreateGroupRequ
 
 // CreateGroupByPath creates a new group under the organization unit specified by the handle path.
 func (gs *groupService) CreateGroupByPath(
-	ctx context.Context, handlePath string, request CreateGroupByPathRequest,
-) (*Group, *tidcommon.ServiceError) {
+	ctx context.Context, handlePath string, request tidgroup.CreateGroupByPathRequest,
+) (*tidgroup.Group, *tidcommon.ServiceError) {
 	created, svcErr := gs.createGroupByPath(ctx, handlePath, request)
 	gs.publishCreate(ctx, created, svcErr)
 	return created, svcErr
@@ -558,8 +572,8 @@ func (gs *groupService) CreateGroupByPath(
 // createGroupByPath creates a new group under the organization unit specified by the handle path without
 // publishing its audit events.
 func (gs *groupService) createGroupByPath(
-	ctx context.Context, handlePath string, request CreateGroupByPathRequest,
-) (*Group, *tidcommon.ServiceError) {
+	ctx context.Context, handlePath string, request tidgroup.CreateGroupByPathRequest,
+) (*tidgroup.Group, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 	logger.Debug(ctx, "Creating group by path",
 		log.String("path", handlePath), log.String("name", request.Name))
@@ -578,7 +592,7 @@ func (gs *groupService) createGroupByPath(
 	}
 
 	// Convert CreateGroupByPathRequest to CreateGroupRequest
-	createRequest := CreateGroupRequest{
+	createRequest := tidgroup.CreateGroupRequest{
 		Name:        request.Name,
 		Description: request.Description,
 		OUID:        ou.ID,
@@ -590,7 +604,7 @@ func (gs *groupService) createGroupByPath(
 
 // publishCreate publishes the audit event of an attempt to create a group, and, when it was created, of
 // each member it was created with.
-func (gs *groupService) publishCreate(ctx context.Context, created *Group, svcErr *tidcommon.ServiceError) {
+func (gs *groupService) publishCreate(ctx context.Context, created *tidgroup.Group, svcErr *tidcommon.ServiceError) {
 	var groupID string
 	if svcErr == nil {
 		groupID = created.ID
@@ -613,7 +627,7 @@ func (gs *groupService) publishGroupEvent(ctx context.Context, name string, acti
 // publishMemberEvents publishes the audit events of an attempt to add members to the group with groupID,
 // or remove them, after the change committed or was refused.
 func (gs *groupService) publishMemberEvents(ctx context.Context, name string, action audit.Action,
-	groupID string, members []Member, svcErr *tidcommon.ServiceError) {
+	groupID string, members []tidgroup.Member, svcErr *tidcommon.ServiceError) {
 	principals := make([]audit.Ref, 0, len(members))
 	for _, m := range members {
 		principals = append(principals, audit.PrincipalRef(ctx, string(m.Type), m.ID))
@@ -627,7 +641,7 @@ func (gs *groupService) publishMemberEvents(ctx context.Context, name string, ac
 // GetGroup retrieves a specific group by its id.
 func (gs *groupService) GetGroup(
 	ctx context.Context, groupID string, includeDisplay bool,
-) (*Group, *tidcommon.ServiceError) {
+) (*tidgroup.Group, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 	logger.Debug(ctx, "Retrieving group", log.String("id", groupID))
 
@@ -684,7 +698,10 @@ func (gs *groupService) GetGroup(
 
 // UpdateGroup updates an existing group.
 func (gs *groupService) UpdateGroup(
-	ctx context.Context, groupID string, request UpdateGroupRequest) (*Group, *tidcommon.ServiceError) {
+	ctx context.Context,
+	groupID string,
+	request tidgroup.UpdateGroupRequest,
+) (*tidgroup.Group, *tidcommon.ServiceError) {
 	updated, svcErr := gs.updateGroup(ctx, groupID, request)
 	gs.publishGroupEvent(ctx, audit.EventGroupUpdate, audit.ActionUpdate, groupID, svcErr)
 	return updated, svcErr
@@ -692,7 +709,10 @@ func (gs *groupService) UpdateGroup(
 
 // updateGroup updates an existing group without publishing its audit event.
 func (gs *groupService) updateGroup(
-	ctx context.Context, groupID string, request UpdateGroupRequest) (*Group, *tidcommon.ServiceError) {
+	ctx context.Context,
+	groupID string,
+	request tidgroup.UpdateGroupRequest,
+) (*tidgroup.Group, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 	logger.Debug(ctx, "Updating group", log.String("id", groupID), log.String("name", request.Name))
 
@@ -716,7 +736,7 @@ func (gs *groupService) updateGroup(
 		return nil, svcErr
 	}
 
-	var updatedGroup *Group
+	var updatedGroup *tidgroup.Group
 	var capturedSvcErr *tidcommon.ServiceError
 
 	err := gs.transactioner.Transact(ctx, func(txCtx context.Context) error {
@@ -937,7 +957,7 @@ func (gs *groupService) ValidateDeleteGroup(ctx context.Context, groupID string)
 
 // GetGroupMembers retrieves members of a group with pagination.
 func (gs *groupService) GetGroupMembers(ctx context.Context, groupID string, limit, offset int,
-	includeDisplay bool) (*MemberListResponse, *tidcommon.ServiceError) {
+	includeDisplay bool) (*tidgroup.MemberListResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
 	if err := validatePaginationParams(limit, offset); err != nil {
@@ -969,7 +989,7 @@ func (gs *groupService) GetGroupMembers(ctx context.Context, groupID string, lim
 	baseURL := fmt.Sprintf("/groups/%s/members", groupID)
 	links := utils.BuildPaginationLinks(baseURL, limit, offset, totalCount, utils.DisplayQueryParam(includeDisplay))
 
-	response := &MemberListResponse{
+	response := &tidgroup.MemberListResponse{
 		TotalResults: totalCount,
 		Members:      members,
 		StartIndex:   offset + 1,
@@ -983,8 +1003,8 @@ func (gs *groupService) GetGroupMembers(ctx context.Context, groupID string, lim
 // resolveMembers resolves the public member type (user/app) from the internal 'entity' type
 // and optionally populates display names.
 func (gs *groupService) resolveMembers(
-	ctx context.Context, members []Member, includeDisplay bool, logger *log.Logger,
-) ([]Member, *tidcommon.ServiceError) {
+	ctx context.Context, members []tidgroup.Member, includeDisplay bool, logger *log.Logger,
+) ([]tidgroup.Member, *tidcommon.ServiceError) {
 	if len(members) == 0 {
 		return members, nil
 	}
@@ -993,9 +1013,9 @@ func (gs *groupService) resolveMembers(
 	var entityIDs, groupIDs []string
 	for _, m := range members {
 		switch m.Type {
-		case memberTypeEntity:
+		case tidgroup.MemberTypeEntity:
 			entityIDs = append(entityIDs, m.ID)
-		case MemberTypeGroup:
+		case tidgroup.MemberTypeGroup:
 			groupIDs = append(groupIDs, m.ID)
 		}
 	}
@@ -1019,7 +1039,7 @@ func (gs *groupService) resolveMembers(
 	}
 
 	// Batch-fetch groups for group member display names.
-	var groupsMap map[string]*Group
+	var groupsMap map[string]*tidgroup.Group
 	if includeDisplay && len(groupIDs) > 0 {
 		var svcErr *tidcommon.ServiceError
 		groupsMap, svcErr = gs.GetGroupsByIDs(ctx, groupIDs)
@@ -1030,17 +1050,17 @@ func (gs *groupService) resolveMembers(
 
 	// Set public type and optionally display on each member.
 	// Orphaned entity members (deleted entity with stale assignment row) are dropped.
-	resolved := make([]Member, 0, len(members))
+	resolved := make([]tidgroup.Member, 0, len(members))
 	for i := range members {
 		switch members[i].Type {
-		case memberTypeEntity:
+		case tidgroup.MemberTypeEntity:
 			e, ok := entityMap[members[i].ID]
 			if !ok {
 				logger.Warn(ctx, "Skipping orphaned entity member", log.String("id", members[i].ID))
 				continue
 			}
 			// Set the public type from the entity category ("user", "app", or "agent").
-			members[i].Type = MemberType(e.Category)
+			members[i].Type = tidgroup.MemberType(e.Category)
 			if includeDisplay {
 				switch e.Category {
 				case providers.EntityCategoryUser, providers.EntityCategoryAgent:
@@ -1049,7 +1069,7 @@ func (gs *groupService) resolveMembers(
 					members[i].Display = resolveAppDisplay(*e)
 				}
 			}
-		case MemberTypeGroup:
+		case tidgroup.MemberTypeGroup:
 			if includeDisplay {
 				if groupsMap != nil {
 					if g, ok := groupsMap[members[i].ID]; ok && g.Name != "" {
@@ -1069,7 +1089,7 @@ func (gs *groupService) resolveMembers(
 
 // AddGroupMembers adds members to a group.
 func (gs *groupService) AddGroupMembers(
-	ctx context.Context, groupID string, members []Member) (*Group, *tidcommon.ServiceError) {
+	ctx context.Context, groupID string, members []tidgroup.Member) (*tidgroup.Group, *tidcommon.ServiceError) {
 	updated, svcErr := gs.addGroupMembers(ctx, groupID, members)
 	gs.publishMemberEvents(ctx, audit.EventGroupMemberAdd, audit.ActionAdd, groupID, members, svcErr)
 	return updated, svcErr
@@ -1077,7 +1097,7 @@ func (gs *groupService) AddGroupMembers(
 
 // addGroupMembers adds members to a group without publishing their audit events.
 func (gs *groupService) addGroupMembers(
-	ctx context.Context, groupID string, members []Member) (*Group, *tidcommon.ServiceError) {
+	ctx context.Context, groupID string, members []tidgroup.Member) (*tidgroup.Group, *tidcommon.ServiceError) {
 	log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName)).
 		Debug(ctx, "Adding members to group", log.String("id", groupID))
 	return gs.modifyGroupMembers(ctx, groupID, members, false,
@@ -1089,7 +1109,7 @@ func (gs *groupService) addGroupMembers(
 
 // RemoveGroupMembers removes members from a group.
 func (gs *groupService) RemoveGroupMembers(
-	ctx context.Context, groupID string, members []Member) (*Group, *tidcommon.ServiceError) {
+	ctx context.Context, groupID string, members []tidgroup.Member) (*tidgroup.Group, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 	logger.Debug(ctx, "Removing members from group", log.String("id", groupID))
 	updated, svcErr := gs.modifyGroupMembers(ctx, groupID, members, true,
@@ -1105,7 +1125,7 @@ func (gs *groupService) RemoveGroupMembers(
 
 // ValidateRemoveGroupMembers runs the checks RemoveGroupMembers runs before it changes anything.
 func (gs *groupService) ValidateRemoveGroupMembers(
-	ctx context.Context, groupID string, members []Member) *tidcommon.ServiceError {
+	ctx context.Context, groupID string, members []tidgroup.Member) *tidcommon.ServiceError {
 	if _, svcErr := gs.validateMembershipChange(ctx, groupID, members, false, false); svcErr != nil {
 		return svcErr
 	}
@@ -1120,7 +1140,7 @@ func (gs *groupService) ValidateRemoveGroupMembers(
 // member cannot be removed, yet the removal system flows would still revoke what it holds. A member
 // added to a declarative group through the API is held by the database and can be removed.
 func (gs *groupService) checkMembersRemovable(ctx context.Context, groupID string,
-	members []Member) *tidcommon.ServiceError {
+	members []tidgroup.Member) *tidcommon.ServiceError {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 	isDeclarative, err := gs.groupStore.IsGroupDeclarative(ctx, groupID)
 	if err != nil {
@@ -1152,11 +1172,11 @@ func (gs *groupService) checkMembersRemovable(ctx context.Context, groupID strin
 func (gs *groupService) modifyGroupMembers(
 	ctx context.Context,
 	groupID string,
-	members []Member,
+	members []tidgroup.Member,
 	removing bool,
-	storeOp func(context.Context, string, []Member) error,
+	storeOp func(context.Context, string, []tidgroup.Member) error,
 	errMsg, successMsg string,
-) (*Group, *tidcommon.ServiceError) {
+) (*tidgroup.Group, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 	isMemberOUCheckRequired := !removing
 
@@ -1270,8 +1290,8 @@ func (gs *groupService) modifyGroupMembers(
 }
 
 // revokeRemovedMembers runs the pre flow for each requested member that is a member, and returns those members.
-func (gs *groupService) revokeRemovedMembers(ctx context.Context, groupID string, members []Member) (
-	[]Member, []memberRevocation, *tidcommon.ServiceError) {
+func (gs *groupService) revokeRemovedMembers(ctx context.Context, groupID string, members []tidgroup.Member) (
+	[]tidgroup.Member, []memberRevocation, *tidcommon.ServiceError) {
 	if gs.systemFlows == nil {
 		return members, nil, nil
 	}
@@ -1279,7 +1299,7 @@ func (gs *groupService) revokeRemovedMembers(ctx context.Context, groupID string
 	// Each requested member is looked up on its own rather than found in a listing of the group, which
 	// the composite store truncates at its record limit.
 	seen := make(map[string]bool, len(members))
-	removed := make([]Member, 0, len(members))
+	removed := make([]tidgroup.Member, 0, len(members))
 	var revocations []memberRevocation
 	for _, member := range members {
 		if seen[member.ID] {
@@ -1309,7 +1329,7 @@ func (gs *groupService) revokeRemovedMembers(ctx context.Context, groupID string
 // the organization unit the members were checked against. checkOU also refuses members the group's
 // organization unit neither owns nor has shared with it, and isAddingOp members that cannot be added to groups.
 func (gs *groupService) validateMembershipChange(
-	ctx context.Context, groupID string, members []Member, checkOU, isAddingOp bool,
+	ctx context.Context, groupID string, members []tidgroup.Member, checkOU, isAddingOp bool,
 ) (string, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
@@ -1359,7 +1379,7 @@ func (gs *groupService) validateMembershipChange(
 }
 
 // validateCreateGroupRequest validates the create group request.
-func (gs *groupService) validateCreateGroupRequest(request CreateGroupRequest) *tidcommon.ServiceError {
+func (gs *groupService) validateCreateGroupRequest(request tidgroup.CreateGroupRequest) *tidcommon.ServiceError {
 	if request.Name == "" {
 		return &ErrorInvalidRequestFormat
 	}
@@ -1372,7 +1392,7 @@ func (gs *groupService) validateCreateGroupRequest(request CreateGroupRequest) *
 }
 
 // validateUpdateGroupRequest validates the update group request.
-func (gs *groupService) validateUpdateGroupRequest(request UpdateGroupRequest) *tidcommon.ServiceError {
+func (gs *groupService) validateUpdateGroupRequest(request tidgroup.UpdateGroupRequest) *tidcommon.ServiceError {
 	if request.Name == "" {
 		return &ErrorInvalidRequestFormat
 	}
@@ -1386,9 +1406,9 @@ func (gs *groupService) validateUpdateGroupRequest(request UpdateGroupRequest) *
 
 // validateMemberTypes validates that all members have a valid public type ('user', 'app', 'group')
 // and a non-empty ID.
-func validateMemberTypes(members []Member) *tidcommon.ServiceError {
+func validateMemberTypes(members []tidgroup.Member) *tidcommon.ServiceError {
 	for _, member := range members {
-		if !member.Type.IsEntityType() && member.Type != MemberTypeGroup {
+		if !member.Type.IsEntityType() && member.Type != tidgroup.MemberTypeGroup {
 			return &ErrorInvalidMemberType
 		}
 		if member.ID == "" {
@@ -1402,11 +1422,11 @@ func validateMemberTypes(members []Member) *tidcommon.ServiceError {
 // each exists and that its claimed type matches its category. checkOU also refuses members the
 // group's organization unit neither owns nor has shared with it, and isAddingOp members that cannot be added to groups.
 func (gs *groupService) validateEntityMembers(
-	ctx context.Context, members []Member, groupOUID string, checkOU, isAddingOp bool,
+	ctx context.Context, members []tidgroup.Member, groupOUID string, checkOU, isAddingOp bool,
 ) *tidcommon.ServiceError {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
-	typeByID := make(map[string]MemberType)
+	typeByID := make(map[string]tidgroup.MemberType)
 	for _, m := range members {
 		if m.Type.IsEntityType() {
 			if existing, ok := typeByID[m.ID]; ok && existing != m.Type {
@@ -1436,7 +1456,7 @@ func (gs *groupService) validateEntityMembers(
 
 	for i := range entities {
 		claimed := typeByID[entities[i].ID]
-		actual := MemberType(entities[i].Category)
+		actual := tidgroup.MemberType(entities[i].Category)
 		if claimed != actual {
 			logger.Debug(ctx, "Member type mismatch", log.String("id", entities[i].ID),
 				log.String("claimed", string(claimed)), log.String("actual", string(actual)))
@@ -1503,22 +1523,22 @@ func (gs *groupService) validateGroupMembers(
 }
 
 // normalizeMembers converts public 'user'/'app' member types to the internal 'entity' type.
-func normalizeMembers(members []Member) []Member {
-	normalized := make([]Member, len(members))
+func normalizeMembers(members []tidgroup.Member) []tidgroup.Member {
+	normalized := make([]tidgroup.Member, len(members))
 	for i, m := range members {
 		t := m.Type
 		if t.IsEntityType() {
-			t = memberTypeEntity
+			t = tidgroup.MemberTypeEntity
 		}
-		normalized[i] = Member{ID: m.ID, Type: t}
+		normalized[i] = tidgroup.Member{ID: m.ID, Type: t}
 	}
 	return normalized
 }
 
 // splitMemberIDs separates member IDs into entity member IDs and group member IDs.
-func splitMemberIDs(members []Member) (entityIDs, groupIDs []string) {
+func splitMemberIDs(members []tidgroup.Member) (entityIDs, groupIDs []string) {
 	for _, m := range members {
-		if m.Type == MemberTypeGroup {
+		if m.Type == tidgroup.MemberTypeGroup {
 			groupIDs = append(groupIDs, m.ID)
 		} else {
 			entityIDs = append(entityIDs, m.ID)
@@ -1530,7 +1550,7 @@ func splitMemberIDs(members []Member) (entityIDs, groupIDs []string) {
 // validateMembersInGroupOU rejects members that the group's organization unit neither owns nor has
 // shared with it.
 func (gs *groupService) validateMembersInGroupOU(
-	ctx context.Context, ouID string, members []Member) *tidcommon.ServiceError {
+	ctx context.Context, ouID string, members []tidgroup.Member) *tidcommon.ServiceError {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
 	entityIDs, groupIDs := splitMemberIDs(members)
@@ -1672,7 +1692,10 @@ func (gs *groupService) isSharedWithOU(ctx context.Context, e *providers.Entity,
 }
 
 // isOrganizationUnitChanged checks if the organization unit of the group has changed during an update.
-func (gs *groupService) isOrganizationUnitChanged(existingGroup Group, request UpdateGroupRequest) bool {
+func (gs *groupService) isOrganizationUnitChanged(
+	existingGroup tidgroup.Group,
+	request tidgroup.UpdateGroupRequest,
+) bool {
 	return existingGroup.OUID != request.OUID
 }
 
@@ -1728,11 +1751,11 @@ func (gs *groupService) ValidateGroupIDs(ctx context.Context, groupIDs []string)
 // GetGroupsByIDs retrieves groups by a list of IDs.
 func (gs *groupService) GetGroupsByIDs(
 	ctx context.Context, groupIDs []string,
-) (map[string]*Group, *tidcommon.ServiceError) {
+) (map[string]*tidgroup.Group, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
 	if len(groupIDs) == 0 {
-		return map[string]*Group{}, nil
+		return map[string]*tidgroup.Group{}, nil
 	}
 
 	// Deduplicate IDs before passing to store.
@@ -1751,7 +1774,7 @@ func (gs *groupService) GetGroupsByIDs(
 		return nil, &tidcommon.InternalServerError
 	}
 
-	result := make(map[string]*Group, len(groupDAOs))
+	result := make(map[string]*tidgroup.Group, len(groupDAOs))
 	for _, dao := range groupDAOs {
 		group := convertGroupDAOToGroup(GroupDAO{
 			ID:          dao.ID,
@@ -1770,11 +1793,11 @@ func (gs *groupService) GetGroupsByIDs(
 // how to handle that ambiguity. An empty ouID matches groups in every organization unit.
 func (gs *groupService) GetGroupsByNames(
 	ctx context.Context, names []string, ouID string,
-) (map[string][]*Group, *tidcommon.ServiceError) {
+) (map[string][]*tidgroup.Group, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
 	if len(names) == 0 {
-		return map[string][]*Group{}, nil
+		return map[string][]*tidgroup.Group{}, nil
 	}
 
 	seen := make(map[string]struct{}, len(names))
@@ -1792,7 +1815,7 @@ func (gs *groupService) GetGroupsByNames(
 		return nil, &tidcommon.InternalServerError
 	}
 
-	result := make(map[string][]*Group, len(groupDAOs))
+	result := make(map[string][]*tidgroup.Group, len(groupDAOs))
 	for _, dao := range groupDAOs {
 		if ouID != "" && dao.OUID != ouID {
 			continue
@@ -1813,7 +1836,7 @@ func (gs *groupService) GetGroupsByNames(
 // validated before the transaction begins; a single failure rolls back all assignments.
 func (gs *groupService) AddMembersToGroups(
 	ctx context.Context,
-	members []Member,
+	members []tidgroup.Member,
 	groupIDs []string,
 ) *tidcommon.ServiceError {
 	svcErr := gs.addMembersToGroups(ctx, members, groupIDs)
@@ -1829,7 +1852,7 @@ func (gs *groupService) AddMembersToGroups(
 // audit events.
 func (gs *groupService) addMembersToGroups(
 	ctx context.Context,
-	members []Member,
+	members []tidgroup.Member,
 	groupIDs []string,
 ) *tidcommon.ServiceError {
 	if len(groupIDs) == 0 || len(members) == 0 {
@@ -1879,7 +1902,7 @@ func (gs *groupService) refuseManagedGroup(
 // refuseManagedMembers refuses removing a member a control plane deployed to the group, unless the
 // managed import removes it. Members added here stay removable, even on a deployed group.
 func (gs *groupService) refuseManagedMembers(
-	ctx context.Context, groupID string, members []Member, logger *log.Logger) *tidcommon.ServiceError {
+	ctx context.Context, groupID string, members []tidgroup.Member, logger *log.Logger) *tidcommon.ServiceError {
 	if gs.managed == nil || managedresource.IsManagedImport(ctx) {
 		return nil
 	}
@@ -1902,23 +1925,23 @@ func (gs *groupService) refuseManagedMembers(
 }
 
 // MemberKey is how a member of a group is named among the entries a control plane deployed to it.
-func MemberKey(member Member) string {
+func MemberKey(member tidgroup.Member) string {
 	return string(member.Type) + "/" + member.ID
 }
 
 // ParseMemberKey reads a member back from its MemberKey.
-func ParseMemberKey(key string) (Member, bool) {
+func ParseMemberKey(key string) (tidgroup.Member, bool) {
 	memberType, memberID, ok := strings.Cut(key, "/")
 	if !ok || memberType == "" || memberID == "" {
-		return Member{}, false
+		return tidgroup.Member{}, false
 	}
-	return Member{ID: memberID, Type: MemberType(memberType)}, true
+	return tidgroup.Member{ID: memberID, Type: tidgroup.MemberType(memberType)}, true
 }
 
 // markManagedReadOnly reports the listed groups a control plane deployed as read only.
-func (gs *groupService) markManagedReadOnly(ctx context.Context, groups []GroupBasic, logger *log.Logger) {
+func (gs *groupService) markManagedReadOnly(ctx context.Context, groups []tidgroup.GroupBasic, logger *log.Logger) {
 	if err := managedresource.MarkDeployed(ctx, gs.managed, groups,
-		func(g *GroupBasic) string { return g.ID }, func(g *GroupBasic) { g.IsReadOnly = true },
+		func(g *tidgroup.GroupBasic) string { return g.ID }, func(g *tidgroup.GroupBasic) { g.IsReadOnly = true },
 		managedresource.TypeGroup); err != nil {
 		// The list is still right about everything else, and every write to such a group is refused
 		// whatever the list said, so it is served without the flag rather than failed.
@@ -1930,7 +1953,7 @@ func (gs *groupService) markManagedReadOnly(ctx context.Context, groups []GroupB
 // organization unit owns the member or has it shared with it, skipping the rest. Nothing is written
 // when groups are declarative-only, since the declarative store holds no writable memberships.
 func (gs *groupService) AddMemberToExistingGroups(
-	ctx context.Context, member Member, groupIDs []string,
+	ctx context.Context, member tidgroup.Member, groupIDs []string,
 ) *tidcommon.ServiceError {
 	if len(groupIDs) == 0 || isGroupDeclarativeModeEnabled() {
 		return nil
@@ -1939,7 +1962,7 @@ func (gs *groupService) AddMemberToExistingGroups(
 	if svcErr != nil {
 		return svcErr
 	}
-	entityIDs, memberGroupIDs := splitMemberIDs([]Member{member})
+	entityIDs, memberGroupIDs := splitMemberIDs([]tidgroup.Member{member})
 	available := make([]string, 0, len(groups))
 	for _, id := range slices.Sorted(maps.Keys(groups)) {
 		unavailableIDs, err := gs.findMembersNotAvailableInOU(ctx, groups[id].OUID, entityIDs, memberGroupIDs)
@@ -1956,15 +1979,18 @@ func (gs *groupService) AddMemberToExistingGroups(
 	if len(available) == 0 {
 		return nil
 	}
-	return gs.AddMembersToGroups(ctx, []Member{member}, available)
+	return gs.AddMembersToGroups(ctx, []tidgroup.Member{member}, available)
 }
 
 // GetMemberGroupIDs returns the IDs of the groups the member directly belongs to.
-func (gs *groupService) GetMemberGroupIDs(ctx context.Context, member Member) ([]string, *tidcommon.ServiceError) {
-	if svcErr := validateMemberTypes([]Member{member}); svcErr != nil {
+func (gs *groupService) GetMemberGroupIDs(
+	ctx context.Context,
+	member tidgroup.Member,
+) ([]string, *tidcommon.ServiceError) {
+	if svcErr := validateMemberTypes([]tidgroup.Member{member}); svcErr != nil {
 		return nil, svcErr
 	}
-	stored := normalizeMembers([]Member{member})[0]
+	stored := normalizeMembers([]tidgroup.Member{member})[0]
 	groupIDs, err := gs.groupStore.GetMemberGroupIDs(ctx, string(stored.Type), stored.ID)
 	if err != nil {
 		gs.logger.Error(ctx, "Failed to get the member's groups", log.MaskedString("memberID", member.ID),
@@ -1981,8 +2007,8 @@ func (gs *groupService) IsDeclarativeOnly() bool {
 }
 
 // convertGroupDAOToGroup constructs a Group from a GroupDAO.
-func convertGroupDAOToGroup(groupDAO GroupDAO) Group {
-	return Group{
+func convertGroupDAOToGroup(groupDAO GroupDAO) tidgroup.Group {
+	return tidgroup.Group{
 		ID:          groupDAO.ID,
 		Name:        groupDAO.Name,
 		Description: groupDAO.Description,
@@ -1994,8 +2020,8 @@ func convertGroupDAOToGroup(groupDAO GroupDAO) Group {
 }
 
 // buildGroupBasic constructs a GroupBasic from a GroupBasicDAO.
-func buildGroupBasic(groupDAO GroupBasicDAO) GroupBasic {
-	return GroupBasic{
+func buildGroupBasic(groupDAO GroupBasicDAO) tidgroup.GroupBasic {
+	return tidgroup.GroupBasic{
 		ID:          groupDAO.ID,
 		Name:        groupDAO.Name,
 		Description: groupDAO.Description,
@@ -2006,7 +2032,7 @@ func buildGroupBasic(groupDAO GroupBasicDAO) GroupBasic {
 }
 
 // populateGroupOUHandles resolves OU handles for a slice of groups in-place.
-func (gs *groupService) populateGroupOUHandles(ctx context.Context, groups []GroupBasic, logger *log.Logger) {
+func (gs *groupService) populateGroupOUHandles(ctx context.Context, groups []tidgroup.GroupBasic, logger *log.Logger) {
 	ouIDs := make([]string, 0, len(groups))
 	seen := make(map[string]bool, len(groups))
 	for _, g := range groups {
@@ -2102,7 +2128,7 @@ func (gs *groupService) GetTransitiveMemberEntities(
 				return nil, svcErr
 			}
 			for _, member := range members {
-				if member.Type == MemberTypeGroup {
+				if member.Type == tidgroup.MemberTypeGroup {
 					if _, seen := visitedGroups[member.ID]; seen {
 						continue
 					}
@@ -2129,7 +2155,7 @@ func (gs *groupService) GetTransitiveMemberEntities(
 
 // GetDirectGroupMember returns the group's direct member with the given ID, or nil when there is none.
 func (gs *groupService) GetDirectGroupMember(ctx context.Context, groupID, memberID string) (
-	*Member, *tidcommon.ServiceError) {
+	*tidgroup.Member, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
 	if svcErr := gs.checkGroupReadable(ctx, groupID, logger); svcErr != nil {
@@ -2146,7 +2172,7 @@ func (gs *groupService) GetDirectGroupMember(ctx context.Context, groupID, membe
 	}
 
 	// An orphaned entity member is dropped, as a membership listing drops it.
-	resolved, svcErr := gs.resolveMembers(ctx, []Member{*member}, false, logger)
+	resolved, svcErr := gs.resolveMembers(ctx, []tidgroup.Member{*member}, false, logger)
 	if svcErr != nil || len(resolved) == 0 {
 		return nil, svcErr
 	}
@@ -2176,8 +2202,8 @@ func (gs *groupService) checkGroupReadable(ctx context.Context, groupID string,
 
 // allGroupMembers returns every direct member of the group, reading all pages.
 func (gs *groupService) allGroupMembers(ctx context.Context, groupID string) (
-	[]Member, *tidcommon.ServiceError) {
-	members := []Member{}
+	[]tidgroup.Member, *tidcommon.ServiceError) {
+	members := []tidgroup.Member{}
 	for offset := 0; ; offset += serverconst.MaxPageSize {
 		page, svcErr := gs.GetGroupMembers(ctx, groupID, serverconst.MaxPageSize, offset, false)
 		if svcErr != nil {
@@ -2247,8 +2273,8 @@ func (gs *groupService) validateAndProcessHandlePath(handlePath string) *tidcomm
 // GetResourceDependencies implements resourcedependency.Provider. Group memberships are cleaned up
 // via cascade rather than surfaced as blocking usages, so no dependencies are reported here.
 func (gs *groupService) GetResourceDependencies(
-	_ context.Context, _, _ string) ([]resourcedependency.ResourceDependency, error) {
-	return []resourcedependency.ResourceDependency{}, nil
+	_ context.Context, _, _ string) ([]tidservices.ResourceDependency, error) {
+	return []tidservices.ResourceDependency{}, nil
 }
 
 // CascadeDeleteDependencies implements resourcedependency.CascadeDeleter. It removes the group
@@ -2256,14 +2282,14 @@ func (gs *groupService) GetResourceDependencies(
 // principals (stored as entity members) are handled; other resource types have no memberships.
 func (gs *groupService) CascadeDeleteDependencies(
 	ctx context.Context, resourceType, id string) (int, error) {
-	var memberType MemberType
+	var memberType tidgroup.MemberType
 	switch resourceType {
 	case resourcedependency.ResourceTypeUser,
 		resourcedependency.ResourceTypeApplication,
 		resourcedependency.ResourceTypeAgent:
-		memberType = memberTypeEntity
+		memberType = tidgroup.MemberTypeEntity
 	case resourcedependency.ResourceTypeGroup:
-		memberType = MemberTypeGroup
+		memberType = tidgroup.MemberTypeGroup
 	default:
 		return 0, nil
 	}

@@ -28,7 +28,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/oauth/oauth2/revocation"
 	"github.com/thunder-id/thunderid/internal/oauth/oauth2/utils"
 	sharedrevocation "github.com/thunder-id/thunderid/internal/revocation"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/jose/jwt"
 	"github.com/thunder-id/thunderid/tests/mocks/idp/idpmock"
@@ -2972,17 +2971,17 @@ func (suite *ExternalIDPValidatorTestSuite) SetupTest() {
 
 // buildExternalIDPDTOs builds a minimal []providers.IDPDTO for the standard test external IDP.
 func buildExternalIDPDTOs() []providers.IDPDTO {
-	propTokenExchange, _ := cmodels.NewProperty(idp.PropTokenExchangeEnabled, "true", false)
-	propJWKS, _ := cmodels.NewProperty(idp.PropJwksEndpoint, testExternalJWKS, false)
-	propIssuer, _ := cmodels.NewProperty(idp.PropIssuer, testExternalIssuer, false)
+	propTokenExchange, _ := providers.NewProperty(idp.PropTokenExchangeEnabled, "true", false)
+	propJWKS, _ := providers.NewProperty(idp.PropJwksEndpoint, testExternalJWKS, false)
+	propIssuer, _ := providers.NewProperty(idp.PropIssuer, testExternalIssuer, false)
 	return []providers.IDPDTO{
-		{Properties: []cmodels.Property{*propTokenExchange, *propJWKS, *propIssuer}},
+		{Properties: []providers.Property{*propTokenExchange, *propJWKS, *propIssuer}},
 	}
 }
 
 func buildExternalIDPDTOsWithAudience() []providers.IDPDTO {
 	idpDTOs := buildExternalIDPDTOs()
-	propAudience, _ := cmodels.NewProperty(idp.PropTrustedTokenAudience, testTrustedTokenAudience, false)
+	propAudience, _ := providers.NewProperty(idp.PropTrustedTokenAudience, testTrustedTokenAudience, false)
 	idpDTOs[0].Properties = append(idpDTOs[0].Properties, *propAudience)
 	return idpDTOs
 }
@@ -3340,11 +3339,11 @@ func (suite *ExternalIDPValidatorTestSuite) TestValidateSubjectToken_ExternalIDP
 	}
 	token := suite.createExternalJWT(claims)
 
-	propTokenExchange, _ := cmodels.NewProperty(idp.PropTokenExchangeEnabled, "false", false)
-	propJWKS, _ := cmodels.NewProperty(idp.PropJwksEndpoint, testExternalJWKS, false)
-	propIssuer, _ := cmodels.NewProperty(idp.PropIssuer, testExternalIssuer, false)
+	propTokenExchange, _ := providers.NewProperty(idp.PropTokenExchangeEnabled, "false", false)
+	propJWKS, _ := providers.NewProperty(idp.PropJwksEndpoint, testExternalJWKS, false)
+	propIssuer, _ := providers.NewProperty(idp.PropIssuer, testExternalIssuer, false)
 	idpDTOs := []providers.IDPDTO{
-		{Properties: []cmodels.Property{*propTokenExchange, *propJWKS, *propIssuer}},
+		{Properties: []providers.Property{*propTokenExchange, *propJWKS, *propIssuer}},
 	}
 
 	suite.mockIDPService.On("GetIdentityProvidersByProperty", context.Background(),
@@ -3368,10 +3367,10 @@ func (suite *ExternalIDPValidatorTestSuite) TestValidateSubjectToken_ExternalIDP
 	}
 	token := suite.createExternalJWT(claims)
 
-	propTokenExchange, _ := cmodels.NewProperty(idp.PropTokenExchangeEnabled, "true", false)
-	propIssuer, _ := cmodels.NewProperty(idp.PropIssuer, testExternalIssuer, false)
+	propTokenExchange, _ := providers.NewProperty(idp.PropTokenExchangeEnabled, "true", false)
+	propIssuer, _ := providers.NewProperty(idp.PropIssuer, testExternalIssuer, false)
 	idpDTOs := []providers.IDPDTO{
-		{Properties: []cmodels.Property{*propTokenExchange, *propIssuer}},
+		{Properties: []providers.Property{*propTokenExchange, *propIssuer}},
 	}
 
 	suite.mockIDPService.On("GetIdentityProvidersByProperty", context.Background(),
@@ -3639,11 +3638,11 @@ func (suite *IDJAGValidatorTestSuite) SetupTest() {
 
 // buildIDJAGIDPDTOs builds a []providers.IDPDTO for a trusted external IdP with ID-JAG enabled.
 func buildIDJAGIDPDTOs() []providers.IDPDTO {
-	propIDJag, _ := cmodels.NewProperty(idp.PropIDJagEnabled, "true", false)
-	propJWKS, _ := cmodels.NewProperty(idp.PropJwksEndpoint, testExternalJWKS, false)
-	propIssuer, _ := cmodels.NewProperty(idp.PropIssuer, testExternalIssuer, false)
+	propIDJag, _ := providers.NewProperty(idp.PropIDJagEnabled, "true", false)
+	propJWKS, _ := providers.NewProperty(idp.PropJwksEndpoint, testExternalJWKS, false)
+	propIssuer, _ := providers.NewProperty(idp.PropIssuer, testExternalIssuer, false)
 	return []providers.IDPDTO{
-		{Properties: []cmodels.Property{*propIDJag, *propJWKS, *propIssuer}},
+		{Properties: []providers.Property{*propIDJag, *propJWKS, *propIssuer}},
 	}
 }
 
@@ -3760,11 +3759,11 @@ func (suite *IDJAGValidatorTestSuite) TestValidateIDJAGAssertion_IDJagNotEnabled
 	assertion := suite.createAssertion(jwt.TokenTypeIDJAG, suite.idjagClaims())
 
 	// IdP has token exchange enabled but NOT ID-JAG.
-	propTokenExchange, _ := cmodels.NewProperty(idp.PropTokenExchangeEnabled, "true", false)
-	propJWKS, _ := cmodels.NewProperty(idp.PropJwksEndpoint, testExternalJWKS, false)
-	propIssuer, _ := cmodels.NewProperty(idp.PropIssuer, testExternalIssuer, false)
+	propTokenExchange, _ := providers.NewProperty(idp.PropTokenExchangeEnabled, "true", false)
+	propJWKS, _ := providers.NewProperty(idp.PropJwksEndpoint, testExternalJWKS, false)
+	propIssuer, _ := providers.NewProperty(idp.PropIssuer, testExternalIssuer, false)
 	idpDTOs := []providers.IDPDTO{
-		{Properties: []cmodels.Property{*propTokenExchange, *propJWKS, *propIssuer}},
+		{Properties: []providers.Property{*propTokenExchange, *propJWKS, *propIssuer}},
 	}
 	suite.mockIDPService.On("GetIdentityProvidersByProperty", context.Background(),
 		idp.PropIssuer, testExternalIssuer).Return(idpDTOs, nil)

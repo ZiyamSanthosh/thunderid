@@ -8,6 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 )
 
 // newDefinitionStoreInterfaceMock creates a new instance of definitionStoreInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -113,7 +114,7 @@ func (_c *definitionStoreInterfaceMock_CountPresentationDefinitionsByProject_Cal
 }
 
 // CreatePresentationDefinition provides a mock function for the type definitionStoreInterfaceMock
-func (_mock *definitionStoreInterfaceMock) CreatePresentationDefinition(ctx context.Context, dto PresentationDefinitionDTO) error {
+func (_mock *definitionStoreInterfaceMock) CreatePresentationDefinition(ctx context.Context, dto presentation.PresentationDefinitionDTO) error {
 	ret := _mock.Called(ctx, dto)
 
 	if len(ret) == 0 {
@@ -121,7 +122,7 @@ func (_mock *definitionStoreInterfaceMock) CreatePresentationDefinition(ctx cont
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, PresentationDefinitionDTO) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, presentation.PresentationDefinitionDTO) error); ok {
 		r0 = returnFunc(ctx, dto)
 	} else {
 		r0 = ret.Error(0)
@@ -136,20 +137,20 @@ type definitionStoreInterfaceMock_CreatePresentationDefinition_Call struct {
 
 // CreatePresentationDefinition is a helper method to define mock.On call
 //   - ctx context.Context
-//   - dto PresentationDefinitionDTO
+//   - dto presentation.PresentationDefinitionDTO
 func (_e *definitionStoreInterfaceMock_Expecter) CreatePresentationDefinition(ctx any, dto any) *definitionStoreInterfaceMock_CreatePresentationDefinition_Call {
 	return &definitionStoreInterfaceMock_CreatePresentationDefinition_Call{Call: _e.mock.On("CreatePresentationDefinition", ctx, dto)}
 }
 
-func (_c *definitionStoreInterfaceMock_CreatePresentationDefinition_Call) Run(run func(ctx context.Context, dto PresentationDefinitionDTO)) *definitionStoreInterfaceMock_CreatePresentationDefinition_Call {
+func (_c *definitionStoreInterfaceMock_CreatePresentationDefinition_Call) Run(run func(ctx context.Context, dto presentation.PresentationDefinitionDTO)) *definitionStoreInterfaceMock_CreatePresentationDefinition_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 PresentationDefinitionDTO
+		var arg1 presentation.PresentationDefinitionDTO
 		if args[1] != nil {
-			arg1 = args[1].(PresentationDefinitionDTO)
+			arg1 = args[1].(presentation.PresentationDefinitionDTO)
 		}
 		run(
 			arg0,
@@ -164,7 +165,7 @@ func (_c *definitionStoreInterfaceMock_CreatePresentationDefinition_Call) Return
 	return _c
 }
 
-func (_c *definitionStoreInterfaceMock_CreatePresentationDefinition_Call) RunAndReturn(run func(ctx context.Context, dto PresentationDefinitionDTO) error) *definitionStoreInterfaceMock_CreatePresentationDefinition_Call {
+func (_c *definitionStoreInterfaceMock_CreatePresentationDefinition_Call) RunAndReturn(run func(ctx context.Context, dto presentation.PresentationDefinitionDTO) error) *definitionStoreInterfaceMock_CreatePresentationDefinition_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -227,23 +228,23 @@ func (_c *definitionStoreInterfaceMock_DeletePresentationDefinition_Call) RunAnd
 }
 
 // GetPresentationDefinitionByHandle provides a mock function for the type definitionStoreInterfaceMock
-func (_mock *definitionStoreInterfaceMock) GetPresentationDefinitionByHandle(ctx context.Context, handle string) (*PresentationDefinitionDTO, error) {
+func (_mock *definitionStoreInterfaceMock) GetPresentationDefinitionByHandle(ctx context.Context, handle string) (*presentation.PresentationDefinitionDTO, error) {
 	ret := _mock.Called(ctx, handle)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetPresentationDefinitionByHandle")
 	}
 
-	var r0 *PresentationDefinitionDTO
+	var r0 *presentation.PresentationDefinitionDTO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*PresentationDefinitionDTO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*presentation.PresentationDefinitionDTO, error)); ok {
 		return returnFunc(ctx, handle)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *PresentationDefinitionDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *presentation.PresentationDefinitionDTO); ok {
 		r0 = returnFunc(ctx, handle)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*PresentationDefinitionDTO)
+			r0 = ret.Get(0).(*presentation.PresentationDefinitionDTO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -284,34 +285,34 @@ func (_c *definitionStoreInterfaceMock_GetPresentationDefinitionByHandle_Call) R
 	return _c
 }
 
-func (_c *definitionStoreInterfaceMock_GetPresentationDefinitionByHandle_Call) Return(presentationDefinitionDTO *PresentationDefinitionDTO, err error) *definitionStoreInterfaceMock_GetPresentationDefinitionByHandle_Call {
+func (_c *definitionStoreInterfaceMock_GetPresentationDefinitionByHandle_Call) Return(presentationDefinitionDTO *presentation.PresentationDefinitionDTO, err error) *definitionStoreInterfaceMock_GetPresentationDefinitionByHandle_Call {
 	_c.Call.Return(presentationDefinitionDTO, err)
 	return _c
 }
 
-func (_c *definitionStoreInterfaceMock_GetPresentationDefinitionByHandle_Call) RunAndReturn(run func(ctx context.Context, handle string) (*PresentationDefinitionDTO, error)) *definitionStoreInterfaceMock_GetPresentationDefinitionByHandle_Call {
+func (_c *definitionStoreInterfaceMock_GetPresentationDefinitionByHandle_Call) RunAndReturn(run func(ctx context.Context, handle string) (*presentation.PresentationDefinitionDTO, error)) *definitionStoreInterfaceMock_GetPresentationDefinitionByHandle_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetPresentationDefinitionByID provides a mock function for the type definitionStoreInterfaceMock
-func (_mock *definitionStoreInterfaceMock) GetPresentationDefinitionByID(ctx context.Context, id string) (*PresentationDefinitionDTO, error) {
+func (_mock *definitionStoreInterfaceMock) GetPresentationDefinitionByID(ctx context.Context, id string) (*presentation.PresentationDefinitionDTO, error) {
 	ret := _mock.Called(ctx, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetPresentationDefinitionByID")
 	}
 
-	var r0 *PresentationDefinitionDTO
+	var r0 *presentation.PresentationDefinitionDTO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*PresentationDefinitionDTO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*presentation.PresentationDefinitionDTO, error)); ok {
 		return returnFunc(ctx, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *PresentationDefinitionDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *presentation.PresentationDefinitionDTO); ok {
 		r0 = returnFunc(ctx, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*PresentationDefinitionDTO)
+			r0 = ret.Get(0).(*presentation.PresentationDefinitionDTO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -352,12 +353,12 @@ func (_c *definitionStoreInterfaceMock_GetPresentationDefinitionByID_Call) Run(r
 	return _c
 }
 
-func (_c *definitionStoreInterfaceMock_GetPresentationDefinitionByID_Call) Return(presentationDefinitionDTO *PresentationDefinitionDTO, err error) *definitionStoreInterfaceMock_GetPresentationDefinitionByID_Call {
+func (_c *definitionStoreInterfaceMock_GetPresentationDefinitionByID_Call) Return(presentationDefinitionDTO *presentation.PresentationDefinitionDTO, err error) *definitionStoreInterfaceMock_GetPresentationDefinitionByID_Call {
 	_c.Call.Return(presentationDefinitionDTO, err)
 	return _c
 }
 
-func (_c *definitionStoreInterfaceMock_GetPresentationDefinitionByID_Call) RunAndReturn(run func(ctx context.Context, id string) (*PresentationDefinitionDTO, error)) *definitionStoreInterfaceMock_GetPresentationDefinitionByID_Call {
+func (_c *definitionStoreInterfaceMock_GetPresentationDefinitionByID_Call) RunAndReturn(run func(ctx context.Context, id string) (*presentation.PresentationDefinitionDTO, error)) *definitionStoreInterfaceMock_GetPresentationDefinitionByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -429,23 +430,23 @@ func (_c *definitionStoreInterfaceMock_IsPresentationDefinitionDeclarative_Call)
 }
 
 // ListPresentationDefinitionSummaries provides a mock function for the type definitionStoreInterfaceMock
-func (_mock *definitionStoreInterfaceMock) ListPresentationDefinitionSummaries(ctx context.Context) ([]PresentationDefinitionList, error) {
+func (_mock *definitionStoreInterfaceMock) ListPresentationDefinitionSummaries(ctx context.Context) ([]presentation.PresentationDefinitionList, error) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListPresentationDefinitionSummaries")
 	}
 
-	var r0 []PresentationDefinitionList
+	var r0 []presentation.PresentationDefinitionList
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]PresentationDefinitionList, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]presentation.PresentationDefinitionList, error)); ok {
 		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []PresentationDefinitionList); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []presentation.PresentationDefinitionList); ok {
 		r0 = returnFunc(ctx)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]PresentationDefinitionList)
+			r0 = ret.Get(0).([]presentation.PresentationDefinitionList)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
@@ -480,34 +481,34 @@ func (_c *definitionStoreInterfaceMock_ListPresentationDefinitionSummaries_Call)
 	return _c
 }
 
-func (_c *definitionStoreInterfaceMock_ListPresentationDefinitionSummaries_Call) Return(presentationDefinitionLists []PresentationDefinitionList, err error) *definitionStoreInterfaceMock_ListPresentationDefinitionSummaries_Call {
+func (_c *definitionStoreInterfaceMock_ListPresentationDefinitionSummaries_Call) Return(presentationDefinitionLists []presentation.PresentationDefinitionList, err error) *definitionStoreInterfaceMock_ListPresentationDefinitionSummaries_Call {
 	_c.Call.Return(presentationDefinitionLists, err)
 	return _c
 }
 
-func (_c *definitionStoreInterfaceMock_ListPresentationDefinitionSummaries_Call) RunAndReturn(run func(ctx context.Context) ([]PresentationDefinitionList, error)) *definitionStoreInterfaceMock_ListPresentationDefinitionSummaries_Call {
+func (_c *definitionStoreInterfaceMock_ListPresentationDefinitionSummaries_Call) RunAndReturn(run func(ctx context.Context) ([]presentation.PresentationDefinitionList, error)) *definitionStoreInterfaceMock_ListPresentationDefinitionSummaries_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListPresentationDefinitionSummariesByOUID provides a mock function for the type definitionStoreInterfaceMock
-func (_mock *definitionStoreInterfaceMock) ListPresentationDefinitionSummariesByOUID(ctx context.Context, ouID string) ([]PresentationDefinitionList, error) {
+func (_mock *definitionStoreInterfaceMock) ListPresentationDefinitionSummariesByOUID(ctx context.Context, ouID string) ([]presentation.PresentationDefinitionList, error) {
 	ret := _mock.Called(ctx, ouID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListPresentationDefinitionSummariesByOUID")
 	}
 
-	var r0 []PresentationDefinitionList
+	var r0 []presentation.PresentationDefinitionList
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]PresentationDefinitionList, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]presentation.PresentationDefinitionList, error)); ok {
 		return returnFunc(ctx, ouID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []PresentationDefinitionList); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []presentation.PresentationDefinitionList); ok {
 		r0 = returnFunc(ctx, ouID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]PresentationDefinitionList)
+			r0 = ret.Get(0).([]presentation.PresentationDefinitionList)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -548,34 +549,34 @@ func (_c *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByOUID
 	return _c
 }
 
-func (_c *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByOUID_Call) Return(presentationDefinitionLists []PresentationDefinitionList, err error) *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByOUID_Call {
+func (_c *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByOUID_Call) Return(presentationDefinitionLists []presentation.PresentationDefinitionList, err error) *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByOUID_Call {
 	_c.Call.Return(presentationDefinitionLists, err)
 	return _c
 }
 
-func (_c *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByOUID_Call) RunAndReturn(run func(ctx context.Context, ouID string) ([]PresentationDefinitionList, error)) *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByOUID_Call {
+func (_c *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByOUID_Call) RunAndReturn(run func(ctx context.Context, ouID string) ([]presentation.PresentationDefinitionList, error)) *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByOUID_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListPresentationDefinitionSummariesByProject provides a mock function for the type definitionStoreInterfaceMock
-func (_mock *definitionStoreInterfaceMock) ListPresentationDefinitionSummariesByProject(ctx context.Context, projectID string) ([]PresentationDefinitionList, error) {
+func (_mock *definitionStoreInterfaceMock) ListPresentationDefinitionSummariesByProject(ctx context.Context, projectID string) ([]presentation.PresentationDefinitionList, error) {
 	ret := _mock.Called(ctx, projectID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListPresentationDefinitionSummariesByProject")
 	}
 
-	var r0 []PresentationDefinitionList
+	var r0 []presentation.PresentationDefinitionList
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]PresentationDefinitionList, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]presentation.PresentationDefinitionList, error)); ok {
 		return returnFunc(ctx, projectID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []PresentationDefinitionList); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []presentation.PresentationDefinitionList); ok {
 		r0 = returnFunc(ctx, projectID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]PresentationDefinitionList)
+			r0 = ret.Get(0).([]presentation.PresentationDefinitionList)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -616,34 +617,34 @@ func (_c *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByProj
 	return _c
 }
 
-func (_c *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByProject_Call) Return(presentationDefinitionLists []PresentationDefinitionList, err error) *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByProject_Call {
+func (_c *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByProject_Call) Return(presentationDefinitionLists []presentation.PresentationDefinitionList, err error) *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByProject_Call {
 	_c.Call.Return(presentationDefinitionLists, err)
 	return _c
 }
 
-func (_c *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string) ([]PresentationDefinitionList, error)) *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByProject_Call {
+func (_c *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string) ([]presentation.PresentationDefinitionList, error)) *definitionStoreInterfaceMock_ListPresentationDefinitionSummariesByProject_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListPresentationDefinitions provides a mock function for the type definitionStoreInterfaceMock
-func (_mock *definitionStoreInterfaceMock) ListPresentationDefinitions(ctx context.Context) ([]PresentationDefinitionDTO, error) {
+func (_mock *definitionStoreInterfaceMock) ListPresentationDefinitions(ctx context.Context) ([]presentation.PresentationDefinitionDTO, error) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListPresentationDefinitions")
 	}
 
-	var r0 []PresentationDefinitionDTO
+	var r0 []presentation.PresentationDefinitionDTO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]PresentationDefinitionDTO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]presentation.PresentationDefinitionDTO, error)); ok {
 		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []PresentationDefinitionDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []presentation.PresentationDefinitionDTO); ok {
 		r0 = returnFunc(ctx)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]PresentationDefinitionDTO)
+			r0 = ret.Get(0).([]presentation.PresentationDefinitionDTO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
@@ -678,18 +679,18 @@ func (_c *definitionStoreInterfaceMock_ListPresentationDefinitions_Call) Run(run
 	return _c
 }
 
-func (_c *definitionStoreInterfaceMock_ListPresentationDefinitions_Call) Return(presentationDefinitionDTOs []PresentationDefinitionDTO, err error) *definitionStoreInterfaceMock_ListPresentationDefinitions_Call {
+func (_c *definitionStoreInterfaceMock_ListPresentationDefinitions_Call) Return(presentationDefinitionDTOs []presentation.PresentationDefinitionDTO, err error) *definitionStoreInterfaceMock_ListPresentationDefinitions_Call {
 	_c.Call.Return(presentationDefinitionDTOs, err)
 	return _c
 }
 
-func (_c *definitionStoreInterfaceMock_ListPresentationDefinitions_Call) RunAndReturn(run func(ctx context.Context) ([]PresentationDefinitionDTO, error)) *definitionStoreInterfaceMock_ListPresentationDefinitions_Call {
+func (_c *definitionStoreInterfaceMock_ListPresentationDefinitions_Call) RunAndReturn(run func(ctx context.Context) ([]presentation.PresentationDefinitionDTO, error)) *definitionStoreInterfaceMock_ListPresentationDefinitions_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UpdatePresentationDefinition provides a mock function for the type definitionStoreInterfaceMock
-func (_mock *definitionStoreInterfaceMock) UpdatePresentationDefinition(ctx context.Context, dto PresentationDefinitionDTO) error {
+func (_mock *definitionStoreInterfaceMock) UpdatePresentationDefinition(ctx context.Context, dto presentation.PresentationDefinitionDTO) error {
 	ret := _mock.Called(ctx, dto)
 
 	if len(ret) == 0 {
@@ -697,7 +698,7 @@ func (_mock *definitionStoreInterfaceMock) UpdatePresentationDefinition(ctx cont
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, PresentationDefinitionDTO) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, presentation.PresentationDefinitionDTO) error); ok {
 		r0 = returnFunc(ctx, dto)
 	} else {
 		r0 = ret.Error(0)
@@ -712,20 +713,20 @@ type definitionStoreInterfaceMock_UpdatePresentationDefinition_Call struct {
 
 // UpdatePresentationDefinition is a helper method to define mock.On call
 //   - ctx context.Context
-//   - dto PresentationDefinitionDTO
+//   - dto presentation.PresentationDefinitionDTO
 func (_e *definitionStoreInterfaceMock_Expecter) UpdatePresentationDefinition(ctx any, dto any) *definitionStoreInterfaceMock_UpdatePresentationDefinition_Call {
 	return &definitionStoreInterfaceMock_UpdatePresentationDefinition_Call{Call: _e.mock.On("UpdatePresentationDefinition", ctx, dto)}
 }
 
-func (_c *definitionStoreInterfaceMock_UpdatePresentationDefinition_Call) Run(run func(ctx context.Context, dto PresentationDefinitionDTO)) *definitionStoreInterfaceMock_UpdatePresentationDefinition_Call {
+func (_c *definitionStoreInterfaceMock_UpdatePresentationDefinition_Call) Run(run func(ctx context.Context, dto presentation.PresentationDefinitionDTO)) *definitionStoreInterfaceMock_UpdatePresentationDefinition_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 PresentationDefinitionDTO
+		var arg1 presentation.PresentationDefinitionDTO
 		if args[1] != nil {
-			arg1 = args[1].(PresentationDefinitionDTO)
+			arg1 = args[1].(presentation.PresentationDefinitionDTO)
 		}
 		run(
 			arg0,
@@ -740,7 +741,7 @@ func (_c *definitionStoreInterfaceMock_UpdatePresentationDefinition_Call) Return
 	return _c
 }
 
-func (_c *definitionStoreInterfaceMock_UpdatePresentationDefinition_Call) RunAndReturn(run func(ctx context.Context, dto PresentationDefinitionDTO) error) *definitionStoreInterfaceMock_UpdatePresentationDefinition_Call {
+func (_c *definitionStoreInterfaceMock_UpdatePresentationDefinition_Call) RunAndReturn(run func(ctx context.Context, dto presentation.PresentationDefinitionDTO) error) *definitionStoreInterfaceMock_UpdatePresentationDefinition_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -14,6 +14,11 @@ import (
 	"slices"
 	"strings"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -52,77 +57,77 @@ var (
 // FlowMgtServiceInterface defines the interface for the flow management service.
 type FlowMgtServiceInterface interface {
 	ListFlows(ctx context.Context, limit, offset int, flowType providers.FlowType) (
-		*FlowListResponse, *tidcommon.ServiceError)
+		*tidflow.FlowListResponse, *tidcommon.ServiceError)
 	// ListFlowsByProject lists the flows of a project, narrowed to the ones an organization unit owns when ouID is
 	// set.
 	ListFlowsByProject(ctx context.Context, projectID, ouID string, flowType providers.FlowType, limit, offset int) (
-		*FlowListResponse, *tidcommon.ServiceError)
+		*tidflow.FlowListResponse, *tidcommon.ServiceError)
 	ProjectHasFlows(ctx context.Context, projectID string) (bool, *tidcommon.ServiceError)
 	CreateFlow(
 		ctx context.Context,
-		flowDef *FlowDefinition,
+		flowDef *tidflow.FlowDefinition,
 	) (*providers.CompleteFlowDefinition, *tidcommon.ServiceError)
 	GetFlow(ctx context.Context, flowID string) (*providers.CompleteFlowDefinition, *tidcommon.ServiceError)
 	GetFlowByHandle(ctx context.Context, handle string, flowType providers.FlowType) (
 		*providers.CompleteFlowDefinition, *tidcommon.ServiceError)
-	UpdateFlow(ctx context.Context, flowID string, flowDef *FlowDefinition) (
+	UpdateFlow(ctx context.Context, flowID string, flowDef *tidflow.FlowDefinition) (
 		*providers.CompleteFlowDefinition, *tidcommon.ServiceError)
 	DeleteFlow(ctx context.Context, flowID string) *tidcommon.ServiceError
-	ListFlowVersions(ctx context.Context, flowID string) (*FlowVersionListResponse, *tidcommon.ServiceError)
-	GetFlowVersion(ctx context.Context, flowID string, version int) (*FlowVersion, *tidcommon.ServiceError)
+	ListFlowVersions(ctx context.Context, flowID string) (*tidflow.FlowVersionListResponse, *tidcommon.ServiceError)
+	GetFlowVersion(ctx context.Context, flowID string, version int) (*tidflow.FlowVersion, *tidcommon.ServiceError)
 	RestoreFlowVersion(ctx context.Context, flowID string, version int) (
 		*providers.CompleteFlowDefinition, *tidcommon.ServiceError)
 	GetGraph(ctx context.Context, flowID string) (core.GraphInterface, *tidcommon.ServiceError)
 	IsValidFlow(ctx context.Context, flowID string, flowType providers.FlowType) (bool, *tidcommon.ServiceError)
-	GetReachableCallTargets(ctx context.Context, flowID string) ([]CallTarget, *tidcommon.ServiceError)
+	GetReachableCallTargets(ctx context.Context, flowID string) ([]tidflow.CallTarget, *tidcommon.ServiceError)
 	SetDependencyRegistry(r resourcedependency.Registry)
 	GetFlowUsages(ctx context.Context, flowID string) (
-		*resourcedependency.DependenciesResponse, *tidcommon.ServiceError)
+		*tidservices.DependenciesResponse, *tidcommon.ServiceError)
 	GetResourceDependencies(
-		ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error)
+		ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error)
 	ResolveEffectiveFlowID(ctx context.Context, overriddenFlowID, ouID string, flowType providers.FlowType) (
 		string, *tidcommon.ServiceError)
 	GetSystemFlow(ctx context.Context, handle string) (*providers.CompleteFlowDefinition, *tidcommon.ServiceError)
-	ResolveFlowOU(ctx context.Context, flowDef *FlowDefinition) *tidcommon.ServiceError
+	ResolveFlowOU(ctx context.Context, flowDef *tidflow.FlowDefinition) *tidcommon.ServiceError
 
 	// ListFlowsForOU lists the flows an organization unit owns and the ones shared with it.
 	ListFlowsForOU(ctx context.Context, ouID string, flowType providers.FlowType, limit, offset int) (
-		*FlowListResponse, *tidcommon.ServiceError)
+		*tidflow.FlowListResponse, *tidcommon.ServiceError)
 	// GetFlowForOU returns a flow as one organization unit sees it: whole when it owns it, its variables when the
 	// flow was shared with it.
-	GetFlowForOU(ctx context.Context, flowID, ouID string) (*FlowView, *tidcommon.ServiceError)
+	GetFlowForOU(ctx context.Context, flowID, ouID string) (*tidflow.FlowView, *tidcommon.ServiceError)
 	// GetFlowView returns a flow as the caller sees it: whole in the organization unit that owns it, or as the
 	// organization unit the caller is confined to sees it when the flow is shared there.
-	GetFlowView(ctx context.Context, flowID string) (*FlowView, *tidcommon.ServiceError)
+	GetFlowView(ctx context.Context, flowID string) (*tidflow.FlowView, *tidcommon.ServiceError)
 	// IsFlowVisible reports whether an organization unit owns a flow or was shared it.
 	IsFlowVisible(ctx context.Context, flowID, ouID string) (bool, *tidcommon.ServiceError)
 	// UpdateFlowWithSharing updates a flow and replaces its sharing policies with the ones a document carries, in one
 	// transaction. The policies are checked against the new definition, in place of the policies the flow had, so a
 	// document whose definition and policies agree with each other is accepted whatever the flow held before.
 	UpdateFlowWithSharing(
-		ctx context.Context, flowID string, flowDef *FlowDefinition, policies []sharing.PolicyRequest,
+		ctx context.Context, flowID string, flowDef *tidflow.FlowDefinition, policies []tidsharing.PolicyRequest,
 	) (*providers.CompleteFlowDefinition, *tidcommon.ServiceError)
 	// CheckFlowAccess checks that an organization unit may read, or with write change, the definition of a flow.
 	CheckFlowAccess(ctx context.Context, flowID, ouID string, write bool) *tidcommon.ServiceError
 
-	CreateSharingPolicy(ctx context.Context, flowID string, req sharing.PolicyRequest) (
-		sharing.Policy, *tidcommon.ServiceError)
-	GetSharingPolicy(ctx context.Context, flowID, policyID string) (sharing.Policy, *tidcommon.ServiceError)
+	CreateSharingPolicy(ctx context.Context, flowID string, req tidsharing.PolicyRequest) (
+		tidsharing.Policy, *tidcommon.ServiceError)
+	GetSharingPolicy(ctx context.Context, flowID, policyID string) (tidsharing.Policy, *tidcommon.ServiceError)
 	ListSharingPolicies(ctx context.Context, flowID string, limit, offset int) (
-		sharing.PolicyList, *tidcommon.ServiceError)
-	UpdateSharingPolicy(ctx context.Context, flowID, policyID string, req sharing.PolicyRequest) (
-		sharing.Policy, *tidcommon.ServiceError)
+		tidsharing.PolicyList, *tidcommon.ServiceError)
+	UpdateSharingPolicy(ctx context.Context, flowID, policyID string, req tidsharing.PolicyRequest) (
+		tidsharing.Policy, *tidcommon.ServiceError)
 	DeleteSharingPolicy(ctx context.Context, flowID, policyID string) *tidcommon.ServiceError
 	// ValidateSharingPolicies checks the terms policies state for the variables of a flow, without recording them.
 	ValidateSharingPolicies(
-		ctx context.Context, flowID string, policies []sharing.PolicyRequest) *tidcommon.ServiceError
+		ctx context.Context, flowID string, policies []tidsharing.PolicyRequest) *tidcommon.ServiceError
 	// GetFlowOverlayRules answers what an organization unit may do with the variables of a flow.
-	GetFlowOverlayRules(ctx context.Context, flowID, ouID string) (sharing.ResolvedOverlay, *tidcommon.ServiceError)
+	GetFlowOverlayRules(ctx context.Context, flowID, ouID string) (tidsharing.ResolvedOverlay, *tidcommon.ServiceError)
 	// GetVariables returns the values an organization unit has set for the variables of a flow.
-	GetVariables(ctx context.Context, flowID, ouID string) (*VariablesResponse, *tidcommon.ServiceError)
+	GetVariables(ctx context.Context, flowID, ouID string) (*tidflow.VariablesResponse, *tidcommon.ServiceError)
 	// SetVariables sets the values an organization unit holds for the variables of a flow.
-	SetVariables(ctx context.Context, flowID, ouID string, req SetVariablesRequest) (
-		*VariablesResponse, *tidcommon.ServiceError)
+	SetVariables(ctx context.Context, flowID, ouID string, req tidflow.SetVariablesRequest) (
+		*tidflow.VariablesResponse, *tidcommon.ServiceError)
 	// GetEffectiveVariableValues returns the raw value of every variable of a flow that is not at the owner's
 	// default for an organization unit.
 	GetEffectiveVariableValues(
@@ -136,10 +141,10 @@ type FlowMgtServiceInterface interface {
 // IDs are ever promoted into providers.OrganizationUnit, this can return the contract type and the internal/ou
 // import here goes away.
 type ouProvider interface {
-	GetOrganizationUnit(ctx context.Context, id string) (ou.OrganizationUnit, *tidcommon.ServiceError)
-	ResolveOwner(ctx context.Context, ouID, ouHandle string, errs ou.OwnerErrors) (string, *tidcommon.ServiceError)
+	GetOrganizationUnit(ctx context.Context, id string) (tidou.OrganizationUnit, *tidcommon.ServiceError)
+	ResolveOwner(ctx context.Context, ouID, ouHandle string, errs tidou.OwnerErrors) (string, *tidcommon.ServiceError)
 	ResolveOwnerForUpdate(
-		ctx context.Context, requestedID, requestedHandle, currentID string, errs ou.OwnerErrors,
+		ctx context.Context, requestedID, requestedHandle, currentID string, errs tidou.OwnerErrors,
 	) (string, *tidcommon.ServiceError)
 	GetSystemOUID(ctx context.Context) (string, *tidcommon.ServiceError)
 }
@@ -150,7 +155,7 @@ type projectOUValidator interface {
 }
 
 // flowOwnerErrors are the errors given when the organization unit of a flow is refused.
-var flowOwnerErrors = ou.OwnerErrors{
+var flowOwnerErrors = tidou.OwnerErrors{
 	Required: ErrorFlowOURequired,
 	NotFound: ErrorInvalidFlowOU,
 	Changed:  ErrorOUUpdateNotAllowed,
@@ -188,8 +193,8 @@ type flowMgtService struct {
 
 // notificationTemplateProvider maps a template handle (within a channel) to its id.
 type notificationTemplateProvider interface {
-	GetTemplateByHandle(ctx context.Context, channel notificationtemplate.ChannelType, handle string) (
-		*notificationtemplate.Template, *tidcommon.ServiceError)
+	GetTemplateByHandle(ctx context.Context, channel tidnotificationtemplate.ChannelType, handle string) (
+		*tidnotificationtemplate.Template, *tidcommon.ServiceError)
 }
 
 // newFlowMgtService creates a new instance of flowMgtService.
@@ -239,7 +244,7 @@ func newFlowMgtService(
 
 // ListFlows retrieves a paginated list of flow definitions. Supports optional filtering by flow type.
 func (s *flowMgtService) ListFlows(ctx context.Context, limit, offset int, flowType providers.FlowType) (
-	*FlowListResponse, *tidcommon.ServiceError) {
+	*tidflow.FlowListResponse, *tidcommon.ServiceError) {
 	if limit <= 0 {
 		limit = defaultPageSize
 	}
@@ -259,7 +264,13 @@ func (s *flowMgtService) ListFlows(ctx context.Context, limit, offset int, flowT
 		return nil, svcErr
 	}
 	if !visible {
-		return buildFlowListResponse([]BasicFlowDefinition{}, 0, limit, offset, flowTypeQueryParam(flowType)), nil
+		return buildFlowListResponse(
+			[]tidflow.BasicFlowDefinition{},
+			0,
+			limit,
+			offset,
+			flowTypeQueryParam(flowType),
+		), nil
 	}
 	if ouID != "" {
 		// A caller confined to an organization unit lists what that unit sees: the flows it owns, then the ones
@@ -278,7 +289,7 @@ func (s *flowMgtService) ListFlows(ctx context.Context, limit, offset int, flowT
 	}
 
 	s.markManaged(ctx, flows)
-	listResponse := &FlowListResponse{
+	listResponse := &tidflow.FlowListResponse{
 		TotalResults: totalCount,
 		StartIndex:   offset + 1,
 		Count:        len(flows),
@@ -304,7 +315,7 @@ func (s *flowMgtService) ProjectHasFlows(ctx context.Context, projectID string) 
 // owns when ouID is set. A project that does not exist has none.
 func (s *flowMgtService) ListFlowsByProject(
 	ctx context.Context, projectID, ouID string, flowType providers.FlowType, limit, offset int,
-) (*FlowListResponse, *tidcommon.ServiceError) {
+) (*tidflow.FlowListResponse, *tidcommon.ServiceError) {
 	if flowType != "" && !isValidFlowType(flowType) {
 		return nil, &ErrorInvalidFlowType
 	}
@@ -327,7 +338,7 @@ func (s *flowMgtService) ListFlowsByProject(
 		return nil, svcErr
 	}
 	if projectID == "" || !visible {
-		return buildFlowListResponse([]BasicFlowDefinition{}, 0, limit, offset, extraQuery), nil
+		return buildFlowListResponse([]tidflow.BasicFlowDefinition{}, 0, limit, offset, extraQuery), nil
 	}
 
 	flows, totalCount, err := s.store.ListFlowsByProject(ctx, projectID, ouID, limit, offset, string(flowType))
@@ -345,7 +356,7 @@ func (s *flowMgtService) ListFlowsByProject(
 }
 
 // CreateFlow creates a new flow definition with version 1.
-func (s *flowMgtService) CreateFlow(ctx context.Context, flowDef *FlowDefinition) (
+func (s *flowMgtService) CreateFlow(ctx context.Context, flowDef *tidflow.FlowDefinition) (
 	*providers.CompleteFlowDefinition, *tidcommon.ServiceError) {
 	created, svcErr := s.createFlow(ctx, flowDef)
 	var flowID string
@@ -357,7 +368,7 @@ func (s *flowMgtService) CreateFlow(ctx context.Context, flowDef *FlowDefinition
 }
 
 // createFlow creates a new flow definition with version 1 without publishing its audit event.
-func (s *flowMgtService) createFlow(ctx context.Context, flowDef *FlowDefinition) (
+func (s *flowMgtService) createFlow(ctx context.Context, flowDef *tidflow.FlowDefinition) (
 	*providers.CompleteFlowDefinition, *tidcommon.ServiceError) {
 	if err := s.flowValidator.ValidateFlowDefinition(ctx, flowDef); err != nil {
 		return nil, err
@@ -436,7 +447,7 @@ func (s *flowMgtService) checkProjectGiven(projectID string) *tidcommon.ServiceE
 // to exist. The handle is replaced by the id it resolves to. It is only recorded: nothing restricts what an
 // organization unit can do with a flow it does not own. A flow in a project may leave the organization unit out to be
 // placed in the system organization unit; one it names has to belong to the project.
-func (s *flowMgtService) ResolveFlowOU(ctx context.Context, flowDef *FlowDefinition) *tidcommon.ServiceError {
+func (s *flowMgtService) ResolveFlowOU(ctx context.Context, flowDef *tidflow.FlowDefinition) *tidcommon.ServiceError {
 	var ouID string
 	var svcErr *tidcommon.ServiceError
 	if flowDef.ProjectID != "" && flowDef.OUID == "" && flowDef.OUHandle == "" {
@@ -498,14 +509,14 @@ func (s *flowMgtService) GetFlow(ctx context.Context, flowID string) (
 // GetFlowView returns a flow as the caller sees it. A caller that may read the flows of the organization unit that
 // owns the flow sees the whole definition. A caller refused there and confined to another organization unit the flow
 // is shared into sees the flow as that unit does. Any other caller is refused.
-func (s *flowMgtService) GetFlowView(ctx context.Context, flowID string) (*FlowView, *tidcommon.ServiceError) {
+func (s *flowMgtService) GetFlowView(ctx context.Context, flowID string) (*tidflow.FlowView, *tidcommon.ServiceError) {
 	flow, svcErr := s.getFlow(ctx, flowID)
 	if svcErr != nil {
 		return nil, svcErr
 	}
 	refusal := s.authorizeFlowAction(ctx, security.ActionReadFlow, flow.OUID)
 	if refusal == nil {
-		return &FlowView{Owned: &OwnedFlow{CompleteFlowDefinition: flow, IsOwnedByOU: true}}, nil
+		return &tidflow.FlowView{Owned: &tidflow.OwnedFlow{CompleteFlowDefinition: flow, IsOwnedByOU: true}}, nil
 	}
 	ouID := sysauthz.SharedAccessOU(ctx, s.authzService, flow.OUID, refusal)
 	if ouID == "" {
@@ -556,13 +567,13 @@ func (s *flowMgtService) getFlow(ctx context.Context, flowID string) (
 // The starting flow itself is not included. Cycles are safe: each flow is visited at most once.
 // A missing intermediate flow is treated as a hard error since it means the graph is unbuildable.
 func (s *flowMgtService) GetReachableCallTargets(ctx context.Context, flowID string) (
-	[]CallTarget, *tidcommon.ServiceError) {
+	[]tidflow.CallTarget, *tidcommon.ServiceError) {
 	if flowID == "" {
 		return nil, &ErrorMissingFlowID
 	}
 
 	visited := map[string]struct{}{flowID: {}}
-	results := make([]CallTarget, 0)
+	results := make([]tidflow.CallTarget, 0)
 	queue := []string{flowID}
 
 	for len(queue) > 0 {
@@ -583,7 +594,7 @@ func (s *flowMgtService) GetReachableCallTargets(ctx context.Context, flowID str
 		}
 
 		if current != flowID {
-			results = append(results, CallTarget{
+			results = append(results, tidflow.CallTarget{
 				FlowID:   flow.ID,
 				FlowType: flow.FlowType,
 			})
@@ -614,7 +625,7 @@ func (s *flowMgtService) SetDependencyRegistry(r resourcedependency.Registry) {
 
 // GetFlowUsages returns the resources that reference this flow.
 func (s *flowMgtService) GetFlowUsages(
-	ctx context.Context, flowID string) (*resourcedependency.DependenciesResponse, *tidcommon.ServiceError) {
+	ctx context.Context, flowID string) (*tidservices.DependenciesResponse, *tidcommon.ServiceError) {
 	if flowID == "" {
 		return nil, &ErrorMissingFlowID
 	}
@@ -626,11 +637,11 @@ func (s *flowMgtService) GetFlowUsages(
 	if s.dependencyRegistry == nil {
 		s.logger.Warn(ctx, "Dependency registry not set; returning unknown usages",
 			log.String(logKeyFlowID, flowID))
-		return &resourcedependency.DependenciesResponse{
+		return &tidservices.DependenciesResponse{
 			TotalResults: nil,
 			Count:        0,
 			Summary:      nil,
-			Usages:       []resourcedependency.ResourceDependency{},
+			Usages:       []tidservices.ResourceDependency{},
 		}, nil
 	}
 
@@ -651,7 +662,7 @@ func (s *flowMgtService) GetFlowUsages(
 // it owns and by the flows whose nodes name it as their parentOuId. Such a reference blocks deletion of the
 // target, since the flow would break without it.
 func (s *flowMgtService) GetResourceDependencies(
-	ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error) {
 	// Templates are referenced by handle, not id, so they need a channel-aware path.
 	if resourceType == resourcedependency.ResourceTypeNotificationTemplate {
 		return s.notificationTemplateUsages(ctx, id)
@@ -672,7 +683,7 @@ func (s *flowMgtService) GetResourceDependencies(
 		// The node names agent types by handle, which is how an agent type target is identified.
 		propertyKey, executorName = common.NodePropertyAllowedAgentTypes, executormeta.ExecutorNameAgentTypeResolver
 	default:
-		return []resourcedependency.ResourceDependency{}, nil
+		return []tidservices.ResourceDependency{}, nil
 	}
 
 	return s.referencingFlows(ctx, executorName, propertyKey, id)
@@ -684,14 +695,14 @@ func (s *flowMgtService) GetResourceDependencies(
 // way it uses the connection. Flows that were only shared into an organization unit are not looked at for themselves:
 // the flow is the owner's, and what a unit holds of it is its saved values.
 func (s *flowMgtService) identityProviderUsages(
-	ctx context.Context, id string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, id string) ([]tidservices.ResourceDependency, error) {
 	flows, err := s.store.ListActiveFlowsWithNodes(ctx)
 	if err != nil {
 		// The registry logs provider errors; don't double-log here.
 		return nil, err
 	}
 
-	usages := make([]resourcedependency.ResourceDependency, 0)
+	usages := make([]tidservices.ResourceDependency, 0)
 	for _, flow := range flows {
 		used := flowReferencesResource(flow, "", nodePropertyKeyIDPID, id)
 		if !used {
@@ -700,7 +711,7 @@ func (s *flowMgtService) identityProviderUsages(
 			}
 		}
 		if used {
-			usages = append(usages, resourcedependency.ResourceDependency{
+			usages = append(usages, tidservices.ResourceDependency{
 				ResourceType:     resourcedependency.ResourceTypeFlow,
 				ID:               flow.ID,
 				DisplayName:      flow.Name,
@@ -715,17 +726,17 @@ func (s *flowMgtService) identityProviderUsages(
 // referencingFlows lists the active flows whose nodes carry the given ID in the named property key. A non-empty
 // executorName counts only the nodes that run that executor.
 func (s *flowMgtService) referencingFlows(
-	ctx context.Context, executorName, propertyKey, id string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, executorName, propertyKey, id string) ([]tidservices.ResourceDependency, error) {
 	flows, err := s.store.ListActiveFlowsWithNodes(ctx)
 	if err != nil {
 		// The registry logs provider errors; don't double-log here.
 		return nil, err
 	}
 
-	usages := make([]resourcedependency.ResourceDependency, 0)
+	usages := make([]tidservices.ResourceDependency, 0)
 	for _, flow := range flows {
 		if flowReferencesResource(flow, executorName, propertyKey, id) {
-			usages = append(usages, resourcedependency.ResourceDependency{
+			usages = append(usages, tidservices.ResourceDependency{
 				ResourceType:     resourcedependency.ResourceTypeFlow,
 				ID:               flow.ID,
 				DisplayName:      flow.Name,
@@ -741,7 +752,7 @@ func (s *flowMgtService) referencingFlows(
 // flow cannot exist without its owner, and the flows whose nodes name it as their parentOuId, since those would fail
 // to resolve it. A flow that does both is listed once.
 func (s *flowMgtService) organizationUnitUsages(
-	ctx context.Context, ouID string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, ouID string) ([]tidservices.ResourceDependency, error) {
 	usages, err := s.ownedFlows(ctx, ouID)
 	if err != nil {
 		return nil, err
@@ -765,8 +776,8 @@ func (s *flowMgtService) organizationUnitUsages(
 }
 
 // ownedFlows lists the flows an organization unit owns, which block the deletion of the organization unit.
-func (s *flowMgtService) ownedFlows(ctx context.Context, ouID string) ([]resourcedependency.ResourceDependency, error) {
-	owned := make([]resourcedependency.ResourceDependency, 0)
+func (s *flowMgtService) ownedFlows(ctx context.Context, ouID string) ([]tidservices.ResourceDependency, error) {
+	owned := make([]tidservices.ResourceDependency, 0)
 	for offset := 0; ; offset += maxPageSize {
 		flows, total, err := s.store.ListFlows(ctx, maxPageSize, offset, "")
 		if err != nil {
@@ -775,7 +786,7 @@ func (s *flowMgtService) ownedFlows(ctx context.Context, ouID string) ([]resourc
 		}
 		for _, flow := range flows {
 			if flow.OUID == ouID {
-				owned = append(owned, resourcedependency.ResourceDependency{
+				owned = append(owned, tidservices.ResourceDependency{
 					ResourceType:     resourcedependency.ResourceTypeFlow,
 					ID:               flow.ID,
 					DisplayName:      flow.Name,
@@ -829,7 +840,7 @@ func propertyNamesResource(value interface{}, id string) bool {
 // manager; a missing one is a wiring fault and fails closed (errors out) so the registry reports
 // usage as unknown and the delete is blocked rather than letting a referenced template be removed.
 func (s *flowMgtService) notificationTemplateUsages(ctx context.Context, id string) (
-	[]resourcedependency.ResourceDependency, error) {
+	[]tidservices.ResourceDependency, error) {
 	if s.templateResolver == nil {
 		// The registry logs provider errors; return the error so the delete fails closed.
 		return nil, fmt.Errorf("notification template resolver not configured")
@@ -843,7 +854,7 @@ func (s *flowMgtService) notificationTemplateUsages(ctx context.Context, id stri
 
 	// Memoize handle->id within this call; a template may be referenced by many nodes.
 	resolved := make(map[string]string)
-	resolve := func(channel notificationtemplate.ChannelType, handle string) (string, error) {
+	resolve := func(channel tidnotificationtemplate.ChannelType, handle string) (string, error) {
 		key := string(channel) + ":" + handle
 		if tid, ok := resolved[key]; ok {
 			return tid, nil
@@ -862,14 +873,14 @@ func (s *flowMgtService) notificationTemplateUsages(ctx context.Context, id stri
 		return tmpl.ID, nil
 	}
 
-	usages := make([]resourcedependency.ResourceDependency, 0)
+	usages := make([]tidservices.ResourceDependency, 0)
 	for _, flow := range flows {
 		references, err := flowReferencesTemplate(flow, id, resolve)
 		if err != nil {
 			return nil, err
 		}
 		if references {
-			usages = append(usages, resourcedependency.ResourceDependency{
+			usages = append(usages, tidservices.ResourceDependency{
 				ResourceType:     resourcedependency.ResourceTypeFlow,
 				ID:               flow.ID,
 				DisplayName:      flow.Name,
@@ -884,10 +895,10 @@ func (s *flowMgtService) notificationTemplateUsages(ctx context.Context, id stri
 // flowReferencesTemplate reports whether any node references template id via its email/SMS template
 // handle property.
 func flowReferencesTemplate(flow *providers.CompleteFlowDefinition, id string,
-	resolve func(notificationtemplate.ChannelType, string) (string, error)) (bool, error) {
-	channelByProp := map[string]notificationtemplate.ChannelType{
-		nodePropertyKeyEmailTemplate: notificationtemplate.ChannelTypeEmail,
-		nodePropertyKeySMSTemplate:   notificationtemplate.ChannelTypeSMS,
+	resolve func(tidnotificationtemplate.ChannelType, string) (string, error)) (bool, error) {
+	channelByProp := map[string]tidnotificationtemplate.ChannelType{
+		nodePropertyKeyEmailTemplate: tidnotificationtemplate.ChannelTypeEmail,
+		nodePropertyKeySMSTemplate:   tidnotificationtemplate.ChannelTypeSMS,
 	}
 	for i := range flow.Nodes {
 		if flow.Nodes[i].Properties == nil {
@@ -964,7 +975,7 @@ func (s *flowMgtService) getFlowByHandle(ctx context.Context, handle string, flo
 
 // UpdateFlow updates an existing flow definition with the incremented version.
 // Old versions are retained up to the configured max_version_history limit.
-func (s *flowMgtService) UpdateFlow(ctx context.Context, flowID string, flowDef *FlowDefinition) (
+func (s *flowMgtService) UpdateFlow(ctx context.Context, flowID string, flowDef *tidflow.FlowDefinition) (
 	*providers.CompleteFlowDefinition, *tidcommon.ServiceError) {
 	updated, svcErr := s.updateFlow(ctx, flowID, flowDef, nil)
 	s.publishFlowEvent(ctx, audit.EventFlowUpdate, audit.ActionUpdate, flowID, svcErr)
@@ -974,7 +985,7 @@ func (s *flowMgtService) UpdateFlow(ctx context.Context, flowID string, flowDef 
 // UpdateFlowWithSharing updates a flow and replaces its sharing policies with the ones a document carries, in one
 // transaction. Without policies it is UpdateFlow.
 func (s *flowMgtService) UpdateFlowWithSharing(
-	ctx context.Context, flowID string, flowDef *FlowDefinition, policies []sharing.PolicyRequest,
+	ctx context.Context, flowID string, flowDef *tidflow.FlowDefinition, policies []tidsharing.PolicyRequest,
 ) (*providers.CompleteFlowDefinition, *tidcommon.ServiceError) {
 	updated, svcErr := s.updateFlow(ctx, flowID, flowDef, policies)
 	s.publishFlowEvent(ctx, audit.EventFlowUpdate, audit.ActionUpdate, flowID, svcErr)
@@ -986,7 +997,7 @@ func (s *flowMgtService) UpdateFlowWithSharing(
 // against the new definition and applied, and then what the flow holds is checked, so only a conflict that survives
 // the document is refused. It does not publish the audit event of the update.
 func (s *flowMgtService) updateFlow(
-	ctx context.Context, flowID string, flowDef *FlowDefinition, policies []sharing.PolicyRequest,
+	ctx context.Context, flowID string, flowDef *tidflow.FlowDefinition, policies []tidsharing.PolicyRequest,
 ) (*providers.CompleteFlowDefinition, *tidcommon.ServiceError) {
 	if flowID == "" {
 		return nil, &ErrorMissingFlowID
@@ -1213,7 +1224,7 @@ func (s *flowMgtService) deleteFlow(ctx context.Context, flowID string) *tidcomm
 
 // ListFlowVersions retrieves all versions of a flow definition.
 func (s *flowMgtService) ListFlowVersions(ctx context.Context, flowID string) (
-	*FlowVersionListResponse, *tidcommon.ServiceError) {
+	*tidflow.FlowVersionListResponse, *tidcommon.ServiceError) {
 	if flowID == "" {
 		return nil, &ErrorMissingFlowID
 	}
@@ -1238,7 +1249,7 @@ func (s *flowMgtService) ListFlowVersions(ctx context.Context, flowID string) (
 		return nil, &tidcommon.InternalServerError
 	}
 
-	response := &FlowVersionListResponse{
+	response := &tidflow.FlowVersionListResponse{
 		TotalVersions: len(versions),
 		Versions:      versions,
 	}
@@ -1248,7 +1259,7 @@ func (s *flowMgtService) ListFlowVersions(ctx context.Context, flowID string) (
 
 // GetFlowVersion retrieves a specific version of a flow definition.
 func (s *flowMgtService) GetFlowVersion(ctx context.Context, flowID string, version int) (
-	*FlowVersion, *tidcommon.ServiceError) {
+	*tidflow.FlowVersion, *tidcommon.ServiceError) {
 	if flowID == "" {
 		return nil, &ErrorMissingFlowID
 	}
@@ -1444,7 +1455,7 @@ func (s *flowMgtService) ResolveEffectiveFlowID(ctx context.Context, overriddenF
 }
 
 // ouFlowIDForType returns the flow ID for the given flow type from the organization unit.
-func ouFlowIDForType(orgUnit ou.OrganizationUnit, flowType providers.FlowType) string {
+func ouFlowIDForType(orgUnit tidou.OrganizationUnit, flowType providers.FlowType) string {
 	switch flowType {
 	case providers.FlowTypeAuthentication:
 		return orgUnit.AuthFlowID
@@ -1482,12 +1493,12 @@ func (s *flowMgtService) resolveDefaultFlowHandle(ctx context.Context, flowType 
 }
 
 // buildPaginationLinks constructs pagination links for the flow list response.
-func buildPaginationLinks(limit, offset, totalCount int, extraQuery string) []Link {
-	links := make([]Link, 0)
+func buildPaginationLinks(limit, offset, totalCount int, extraQuery string) []tidflow.Link {
+	links := make([]tidflow.Link, 0)
 
 	// Add first and previous links if not on first page
 	if offset > 0 {
-		links = append(links, Link{
+		links = append(links, tidflow.Link{
 			Href: fmt.Sprintf("/flows?offset=0&limit=%d%s", limit, extraQuery),
 			Rel:  "first",
 		})
@@ -1496,7 +1507,7 @@ func buildPaginationLinks(limit, offset, totalCount int, extraQuery string) []Li
 		if prevOffset < 0 {
 			prevOffset = 0
 		}
-		links = append(links, Link{
+		links = append(links, tidflow.Link{
 			Href: fmt.Sprintf("/flows?offset=%d&limit=%d%s", prevOffset, limit, extraQuery),
 			Rel:  "prev",
 		})
@@ -1505,7 +1516,7 @@ func buildPaginationLinks(limit, offset, totalCount int, extraQuery string) []Li
 	// Add next link if there are more results
 	if offset+limit < totalCount {
 		nextOffset := offset + limit
-		links = append(links, Link{
+		links = append(links, tidflow.Link{
 			Href: fmt.Sprintf("/flows?offset=%d&limit=%d%s", nextOffset, limit, extraQuery),
 			Rel:  "next",
 		})
@@ -1514,7 +1525,7 @@ func buildPaginationLinks(limit, offset, totalCount int, extraQuery string) []Li
 	// Add last link if not on last page
 	lastPageOffset := ((totalCount - 1) / limit) * limit
 	if totalCount > 0 && offset < lastPageOffset {
-		links = append(links, Link{
+		links = append(links, tidflow.Link{
 			Href: fmt.Sprintf("/flows?offset=%d&limit=%d%s", lastPageOffset, limit, extraQuery),
 			Rel:  "last",
 		})
@@ -1524,7 +1535,11 @@ func buildPaginationLinks(limit, offset, totalCount int, extraQuery string) []Li
 }
 
 // tryInferRegistrationFlow attempts to infer and create a registration flow from an authentication flow
-func (s *flowMgtService) tryInferRegistrationFlow(ctx context.Context, authFlowID string, authFlowDef *FlowDefinition) {
+func (s *flowMgtService) tryInferRegistrationFlow(
+	ctx context.Context,
+	authFlowID string,
+	authFlowDef *tidflow.FlowDefinition,
+) {
 	logger := s.logger.With(log.String("authFlowID", authFlowID))
 
 	if !config.GetServerRuntime().Config.Flow.AutoInferRegistration {
@@ -1577,7 +1592,7 @@ func (s *flowMgtService) tryInferRegistrationFlow(ctx context.Context, authFlowI
 
 // hasPasskeyRegistrationModes checks if the flow contains PasskeyAuthExecutor with both
 // register_start and register_finish modes, indicating the auth flow handles passkey registration internally.
-func (s *flowMgtService) hasPasskeyRegistrationModes(flowDef *FlowDefinition) bool {
+func (s *flowMgtService) hasPasskeyRegistrationModes(flowDef *tidflow.FlowDefinition) bool {
 	hasRegStart := false
 	hasRegFinish := false
 
@@ -1643,7 +1658,7 @@ func (s *flowMgtService) IsFlowVisible(ctx context.Context, flowID, ouID string)
 // unit neither owns nor was shared is reported as not found, the same as one that does not exist.
 func (s *flowMgtService) GetFlowForOU(
 	ctx context.Context, flowID, ouID string,
-) (*FlowView, *tidcommon.ServiceError) {
+) (*tidflow.FlowView, *tidcommon.ServiceError) {
 	flow, svcErr := s.requireVisibleFlow(ctx, flowID, ouID)
 	if svcErr != nil {
 		return nil, svcErr
@@ -1653,13 +1668,13 @@ func (s *flowMgtService) GetFlowForOU(
 		return nil, svcErr
 	}
 	if flow.OUID == ouID {
-		return &FlowView{Owned: &OwnedFlow{CompleteFlowDefinition: flow, IsOwnedByOU: true}}, nil
+		return &tidflow.FlowView{Owned: &tidflow.OwnedFlow{CompleteFlowDefinition: flow, IsOwnedByOU: true}}, nil
 	}
 	variables, svcErr := s.sharedVariables(ctx, flow, ouID)
 	if svcErr != nil {
 		return nil, svcErr
 	}
-	return &FlowView{Shared: &SharedFlow{
+	return &tidflow.FlowView{Shared: &tidflow.SharedFlow{
 		ID:          flow.ID,
 		Handle:      flow.Handle,
 		Name:        flow.Name,
@@ -1702,7 +1717,7 @@ func (s *flowMgtService) CheckFlowAccess(
 // not listed. An organization unit the caller may not act for has no flows to show.
 func (s *flowMgtService) ListFlowsForOU(
 	ctx context.Context, ouID string, flowType providers.FlowType, limit, offset int,
-) (*FlowListResponse, *tidcommon.ServiceError) {
+) (*tidflow.FlowListResponse, *tidcommon.ServiceError) {
 	if ouID == "" {
 		return nil, &ErrorMissingOUID
 	}
@@ -1716,7 +1731,7 @@ func (s *flowMgtService) ListFlowsForOU(
 // listFlowsForOU is ListFlowsForOU, given whether the caller may list the organization unit's flows.
 func (s *flowMgtService) listFlowsForOU(
 	ctx context.Context, ouID string, flowType providers.FlowType, limit, offset int, mayList bool,
-) (*FlowListResponse, *tidcommon.ServiceError) {
+) (*tidflow.FlowListResponse, *tidcommon.ServiceError) {
 	if flowType != "" && !isValidFlowType(flowType) {
 		return nil, &ErrorInvalidFlowType
 	}
@@ -1732,7 +1747,7 @@ func (s *flowMgtService) listFlowsForOU(
 	extraQuery := utils.FilterQueryParam(map[string]interface{}{filter.AttributeOUID: ouID}) +
 		flowTypeQueryParam(flowType)
 	if !mayList {
-		return buildFlowListResponse([]BasicFlowDefinition{}, 0, limit, offset, extraQuery), nil
+		return buildFlowListResponse([]tidflow.BasicFlowDefinition{}, 0, limit, offset, extraQuery), nil
 	}
 
 	// One page of what the unit owns, with how many it owns, then what was shared with it, read by ID.
@@ -1743,12 +1758,12 @@ func (s *flowMgtService) listFlowsForOU(
 	}
 
 	sharedIDs := make([]string, 0)
-	shared := make(map[string]BasicFlowDefinition)
+	shared := make(map[string]tidflow.BasicFlowDefinition)
 	visible, svcErr := s.sharingSvc.ListVisibleResourceIDs(ctx, FlowSharingType, ouID)
 	if svcErr != nil && svcErr.Code != ou.ErrorOrganizationUnitNotFound.Code {
 		return nil, translateSharingError(svcErr)
 	}
-	var found []BasicFlowDefinition
+	var found []tidflow.BasicFlowDefinition
 	if len(visible) > 0 {
 		found, err = s.store.ListFlowsByIDs(ctx, visible, string(flowType))
 	}
@@ -1772,18 +1787,18 @@ func (s *flowMgtService) listFlowsForOU(
 		ownedCount,
 		// The page of owned flows is the one already read, as the framework asks for the part of the page the owned
 		// flows fill, which is what that read returned.
-		func(limit, _ int) ([]BasicFlowDefinition, error) {
+		func(limit, _ int) ([]tidflow.BasicFlowDefinition, error) {
 			return ownedFirst[:min(limit, len(ownedFirst))], nil
 		},
 		sharedIDs,
-		func(ids []string) ([]BasicFlowDefinition, error) {
-			flows := make([]BasicFlowDefinition, 0, len(ids))
+		func(ids []string) ([]tidflow.BasicFlowDefinition, error) {
+			flows := make([]tidflow.BasicFlowDefinition, 0, len(ids))
 			for _, id := range ids {
 				flows = append(flows, shared[id])
 			}
 			return flows, nil
 		},
-		func(flow BasicFlowDefinition) string { return flow.ID },
+		func(flow tidflow.BasicFlowDefinition) string { return flow.ID },
 		limit, offset,
 	)
 	if err != nil {
@@ -1791,7 +1806,7 @@ func (s *flowMgtService) listFlowsForOU(
 		return nil, &tidcommon.InternalServerError
 	}
 
-	entries := make([]BasicFlowDefinition, 0, len(ownedPage)+len(sharedPage))
+	entries := make([]tidflow.BasicFlowDefinition, 0, len(ownedPage)+len(sharedPage))
 	for _, flow := range ownedPage {
 		flow.IsOwnedByOU = new(true)
 		entries = append(entries, flow)
@@ -1824,19 +1839,19 @@ func (s *flowMgtService) refuseManaged(ctx context.Context, flowID string) *tidc
 }
 
 // markManaged reports the listed flows a control plane deployed as read only.
-func (s *flowMgtService) markManaged(ctx context.Context, flows []BasicFlowDefinition) {
+func (s *flowMgtService) markManaged(ctx context.Context, flows []tidflow.BasicFlowDefinition) {
 	if err := managedresource.MarkDeployed(ctx, s.managed, flows,
-		func(f *BasicFlowDefinition) string { return f.ID },
-		func(f *BasicFlowDefinition) { f.IsReadOnly = true }, managedresource.TypeFlow); err != nil {
+		func(f *tidflow.BasicFlowDefinition) string { return f.ID },
+		func(f *tidflow.BasicFlowDefinition) { f.IsReadOnly = true }, managedresource.TypeFlow); err != nil {
 		// Every write to such a flow is refused whatever the list says, so it is served without the flag.
 		s.logger.Error(ctx, "Failed to read which flows a control plane deployed", log.Error(err))
 	}
 }
 
 func buildFlowListResponse(
-	flows []BasicFlowDefinition, total, limit, offset int, extraQuery string,
-) *FlowListResponse {
-	return &FlowListResponse{
+	flows []tidflow.BasicFlowDefinition, total, limit, offset int, extraQuery string,
+) *tidflow.FlowListResponse {
+	return &tidflow.FlowListResponse{
 		TotalResults: total,
 		StartIndex:   offset + 1,
 		Count:        len(flows),
@@ -1881,7 +1896,7 @@ func jsonValue(def providers.VariableDefinition, raw string) (interface{}, error
 }
 
 // pinnedValue is the single value a rule carries, whether it pins the variable or only starts it there.
-func pinnedValue(rule sharing.OverlayRule) (string, bool) {
+func pinnedValue(rule tidsharing.OverlayRule) (string, bool) {
 	if rule.Value == nil || len(*rule.Value) != 1 {
 		return "", false
 	}
@@ -1894,7 +1909,7 @@ func pinnedValue(rule sharing.OverlayRule) (string, bool) {
 
 // permitted reports whether a rule lets an organization unit choose a value: it is among the values the rule offers,
 // when it offers some, and not among those it withholds.
-func permitted(rule sharing.OverlayRule, raw string) bool {
+func permitted(rule tidsharing.OverlayRule, raw string) bool {
 	if rule.AllowedValues != nil && !slices.Contains(*rule.AllowedValues, raw) {
 		return false
 	}
@@ -1905,7 +1920,7 @@ func permitted(rule sharing.OverlayRule, raw string) bool {
 // rule that names it for the unit sets, or the owner's default when the rule sets none, and a select lists only the
 // options the unit may choose from.
 func resolvedDefinition(
-	def providers.VariableDefinition, rule sharing.OverlayRule,
+	def providers.VariableDefinition, rule tidsharing.OverlayRule,
 ) (providers.VariableDefinition, error) {
 	resolved := def
 	if raw, ok := pinnedValue(rule); ok {
@@ -1974,27 +1989,27 @@ func (s *flowMgtService) sharedVariables(
 // refused, because the flow is not available there and so has no terms to resolve.
 func (s *flowMgtService) GetFlowOverlayRules(
 	ctx context.Context, flowID, ouID string,
-) (sharing.ResolvedOverlay, *tidcommon.ServiceError) {
+) (tidsharing.ResolvedOverlay, *tidcommon.ServiceError) {
 	flow, svcErr := s.requireVisibleFlow(ctx, flowID, ouID)
 	if svcErr != nil {
-		return sharing.ResolvedOverlay{}, svcErr
+		return tidsharing.ResolvedOverlay{}, svcErr
 	}
 	if svcErr := sysauthz.CheckActionInAnyOU(ctx, s.authzService, s.logger, security.ActionReadFlow,
 		security.ResourceTypeFlow, flow.OUID, ouID); svcErr != nil {
-		return sharing.ResolvedOverlay{}, svcErr
+		return tidsharing.ResolvedOverlay{}, svcErr
 	}
 	overlay, svcErr := s.sharingSvc.ResolveOverlayRules(ctx, FlowSharingType, flowID, ouID)
 	if svcErr != nil {
-		return sharing.ResolvedOverlay{}, translateSharingError(svcErr)
+		return tidsharing.ResolvedOverlay{}, translateSharingError(svcErr)
 	}
 
 	// The framework answers for the fields a type declares, and a variable is a member of one, so each variable is
 	// asked for on its own.
-	rules := map[string]sharing.OverlayRule{}
+	rules := map[string]tidsharing.OverlayRule{}
 	for _, def := range declaredVariables(flow) {
 		fieldRule, svcErr := s.variableRule(ctx, flowID, ouID, def.Identifier)
 		if svcErr != nil {
-			return sharing.ResolvedOverlay{}, svcErr
+			return tidsharing.ResolvedOverlay{}, svcErr
 		}
 		if fieldRule.Source == sharing.SourcePolicy {
 			rules[sharingKey(def.Identifier)] = fieldRule.Rule
@@ -2008,7 +2023,7 @@ func (s *flowMgtService) GetFlowOverlayRules(
 // policy fixes for the unit is not an override, and a unit that has set nothing has none.
 func (s *flowMgtService) GetVariables(
 	ctx context.Context, flowID, ouID string,
-) (*VariablesResponse, *tidcommon.ServiceError) {
+) (*tidflow.VariablesResponse, *tidcommon.ServiceError) {
 	flow, svcErr := s.requireVisibleFlow(ctx, flowID, ouID)
 	if svcErr != nil {
 		return nil, svcErr
@@ -2025,8 +2040,8 @@ func (s *flowMgtService) GetVariables(
 // anything is written, against the variable and the rule that names it for the unit, and for a connection against the
 // connection itself.
 func (s *flowMgtService) SetVariables(
-	ctx context.Context, flowID, ouID string, req SetVariablesRequest,
-) (*VariablesResponse, *tidcommon.ServiceError) {
+	ctx context.Context, flowID, ouID string, req tidflow.SetVariablesRequest,
+) (*tidflow.VariablesResponse, *tidcommon.ServiceError) {
 	flow, svcErr := s.setVariables(ctx, flowID, ouID, req)
 	// The flow is the target: neither the names nor the values of its variables are recorded, since a
 	// value may be a credential. Published from the write, so a read-back refusal or failure cannot misdescribe a
@@ -2212,7 +2227,7 @@ func invalidValue(variable, reason string) *tidcommon.ServiceError {
 // setVariables stores the values an organization unit holds for the variables of a flow, and returns the flow,
 // without publishing its audit event.
 func (s *flowMgtService) setVariables(
-	ctx context.Context, flowID, ouID string, req SetVariablesRequest,
+	ctx context.Context, flowID, ouID string, req tidflow.SetVariablesRequest,
 ) (*providers.CompleteFlowDefinition, *tidcommon.ServiceError) {
 	flow, svcErr := s.requireVisibleFlow(ctx, flowID, ouID)
 	if svcErr != nil {
@@ -2255,7 +2270,7 @@ func (s *flowMgtService) setVariables(
 // the caller may view them.
 func (s *flowMgtService) readVariables(
 	ctx context.Context, flow *providers.CompleteFlowDefinition, ouID string,
-) (*VariablesResponse, *tidcommon.ServiceError) {
+) (*tidflow.VariablesResponse, *tidcommon.ServiceError) {
 	held, svcErr := s.sharingSvc.ResolveOverlayValues(ctx, FlowSharingType, flow.ID, ouID)
 	if svcErr != nil {
 		return nil, translateSharingError(svcErr)
@@ -2275,7 +2290,7 @@ func (s *flowMgtService) readVariables(
 		}
 		values[def.Identifier] = value
 	}
-	return &VariablesResponse{Values: values}, nil
+	return &tidflow.VariablesResponse{Values: values}, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -2285,17 +2300,17 @@ func (s *flowMgtService) readVariables(
 // would otherwise reach through any flow's path.
 func (s *flowMgtService) requireOwnPolicy(
 	ctx context.Context, flowID, policyID string,
-) (*providers.CompleteFlowDefinition, sharing.Policy, *tidcommon.ServiceError) {
+) (*providers.CompleteFlowDefinition, tidsharing.Policy, *tidcommon.ServiceError) {
 	flow, svcErr := s.getFlow(ctx, flowID)
 	if svcErr != nil {
-		return nil, sharing.Policy{}, svcErr
+		return nil, tidsharing.Policy{}, svcErr
 	}
 	policy, svcErr := s.sharingSvc.GetPolicy(ctx, policyID)
 	if svcErr != nil {
-		return nil, sharing.Policy{}, translateSharingError(svcErr)
+		return nil, tidsharing.Policy{}, translateSharingError(svcErr)
 	}
 	if policy.ResourceType != FlowSharingType || policy.ResourceID != flowID {
-		return nil, sharing.Policy{}, &ErrorSharingPolicyNotFound
+		return nil, tidsharing.Policy{}, &ErrorSharingPolicyNotFound
 	}
 	return flow, policy, nil
 }
@@ -2303,8 +2318,8 @@ func (s *flowMgtService) requireOwnPolicy(
 // CreateSharingPolicy records which organization units a flow is shared with, and on what terms. A policy is the
 // initiating organization unit's decision, so that unit is the one the caller must be allowed to act for.
 func (s *flowMgtService) CreateSharingPolicy(
-	ctx context.Context, flowID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, flowID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	policy, svcErr := s.createSharingPolicy(ctx, flowID, req)
 	var policyID string
 	if svcErr == nil {
@@ -2317,24 +2332,24 @@ func (s *flowMgtService) CreateSharingPolicy(
 
 // createSharingPolicy records a sharing policy of a flow without publishing its audit event.
 func (s *flowMgtService) createSharingPolicy(
-	ctx context.Context, flowID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, flowID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	flow, svcErr := s.getFlow(ctx, flowID)
 	if svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	initiatingOUID := req.InitiatingOUID
 	if initiatingOUID == "" {
 		initiatingOUID = flow.OUID
 	}
 	if svcErr := s.authorizeFlowAction(ctx, security.ActionUpdateFlow, initiatingOUID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if svcErr := s.refuseManaged(ctx, flowID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if svcErr := s.validatePolicyVariables(ctx, flow, req); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	policy, svcErr := s.sharingSvc.CreatePolicy(ctx, FlowSharingType, flowID, flow.OUID, req)
 	return policy, translateSharingError(svcErr)
@@ -2344,14 +2359,14 @@ func (s *flowMgtService) createSharingPolicy(
 // organization unit sees its own.
 func (s *flowMgtService) GetSharingPolicy(
 	ctx context.Context, flowID, policyID string,
-) (sharing.Policy, *tidcommon.ServiceError) {
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	flow, policy, svcErr := s.requireOwnPolicy(ctx, flowID, policyID)
 	if svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if svcErr := sysauthz.CheckActionInAnyOU(ctx, s.authzService, s.logger, security.ActionReadFlow,
 		security.ResourceTypeFlow, flow.OUID, policy.InitiatingOUID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	return policy, nil
 }
@@ -2360,10 +2375,10 @@ func (s *flowMgtService) GetSharingPolicy(
 // organization unit sees them all; any other caller sees the ones its own organization units made.
 func (s *flowMgtService) ListSharingPolicies(
 	ctx context.Context, flowID string, limit, offset int,
-) (sharing.PolicyList, *tidcommon.ServiceError) {
+) (tidsharing.PolicyList, *tidcommon.ServiceError) {
 	flow, svcErr := s.getFlow(ctx, flowID)
 	if svcErr != nil {
-		return sharing.PolicyList{}, svcErr
+		return tidsharing.PolicyList{}, svcErr
 	}
 	return sharing.ListReadablePolicies(ctx, s.sharingSvc, FlowSharingType, flowID, flow.OUID, limit,
 		offset, func(ouID string) *tidcommon.ServiceError {
@@ -2374,8 +2389,8 @@ func (s *flowMgtService) ListSharingPolicies(
 // UpdateSharingPolicy replaces a sharing policy's contents. Only the organization unit whose decision it is may change
 // it.
 func (s *flowMgtService) UpdateSharingPolicy(
-	ctx context.Context, flowID, policyID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, flowID, policyID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	updated, svcErr := s.updateSharingPolicy(ctx, flowID, policyID, req)
 	s.publishSharingPolicyEvent(ctx, audit.EventFlowSharingPolicyUpdate, audit.ActionUpdate, flowID, policyID,
 		svcErr)
@@ -2384,22 +2399,22 @@ func (s *flowMgtService) UpdateSharingPolicy(
 
 // updateSharingPolicy replaces a sharing policy of a flow without publishing its audit event.
 func (s *flowMgtService) updateSharingPolicy(
-	ctx context.Context, flowID, policyID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, flowID, policyID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	flow, policy, svcErr := s.requireOwnPolicy(ctx, flowID, policyID)
 	if svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if svcErr := s.authorizeFlowAction(ctx, security.ActionUpdateFlow, policy.InitiatingOUID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if svcErr := s.refuseManaged(ctx, flowID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	// The issuer of a policy is not part of an edit: it is the one the policy already has.
 	req.InitiatingOUID = policy.InitiatingOUID
 	if svcErr := s.validatePolicyVariables(ctx, flow, req); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	updated, svcErr := s.sharingSvc.UpdatePolicy(ctx, policyID, req)
 	return updated, translateSharingError(svcErr)
@@ -2456,7 +2471,7 @@ func (s *flowMgtService) publishSharingPolicyEvent(ctx context.Context, name str
 // ValidateSharingPolicies checks the terms policies state for the variables of a flow, without recording them. It is
 // what a replay of policies from a document is checked with before it is applied.
 func (s *flowMgtService) ValidateSharingPolicies(
-	ctx context.Context, flowID string, policies []sharing.PolicyRequest,
+	ctx context.Context, flowID string, policies []tidsharing.PolicyRequest,
 ) *tidcommon.ServiceError {
 	flow, svcErr := s.getFlow(ctx, flowID)
 	if svcErr != nil {
@@ -2495,7 +2510,7 @@ func (s *flowMgtService) purgeOrphanedSharing(ctx context.Context, flowID string
 // variable the flow declares, a variable holds one value, and every value is valid for its variable. A value naming a
 // connection has to name one that exists and is of a kind the variable takes.
 func (s *flowMgtService) validatePolicyVariables(
-	ctx context.Context, flow *providers.CompleteFlowDefinition, req sharing.PolicyRequest,
+	ctx context.Context, flow *providers.CompleteFlowDefinition, req tidsharing.PolicyRequest,
 ) *tidcommon.ServiceError {
 	defs := variablesByID(declaredVariables(flow))
 
@@ -2563,7 +2578,7 @@ func (s *flowMgtService) checkHeldSharing(
 // update, so a refusal undoes the update too.
 func (s *flowMgtService) replaceSharing(
 	ctx context.Context, flowID, owningOUID string, nodes []providers.NodeDefinition,
-	policies []sharing.PolicyRequest,
+	policies []tidsharing.PolicyRequest,
 ) *tidcommon.ServiceError {
 	changed := &providers.CompleteFlowDefinition{ID: flowID, Nodes: nodes}
 	for _, policy := range policies {
@@ -2608,7 +2623,7 @@ func (s *flowMgtService) checkSharingPolicies(
 	changed := &providers.CompleteFlowDefinition{ID: flowID, Nodes: nodes}
 	for _, policy := range policies {
 		sections := sharing.ToPolicyResponse(policy)
-		svcErr := s.validatePolicyVariables(ctx, changed, sharing.PolicyRequest{
+		svcErr := s.validatePolicyVariables(ctx, changed, tidsharing.PolicyRequest{
 			AllUnits: sections.AllUnits, ChildUnits: sections.ChildUnits, OtherTreeRoots: sections.OtherTreeRoots,
 		})
 		if svcErr == nil {
@@ -2765,7 +2780,7 @@ func (s *flowMgtService) flowVariablesUseConnection(
 			if _, isConnection := keys[rule.FieldKey]; !isConnection {
 				continue
 			}
-			for _, terms := range []sharing.OverlayRule{rule.Requested, rule.Resolved} {
+			for _, terms := range []tidsharing.OverlayRule{rule.Requested, rule.Resolved} {
 				if namesValue(terms.Value, connectionID) || namesValue(terms.AllowedValues, connectionID) {
 					return true, nil
 				}
@@ -2810,8 +2825,8 @@ func (s *flowMgtService) checkConnectionVisible(
 }
 
 // policyRuleSets lists the per-field terms a policy request states, section by section and unit by unit.
-func policyRuleSets(req sharing.PolicyRequest) []map[string]sharing.OverlayRule {
-	var sets []map[string]sharing.OverlayRule
+func policyRuleSets(req tidsharing.PolicyRequest) []map[string]tidsharing.OverlayRule {
+	var sets []map[string]tidsharing.OverlayRule
 	if req.AllUnits != nil {
 		sets = append(sets, req.AllUnits.OverlayRules)
 	}

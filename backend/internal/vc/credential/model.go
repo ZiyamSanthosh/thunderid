@@ -6,94 +6,50 @@
 // openid4vci package reads these configurations on demand via the credentialStoreInterface.
 package credential
 
+import tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
+
 // DefaultCredentialFormat is the credential format assumed when none is specified.
 const DefaultCredentialFormat = "dc+sd-jwt" //nolint:gosec
-
-// ClaimMapping is one selectively disclosable claim: the attribute name (also the
-// user-profile lookup key) and its human-readable display name shown in wallets.
-type ClaimMapping struct {
-	Name        string `json:"name" yaml:"name"`
-	DisplayName string `json:"displayName,omitempty" yaml:"displayName,omitempty"`
-}
-
-// CredentialDisplay holds wallet-facing display metadata with no admin-facing
-// equivalent; name and description come from the configuration's own fields.
-type CredentialDisplay struct {
-	Locale  string `json:"locale,omitempty" yaml:"locale,omitempty"`
-	LogoURI string `json:"logoUri,omitempty" yaml:"logoUri,omitempty"`
-}
-
-// CredentialConfigurationDTO is the managed representation of an OpenID4VCI
-// credential configuration. The handle is the credential_configuration_id and the
-// OAuth scope. Engine-level settings (signing key, default validity) are shared by
-// every configuration and live in server config, not here.
-type CredentialConfigurationDTO struct {
-	ID              string             `json:"id" yaml:"id"`
-	Handle          string             `json:"handle" yaml:"handle"`
-	OUID            string             `json:"ouId" yaml:"ouId,omitempty"`
-	OUHandle        string             `json:"ouHandle,omitempty" yaml:"ouHandle,omitempty"`
-	ProjectID       string             `json:"projectId,omitempty" yaml:"projectId,omitempty"`
-	Name            string             `json:"name,omitempty" yaml:"name,omitempty"`
-	Description     string             `json:"description,omitempty" yaml:"description,omitempty"`
-	Format          string             `json:"format,omitempty" yaml:"format,omitempty"`
-	VCT             string             `json:"vct" yaml:"vct"`
-	Claims          []ClaimMapping     `json:"claims,omitempty" yaml:"claims,omitempty"`
-	Display         *CredentialDisplay `json:"display,omitempty" yaml:"display,omitempty"`
-	ValiditySeconds *int               `json:"validitySeconds,omitempty" yaml:"validitySeconds,omitempty"`
-}
 
 // credentialConfigurationRequest is the API request body for create/update. A configuration in a project may
 // leave ouId out to be placed in the system organization unit.
 type credentialConfigurationRequest struct {
-	Handle          string             `json:"handle"`
-	OUID            string             `json:"ouId"`
-	ProjectID       string             `json:"projectId"`
-	Name            string             `json:"name"`
-	Description     string             `json:"description"`
-	Format          string             `json:"format"`
-	VCT             string             `json:"vct"`
-	Claims          []ClaimMapping     `json:"claims"`
-	Display         *CredentialDisplay `json:"display"`
-	ValiditySeconds *int               `json:"validitySeconds"`
+	Handle          string                           `json:"handle"`
+	OUID            string                           `json:"ouId"`
+	ProjectID       string                           `json:"projectId"`
+	Name            string                           `json:"name"`
+	Description     string                           `json:"description"`
+	Format          string                           `json:"format"`
+	VCT             string                           `json:"vct"`
+	Claims          []tidcredential.ClaimMapping     `json:"claims"`
+	Display         *tidcredential.CredentialDisplay `json:"display"`
+	ValiditySeconds *int                             `json:"validitySeconds"`
 }
 
 // credentialConfigurationResponse is the API response body.
 type credentialConfigurationResponse struct {
-	ID              string             `json:"id"`
-	Handle          string             `json:"handle"`
-	OUID            string             `json:"ouId"`
-	OUHandle        string             `json:"ouHandle,omitempty"`
-	ProjectID       string             `json:"projectId,omitempty"`
-	Name            string             `json:"name,omitempty"`
-	Description     string             `json:"description,omitempty"`
-	Format          string             `json:"format"`
-	VCT             string             `json:"vct"`
-	Claims          []ClaimMapping     `json:"claims,omitempty"`
-	Display         *CredentialDisplay `json:"display,omitempty"`
-	ValiditySeconds *int               `json:"validitySeconds,omitempty"`
+	ID              string                           `json:"id"`
+	Handle          string                           `json:"handle"`
+	OUID            string                           `json:"ouId"`
+	OUHandle        string                           `json:"ouHandle,omitempty"`
+	ProjectID       string                           `json:"projectId,omitempty"`
+	Name            string                           `json:"name,omitempty"`
+	Description     string                           `json:"description,omitempty"`
+	Format          string                           `json:"format"`
+	VCT             string                           `json:"vct"`
+	Claims          []tidcredential.ClaimMapping     `json:"claims,omitempty"`
+	Display         *tidcredential.CredentialDisplay `json:"display,omitempty"`
+	ValiditySeconds *int                             `json:"validitySeconds,omitempty"`
 }
 
 // toResponse converts a DTO to its API response shape.
-func toResponse(dto CredentialConfigurationDTO) credentialConfigurationResponse {
+func toResponse(dto tidcredential.CredentialConfigurationDTO) credentialConfigurationResponse {
 	return credentialConfigurationResponse(dto)
 }
 
-// CredentialConfigurationList is the minimal projection returned by the list
-// endpoint. It contains only the fields the management UI renders in the table.
-type CredentialConfigurationList struct {
-	ID        string `json:"id"`
-	Handle    string `json:"handle"`
-	OUID      string `json:"ouId"`
-	OUHandle  string `json:"ouHandle,omitempty"`
-	ProjectID string `json:"projectId,omitempty"`
-	Format    string `json:"format"`
-	VCT       string `json:"vct"`
-	Name      string `json:"name,omitempty"`
-}
-
 // toConfigSummary projects a full DTO to a list summary.
-func toConfigSummary(dto CredentialConfigurationDTO) CredentialConfigurationList {
-	return CredentialConfigurationList{
+func toConfigSummary(dto tidcredential.CredentialConfigurationDTO) tidcredential.CredentialConfigurationList {
+	return tidcredential.CredentialConfigurationList{
 		ID:        dto.ID,
 		Handle:    dto.Handle,
 		OUID:      dto.OUID,

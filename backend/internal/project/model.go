@@ -6,7 +6,7 @@ package project
 import (
 	"time"
 
-	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 )
 
 // Project is a group of identity configuration. Every project includes the system organization unit.
@@ -29,9 +29,9 @@ type ProjectRequest struct {
 
 // ProjectListResponse is a page of projects.
 type ProjectListResponse struct {
-	TotalResults int          `json:"totalResults"`
-	StartIndex   int          `json:"startIndex"`
-	Count        int          `json:"count"`
-	Projects     []Project    `json:"projects"`
-	Links        []utils.Link `json:"links"`
+	TotalResults int                `json:"totalResults"`
+	StartIndex   int                `json:"startIndex"`
+	Count        int                `json:"count"`
+	Projects     []Project          `json:"projects"`
+	Links        []tidservices.Link `json:"links"`
 }

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
@@ -24,12 +25,12 @@ const entityTypeHandlerLoggerComponentName = "EntityTypeHandler"
 // /agent-types with the category injected at construction time.
 type entityTypeHandler struct {
 	entityTypeService EntityTypeServiceInterface
-	category          TypeCategory
+	category          tidentitytype.TypeCategory
 }
 
 // newEntityTypeHandler creates a new instance of entityTypeHandler bound to the given category.
 func newEntityTypeHandler(entityTypeService EntityTypeServiceInterface,
-	category TypeCategory) *entityTypeHandler {
+	category tidentitytype.TypeCategory) *entityTypeHandler {
 	return &entityTypeHandler{
 		entityTypeService: entityTypeService,
 		category:          category,
@@ -96,7 +97,7 @@ func (h *entityTypeHandler) HandleEntityTypePostRequest(w http.ResponseWriter, r
 	sanitizedRequest := h.sanitizeCreateEntityTypeRequest(*createRequest)
 
 	createdEntityType, svcErr := h.entityTypeService.CreateEntityType(ctx, h.category,
-		CreateEntityTypeRequestWithID{
+		tidentitytype.CreateEntityTypeRequestWithID{
 			Handle:                sanitizedRequest.Handle,
 			DisplayName:           sanitizedRequest.DisplayName,
 			OUID:                  sanitizedRequest.OUID,
@@ -262,13 +263,13 @@ func extractAndValidateSchemaID(w http.ResponseWriter, r *http.Request) (string,
 
 func validateUpdateEntityTypeRequest(
 	w http.ResponseWriter, r *http.Request, h *entityTypeHandler,
-) (UpdateEntityTypeRequest, bool) {
-	updateRequest, err := sysutils.DecodeJSONBody[UpdateEntityTypeRequest](r)
+) (tidentitytype.UpdateEntityTypeRequest, bool) {
+	updateRequest, err := sysutils.DecodeJSONBody[tidentitytype.UpdateEntityTypeRequest](r)
 	if err != nil {
 		var valErr *sysutils.ValidationError
 		if errors.As(err, &valErr) {
 			sysutils.WriteStructuredErrorResponse(w, http.StatusBadRequest, "Validation Failed", valErr.Errors)
-			return UpdateEntityTypeRequest{}, true
+			return tidentitytype.UpdateEntityTypeRequest{}, true
 		}
 		errResp := apierror.ErrorResponse{
 			Code:    ErrorInvalidRequestFormat.Code,
@@ -278,7 +279,7 @@ func validateUpdateEntityTypeRequest(
 				DefaultValue: "Failed to parse request body"},
 		}
 		sysutils.WriteErrorResponse(r.Context(), w, http.StatusBadRequest, errResp)
-		return UpdateEntityTypeRequest{}, true
+		return tidentitytype.UpdateEntityTypeRequest{}, true
 	}
 
 	sanitizedRequest := h.sanitizeUpdateEntityTypeRequest(r.Context(), *updateRequest)
@@ -303,8 +304,8 @@ func (h *entityTypeHandler) sanitizeCreateEntityTypeRequest(
 
 // sanitizeUpdateEntityTypeRequest sanitizes the update entity type request input.
 func (h *entityTypeHandler) sanitizeUpdateEntityTypeRequest(ctx context.Context,
-	request UpdateEntityTypeRequest,
-) UpdateEntityTypeRequest {
+	request tidentitytype.UpdateEntityTypeRequest,
+) tidentitytype.UpdateEntityTypeRequest {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, entityTypeHandlerLoggerComponentName))
 
 	originalDisplayName := request.DisplayName
@@ -317,7 +318,7 @@ func (h *entityTypeHandler) sanitizeUpdateEntityTypeRequest(ctx context.Context,
 			log.MaskedString("sanitized", sanitizedDisplayName))
 	}
 
-	return UpdateEntityTypeRequest{
+	return tidentitytype.UpdateEntityTypeRequest{
 		Handle:                sysutils.SanitizeString(request.Handle),
 		DisplayName:           sanitizedDisplayName,
 		OUID:                  sanitizedOUID,
@@ -328,11 +329,11 @@ func (h *entityTypeHandler) sanitizeUpdateEntityTypeRequest(ctx context.Context,
 }
 
 // sanitizeSystemAttributes sanitizes the SystemAttributes fields.
-func sanitizeSystemAttributes(sa *SystemAttributes) *SystemAttributes {
+func sanitizeSystemAttributes(sa *tidentitytype.SystemAttributes) *tidentitytype.SystemAttributes {
 	if sa == nil {
 		return nil
 	}
-	return &SystemAttributes{
+	return &tidentitytype.SystemAttributes{
 		Display:       sysutils.SanitizeString(sa.Display),
 		PrimaryEmail:  sysutils.SanitizeString(sa.PrimaryEmail),
 		PrimaryMobile: sysutils.SanitizeString(sa.PrimaryMobile),

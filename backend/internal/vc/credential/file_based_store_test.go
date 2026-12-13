@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 )
 
 // mutatedValue is written to a returned DTO to prove the store hands out a copy.
@@ -35,7 +37,7 @@ func (s *CredentialFileBasedStoreTestSuite) SetupTest() {
 }
 
 func (s *CredentialFileBasedStoreTestSuite) seed(id, handle, vct string) {
-	err := s.storer.Create(id, &CredentialConfigurationDTO{
+	err := s.storer.Create(id, &tidcredential.CredentialConfigurationDTO{
 		ID:     id,
 		Handle: handle,
 		VCT:    vct,
@@ -54,7 +56,7 @@ func (s *CredentialFileBasedStoreTestSuite) TestStorerCreateAndGetByID() {
 }
 
 func (s *CredentialFileBasedStoreTestSuite) TestStorerCreateBackfillsID() {
-	err := s.storer.Create("cfg-backfill", &CredentialConfigurationDTO{Handle: "h", VCT: "v"})
+	err := s.storer.Create("cfg-backfill", &tidcredential.CredentialConfigurationDTO{Handle: "h", VCT: "v"})
 	s.Require().NoError(err)
 
 	got, err := s.store.GetCredentialConfigurationByID(s.ctx, "cfg-backfill")
@@ -68,7 +70,7 @@ func (s *CredentialFileBasedStoreTestSuite) TestStorerCreateRejectsWrongType() {
 }
 
 func (s *CredentialFileBasedStoreTestSuite) TestCreateCredentialConfiguration() {
-	err := s.store.CreateCredentialConfiguration(s.ctx, CredentialConfigurationDTO{
+	err := s.store.CreateCredentialConfiguration(s.ctx, tidcredential.CredentialConfigurationDTO{
 		ID: "cfg-direct", Handle: "h", VCT: "v", Format: DefaultCredentialFormat,
 	})
 	s.Require().NoError(err)
@@ -136,7 +138,7 @@ func (s *CredentialFileBasedStoreTestSuite) TestListSkipsCorruptedEntries() {
 func (s *CredentialFileBasedStoreTestSuite) TestUpdateNotSupported() {
 	s.seed("cfg-1", "h1", "v1")
 	err := s.store.UpdateCredentialConfiguration(
-		s.ctx, CredentialConfigurationDTO{ID: "cfg-1", Handle: "h1", VCT: "v2"})
+		s.ctx, tidcredential.CredentialConfigurationDTO{ID: "cfg-1", Handle: "h1", VCT: "v2"})
 	s.ErrorIs(err, ErrConfigurationIsImmutable)
 }
 
@@ -187,7 +189,7 @@ func (s *CredentialFileBasedStoreTestSuite) TestGetByHandleReturnsIsolatedCopy()
 }
 
 func (s *CredentialFileBasedStoreTestSuite) TestListSummariesByOUID() {
-	for _, dto := range []CredentialConfigurationDTO{
+	for _, dto := range []tidcredential.CredentialConfigurationDTO{
 		{ID: "id-1", Handle: "h1", VCT: "v1", OUID: "ou-1"},
 		{ID: "id-2", Handle: "h2", VCT: "v2", OUID: "ou-2"},
 	} {
@@ -205,7 +207,7 @@ func (s *CredentialFileBasedStoreTestSuite) TestListSummariesByOUID() {
 }
 
 func (s *CredentialFileBasedStoreTestSuite) TestListSummariesByProject() {
-	for _, dto := range []CredentialConfigurationDTO{
+	for _, dto := range []tidcredential.CredentialConfigurationDTO{
 		{ID: "id-1", Handle: "h1", VCT: "v1", OUID: "ou-1", ProjectID: "proj-1"},
 		{ID: "id-2", Handle: "h2", VCT: "v2", OUID: "ou-1"},
 	} {
@@ -219,7 +221,7 @@ func (s *CredentialFileBasedStoreTestSuite) TestListSummariesByProject() {
 }
 
 func (s *CredentialFileBasedStoreTestSuite) TestCountByProject() {
-	for _, dto := range []CredentialConfigurationDTO{
+	for _, dto := range []tidcredential.CredentialConfigurationDTO{
 		{ID: "id-1", Handle: "h1", VCT: "v1", OUID: "ou-1", ProjectID: "proj-1"},
 		{ID: "id-2", Handle: "h2", VCT: "v2", OUID: "ou-1"},
 	} {

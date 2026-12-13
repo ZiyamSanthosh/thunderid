@@ -15,11 +15,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	scim "github.com/thunder-id/thunderid/internal/scim/common"
 	scimconfig "github.com/thunder-id/thunderid/internal/scim/config"
 	"github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/entitytypemock"
 )
@@ -144,12 +144,12 @@ func (suite *ServiceTestSuite) TestGetServiceProviderConfig_AuthenticationScheme
 func (suite *ServiceTestSuite) TestGetSchema_ResolvesUserTypeHandleCaseInsensitively() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	et := &entitytype.EntityType{
+	et := &tidentitytype.EntityType{
 		Handle:      "person",
 		DisplayName: "Person",
 		Schema:      json.RawMessage(`{"userName":{"type":"string","displayName":"User name"}}`),
 	}
-	mockET.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "person").
+	mockET.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "person").
 		Return(et, (*tidcommon.ServiceError)(nil))
 
 	svc := newSCIMDiscoveryService(mockET, testSCIMConfig, testServerStartTime)
@@ -170,7 +170,7 @@ func (suite *ServiceTestSuite) TestGetSchema_ResolvesUserTypeHandleCaseInsensiti
 
 // testCoreUserType is a designated core user type whose schema defines userName and emails,
 // used by buildCoreUserSchema tests.
-var testCoreUserType = entitytype.EntityType{
+var testCoreUserType = tidentitytype.EntityType{
 	Handle:      "employee",
 	DisplayName: "Employee",
 	Schema:      json.RawMessage(`{"username":{"type":"string"},"email":{"type":"string","required":true}}`),
@@ -233,7 +233,7 @@ func (suite *ServiceTestSuite) TestBuildCoreUserSchema_OmitsUnmatchedAttributes(
 // defines, rather than advertising the full RFC sub-attribute set unconditionally.
 func (suite *ServiceTestSuite) TestBuildCoreUserSchema_FiltersSubAttributesToMatchedOnly() {
 	t := suite.T()
-	coreType := entitytype.EntityType{
+	coreType := tidentitytype.EntityType{
 		Handle:      "employee",
 		DisplayName: "Employee",
 		Schema: json.RawMessage(
@@ -276,7 +276,7 @@ func (suite *ServiceTestSuite) TestBuildCoreUserSchema_FiltersSubAttributesToMat
 // designated core user type surfaces an error instead of silently producing a partial schema.
 func (suite *ServiceTestSuite) TestBuildCoreUserSchema_InvalidSchemaJSON_ReturnsError() {
 	t := suite.T()
-	broken := entitytype.EntityType{Handle: "broken", DisplayName: "Broken", Schema: json.RawMessage(`{INVALID`)}
+	broken := tidentitytype.EntityType{Handle: "broken", DisplayName: "Broken", Schema: json.RawMessage(`{INVALID`)}
 	_, err := buildCoreUserSchema(testGenericBaseURL, broken)
 	require.Error(t, err)
 }
@@ -454,7 +454,7 @@ func (suite *ServiceTestSuite) TestMapRawProperty_UniqueField() {
 // Returns Error.
 func (suite *ServiceTestSuite) TestMapUserTypeToSCIMSchema_InvalidJSON_ReturnsError() {
 	t := suite.T()
-	et := entitytype.EntityType{
+	et := tidentitytype.EntityType{
 		Handle:      "broken",
 		DisplayName: "Broken",
 		Schema:      json.RawMessage(`{INVALID`),
@@ -466,7 +466,7 @@ func (suite *ServiceTestSuite) TestMapUserTypeToSCIMSchema_InvalidJSON_ReturnsEr
 // TestMapUserTypeToSCIMSchema_ValidSchema tests Map User Type To SCIM Schema for Valid Schema.
 func (suite *ServiceTestSuite) TestMapUserTypeToSCIMSchema_ValidSchema() {
 	t := suite.T()
-	et := entitytype.EntityType{
+	et := tidentitytype.EntityType{
 		Handle:      "employee",
 		DisplayName: "Employee",
 		Schema:      json.RawMessage(`{"userName":{"type":"string","displayName":"User Name"}}`),
@@ -482,7 +482,7 @@ func (suite *ServiceTestSuite) TestMapUserTypeToSCIMSchema_ValidSchema() {
 // from the handle while the schema name and description use the display name.
 func (suite *ServiceTestSuite) TestMapUserTypeToSCIMSchema_UsesHandleForURNAndDisplayNameForLabels() {
 	t := suite.T()
-	et := entitytype.EntityType{
+	et := tidentitytype.EntityType{
 		Handle:      "staff-member",
 		DisplayName: "Staff Member",
 		Schema:      json.RawMessage(`{"userName":{"type":"string"}}`),
@@ -501,15 +501,15 @@ func (suite *ServiceTestSuite) TestMapUserTypeToSCIMSchema_UsesHandleForURNAndDi
 func (suite *ServiceTestSuite) TestGetSchema_CoreUserURN_SingleUserType_DerivesSchema() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{
+			&tidentitytype.EntityTypeListResponse{
 				TotalResults: 1,
-				Types:        []entitytype.EntityTypeListItem{{Handle: "employee"}},
+				Types:        []tidentitytype.EntityTypeListItem{{Handle: "employee"}},
 			},
 			(*tidcommon.ServiceError)(nil),
 		)
-	mockET.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "employee").
+	mockET.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "employee").
 		Return(&testCoreUserType, (*tidcommon.ServiceError)(nil))
 
 	svc := newSCIMDiscoveryService(mockET, testSCIMConfig, testServerStartTime)
@@ -526,9 +526,9 @@ func (suite *ServiceTestSuite) TestGetSchema_CoreUserURN_SingleUserType_DerivesS
 func (suite *ServiceTestSuite) TestGetSchema_CoreUserURN_NoUserTypes_Returns404() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
+			&tidentitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
 			(*tidcommon.ServiceError)(nil),
 		)
 
@@ -543,15 +543,15 @@ func (suite *ServiceTestSuite) TestGetSchema_CoreUserURN_NoUserTypes_Returns404(
 func (suite *ServiceTestSuite) TestGetSchema_EnterpriseUserURN_Success() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{
+			&tidentitytype.EntityTypeListResponse{
 				TotalResults: 1,
-				Types:        []entitytype.EntityTypeListItem{{Handle: "employee"}},
+				Types:        []tidentitytype.EntityTypeListItem{{Handle: "employee"}},
 			},
 			(*tidcommon.ServiceError)(nil),
 		)
-	etWithEnterprise := entitytype.EntityType{
+	etWithEnterprise := tidentitytype.EntityType{
 		ID:          "et-emp",
 		Handle:      "employee",
 		DisplayName: "Employee",
@@ -561,7 +561,7 @@ func (suite *ServiceTestSuite) TestGetSchema_EnterpriseUserURN_Success() {
 			"employee_number": {"type": "string"}
 		}`),
 	}
-	mockET.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "employee").
+	mockET.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "employee").
 		Return(&etWithEnterprise, (*tidcommon.ServiceError)(nil))
 
 	svc := newSCIMDiscoveryService(mockET, testSCIMConfig, testServerStartTime)
@@ -577,15 +577,15 @@ func (suite *ServiceTestSuite) TestGetSchema_EnterpriseUserURN_Success() {
 func (suite *ServiceTestSuite) TestGetSchema_EnterpriseUserURN_NoEnterpriseAttrs_Returns404() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{
+			&tidentitytype.EntityTypeListResponse{
 				TotalResults: 1,
-				Types:        []entitytype.EntityTypeListItem{{Handle: "employee"}},
+				Types:        []tidentitytype.EntityTypeListItem{{Handle: "employee"}},
 			},
 			(*tidcommon.ServiceError)(nil),
 		)
-	etWithoutEnterprise := entitytype.EntityType{
+	etWithoutEnterprise := tidentitytype.EntityType{
 		ID:          "et-emp",
 		Handle:      "employee",
 		DisplayName: "Employee",
@@ -594,7 +594,7 @@ func (suite *ServiceTestSuite) TestGetSchema_EnterpriseUserURN_NoEnterpriseAttrs
 			"email": {"type": "string"}
 		}`),
 	}
-	mockET.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "employee").
+	mockET.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "employee").
 		Return(&etWithoutEnterprise, (*tidcommon.ServiceError)(nil))
 
 	svc := newSCIMDiscoveryService(mockET, testSCIMConfig, testServerStartTime)
@@ -618,8 +618,8 @@ func (suite *ServiceTestSuite) TestGetSchema_UnknownURN_Returns404() {
 func (suite *ServiceTestSuite) TestGetSchema_UserTypeNotFound_Returns404() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "ghost").
-		Return((*entitytype.EntityType)(nil), &tidcommon.ServiceError{Code: "ET-404"})
+	mockET.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "ghost").
+		Return((*tidentitytype.EntityType)(nil), &tidcommon.ServiceError{Code: "ET-404"})
 
 	svc := newSCIMDiscoveryService(mockET, testSCIMConfig, testServerStartTime)
 
@@ -641,9 +641,9 @@ func (suite *ServiceTestSuite) TestGetSchema_UserTypeNotFound_Returns404() {
 func (suite *ServiceTestSuite) TestListSchemas_NoUserTypes_OmitsCoreUserSchema() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
+			&tidentitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
 			(*tidcommon.ServiceError)(nil),
 		)
 
@@ -662,17 +662,17 @@ func (suite *ServiceTestSuite) TestListSchemas_NoUserTypes_OmitsCoreUserSchema()
 func (suite *ServiceTestSuite) TestListSchemas_IncludesExtensionSchemasForEachUserType() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{
+			&tidentitytype.EntityTypeListResponse{
 				TotalResults: 1,
-				Types:        []entitytype.EntityTypeListItem{{Handle: "customer"}},
+				Types:        []tidentitytype.EntityTypeListItem{{Handle: "customer"}},
 			},
 			(*tidcommon.ServiceError)(nil),
 		)
-	mockET.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "customer").
+	mockET.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "customer").
 		Return(
-			&entitytype.EntityType{
+			&tidentitytype.EntityType{
 				Handle: "customer", DisplayName: "Customer", Schema: json.RawMessage(`{"email":{"type":"string"}}`),
 			},
 			(*tidcommon.ServiceError)(nil),
@@ -702,17 +702,17 @@ func (suite *ServiceTestSuite) TestListSchemas_IncludesExtensionSchemasForEachUs
 func (suite *ServiceTestSuite) TestListSchemas_IncludesEnterpriseUserSchema() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{
+			&tidentitytype.EntityTypeListResponse{
 				TotalResults: 1,
-				Types:        []entitytype.EntityTypeListItem{{Handle: "employee"}},
+				Types:        []tidentitytype.EntityTypeListItem{{Handle: "employee"}},
 			},
 			(*tidcommon.ServiceError)(nil),
 		)
-	mockET.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "employee").
+	mockET.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "employee").
 		Return(
-			&entitytype.EntityType{
+			&tidentitytype.EntityType{
 				Handle:      "employee",
 				DisplayName: "Employee",
 				Schema: json.RawMessage(`{
@@ -747,9 +747,9 @@ func (suite *ServiceTestSuite) TestListSchemas_IncludesEnterpriseUserSchema() {
 func (suite *ServiceTestSuite) TestListSchemas_IncludesCoreGroupSchema() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
+			&tidentitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
 			(*tidcommon.ServiceError)(nil),
 		)
 
@@ -769,9 +769,9 @@ func (suite *ServiceTestSuite) TestListSchemas_IncludesCoreGroupSchema() {
 func (suite *ServiceTestSuite) TestListSchemas_SchemasField() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
+			&tidentitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
 			(*tidcommon.ServiceError)(nil),
 		)
 
@@ -786,9 +786,9 @@ func (suite *ServiceTestSuite) TestListSchemas_SchemasField() {
 func (suite *ServiceTestSuite) TestListSchemas_TotalResultsMatchesResourceCount() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
+			&tidentitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
 			(*tidcommon.ServiceError)(nil),
 		)
 
@@ -821,8 +821,8 @@ func (suite *ServiceTestSuite) TestGetSchema_AuthErrorFromResolve_Returns404() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 	authErr := tidcommon.ErrorUnauthorized
-	mockET.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "employee").
-		Return((*entitytype.EntityType)(nil), &authErr)
+	mockET.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "employee").
+		Return((*tidentitytype.EntityType)(nil), &authErr)
 
 	svc := newSCIMDiscoveryService(mockET, testSCIMConfig, testServerStartTime)
 
@@ -843,8 +843,8 @@ func (suite *ServiceTestSuite) TestGetSchema_AuthErrorFromGetEntityTypeByHandle_
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 
 	authErr := tidcommon.ErrorUnauthorized
-	mockET.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "employee").
-		Return((*entitytype.EntityType)(nil), &authErr)
+	mockET.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "employee").
+		Return((*tidentitytype.EntityType)(nil), &authErr)
 
 	svc := newSCIMDiscoveryService(mockET, testSCIMConfig, testServerStartTime)
 
@@ -862,9 +862,13 @@ func (suite *ServiceTestSuite) TestGetSchema_AuthErrorFromGetEntityTypeByHandle_
 func (suite *ServiceTestSuite) TestGetSchema_MalformedUserTypeSchema_Returns500() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "broken").
+	mockET.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "broken").
 		Return(
-			&entitytype.EntityType{Handle: "broken", DisplayName: "Broken", Schema: json.RawMessage(`{INVALID JSON`)},
+			&tidentitytype.EntityType{
+				Handle:      "broken",
+				DisplayName: "Broken",
+				Schema:      json.RawMessage(`{INVALID JSON`),
+			},
 			(*tidcommon.ServiceError)(nil),
 		)
 
@@ -888,8 +892,8 @@ func (suite *ServiceTestSuite) TestGetSchema_MalformedUserTypeSchema_Returns500(
 func (suite *ServiceTestSuite) TestListSchemas_GetEntityTypeListError_ReturnsError() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
-		Return((*entitytype.EntityTypeListResponse)(nil), &tidcommon.ServiceError{Code: "ET-500"})
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+		Return((*tidentitytype.EntityTypeListResponse)(nil), &tidcommon.ServiceError{Code: "ET-500"})
 
 	svc := newSCIMDiscoveryService(mockET, testSCIMConfig, testServerStartTime)
 
@@ -907,16 +911,16 @@ func (suite *ServiceTestSuite) TestListSchemas_GetEntityTypeListError_ReturnsErr
 func (suite *ServiceTestSuite) TestListSchemas_GetEntityTypeByHandleError_SkipsItem() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{
+			&tidentitytype.EntityTypeListResponse{
 				TotalResults: 1,
-				Types:        []entitytype.EntityTypeListItem{{Handle: "broken"}},
+				Types:        []tidentitytype.EntityTypeListItem{{Handle: "broken"}},
 			},
 			(*tidcommon.ServiceError)(nil),
 		)
-	mockET.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "broken").
-		Return((*entitytype.EntityType)(nil), &tidcommon.ServiceError{Code: "ET-404"})
+	mockET.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "broken").
+		Return((*tidentitytype.EntityType)(nil), &tidcommon.ServiceError{Code: "ET-404"})
 
 	svc := newSCIMDiscoveryService(mockET, testSCIMConfig, testServerStartTime)
 
@@ -934,17 +938,17 @@ func (suite *ServiceTestSuite) TestListSchemas_GetEntityTypeByHandleError_SkipsI
 func (suite *ServiceTestSuite) TestListSchemas_MalformedUserTypeSchema_SkipsItem() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{
+			&tidentitytype.EntityTypeListResponse{
 				TotalResults: 1,
-				Types:        []entitytype.EntityTypeListItem{{Handle: "bad"}},
+				Types:        []tidentitytype.EntityTypeListItem{{Handle: "bad"}},
 			},
 			(*tidcommon.ServiceError)(nil),
 		)
-	mockET.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "bad").
+	mockET.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "bad").
 		Return(
-			&entitytype.EntityType{Handle: "bad", DisplayName: "Bad", Schema: json.RawMessage(`{BAD`)},
+			&tidentitytype.EntityType{Handle: "bad", DisplayName: "Bad", Schema: json.RawMessage(`{BAD`)},
 			(*tidcommon.ServiceError)(nil),
 		)
 
@@ -966,17 +970,17 @@ func (suite *ServiceTestSuite) TestListSchemas_WindowSpansStaticAndDynamicSchema
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 	// Called twice with identical args: once as the core-type/total probe, once as the
 	// windowed dynamic-schema fetch — both happen to land on limit=1, offset=0 here.
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 1, 0, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 1, 0, false).
 		Return(
-			&entitytype.EntityTypeListResponse{
+			&tidentitytype.EntityTypeListResponse{
 				TotalResults: 2,
-				Types:        []entitytype.EntityTypeListItem{{Handle: "typea"}},
+				Types:        []tidentitytype.EntityTypeListItem{{Handle: "typea"}},
 			},
 			(*tidcommon.ServiceError)(nil),
 		).Twice()
-	mockET.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "typea").
+	mockET.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "typea").
 		Return(
-			&entitytype.EntityType{
+			&tidentitytype.EntityType{
 				Handle: "typea", DisplayName: "TypeA", Schema: json.RawMessage(`{"field":{"type":"string"}}`),
 			},
 			(*tidcommon.ServiceError)(nil),
@@ -1001,19 +1005,19 @@ func (suite *ServiceTestSuite) TestListSchemas_WindowSpansStaticAndDynamicSchema
 func (suite *ServiceTestSuite) TestListSchemas_LargeRegistry_ConstantQueryCount() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 1, 0, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 1, 0, false).
 		Return(
-			&entitytype.EntityTypeListResponse{
+			&tidentitytype.EntityTypeListResponse{
 				TotalResults: 500,
-				Types:        []entitytype.EntityTypeListItem{{Handle: "type0"}},
+				Types:        []tidentitytype.EntityTypeListItem{{Handle: "type0"}},
 			},
 			(*tidcommon.ServiceError)(nil),
 		).Once()
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 10, 0, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 10, 0, false).
 		Return(
-			&entitytype.EntityTypeListResponse{
+			&tidentitytype.EntityTypeListResponse{
 				TotalResults: 500,
-				Types: []entitytype.EntityTypeListItem{
+				Types: []tidentitytype.EntityTypeListItem{
 					{Handle: "type1"}, {Handle: "type2"}, {Handle: "type3"}, {Handle: "type4"}, {Handle: "type5"},
 					{Handle: "type6"}, {Handle: "type7"}, {Handle: "type8"}, {Handle: "type9"}, {Handle: "type10"},
 				},
@@ -1022,9 +1026,9 @@ func (suite *ServiceTestSuite) TestListSchemas_LargeRegistry_ConstantQueryCount(
 		).Once()
 	for i := 1; i <= 10; i++ {
 		name := fmt.Sprintf("type%d", i)
-		mockET.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, name).
+		mockET.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, name).
 			Return(
-				&entitytype.EntityType{
+				&tidentitytype.EntityType{
 					Handle: name, DisplayName: name, Schema: json.RawMessage(`{"field":{"type":"string"}}`),
 				},
 				(*tidcommon.ServiceError)(nil),
@@ -1050,8 +1054,8 @@ func (suite *ServiceTestSuite) TestResolveUserType_AuthError_Returns404() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 	authErr := tidcommon.ErrorUnauthorized
-	mockET.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "anytype").
-		Return((*entitytype.EntityType)(nil), &authErr)
+	mockET.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "anytype").
+		Return((*tidentitytype.EntityType)(nil), &authErr)
 
 	svc := newSCIMDiscoveryService(mockET, testSCIMConfig, testServerStartTime)
 
@@ -1069,8 +1073,8 @@ func (suite *ServiceTestSuite) TestResolveUserType_AuthError_Returns404() {
 func (suite *ServiceTestSuite) TestResolveUserType_NonAuthLookupError_Returns404() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "anytype").
-		Return((*entitytype.EntityType)(nil), &tidcommon.ServiceError{Code: "ET-DB-ERR"})
+	mockET.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "anytype").
+		Return((*tidentitytype.EntityType)(nil), &tidcommon.ServiceError{Code: "ET-DB-ERR"})
 
 	svc := newSCIMDiscoveryService(mockET, testSCIMConfig, testServerStartTime)
 
@@ -1092,9 +1096,9 @@ func (suite *ServiceTestSuite) TestResolveUserType_NonAuthLookupError_Returns404
 func (suite *ServiceTestSuite) TestListResourceTypes_ReturnsUserAndGroupResourceType() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
+			&tidentitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
 			(*tidcommon.ServiceError)(nil),
 		)
 
@@ -1113,9 +1117,9 @@ func (suite *ServiceTestSuite) TestListResourceTypes_ReturnsUserAndGroupResource
 func (suite *ServiceTestSuite) TestListResourceTypes_SchemasField() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
+			&tidentitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
 			(*tidcommon.ServiceError)(nil),
 		)
 
@@ -1132,11 +1136,11 @@ func (suite *ServiceTestSuite) TestListResourceTypes_SchemasField() {
 func (suite *ServiceTestSuite) TestListResourceTypes_IncludesExtensionPerUserType() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{
+			&tidentitytype.EntityTypeListResponse{
 				TotalResults: 1,
-				Types:        []entitytype.EntityTypeListItem{{Handle: "employee"}},
+				Types:        []tidentitytype.EntityTypeListItem{{Handle: "employee"}},
 			},
 			(*tidcommon.ServiceError)(nil),
 		)
@@ -1156,8 +1160,8 @@ func (suite *ServiceTestSuite) TestListResourceTypes_IncludesExtensionPerUserTyp
 func (suite *ServiceTestSuite) TestListResourceTypes_EntityTypeListError_ReturnsError() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
-		Return((*entitytype.EntityTypeListResponse)(nil), &tidcommon.ServiceError{Code: "ET-500"})
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+		Return((*tidentitytype.EntityTypeListResponse)(nil), &tidcommon.ServiceError{Code: "ET-500"})
 
 	svc := newSCIMDiscoveryService(mockET, testSCIMConfig, testServerStartTime)
 
@@ -1171,9 +1175,9 @@ func (suite *ServiceTestSuite) TestListResourceTypes_MetaLocationContainsBaseURL
 	t := suite.T()
 	baseURL := testBaseURL
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
+			&tidentitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
 			(*tidcommon.ServiceError)(nil),
 		)
 
@@ -1194,9 +1198,9 @@ func (suite *ServiceTestSuite) TestListResourceTypes_MetaLocationContainsBaseURL
 func (suite *ServiceTestSuite) TestGetResourceType_UserID_ReturnsUserResourceType() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
+			&tidentitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
 			(*tidcommon.ServiceError)(nil),
 		)
 
@@ -1213,9 +1217,9 @@ func (suite *ServiceTestSuite) TestGetResourceType_UserID_ReturnsUserResourceTyp
 func (suite *ServiceTestSuite) TestGetResourceType_CaseInsensitiveID() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
 		Return(
-			&entitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
+			&tidentitytype.EntityTypeListResponse{TotalResults: 0, Types: nil},
 			(*tidcommon.ServiceError)(nil),
 		)
 
@@ -1243,8 +1247,8 @@ func (suite *ServiceTestSuite) TestGetResourceType_UnknownID_Returns404() {
 func (suite *ServiceTestSuite) TestGetResourceType_EntityTypeListError_Propagates() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
-		Return((*entitytype.EntityTypeListResponse)(nil), &tidcommon.ServiceError{Code: "ET-500"})
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+		Return((*tidentitytype.EntityTypeListResponse)(nil), &tidcommon.ServiceError{Code: "ET-500"})
 
 	svc := newSCIMDiscoveryService(mockET, testSCIMConfig, testServerStartTime)
 

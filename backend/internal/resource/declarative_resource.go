@@ -10,6 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidresource "github.com/thunder-id/thunderid/pkg/thunderid/services/resource"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -36,7 +39,7 @@ const (
 type resourceServerDeclarativeResource struct {
 	providers.ResourceServer `yaml:",inline"`
 
-	SharingPolicies []sharing.PolicyRequest `yaml:"sharingPolicies,omitempty" json:"sharingPolicies,omitempty"`
+	SharingPolicies []tidsharing.PolicyRequest `yaml:"sharingPolicies,omitempty" json:"sharingPolicies,omitempty"`
 }
 
 // resourceServerOf reads the resource server out of either shape the export pipeline hands around: the document
@@ -192,7 +195,7 @@ func (e *resourceServerExporter) GetResourceByID(ctx context.Context, id string)
 // ValidateResource validates a resource server resource.
 func (e *resourceServerExporter) ValidateResource(ctx context.Context,
 	resource interface{}, id string, logger *log.Logger,
-) (string, *declarativeresource.ExportError) {
+) (string, *tidservices.ExportError) {
 	server, ok := resourceServerOf(resource)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(resourceTypeResourceServer, id)
@@ -247,7 +250,7 @@ func (e *resourceServerExporter) ViewResourceParts(_ context.Context, document *
 			return nil, err
 		}
 		parts := map[string]interface{}{
-			resourceServerPartActions: toActionListResponse(&ActionList{
+			resourceServerPartActions: toActionListResponse(&tidresource.ActionList{
 				TotalResults: len(actions), StartIndex: 1, Count: len(actions), Actions: actions,
 			}),
 		}
@@ -266,14 +269,14 @@ func (e *resourceServerExporter) ViewResourceParts(_ context.Context, document *
 			}
 			base := resourceServerPartResources + "/" + res.ID
 			parts[base] = toResourceResponse(res)
-			parts[base+"/"+resourceServerPartResources] = toResourceListResponse(&ResourceList{
+			parts[base+"/"+resourceServerPartResources] = toResourceListResponse(&tidresource.ResourceList{
 				TotalResults: len(children), StartIndex: 1, Count: len(children), Resources: children,
 			})
-			parts[base+"/"+resourceServerPartActions] = toActionListResponse(&ActionList{
+			parts[base+"/"+resourceServerPartActions] = toActionListResponse(&tidresource.ActionList{
 				TotalResults: len(res.Actions), StartIndex: 1, Count: len(res.Actions), Actions: res.Actions,
 			})
 		}
-		parts[resourceServerPartResources] = toResourceListResponse(&ResourceList{
+		parts[resourceServerPartResources] = toResourceListResponse(&tidresource.ResourceList{
 			TotalResults: len(topLevel), StartIndex: 1, Count: len(topLevel), Resources: topLevel,
 		})
 		return parts, nil

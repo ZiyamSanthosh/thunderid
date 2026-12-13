@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/thunder-id/thunderid/internal/vc/presentation"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 )
 
 // trustAnchorStore holds the trusted issuer certificates of a presentation definition,
@@ -70,7 +71,7 @@ func (s *trustAnchorStore) keyIDs() []string {
 
 // buildTrustStore builds the trust anchor store of a presentation definition from its trusted authorities.
 // Returns nil without error when the definition has none.
-func buildTrustStore(authorities []presentation.TrustedAuthority) (*trustAnchorStore, error) {
+func buildTrustStore(authorities []tidpresentation.TrustedAuthority) (*trustAnchorStore, error) {
 	if len(authorities) == 0 {
 		return nil, nil
 	}

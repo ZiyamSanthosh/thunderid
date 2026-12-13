@@ -6,6 +6,7 @@ package core
 import (
 	"testing"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/stretchr/testify/suite"
@@ -374,7 +375,7 @@ func (s *InputValidationTestSuite) TestPromptNodeValidatesOnlySelectedActionInpu
 					}),
 				},
 			},
-			Action: &common.Action{Ref: "submit_email", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit_email", NextNode: "next"},
 		},
 		{
 			// Prompt B: the same "credential" field must be all digits.
@@ -388,7 +389,7 @@ func (s *InputValidationTestSuite) TestPromptNodeValidatesOnlySelectedActionInpu
 					}),
 				},
 			},
-			Action: &common.Action{Ref: "submit_phone", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit_phone", NextNode: "next"},
 		},
 	})
 
@@ -423,7 +424,7 @@ func (s *InputValidationTestSuite) TestPromptNodeValidationFailureIncludesMetaWh
 					},
 				},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 	pn.SetMeta(map[string]interface{}{
@@ -479,7 +480,7 @@ func (s *InputValidationTestSuite) TestPromptNodeReturnsFieldErrorsOnFailure() {
 					},
 				},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -520,7 +521,7 @@ func (s *InputValidationTestSuite) TestPromptNodeRePromptsInitialFieldSetOnValid
 					},
 				},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -570,7 +571,7 @@ func (s *InputValidationTestSuite) TestPromptNodeAdvancesOnValidSubmission() {
 					},
 				},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -605,7 +606,7 @@ func (s *InputValidationTestSuite) TestLoginOptionsVariantReturnsFieldErrorsOnVa
 					},
 				},
 			},
-			Action: &common.Action{Ref: "pwd", NextNode: "pwd-node"},
+			Action: &tidflow.Action{Ref: "pwd", NextNode: "pwd-node"},
 		},
 	})
 
@@ -640,7 +641,7 @@ func (s *InputValidationTestSuite) TestPromptNodeValidationDoesNotRunWhenRequire
 					},
 				},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -678,12 +679,12 @@ func (s *InputValidationTestSuite) newPromptNodeForReprompt() (*promptNode, *com
 					},
 				},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 	return node.(*promptNode), &common.NodeResponse{
 		Inputs:  make([]providers.Input, 0),
-		Actions: make([]common.Action, 0),
+		Actions: make([]tidflow.Action, 0),
 	}
 }
 
@@ -748,13 +749,13 @@ func (s *InputValidationTestSuite) TestApplyValidationFailureRePrompt_PreservesS
 					},
 				},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 	pn2 := node.(*promptNode)
 	nodeResp := &common.NodeResponse{
 		Inputs:  make([]providers.Input, 0),
-		Actions: make([]common.Action, 0),
+		Actions: make([]tidflow.Action, 0),
 	}
 	ctx := &providers.NodeContext{
 		ExecutionID:   "test-flow",
@@ -831,10 +832,10 @@ func (s *InputValidationTestSuite) TestApplyValidationFailureRePrompt_ClaimNever
 							Message: "validation.password.minLength"},
 					}},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
-	nodeResp := &common.NodeResponse{Inputs: make([]providers.Input, 0), Actions: make([]common.Action, 0)}
+	nodeResp := &common.NodeResponse{Inputs: make([]providers.Input, 0), Actions: make([]tidflow.Action, 0)}
 	ctx := &providers.NodeContext{
 		ExecutionID:   "test-flow",
 		CurrentAction: "submit",

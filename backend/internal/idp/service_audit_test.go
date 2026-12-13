@@ -14,16 +14,15 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/entitytype"
-	"github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/cache"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitytypemock"
@@ -110,13 +109,13 @@ func (s *IDPServiceAuditTestSuite) SetupSubTest() {
 // newService returns an identity provider service over the store mock that publishes on bus.
 func (s *IDPServiceAuditTestSuite) newService(bus eventbus.EventBusInterface) *idpService {
 	entityTypes := entitytypemock.NewEntityTypeServiceInterfaceMock(s.T())
-	entityTypes.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser,
-		mock.Anything, mock.Anything, mock.Anything).Return(&entitytype.EntityTypeListResponse{}, nil).Maybe()
+	entityTypes.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser,
+		mock.Anything, mock.Anything, mock.Anything).Return(&tidentitytype.EntityTypeListResponse{}, nil).Maybe()
 	ouService := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
 	ouService.On("ResolveOwner", mock.Anything, "ou-1", "", mock.Anything).Return("ou-1", nil).Maybe()
 	ouService.EXPECT().ResolveOwnerForUpdate(mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything).RunAndReturn(func(
-		_ context.Context, _, _, currentID string, _ ou.OwnerErrors,
+		_ context.Context, _, _, currentID string, _ tidou.OwnerErrors,
 	) (string, *tidcommon.ServiceError) {
 		return currentID, nil
 	}).Maybe()
@@ -140,16 +139,16 @@ func adminContext() context.Context {
 
 // auditedIDP is an OIDC connection with a client secret, as an administrator saves it.
 func auditedIDP() *providers.IDPDTO {
-	clientID, _ := cmodels.NewProperty("client_id", testAuditClientID, false)
-	clientSecret, _ := cmodels.NewProperty("client_secret", testAuditClientSecret, true)
-	redirectURI, _ := cmodels.NewProperty("redirect_uri", "https://audit.example.com/callback", false)
-	authorize, _ := cmodels.NewProperty("authorization_endpoint", "https://idp.example.com/authorize", false)
-	token, _ := cmodels.NewProperty("token_endpoint", "https://idp.example.com/token", false)
+	clientID, _ := providers.NewProperty("client_id", testAuditClientID, false)
+	clientSecret, _ := providers.NewProperty("client_secret", testAuditClientSecret, true)
+	redirectURI, _ := providers.NewProperty("redirect_uri", "https://audit.example.com/callback", false)
+	authorize, _ := providers.NewProperty("authorization_endpoint", "https://idp.example.com/authorize", false)
+	token, _ := providers.NewProperty("token_endpoint", "https://idp.example.com/token", false)
 	return &providers.IDPDTO{
 		OUID:       "ou-1",
 		Name:       testAuditIDPName,
 		Type:       providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*clientID, *clientSecret, *redirectURI, *authorize, *token},
+		Properties: []providers.Property{*clientID, *clientSecret, *redirectURI, *authorize, *token},
 	}
 }
 

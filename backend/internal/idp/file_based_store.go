@@ -10,6 +10,7 @@ import (
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tididp "github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -59,16 +60,16 @@ func (f *idpFileBasedStore) GetIdentityProviderByName(ctx context.Context, idpNa
 }
 
 // GetIdentityProviderList implements idpStoreInterface.
-func (f *idpFileBasedStore) GetIdentityProviderList(ctx context.Context) ([]BasicIDPDTO, error) {
+func (f *idpFileBasedStore) GetIdentityProviderList(ctx context.Context) ([]tididp.BasicIDPDTO, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
 	}
 
-	var idpList []BasicIDPDTO
+	var idpList []tididp.BasicIDPDTO
 	for _, item := range list {
 		if idp, ok := item.Data.(*providers.IDPDTO); ok {
-			basicIDP := BasicIDPDTO{
+			basicIDP := tididp.BasicIDPDTO{
 				ID:           idp.ID,
 				Name:         idp.Name,
 				Description:  idp.Description,

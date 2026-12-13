@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/serverconfig"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/serverconfigmock"
 )
@@ -27,9 +27,9 @@ func TestConfigProviderTestSuite(t *testing.T) {
 // A change to the section applies on the next use, with no restart.
 func (s *ConfigProviderTestSuite) TestConfigProvider_ReadsTheSectionOnEveryUse() {
 	reader := serverconfigmock.NewServerConfigServiceMock(s.T())
-	reader.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameSession)).
+	reader.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameSession)).
 		Return(Config{IdleTimeoutSeconds: 900, AbsoluteTimeoutSeconds: 3600}, nil).Once()
-	reader.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameSession)).
+	reader.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameSession)).
 		Return(Config{IdleTimeoutSeconds: 1200, AbsoluteTimeoutSeconds: 3600}, nil).Once()
 	source := newConfigProvider(reader, deploymentLimits{activityRefresh: time.Minute})
 
@@ -43,9 +43,9 @@ func (s *ConfigProviderTestSuite) TestConfigProvider_ReadsTheSectionOnEveryUse()
 // Before any read succeeds, a failed read takes the defaults.
 func (s *ConfigProviderTestSuite) TestConfigProvider_UsesTheDefaultsWhenTheSectionCannotBeRead() {
 	reader := serverconfigmock.NewServerConfigServiceMock(s.T())
-	reader.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameSession)).
+	reader.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameSession)).
 		Return(nil, &tidcommon.InternalServerError).Once()
-	reader.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameSession)).
+	reader.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameSession)).
 		Return("not a section", nil).Once()
 	source := newConfigProvider(reader, deploymentLimits{activityRefresh: time.Minute})
 
@@ -57,11 +57,11 @@ func (s *ConfigProviderTestSuite) TestConfigProvider_UsesTheDefaultsWhenTheSecti
 // defaults.
 func (s *ConfigProviderTestSuite) TestConfigProvider_KeepsTheTimeoutsLastReadWhenAReadFails() {
 	reader := serverconfigmock.NewServerConfigServiceMock(s.T())
-	reader.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameSession)).
+	reader.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameSession)).
 		Return(Config{IdleTimeoutSeconds: 900, AbsoluteTimeoutSeconds: 3600}, nil).Once()
-	reader.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameSession)).
+	reader.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameSession)).
 		Return(nil, &tidcommon.InternalServerError).Once()
-	reader.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameSession)).
+	reader.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameSession)).
 		Return("not a section", nil).Once()
 	source := newConfigProvider(reader, deploymentLimits{activityRefresh: time.Minute})
 
@@ -77,15 +77,15 @@ func (s *ConfigProviderTestSuite) TestConfigProvider_AnEarlierReadFinishingLastD
 	reader := serverconfigmock.NewServerConfigServiceMock(s.T())
 	started := make(chan struct{})
 	release := make(chan struct{})
-	reader.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameSession)).
+	reader.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameSession)).
 		RunAndReturn(func(context.Context, string) (any, *tidcommon.ServiceError) {
 			close(started)
 			<-release
 			return Config{IdleTimeoutSeconds: 7200}, nil
 		}).Once()
-	reader.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameSession)).
+	reader.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameSession)).
 		Return(Config{IdleTimeoutSeconds: 600}, nil).Once()
-	reader.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameSession)).
+	reader.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameSession)).
 		Return(nil, &tidcommon.InternalServerError).Once()
 	source := newConfigProvider(reader, deploymentLimits{activityRefresh: time.Minute})
 

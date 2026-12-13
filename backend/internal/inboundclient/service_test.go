@@ -10,6 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -23,8 +26,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/entityprovider"
 	entitytypepkg "github.com/thunder-id/thunderid/internal/entitytype"
 	entitytypemodel "github.com/thunder-id/thunderid/internal/entitytype/model"
-	flowcommon "github.com/thunder-id/thunderid/internal/flow/common"
-	flowmgt "github.com/thunder-id/thunderid/internal/flow/mgt"
 	inboundmodel "github.com/thunder-id/thunderid/internal/inboundclient/model"
 	"github.com/thunder-id/thunderid/internal/sharing"
 	sysconfig "github.com/thunder-id/thunderid/internal/system/config"
@@ -210,13 +211,13 @@ func (suite *InboundClientServiceTestSuite) TestCreateInboundClient_PrunesSeeded
 
 	et := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
 	et.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytypepkg.TypeCategoryUser, mock.Anything, mock.Anything, false).
-		Return(&entitytypepkg.EntityTypeListResponse{
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+		Return(&tidentitytype.EntityTypeListResponse{
 			TotalResults: 1,
-			Types:        []entitytypepkg.EntityTypeListItem{{Handle: "users"}},
+			Types:        []tidentitytype.EntityTypeListItem{{Handle: "users"}},
 		}, nil)
 	et.EXPECT().
-		GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "users",
+		GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "users",
 			entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}, {Attribute: "given_name"}}, nil)
 
@@ -248,13 +249,13 @@ func (suite *InboundClientServiceTestSuite) TestCreateInboundClient_SeededDefaul
 
 	et := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
 	et.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytypepkg.TypeCategoryUser, mock.Anything, mock.Anything, false).
-		Return(&entitytypepkg.EntityTypeListResponse{
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+		Return(&tidentitytype.EntityTypeListResponse{
 			TotalResults: 1,
-			Types:        []entitytypepkg.EntityTypeListItem{{Handle: "users"}},
+			Types:        []tidentitytype.EntityTypeListItem{{Handle: "users"}},
 		}, nil)
 	et.EXPECT().
-		GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "users",
+		GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "users",
 			entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email", Type: "email"}}, nil)
 
@@ -743,7 +744,7 @@ func (suite *InboundClientServiceTestSuite) TestUpdateInboundClient_Succeeds() {
 func (suite *InboundClientServiceTestSuite) TestStripUndeclaredUserAttributes_StripsFromAllLists() {
 	et := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
 	et.EXPECT().
-		GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "users",
+		GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "users",
 			entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}}, nil)
 	svc := newServiceWithEntityType(et)
@@ -787,7 +788,7 @@ func (suite *InboundClientServiceTestSuite) TestStripUndeclaredUserAttributes_No
 func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_RejectsUndeclared() {
 	et := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
 	et.EXPECT().
-		GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "users",
+		GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "users",
 			entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}}, nil)
 	svc := newServiceWithEntityType(et)
@@ -818,14 +819,14 @@ func (suite *InboundClientServiceTestSuite) TestUpdateInboundClient_StripsUndecl
 
 	et := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
 	et.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytypepkg.TypeCategoryUser, mock.Anything, mock.Anything, false).
-		Return(&entitytypepkg.EntityTypeListResponse{
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+		Return(&tidentitytype.EntityTypeListResponse{
 			TotalResults: 1,
-			Types:        []entitytypepkg.EntityTypeListItem{{Handle: "users"}},
+			Types:        []tidentitytype.EntityTypeListItem{{Handle: "users"}},
 		}, nil)
 	// Exactly one schema lookup per allowed user type on the update path.
 	et.EXPECT().
-		GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "users",
+		GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "users",
 			entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}}, nil).
 		Once()
@@ -865,13 +866,13 @@ func (suite *InboundClientServiceTestSuite) TestUpdateInboundClient_PrunesScopeC
 
 	et := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
 	et.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytypepkg.TypeCategoryUser, mock.Anything, mock.Anything, false).
-		Return(&entitytypepkg.EntityTypeListResponse{
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+		Return(&tidentitytype.EntityTypeListResponse{
 			TotalResults: 1,
-			Types:        []entitytypepkg.EntityTypeListItem{{Handle: "users"}},
+			Types:        []tidentitytype.EntityTypeListItem{{Handle: "users"}},
 		}, nil)
 	et.EXPECT().
-		GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "users",
+		GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "users",
 			entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}}, nil)
 
@@ -906,13 +907,13 @@ func (suite *InboundClientServiceTestSuite) TestCreateInboundClient_SeedsAttribu
 
 	et := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
 	et.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytypepkg.TypeCategoryUser, mock.Anything, mock.Anything, false).
-		Return(&entitytypepkg.EntityTypeListResponse{
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+		Return(&tidentitytype.EntityTypeListResponse{
 			TotalResults: 1,
-			Types:        []entitytypepkg.EntityTypeListItem{{Handle: "users"}},
+			Types:        []tidentitytype.EntityTypeListItem{{Handle: "users"}},
 		}, nil)
 	et.EXPECT().
-		GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "users",
+		GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "users",
 			entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{
 			{Attribute: "email"}, {Attribute: "given_name"}, {Attribute: "family_name"},
@@ -947,13 +948,13 @@ func (suite *InboundClientServiceTestSuite) TestCreateInboundClient_NoAttributes
 
 	et := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
 	et.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytypepkg.TypeCategoryUser, mock.Anything, mock.Anything, false).
-		Return(&entitytypepkg.EntityTypeListResponse{
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+		Return(&tidentitytype.EntityTypeListResponse{
 			TotalResults: 1,
-			Types:        []entitytypepkg.EntityTypeListItem{{Handle: "users"}},
+			Types:        []tidentitytype.EntityTypeListItem{{Handle: "users"}},
 		}, nil)
 	et.EXPECT().
-		GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "users",
+		GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "users",
 			entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}, {Attribute: "given_name"}}, nil)
 
@@ -979,13 +980,13 @@ func (suite *InboundClientServiceTestSuite) TestCreateInboundClient_KeepsSupplie
 
 	et := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
 	et.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytypepkg.TypeCategoryUser, mock.Anything, mock.Anything, false).
-		Return(&entitytypepkg.EntityTypeListResponse{
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything, false).
+		Return(&tidentitytype.EntityTypeListResponse{
 			TotalResults: 1,
-			Types:        []entitytypepkg.EntityTypeListItem{{Handle: "users"}},
+			Types:        []tidentitytype.EntityTypeListItem{{Handle: "users"}},
 		}, nil)
 	et.EXPECT().
-		GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "users",
+		GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "users",
 			entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}, {Attribute: "given_name"}}, nil)
 
@@ -2347,9 +2348,9 @@ func (suite *InboundClientServiceTestSuite) TestValidateAllowedUserTypes_NoOpWhe
 func (suite *InboundClientServiceTestSuite) TestValidateAllowedUserTypes_AllExist() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
 	us.EXPECT().GetEntityTypeList(mock.Anything, mock.Anything, mock.Anything, 0, false).Return(
-		&entitytypepkg.EntityTypeListResponse{
+		&tidentitytype.EntityTypeListResponse{
 			TotalResults: 1,
-			Types:        []entitytypepkg.EntityTypeListItem{{Handle: "person"}},
+			Types:        []tidentitytype.EntityTypeListItem{{Handle: "person"}},
 		}, nil)
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
 	assert.NoError(suite.T(), svc.validateAllowedUserTypes(context.Background(), []string{"person"}))
@@ -2358,9 +2359,9 @@ func (suite *InboundClientServiceTestSuite) TestValidateAllowedUserTypes_AllExis
 func (suite *InboundClientServiceTestSuite) TestValidateAllowedUserTypes_MissingType() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
 	us.EXPECT().GetEntityTypeList(mock.Anything, mock.Anything, mock.Anything, 0, false).Return(
-		&entitytypepkg.EntityTypeListResponse{
+		&tidentitytype.EntityTypeListResponse{
 			TotalResults: 1,
-			Types:        []entitytypepkg.EntityTypeListItem{{Handle: "person"}},
+			Types:        []tidentitytype.EntityTypeListItem{{Handle: "person"}},
 		}, nil)
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
 	err := svc.validateAllowedUserTypes(context.Background(), []string{"ghost"})
@@ -2370,7 +2371,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateAllowedUserTypes_Missing
 func (suite *InboundClientServiceTestSuite) TestValidateAllowedUserTypes_EmptyTypeRejected() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
 	us.EXPECT().GetEntityTypeList(mock.Anything, mock.Anything, mock.Anything, 0, false).Return(
-		&entitytypepkg.EntityTypeListResponse{TotalResults: 0}, nil)
+		&tidentitytype.EntityTypeListResponse{TotalResults: 0}, nil)
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
 	assert.ErrorIs(suite.T(), svc.validateAllowedUserTypes(context.Background(), []string{""}), ErrFKInvalidUserType)
 }
@@ -2391,10 +2392,10 @@ func (suite *InboundClientServiceTestSuite) TestValidateAllowedAgentTypes_NoOpWh
 
 func (suite *InboundClientServiceTestSuite) TestValidateAllowedAgentTypes_AllExist() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	us.EXPECT().GetEntityTypeList(mock.Anything, entitytypepkg.TypeCategoryAgent, mock.Anything, 0, false).Return(
-		&entitytypepkg.EntityTypeListResponse{
+	us.EXPECT().GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything, 0, false).Return(
+		&tidentitytype.EntityTypeListResponse{
 			TotalResults: 1,
-			Types:        []entitytypepkg.EntityTypeListItem{{Handle: "default"}},
+			Types:        []tidentitytype.EntityTypeListItem{{Handle: "default"}},
 		}, nil)
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
 	assert.NoError(suite.T(), svc.validateAllowedAgentTypes(context.Background(), []string{"default"}))
@@ -2402,10 +2403,10 @@ func (suite *InboundClientServiceTestSuite) TestValidateAllowedAgentTypes_AllExi
 
 func (suite *InboundClientServiceTestSuite) TestValidateAllowedAgentTypes_MissingType() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	us.EXPECT().GetEntityTypeList(mock.Anything, entitytypepkg.TypeCategoryAgent, mock.Anything, 0, false).Return(
-		&entitytypepkg.EntityTypeListResponse{
+	us.EXPECT().GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything, 0, false).Return(
+		&tidentitytype.EntityTypeListResponse{
 			TotalResults: 1,
-			Types:        []entitytypepkg.EntityTypeListItem{{Handle: "default"}},
+			Types:        []tidentitytype.EntityTypeListItem{{Handle: "default"}},
 		}, nil)
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
 	err := svc.validateAllowedAgentTypes(context.Background(), []string{"ghost"})
@@ -2414,7 +2415,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateAllowedAgentTypes_Missin
 
 func (suite *InboundClientServiceTestSuite) TestValidateAllowedAgentTypes_ServiceErrorPropagated() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	us.EXPECT().GetEntityTypeList(mock.Anything, entitytypepkg.TypeCategoryAgent, mock.Anything, 0, false).
+	us.EXPECT().GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything, 0, false).
 		Return(nil, &tidcommon.ServiceError{Code: "ERR"})
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
 	err := svc.validateAllowedAgentTypes(context.Background(), []string{"default"})
@@ -2439,10 +2440,10 @@ func (suite *InboundClientServiceTestSuite) TestValidateAllowedAgentTypes_AnyAge
 
 func (suite *InboundClientServiceTestSuite) TestValidateAllowedUserTypes_AnyAgentTypeIsNotAUserType() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	us.EXPECT().GetEntityTypeList(mock.Anything, entitytypepkg.TypeCategoryUser, mock.Anything, 0, false).Return(
-		&entitytypepkg.EntityTypeListResponse{
+	us.EXPECT().GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, 0, false).Return(
+		&tidentitytype.EntityTypeListResponse{
 			TotalResults: 1,
-			Types:        []entitytypepkg.EntityTypeListItem{{Handle: "customer"}},
+			Types:        []tidentitytype.EntityTypeListItem{{Handle: "customer"}},
 		}, nil)
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
 	err := svc.validateAllowedUserTypes(context.Background(), []string{"*"})
@@ -3127,7 +3128,7 @@ func (suite *InboundClientServiceTestSuite) TestRevalidateFKs_FlowMismatchSurfac
 	flowMgt.EXPECT().IsValidFlow(mock.Anything, "reg-a", providers.FlowTypeRegistration).
 		Return(true, nil)
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "auth").Return(
-		[]flowmgt.CallTarget{{FlowID: "reg-b", FlowType: providers.FlowTypeRegistration}}, nil)
+		[]tidflow.CallTarget{{FlowID: "reg-b", FlowType: providers.FlowTypeRegistration}}, nil)
 	svc := newInboundClientService(store, transaction.NewNoOpTransactioner(),
 		nil, nil, nil, nil, flowMgt, nil, nil, nil, noopCIMDService{}, nil, nil)
 
@@ -3450,7 +3451,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_NoOpWhenN
 
 func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_ValidAssertionAttribute() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee",
+	us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee",
 		entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}, {Attribute: "name"}}, nil)
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
@@ -3462,7 +3463,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_ValidAsse
 
 func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_InvalidAssertionAttribute() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee",
+	us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee",
 		entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}}, nil)
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
@@ -3485,7 +3486,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_Verificat
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
 			us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-			us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee",
+			us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee",
 				entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 				Return([]entitytypepkg.AttributeInfo{{Attribute: "email", Type: "email"},
 					{Attribute: "mobile", Type: "mobile"}, {Attribute: "name", Type: "string"}}, nil)
@@ -3505,7 +3506,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_Verificat
 
 func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_ValidAccessTokenAttribute() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee",
+	us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee",
 		entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}}, nil)
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
@@ -3523,7 +3524,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_ValidAcce
 
 func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_InvalidAccessTokenAttribute() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee",
+	us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee",
 		entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}}, nil)
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
@@ -3541,7 +3542,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_InvalidAc
 
 func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_InvalidIDTokenAttribute() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee",
+	us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee",
 		entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}}, nil)
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
@@ -3557,7 +3558,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_InvalidID
 
 func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_InvalidUserInfoAttribute() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee",
+	us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee",
 		entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}}, nil)
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
@@ -3571,7 +3572,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_InvalidUs
 
 func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_ClientErrorMapsToFKError() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee",
+	us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee",
 		entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return(nil, &tidcommon.ServiceError{Type: tidcommon.ClientErrorType, Code: "ERR"})
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
@@ -3583,7 +3584,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_ClientErr
 
 func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_ServerErrorMapsToLookupFailed() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee",
+	us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee",
 		entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return(nil, &tidcommon.ServiceError{Type: tidcommon.ServerErrorType, Code: "SRV"})
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
@@ -3595,10 +3596,10 @@ func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_ServerErr
 
 func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_UnionAcrossMultipleTypes() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee",
+	us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee",
 		entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}}, nil)
-	us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "contractor",
+	us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "contractor",
 		entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "agency_name"}}, nil)
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
@@ -3611,7 +3612,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_UnionAcro
 
 func (suite *InboundClientServiceTestSuite) TestValidateUserAttributes_ComputedAttributesSkipSchemaCheck() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee",
+	us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee",
 		entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}}, nil)
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
@@ -3646,11 +3647,11 @@ func (suite *InboundClientServiceTestSuite) TestCreateInboundClient_RejectsInval
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
 	// validateAllowedUserTypes (called by validateFKs) checks entity type existence via GetEntityTypeList.
 	us.EXPECT().GetEntityTypeList(mock.Anything, mock.Anything, mock.Anything, 0, false).Return(
-		&entitytypepkg.EntityTypeListResponse{
+		&tidentitytype.EntityTypeListResponse{
 			TotalResults: 1,
-			Types:        []entitytypepkg.EntityTypeListItem{{Handle: "employee"}},
+			Types:        []tidentitytype.EntityTypeListItem{{Handle: "employee"}},
 		}, nil)
-	us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee",
+	us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee",
 		entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}}, nil)
 
@@ -3671,11 +3672,11 @@ func (suite *InboundClientServiceTestSuite) TestValidate_RejectsInvalidUserAttri
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
 	// validateAllowedUserTypes (called by validateFKs) checks entity type existence via GetEntityTypeList.
 	us.EXPECT().GetEntityTypeList(mock.Anything, mock.Anything, mock.Anything, 0, false).Return(
-		&entitytypepkg.EntityTypeListResponse{
+		&tidentitytype.EntityTypeListResponse{
 			TotalResults: 1,
-			Types:        []entitytypepkg.EntityTypeListItem{{Handle: "employee"}},
+			Types:        []tidentitytype.EntityTypeListItem{{Handle: "employee"}},
 		}, nil)
-	us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee",
+	us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee",
 		entitytypepkg.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "email"}}, nil)
 
@@ -3849,7 +3850,7 @@ func (suite *InboundClientServiceTestSuite) TestReconcileReferencedFlows_NilFlow
 func (suite *InboundClientServiceTestSuite) TestReconcileReferencedFlows_DoesNotAutoFillMissingRegistration() {
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "auth").Return(
-		[]flowmgt.CallTarget{{FlowID: "reg-b", FlowType: providers.FlowTypeRegistration}}, nil)
+		[]tidflow.CallTarget{{FlowID: "reg-b", FlowType: providers.FlowTypeRegistration}}, nil)
 	svc := &inboundClientService{flowMgt: flowMgt}
 	c := &inboundmodel.InboundClient{AuthFlowID: "auth"}
 	suite.Require().NoError(svc.reconcileReferencedFlows(context.Background(), c))
@@ -3860,7 +3861,7 @@ func (suite *InboundClientServiceTestSuite) TestReconcileReferencedFlows_DoesNot
 func (suite *InboundClientServiceTestSuite) TestReconcileReferencedFlows_DoesNotAutoFillMissingRecovery() {
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "auth").Return(
-		[]flowmgt.CallTarget{{FlowID: "rec-b", FlowType: providers.FlowTypeRecovery}}, nil)
+		[]tidflow.CallTarget{{FlowID: "rec-b", FlowType: providers.FlowTypeRecovery}}, nil)
 	svc := &inboundClientService{flowMgt: flowMgt}
 	c := &inboundmodel.InboundClient{AuthFlowID: "auth"}
 	suite.Require().NoError(svc.reconcileReferencedFlows(context.Background(), c))
@@ -3871,7 +3872,7 @@ func (suite *InboundClientServiceTestSuite) TestReconcileReferencedFlows_DoesNot
 func (suite *InboundClientServiceTestSuite) TestReconcileReferencedFlows_AutoFillsMissingSignOut() {
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "auth").Return(
-		[]flowmgt.CallTarget{{FlowID: "so-b", FlowType: providers.FlowTypeSignOut}}, nil)
+		[]tidflow.CallTarget{{FlowID: "so-b", FlowType: providers.FlowTypeSignOut}}, nil)
 	svc := &inboundClientService{flowMgt: flowMgt}
 	c := &inboundmodel.InboundClient{AuthFlowID: "auth"}
 	suite.Require().NoError(svc.reconcileReferencedFlows(context.Background(), c))
@@ -3883,7 +3884,7 @@ func (suite *InboundClientServiceTestSuite) TestReconcileReferencedFlows_Matchin
 	// reconcile must not touch the IsRegistrationFlowEnabled flag.
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "auth").Return(
-		[]flowmgt.CallTarget{{FlowID: "reg-a", FlowType: providers.FlowTypeRegistration}}, nil)
+		[]tidflow.CallTarget{{FlowID: "reg-a", FlowType: providers.FlowTypeRegistration}}, nil)
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "reg-a").Return(nil, nil)
 	svc := &inboundClientService{flowMgt: flowMgt}
 	c := &inboundmodel.InboundClient{
@@ -3898,7 +3899,7 @@ func (suite *InboundClientServiceTestSuite) TestReconcileReferencedFlows_Matchin
 func (suite *InboundClientServiceTestSuite) TestReconcileReferencedFlows_MismatchStillRejects() {
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "auth").Return(
-		[]flowmgt.CallTarget{{FlowID: "reg-b", FlowType: providers.FlowTypeRegistration}}, nil)
+		[]tidflow.CallTarget{{FlowID: "reg-b", FlowType: providers.FlowTypeRegistration}}, nil)
 	svc := &inboundClientService{flowMgt: flowMgt}
 	c := &inboundmodel.InboundClient{AuthFlowID: "auth", RegistrationFlowID: "reg-a"}
 	err := svc.reconcileReferencedFlows(context.Background(), c)
@@ -3915,7 +3916,7 @@ func (suite *InboundClientServiceTestSuite) TestReconcileReferencedFlows_Mismatc
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "auth-a").Return(nil, nil)
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "rec-a").Return(
-		[]flowmgt.CallTarget{{FlowID: "auth-b", FlowType: providers.FlowTypeAuthentication}}, nil)
+		[]tidflow.CallTarget{{FlowID: "auth-b", FlowType: providers.FlowTypeAuthentication}}, nil)
 	svc := &inboundClientService{flowMgt: flowMgt}
 	c := &inboundmodel.InboundClient{AuthFlowID: "auth-a", RecoveryFlowID: "rec-a"}
 	err := svc.reconcileReferencedFlows(context.Background(), c)
@@ -3931,7 +3932,7 @@ func (suite *InboundClientServiceTestSuite) TestReconcileReferencedFlows_UnsetAu
 	// AuthFlowID has no disable toggle so we do not auto-fill it either.
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "rec-a").Return(
-		[]flowmgt.CallTarget{{FlowID: "auth-x", FlowType: providers.FlowTypeAuthentication}}, nil)
+		[]tidflow.CallTarget{{FlowID: "auth-x", FlowType: providers.FlowTypeAuthentication}}, nil)
 	svc := &inboundClientService{flowMgt: flowMgt}
 	c := &inboundmodel.InboundClient{RecoveryFlowID: "rec-a"}
 	suite.Require().NoError(svc.reconcileReferencedFlows(context.Background(), c))
@@ -3945,7 +3946,7 @@ func (suite *InboundClientServiceTestSuite) TestReconcileReferencedFlows_SameTyp
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "auth").Return(nil, nil)
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "reg-a").Return(
-		[]flowmgt.CallTarget{{FlowID: "reg-helper", FlowType: providers.FlowTypeRegistration}}, nil)
+		[]tidflow.CallTarget{{FlowID: "reg-helper", FlowType: providers.FlowTypeRegistration}}, nil)
 	svc := &inboundClientService{flowMgt: flowMgt}
 	c := &inboundmodel.InboundClient{AuthFlowID: "auth", RegistrationFlowID: "reg-a"}
 	suite.Require().NoError(svc.reconcileReferencedFlows(context.Background(), c))
@@ -3963,7 +3964,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateReferencedFlows_NilFlowM
 func (suite *InboundClientServiceTestSuite) TestValidateReferencedFlows_MatchingTargetsPass() {
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "auth").Return(
-		[]flowmgt.CallTarget{
+		[]tidflow.CallTarget{
 			{FlowID: "reg-a", FlowType: providers.FlowTypeRegistration},
 			{FlowID: "rec-a", FlowType: providers.FlowTypeRecovery},
 		}, nil)
@@ -3982,25 +3983,25 @@ func (suite *InboundClientServiceTestSuite) TestValidateReferencedFlows_CrossTyp
 	// exercise them via a table so the linter does not flag three near-identical bodies.
 	cases := []struct {
 		name       string
-		target     flowmgt.CallTarget
+		target     tidflow.CallTarget
 		configured func(*inboundmodel.InboundClient)
 		typeLabel  string
 	}{
 		{
 			name:       "registration",
-			target:     flowmgt.CallTarget{FlowID: "reg-b", FlowType: providers.FlowTypeRegistration},
+			target:     tidflow.CallTarget{FlowID: "reg-b", FlowType: providers.FlowTypeRegistration},
 			configured: func(c *inboundmodel.InboundClient) { c.RegistrationFlowID = "reg-a" },
 			typeLabel:  "registration",
 		},
 		{
 			name:       "recovery",
-			target:     flowmgt.CallTarget{FlowID: "rec-b", FlowType: providers.FlowTypeRecovery},
+			target:     tidflow.CallTarget{FlowID: "rec-b", FlowType: providers.FlowTypeRecovery},
 			configured: func(c *inboundmodel.InboundClient) { c.RecoveryFlowID = "rec-a" },
 			typeLabel:  "recovery",
 		},
 		{
 			name:       "signout",
-			target:     flowmgt.CallTarget{FlowID: "so-b", FlowType: providers.FlowTypeSignOut},
+			target:     tidflow.CallTarget{FlowID: "so-b", FlowType: providers.FlowTypeSignOut},
 			configured: func(c *inboundmodel.InboundClient) { c.SignOutFlowID = "so-a" },
 			typeLabel:  "signout",
 		},
@@ -4009,7 +4010,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateReferencedFlows_CrossTyp
 		suite.Run(tc.name, func() {
 			flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 			flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "auth").Return(
-				[]flowmgt.CallTarget{tc.target}, nil)
+				[]tidflow.CallTarget{tc.target}, nil)
 			flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, mock.Anything).
 				Return(nil, nil).Maybe()
 			svc := &inboundClientService{flowMgt: flowMgt}
@@ -4033,7 +4034,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateReferencedFlows_Registra
 	// referencing app has an unset registration binding — we can't mutate apps from that path.
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "auth").Return(
-		[]flowmgt.CallTarget{{FlowID: "reg-b", FlowType: providers.FlowTypeRegistration}}, nil)
+		[]tidflow.CallTarget{{FlowID: "reg-b", FlowType: providers.FlowTypeRegistration}}, nil)
 	svc := &inboundClientService{flowMgt: flowMgt}
 	c := &inboundmodel.InboundClient{AuthFlowID: "auth"}
 	assert.NoError(suite.T(), svc.validateReferencedFlows(context.Background(), c))
@@ -4043,7 +4044,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateReferencedFlows_Registra
 func (suite *InboundClientServiceTestSuite) TestValidateReferencedFlows_RecoveryMissingOnAppIsAllowed() {
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "auth").Return(
-		[]flowmgt.CallTarget{{FlowID: "rec-b", FlowType: providers.FlowTypeRecovery}}, nil)
+		[]tidflow.CallTarget{{FlowID: "rec-b", FlowType: providers.FlowTypeRecovery}}, nil)
 	svc := &inboundClientService{flowMgt: flowMgt}
 	c := &inboundmodel.InboundClient{AuthFlowID: "auth"}
 	assert.NoError(suite.T(), svc.validateReferencedFlows(context.Background(), c))
@@ -4055,7 +4056,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateReferencedFlows_AuthTarg
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "auth").Return(nil, nil)
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "reg-a").Return(
-		[]flowmgt.CallTarget{{FlowID: "auth", FlowType: providers.FlowTypeAuthentication}}, nil)
+		[]tidflow.CallTarget{{FlowID: "auth", FlowType: providers.FlowTypeAuthentication}}, nil)
 	svc := &inboundClientService{flowMgt: flowMgt}
 	c := &inboundmodel.InboundClient{AuthFlowID: "auth", RegistrationFlowID: "reg-a"}
 	assert.NoError(suite.T(), svc.validateReferencedFlows(context.Background(), c))
@@ -4066,7 +4067,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateReferencedFlows_AuthTarg
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "auth").Return(nil, nil)
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "reg-a").Return(
-		[]flowmgt.CallTarget{{FlowID: "other-auth", FlowType: providers.FlowTypeAuthentication}}, nil)
+		[]tidflow.CallTarget{{FlowID: "other-auth", FlowType: providers.FlowTypeAuthentication}}, nil)
 	svc := &inboundClientService{flowMgt: flowMgt}
 	c := &inboundmodel.InboundClient{AuthFlowID: "auth", RegistrationFlowID: "reg-a"}
 	err := svc.validateReferencedFlows(context.Background(), c)
@@ -4083,7 +4084,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateReferencedFlows_AuthMiss
 	// differently (it does not auto-fill AuthFlowID since there's no disable toggle).
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "rec-a").Return(
-		[]flowmgt.CallTarget{{FlowID: "auth-x", FlowType: providers.FlowTypeAuthentication}}, nil)
+		[]tidflow.CallTarget{{FlowID: "auth-x", FlowType: providers.FlowTypeAuthentication}}, nil)
 	svc := &inboundClientService{flowMgt: flowMgt}
 	c := &inboundmodel.InboundClient{RecoveryFlowID: "rec-a"}
 	assert.NoError(suite.T(), svc.validateReferencedFlows(context.Background(), c))
@@ -4093,7 +4094,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateReferencedFlows_AuthMiss
 func (suite *InboundClientServiceTestSuite) TestValidateReferencedFlows_SignOutTargetMatchingPasses() {
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "auth").Return(
-		[]flowmgt.CallTarget{{FlowID: "so-a", FlowType: providers.FlowTypeSignOut}}, nil)
+		[]tidflow.CallTarget{{FlowID: "so-a", FlowType: providers.FlowTypeSignOut}}, nil)
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "so-a").Return(nil, nil)
 	svc := &inboundClientService{flowMgt: flowMgt}
 	c := &inboundmodel.InboundClient{AuthFlowID: "auth", SignOutFlowID: "so-a"}
@@ -4103,7 +4104,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateReferencedFlows_SignOutT
 func (suite *InboundClientServiceTestSuite) TestValidateReferencedFlows_SignOutMissingOnAppIsAllowed() {
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "auth").Return(
-		[]flowmgt.CallTarget{{FlowID: "so-b", FlowType: providers.FlowTypeSignOut}}, nil)
+		[]tidflow.CallTarget{{FlowID: "so-b", FlowType: providers.FlowTypeSignOut}}, nil)
 	svc := &inboundClientService{flowMgt: flowMgt}
 	c := &inboundmodel.InboundClient{AuthFlowID: "auth"}
 	assert.NoError(suite.T(), svc.validateReferencedFlows(context.Background(), c))
@@ -4115,7 +4116,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateReferencedFlows_SignOutS
 	// RegistrationFlowID is not a rejection.
 	flowMgt := flowmgtmock.NewFlowMgtServiceInterfaceMock(suite.T())
 	flowMgt.EXPECT().GetReachableCallTargets(mock.Anything, "so-a").Return(
-		[]flowmgt.CallTarget{{FlowID: "reg-b", FlowType: providers.FlowTypeRegistration}}, nil)
+		[]tidflow.CallTarget{{FlowID: "reg-b", FlowType: providers.FlowTypeRegistration}}, nil)
 	svc := &inboundClientService{flowMgt: flowMgt}
 	c := &inboundmodel.InboundClient{SignOutFlowID: "so-a"}
 	assert.NoError(suite.T(), svc.validateReferencedFlows(context.Background(), c))
@@ -4168,7 +4169,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateSubjectAttributeMapping_
 
 func (suite *InboundClientServiceTestSuite) TestValidateSubjectAttributeMapping_RejectsNonQualifyingAttribute() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee", subjectAttrFilter()).
+	us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee", subjectAttrFilter()).
 		Return([]entitytypepkg.AttributeInfo{{Attribute: "empNo"}}, nil)
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
 	assert.ErrorIs(suite.T(), svc.validateSubjectAttributeMapping(
@@ -4183,7 +4184,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateSubjectAttributeMapping_
 				json.RawMessage(`{"contact":{"type":"` + kind + `","required":true,"unique":true}}`))
 			suite.Require().NoError(err)
 			us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-			us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee", subjectAttrFilter()).
+			us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee", subjectAttrFilter()).
 				Return(schema.GetAttributes(subjectAttrFilter()), nil)
 			svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
 			assert.NoError(suite.T(), svc.validateSubjectAttributeMapping(
@@ -4203,7 +4204,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateSubjectAttributeMapping_
 			schema, err := entitytypemodel.CompileSchema(json.RawMessage(`{"contact":` + definition + `}`))
 			suite.Require().NoError(err)
 			us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-			us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee", subjectAttrFilter()).
+			us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee", subjectAttrFilter()).
 				Return(schema.GetAttributes(subjectAttrFilter()), nil)
 			svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
 			assert.ErrorIs(suite.T(), svc.validateSubjectAttributeMapping(
@@ -4215,7 +4216,7 @@ func (suite *InboundClientServiceTestSuite) TestValidateSubjectAttributeMapping_
 
 func (suite *InboundClientServiceTestSuite) TestValidateSubjectAttributeMapping_SchemaLookupError() {
 	us := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	us.EXPECT().GetAttributes(mock.Anything, entitytypepkg.TypeCategoryUser, "employee", subjectAttrFilter()).
+	us.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee", subjectAttrFilter()).
 		Return(nil, &tidcommon.ServiceError{Code: "ERR"})
 	svc := &inboundClientService{entityType: us, logger: log.GetLogger()}
 	assert.ErrorIs(suite.T(), svc.validateSubjectAttributeMapping(
@@ -4288,7 +4289,7 @@ const (
 	admittedAppID    = "m2m-app"
 	ownerOUID        = "m2m-root"
 	otherOUID        = "m2m-child-a"
-	appSharingType   = sharing.ResourceType("application")
+	appSharingType   = tidsharing.ResourceType("application")
 )
 
 // AccessingOUTestSuite covers the rule that decides which organization units a client may be used
@@ -4313,7 +4314,7 @@ func (s *AccessingOUTestSuite) check(
 	// Applications are the only shareable category.
 	sharedTypes := NewSharedTypeResolverMock(s.T())
 	sharedTypes.EXPECT().GetSharedResourceType(mock.Anything).RunAndReturn(
-		func(category providers.EntityCategory) (sharing.ResourceType, bool) {
+		func(category providers.EntityCategory) (tidsharing.ResourceType, bool) {
 			return appSharingType, category == providers.EntityCategoryApp
 		}).Maybe()
 	svc := &inboundClientService{
@@ -4437,7 +4438,7 @@ func (s *AccessingOUTestSuite) serviceForEntity(
 ) *inboundClientService {
 	sharedTypes := NewSharedTypeResolverMock(s.T())
 	sharedTypes.EXPECT().GetSharedResourceType(mock.Anything).RunAndReturn(
-		func(category providers.EntityCategory) (sharing.ResourceType, bool) {
+		func(category providers.EntityCategory) (tidsharing.ResourceType, bool) {
 			return appSharingType, category == providers.EntityCategoryApp
 		}).Maybe()
 	ep := entityprovidermock.NewEntityProviderInterfaceMock(s.T())
@@ -4502,7 +4503,7 @@ func (s *AccessingOUTestSuite) TestAccessByEntityIDOfAMissingOrUnreadableEntity(
 func (s *AccessingOUTestSuite) TestClientIsSharedWhenAPolicyExists() {
 	s.Run("a policy exists", func() {
 		s.sharingSvc.EXPECT().ListPolicies(mock.Anything, appSharingType, admittedAppID).
-			Return([]sharing.Policy{{ID: "policy-1"}}, nil).Once()
+			Return([]tidsharing.Policy{{ID: "policy-1"}}, nil).Once()
 		shared, svcErr := s.serviceForEntity(providers.EntityCategoryApp, nil).
 			IsClientShared(context.Background(), admittedAppID)
 		s.Require().Nil(svcErr)
@@ -4510,7 +4511,7 @@ func (s *AccessingOUTestSuite) TestClientIsSharedWhenAPolicyExists() {
 	})
 	s.Run("no policy exists", func() {
 		s.sharingSvc.EXPECT().ListPolicies(mock.Anything, appSharingType, admittedAppID).
-			Return([]sharing.Policy{}, nil).Once()
+			Return([]tidsharing.Policy{}, nil).Once()
 		shared, svcErr := s.serviceForEntity(providers.EntityCategoryApp, nil).
 			IsClientShared(context.Background(), admittedAppID)
 		s.Require().Nil(svcErr)
@@ -4552,23 +4553,23 @@ func (s *AccessingOUTestSuite) TestSharedLookupFailureIsNotAnAnswer() {
 // failing the run of the handle named failing, and the deletion with deleteErr.
 func (suite *InboundClientServiceTestSuite) deletionFlows(failing string, deleteErr error) (
 	InboundClientServiceInterface,
-	*inboundClientStoreInterfaceMock, *[]string, *[]*flowcommon.SystemFlowContext) {
+	*inboundClientStoreInterfaceMock, *[]string, *[]*tidflow.SystemFlowContext) {
 	order := []string{}
-	runs := []*flowcommon.SystemFlowContext{}
+	runs := []*tidflow.SystemFlowContext{}
 	store := newInboundClientStoreInterfaceMock(suite.T())
 	store.EXPECT().IsDeclarative(mock.Anything, "p1").Return(false)
 	store.EXPECT().DeleteInboundClient(mock.Anything, "p1").
 		Run(func(context.Context, string) { order = append(order, "deleted") }).Return(deleteErr).Maybe()
 	flows := newSystemFlowProviderMock(suite.T())
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+		func(_ context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 			*tidcommon.ServiceError) {
 			runs = append(runs, sysCtx)
 			order = append(order, sysCtx.Handle)
 			if sysCtx.Handle == failing {
 				return nil, &tidcommon.InternalServerError
 			}
-			return &flowcommon.SystemFlowResult{RuntimeData: map[string]string{"plan": sysCtx.Handle}}, nil
+			return &tidflow.SystemFlowResult{RuntimeData: map[string]string{"plan": sysCtx.Handle}}, nil
 		})
 	svc := newServiceForTest(store)
 	suite.Require().NoError(SetSystemFlowProvider(svc, flows))
@@ -4583,7 +4584,7 @@ func (suite *InboundClientServiceTestSuite) TestDeleteInboundClient_RevokesAroun
 	suite.Require().NoError(svc.DeleteInboundClient(context.Background(), "p1"))
 
 	inputs := map[string]string{systemFlowInputEntity: "p1"}
-	assert.Equal(suite.T(), []*flowcommon.SystemFlowContext{
+	assert.Equal(suite.T(), []*tidflow.SystemFlowContext{
 		{Handle: systemFlowInboundClientDeletePre, Inputs: inputs},
 		{Handle: systemFlowRevocationPost, Inputs: inputs,
 			RuntimeData: map[string]string{"plan": systemFlowInboundClientDeletePre}},

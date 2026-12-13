@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
 )
 
 type HTTPConnectionCompositeStoreTestSuite struct {
@@ -33,12 +34,12 @@ func (s *HTTPConnectionCompositeStoreTestSuite) SetupTest() {
 	s.store = newCompositeStore(s.fileStore, s.dbStore)
 }
 
-func (s *HTTPConnectionCompositeStoreTestSuite) declarative() HTTPConnection {
-	return HTTPConnection{ID: "file-1", Name: "Declared", URL: testURL, IsReadOnly: true}
+func (s *HTTPConnectionCompositeStoreTestSuite) declarative() tidhttpconnection.HTTPConnection {
+	return tidhttpconnection.HTTPConnection{ID: "file-1", Name: "Declared", URL: testURL, IsReadOnly: true}
 }
 
 func (s *HTTPConnectionCompositeStoreTestSuite) TestCreateWritesToTheDatabase() {
-	connection := HTTPConnection{ID: "db-1", Name: "Risk", URL: testURL}
+	connection := tidhttpconnection.HTTPConnection{ID: "db-1", Name: "Risk", URL: testURL}
 	s.fileStore.On("GetHTTPConnection", mock.Anything, "db-1").Return(nil, nil)
 	s.fileStore.On("GetHTTPConnectionByName", mock.Anything, "Risk").Return(nil, nil)
 	s.dbStore.On("CreateHTTPConnection", mock.Anything, connection).Return(nil).Once()
@@ -52,8 +53,14 @@ func (s *HTTPConnectionCompositeStoreTestSuite) TestNameOfADeclarativeConnection
 	s.fileStore.On("GetHTTPConnectionByName", mock.Anything, "Declared").Return(&declared, nil)
 	s.fileStore.On("GetHTTPConnection", mock.Anything, "db-1").Return(nil, nil)
 
-	s.ErrorIs(s.store.CreateHTTPConnection(s.ctx, HTTPConnection{ID: "db-1", Name: "Declared"}), errNameConflict)
-	s.ErrorIs(s.store.UpdateHTTPConnection(s.ctx, HTTPConnection{ID: "db-1", Name: "Declared"}), errNameConflict)
+	s.ErrorIs(
+		s.store.CreateHTTPConnection(s.ctx, tidhttpconnection.HTTPConnection{ID: "db-1", Name: "Declared"}),
+		errNameConflict,
+	)
+	s.ErrorIs(
+		s.store.UpdateHTTPConnection(s.ctx, tidhttpconnection.HTTPConnection{ID: "db-1", Name: "Declared"}),
+		errNameConflict,
+	)
 	s.dbStore.AssertNotCalled(s.T(), "CreateHTTPConnection", mock.Anything, mock.Anything)
 	s.dbStore.AssertNotCalled(s.T(), "UpdateHTTPConnection", mock.Anything, mock.Anything)
 }
@@ -63,7 +70,10 @@ func (s *HTTPConnectionCompositeStoreTestSuite) TestCreateRefusesTheIDOfADeclara
 	declared := s.declarative()
 	s.fileStore.On("GetHTTPConnection", mock.Anything, "file-1").Return(&declared, nil)
 
-	s.ErrorIs(s.store.CreateHTTPConnection(s.ctx, HTTPConnection{ID: "file-1", Name: "Other"}), errIDConflict)
+	s.ErrorIs(
+		s.store.CreateHTTPConnection(s.ctx, tidhttpconnection.HTTPConnection{ID: "file-1", Name: "Other"}),
+		errIDConflict,
+	)
 	s.dbStore.AssertNotCalled(s.T(), "CreateHTTPConnection", mock.Anything, mock.Anything)
 }
 
@@ -73,8 +83,14 @@ func (s *HTTPConnectionCompositeStoreTestSuite) TestCreateFailsWhenTheFileStoreF
 	s.fileStore.On("GetHTTPConnection", mock.Anything, "name-lookup").Return(nil, nil)
 	s.fileStore.On("GetHTTPConnectionByName", mock.Anything, "Risk").Return(nil, failure)
 
-	s.ErrorIs(s.store.CreateHTTPConnection(s.ctx, HTTPConnection{ID: "id-lookup", Name: "Risk"}), failure)
-	s.ErrorIs(s.store.CreateHTTPConnection(s.ctx, HTTPConnection{ID: "name-lookup", Name: "Risk"}), failure)
+	s.ErrorIs(
+		s.store.CreateHTTPConnection(s.ctx, tidhttpconnection.HTTPConnection{ID: "id-lookup", Name: "Risk"}),
+		failure,
+	)
+	s.ErrorIs(
+		s.store.CreateHTTPConnection(s.ctx, tidhttpconnection.HTTPConnection{ID: "name-lookup", Name: "Risk"}),
+		failure,
+	)
 	s.dbStore.AssertNotCalled(s.T(), "CreateHTTPConnection", mock.Anything, mock.Anything)
 }
 
@@ -82,13 +98,13 @@ func (s *HTTPConnectionCompositeStoreTestSuite) TestDeclarativeConnectionsAreImm
 	declared := s.declarative()
 	s.fileStore.On("GetHTTPConnection", mock.Anything, "file-1").Return(&declared, nil)
 
-	s.ErrorIs(s.store.UpdateHTTPConnection(s.ctx, HTTPConnection{ID: "file-1", Name: "Other"}),
+	s.ErrorIs(s.store.UpdateHTTPConnection(s.ctx, tidhttpconnection.HTTPConnection{ID: "file-1", Name: "Other"}),
 		errHTTPConnectionIsImmutable)
 	s.ErrorIs(s.store.DeleteHTTPConnection(s.ctx, "file-1"), errHTTPConnectionIsImmutable)
 }
 
 func (s *HTTPConnectionCompositeStoreTestSuite) TestMutableConnectionsAreWritten() {
-	connection := HTTPConnection{ID: "db-1", Name: "Risk", URL: testURL}
+	connection := tidhttpconnection.HTTPConnection{ID: "db-1", Name: "Risk", URL: testURL}
 	s.fileStore.On("GetHTTPConnection", mock.Anything, "db-1").Return(nil, nil)
 	s.fileStore.On("GetHTTPConnectionByName", mock.Anything, "Risk").Return(nil, nil)
 	s.dbStore.On("UpdateHTTPConnection", mock.Anything, connection).Return(nil).Once()
@@ -102,12 +118,12 @@ func (s *HTTPConnectionCompositeStoreTestSuite) TestFileStoreFailureRefusesTheWr
 	failure := errors.New("file store unavailable")
 	s.fileStore.On("GetHTTPConnection", mock.Anything, "db-1").Return(nil, failure)
 
-	s.ErrorIs(s.store.UpdateHTTPConnection(s.ctx, HTTPConnection{ID: "db-1", Name: "Risk"}), failure)
+	s.ErrorIs(s.store.UpdateHTTPConnection(s.ctx, tidhttpconnection.HTTPConnection{ID: "db-1", Name: "Risk"}), failure)
 	s.ErrorIs(s.store.DeleteHTTPConnection(s.ctx, "db-1"), failure)
 }
 
 func (s *HTTPConnectionCompositeStoreTestSuite) TestGetPrefersTheDatabase() {
-	mutable := &HTTPConnection{ID: "db-1", Name: "Risk"}
+	mutable := &tidhttpconnection.HTTPConnection{ID: "db-1", Name: "Risk"}
 	declared := s.declarative()
 	s.dbStore.On("GetHTTPConnection", mock.Anything, "db-1").Return(mutable, nil)
 	s.dbStore.On("GetHTTPConnection", mock.Anything, "file-1").Return(nil, nil)
@@ -122,7 +138,7 @@ func (s *HTTPConnectionCompositeStoreTestSuite) TestGetPrefersTheDatabase() {
 }
 
 func (s *HTTPConnectionCompositeStoreTestSuite) TestGetByNamePrefersTheDatabase() {
-	mutable := &HTTPConnection{ID: "db-1", Name: "Risk"}
+	mutable := &tidhttpconnection.HTTPConnection{ID: "db-1", Name: "Risk"}
 	declared := s.declarative()
 	s.dbStore.On("GetHTTPConnectionByName", mock.Anything, "Risk").Return(mutable, nil)
 	s.dbStore.On("GetHTTPConnectionByName", mock.Anything, "Declared").Return(nil, nil)
@@ -141,18 +157,19 @@ func (s *HTTPConnectionCompositeStoreTestSuite) TestGetByNamePrefersTheDatabase(
 }
 
 func (s *HTTPConnectionCompositeStoreTestSuite) TestListMergesByIDPreferringTheDatabase() {
-	shadowed := HTTPConnection{ID: "shared", Name: "Shared file", IsReadOnly: true}
+	shadowed := tidhttpconnection.HTTPConnection{ID: "shared", Name: "Shared file", IsReadOnly: true}
 	s.dbStore.On("CountHTTPConnections", mock.Anything).Return(2, nil)
 	s.fileStore.On("CountHTTPConnections", mock.Anything).Return(2, nil)
-	s.dbStore.On("ListHTTPConnections", mock.Anything).Return([]HTTPConnection{
+	s.dbStore.On("ListHTTPConnections", mock.Anything).Return([]tidhttpconnection.HTTPConnection{
 		{ID: "db-1", Name: "Risk"}, {ID: "shared", Name: "Shared db"},
 	}, nil)
-	s.fileStore.On("ListHTTPConnections", mock.Anything).Return([]HTTPConnection{s.declarative(), shadowed}, nil)
+	s.fileStore.On("ListHTTPConnections", mock.Anything).
+		Return([]tidhttpconnection.HTTPConnection{s.declarative(), shadowed}, nil)
 
 	listed, err := s.store.ListHTTPConnections(s.ctx)
 
 	s.Require().NoError(err)
-	s.Equal([]HTTPConnection{
+	s.Equal([]tidhttpconnection.HTTPConnection{
 		{ID: "db-1", Name: "Risk"}, {ID: "shared", Name: "Shared db"}, s.declarative(),
 	}, listed)
 }

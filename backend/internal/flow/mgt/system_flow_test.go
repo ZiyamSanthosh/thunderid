@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/flow/executormeta"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/flow/interceptormock"
@@ -112,7 +113,7 @@ func (s *SystemFlowTestSuite) TestBuiltInSystemFlowsAreValid() {
 
 // systemFlowSteps lists a flow's executors as name:mode, in the order the flow runs them from START.
 func systemFlowSteps(t *testing.T, data json.RawMessage) []string {
-	var flowDef FlowDefinition
+	var flowDef tidflow.FlowDefinition
 	require.NoError(t, json.Unmarshal(data, &flowDef))
 	nodes := make(map[string]providers.NodeDefinition, len(flowDef.Nodes))
 	next := ""
@@ -133,9 +134,12 @@ func systemFlowSteps(t *testing.T, data json.RawMessage) []string {
 
 // Each system flow is validated as one, and is kept by its handle.
 func (s *SystemFlowTestSuite) TestLoadValidatesEachFlow() {
-	s.validator.EXPECT().ValidateSystemFlowDefinition(mock.Anything, mock.MatchedBy(func(def *FlowDefinition) bool {
-		return def.Handle == "system-test" && def.FlowType == providers.FlowTypeSystem
-	})).Return(nil).Once()
+	s.validator.EXPECT().
+		ValidateSystemFlowDefinition(mock.Anything, mock.MatchedBy(func(def *tidflow.FlowDefinition) bool {
+			return def.Handle == "system-test" && def.FlowType == providers.FlowTypeSystem
+		})).
+		Return(nil).
+		Once()
 
 	flows, err := loadSystemFlows(context.Background(),
 		systemFlowBuild(map[string]string{"test.json": testSystemFlowJSON}), s.validator)

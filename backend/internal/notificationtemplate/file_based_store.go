@@ -12,6 +12,7 @@ import (
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 )
 
 // templateFileBasedStore holds file-declared templates in memory. Read-only; writes are refused.
@@ -33,7 +34,11 @@ func (f *templateFileBasedStore) CreateTemplate(_ context.Context, _ templateDAO
 
 // GetTemplate returns a declared template by channel and id. Entries are keyed by id in put, so this
 // is a direct id lookup rather than a scan.
-func (f *templateFileBasedStore) GetTemplate(_ context.Context, channel ChannelType, id string) (templateDAO, error) {
+func (f *templateFileBasedStore) GetTemplate(
+	_ context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	id string,
+) (templateDAO, error) {
 	item, err := f.GenericFileBasedStore.Get(id)
 	if err != nil {
 		if errors.Is(err, entity.ErrEntityNotFound) {
@@ -53,7 +58,11 @@ func (f *templateFileBasedStore) GetTemplate(_ context.Context, channel ChannelT
 }
 
 // GetTemplateByHandle returns a declared template by channel and handle.
-func (f *templateFileBasedStore) GetTemplateByHandle(_ context.Context, channel ChannelType, handle string) (
+func (f *templateFileBasedStore) GetTemplateByHandle(
+	_ context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	handle string,
+) (
 	templateDAO, error) {
 	all, err := f.listAll()
 	if err != nil {
@@ -68,7 +77,11 @@ func (f *templateFileBasedStore) GetTemplateByHandle(_ context.Context, channel 
 }
 
 // ListTemplates returns a page of declared templates of a channel.
-func (f *templateFileBasedStore) ListTemplates(_ context.Context, channel ChannelType, limit, offset int) (
+func (f *templateFileBasedStore) ListTemplates(
+	_ context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	limit, offset int,
+) (
 	[]templateDAO, error) {
 	filtered, err := f.listByChannel(channel)
 	if err != nil {
@@ -82,7 +95,10 @@ func (f *templateFileBasedStore) ListTemplates(_ context.Context, channel Channe
 }
 
 // CountTemplates returns the number of declared templates of a channel.
-func (f *templateFileBasedStore) CountTemplates(_ context.Context, channel ChannelType) (int, error) {
+func (f *templateFileBasedStore) CountTemplates(
+	_ context.Context,
+	channel tidnotificationtemplate.ChannelType,
+) (int, error) {
 	filtered, err := f.listByChannel(channel)
 	if err != nil {
 		return 0, err
@@ -92,8 +108,12 @@ func (f *templateFileBasedStore) CountTemplates(_ context.Context, channel Chann
 
 // ListTemplatesByOUIDs returns a page of the declared templates of a channel the given organization units
 // own.
-func (f *templateFileBasedStore) ListTemplatesByOUIDs(_ context.Context, channel ChannelType, ouIDs []string,
-	limit, offset int) ([]templateDAO, error) {
+func (f *templateFileBasedStore) ListTemplatesByOUIDs(
+	_ context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	ouIDs []string,
+	limit, offset int,
+) ([]templateDAO, error) {
 	filtered, err := f.listByChannelAndOUs(channel, ouIDs)
 	if err != nil {
 		return nil, err
@@ -107,7 +127,11 @@ func (f *templateFileBasedStore) ListTemplatesByOUIDs(_ context.Context, channel
 
 // CountTemplatesByOUIDs returns the number of declared templates of a channel the given organization units
 // own.
-func (f *templateFileBasedStore) CountTemplatesByOUIDs(_ context.Context, channel ChannelType, ouIDs []string) (
+func (f *templateFileBasedStore) CountTemplatesByOUIDs(
+	_ context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	ouIDs []string,
+) (
 	int, error) {
 	filtered, err := f.listByChannelAndOUs(channel, ouIDs)
 	if err != nil {
@@ -117,8 +141,12 @@ func (f *templateFileBasedStore) CountTemplatesByOUIDs(_ context.Context, channe
 }
 
 // ListTemplatesByProject returns a page of the declared templates of a channel in a project.
-func (f *templateFileBasedStore) ListTemplatesByProject(_ context.Context, channel ChannelType, projectID string,
-	limit, offset int) ([]templateDAO, error) {
+func (f *templateFileBasedStore) ListTemplatesByProject(
+	_ context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	projectID string,
+	limit, offset int,
+) ([]templateDAO, error) {
 	filtered, err := f.listByChannelAndProject(channel, projectID)
 	if err != nil {
 		return nil, err
@@ -131,7 +159,7 @@ func (f *templateFileBasedStore) ListTemplatesByProject(_ context.Context, chann
 }
 
 // CountTemplatesByProject returns the number of declared templates of a channel in a project.
-func (f *templateFileBasedStore) CountTemplatesByProject(_ context.Context, channel ChannelType,
+func (f *templateFileBasedStore) CountTemplatesByProject(_ context.Context, channel tidnotificationtemplate.ChannelType,
 	projectID string) (int, error) {
 	filtered, err := f.listByChannelAndProject(channel, projectID)
 	if err != nil {
@@ -146,12 +174,20 @@ func (f *templateFileBasedStore) UpdateTemplate(_ context.Context, _ templateDAO
 }
 
 // DeleteTemplate refuses; declared templates are read-only.
-func (f *templateFileBasedStore) DeleteTemplate(_ context.Context, _ ChannelType, _ string) error {
+func (f *templateFileBasedStore) DeleteTemplate(
+	_ context.Context,
+	_ tidnotificationtemplate.ChannelType,
+	_ string,
+) error {
 	return errDeclarativeTemplate
 }
 
 // IsHandleExists reports whether a declared template in the channel already uses the handle.
-func (f *templateFileBasedStore) IsHandleExists(_ context.Context, channel ChannelType, handle string) (bool, error) {
+func (f *templateFileBasedStore) IsHandleExists(
+	_ context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	handle string,
+) (bool, error) {
 	all, err := f.listAll()
 	if err != nil {
 		return false, err
@@ -205,7 +241,10 @@ func (f *templateFileBasedStore) listAll() ([]templateDAO, error) {
 
 // listByChannelAndOU returns the declared templates of a channel an organization unit owns, ordered by
 // handle for stable pagination.
-func (f *templateFileBasedStore) listByChannelAndOUs(channel ChannelType, ouIDs []string) ([]templateDAO, error) {
+func (f *templateFileBasedStore) listByChannelAndOUs(
+	channel tidnotificationtemplate.ChannelType,
+	ouIDs []string,
+) ([]templateDAO, error) {
 	inChannel, err := f.listByChannel(channel)
 	if err != nil {
 		return nil, err
@@ -221,7 +260,10 @@ func (f *templateFileBasedStore) listByChannelAndOUs(channel ChannelType, ouIDs 
 
 // listByChannelAndProject returns the declared templates of a channel in a project, ordered by handle for
 // stable pagination.
-func (f *templateFileBasedStore) listByChannelAndProject(channel ChannelType, projectID string) (
+func (f *templateFileBasedStore) listByChannelAndProject(
+	channel tidnotificationtemplate.ChannelType,
+	projectID string,
+) (
 	[]templateDAO, error) {
 	inChannel, err := f.listByChannel(channel)
 	if err != nil {
@@ -237,7 +279,7 @@ func (f *templateFileBasedStore) listByChannelAndProject(channel ChannelType, pr
 }
 
 // listByChannel returns a channel's declared templates, ordered by handle for stable pagination.
-func (f *templateFileBasedStore) listByChannel(channel ChannelType) ([]templateDAO, error) {
+func (f *templateFileBasedStore) listByChannel(channel tidnotificationtemplate.ChannelType) ([]templateDAO, error) {
 	all, err := f.listAll()
 	if err != nil {
 		return nil, err

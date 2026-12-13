@@ -16,10 +16,10 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/flow/flowexec"
 	oauthconfig "github.com/thunder-id/thunderid/internal/oauth/config"
 	"github.com/thunder-id/thunderid/internal/oauth/oauth2/constants"
 	"github.com/thunder-id/thunderid/internal/system/config"
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/tests/mocks/actorprovidermock"
@@ -62,7 +62,7 @@ func (suite *LogoutHandlerTestSuite) TestHandleLogout_InitiatesFlowAndRedirectsT
 	flowSvc := flowexecmock.NewFlowExecServiceInterfaceMock(suite.T())
 	var capturedRuntime map[string]string
 	flowSvc.EXPECT().InitiateFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, ic *flowexec.FlowInitContext) (string, *tidcommon.ServiceError) {
+		func(_ context.Context, ic *tidflowexec.FlowInitContext) (string, *tidcommon.ServiceError) {
 			suite.Equal("app-1", ic.ApplicationID)
 			suite.Equal("SIGNOUT", ic.FlowType)
 			capturedRuntime = ic.RuntimeData
@@ -163,7 +163,7 @@ func (suite *LogoutHandlerTestSuite) TestHandleLogout_POSTReadsFormBodyAndRedire
 	flowSvc := flowexecmock.NewFlowExecServiceInterfaceMock(suite.T())
 	var capturedParams map[string][]string
 	flowSvc.EXPECT().InitiateFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, ic *flowexec.FlowInitContext) (string, *tidcommon.ServiceError) {
+		func(_ context.Context, ic *tidflowexec.FlowInitContext) (string, *tidcommon.ServiceError) {
 			capturedParams = ic.InitiatorRequest.QueryParams
 			return "exec-2", nil
 		})

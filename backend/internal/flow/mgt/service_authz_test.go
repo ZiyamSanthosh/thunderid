@@ -13,9 +13,10 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/ou"
-	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/sharingmock"
@@ -159,7 +160,7 @@ func (s *FlowAuthzTestSuite) TestDeleteFlow_OtherOU() {
 func (s *FlowAuthzTestSuite) TestSharedFlowIsReadOnlyToTheCallersUnit() {
 	writes := map[security.Action]func(service *flowMgtService) *tidcommon.ServiceError{
 		security.ActionUpdateFlow: func(service *flowMgtService) *tidcommon.ServiceError {
-			_, svcErr := service.UpdateFlow(context.Background(), authzFlowID, &FlowDefinition{})
+			_, svcErr := service.UpdateFlow(context.Background(), authzFlowID, &tidflow.FlowDefinition{})
 			return svcErr
 		},
 		security.ActionDeleteFlow: func(service *flowMgtService) *tidcommon.ServiceError {
@@ -224,11 +225,11 @@ func (s *FlowAuthzTestSuite) TestRestoreFlowVersion_OtherOU() {
 func (s *FlowAuthzTestSuite) TestListFlows_OwnOUOnly() {
 	expectOwnOUOnly(s.authz, security.ActionListFlows)
 	s.store.EXPECT().ListFlowsByOU(mock.Anything, authzOwnOU, defaultPageSize, 0, "").
-		Return([]BasicFlowDefinition{{ID: "flow-own", OUID: authzOwnOU}}, 1, nil)
+		Return([]tidflow.BasicFlowDefinition{{ID: "flow-own", OUID: authzOwnOU}}, 1, nil)
 	s.sharing.EXPECT().ListVisibleResourceIDs(mock.Anything, FlowSharingType, authzOwnOU).
 		Return([]string{"flow-shared"}, nil)
 	s.store.EXPECT().ListFlowsByIDs(mock.Anything, []string{"flow-shared"}, "").
-		Return([]BasicFlowDefinition{{ID: "flow-shared", OUID: authzOtherOU}}, nil)
+		Return([]tidflow.BasicFlowDefinition{{ID: "flow-shared", OUID: authzOtherOU}}, nil)
 
 	resp, svcErr := s.service.ListFlows(context.Background(), 0, 0, "")
 	s.Require().Nil(svcErr)
@@ -253,7 +254,7 @@ func (s *FlowAuthzTestSuite) TestSetVariables_ForOtherOU() {
 	s.storedFlow(authzOwnOU)
 	s.sharing.EXPECT().IsVisible(mock.Anything, FlowSharingType, authzFlowID, authzOtherOU).Return(true, nil)
 
-	_, svcErr := s.service.SetVariables(context.Background(), authzFlowID, authzOtherOU, SetVariablesRequest{})
+	_, svcErr := s.service.SetVariables(context.Background(), authzFlowID, authzOtherOU, tidflow.SetVariablesRequest{})
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
 }
@@ -263,7 +264,7 @@ func (s *FlowAuthzTestSuite) TestCreateSharingPolicy_InitiatedByOtherOU() {
 	s.storedFlow(authzOwnOU)
 
 	_, svcErr := s.service.CreateSharingPolicy(context.Background(), authzFlowID,
-		sharing.PolicyRequest{InitiatingOUID: authzOtherOU})
+		tidsharing.PolicyRequest{InitiatingOUID: authzOtherOU})
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
 }

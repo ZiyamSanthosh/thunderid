@@ -11,6 +11,8 @@ import (
 	"net/url"
 	"strconv"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
@@ -35,18 +37,22 @@ const maxProjectIDLength = 36
 
 // ThemeMgtServiceInterface defines the interface for the theme management service.
 type ThemeMgtServiceInterface interface {
-	GetThemeList(ctx context.Context, limit, offset int) (*ThemeList, *tidcommon.ServiceError)
-	GetThemeListByProject(ctx context.Context, projectID string, limit, offset int) (*ThemeList,
+	GetThemeList(ctx context.Context, limit, offset int) (*tidtheme.ThemeList, *tidcommon.ServiceError)
+	GetThemeListByProject(ctx context.Context, projectID string, limit, offset int) (*tidtheme.ThemeList,
 		*tidcommon.ServiceError)
 	ProjectHasThemes(ctx context.Context, projectID string) (bool, *tidcommon.ServiceError)
-	CreateTheme(ctx context.Context, theme CreateThemeRequestWithID) (*Theme, *tidcommon.ServiceError)
-	GetTheme(ctx context.Context, id string) (*Theme, *tidcommon.ServiceError)
-	UpdateTheme(ctx context.Context, id string, theme UpdateThemeRequest) (*Theme, *tidcommon.ServiceError)
+	CreateTheme(ctx context.Context, theme tidtheme.CreateThemeRequestWithID) (*tidtheme.Theme, *tidcommon.ServiceError)
+	GetTheme(ctx context.Context, id string) (*tidtheme.Theme, *tidcommon.ServiceError)
+	UpdateTheme(
+		ctx context.Context,
+		id string,
+		theme tidtheme.UpdateThemeRequest,
+	) (*tidtheme.Theme, *tidcommon.ServiceError)
 	DeleteTheme(ctx context.Context, id string) *tidcommon.ServiceError
 	IsThemeExist(ctx context.Context, id string) (bool, *tidcommon.ServiceError)
 	SetDependencyRegistry(r resourcedependency.Registry)
 	GetThemeUsages(ctx context.Context, id string, limit, offset int) (
-		*resourcedependency.DependenciesResponse, *tidcommon.ServiceError)
+		*tidservices.DependenciesResponse, *tidcommon.ServiceError)
 }
 
 // themeMgtService is the default implementation of the ThemeMgtServiceInterface.
@@ -93,7 +99,10 @@ func newThemeMgtService(themeMgtStore themeMgtStoreInterface, bus eventbus.Event
 }
 
 // GetThemeList retrieves a list of theme configurations.
-func (ts *themeMgtService) GetThemeList(ctx context.Context, limit, offset int) (*ThemeList, *tidcommon.ServiceError) {
+func (ts *themeMgtService) GetThemeList(
+	ctx context.Context,
+	limit, offset int,
+) (*tidtheme.ThemeList, *tidcommon.ServiceError) {
 	if err := validatePaginationParams(limit, offset); err != nil {
 		return nil, err
 	}
@@ -111,13 +120,13 @@ func (ts *themeMgtService) GetThemeList(ctx context.Context, limit, offset int) 
 	}
 
 	if err := managedresource.MarkDeployed(ctx, ts.managed, themes,
-		func(t *Theme) string { return t.ID }, func(t *Theme) { t.IsReadOnly = true },
+		func(t *tidtheme.Theme) string { return t.ID }, func(t *tidtheme.Theme) { t.IsReadOnly = true },
 		managedresource.TypeTheme); err != nil {
 		// Every write to such a theme is refused whatever the list says, so it is served without the flag.
 		ts.logger.Error(ctx, "Failed to read which themes a control plane deployed", log.Error(err))
 	}
 
-	response := &ThemeList{
+	response := &tidtheme.ThemeList{
 		TotalResults: totalCount,
 		Themes:       themes,
 		StartIndex:   offset + 1,
@@ -130,15 +139,15 @@ func (ts *themeMgtService) GetThemeList(ctx context.Context, limit, offset int) 
 
 // GetThemeListByProject retrieves the themes of a project. A project that does not exist has none.
 func (ts *themeMgtService) GetThemeListByProject(ctx context.Context, projectID string, limit, offset int) (
-	*ThemeList, *tidcommon.ServiceError) {
+	*tidtheme.ThemeList, *tidcommon.ServiceError) {
 	if err := validatePaginationParams(limit, offset); err != nil {
 		return nil, err
 	}
 
 	extraQuery := "&" + projectIDQueryParam + "=" + url.QueryEscape(projectID)
 	if projectID == "" {
-		return &ThemeList{
-			Themes:     []Theme{},
+		return &tidtheme.ThemeList{
+			Themes:     []tidtheme.Theme{},
 			StartIndex: offset + 1,
 			Links:      buildPaginationLinks(limit, offset, 0, extraQuery),
 		}, nil
@@ -158,7 +167,7 @@ func (ts *themeMgtService) GetThemeListByProject(ctx context.Context, projectID 
 		return nil, &tidcommon.InternalServerError
 	}
 
-	return &ThemeList{
+	return &tidtheme.ThemeList{
 		TotalResults: totalCount,
 		Themes:       themes,
 		StartIndex:   offset + 1,
@@ -180,7 +189,7 @@ func (ts *themeMgtService) ProjectHasThemes(ctx context.Context, projectID strin
 }
 
 // CreateTheme creates a new theme configuration.
-func (ts *themeMgtService) CreateTheme(ctx context.Context, theme CreateThemeRequestWithID) (*Theme,
+func (ts *themeMgtService) CreateTheme(ctx context.Context, theme tidtheme.CreateThemeRequestWithID) (*tidtheme.Theme,
 	*tidcommon.ServiceError) {
 	created, svcErr := ts.createTheme(ctx, theme)
 	var themeID string
@@ -192,7 +201,7 @@ func (ts *themeMgtService) CreateTheme(ctx context.Context, theme CreateThemeReq
 }
 
 // createTheme creates a new theme configuration without publishing its audit event.
-func (ts *themeMgtService) createTheme(ctx context.Context, theme CreateThemeRequestWithID) (*Theme,
+func (ts *themeMgtService) createTheme(ctx context.Context, theme tidtheme.CreateThemeRequestWithID) (*tidtheme.Theme,
 	*tidcommon.ServiceError) {
 	ts.logger.Debug(ctx, "Creating theme configuration")
 
@@ -258,7 +267,7 @@ func (ts *themeMgtService) createTheme(ctx context.Context, theme CreateThemeReq
 		return nil, &tidcommon.InternalServerError
 	}
 
-	createdTheme := &Theme{
+	createdTheme := &tidtheme.Theme{
 		ID:          id,
 		Handle:      theme.Handle,
 		DisplayName: theme.DisplayName,
@@ -272,7 +281,7 @@ func (ts *themeMgtService) createTheme(ctx context.Context, theme CreateThemeReq
 }
 
 // GetTheme retrieves a specific theme configuration by its id.
-func (ts *themeMgtService) GetTheme(ctx context.Context, id string) (*Theme, *tidcommon.ServiceError) {
+func (ts *themeMgtService) GetTheme(ctx context.Context, id string) (*tidtheme.Theme, *tidcommon.ServiceError) {
 	ts.logger.Debug(ctx, "Retrieving theme", log.String("id", id))
 
 	if id == "" {
@@ -319,7 +328,11 @@ func (ts *themeMgtService) refuseManaged(ctx context.Context, id string) *tidcom
 }
 
 // UpdateTheme updates an existing theme configuration.
-func (ts *themeMgtService) UpdateTheme(ctx context.Context, id string, theme UpdateThemeRequest) (*Theme,
+func (ts *themeMgtService) UpdateTheme(
+	ctx context.Context,
+	id string,
+	theme tidtheme.UpdateThemeRequest,
+) (*tidtheme.Theme,
 	*tidcommon.ServiceError) {
 	updated, svcErr := ts.updateTheme(ctx, id, theme)
 	ts.publishThemeEvent(ctx, audit.EventThemeUpdate, audit.ActionUpdate, id, svcErr)
@@ -327,7 +340,11 @@ func (ts *themeMgtService) UpdateTheme(ctx context.Context, id string, theme Upd
 }
 
 // updateTheme updates an existing theme configuration without publishing its audit event.
-func (ts *themeMgtService) updateTheme(ctx context.Context, id string, theme UpdateThemeRequest) (*Theme,
+func (ts *themeMgtService) updateTheme(
+	ctx context.Context,
+	id string,
+	theme tidtheme.UpdateThemeRequest,
+) (*tidtheme.Theme,
 	*tidcommon.ServiceError) {
 	ts.logger.Debug(ctx, "Updating theme", log.String("id", id))
 
@@ -385,7 +402,7 @@ func (ts *themeMgtService) updateTheme(ctx context.Context, id string, theme Upd
 		return nil, &tidcommon.InternalServerError
 	}
 
-	updatedTheme := &Theme{
+	updatedTheme := &tidtheme.Theme{
 		ID:          id,
 		Handle:      existingTheme.Handle,
 		DisplayName: theme.DisplayName,
@@ -489,7 +506,7 @@ func (ts *themeMgtService) SetDependencyRegistry(r resourcedependency.Registry) 
 // GetThemeUsages returns the resources that reference this theme.
 func (ts *themeMgtService) GetThemeUsages(
 	ctx context.Context, id string, limit, offset int,
-) (*resourcedependency.DependenciesResponse, *tidcommon.ServiceError) {
+) (*tidservices.DependenciesResponse, *tidcommon.ServiceError) {
 	if id == "" {
 		return nil, &ErrorInvalidThemeID
 	}
@@ -509,11 +526,11 @@ func (ts *themeMgtService) GetThemeUsages(
 
 	if ts.dependencyRegistry == nil {
 		ts.logger.Warn(ctx, "Dependency registry not set; returning unknown dependencies", log.String("id", id))
-		return &resourcedependency.DependenciesResponse{
+		return &tidservices.DependenciesResponse{
 			TotalResults: nil,
 			Count:        0,
 			Summary:      nil,
-			Usages:       []resourcedependency.ResourceDependency{},
+			Usages:       []tidservices.ResourceDependency{},
 		}, nil
 	}
 
@@ -596,11 +613,11 @@ func validatePaginationParams(limit, offset int) *tidcommon.ServiceError {
 
 // buildPaginationLinks builds pagination links for the response. extraQuery is appended to each link, so a
 // project's list links to the next page of the same project.
-func buildPaginationLinks(limit, offset, totalCount int, extraQuery string) []Link {
+func buildPaginationLinks(limit, offset, totalCount int, extraQuery string) []tidtheme.Link {
 	shared := utils.BuildPaginationLinks("/design/themes", limit, offset, totalCount, extraQuery)
-	links := make([]Link, 0, len(shared))
+	links := make([]tidtheme.Link, 0, len(shared))
 	for _, link := range shared {
-		links = append(links, Link(link))
+		links = append(links, tidtheme.Link(link))
 	}
 	return links
 }

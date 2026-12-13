@@ -14,6 +14,7 @@ import (
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 )
 
 // storeInterface is what the service needs of persistence.
@@ -22,11 +23,11 @@ import (
 // because the store's job is rows and the key is not its business.
 // variableStoreInterface is the variables half of persistence.
 type variableStoreInterface interface {
-	GetVariable(ctx context.Context, name string) (*Variable, error)
-	ListVariables(ctx context.Context, q listQuery) ([]Variable, int, error)
+	GetVariable(ctx context.Context, name string) (*tidvariable.Variable, error)
+	ListVariables(ctx context.Context, q tidvariable.ListQuery) ([]tidvariable.Variable, int, error)
 	// InsertVariable stores a variable and reports whether it did. False means the name was taken.
-	InsertVariable(ctx context.Context, v Variable) (bool, error)
-	UpsertVariable(ctx context.Context, v Variable) (created bool, err error)
+	InsertVariable(ctx context.Context, v tidvariable.Variable) (bool, error)
+	UpsertVariable(ctx context.Context, v tidvariable.Variable) (created bool, err error)
 	// DeleteVariable removes a variable and reports whether one was stored under the name.
 	DeleteVariable(ctx context.Context, name string) (bool, error)
 	// DeleteVariables removes the named variables and returns the names of those it removed. A
@@ -42,7 +43,7 @@ type secretStoreInterface interface {
 	GetSecret(ctx context.Context, name string) (*Secret, error)
 	// GetSecretValue returns a secret's ciphertext and whether one is stored under the name.
 	GetSecretValue(ctx context.Context, name string) (string, bool, error)
-	ListSecrets(ctx context.Context, q listQuery) ([]Secret, int, error)
+	ListSecrets(ctx context.Context, q tidvariable.ListQuery) ([]Secret, int, error)
 	// InsertSecret stores a secret and reports whether it did. False means the name was taken.
 	InsertSecret(ctx context.Context, name, encrypted, description string) (bool, error)
 	UpsertSecret(ctx context.Context, name, encrypted, description string) (created bool, err error)
@@ -80,7 +81,7 @@ func (s *store) client() (provider.DBClientInterface, error) {
 	return dbClient, nil
 }
 
-func (s *store) GetVariable(ctx context.Context, name string) (*Variable, error) {
+func (s *store) GetVariable(ctx context.Context, name string) (*tidvariable.Variable, error) {
 	dbClient, err := s.client()
 	if err != nil {
 		return nil, err
@@ -96,7 +97,7 @@ func (s *store) GetVariable(ctx context.Context, name string) (*Variable, error)
 	return &v, nil
 }
 
-func (s *store) InsertVariable(ctx context.Context, v Variable) (bool, error) {
+func (s *store) InsertVariable(ctx context.Context, v tidvariable.Variable) (bool, error) {
 	dbClient, err := s.client()
 	if err != nil {
 		return false, err
@@ -119,7 +120,7 @@ func (s *store) InsertVariable(ctx context.Context, v Variable) (bool, error) {
 // is reported as a failure rather than as a write that did not happen.
 const upsertAttempts = 3
 
-func (s *store) UpsertVariable(ctx context.Context, v Variable) (bool, error) {
+func (s *store) UpsertVariable(ctx context.Context, v tidvariable.Variable) (bool, error) {
 	dbClient, err := s.client()
 	if err != nil {
 		return false, err
@@ -296,12 +297,12 @@ func ageBound(unchangedFor time.Duration) interface{} {
 }
 
 // ListVariables returns one page of variables and the total the query matched.
-func (s *store) ListVariables(ctx context.Context, q listQuery) ([]Variable, int, error) {
+func (s *store) ListVariables(ctx context.Context, q tidvariable.ListQuery) ([]tidvariable.Variable, int, error) {
 	return listPage(ctx, s, "variables", queryCountVariables, queryListVariables, q, variableFromRow)
 }
 
 // ListSecrets returns one page of secret names and the total the query matched. No value is read.
-func (s *store) ListSecrets(ctx context.Context, q listQuery) ([]Secret, int, error) {
+func (s *store) ListSecrets(ctx context.Context, q tidvariable.ListQuery) ([]Secret, int, error) {
 	return listPage(ctx, s, "secrets", queryCountSecrets, queryListSecrets, q, secretFromRow)
 }
 
@@ -320,7 +321,7 @@ func listPage[T any](
 	collection string,
 	countQuery dbmodel.DBQuery,
 	pageQuery dbmodel.DBQuery,
-	q listQuery,
+	q tidvariable.ListQuery,
 	fromRow func(map[string]interface{}) T,
 ) ([]T, int, error) {
 	dbClient, err := s.client()
@@ -343,11 +344,11 @@ func listPage[T any](
 			return nil, 0, fmt.Errorf("failed to count %s: %w", collection, err)
 		}
 	}
-	if total == 0 || q.offset >= total {
+	if total == 0 || q.Offset >= total {
 		return []T{}, total, nil
 	}
 
-	rows, err := dbClient.QueryContext(ctx, pageQuery, append(args, q.limit, q.offset)...)
+	rows, err := dbClient.QueryContext(ctx, pageQuery, append(args, q.Limit, q.Offset)...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to list %s: %w", collection, err)
 	}
@@ -361,20 +362,20 @@ func listPage[T any](
 // listArgs are the parameters the list and count statements share, in their order. An absent part
 // of the query is passed as the value that switches its predicate off: NULL for names and an empty string for the
 // exact name and the prefix.
-func listArgs(deploymentID string, q listQuery) ([]interface{}, error) {
+func listArgs(deploymentID string, q tidvariable.ListQuery) ([]interface{}, error) {
 	var names interface{}
-	if len(q.names) > 0 {
-		encoded, err := json.Marshal(q.names)
+	if len(q.Names) > 0 {
+		encoded, err := json.Marshal(q.Names)
 		if err != nil {
 			return nil, err
 		}
 		names = string(encoded)
 	}
 	pattern := ""
-	if q.namePrefix != "" {
-		pattern = likePrefix(q.namePrefix)
+	if q.NamePrefix != "" {
+		pattern = likePrefix(q.NamePrefix)
 	}
-	return []interface{}{deploymentID, names, q.nameEquals, q.namePrefix, pattern}, nil
+	return []interface{}{deploymentID, names, q.NameEquals, q.NamePrefix, pattern}, nil
 }
 
 // likeEscaper escapes what LIKE would read as other than itself. The backslash goes first, or it
@@ -411,8 +412,8 @@ func rowInt(row map[string]interface{}, column string) (int, error) {
 	}
 }
 
-func variableFromRow(row map[string]interface{}) Variable {
-	return Variable{
+func variableFromRow(row map[string]interface{}) tidvariable.Variable {
+	return tidvariable.Variable{
 		Name:        rowString(row, "name"),
 		Value:       rowString(row, "value"),
 		Description: rowString(row, "description"),

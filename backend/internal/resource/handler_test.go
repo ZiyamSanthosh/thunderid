@@ -12,8 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/thunder-id/thunderid/internal/sharing"
-	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidresource "github.com/thunder-id/thunderid/pkg/thunderid/services/resource"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -50,11 +51,11 @@ func (suite *HandlerTestSuite) TestHandleResourceServerListRequest_Success() {
 		{ID: "rs-1", Name: "RS 1"},
 		{ID: "rs-2", Name: "RS 2"},
 	}
-	links := []utils.Link{
+	links := []tidservices.Link{
 		{Href: "/resource-servers?limit=30&offset=0", Rel: "self"},
 	}
 	suite.mockService.On("GetResourceServerList", mock.Anything,
-		30, 0).Return(&ResourceServerList{
+		30, 0).Return(&tidresource.ResourceServerList{
 		TotalResults:    2,
 		StartIndex:      1,
 		Count:           2,
@@ -268,11 +269,11 @@ func (suite *HandlerTestSuite) TestHandleResourceListRequest_Success() {
 		{ID: "res-1", Name: "Resource 1"},
 		{ID: "res-2", Name: "Resource 2"},
 	}
-	links := []utils.Link{
+	links := []tidservices.Link{
 		{Href: "/resource-servers?limit=30&offset=0", Rel: "self"},
 	}
 	suite.mockService.On("GetResourceList", mock.Anything,
-		"rs-123", (*string)(nil), 30, 0).Return(&ResourceList{
+		"rs-123", (*string)(nil), 30, 0).Return(&tidresource.ResourceList{
 		TotalResults: 2,
 		StartIndex:   1,
 		Count:        2,
@@ -296,7 +297,7 @@ func (suite *HandlerTestSuite) TestHandleResourceListRequest_Success() {
 func (suite *HandlerTestSuite) TestHandleResourceListRequest_WithParentFilter() {
 	emptyStr := ""
 	suite.mockService.On("GetResourceList", mock.Anything,
-		"rs-123", &emptyStr, 30, 0).Return(&ResourceList{
+		"rs-123", &emptyStr, 30, 0).Return(&tidresource.ResourceList{
 		TotalResults: 1,
 		Resources:    []providers.Resource{{ID: "res-1"}},
 	}, nil)
@@ -313,7 +314,7 @@ func (suite *HandlerTestSuite) TestHandleResourceListRequest_WithParentFilter() 
 func (suite *HandlerTestSuite) TestHandleResourceListRequest_WithParentUUID() {
 	parentUUID := "parent-uuid-123"
 	suite.mockService.On("GetResourceList", mock.Anything,
-		"rs-123", &parentUUID, 30, 0).Return(&ResourceList{
+		"rs-123", &parentUUID, 30, 0).Return(&tidresource.ResourceList{
 		TotalResults: 2,
 		Resources:    []providers.Resource{{ID: "res-1"}, {ID: "res-2"}},
 	}, nil)
@@ -416,12 +417,12 @@ func (suite *HandlerTestSuite) TestHandleActionListAtResourceServerRequest_Succe
 		{ID: "action-1", Name: "Action 1"},
 		{ID: "action-2", Name: "Action 2"},
 	}
-	links := []utils.Link{
+	links := []tidservices.Link{
 		{Href: "/resource-servers?limit=30&offset=0", Rel: "self"},
 	}
 	var nilResourceID *string
 	suite.mockService.On("GetActionList", mock.Anything,
-		"rs-123", nilResourceID, providers.ActionKind(""), 30, 0).Return(&ActionList{
+		"rs-123", nilResourceID, providers.ActionKind(""), 30, 0).Return(&tidresource.ActionList{
 		TotalResults: 2,
 		StartIndex:   1,
 		Count:        2,
@@ -445,7 +446,7 @@ func (suite *HandlerTestSuite) TestHandleActionListAtResourceServerRequest_Succe
 func (suite *HandlerTestSuite) TestHandleActionListAtResourceServerRequest_WithKindFilter() {
 	var nilResourceID *string
 	suite.mockService.On("GetActionList", mock.Anything,
-		"rs-123", nilResourceID, providers.ActionKindTool, 30, 0).Return(&ActionList{
+		"rs-123", nilResourceID, providers.ActionKindTool, 30, 0).Return(&tidresource.ActionList{
 		TotalResults: 1,
 		StartIndex:   1,
 		Count:        1,
@@ -487,7 +488,7 @@ func (suite *HandlerTestSuite) TestHandleActionListAtResourceServerRequest_KindP
 func (suite *HandlerTestSuite) TestHandleActionListAtResourceRequest_WithKindFilter() {
 	resourceID := testResourceID
 	suite.mockService.On("GetActionList", mock.Anything,
-		"rs-123", &resourceID, providers.ActionKindResource, 30, 0).Return(&ActionList{
+		"rs-123", &resourceID, providers.ActionKindResource, 30, 0).Return(&tidresource.ActionList{
 		TotalResults: 1,
 		Actions:      []providers.Action{{ID: "action-1", Name: "Resource 1", Kind: providers.ActionKindResource}},
 	}, nil)
@@ -648,7 +649,7 @@ func (suite *HandlerTestSuite) TestHandleActionListAtResourceRequest_Success() {
 
 	resourceID := testResourceID
 	suite.mockService.On("GetActionList", mock.Anything,
-		"rs-123", &resourceID, providers.ActionKind(""), 30, 0).Return(&ActionList{
+		"rs-123", &resourceID, providers.ActionKind(""), 30, 0).Return(&tidresource.ActionList{
 		TotalResults: 1,
 		Actions:      actions,
 	}, nil)
@@ -1415,7 +1416,7 @@ func (suite *HandlerTestSuite) TestHandleActionGetAtResourceRequest_ServiceError
 
 func (suite *HandlerTestSuite) TestHandleResourceServerListRequest_ByProject() {
 	suite.mockService.On("GetResourceServerListByProject", mock.Anything, testProjectID, "", 30, 0).
-		Return(&ResourceServerList{
+		Return(&tidresource.ResourceServerList{
 			TotalResults:    1,
 			StartIndex:      1,
 			Count:           1,
@@ -1499,7 +1500,7 @@ func (suite *HandlerTestSuite) TestHandleResourceServerPutRequest_WithProject() 
 
 func (suite *HandlerTestSuite) TestHandleResourceServerListRequest_OUFilter() {
 	ouFilter := "&filter=" + url.QueryEscape(`ouId eq "ou-1"`)
-	list := &ResourceServerList{ResourceServers: []providers.ResourceServer{{ID: "rs-1", OUID: "ou-1"}}}
+	list := &tidresource.ResourceServerList{ResourceServers: []providers.ResourceServer{{ID: "rs-1", OUID: "ou-1"}}}
 
 	suite.Run("WithProject", func() {
 		suite.SetupTest()
@@ -1553,9 +1554,9 @@ func (suite *HandlerTestSuite) TestHandleSharingPolicyPostRequest() {
 	suite.Run("records the policy", func() {
 		suite.SetupTest()
 		suite.mockService.On("CreateSharingPolicy", mock.Anything, "rs-123", mock.MatchedBy(
-			func(req sharing.PolicyRequest) bool {
-				return req.ChildUnits != nil && req.ChildUnits.Mode == sharing.ChildUnitsAll
-			})).Return(sharing.Policy{ID: "policy-1", ResourceID: "rs-123"}, nil)
+			func(req tidsharing.PolicyRequest) bool {
+				return req.ChildUnits != nil && req.ChildUnits.Mode == tidsharing.ChildUnitsAll
+			})).Return(tidsharing.Policy{ID: "policy-1", ResourceID: "rs-123"}, nil)
 		req := httptest.NewRequest(http.MethodPost, "/resource-servers/rs-123/sharing-policies",
 			strings.NewReader(`{"childUnits":{"mode":"all"}}`))
 		req.SetPathValue("id", "rs-123")
@@ -1594,7 +1595,7 @@ func (suite *HandlerTestSuite) TestHandleSharingPolicyPostRequest() {
 	suite.Run("an existing policy of the organization unit", func() {
 		suite.SetupTest()
 		suite.mockService.On("CreateSharingPolicy", mock.Anything, "rs-123", mock.Anything).
-			Return(sharing.Policy{}, &ErrorSharingPolicyExists)
+			Return(tidsharing.Policy{}, &ErrorSharingPolicyExists)
 		req := httptest.NewRequest(http.MethodPost, "/resource-servers/rs-123/sharing-policies",
 			strings.NewReader(`{"childUnits":{"mode":"all"}}`))
 		req.SetPathValue("id", "rs-123")
@@ -1607,8 +1608,8 @@ func (suite *HandlerTestSuite) TestHandleSharingPolicyPostRequest() {
 }
 
 func (suite *HandlerTestSuite) TestHandleSharingPolicyListRequest() {
-	suite.mockService.On("ListSharingPolicies", mock.Anything, "rs-123", 30, 0).Return(sharing.PolicyList{
-		TotalResults: 1, StartIndex: 1, Count: 1, Policies: []sharing.Policy{{ID: "policy-1"}},
+	suite.mockService.On("ListSharingPolicies", mock.Anything, "rs-123", 30, 0).Return(tidsharing.PolicyList{
+		TotalResults: 1, StartIndex: 1, Count: 1, Policies: []tidsharing.Policy{{ID: "policy-1"}},
 	}, nil)
 	req := httptest.NewRequest(http.MethodGet, "/resource-servers/rs-123/sharing-policies?limit=30", nil)
 	req.SetPathValue("id", "rs-123")
@@ -1624,7 +1625,7 @@ func (suite *HandlerTestSuite) TestHandleSharingPolicyGetRequest() {
 	suite.Run("returns the policy", func() {
 		suite.SetupTest()
 		suite.mockService.On("GetSharingPolicy", mock.Anything, "rs-123", "policy-1").
-			Return(sharing.Policy{ID: "policy-1"}, nil)
+			Return(tidsharing.Policy{ID: "policy-1"}, nil)
 		req := httptest.NewRequest(http.MethodGet, "/resource-servers/rs-123/sharing-policies/policy-1", nil)
 		req.SetPathValue("id", "rs-123")
 		req.SetPathValue("policyId", "policy-1")
@@ -1637,7 +1638,7 @@ func (suite *HandlerTestSuite) TestHandleSharingPolicyGetRequest() {
 	suite.Run("an unknown policy", func() {
 		suite.SetupTest()
 		suite.mockService.On("GetSharingPolicy", mock.Anything, "rs-123", "policy-1").
-			Return(sharing.Policy{}, &ErrorSharingPolicyNotFound)
+			Return(tidsharing.Policy{}, &ErrorSharingPolicyNotFound)
 		req := httptest.NewRequest(http.MethodGet, "/resource-servers/rs-123/sharing-policies/policy-1", nil)
 		req.SetPathValue("id", "rs-123")
 		req.SetPathValue("policyId", "policy-1")
@@ -1651,8 +1652,8 @@ func (suite *HandlerTestSuite) TestHandleSharingPolicyGetRequest() {
 
 func (suite *HandlerTestSuite) TestHandleSharingPolicyPutRequest() {
 	suite.mockService.On("UpdateSharingPolicy", mock.Anything, "rs-123", "policy-1", mock.MatchedBy(
-		func(req sharing.PolicyRequest) bool { return req.Version == 2 })).
-		Return(sharing.Policy{}, &ErrorSharingPolicyVersionMismatch)
+		func(req tidsharing.PolicyRequest) bool { return req.Version == 2 })).
+		Return(tidsharing.Policy{}, &ErrorSharingPolicyVersionMismatch)
 	req := httptest.NewRequest(http.MethodPut, "/resource-servers/rs-123/sharing-policies/policy-1",
 		strings.NewReader(`{"version":2,"childUnits":{"mode":"all"}}`))
 	req.SetPathValue("id", "rs-123")
@@ -1680,7 +1681,7 @@ func (suite *HandlerTestSuite) TestHandleOverlayRuleGetRequest() {
 	suite.Run("a reached organization unit", func() {
 		suite.SetupTest()
 		suite.mockService.On("ResolveSharingOverlay", mock.Anything, "rs-123", "ou-child").
-			Return(sharing.ResolvedOverlay{OUID: "ou-child", Visible: true}, nil)
+			Return(tidsharing.ResolvedOverlay{OUID: "ou-child", Visible: true}, nil)
 		req := httptest.NewRequest(http.MethodGet, "/resource-servers/rs-123/overlay-rules?ouId=ou-child", nil)
 		req.SetPathValue("id", "rs-123")
 		w := httptest.NewRecorder()
@@ -1692,7 +1693,7 @@ func (suite *HandlerTestSuite) TestHandleOverlayRuleGetRequest() {
 	suite.Run("an organization unit never reached", func() {
 		suite.SetupTest()
 		suite.mockService.On("ResolveSharingOverlay", mock.Anything, "rs-123", "ou-child").
-			Return(sharing.ResolvedOverlay{}, &ErrorResourceServerNotSharedToOU)
+			Return(tidsharing.ResolvedOverlay{}, &ErrorResourceServerNotSharedToOU)
 		req := httptest.NewRequest(http.MethodGet, "/resource-servers/rs-123/overlay-rules?ouId=ou-child", nil)
 		req.SetPathValue("id", "rs-123")
 		w := httptest.NewRecorder()
@@ -1706,7 +1707,7 @@ func (suite *HandlerTestSuite) TestHandleOverlayRuleGetRequest() {
 // A read in an organization unit says whether the unit owns each resource server or is shared it; any other read
 // says neither.
 func (suite *HandlerTestSuite) TestToResourceServerListResponse_Ownership() {
-	inOU := toResourceServerListResponse(&ResourceServerList{ResourceServers: []providers.ResourceServer{
+	inOU := toResourceServerListResponse(&tidresource.ResourceServerList{ResourceServers: []providers.ResourceServer{
 		{ID: "rs-own", IsOwnedByOU: new(true)}, {ID: "rs-shared", IsReadOnly: true, IsOwnedByOU: new(false)},
 	}})
 	suite.Require().Len(inOU.ResourceServers, 2)
@@ -1714,7 +1715,7 @@ func (suite *HandlerTestSuite) TestToResourceServerListResponse_Ownership() {
 	suite.Equal(new(false), inOU.ResourceServers[1].IsOwnedByOU)
 	suite.True(inOU.ResourceServers[1].IsReadOnly)
 
-	plain := toResourceServerListResponse(&ResourceServerList{ResourceServers: []providers.ResourceServer{
+	plain := toResourceServerListResponse(&tidresource.ResourceServerList{ResourceServers: []providers.ResourceServer{
 		{ID: "rs-own"}}})
 	suite.Nil(plain.ResourceServers[0].IsOwnedByOU)
 }

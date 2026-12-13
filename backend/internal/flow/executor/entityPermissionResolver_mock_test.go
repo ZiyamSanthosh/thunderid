@@ -8,7 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/system/security"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
 )
 
 // newEntityPermissionResolverMock creates a new instance of entityPermissionResolverMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -48,23 +48,23 @@ func (_m *entityPermissionResolverMock) EXPECT() *entityPermissionResolverMock_E
 }
 
 // ResolveForEntity provides a mock function for the type entityPermissionResolverMock
-func (_mock *entityPermissionResolverMock) ResolveForEntity(ctx context.Context, entityID string) (security.PermissionSet, error) {
+func (_mock *entityPermissionResolverMock) ResolveForEntity(ctx context.Context, entityID string) (services.PermissionSet, error) {
 	ret := _mock.Called(ctx, entityID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ResolveForEntity")
 	}
 
-	var r0 security.PermissionSet
+	var r0 services.PermissionSet
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (security.PermissionSet, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (services.PermissionSet, error)); ok {
 		return returnFunc(ctx, entityID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) security.PermissionSet); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) services.PermissionSet); ok {
 		r0 = returnFunc(ctx, entityID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(security.PermissionSet)
+			r0 = ret.Get(0).(services.PermissionSet)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -105,12 +105,12 @@ func (_c *entityPermissionResolverMock_ResolveForEntity_Call) Run(run func(ctx c
 	return _c
 }
 
-func (_c *entityPermissionResolverMock_ResolveForEntity_Call) Return(permissionSet security.PermissionSet, err error) *entityPermissionResolverMock_ResolveForEntity_Call {
+func (_c *entityPermissionResolverMock_ResolveForEntity_Call) Return(permissionSet services.PermissionSet, err error) *entityPermissionResolverMock_ResolveForEntity_Call {
 	_c.Call.Return(permissionSet, err)
 	return _c
 }
 
-func (_c *entityPermissionResolverMock_ResolveForEntity_Call) RunAndReturn(run func(ctx context.Context, entityID string) (security.PermissionSet, error)) *entityPermissionResolverMock_ResolveForEntity_Call {
+func (_c *entityPermissionResolverMock_ResolveForEntity_Call) RunAndReturn(run func(ctx context.Context, entityID string) (services.PermissionSet, error)) *entityPermissionResolverMock_ResolveForEntity_Call {
 	_c.Call.Return(run)
 	return _c
 }

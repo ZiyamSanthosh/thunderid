@@ -4,6 +4,7 @@
 package consent
 
 import (
+	tidconsent "github.com/thunder-id/thunderid/pkg/thunderid/services/consent"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
@@ -68,16 +69,16 @@ func (s *ConsentEnforcerServiceTestSuite) SetupTest() {
 
 // attributesPurpose builds an attribute consent purpose for application "app1" with the canonical
 // "attributes:app1" name that the enforcer relies on to derive the prompt type.
-func attributesPurpose(elements ...string) consent.ConsentPurpose {
+func attributesPurpose(elements ...string) tidconsent.ConsentPurpose {
 	const appID = "app1"
-	purposeElements := make([]consent.PurposeElement, 0, len(elements))
+	purposeElements := make([]tidconsent.PurposeElement, 0, len(elements))
 	for _, name := range elements {
-		purposeElements = append(purposeElements, consent.PurposeElement{
+		purposeElements = append(purposeElements, tidconsent.PurposeElement{
 			Name:      name,
-			Namespace: consent.NamespaceAttribute,
+			Namespace: tidconsent.NamespaceAttribute,
 		})
 	}
-	return consent.ConsentPurpose{
+	return tidconsent.ConsentPurpose{
 		ID:          "purpose-" + appID,
 		Name:        consent.AttributePurposeNamePrefix + appID,
 		Description: "Attribute consent purpose for application " + appID,
@@ -131,8 +132,8 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_ListPurposesServerE
 
 func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_PassesGroupIDFilter() {
 	s.mockConsentSvc.On("ListPurposes", mock.Anything,
-		mock.MatchedBy(func(f consent.PurposeFilter) bool { return f.GroupID == "app1" })).
-		Return([]consent.ConsentPurpose{}, nil)
+		mock.MatchedBy(func(f tidconsent.PurposeFilter) bool { return f.GroupID == "app1" })).
+		Return([]tidconsent.ConsentPurpose{}, nil)
 
 	// No purposes and no authorized permissions -> consent is skipped.
 	result, svcErr := s.service.ResolveConsent(context.Background(), "ou1", "app1", "App 1", "user1",
@@ -144,7 +145,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_PassesGroupIDFilter
 
 func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_NoPurposesConfigured() {
 	s.mockConsentSvc.On("ListPurposes", mock.Anything, mock.Anything).
-		Return([]consent.ConsentPurpose{}, nil)
+		Return([]tidconsent.ConsentPurpose{}, nil)
 
 	result, svcErr := s.service.ResolveConsent(context.Background(), "ou1", "app1", "App 1", "user1",
 		[]string{"email"}, nil, nil, nil, nil, false, nil)
@@ -160,7 +161,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_SearchConsentsClien
 	}
 
 	s.mockConsentSvc.On("ListPurposes", mock.Anything, mock.Anything).
-		Return([]consent.ConsentPurpose{attributesPurpose("email")}, nil)
+		Return([]tidconsent.ConsentPurpose{attributesPurpose("email")}, nil)
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
 		Return(nil, clientErr)
 
@@ -179,7 +180,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_SearchConsentsServe
 	}
 
 	s.mockConsentSvc.On("ListPurposes", mock.Anything, mock.Anything).
-		Return([]consent.ConsentPurpose{attributesPurpose("email")}, nil)
+		Return([]tidconsent.ConsentPurpose{attributesPurpose("email")}, nil)
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
 		Return(nil, serverErr)
 
@@ -193,14 +194,14 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_SearchConsentsServe
 
 func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_AllConsentsActive() {
 	purposeName := consent.AttributePurposeNamePrefix + "app1"
-	existingConsents := []*consent.Consent{
+	existingConsents := []*tidconsent.Consent{
 		{
 			ID:      "consent-1",
 			GroupID: "app1",
-			Purposes: []consent.ConsentPurposeItem{
+			Purposes: []tidconsent.ConsentPurposeItem{
 				{
 					Name: purposeName,
-					Elements: []consent.ConsentElementApproval{
+					Elements: []tidconsent.ConsentElementApproval{
 						{Name: "email", IsUserApproved: true},
 					},
 				},
@@ -209,7 +210,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_AllConsentsActive()
 	}
 
 	s.mockConsentSvc.On("ListPurposes", mock.Anything, mock.Anything).
-		Return([]consent.ConsentPurpose{attributesPurpose("email")}, nil)
+		Return([]tidconsent.ConsentPurpose{attributesPurpose("email")}, nil)
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
 		Return(existingConsents, nil)
 
@@ -222,7 +223,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_AllConsentsActive()
 
 func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_ForceRepromptIgnoresExistingConsent() {
 	s.mockConsentSvc.On("ListPurposes", mock.Anything, mock.Anything).
-		Return([]consent.ConsentPurpose{attributesPurpose("email")}, nil)
+		Return([]tidconsent.ConsentPurpose{attributesPurpose("email")}, nil)
 	s.mockJWTSvc.On("GenerateJWT", mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return("test-session-token", int64(0), nil)
 
@@ -242,9 +243,9 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_ForceRepromptIgnore
 
 func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_PromptNeeded() {
 	s.mockConsentSvc.On("ListPurposes", mock.Anything, mock.Anything).
-		Return([]consent.ConsentPurpose{attributesPurpose("email", "phone")}, nil)
+		Return([]tidconsent.ConsentPurpose{attributesPurpose("email", "phone")}, nil)
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil)
+		Return([]*tidconsent.Consent{}, nil)
 	s.mockJWTSvc.On("GenerateJWT", mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return("test-session-token", int64(0), nil)
 
@@ -262,9 +263,9 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_PromptNeeded() {
 
 func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_RequiredAttributesFilter() {
 	s.mockConsentSvc.On("ListPurposes", mock.Anything, mock.Anything).
-		Return([]consent.ConsentPurpose{attributesPurpose("email", "phone", "address")}, nil)
+		Return([]tidconsent.ConsentPurpose{attributesPurpose("email", "phone", "address")}, nil)
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil)
+		Return([]*tidconsent.Consent{}, nil)
 	s.mockJWTSvc.On("GenerateJWT", mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return("test-session-token", int64(0), nil)
 
@@ -287,9 +288,9 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_UserProfileFilter()
 	}
 
 	s.mockConsentSvc.On("ListPurposes", mock.Anything, mock.Anything).
-		Return([]consent.ConsentPurpose{attributesPurpose("email", "phone")}, nil)
+		Return([]tidconsent.ConsentPurpose{attributesPurpose("email", "phone")}, nil)
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil)
+		Return([]*tidconsent.Consent{}, nil)
 	s.mockJWTSvc.On("GenerateJWT", mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return("test-session-token", int64(0), nil)
 
@@ -307,13 +308,13 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_UserProfileFilter()
 
 func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_PartialConsentsExist() {
 	purposeName := consent.AttributePurposeNamePrefix + "app1"
-	existingConsents := []*consent.Consent{
+	existingConsents := []*tidconsent.Consent{
 		{
 			ID: "consent-1",
-			Purposes: []consent.ConsentPurposeItem{
+			Purposes: []tidconsent.ConsentPurposeItem{
 				{
 					Name: purposeName,
-					Elements: []consent.ConsentElementApproval{
+					Elements: []tidconsent.ConsentElementApproval{
 						{Name: "email", IsUserApproved: true},
 					},
 				},
@@ -322,7 +323,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_PartialConsentsExis
 	}
 
 	s.mockConsentSvc.On("ListPurposes", mock.Anything, mock.Anything).
-		Return([]consent.ConsentPurpose{attributesPurpose("email", "phone")}, nil)
+		Return([]tidconsent.ConsentPurpose{attributesPurpose("email", "phone")}, nil)
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
 		Return(existingConsents, nil)
 	s.mockJWTSvc.On("GenerateJWT", mock.Anything, mock.Anything, mock.Anything,
@@ -342,9 +343,9 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_PermissionsPurposeP
 	// No attribute purposes configured, but authorized permissions produce a dynamically-built
 	// permissions purpose that requires prompting.
 	s.mockConsentSvc.On("ListPurposes", mock.Anything, mock.Anything).
-		Return([]consent.ConsentPurpose{}, nil)
+		Return([]tidconsent.ConsentPurpose{}, nil)
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil)
+		Return([]*tidconsent.Consent{}, nil)
 	s.mockJWTSvc.On("GenerateJWT", mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return("test-session-token", int64(0), nil)
 
@@ -395,9 +396,9 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_PermissionChoices()
 			resources.On("GetDeclaredPermissions", mock.Anything, "api", mock.Anything).Return([]string{}, nil).Maybe()
 			s.service.resourceService = resources
 			s.mockConsentSvc.On("ListPurposes", mock.Anything, mock.Anything).
-				Return([]consent.ConsentPurpose{}, nil)
+				Return([]tidconsent.ConsentPurpose{}, nil)
 			s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-				Return([]*consent.Consent{}, nil)
+				Return([]*tidconsent.Consent{}, nil)
 			s.mockJWTSvc.On("GenerateJWT", mock.Anything, mock.Anything, mock.Anything,
 				mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 				Return("session-token", int64(0), nil)
@@ -462,9 +463,9 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_EachBranchIsDecidedO
 			s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 				Return((*tidcommon.ServiceError)(nil))
 			s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-				Return([]*consent.Consent{}, nil)
+				Return([]*tidconsent.Consent{}, nil)
 			s.mockConsentSvc.On("CreateConsent", mock.Anything,
-				mock.MatchedBy(func(req *consent.ConsentRequest) bool {
+				mock.MatchedBy(func(req *tidconsent.ConsentRequest) bool {
 					if len(req.Purposes) != 1 || len(req.Purposes[0].Elements) != len(test.expected) {
 						return false
 					}
@@ -474,7 +475,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_EachBranchIsDecidedO
 						}
 					}
 					return true
-				})).Return(&consent.Consent{ID: "permission-decision"}, nil)
+				})).Return(&tidconsent.Consent{ID: "permission-decision"}, nil)
 
 			result, svcErr := s.service.RecordConsent(context.Background(), "ou1", "app1", "user1",
 				decisions, sessionToken, 0, nil)
@@ -519,9 +520,9 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_ABranchRootAnswersFo
 			s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 				Return((*tidcommon.ServiceError)(nil))
 			s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-				Return([]*consent.Consent{}, nil)
+				Return([]*tidconsent.Consent{}, nil)
 			s.mockConsentSvc.On("CreateConsent", mock.Anything,
-				mock.MatchedBy(func(req *consent.ConsentRequest) bool {
+				mock.MatchedBy(func(req *tidconsent.ConsentRequest) bool {
 					if len(req.Purposes) != 1 || len(req.Purposes[0].Elements) != 3 {
 						return false
 					}
@@ -531,7 +532,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_ABranchRootAnswersFo
 						}
 					}
 					return true
-				})).Return(&consent.Consent{ID: "branch-decision"}, nil)
+				})).Return(&tidconsent.Consent{ID: "branch-decision"}, nil)
 
 			result, svcErr := s.service.RecordConsent(context.Background(), "ou1", "app1", "user1",
 				decisions, sessionToken, 0, nil)
@@ -559,15 +560,15 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_BranchNormalizationI
 	s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil))
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil)
+		Return([]*tidconsent.Consent{}, nil)
 	s.mockConsentSvc.On("CreateConsent", mock.Anything,
-		mock.MatchedBy(func(req *consent.ConsentRequest) bool {
+		mock.MatchedBy(func(req *tidconsent.ConsentRequest) bool {
 			approvals := map[string]bool{}
 			for _, element := range req.Purposes[0].Elements {
 				approvals[element.Name] = element.IsUserApproved
 			}
 			return len(approvals) == 2 && approvals["reservations"] && !approvals["reservations:create"]
-		})).Return(&consent.Consent{ID: "exact-decision"}, nil)
+		})).Return(&tidconsent.Consent{ID: "exact-decision"}, nil)
 
 	result, svcErr := s.service.RecordConsent(context.Background(), "ou1", "app1", "user1",
 		decisions, sessionToken, 0, nil)
@@ -578,9 +579,9 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_BranchNormalizationI
 
 func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_CreateConsentSessionTokenFails() {
 	s.mockConsentSvc.On("ListPurposes", mock.Anything, mock.Anything).
-		Return([]consent.ConsentPurpose{attributesPurpose("email")}, nil)
+		Return([]tidconsent.ConsentPurpose{attributesPurpose("email")}, nil)
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil)
+		Return([]*tidconsent.Consent{}, nil)
 	s.mockJWTSvc.On("GenerateJWT", mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return("", int64(0), &tidcommon.ServiceError{
@@ -684,8 +685,8 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_WholeSetDecisionRepl
 		s.Run(strconv.FormatBool(approve), func() {
 			s.SetupTest()
 			purposeName := consent.PermissionPurposeName("app1")
-			existing := &consent.Consent{ID: "existing-consent", Purposes: []consent.ConsentPurposeItem{{
-				Name: purposeName, Elements: []consent.ConsentElementApproval{
+			existing := &tidconsent.Consent{ID: "existing-consent", Purposes: []tidconsent.ConsentPurposeItem{{
+				Name: purposeName, Elements: []tidconsent.ConsentElementApproval{
 					{Name: "reservations", IsUserApproved: true},
 					{Name: "reservations:create", IsUserApproved: false},
 					{Name: "invoices:read", IsUserApproved: true},
@@ -701,9 +702,9 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_WholeSetDecisionRepl
 			s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 				Return((*tidcommon.ServiceError)(nil))
 			s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-				Return([]*consent.Consent{existing}, nil)
+				Return([]*tidconsent.Consent{existing}, nil)
 			s.mockConsentSvc.On("UpdateConsent", mock.Anything, existing.ID,
-				mock.MatchedBy(func(req *consent.ConsentRequest) bool {
+				mock.MatchedBy(func(req *tidconsent.ConsentRequest) bool {
 					if len(req.Purposes) != 1 || len(req.Purposes[0].Elements) != 2 {
 						return false
 					}
@@ -713,7 +714,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_WholeSetDecisionRepl
 					}
 					value, hasRoot := values["reservations"]
 					return hasRoot && value == approve && values["invoices:read"]
-				})).Return(&consent.Consent{ID: existing.ID}, nil)
+				})).Return(&tidconsent.Consent{ID: existing.ID}, nil)
 
 			_, svcErr := s.service.RecordConsent(context.Background(), "ou1", "app1", "user1",
 				decisions, sessionToken, 0, nil)
@@ -750,8 +751,8 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_ChildRefusalWithdraw
 			branch := "reports" + delimiter + "daily"
 			child := branch + delimiter + "view"
 			sibling := "reports" + delimiter + "export"
-			existing := &consent.Consent{ID: "existing-consent", Purposes: []consent.ConsentPurposeItem{{
-				Name: purposeName, Elements: []consent.ConsentElementApproval{
+			existing := &tidconsent.Consent{ID: "existing-consent", Purposes: []tidconsent.ConsentPurposeItem{{
+				Name: purposeName, Elements: []tidconsent.ConsentElementApproval{
 					{Name: "reports", IsUserApproved: true},
 					{Name: branch, IsUserApproved: true},
 					{Name: sibling, IsUserApproved: true},
@@ -771,11 +772,11 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_ChildRefusalWithdraw
 			s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 				Return((*tidcommon.ServiceError)(nil))
 			s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-				Return([]*consent.Consent{existing}, nil)
-			persisted := &consent.Consent{ID: existing.ID}
+				Return([]*tidconsent.Consent{existing}, nil)
+			persisted := &tidconsent.Consent{ID: existing.ID}
 			s.mockConsentSvc.On("UpdateConsent", mock.Anything, existing.ID, mock.Anything).
 				Run(func(args mock.Arguments) {
-					persisted.Purposes = args.Get(2).(*consent.ConsentRequest).Purposes
+					persisted.Purposes = args.Get(2).(*tidconsent.ConsentRequest).Purposes
 				}).Return(persisted, nil)
 
 			result, svcErr := s.service.RecordConsent(context.Background(), "ou1", "app1", "user1",
@@ -878,14 +879,14 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_MissingPurpose_Treat
 			// purpose2 is missing — should be filled in as denied
 		},
 	}
-	createdConsent := &consent.Consent{ID: "consent-filled"}
+	createdConsent := &tidconsent.Consent{ID: "consent-filled"}
 
 	s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil))
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil)
+		Return([]*tidconsent.Consent{}, nil)
 	s.mockConsentSvc.On("CreateConsent", mock.Anything,
-		mock.MatchedBy(func(req *consent.ConsentRequest) bool {
+		mock.MatchedBy(func(req *tidconsent.ConsentRequest) bool {
 			// Verify purpose2 was added with phone element (filled in as denied).
 			for _, p := range req.Purposes {
 				if p.Name == "purpose2" {
@@ -985,14 +986,14 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_NoExisting_CreateSuc
 			},
 		},
 	}
-	createdConsent := &consent.Consent{
+	createdConsent := &tidconsent.Consent{
 		ID:      "consent-new",
 		GroupID: "app1",
-		Purposes: []consent.ConsentPurposeItem{
+		Purposes: []tidconsent.ConsentPurposeItem{
 			{
 				Name: purposeName,
-				Elements: []consent.ConsentElementApproval{
-					{Name: "email", Namespace: consent.NamespaceAttribute, IsUserApproved: true},
+				Elements: []tidconsent.ConsentElementApproval{
+					{Name: "email", Namespace: tidconsent.NamespaceAttribute, IsUserApproved: true},
 				},
 			},
 		},
@@ -1001,7 +1002,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_NoExisting_CreateSuc
 	s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil))
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil)
+		Return([]*tidconsent.Consent{}, nil)
 	s.mockConsentSvc.On("CreateConsent", mock.Anything,
 		mock.AnythingOfType("*consent.ConsentRequest")).Return(createdConsent, nil)
 
@@ -1037,9 +1038,9 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_TopLevelDenial_Persi
 	s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil))
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil)
+		Return([]*tidconsent.Consent{}, nil)
 	s.mockConsentSvc.On("CreateConsent", mock.Anything,
-		mock.MatchedBy(func(req *consent.ConsentRequest) bool {
+		mock.MatchedBy(func(req *tidconsent.ConsentRequest) bool {
 			for _, p := range req.Purposes {
 				for _, e := range p.Elements {
 					if e.IsUserApproved {
@@ -1048,7 +1049,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_TopLevelDenial_Persi
 				}
 			}
 			return true
-		})).Return(&consent.Consent{ID: "consent-denied"}, nil)
+		})).Return(&tidconsent.Consent{ID: "consent-denied"}, nil)
 
 	result, svcErr := s.service.RecordConsent(context.Background(), "ou1", "app1", "user1",
 		decisions, sessionToken, 0, nil)
@@ -1078,7 +1079,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_NoExisting_CreateFai
 	s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil))
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil)
+		Return([]*tidconsent.Consent{}, nil)
 	s.mockConsentSvc.On("CreateConsent", mock.Anything,
 		mock.AnythingOfType("*consent.ConsentRequest")).Return(nil, clientErr)
 
@@ -1110,7 +1111,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_NoExisting_CreateFai
 	s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil))
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil)
+		Return([]*tidconsent.Consent{}, nil)
 	s.mockConsentSvc.On("CreateConsent", mock.Anything,
 		mock.AnythingOfType("*consent.ConsentRequest")).Return(nil, serverErr)
 
@@ -1140,25 +1141,25 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_ExistingConsent_Upda
 			},
 		},
 	}
-	existingConsent := &consent.Consent{
+	existingConsent := &tidconsent.Consent{
 		ID:      "consent-existing",
 		GroupID: "app1",
-		Purposes: []consent.ConsentPurposeItem{
+		Purposes: []tidconsent.ConsentPurposeItem{
 			{
 				Name: purposeName,
-				Elements: []consent.ConsentElementApproval{
+				Elements: []tidconsent.ConsentElementApproval{
 					{Name: "email", IsUserApproved: true},
 				},
 			},
 		},
 	}
-	updatedConsent := &consent.Consent{
+	updatedConsent := &tidconsent.Consent{
 		ID:      "consent-existing",
 		GroupID: "app1",
-		Purposes: []consent.ConsentPurposeItem{
+		Purposes: []tidconsent.ConsentPurposeItem{
 			{
 				Name: purposeName,
-				Elements: []consent.ConsentElementApproval{
+				Elements: []tidconsent.ConsentElementApproval{
 					{Name: "email", IsUserApproved: true},
 					{Name: "phone", IsUserApproved: true},
 				},
@@ -1169,7 +1170,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_ExistingConsent_Upda
 	s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil))
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{existingConsent}, nil)
+		Return([]*tidconsent.Consent{existingConsent}, nil)
 	s.mockConsentSvc.On("UpdateConsent", mock.Anything, "consent-existing",
 		mock.AnythingOfType("*consent.ConsentRequest")).Return(updatedConsent, nil)
 
@@ -1194,7 +1195,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_ExistingConsent_Upda
 			}},
 		},
 	}
-	existingConsent := &consent.Consent{ID: "consent-existing"}
+	existingConsent := &tidconsent.Consent{ID: "consent-existing"}
 	clientErr := &tidcommon.ServiceError{
 		Type: tidcommon.ClientErrorType,
 		Code: "CONSENT-4004",
@@ -1203,7 +1204,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_ExistingConsent_Upda
 	s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil))
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{existingConsent}, nil)
+		Return([]*tidconsent.Consent{existingConsent}, nil)
 	s.mockConsentSvc.On("UpdateConsent", mock.Anything, "consent-existing",
 		mock.AnythingOfType("*consent.ConsentRequest")).Return(nil, clientErr)
 
@@ -1227,7 +1228,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_ExistingConsent_Upda
 			}},
 		},
 	}
-	existingConsent := &consent.Consent{ID: "consent-existing"}
+	existingConsent := &tidconsent.Consent{ID: "consent-existing"}
 	serverErr := &tidcommon.ServiceError{
 		Type: tidcommon.ServerErrorType,
 		Code: "CONSENT-5004",
@@ -1236,7 +1237,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_ExistingConsent_Upda
 	s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil))
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{existingConsent}, nil)
+		Return([]*tidconsent.Consent{existingConsent}, nil)
 	s.mockConsentSvc.On("UpdateConsent", mock.Anything, "consent-existing",
 		mock.AnythingOfType("*consent.ConsentRequest")).Return(nil, serverErr)
 
@@ -1260,14 +1261,14 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_WithValidityPeriod()
 			}},
 		},
 	}
-	createdConsent := &consent.Consent{ID: "consent-timed"}
+	createdConsent := &tidconsent.Consent{ID: "consent-timed"}
 
 	s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil))
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil)
+		Return([]*tidconsent.Consent{}, nil)
 	s.mockConsentSvc.On("CreateConsent", mock.Anything,
-		mock.MatchedBy(func(req *consent.ConsentRequest) bool {
+		mock.MatchedBy(func(req *tidconsent.ConsentRequest) bool {
 			return req.ValidityTime > 0
 		})).Return(createdConsent, nil)
 
@@ -1296,11 +1297,11 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_ValidityPeriodIsCapp
 	s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil))
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil)
+		Return([]*tidconsent.Consent{}, nil)
 	s.mockConsentSvc.On("CreateConsent", mock.Anything,
-		mock.MatchedBy(func(req *consent.ConsentRequest) bool {
+		mock.MatchedBy(func(req *tidconsent.ConsentRequest) bool {
 			return req.ValidityTime > 0 && req.ValidityTime <= latest
-		})).Return(&consent.Consent{ID: "consent-capped"}, nil)
+		})).Return(&tidconsent.Consent{ID: "consent-capped"}, nil)
 
 	result, svcErr := s.service.RecordConsent(context.Background(), "ou1", "app1", "user1",
 		decisions, sessionToken, math.MaxInt64/2, nil)
@@ -1321,14 +1322,14 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_OneTimeDecision_IsSt
 	tests := []struct {
 		name     string
 		oneTime  bool
-		existing []*consent.Consent
+		existing []*tidconsent.Consent
 	}{
-		{"on a new record", true, []*consent.Consent{}},
-		{"on an existing record", true, []*consent.Consent{{ID: "consent-existing", GroupID: "app1"}}},
-		{"a remembered decision on a new record carries none", false, []*consent.Consent{}},
+		{"on a new record", true, []*tidconsent.Consent{}},
+		{"on an existing record", true, []*tidconsent.Consent{{ID: "consent-existing", GroupID: "app1"}}},
+		{"a remembered decision on a new record carries none", false, []*tidconsent.Consent{}},
 		{"a remembered decision replaces the flag of an existing record", false,
-			[]*consent.Consent{{ID: "consent-existing", GroupID: "app1",
-				Properties: consent.ConsentProperties{OneTime: true}}}},
+			[]*tidconsent.Consent{{ID: "consent-existing", GroupID: "app1",
+				Properties: tidconsent.ConsentProperties{OneTime: true}}}},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
@@ -1338,15 +1339,15 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_OneTimeDecision_IsSt
 			})
 			decisions := *approved
 			decisions.OneTime = tc.oneTime
-			expected := consent.ConsentProperties{OneTime: tc.oneTime}
+			expected := tidconsent.ConsentProperties{OneTime: tc.oneTime}
 
 			s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 				Return((*tidcommon.ServiceError)(nil))
 			s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return(tc.existing, nil)
-			matchesProperties := mock.MatchedBy(func(req *consent.ConsentRequest) bool {
+			matchesProperties := mock.MatchedBy(func(req *tidconsent.ConsentRequest) bool {
 				return req.Properties == expected
 			})
-			recorded := &consent.Consent{ID: "consent-recorded"}
+			recorded := &tidconsent.Consent{ID: "consent-recorded"}
 			if len(tc.existing) > 0 {
 				s.mockConsentSvc.On("UpdateConsent", mock.Anything, "consent-existing", matchesProperties).
 					Return(recorded, nil)
@@ -1375,14 +1376,14 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_ZeroValidityPeriod()
 			}},
 		},
 	}
-	createdConsent := &consent.Consent{ID: "consent-no-expiry"}
+	createdConsent := &tidconsent.Consent{ID: "consent-no-expiry"}
 
 	s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil))
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil)
+		Return([]*tidconsent.Consent{}, nil)
 	s.mockConsentSvc.On("CreateConsent", mock.Anything,
-		mock.MatchedBy(func(req *consent.ConsentRequest) bool {
+		mock.MatchedBy(func(req *tidconsent.ConsentRequest) bool {
 			return req.ValidityTime == 0
 		})).Return(createdConsent, nil)
 
@@ -1411,14 +1412,14 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_EssentialDenied_Retu
 			},
 		},
 	}
-	createdConsent := &consent.Consent{ID: "consent-essential-deny"}
+	createdConsent := &tidconsent.Consent{ID: "consent-essential-deny"}
 
 	s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil))
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil)
+		Return([]*tidconsent.Consent{}, nil)
 	s.mockConsentSvc.On("CreateConsent", mock.Anything,
-		mock.MatchedBy(func(req *consent.ConsentRequest) bool {
+		mock.MatchedBy(func(req *tidconsent.ConsentRequest) bool {
 			// Verify that email element is NOT overridden — stays denied
 			for _, p := range req.Purposes {
 				for _, e := range p.Elements {
@@ -1460,14 +1461,14 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_UnpromptedElementFil
 			},
 		},
 	}
-	createdConsent := &consent.Consent{ID: "consent-filtered"}
+	createdConsent := &tidconsent.Consent{ID: "consent-filtered"}
 
 	s.mockJWTSvc.On("VerifyJWT", mock.Anything, sessionToken, consentSessionTokenAudience, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil))
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil)
+		Return([]*tidconsent.Consent{}, nil)
 	s.mockConsentSvc.On("CreateConsent", mock.Anything,
-		mock.MatchedBy(func(req *consent.ConsentRequest) bool {
+		mock.MatchedBy(func(req *tidconsent.ConsentRequest) bool {
 			if len(req.Purposes) != 1 || req.Purposes[0].Name != purposeName {
 				return false
 			}
@@ -1492,25 +1493,25 @@ func (s *ConsentEnforcerServiceTestSuite) TestConvertToProvidersConsent_Nil() {
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestConvertToProvidersConsent_MapsFields() {
-	in := &consent.Consent{
+	in := &tidconsent.Consent{
 		ID:           "c1",
 		GroupID:      "app1",
-		Status:       consent.ConsentStatusActive,
+		Status:       tidconsent.ConsentStatusActive,
 		ValidityTime: 1234,
-		Purposes: []consent.ConsentPurposeItem{
+		Purposes: []tidconsent.ConsentPurposeItem{
 			{
 				Name: "attributes:app1",
-				Elements: []consent.ConsentElementApproval{
-					{Name: "email", Namespace: consent.NamespaceAttribute, IsUserApproved: true},
+				Elements: []tidconsent.ConsentElementApproval{
+					{Name: "email", Namespace: tidconsent.NamespaceAttribute, IsUserApproved: true},
 				},
 			},
 		},
-		Authorizations: []consent.ConsentAuthorization{
+		Authorizations: []tidconsent.ConsentAuthorization{
 			{
 				ID:          "auth1",
 				UserID:      "user1",
-				Type:        consent.AuthorizationTypeAuthorization,
-				Status:      consent.AuthorizationStatusApproved,
+				Type:        tidconsent.AuthorizationTypeAuthorization,
+				Status:      tidconsent.AuthorizationStatusApproved,
 				UpdatedTime: 5678,
 			},
 		},
@@ -1521,31 +1522,31 @@ func (s *ConsentEnforcerServiceTestSuite) TestConvertToProvidersConsent_MapsFiel
 	s.Equal("c1", out.ID)
 	s.Equal(providers.ConsentTypeAuthentication, out.Type)
 	s.Equal("app1", out.GroupID)
-	s.Equal(providers.ConsentStatus(consent.ConsentStatusActive), out.Status)
+	s.Equal(providers.ConsentStatus(tidconsent.ConsentStatusActive), out.Status)
 	s.Equal(int64(1234), out.ValidityTime)
 	s.Len(out.Purposes, 1)
 	s.Equal("attributes:app1", out.Purposes[0].Name)
-	s.Equal(providers.Namespace(consent.NamespaceAttribute), out.Purposes[0].Elements[0].Namespace)
+	s.Equal(providers.Namespace(tidconsent.NamespaceAttribute), out.Purposes[0].Elements[0].Namespace)
 	s.True(out.Purposes[0].Elements[0].IsUserApproved)
 	s.Len(out.Authorizations, 1)
 	s.Equal("auth1", out.Authorizations[0].ID)
-	s.Equal(providers.ConsentAuthorizationType(consent.AuthorizationTypeAuthorization), out.Authorizations[0].Type)
+	s.Equal(providers.ConsentAuthorizationType(tidconsent.AuthorizationTypeAuthorization), out.Authorizations[0].Type)
 }
 
 // buildConsentedElementSet tests
 
 func (s *ConsentEnforcerServiceTestSuite) TestBuildConsentedElementSet_Empty() {
-	result := buildConsentedElementSet([]*consent.Consent{})
+	result := buildConsentedElementSet([]*tidconsent.Consent{})
 	s.Empty(result)
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestBuildConsentedElementSet_ApprovedElements() {
-	consents := []*consent.Consent{
+	consents := []*tidconsent.Consent{
 		{
-			Purposes: []consent.ConsentPurposeItem{
+			Purposes: []tidconsent.ConsentPurposeItem{
 				{
 					Name: "purpose1",
-					Elements: []consent.ConsentElementApproval{
+					Elements: []tidconsent.ConsentElementApproval{
 						{Name: "email", IsUserApproved: true},
 						{Name: "phone", IsUserApproved: false},
 					},
@@ -1561,17 +1562,17 @@ func (s *ConsentEnforcerServiceTestSuite) TestBuildConsentedElementSet_ApprovedE
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestBuildConsentedElementSet_MultipleConsents() {
-	consents := []*consent.Consent{
+	consents := []*tidconsent.Consent{
 		{
-			Purposes: []consent.ConsentPurposeItem{
-				{Name: "purpose1", Elements: []consent.ConsentElementApproval{
+			Purposes: []tidconsent.ConsentPurposeItem{
+				{Name: "purpose1", Elements: []tidconsent.ConsentElementApproval{
 					{Name: "email", IsUserApproved: true},
 				}},
 			},
 		},
 		{
-			Purposes: []consent.ConsentPurposeItem{
-				{Name: "purpose2", Elements: []consent.ConsentElementApproval{
+			Purposes: []tidconsent.ConsentPurposeItem{
+				{Name: "purpose2", Elements: []tidconsent.ConsentElementApproval{
 					{Name: "phone", IsUserApproved: true},
 				}},
 			},
@@ -1621,10 +1622,10 @@ func (s *ConsentEnforcerServiceTestSuite) TestBuildUserAttributeSet_WithAttribut
 
 func (s *ConsentEnforcerServiceTestSuite) TestDeriveConsentPromptTypeFromPurpose() {
 	s.Equal(consentPromptTypeAttributes,
-		deriveConsentPromptTypeFromPurpose(consent.ConsentPurpose{Name: "attributes:app1"}))
+		deriveConsentPromptTypeFromPurpose(tidconsent.ConsentPurpose{Name: "attributes:app1"}))
 	s.Equal(consentPromptTypePermissions,
-		deriveConsentPromptTypeFromPurpose(consent.ConsentPurpose{Name: "permissions:app1"}))
-	s.Equal("", deriveConsentPromptTypeFromPurpose(consent.ConsentPurpose{Name: "unknown"}))
+		deriveConsentPromptTypeFromPurpose(tidconsent.ConsentPurpose{Name: "permissions:app1"}))
+	s.Equal("", deriveConsentPromptTypeFromPurpose(tidconsent.ConsentPurpose{Name: "unknown"}))
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestNamespaceFromPurposeName() {
@@ -1636,12 +1637,12 @@ func (s *ConsentEnforcerServiceTestSuite) TestNamespaceFromPurposeName() {
 // buildPurposePrompts tests
 
 func (s *ConsentEnforcerServiceTestSuite) TestBuildPurposePrompts_AllNeedConsent() {
-	purposes := []consent.ConsentPurpose{
+	purposes := []tidconsent.ConsentPurpose{
 		{
 			ID:          "p1",
 			Name:        "attributes:app1",
 			Description: "Test purpose",
-			Elements: []consent.PurposeElement{
+			Elements: []tidconsent.PurposeElement{
 				{Name: "email"},
 				{Name: "phone"},
 			},
@@ -1659,10 +1660,10 @@ func (s *ConsentEnforcerServiceTestSuite) TestBuildPurposePrompts_AllNeedConsent
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestBuildPurposePrompts_AllAlreadyConsented() {
-	purposes := []consent.ConsentPurpose{
+	purposes := []tidconsent.ConsentPurpose{
 		{
 			Name: "attributes:app1",
-			Elements: []consent.PurposeElement{
+			Elements: []tidconsent.PurposeElement{
 				{Name: "email"},
 			},
 		},
@@ -1676,10 +1677,10 @@ func (s *ConsentEnforcerServiceTestSuite) TestBuildPurposePrompts_AllAlreadyCons
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestBuildPurposePrompts_RequiredAttributesFilter() {
-	purposes := []consent.ConsentPurpose{
+	purposes := []tidconsent.ConsentPurpose{
 		{
 			Name: "attributes:app1",
-			Elements: []consent.PurposeElement{
+			Elements: []tidconsent.PurposeElement{
 				{Name: "email"},
 				{Name: "phone"},
 			},
@@ -1694,10 +1695,10 @@ func (s *ConsentEnforcerServiceTestSuite) TestBuildPurposePrompts_RequiredAttrib
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestBuildPurposePrompts_UserProfileFilter() {
-	purposes := []consent.ConsentPurpose{
+	purposes := []tidconsent.ConsentPurpose{
 		{
 			Name: "attributes:app1",
-			Elements: []consent.PurposeElement{
+			Elements: []tidconsent.PurposeElement{
 				{Name: "email"},
 				{Name: "phone"},
 			},
@@ -1716,10 +1717,10 @@ func (s *ConsentEnforcerServiceTestSuite) TestBuildPurposePrompts_UserProfileFil
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestBuildPurposePrompts_NoMatchingElements() {
-	purposes := []consent.ConsentPurpose{
+	purposes := []tidconsent.ConsentPurpose{
 		{
 			Name: "attributes:app1",
-			Elements: []consent.PurposeElement{
+			Elements: []tidconsent.PurposeElement{
 				{Name: "email"},
 			},
 		},
@@ -1732,10 +1733,10 @@ func (s *ConsentEnforcerServiceTestSuite) TestBuildPurposePrompts_NoMatchingElem
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestBuildPurposePrompts_UnknownPrefixSkipped() {
-	purposes := []consent.ConsentPurpose{
+	purposes := []tidconsent.ConsentPurpose{
 		{
 			Name: "unknown:app1",
-			Elements: []consent.PurposeElement{
+			Elements: []tidconsent.PurposeElement{
 				{Name: "email"},
 			},
 		},
@@ -1765,10 +1766,10 @@ func (s *ConsentEnforcerServiceTestSuite) TestMergeConsentPurposes_NoExisting() 
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestMergeConsentPurposes_NewElementAddedToExistingPurpose() {
-	existing := []consent.ConsentPurposeItem{
+	existing := []tidconsent.ConsentPurposeItem{
 		{
 			Name: "purpose1",
-			Elements: []consent.ConsentElementApproval{
+			Elements: []tidconsent.ConsentElementApproval{
 				{Name: "email", IsUserApproved: true},
 			},
 		},
@@ -1789,10 +1790,10 @@ func (s *ConsentEnforcerServiceTestSuite) TestMergeConsentPurposes_NewElementAdd
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestMergeConsentPurposes_NewDecisionOverridesExisting() {
-	existing := []consent.ConsentPurposeItem{
+	existing := []tidconsent.ConsentPurposeItem{
 		{
 			Name: "purpose1",
-			Elements: []consent.ConsentElementApproval{
+			Elements: []tidconsent.ConsentElementApproval{
 				{Name: "email", IsUserApproved: false},
 			},
 		},
@@ -1814,11 +1815,11 @@ func (s *ConsentEnforcerServiceTestSuite) TestMergeConsentPurposes_NewDecisionOv
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestMergeConsentPurposes_ExistingPurposePreserved() {
-	existing := []consent.ConsentPurposeItem{
-		{Name: "purpose1", Elements: []consent.ConsentElementApproval{
+	existing := []tidconsent.ConsentPurposeItem{
+		{Name: "purpose1", Elements: []tidconsent.ConsentElementApproval{
 			{Name: "email", IsUserApproved: true},
 		}},
-		{Name: "purpose2", Elements: []consent.ConsentElementApproval{
+		{Name: "purpose2", Elements: []tidconsent.ConsentElementApproval{
 			{Name: "address", IsUserApproved: true},
 		}},
 	}
@@ -1840,8 +1841,8 @@ func (s *ConsentEnforcerServiceTestSuite) TestMergeConsentPurposes_ExistingPurpo
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestMergeConsentPurposes_NewPurposeAdded() {
-	existing := []consent.ConsentPurposeItem{
-		{Name: "purpose1", Elements: []consent.ConsentElementApproval{
+	existing := []tidconsent.ConsentPurposeItem{
+		{Name: "purpose1", Elements: []tidconsent.ConsentElementApproval{
 			{Name: "email", IsUserApproved: true},
 		}},
 	}
@@ -2200,7 +2201,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestBuildPermissionsPurpose_BuildsPurp
 	s.Equal("app1", purpose.GroupID)
 	s.Len(purpose.Elements, 2)
 	for _, e := range purpose.Elements {
-		s.Equal(consent.NamespacePermission, e.Namespace)
+		s.Equal(tidconsent.NamespacePermission, e.Namespace)
 	}
 }
 
@@ -2249,10 +2250,10 @@ func (s *ConsentEnforcerServiceTestSuite) TestComputePermissionParents_ParentMus
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestBuildPermissionPurposePrompt_FiltersByAuthorizedAndConsented() {
-	purpose := consent.ConsentPurpose{
+	purpose := tidconsent.ConsentPurpose{
 		ID:   "perm-1",
 		Name: consent.PermissionPurposeName("app1"),
-		Elements: []consent.PurposeElement{
+		Elements: []tidconsent.PurposeElement{
 			{Name: "p1"},
 			{Name: "p2"},
 			{Name: "p3"},
@@ -2279,10 +2280,10 @@ func (s *ConsentEnforcerServiceTestSuite) TestBuildPermissionPurposePrompt_Filte
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestBuildPermissionPurposePrompt_AttachesParentLinkage() {
-	purpose := consent.ConsentPurpose{
+	purpose := tidconsent.ConsentPurpose{
 		ID:   "perm-1",
 		Name: consent.PermissionPurposeName("app1"),
-		Elements: []consent.PurposeElement{
+		Elements: []tidconsent.PurposeElement{
 			{Name: "users"},
 			{Name: "users.read"},
 		},
@@ -2298,10 +2299,10 @@ func (s *ConsentEnforcerServiceTestSuite) TestBuildPermissionPurposePrompt_Attac
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestBuildPermissionPurposePrompt_EmptyWhenNothingToPrompt() {
-	purpose := consent.ConsentPurpose{
+	purpose := tidconsent.ConsentPurpose{
 		ID:   "perm-1",
 		Name: consent.PermissionPurposeName("app1"),
-		Elements: []consent.PurposeElement{
+		Elements: []tidconsent.PurposeElement{
 			{Name: "p1"},
 		},
 	}
@@ -2361,10 +2362,10 @@ func flightDetail(detailID, fare string) providers.AuthorizationDetail {
 var testDetailPurpose = consent.AuthorizationDetailPurposeName("app1")
 
 // flightRecord is an active consent record holding an approval of a flight with the given fare cap.
-func flightRecord(fare string) *consent.Consent {
-	return &consent.Consent{ID: "consent-1", GroupID: "app1", Purposes: []consent.ConsentPurposeItem{{
+func flightRecord(fare string) *tidconsent.Consent {
+	return &tidconsent.Consent{ID: "consent-1", GroupID: "app1", Purposes: []tidconsent.ConsentPurposeItem{{
 		Name: testDetailPurpose,
-		Elements: []consent.ConsentElementApproval{{Name: "d-0", Namespace: consent.NamespaceAuthorizationDetail,
+		Elements: []tidconsent.ConsentElementApproval{{Name: "d-0", Namespace: tidconsent.NamespaceAuthorizationDetail,
 			IsUserApproved: true, TypeID: "type-1", TypeVersion: 2,
 			Granted: json.RawMessage(`{"type":"` + testFlightType + `","route":"CMB-SIN","maxFare":` + fare + `}`)}},
 	}}}
@@ -2378,7 +2379,7 @@ func (s *ConsentEnforcerServiceTestSuite) withDetailTypes(t *providers.Authoriza
 
 func (s *ConsentEnforcerServiceTestSuite) resolveDetails(forceReprompt bool,
 	details ...providers.AuthorizationDetail) (*providers.ConsentPrompt, *tidcommon.ServiceError) {
-	s.mockConsentSvc.On("ListPurposes", mock.Anything, mock.Anything).Return([]consent.ConsentPurpose{}, nil)
+	s.mockConsentSvc.On("ListPurposes", mock.Anything, mock.Anything).Return([]tidconsent.ConsentPurpose{}, nil)
 	resolution, svcErr := s.service.ResolveConsent(context.Background(), "ou1", "app1", "App 1", "user1",
 		nil, nil, nil, details, nil, forceReprompt, nil)
 	if resolution == nil {
@@ -2401,7 +2402,7 @@ func (s *ConsentEnforcerServiceTestSuite) expectSessionToken() *consentSessionDa
 func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_AuthorizationDetailsPrompted() {
 	s.withDetailTypes(flightType())
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{flightRecord("500")}, nil)
+		Return([]*tidconsent.Consent{flightRecord("500")}, nil)
 	session := s.expectSessionToken()
 
 	result, svcErr := s.resolveDetails(false, flightDetail("d-1", "450"), flightDetail("d-2", "900"))
@@ -2429,7 +2430,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_AuthorizationDetail
 func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_AuthorizationDetailsAllCovered() {
 	s.withDetailTypes(flightType())
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{flightRecord("500")}, nil)
+		Return([]*tidconsent.Consent{flightRecord("500")}, nil)
 
 	result, svcErr := s.resolveDetails(false, flightDetail("d-1", "450"))
 
@@ -2470,7 +2471,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_AuthorizationDetail
 		s.Run(tc.name, func() {
 			s.SetupTest()
 			s.withDetailTypes(tc.types)
-			s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*consent.Consent{}, nil)
+			s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*tidconsent.Consent{}, nil)
 
 			result, svcErr := s.resolveDetails(false, tc.detail)
 
@@ -2486,7 +2487,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_AuthorizationDetail
 	types.EXPECT().GetAuthorizationDetailTypeByValue(mock.Anything, testFlightType).
 		Return(nil, &tidcommon.InternalServerError).Once()
 	s.service.detailTypes = types
-	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*consent.Consent{}, nil)
+	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*tidconsent.Consent{}, nil)
 
 	_, svcErr := s.resolveDetails(false, flightDetail("d-1", "450"))
 
@@ -2513,7 +2514,7 @@ func (s *ConsentEnforcerServiceTestSuite) recordDetails(decisions *providers.Con
 	token := detailSessionToken(details...)
 	s.mockJWTSvc.On("VerifyJWT", mock.Anything, token, consentSessionTokenAudience, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil))
-	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*consent.Consent{}, nil).Maybe()
+	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*tidconsent.Consent{}, nil).Maybe()
 	return s.service.RecordConsent(context.Background(), "ou1", "app1", "user1", decisions, token, 0, nil)
 }
 
@@ -2521,14 +2522,14 @@ func (s *ConsentEnforcerServiceTestSuite) recordDetails(decisions *providers.Con
 func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_LatestApprovalReplacesEarlierOnes() {
 	s.withDetailTypes(flightType())
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{flightRecord("500")}, nil)
-	var written *consent.ConsentRequest
-	captureWrite := func(r *consent.ConsentRequest) bool {
+		Return([]*tidconsent.Consent{flightRecord("500")}, nil)
+	var written *tidconsent.ConsentRequest
+	captureWrite := func(r *tidconsent.ConsentRequest) bool {
 		written = r
 		return true
 	}
 	s.mockConsentSvc.On("UpdateConsent", mock.Anything, "consent-1", mock.MatchedBy(captureWrite)).
-		Return(&consent.Consent{ID: "consent-1"}, nil).Once()
+		Return(&tidconsent.Consent{ID: "consent-1"}, nil).Once()
 
 	result, svcErr := s.recordDetails(&providers.ConsentDecisions{Approved: true, Purposes: []providers.PurposeDecision{
 		detailDecision("d-1", true), detailDecision("d-2", false)}},
@@ -2550,10 +2551,10 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_LatestApprovalReplac
 
 func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_CreatesARecordForApprovedDetails() {
 	s.withDetailTypes(flightType())
-	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*consent.Consent{}, nil)
-	s.mockConsentSvc.On("CreateConsent", mock.Anything, mock.MatchedBy(func(r *consent.ConsentRequest) bool {
+	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*tidconsent.Consent{}, nil)
+	s.mockConsentSvc.On("CreateConsent", mock.Anything, mock.MatchedBy(func(r *tidconsent.ConsentRequest) bool {
 		return len(r.Purposes) == 1 && r.Purposes[0].Name == testDetailPurpose
-	})).Return(&consent.Consent{ID: "consent-new"}, nil).Once()
+	})).Return(&tidconsent.Consent{ID: "consent-new"}, nil).Once()
 
 	result, svcErr := s.recordDetails(&providers.ConsentDecisions{Approved: true,
 		Purposes: []providers.PurposeDecision{detailDecision("d-1", true)}}, flightDetail("d-1", "450"))
@@ -2581,7 +2582,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_DetailsKeepingNothin
 		s.Run(name, func() {
 			s.SetupTest()
 			s.withDetailTypes(tc.types)
-			s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*consent.Consent{}, nil)
+			s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*tidconsent.Consent{}, nil)
 
 			result, svcErr := s.recordDetails(tc.decisions, flightDetail("d-1", "450"))
 
@@ -2602,12 +2603,12 @@ func modifiedDecision(detailID string, modified map[string]json.RawMessage) prov
 
 func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_KeepsAModifiedApprovalAtItsModifiedValue() {
 	s.withDetailTypes(flightType())
-	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*consent.Consent{}, nil)
-	var written *consent.ConsentRequest
-	s.mockConsentSvc.On("CreateConsent", mock.Anything, mock.MatchedBy(func(r *consent.ConsentRequest) bool {
+	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*tidconsent.Consent{}, nil)
+	var written *tidconsent.ConsentRequest
+	s.mockConsentSvc.On("CreateConsent", mock.Anything, mock.MatchedBy(func(r *tidconsent.ConsentRequest) bool {
 		written = r
 		return true
-	})).Return(&consent.Consent{ID: "consent-new"}, nil).Once()
+	})).Return(&tidconsent.Consent{ID: "consent-new"}, nil).Once()
 
 	result, svcErr := s.recordDetails(&providers.ConsentDecisions{Approved: true,
 		Purposes: []providers.PurposeDecision{modifiedDecision("d-1",
@@ -2690,14 +2691,14 @@ func (s *ConsentEnforcerServiceTestSuite) recordWithCovered(decisions *providers
 	})
 	s.mockJWTSvc.On("VerifyJWT", mock.Anything, token, consentSessionTokenAudience, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil))
-	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*consent.Consent{}, nil).Maybe()
+	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*tidconsent.Consent{}, nil).Maybe()
 	return s.service.RecordConsent(context.Background(), "ou1", "app1", "user1", decisions, token, 0, nil)
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_GrantsCoveredDetailsAsRequested() {
 	s.withDetailTypes(flightType())
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{flightRecord("450")}, nil)
+		Return([]*tidconsent.Consent{flightRecord("450")}, nil)
 
 	result, svcErr := s.recordWithCovered(&providers.ConsentDecisions{Approved: true,
 		Purposes: []providers.PurposeDecision{detailDecision("d-2", false)}},
@@ -2713,9 +2714,9 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_GrantsCoveredDetails
 // An approval given on the same prompt never grants a prompted detail the user declined, even one it covers.
 func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_DeclinedDetailIsNotGrantedByAnotherApproval() {
 	s.withDetailTypes(flightType())
-	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*consent.Consent{}, nil)
+	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*tidconsent.Consent{}, nil)
 	s.mockConsentSvc.On("CreateConsent", mock.Anything, mock.Anything).
-		Return(&consent.Consent{ID: "consent-new"}, nil).Once()
+		Return(&tidconsent.Consent{ID: "consent-new"}, nil).Once()
 	decision := providers.PurposeDecision{PurposeName: testDetailPurpose, Approved: true,
 		Elements: []providers.ElementDecision{{Name: "d-1", Approved: true}, {Name: "d-2", Approved: false}}}
 
@@ -2732,13 +2733,13 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_DeclinedDetailIsNotG
 func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_RecordsCoveredDetailsWithANewApprovalOfTheirType() {
 	s.withDetailTypes(flightType())
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{flightRecord("450")}, nil)
-	var written *consent.ConsentRequest
+		Return([]*tidconsent.Consent{flightRecord("450")}, nil)
+	var written *tidconsent.ConsentRequest
 	s.mockConsentSvc.On("UpdateConsent", mock.Anything, "consent-1", mock.MatchedBy(
-		func(r *consent.ConsentRequest) bool {
+		func(r *tidconsent.ConsentRequest) bool {
 			written = r
 			return true
-		})).Return(&consent.Consent{ID: "consent-1"}, nil).Once()
+		})).Return(&tidconsent.Consent{ID: "consent-1"}, nil).Once()
 	otherRoute := flightDetail("d-2", "300")
 	otherRoute.Value = json.RawMessage(`{"type":"` + testFlightType + `","route":"CMB-LHR","maxFare":300}`)
 	otherRoute.Requested = otherRoute.Value
@@ -2750,7 +2751,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_RecordsCoveredDetail
 	s.Require().Nil(svcErr)
 	s.Len(result.GrantedAuthorizationDetails, 2)
 	s.Require().Len(written.Purposes, 1)
-	approvals := approvedAuthorizationDetails([]*consent.Consent{{Purposes: written.Purposes}}, testDetailPurpose)
+	approvals := approvedAuthorizationDetails([]*tidconsent.Consent{{Purposes: written.Purposes}}, testDetailPurpose)
 	s.Require().Len(approvals, 2, "the earlier approval of 450 is replaced by the details this prompt granted")
 	for _, detail := range []providers.AuthorizationDetail{otherRoute, covered} {
 		obj, err := authzdetail.DetailFromValue(detail.ID, detail.Type, detail.Value)
@@ -2764,7 +2765,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_RecordsCoveredDetail
 func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_LeavesCoveredDetailsWhenNothingOfTheirTypeIsApproved() {
 	s.withDetailTypes(flightType())
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{flightRecord("450")}, nil)
+		Return([]*tidconsent.Consent{flightRecord("450")}, nil)
 
 	result, svcErr := s.recordWithCovered(&providers.ConsentDecisions{Approved: true,
 		Purposes: []providers.PurposeDecision{detailDecision("d-2", false)}},
@@ -2777,7 +2778,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_LeavesCoveredDetails
 
 func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_DeniedPromptGrantsNoCoveredDetails() {
 	s.withDetailTypes(flightType())
-	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*consent.Consent{}, nil)
+	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*tidconsent.Consent{}, nil)
 
 	result, svcErr := s.recordWithCovered(&providers.ConsentDecisions{Approved: false,
 		Purposes: []providers.PurposeDecision{detailDecision("d-2", true)}},
@@ -2821,7 +2822,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_DeniedPromptWithCove
 // A covered detail whose approval was revoked while the prompt was open is not granted.
 func (s *ConsentEnforcerServiceTestSuite) TestRecordConsent_RevokedApprovalNoLongerCovers() {
 	s.withDetailTypes(flightType())
-	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*consent.Consent{}, nil)
+	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).Return([]*tidconsent.Consent{}, nil)
 
 	result, svcErr := s.recordWithCovered(&providers.ConsentDecisions{Approved: true,
 		Purposes: []providers.PurposeDecision{detailDecision("d-2", false)}},
@@ -2854,15 +2855,18 @@ func (s *ConsentEnforcerServiceTestSuite) TestPromptedDetails() {
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestApprovedAuthorizationDetails_ReadsOnlyApprovedDetailElements() {
-	records := []*consent.Consent{{Purposes: []consent.ConsentPurposeItem{
-		{Name: "attributes:app-1", Elements: []consent.ConsentElementApproval{{Name: "email", IsUserApproved: true}}},
-		{Name: testDetailPurpose, Elements: []consent.ConsentElementApproval{
-			{Name: "d1", Namespace: consent.NamespaceAuthorizationDetail, IsUserApproved: true, TypeID: "t-1",
+	records := []*tidconsent.Consent{{Purposes: []tidconsent.ConsentPurposeItem{
+		{
+			Name:     "attributes:app-1",
+			Elements: []tidconsent.ConsentElementApproval{{Name: "email", IsUserApproved: true}},
+		},
+		{Name: testDetailPurpose, Elements: []tidconsent.ConsentElementApproval{
+			{Name: "d1", Namespace: tidconsent.NamespaceAuthorizationDetail, IsUserApproved: true, TypeID: "t-1",
 				TypeVersion: 2, Granted: json.RawMessage(`{"type":"pay","amount":35}`)},
-			{Name: "d2", Namespace: consent.NamespaceAuthorizationDetail, TypeVersion: 2},
+			{Name: "d2", Namespace: tidconsent.NamespaceAuthorizationDetail, TypeVersion: 2},
 		}},
-		{Name: consent.AuthorizationDetailPurposeName("other-app"), Elements: []consent.ConsentElementApproval{
-			{Name: "d3", Namespace: consent.NamespaceAuthorizationDetail, IsUserApproved: true, TypeID: "t-1",
+		{Name: consent.AuthorizationDetailPurposeName("other-app"), Elements: []tidconsent.ConsentElementApproval{
+			{Name: "d3", Namespace: tidconsent.NamespaceAuthorizationDetail, IsUserApproved: true, TypeID: "t-1",
 				TypeVersion: 2, Granted: json.RawMessage(`{"type":"pay","amount":99}`)},
 		}},
 	}}}
@@ -2876,8 +2880,8 @@ func (s *ConsentEnforcerServiceTestSuite) TestApprovedAuthorizationDetails_Reads
 }
 
 // typedElement is an authorization detail approval of the given type value, type identifier and version.
-func typedElement(name, typ, typeID string, version int) consent.ConsentElementApproval {
-	return consent.ConsentElementApproval{Name: name, Namespace: consent.NamespaceAuthorizationDetail,
+func typedElement(name, typ, typeID string, version int) tidconsent.ConsentElementApproval {
+	return tidconsent.ConsentElementApproval{Name: name, Namespace: tidconsent.NamespaceAuthorizationDetail,
 		IsUserApproved: true, TypeID: typeID, TypeVersion: version,
 		Granted: json.RawMessage(`{"type":"` + typ + `"}`)}
 }
@@ -2885,11 +2889,11 @@ func typedElement(name, typ, typeID string, version int) consent.ConsentElementA
 func (s *ConsentEnforcerServiceTestSuite) TestMergeAuthorizationDetailPurposes() {
 	d1 := typedElement("d1", "a", "t-a", 1)
 	d1.Granted = json.RawMessage(`{"type":"a","scope":"other"}`)
-	existing := []consent.ConsentPurposeItem{
-		{Name: "attributes:app1", Elements: []consent.ConsentElementApproval{{Name: "email"}}},
-		{Name: testDetailPurpose, Elements: []consent.ConsentElementApproval{d1}},
+	existing := []tidconsent.ConsentPurposeItem{
+		{Name: "attributes:app1", Elements: []tidconsent.ConsentElementApproval{{Name: "email"}}},
+		{Name: testDetailPurpose, Elements: []tidconsent.ConsentElementApproval{d1}},
 	}
-	merged := mergeAuthorizationDetailPurposes(existing, map[string][]consent.ConsentElementApproval{
+	merged := mergeAuthorizationDetailPurposes(existing, map[string][]tidconsent.ConsentElementApproval{
 		testDetailPurpose: {typedElement("d2", "a", "t-a", 1), typedElement("d3", "b", "t-b", 1),
 			typedElement("d4", "b", "t-b", 1)},
 	})
@@ -2904,7 +2908,7 @@ func (s *ConsentEnforcerServiceTestSuite) TestMergeAuthorizationDetailPurposes()
 	s.Len(existing[1].Elements, 1, "the existing record is not modified")
 	s.Equal(existing, mergeAuthorizationDetailPurposes(existing, nil))
 
-	created := mergeAuthorizationDetailPurposes(existing[:1], map[string][]consent.ConsentElementApproval{
+	created := mergeAuthorizationDetailPurposes(existing[:1], map[string][]tidconsent.ConsentElementApproval{
 		testDetailPurpose: {typedElement("d2", "a", "t-a", 1)},
 	})
 	s.Require().Len(created, 2)
@@ -2914,13 +2918,13 @@ func (s *ConsentEnforcerServiceTestSuite) TestMergeAuthorizationDetailPurposes()
 func (s *ConsentEnforcerServiceTestSuite) TestMergeAuthorizationDetailPurposes_DropsElementsOfOtherVersions() {
 	d2 := typedElement("d2", "a", "t-1", 2)
 	d2.Granted = json.RawMessage(`{"type":"a","scope":"other"}`)
-	existing := []consent.ConsentPurposeItem{{Name: testDetailPurpose, Elements: []consent.ConsentElementApproval{
+	existing := []tidconsent.ConsentPurposeItem{{Name: testDetailPurpose, Elements: []tidconsent.ConsentElementApproval{
 		typedElement("d1", "a", "t-1", 1),
 		d2,
 		typedElement("d4", "a", "t-0", 2),
 		typedElement("d5", "b", "t-b", 1),
 	}}}
-	merged := mergeAuthorizationDetailPurposes(existing, map[string][]consent.ConsentElementApproval{
+	merged := mergeAuthorizationDetailPurposes(existing, map[string][]tidconsent.ConsentElementApproval{
 		testDetailPurpose: {typedElement("d3", "a", "t-1", 2)},
 	})
 	s.Require().Len(merged, 1)
@@ -2934,17 +2938,17 @@ func (s *ConsentEnforcerServiceTestSuite) TestMergeAuthorizationDetailPurposes_D
 }
 
 // flightElement is an approval of a flight with the given fare cap on the flight type's current version.
-func flightElement(name, fare string) consent.ConsentElementApproval {
-	return consent.ConsentElementApproval{Name: name, Namespace: consent.NamespaceAuthorizationDetail,
+func flightElement(name, fare string) tidconsent.ConsentElementApproval {
+	return tidconsent.ConsentElementApproval{Name: name, Namespace: tidconsent.NamespaceAuthorizationDetail,
 		IsUserApproved: true, TypeID: "type-1", TypeVersion: 2,
 		Granted: json.RawMessage(`{"type":"` + testFlightType + `","route":"CMB-SIN","maxFare":` + fare + `}`)}
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestMergeAuthorizationDetailPurposes_LatestApprovalReplacesWiderOnes() {
-	existing := []consent.ConsentPurposeItem{{Name: testDetailPurpose, Elements: []consent.ConsentElementApproval{
+	existing := []tidconsent.ConsentPurposeItem{{Name: testDetailPurpose, Elements: []tidconsent.ConsentElementApproval{
 		flightElement("d1", "300"), flightElement("d2", "900"),
 	}}}
-	merged := mergeAuthorizationDetailPurposes(existing, map[string][]consent.ConsentElementApproval{
+	merged := mergeAuthorizationDetailPurposes(existing, map[string][]tidconsent.ConsentElementApproval{
 		testDetailPurpose: {flightElement("d3", "500")},
 	})
 
@@ -2966,8 +2970,8 @@ func (s *ConsentEnforcerServiceTestSuite) TestSupersedes() {
 	otherRoute.Granted = json.RawMessage(`{"type":"` + testFlightType + `","route":"CMB-LHR","maxFare":100}`)
 	s.True(supersedes(added, otherRoute), "an approval of the type with other values is replaced")
 	s.False(supersedes(added, typedElement("d1", "other", "type-9", 2)), "other types are kept")
-	s.False(supersedes(added, consent.ConsentElementApproval{Name: "email",
-		Namespace: consent.NamespaceAttribute, IsUserApproved: true}))
+	s.False(supersedes(added, tidconsent.ConsentElementApproval{Name: "email",
+		Namespace: tidconsent.NamespaceAttribute, IsUserApproved: true}))
 }
 
 // A subject who approved a resource is not asked again for a permission it carries. Consent is
@@ -3037,12 +3041,12 @@ func TestPermissionAlreadyConsented(t *testing.T) {
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestPermissionPrompt_PreservesDescendantsForTheReadOnlyTree() {
-	purpose := consent.ConsentPurpose{
+	purpose := tidconsent.ConsentPurpose{
 		Name: consent.PermissionPurposeName("app1"),
-		Elements: []consent.PurposeElement{
-			{Name: "reservations", Namespace: consent.NamespacePermission},
-			{Name: "reservations:create", Namespace: consent.NamespacePermission},
-			{Name: "invoices:read", Namespace: consent.NamespacePermission},
+		Elements: []tidconsent.PurposeElement{
+			{Name: "reservations", Namespace: tidconsent.NamespacePermission},
+			{Name: "reservations:create", Namespace: tidconsent.NamespacePermission},
+			{Name: "invoices:read", Namespace: tidconsent.NamespacePermission},
 		},
 	}
 
@@ -3060,11 +3064,11 @@ func (s *ConsentEnforcerServiceTestSuite) TestPermissionPrompt_PreservesDescenda
 
 // Each held branch is its own choice when the resource above them is not held.
 func (s *ConsentEnforcerServiceTestSuite) TestPermissionPrompt_AsksAboutEachBranchWhenTheResourceIsNotHeld() {
-	purpose := consent.ConsentPurpose{
+	purpose := tidconsent.ConsentPurpose{
 		Name: consent.PermissionPurposeName("app1"),
-		Elements: []consent.PurposeElement{
-			{Name: "reservations:create", Namespace: consent.NamespacePermission},
-			{Name: "reservations:view", Namespace: consent.NamespacePermission},
+		Elements: []tidconsent.PurposeElement{
+			{Name: "reservations:create", Namespace: tidconsent.NamespacePermission},
+			{Name: "reservations:view", Namespace: tidconsent.NamespacePermission},
 		},
 	}
 
@@ -3076,13 +3080,13 @@ func (s *ConsentEnforcerServiceTestSuite) TestPermissionPrompt_AsksAboutEachBran
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestPermissionPrompt_UsesTheDeclaredDelimiterForParentLinks() {
-	purpose := consent.ConsentPurpose{
+	purpose := tidconsent.ConsentPurpose{
 		Name: consent.PermissionPurposeName("app1"),
-		Elements: []consent.PurposeElement{
-			{Name: "reservations", Namespace: consent.NamespacePermission},
-			{Name: "reservations/online", Namespace: consent.NamespacePermission},
-			{Name: "reservations/online/create", Namespace: consent.NamespacePermission},
-			{Name: "reservations:create", Namespace: consent.NamespacePermission},
+		Elements: []tidconsent.PurposeElement{
+			{Name: "reservations", Namespace: tidconsent.NamespacePermission},
+			{Name: "reservations/online", Namespace: tidconsent.NamespacePermission},
+			{Name: "reservations/online/create", Namespace: tidconsent.NamespacePermission},
+			{Name: "reservations:create", Namespace: tidconsent.NamespacePermission},
 		},
 	}
 	prompt, ok := buildPermissionPurposePrompt(purpose, nil,
@@ -3098,11 +3102,11 @@ func (s *ConsentEnforcerServiceTestSuite) TestPermissionPrompt_UsesTheDeclaredDe
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestPermissionPrompt_OmitsPreviouslyApprovedIndependentBranches() {
-	purpose := consent.ConsentPurpose{
+	purpose := tidconsent.ConsentPurpose{
 		Name: consent.PermissionPurposeName("app1"),
-		Elements: []consent.PurposeElement{
-			{Name: "reservations:online", Namespace: consent.NamespacePermission},
-			{Name: "reservations:offline", Namespace: consent.NamespacePermission},
+		Elements: []tidconsent.PurposeElement{
+			{Name: "reservations:online", Namespace: tidconsent.NamespacePermission},
+			{Name: "reservations:offline", Namespace: tidconsent.NamespacePermission},
 		},
 	}
 	prompt, ok := buildPermissionPurposePrompt(purpose,
@@ -3114,12 +3118,12 @@ func (s *ConsentEnforcerServiceTestSuite) TestPermissionPrompt_OmitsPreviouslyAp
 }
 
 func (s *ConsentEnforcerServiceTestSuite) TestPermissionPrompt_KeepsApprovedDescendantsWithinAnUndecidedBranch() {
-	purpose := consent.ConsentPurpose{
+	purpose := tidconsent.ConsentPurpose{
 		Name: consent.PermissionPurposeName("app1"),
-		Elements: []consent.PurposeElement{
-			{Name: "reservations", Namespace: consent.NamespacePermission},
-			{Name: "reservations:create", Namespace: consent.NamespacePermission},
-			{Name: "invoices", Namespace: consent.NamespacePermission},
+		Elements: []tidconsent.PurposeElement{
+			{Name: "reservations", Namespace: tidconsent.NamespacePermission},
+			{Name: "reservations:create", Namespace: tidconsent.NamespacePermission},
+			{Name: "invoices", Namespace: tidconsent.NamespacePermission},
 		},
 	}
 	prompt, ok := buildPermissionPurposePrompt(purpose, map[string]bool{
@@ -3155,15 +3159,15 @@ func (s *ConsentEnforcerServiceTestSuite) TestPermissionDisplayDoesNotExpandDeci
 // permission beneath it that an older record refused.
 func (s *ConsentEnforcerServiceTestSuite) TestRootApprovalOutweighsAnOlderChildRefusal() {
 	purposeName := consent.PermissionPurposeName("app1")
-	purpose := consent.ConsentPurpose{Name: purposeName,
-		Elements: []consent.PurposeElement{{Name: "reservations"}, {Name: "reservations:create"}},
+	purpose := tidconsent.ConsentPurpose{Name: purposeName,
+		Elements: []tidconsent.PurposeElement{{Name: "reservations"}, {Name: "reservations:create"}},
 	}
-	records := []*consent.Consent{
-		{Purposes: []consent.ConsentPurposeItem{{Name: purposeName, Elements: []consent.ConsentElementApproval{
-			{Name: "reservations:create", Namespace: consent.NamespacePermission, IsUserApproved: false},
+	records := []*tidconsent.Consent{
+		{Purposes: []tidconsent.ConsentPurposeItem{{Name: purposeName, Elements: []tidconsent.ConsentElementApproval{
+			{Name: "reservations:create", Namespace: tidconsent.NamespacePermission, IsUserApproved: false},
 		}}}},
-		{Purposes: []consent.ConsentPurposeItem{{Name: purposeName, Elements: []consent.ConsentElementApproval{
-			{Name: "reservations", Namespace: consent.NamespacePermission, IsUserApproved: true},
+		{Purposes: []tidconsent.ConsentPurposeItem{{Name: purposeName, Elements: []tidconsent.ConsentElementApproval{
+			{Name: "reservations", Namespace: tidconsent.NamespacePermission, IsUserApproved: true},
 		}}}},
 	}
 	for _, authorized := range [][]string{{"reservations"}, {"reservations", "reservations:create"}} {
@@ -3220,9 +3224,9 @@ func (s *ConsentEnforcerServiceTestSuite) TestResolveConsent_PromptsWithoutTreeO
 		Return([]string(nil), &tidcommon.InternalServerError).Once()
 	s.service.resourceService = resources
 	s.mockConsentSvc.On("ListPurposes", mock.Anything, mock.Anything).
-		Return([]consent.ConsentPurpose{}, nil).Once()
+		Return([]tidconsent.ConsentPurpose{}, nil).Once()
 	s.mockConsentSvc.On("SearchConsents", mock.Anything, mock.Anything).
-		Return([]*consent.Consent{}, nil).Once()
+		Return([]*tidconsent.Consent{}, nil).Once()
 	s.mockJWTSvc.On("GenerateJWT", mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Run(func(args mock.Arguments) {

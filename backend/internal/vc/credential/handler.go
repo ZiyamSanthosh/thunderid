@@ -10,6 +10,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/error/apierror"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -47,7 +48,7 @@ func (h *configurationHandler) HandleCreate(w http.ResponseWriter, r *http.Reque
 // HandleList returns a minimal summary of all credential configurations, or of a project's when the projectId
 // query parameter names one.
 func (h *configurationHandler) HandleList(w http.ResponseWriter, r *http.Request) {
-	var summaries []CredentialConfigurationList
+	var summaries []tidcredential.CredentialConfigurationList
 	var svcErr *tidcommon.ServiceError
 	if query := r.URL.Query(); query.Has(projectIDQueryParam) {
 		summaries, svcErr = h.service.ListCredentialConfigurationSummariesByProject(r.Context(),
@@ -112,8 +113,8 @@ func (h *configurationHandler) HandleDelete(w http.ResponseWriter, r *http.Reque
 }
 
 // requestToDTO maps and sanitizes an API request to a managed DTO.
-func requestToDTO(req *credentialConfigurationRequest) *CredentialConfigurationDTO {
-	return &CredentialConfigurationDTO{
+func requestToDTO(req *credentialConfigurationRequest) *tidcredential.CredentialConfigurationDTO {
+	return &tidcredential.CredentialConfigurationDTO{
 		Handle:          sysutils.SanitizeString(req.Handle),
 		OUID:            sysutils.SanitizeString(req.OUID),
 		ProjectID:       sysutils.SanitizeString(req.ProjectID),
@@ -129,13 +130,13 @@ func requestToDTO(req *credentialConfigurationRequest) *CredentialConfigurationD
 
 // sanitizeClaims trims claim names and display names. Entries left without a name are kept so
 // that validation rejects them, rather than silently dropping part of the submitted configuration.
-func sanitizeClaims(in []ClaimMapping) []ClaimMapping {
+func sanitizeClaims(in []tidcredential.ClaimMapping) []tidcredential.ClaimMapping {
 	if len(in) == 0 {
 		return nil
 	}
-	out := make([]ClaimMapping, 0, len(in))
+	out := make([]tidcredential.ClaimMapping, 0, len(in))
 	for _, c := range in {
-		out = append(out, ClaimMapping{
+		out = append(out, tidcredential.ClaimMapping{
 			Name:        sysutils.SanitizeString(c.Name),
 			DisplayName: sysutils.SanitizeString(c.DisplayName),
 		})
@@ -144,11 +145,11 @@ func sanitizeClaims(in []ClaimMapping) []ClaimMapping {
 }
 
 // sanitizeDisplay trims the display fields, returning nil when all are empty.
-func sanitizeDisplay(in *CredentialDisplay) *CredentialDisplay {
+func sanitizeDisplay(in *tidcredential.CredentialDisplay) *tidcredential.CredentialDisplay {
 	if in == nil {
 		return nil
 	}
-	d := CredentialDisplay{
+	d := tidcredential.CredentialDisplay{
 		Locale:  sysutils.SanitizeString(in.Locale),
 		LogoURI: sysutils.SanitizeString(in.LogoURI),
 	}

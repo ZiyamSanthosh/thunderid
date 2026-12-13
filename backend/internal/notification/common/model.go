@@ -4,10 +4,6 @@
 // Package common contains the common models and constants for notification package.
 package common
 
-import (
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
-)
-
 // MessageData holds the channel-agnostic payload for sending a message notification.
 type MessageData struct {
 	Recipient string
@@ -22,18 +18,6 @@ type EmailData struct {
 	Subject string
 	Body    string
 	IsHTML  bool
-}
-
-// NotificationSenderDTO represents the data transfer object for a notification sender.
-type NotificationSenderDTO struct {
-	ID          string                   `yaml:"id,omitempty"`
-	Name        string                   `yaml:"name"`
-	Description string                   `yaml:"description,omitempty"`
-	Type        NotificationSenderType   `yaml:"-"`
-	OUID        string                   `yaml:"ouId,omitempty"`
-	OUHandle    string                   `yaml:"ouHandle,omitempty"`
-	Provider    NotificationProviderType `yaml:"provider"`
-	Properties  []cmodels.Property       `yaml:"properties,omitempty"`
 }
 
 // VerifyOTPDTO represents the service layer data structure for verifying an OTP.

@@ -8,6 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 )
 
 // NewOURoleResolverMock creates a new instance of OURoleResolverMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -47,24 +48,24 @@ func (_m *OURoleResolverMock) EXPECT() *OURoleResolverMock_Expecter {
 }
 
 // GetRoleListByOUID provides a mock function for the type OURoleResolverMock
-func (_mock *OURoleResolverMock) GetRoleListByOUID(ctx context.Context, ouID string, limit int, offset int) ([]Role, int, error) {
+func (_mock *OURoleResolverMock) GetRoleListByOUID(ctx context.Context, ouID string, limit int, offset int) ([]ou.Role, int, error) {
 	ret := _mock.Called(ctx, ouID, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetRoleListByOUID")
 	}
 
-	var r0 []Role
+	var r0 []ou.Role
 	var r1 int
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]Role, int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]ou.Role, int, error)); ok {
 		return returnFunc(ctx, ouID, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []Role); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []ou.Role); ok {
 		r0 = returnFunc(ctx, ouID, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]Role)
+			r0 = ret.Get(0).([]ou.Role)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) int); ok {
@@ -122,12 +123,12 @@ func (_c *OURoleResolverMock_GetRoleListByOUID_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *OURoleResolverMock_GetRoleListByOUID_Call) Return(roles []Role, n int, err error) *OURoleResolverMock_GetRoleListByOUID_Call {
+func (_c *OURoleResolverMock_GetRoleListByOUID_Call) Return(roles []ou.Role, n int, err error) *OURoleResolverMock_GetRoleListByOUID_Call {
 	_c.Call.Return(roles, n, err)
 	return _c
 }
 
-func (_c *OURoleResolverMock_GetRoleListByOUID_Call) RunAndReturn(run func(ctx context.Context, ouID string, limit int, offset int) ([]Role, int, error)) *OURoleResolverMock_GetRoleListByOUID_Call {
+func (_c *OURoleResolverMock_GetRoleListByOUID_Call) RunAndReturn(run func(ctx context.Context, ouID string, limit int, offset int) ([]ou.Role, int, error)) *OURoleResolverMock_GetRoleListByOUID_Call {
 	_c.Call.Return(run)
 	return _c
 }

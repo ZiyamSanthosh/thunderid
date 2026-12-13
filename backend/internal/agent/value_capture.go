@@ -7,9 +7,9 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/thunder-id/thunderid/internal/agent/model"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -24,7 +24,7 @@ import (
 // The owner is captured only when the write sets it, as a create does or an update that changes it.
 // A gateway names its own owner for the agent, so an update that leaves the owner as it was must not
 // put this deployment's owner back in place of the one the gateway was given.
-func (s *agentService) captureValues(ctx context.Context, agent *model.AgentCompleteResponse,
+func (s *agentService) captureValues(ctx context.Context, agent *tidagent.AgentCompleteResponse,
 	submitted json.RawMessage, ownerSet bool) {
 	if s.valueCapturer == nil || agent == nil {
 		return
@@ -36,7 +36,7 @@ func (s *agentService) captureValues(ctx context.Context, agent *model.AgentComp
 			log.MaskedString("agentID", agent.ID), log.Error(err))
 		credentials = nil
 	}
-	resource := &model.AgentGetResponse{
+	resource := &tidagent.AgentGetResponse{
 		ID:                agent.ID,
 		OUID:              agent.OUID,
 		Type:              agent.Type,
@@ -55,12 +55,12 @@ func (s *agentService) captureCredentials(ctx context.Context, agent *providers.
 	if s.valueCapturer == nil || agent == nil || len(credentials) == 0 {
 		return
 	}
-	s.capture(ctx, &model.AgentGetResponse{ID: agent.ID, OUID: agent.OUID, Type: agent.Type},
+	s.capture(ctx, &tidagent.AgentGetResponse{ID: agent.ID, OUID: agent.OUID, Type: agent.Type},
 		agent.Attributes, credentials)
 }
 
 // capture hands an agent to the value capturer with its credentials, in the shape the export reads back.
-func (s *agentService) capture(ctx context.Context, resource *model.AgentGetResponse,
+func (s *agentService) capture(ctx context.Context, resource *tidagent.AgentGetResponse,
 	attributes json.RawMessage, credentials map[string]string) {
 	displayPaths := s.resolveDisplayPaths(ctx, []string{resource.Type})
 	resource.Display = sysutils.ResolveDisplay(resource.ID, resource.Type, attributes, displayPaths)

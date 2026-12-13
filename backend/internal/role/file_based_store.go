@@ -15,6 +15,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -33,7 +34,7 @@ func newFileBasedStore() (roleStoreInterface, providers.Transactioner) {
 
 // Create implements declarativeresource.Storer interface for resource loader.
 func (f *fileBasedStore) Create(id string, data interface{}) error {
-	role, ok := data.(*RoleWithPermissionsAndAssignments)
+	role, ok := data.(*tidrole.RoleWithPermissionsAndAssignments)
 	if !ok {
 		return ErrRoleDataCorrupted
 	}
@@ -49,9 +50,9 @@ func (f *fileBasedStore) GetRoleListCount(ctx context.Context) (int, error) {
 }
 
 // GetRoleList returns the list of roles from the file-based store.
-func (f *fileBasedStore) GetRoleList(ctx context.Context, limit, offset int) ([]Role, error) {
+func (f *fileBasedStore) GetRoleList(ctx context.Context, limit, offset int) ([]tidrole.Role, error) {
 	if limit <= 0 {
-		return []Role{}, nil
+		return []tidrole.Role{}, nil
 	}
 	if offset < 0 {
 		offset = 0
@@ -62,7 +63,7 @@ func (f *fileBasedStore) GetRoleList(ctx context.Context, limit, offset int) ([]
 		return nil, err
 	}
 
-	roles := make([]Role, 0, len(list))
+	roles := make([]tidrole.Role, 0, len(list))
 	for _, item := range list {
 		roleData, err := roleFromDeclarativeData(item.ID.ID, item.Data)
 		if err != nil {
@@ -72,7 +73,7 @@ func (f *fileBasedStore) GetRoleList(ctx context.Context, limit, offset int) ([]
 				log.Error(err))
 			continue
 		}
-		roles = append(roles, Role{
+		roles = append(roles, tidrole.Role{
 			ID:          roleData.ID,
 			Name:        roleData.Name,
 			Description: roleData.Description,
@@ -84,7 +85,7 @@ func (f *fileBasedStore) GetRoleList(ctx context.Context, limit, offset int) ([]
 
 	start := offset
 	if start >= len(roles) {
-		return []Role{}, nil
+		return []tidrole.Role{}, nil
 	}
 	end := start + limit
 	if end > len(roles) {
@@ -106,9 +107,13 @@ func (f *fileBasedStore) GetRoleListCountByOUID(ctx context.Context, ouID string
 
 // GetRoleListByOUID returns the list of roles belonging to the given organization unit from the
 // file-based store, with pagination.
-func (f *fileBasedStore) GetRoleListByOUID(ctx context.Context, ouID string, limit, offset int) ([]Role, error) {
+func (f *fileBasedStore) GetRoleListByOUID(
+	ctx context.Context,
+	ouID string,
+	limit, offset int,
+) ([]tidrole.Role, error) {
 	if limit <= 0 {
-		return []Role{}, nil
+		return []tidrole.Role{}, nil
 	}
 	if offset < 0 {
 		offset = 0
@@ -121,7 +126,7 @@ func (f *fileBasedStore) GetRoleListByOUID(ctx context.Context, ouID string, lim
 
 	start := offset
 	if start >= len(roles) {
-		return []Role{}, nil
+		return []tidrole.Role{}, nil
 	}
 	end := start + limit
 	if end > len(roles) {
@@ -132,13 +137,13 @@ func (f *fileBasedStore) GetRoleListByOUID(ctx context.Context, ouID string, lim
 }
 
 // rolesByOUID returns all roles belonging to the given organization unit from the file-based store.
-func (f *fileBasedStore) rolesByOUID(ctx context.Context, ouID string) ([]Role, error) {
+func (f *fileBasedStore) rolesByOUID(ctx context.Context, ouID string) ([]tidrole.Role, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
 	}
 
-	roles := make([]Role, 0, len(list))
+	roles := make([]tidrole.Role, 0, len(list))
 	for _, item := range list {
 		roleData, err := roleFromDeclarativeData(item.ID.ID, item.Data)
 		if err != nil {
@@ -151,7 +156,7 @@ func (f *fileBasedStore) rolesByOUID(ctx context.Context, ouID string) ([]Role, 
 		if roleData.OUID != ouID {
 			continue
 		}
-		roles = append(roles, Role{
+		roles = append(roles, tidrole.Role{
 			ID:          roleData.ID,
 			Name:        roleData.Name,
 			Description: roleData.Description,
@@ -178,7 +183,7 @@ func (f *fileBasedStore) GetRoleListCountByProject(ctx context.Context, projectI
 // organization unit owns when ouID is set.
 func (f *fileBasedStore) GetRoleListByProject(
 	ctx context.Context, projectID, ouID string, limit, offset int,
-) ([]Role, error) {
+) ([]tidrole.Role, error) {
 	roles, err := f.rolesByProject(ctx, projectID, ouID)
 	if err != nil {
 		return nil, err
@@ -186,7 +191,7 @@ func (f *fileBasedStore) GetRoleListByProject(
 
 	start := max(offset, 0)
 	if start >= len(roles) {
-		return []Role{}, nil
+		return []tidrole.Role{}, nil
 	}
 	end := min(start+max(limit, 0), len(roles))
 	return roles[start:end], nil
@@ -194,13 +199,13 @@ func (f *fileBasedStore) GetRoleListByProject(
 
 // rolesByProject returns the declared roles of a project, narrowed to the ones an organization unit owns
 // when ouID is set.
-func (f *fileBasedStore) rolesByProject(ctx context.Context, projectID, ouID string) ([]Role, error) {
+func (f *fileBasedStore) rolesByProject(ctx context.Context, projectID, ouID string) ([]tidrole.Role, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
 	}
 
-	roles := make([]Role, 0, len(list))
+	roles := make([]tidrole.Role, 0, len(list))
 	for _, item := range list {
 		roleData, err := roleFromDeclarativeData(item.ID.ID, item.Data)
 		if err != nil {
@@ -211,7 +216,7 @@ func (f *fileBasedStore) rolesByProject(ctx context.Context, projectID, ouID str
 		if roleData.ProjectID != projectID || (ouID != "" && roleData.OUID != ouID) {
 			continue
 		}
-		roles = append(roles, Role{
+		roles = append(roles, tidrole.Role{
 			ID:          roleData.ID,
 			Name:        roleData.Name,
 			Description: roleData.Description,
@@ -223,29 +228,29 @@ func (f *fileBasedStore) rolesByProject(ctx context.Context, projectID, ouID str
 }
 
 // CreateRole is not supported in file-based store.
-func (f *fileBasedStore) CreateRole(ctx context.Context, id string, role RoleCreationDetail) error {
+func (f *fileBasedStore) CreateRole(ctx context.Context, id string, role tidrole.RoleCreationDetail) error {
 	return errors.New("CreateRole is not supported in file-based store")
 }
 
 // GetRole returns a role from the file-based store.
-func (f *fileBasedStore) GetRole(ctx context.Context, id string) (RoleWithPermissions, error) {
+func (f *fileBasedStore) GetRole(ctx context.Context, id string) (tidrole.RoleWithPermissions, error) {
 	data, err := f.GenericFileBasedStore.Get(id)
 	if err != nil {
 		// Distinguish "not found" from other storage errors
 		if isEntityNotFoundError(err) {
-			return RoleWithPermissions{}, ErrRoleNotFound
+			return tidrole.RoleWithPermissions{}, ErrRoleNotFound
 		}
 		// Propagate other storage errors
-		return RoleWithPermissions{}, err
+		return tidrole.RoleWithPermissions{}, err
 	}
 
 	roleData, err := roleFromDeclarativeData(id, data)
 	if err != nil {
 		// Propagate parsing errors
-		return RoleWithPermissions{}, err
+		return tidrole.RoleWithPermissions{}, err
 	}
 
-	return RoleWithPermissions{
+	return tidrole.RoleWithPermissions{
 		ID:          roleData.ID,
 		Name:        roleData.Name,
 		Description: roleData.Description,
@@ -256,9 +261,9 @@ func (f *fileBasedStore) GetRole(ctx context.Context, id string) (RoleWithPermis
 }
 
 // GetRolesByNames returns roles matching any of the given names, regardless of organization unit.
-func (f *fileBasedStore) GetRolesByNames(ctx context.Context, names []string) ([]Role, error) {
+func (f *fileBasedStore) GetRolesByNames(ctx context.Context, names []string) ([]tidrole.Role, error) {
 	if len(names) == 0 {
-		return []Role{}, nil
+		return []tidrole.Role{}, nil
 	}
 
 	wanted := make(map[string]bool, len(names))
@@ -271,7 +276,7 @@ func (f *fileBasedStore) GetRolesByNames(ctx context.Context, names []string) ([
 		return nil, err
 	}
 
-	roles := make([]Role, 0, len(names))
+	roles := make([]tidrole.Role, 0, len(names))
 	for _, item := range list {
 		roleData, err := roleFromDeclarativeData(item.ID.ID, item.Data)
 		if err != nil {
@@ -283,7 +288,7 @@ func (f *fileBasedStore) GetRolesByNames(ctx context.Context, names []string) ([
 		if !wanted[roleData.Name] {
 			continue
 		}
-		roles = append(roles, Role{
+		roles = append(roles, tidrole.Role{
 			ID:          roleData.ID,
 			Name:        roleData.Name,
 			Description: roleData.Description,
@@ -297,8 +302,8 @@ func (f *fileBasedStore) GetRolesByNames(ctx context.Context, names []string) ([
 }
 
 // GetRolesByIDs returns the declared roles with the given IDs. An ID naming no role is left out.
-func (f *fileBasedStore) GetRolesByIDs(ctx context.Context, ids []string) ([]Role, error) {
-	roles := make([]Role, 0, len(ids))
+func (f *fileBasedStore) GetRolesByIDs(ctx context.Context, ids []string) ([]tidrole.Role, error) {
+	roles := make([]tidrole.Role, 0, len(ids))
 	for _, id := range ids {
 		role, err := f.GetRole(ctx, id)
 		if err != nil {
@@ -307,7 +312,7 @@ func (f *fileBasedStore) GetRolesByIDs(ctx context.Context, ids []string) ([]Rol
 			}
 			return nil, err
 		}
-		roles = append(roles, Role{
+		roles = append(roles, tidrole.Role{
 			ID:          role.ID,
 			Name:        role.Name,
 			Description: role.Description,
@@ -363,7 +368,7 @@ func (f *fileBasedStore) GetRoleAssignments(
 	ctx context.Context,
 	id, ouID string,
 	limit, offset int,
-) ([]RoleAssignment, error) {
+) ([]tidrole.RoleAssignment, error) {
 	return f.GetRoleAssignmentsByType(ctx, id, ouID, limit, offset, "")
 }
 
@@ -373,9 +378,9 @@ func (f *fileBasedStore) GetRoleAssignmentsByType(
 	id, ouID string,
 	limit, offset int,
 	assigneeType string,
-) ([]RoleAssignment, error) {
+) ([]tidrole.RoleAssignment, error) {
 	if limit <= 0 {
-		return []RoleAssignment{}, nil
+		return []tidrole.RoleAssignment{}, nil
 	}
 	if offset < 0 {
 		offset = 0
@@ -385,7 +390,7 @@ func (f *fileBasedStore) GetRoleAssignmentsByType(
 	if err != nil {
 		// Distinguish "not found" from other storage errors
 		if isEntityNotFoundError(err) {
-			return []RoleAssignment{}, nil
+			return []tidrole.RoleAssignment{}, nil
 		}
 		// Propagate other storage errors
 		return nil, err
@@ -400,7 +405,7 @@ func (f *fileBasedStore) GetRoleAssignmentsByType(
 	assignments := declaredAssignments(roleData, ouID, assigneeType)
 	start := offset
 	if start >= len(assignments) {
-		return []RoleAssignment{}, nil
+		return []tidrole.RoleAssignment{}, nil
 	}
 	end := start + limit
 	if end > len(assignments) {
@@ -440,11 +445,11 @@ func (f *fileBasedStore) GetRoleAssignmentsCountByType(
 
 // GetDirectAssignments returns the declared role's assignments in ouID to any of assigneeIDs.
 func (f *fileBasedStore) GetDirectAssignments(
-	_ context.Context, roleID, ouID string, assigneeIDs []string) ([]RoleAssignment, error) {
+	_ context.Context, roleID, ouID string, assigneeIDs []string) ([]tidrole.RoleAssignment, error) {
 	data, err := f.GenericFileBasedStore.Get(roleID)
 	if err != nil {
 		if isEntityNotFoundError(err) {
-			return []RoleAssignment{}, nil
+			return []tidrole.RoleAssignment{}, nil
 		}
 		return nil, err
 	}
@@ -452,7 +457,7 @@ func (f *fileBasedStore) GetDirectAssignments(
 	if err != nil {
 		return nil, err
 	}
-	assignments := []RoleAssignment{}
+	assignments := []tidrole.RoleAssignment{}
 	for _, a := range declaredAssignments(roleData, ouID, "") {
 		if slices.Contains(assigneeIDs, a.ID) {
 			assignments = append(assignments, a)
@@ -464,27 +469,30 @@ func (f *fileBasedStore) GetDirectAssignments(
 // declaredAssignments returns a declared role's assignments of one type made in ouID, or in every
 // organization unit when ouID is empty. One whose organization unit could not be settled at load is
 // made in the role's owner.
-func declaredAssignments(role RoleWithPermissionsAndAssignments, ouID, assigneeType string) []RoleAssignment {
+func declaredAssignments(
+	role tidrole.RoleWithPermissionsAndAssignments,
+	ouID, assigneeType string,
+) []tidrole.RoleAssignment {
 	filtered := filterAssignmentsByType(role.Assignments, assigneeType)
-	assignments := make([]RoleAssignment, 0, len(filtered))
+	assignments := make([]tidrole.RoleAssignment, 0, len(filtered))
 	for _, a := range filtered {
 		assignmentOUID := a.OUID
 		if assignmentOUID == "" {
 			assignmentOUID = role.OUID
 		}
 		if ouID == "" || assignmentOUID == ouID {
-			assignments = append(assignments, RoleAssignment{ID: a.ID, Type: a.Type, OUID: assignmentOUID})
+			assignments = append(assignments, tidrole.RoleAssignment{ID: a.ID, Type: a.Type, OUID: assignmentOUID})
 		}
 	}
 	return assignments
 }
 
 // filterAssignmentsByType filters assignments by assignee type. If assigneeType is empty, all assignments are returned.
-func filterAssignmentsByType(assignments []RoleAssignment, assigneeType string) []RoleAssignment {
+func filterAssignmentsByType(assignments []tidrole.RoleAssignment, assigneeType string) []tidrole.RoleAssignment {
 	if assigneeType == "" {
 		return assignments
 	}
-	filtered := make([]RoleAssignment, 0)
+	filtered := make([]tidrole.RoleAssignment, 0)
 	for _, a := range assignments {
 		if string(a.Type) == assigneeType {
 			filtered = append(filtered, a)
@@ -494,7 +502,7 @@ func filterAssignmentsByType(assignments []RoleAssignment, assigneeType string) 
 }
 
 // UpdateRole is not supported in file-based store.
-func (f *fileBasedStore) UpdateRole(ctx context.Context, id string, role RoleUpdateDetail) error {
+func (f *fileBasedStore) UpdateRole(ctx context.Context, id string, role tidrole.RoleUpdateDetail) error {
 	return errors.New("UpdateRole is not supported in file-based store")
 }
 
@@ -504,13 +512,13 @@ func (f *fileBasedStore) DeleteRole(ctx context.Context, id string) error {
 }
 
 // DeleteAssignmentsByRoleID is not supported in file-based store.
-func (f *fileBasedStore) DeleteAssignmentsByRoleID(ctx context.Context, id string) ([]RoleAssignment, error) {
+func (f *fileBasedStore) DeleteAssignmentsByRoleID(ctx context.Context, id string) ([]tidrole.RoleAssignment, error) {
 	return nil, errors.New("DeleteAssignmentsByRoleID is not supported in file-based store")
 }
 
 // DeleteAssignmentsInOU is a no-op for the file-based store: a declared assignment outside the role's
 // owner is made only where declared policies reach, and those cannot be withdrawn at runtime.
-func (f *fileBasedStore) DeleteAssignmentsInOU(_ context.Context, _, _ string) ([]RoleAssignment, error) {
+func (f *fileBasedStore) DeleteAssignmentsInOU(_ context.Context, _, _ string) ([]tidrole.RoleAssignment, error) {
 	return nil, nil
 }
 
@@ -548,19 +556,19 @@ func (f *fileBasedStore) HasAssigneeAssignments(
 
 // GetReferencedPermissions returns no permissions for the file-based store: declarative role
 // permissions are immutable, so they are never pruned.
-func (f *fileBasedStore) GetReferencedPermissions(_ context.Context) ([]ResourcePermissions, error) {
-	return []ResourcePermissions{}, nil
+func (f *fileBasedStore) GetReferencedPermissions(_ context.Context) ([]tidrole.ResourcePermissions, error) {
+	return []tidrole.ResourcePermissions{}, nil
 }
 
 // GetRolesByPermission returns the declared roles that grant a permission on a resource server.
 func (f *fileBasedStore) GetRolesByPermission(
-	ctx context.Context, resourceServerID, permission string) ([]Role, error) {
+	ctx context.Context, resourceServerID, permission string) ([]tidrole.Role, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
 	}
 
-	roles := make([]Role, 0)
+	roles := make([]tidrole.Role, 0)
 	for _, item := range list {
 		roleData, err := roleFromDeclarativeData(item.ID.ID, item.Data)
 		if err != nil {
@@ -572,7 +580,7 @@ func (f *fileBasedStore) GetRolesByPermission(
 		if !grantsPermission(roleData.Permissions, resourceServerID, permission) {
 			continue
 		}
-		roles = append(roles, Role{
+		roles = append(roles, tidrole.Role{
 			ID:          roleData.ID,
 			Name:        roleData.Name,
 			Description: roleData.Description,
@@ -591,18 +599,18 @@ func (f *fileBasedStore) DeleteRolePermission(
 }
 
 // AddAssignments is not supported in file-based store.
-func (f *fileBasedStore) AddAssignments(ctx context.Context, id string, assignments []RoleAssignment) error {
+func (f *fileBasedStore) AddAssignments(ctx context.Context, id string, assignments []tidrole.RoleAssignment) error {
 	return errors.New("AddAssignments is not supported in file-based store")
 }
 
 // RemoveAssignments is not supported in file-based store.
-func (f *fileBasedStore) RemoveAssignments(ctx context.Context, id string, assignments []RoleAssignment) error {
+func (f *fileBasedStore) RemoveAssignments(ctx context.Context, id string, assignments []tidrole.RoleAssignment) error {
 	return errors.New("RemoveAssignments is not supported in file-based store")
 }
 
 // AddMandatedAssignments is not supported in file-based store.
 func (f *fileBasedStore) AddMandatedAssignments(
-	_ context.Context, _, _, _ string, _ RoleAssignment) error {
+	_ context.Context, _, _, _ string, _ tidrole.RoleAssignment) error {
 	return errors.New("AddMandatedAssignments is not supported in file-based store")
 }
 
@@ -622,14 +630,17 @@ func (f *fileBasedStore) ListMandatedRoleUnits(_ context.Context) ([]MandatedRol
 }
 
 // ListMandatedAssignmentsForRole returns no assignments, since the file-based store holds no mandated ones.
-func (f *fileBasedStore) ListMandatedAssignmentsForRole(_ context.Context, _, _ string) ([]RoleAssignment, error) {
-	return []RoleAssignment{}, nil
+func (f *fileBasedStore) ListMandatedAssignmentsForRole(
+	_ context.Context,
+	_, _ string,
+) ([]tidrole.RoleAssignment, error) {
+	return []tidrole.RoleAssignment{}, nil
 }
 
 // ListMandatedAssignmentsOfAssignee returns no assignments, since the file-based store holds no mandated ones.
 func (f *fileBasedStore) ListMandatedAssignmentsOfAssignee(
-	_ context.Context, _, _, _ string) ([]RoleAssignment, error) {
-	return []RoleAssignment{}, nil
+	_ context.Context, _, _, _ string) ([]tidrole.RoleAssignment, error) {
+	return []tidrole.RoleAssignment{}, nil
 }
 
 // CheckRoleNameExists checks if a role with the given name exists in the file-based store.
@@ -690,9 +701,9 @@ func (f *fileBasedStore) CheckRoleNameExistsExcludingID(
 // declarative roles assigned to them, keyed by assignment organization unit and grouped by resource server.
 func (f *fileBasedStore) GetAllPermissionsForAssignees(
 	ctx context.Context, entityID string, groupIDs []string,
-) (map[string][]ResourcePermissions, error) {
+) (map[string][]tidrole.ResourcePermissions, error) {
 	if entityID == "" && len(groupIDs) == 0 {
-		return map[string][]ResourcePermissions{}, nil
+		return map[string][]tidrole.ResourcePermissions{}, nil
 	}
 
 	roles, groupSet, err := f.listForAssignees(ctx, groupIDs)
@@ -703,7 +714,7 @@ func (f *fileBasedStore) GetAllPermissionsForAssignees(
 	byOU := make(map[string]map[string][]string)
 	for _, roleData := range roles {
 		for _, assignment := range declaredAssignments(roleData, "", "") {
-			if !matchesAssignee([]RoleAssignment{assignment}, entityID, groupSet) {
+			if !matchesAssignee([]tidrole.RoleAssignment{assignment}, entityID, groupSet) {
 				continue
 			}
 			for _, resourcePerms := range roleData.Permissions {
@@ -733,7 +744,7 @@ func (f *fileBasedStore) GetEntityRoleAssignmentOUIDs(
 	ouIDsByRole := make(map[string][]string)
 	for _, roleData := range roles {
 		for _, assignment := range declaredAssignments(roleData, "", "") {
-			if matchesAssignee([]RoleAssignment{assignment}, entityID, groupSet) &&
+			if matchesAssignee([]tidrole.RoleAssignment{assignment}, entityID, groupSet) &&
 				!slices.Contains(ouIDsByRole[roleData.ID], assignment.OUID) {
 				ouIDsByRole[roleData.ID] = append(ouIDsByRole[roleData.ID], assignment.OUID)
 			}
@@ -747,7 +758,7 @@ func (f *fileBasedStore) GetEntityRoleAssignmentOUIDs(
 // GetAuthorizedPermissionsByResourceServer keeps skipping, since it filters against an explicit requested set.
 func (f *fileBasedStore) listForAssignees(
 	ctx context.Context, groupIDs []string,
-) ([]RoleWithPermissionsAndAssignments, map[string]bool, error) {
+) ([]tidrole.RoleWithPermissionsAndAssignments, map[string]bool, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, nil, err
@@ -758,7 +769,7 @@ func (f *fileBasedStore) listForAssignees(
 		groupSet[groupID] = true
 	}
 
-	roles := make([]RoleWithPermissionsAndAssignments, 0, len(list))
+	roles := make([]tidrole.RoleWithPermissionsAndAssignments, 0, len(list))
 	for _, item := range list {
 		roleData, err := roleFromDeclarativeData(item.ID.ID, item.Data)
 		if err != nil {
@@ -944,11 +955,11 @@ func (f *fileBasedStore) IsRoleDeclarative(ctx context.Context, roleID string) (
 }
 
 // roleFromDeclarativeData converts raw data from the declarative store into a RoleWithPermissionsAndAssignments struct.
-func roleFromDeclarativeData(id string, data interface{}) (RoleWithPermissionsAndAssignments, error) {
-	role, ok := data.(*RoleWithPermissionsAndAssignments)
+func roleFromDeclarativeData(id string, data interface{}) (tidrole.RoleWithPermissionsAndAssignments, error) {
+	role, ok := data.(*tidrole.RoleWithPermissionsAndAssignments)
 	if !ok || role == nil {
 		declarativeresource.LogTypeAssertionError("role", id)
-		return RoleWithPermissionsAndAssignments{}, ErrRoleDataCorrupted
+		return tidrole.RoleWithPermissionsAndAssignments{}, ErrRoleDataCorrupted
 	}
 
 	return *role, nil
@@ -966,12 +977,12 @@ func isEntityNotFoundError(err error) bool {
 }
 
 // matchesAssignee returns true when the entity or any of the entity's groups is assigned.
-func matchesAssignee(assignments []RoleAssignment, entityID string, groupSet map[string]bool) bool {
+func matchesAssignee(assignments []tidrole.RoleAssignment, entityID string, groupSet map[string]bool) bool {
 	for _, assignment := range assignments {
-		if assignment.Type == assigneeTypeEntity && assignment.ID == entityID {
+		if assignment.Type == tidrole.AssigneeTypeEntity && assignment.ID == entityID {
 			return true
 		}
-		if assignment.Type == AssigneeTypeGroup && groupSet[assignment.ID] {
+		if assignment.Type == tidrole.AssigneeTypeGroup && groupSet[assignment.ID] {
 			return true
 		}
 	}

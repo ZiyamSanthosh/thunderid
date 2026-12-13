@@ -6,6 +6,7 @@ package notificationtemplate
 import (
 	"regexp"
 
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -56,7 +57,10 @@ func unresolvedBeforeContext(text string) string {
 // validatePlaceholders checks the placeholders embedded in a template's content. ctx (flow-context) and
 // t (translation) placeholders are allowed everywhere; design (design-token) placeholders are allowed
 // only in the body of a channel that supports a design, never in the subject (which is plain text).
-func validatePlaceholders(content TemplateContent, designAllowedInBody bool) *tidcommon.ServiceError {
+func validatePlaceholders(
+	content tidnotificationtemplate.TemplateContent,
+	designAllowedInBody bool,
+) *tidcommon.ServiceError {
 	if svcErr := validatePlaceholderText(content.Subject, false); svcErr != nil {
 		return svcErr
 	}

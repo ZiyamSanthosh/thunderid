@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/thunder-id/thunderid/internal/identitygovernance"
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -29,10 +29,10 @@ type entityRuntimeStoreInterface interface {
 	DeleteRuntimeData(ctx context.Context, entityID string) error
 
 	IncrementAccessFailure(ctx context.Context, entityID string, method providers.AuthenticationMethod,
-		now, windowStart time.Time) (identitygovernance.LockEntry, bool, error)
+		now, windowStart time.Time) (tidgovernance.LockEntry, bool, error)
 	FormAccessLock(ctx context.Context, entityID string, method providers.AuthenticationMethod,
-		observed identitygovernance.LockEntry,
-		episode identitygovernance.LockEpisode, now time.Time) (bool, error)
+		observed tidgovernance.LockEntry,
+		episode tidgovernance.LockEpisode, now time.Time) (bool, error)
 	ClearAccessState(ctx context.Context, entityID string, methods []providers.AuthenticationMethod) error
 	ClearAccessStateIfUnchanged(ctx context.Context, entityID string, method providers.AuthenticationMethod,
 		revision int64) (bool, error)
@@ -42,7 +42,7 @@ type entityRuntimeStoreInterface interface {
 	SetAccessCascadeSuspension(ctx context.Context, entityID string, at time.Time) (bool, error)
 	ClearAccessCascadeSuspension(ctx context.Context, entityID string) (bool, error)
 	RecordAccessLogin(ctx context.Context, entityID string, at, notBefore time.Time) error
-	ClearAccessSuspension(ctx context.Context, entityID string, hold *identitygovernance.AccountHold,
+	ClearAccessSuspension(ctx context.Context, entityID string, hold *tidgovernance.AccountHold,
 		suspendedAt string) (bool, error)
 }
 
@@ -157,20 +157,20 @@ func (rs *entityRuntimeDBStore) DeleteRuntimeData(ctx context.Context, entityID 
 // The second return is false when nothing was written (no runtime row, or a live lock). It runs in
 // a transaction so a client retry cannot count the failure twice.
 func (rs *entityRuntimeDBStore) IncrementAccessFailure(ctx context.Context, entityID string,
-	method providers.AuthenticationMethod, now, windowStart time.Time) (identitygovernance.LockEntry, bool, error) {
+	method providers.AuthenticationMethod, now, windowStart time.Time) (tidgovernance.LockEntry, bool, error) {
 	query, err := buildIncrementAccessFailureQuery(method)
 	if err != nil {
-		return identitygovernance.LockEntry{}, false, err
+		return tidgovernance.LockEntry{}, false, err
 	}
 
 	dbClient, err := rs.client()
 	if err != nil {
-		return identitygovernance.LockEntry{}, false, fmt.Errorf("failed to get database client: %w", err)
+		return tidgovernance.LockEntry{}, false, fmt.Errorf("failed to get database client: %w", err)
 	}
 
 	transactioner, err := rs.dbProvider.GetRuntimePersistentDBTransactioner()
 	if err != nil {
-		return identitygovernance.LockEntry{}, false, fmt.Errorf("failed to get transactioner: %w", err)
+		return tidgovernance.LockEntry{}, false, fmt.Errorf("failed to get transactioner: %w", err)
 	}
 
 	nowText := formatAccessTime(now)
@@ -182,16 +182,16 @@ func (rs *entityRuntimeDBStore) IncrementAccessFailure(ctx context.Context, enti
 		return queryErr
 	})
 	if err != nil {
-		return identitygovernance.LockEntry{}, false,
+		return tidgovernance.LockEntry{}, false,
 			fmt.Errorf("failed to execute increment access failure query: %w", err)
 	}
 	if len(results) == 0 {
-		return identitygovernance.LockEntry{}, false, nil
+		return tidgovernance.LockEntry{}, false, nil
 	}
 
 	snapshot, err := buildAccessStateSnapshotFromRow(results[0])
 	if err != nil {
-		return identitygovernance.LockEntry{}, false, err
+		return tidgovernance.LockEntry{}, false, err
 	}
 	return snapshot, true, nil
 }
@@ -199,8 +199,8 @@ func (rs *entityRuntimeDBStore) IncrementAccessFailure(ctx context.Context, enti
 // FormAccessLock opens a lock episode on method, guarded on the counters the increment observed. It
 // returns false, without an error, when the row changed since then.
 func (rs *entityRuntimeDBStore) FormAccessLock(ctx context.Context, entityID string,
-	method providers.AuthenticationMethod, observed identitygovernance.LockEntry,
-	episode identitygovernance.LockEpisode,
+	method providers.AuthenticationMethod, observed tidgovernance.LockEntry,
+	episode tidgovernance.LockEpisode,
 	now time.Time) (bool, error) {
 	query, err := buildFormAccessLockQuery(method)
 	if err != nil {
@@ -276,7 +276,7 @@ func (rs *entityRuntimeDBStore) RecordAccessLogin(ctx context.Context, entityID 
 // hold is set, the same statement replaces the lock member with that account-wide hold. It returns
 // false, not an error, when that suspension is no longer there.
 func (rs *entityRuntimeDBStore) ClearAccessSuspension(ctx context.Context, entityID string,
-	hold *identitygovernance.AccountHold, suspendedAt string) (bool, error) {
+	hold *tidgovernance.AccountHold, suspendedAt string) (bool, error) {
 	dbClient, err := rs.client()
 	if err != nil {
 		return false, fmt.Errorf("failed to get database client: %w", err)
@@ -423,25 +423,25 @@ func formatAccessTime(at time.Time) string {
 }
 
 // buildAccessStateSnapshotFromRow reads the counters and revision a lock statement returns.
-func buildAccessStateSnapshotFromRow(row map[string]interface{}) (identitygovernance.LockEntry, error) {
+func buildAccessStateSnapshotFromRow(row map[string]interface{}) (tidgovernance.LockEntry, error) {
 	failureCount, err := coerceAccessCount(row["failure_count"])
 	if err != nil {
-		return identitygovernance.LockEntry{}, fmt.Errorf("failed to read failureCount: %w", err)
+		return tidgovernance.LockEntry{}, fmt.Errorf("failed to read failureCount: %w", err)
 	}
 	lockCount, err := coerceAccessCount(row["lock_count"])
 	if err != nil {
-		return identitygovernance.LockEntry{}, fmt.Errorf("failed to read lockCount: %w", err)
+		return tidgovernance.LockEntry{}, fmt.Errorf("failed to read lockCount: %w", err)
 	}
 	consecutiveFailures, err := coerceAccessCount(row["consecutive_failures"])
 	if err != nil {
-		return identitygovernance.LockEntry{}, fmt.Errorf("failed to read consecutiveFailures: %w", err)
+		return tidgovernance.LockEntry{}, fmt.Errorf("failed to read consecutiveFailures: %w", err)
 	}
 	revision, err := coerceAccessCount(row["revision"])
 	if err != nil {
-		return identitygovernance.LockEntry{}, fmt.Errorf("failed to read runtime revision: %w", err)
+		return tidgovernance.LockEntry{}, fmt.Errorf("failed to read runtime revision: %w", err)
 	}
 	unlockAt, _ := row["unlock_at"].(string)
-	return identitygovernance.LockEntry{FailureCount: failureCount, LockCount: lockCount,
+	return tidgovernance.LockEntry{FailureCount: failureCount, LockCount: lockCount,
 		UnlockAt: unlockAt, ConsecutiveFailures: consecutiveFailures, Revision: int64(revision)}, nil
 }
 

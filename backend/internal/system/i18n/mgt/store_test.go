@@ -69,10 +69,11 @@ func (suite *I18nStoreTestSuite) SetupTest() {
 // GetDistinctLanguages Tests
 func (suite *I18nStoreTestSuite) TestGetDistinctLanguages_Success() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetDistinctLanguages, testDeploymentID).Return([]map[string]interface{}{
-		{"language_code": "en-US"},
-		{"language_code": "fr-FR"},
-	}, nil)
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetDistinctLanguages, testDeploymentID).
+		Return([]map[string]interface{}{
+			{"language_code": "en-US"},
+			{"language_code": "fr-FR"},
+		}, nil)
 
 	langs, err := suite.store.GetDistinctLanguages(context.Background())
 
@@ -84,7 +85,8 @@ func (suite *I18nStoreTestSuite) TestGetDistinctLanguages_Success() {
 
 func (suite *I18nStoreTestSuite) TestGetDistinctLanguages_QueryError() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetDistinctLanguages, testDeploymentID).Return(nil, errors.New("db error"))
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetDistinctLanguages, testDeploymentID).
+		Return(nil, errors.New("db error"))
 
 	langs, err := suite.store.GetDistinctLanguages(context.Background())
 
@@ -95,11 +97,12 @@ func (suite *I18nStoreTestSuite) TestGetDistinctLanguages_QueryError() {
 // GetTranslations Tests
 func (suite *I18nStoreTestSuite) TestGetTranslations_Success() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetTranslations, testDeploymentID).Return([]map[string]interface{}{
-		{
-			"message_key": "k1", "language_code": "en-US", "namespace": "ns1", "value": "v1",
-		},
-	}, nil)
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetTranslations, testDeploymentID).
+		Return([]map[string]interface{}{
+			{
+				"message_key": "k1", "language_code": "en-US", "namespace": "ns1", "value": "v1",
+			},
+		}, nil)
 
 	trans, err := suite.store.GetTranslations(context.Background())
 
@@ -111,7 +114,7 @@ func (suite *I18nStoreTestSuite) TestGetTranslations_Success() {
 // GetTranslationsByNamespace Tests
 func (suite *I18nStoreTestSuite) TestGetTranslationsByNamespace_Success() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetTranslationsByNamespace, "ns1", testDeploymentID).
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetTranslationsByNamespace, "ns1", testDeploymentID).
 		Return([]map[string]interface{}{
 			{
 				"message_key": "k1", "language_code": "en-US", "namespace": "ns1", "value": "v1",
@@ -128,11 +131,12 @@ func (suite *I18nStoreTestSuite) TestGetTranslationsByNamespace_Success() {
 // GetTranslationsByKey Tests
 func (suite *I18nStoreTestSuite) TestGetTranslationsByKey_Success() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetTranslation, "k1", "ns1", testDeploymentID).Return([]map[string]interface{}{
-		{
-			"message_key": "k1", "language_code": "en-US", "namespace": "ns1", "value": "v1",
-		},
-	}, nil)
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetTranslation, "k1", "ns1", testDeploymentID).
+		Return([]map[string]interface{}{
+			{
+				"message_key": "k1", "language_code": "en-US", "namespace": "ns1", "value": "v1",
+			},
+		}, nil)
 
 	trans, err := suite.store.GetTranslationsByKey(context.Background(), "k1", "ns1")
 
@@ -143,7 +147,7 @@ func (suite *I18nStoreTestSuite) TestGetTranslationsByKey_Success() {
 
 func (suite *I18nStoreTestSuite) TestGetTranslationsByKey_NotFound() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetTranslation, "k1", "ns1", testDeploymentID).
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetTranslation, "k1", "ns1", testDeploymentID).
 		Return([]map[string]interface{}{}, nil)
 
 	trans, err := suite.store.GetTranslationsByKey(context.Background(), "k1", "ns1")
@@ -157,7 +161,8 @@ func (suite *I18nStoreTestSuite) TestUpsertTranslation_Success() {
 	translation := Translation{Key: "k", Namespace: "ns", Language: "en", Value: "v"}
 
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Execute", queryUpsertTranslation, "k", "en", "ns", "v", testDeploymentID).
+	suite.mockDBClient.On("ExecuteContext", mock.Anything, queryUpsertTranslation, "k", "en", "ns", "v",
+		testDeploymentID).
 		Return(int64(1), nil)
 
 	err := suite.store.UpsertTranslation(context.Background(), translation)
@@ -168,7 +173,7 @@ func (suite *I18nStoreTestSuite) TestUpsertTranslation_Success() {
 // DeleteTranslation Tests
 func (suite *I18nStoreTestSuite) TestDeleteTranslation_Success() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Execute", queryDeleteTranslation, "en", "k", "ns", testDeploymentID).
+	suite.mockDBClient.On("ExecuteContext", mock.Anything, queryDeleteTranslation, "en", "k", "ns", testDeploymentID).
 		Return(int64(1), nil)
 
 	err := suite.store.DeleteTranslation(context.Background(), "en", "k", "ns")
@@ -179,7 +184,7 @@ func (suite *I18nStoreTestSuite) TestDeleteTranslation_Success() {
 // DeleteTranslationsByLanguage Tests
 func (suite *I18nStoreTestSuite) TestDeleteTranslationsByLanguage_Success() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Execute", queryDeleteTranslationsByLanguage, "en", testDeploymentID).
+	suite.mockDBClient.On("ExecuteContext", mock.Anything, queryDeleteTranslationsByLanguage, "en", testDeploymentID).
 		Return(int64(1), nil)
 
 	err := suite.store.DeleteTranslationsByLanguage(context.Background(), "en")
@@ -294,7 +299,8 @@ func (suite *I18nStoreTestSuite) TestUpsertTranslationsByLanguage_CommitError() 
 func (suite *I18nStoreTestSuite) TestUpsertTranslation_Error() {
 	translation := Translation{Key: "k", Namespace: "ns", Language: "en", Value: "v"}
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Execute", queryUpsertTranslation, "k", "en", "ns", "v", testDeploymentID).
+	suite.mockDBClient.On("ExecuteContext", mock.Anything, queryUpsertTranslation, "k", "en", "ns", "v",
+		testDeploymentID).
 		Return(int64(0), errors.New("exec error"))
 
 	err := suite.store.UpsertTranslation(context.Background(), translation)
@@ -304,7 +310,7 @@ func (suite *I18nStoreTestSuite) TestUpsertTranslation_Error() {
 
 func (suite *I18nStoreTestSuite) TestDeleteTranslation_Error() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Execute", queryDeleteTranslation, "en", "k", "ns", testDeploymentID).
+	suite.mockDBClient.On("ExecuteContext", mock.Anything, queryDeleteTranslation, "en", "k", "ns", testDeploymentID).
 		Return(int64(0), errors.New("exec error"))
 
 	err := suite.store.DeleteTranslation(context.Background(), "en", "k", "ns")
@@ -314,7 +320,7 @@ func (suite *I18nStoreTestSuite) TestDeleteTranslation_Error() {
 
 func (suite *I18nStoreTestSuite) TestDeleteTranslationsByLanguage_Error() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Execute", queryDeleteTranslationsByLanguage, "en", testDeploymentID).
+	suite.mockDBClient.On("ExecuteContext", mock.Anything, queryDeleteTranslationsByLanguage, "en", testDeploymentID).
 		Return(int64(0), errors.New("exec error"))
 
 	err := suite.store.DeleteTranslationsByLanguage(context.Background(), "en")
@@ -324,7 +330,7 @@ func (suite *I18nStoreTestSuite) TestDeleteTranslationsByLanguage_Error() {
 
 func (suite *I18nStoreTestSuite) TestGetTranslations_QueryError() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetTranslations, testDeploymentID).
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetTranslations, testDeploymentID).
 		Return(nil, errors.New("query error"))
 
 	result, err := suite.store.GetTranslations(context.Background())
@@ -335,7 +341,7 @@ func (suite *I18nStoreTestSuite) TestGetTranslations_QueryError() {
 
 func (suite *I18nStoreTestSuite) TestGetTranslationsByNamespace_QueryError() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetTranslationsByNamespace, "ns", testDeploymentID).
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetTranslationsByNamespace, "ns", testDeploymentID).
 		Return(nil, errors.New("query error"))
 
 	result, err := suite.store.GetTranslationsByNamespace(context.Background(), "ns")
@@ -346,7 +352,7 @@ func (suite *I18nStoreTestSuite) TestGetTranslationsByNamespace_QueryError() {
 
 func (suite *I18nStoreTestSuite) TestGetTranslationsByKey_QueryError() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetTranslation, "k", "ns", testDeploymentID).
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetTranslation, "k", "ns", testDeploymentID).
 		Return(nil, errors.New("query error"))
 
 	result, err := suite.store.GetTranslationsByKey(context.Background(), "k", "ns")
@@ -384,9 +390,10 @@ func (suite *I18nStoreTestSuite) TestBuildTranslationFromRow_Errors() {
 
 func (suite *I18nStoreTestSuite) TestGetTranslations_ParsingError() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetTranslations, testDeploymentID).Return([]map[string]interface{}{
-		{"message_key": 123}, // Invalid type
-	}, nil)
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetTranslations, testDeploymentID).
+		Return([]map[string]interface{}{
+			{"message_key": 123}, // Invalid type
+		}, nil)
 
 	result, err := suite.store.GetTranslations(context.Background())
 
@@ -396,9 +403,10 @@ func (suite *I18nStoreTestSuite) TestGetTranslations_ParsingError() {
 
 func (suite *I18nStoreTestSuite) TestGetTranslationsByKey_ParsingError() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetTranslation, "k", "ns", testDeploymentID).Return([]map[string]interface{}{
-		{"message_key": 123}, // Invalid type
-	}, nil)
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetTranslation, "k", "ns", testDeploymentID).
+		Return([]map[string]interface{}{
+			{"message_key": 123}, // Invalid type
+		}, nil)
 
 	result, err := suite.store.GetTranslationsByKey(context.Background(), "k", "ns")
 
@@ -408,9 +416,10 @@ func (suite *I18nStoreTestSuite) TestGetTranslationsByKey_ParsingError() {
 
 func (suite *I18nStoreTestSuite) TestGetDistinctLanguages_ParsingError() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetDistinctLanguages, testDeploymentID).Return([]map[string]interface{}{
-		{"language_code": 123}, // Invalid type
-	}, nil)
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetDistinctLanguages, testDeploymentID).
+		Return([]map[string]interface{}{
+			{"language_code": 123}, // Invalid type
+		}, nil)
 
 	result, err := suite.store.GetDistinctLanguages(context.Background())
 
@@ -520,9 +529,10 @@ func (suite *I18nStoreTestSuite) TestDeleteTranslationsByKey_Error() {
 // the two values coincide.
 func (suite *I18nStoreTestSuite) TestGetDistinctLanguages_ScopesByTheRequestDeployment() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetDistinctLanguages, "acme").Return([]map[string]interface{}{
-		{"language_code": "en-US"},
-	}, nil)
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetDistinctLanguages, "acme").
+		Return([]map[string]interface{}{
+			{"language_code": "en-US"},
+		}, nil)
 
 	langs, err := suite.store.GetDistinctLanguages(deployment.WithID(context.Background(), "acme"))
 

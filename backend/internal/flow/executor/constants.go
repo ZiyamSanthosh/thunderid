@@ -6,9 +6,9 @@ package executor
 import (
 	"time"
 
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/executormeta"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 )
 
 // Executor name constants. The values live in executormeta, which carries no runtime dependency,
@@ -107,12 +107,12 @@ const (
 
 // defaultProvisioningCategory is the entity default category a provisioning node works on when no
 // type resolver put one in the runtime data.
-const defaultProvisioningCategory = entitytype.TypeCategoryUser
+const defaultProvisioningCategory = tidentitytype.TypeCategoryUser
 
 // categoryUnscoped is the category an executor names when its work is not tied to one kind of
 // entity. The errors raised for it read for the user category, which is what those paths serve
 // today. An executor that gains a second category resolves one and names it instead of this.
-const categoryUnscoped = entitytype.TypeCategoryUser
+const categoryUnscoped = tidentitytype.TypeCategoryUser
 
 // User attribute and input constants
 const (

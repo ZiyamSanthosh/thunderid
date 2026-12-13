@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -18,11 +19,11 @@ import (
 )
 
 // FlowSharingType is the sharing framework's identifier for flows.
-const FlowSharingType sharing.ResourceType = "flow"
+const FlowSharingType tidsharing.ResourceType = "flow"
 
 // applicationSharingType is the sharing framework's identifier for applications, the same as
 // application.ApplicationSharingType, which this package cannot import.
-const applicationSharingType sharing.ResourceType = "application"
+const applicationSharingType tidsharing.ResourceType = "application"
 
 // sharingFieldKey is the sharing field the per-variable rules and values of a flow hang off. A variable's own key is
 // sharingFieldKey + "." + its identifier.
@@ -54,7 +55,7 @@ func newFlowSharingDeclaration(
 }
 
 // ResourceType identifies flows to the sharing framework.
-func (d *flowSharingDeclaration) ResourceType() sharing.ResourceType {
+func (d *flowSharingDeclaration) ResourceType() tidsharing.ResourceType {
 	return FlowSharingType
 }
 
@@ -63,7 +64,7 @@ func (d *flowSharingDeclaration) Fields() []sharing.FieldDeclaration {
 	return []sharing.FieldDeclaration{
 		{
 			Key: sharingFieldKey, Kind: sharing.FieldScalar, DynamicKeys: true,
-			Default: &sharing.OverlayRule{Editable: true},
+			Default: &tidsharing.OverlayRule{Editable: true},
 		},
 	}
 }

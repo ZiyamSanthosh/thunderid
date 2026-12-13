@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
@@ -31,24 +33,25 @@ func TestLayoutHandlerTestSuite(t *testing.T) {
 
 // mockLayoutService implements LayoutMgtServiceInterface for handler tests
 type mockLayoutService struct {
-	getLayoutListFunc   func(limit, offset int) (*LayoutList, *tidcommon.ServiceError)
-	getByProjectFunc    func(projectID string, limit, offset int) (*LayoutList, *tidcommon.ServiceError)
-	createLayoutFunc    func(layout CreateLayoutRequestWithID) (*Layout, *tidcommon.ServiceError)
-	getLayoutFunc       func(id string) (*Layout, *tidcommon.ServiceError)
-	updateLayoutFunc    func(id string, layout UpdateLayoutRequest) (*Layout, *tidcommon.ServiceError)
+	getLayoutListFunc func(limit, offset int) (*tidlayout.LayoutList, *tidcommon.ServiceError)
+	getByProjectFunc  func(projectID string, limit, offset int) (*tidlayout.LayoutList, *tidcommon.ServiceError)
+	createLayoutFunc  func(layout tidlayout.CreateLayoutRequestWithID) (*tidlayout.Layout, *tidcommon.ServiceError)
+	getLayoutFunc     func(id string) (*tidlayout.Layout, *tidcommon.ServiceError)
+	updateLayoutFunc  func(id string, layout tidlayout.UpdateLayoutRequest) (*tidlayout.Layout,
+		*tidcommon.ServiceError)
 	deleteLayoutFunc    func(id string) *tidcommon.ServiceError
 	isLayoutExistFunc   func(id string) (bool, *tidcommon.ServiceError)
 	getLayoutUsagesFunc func(id string, limit, offset int) (
-		*resourcedependency.DependenciesResponse, *tidcommon.ServiceError)
+		*tidservices.DependenciesResponse, *tidcommon.ServiceError)
 }
 
 func (m *mockLayoutService) GetLayoutList(
-	_ context.Context, limit, offset int) (*LayoutList, *tidcommon.ServiceError) {
+	_ context.Context, limit, offset int) (*tidlayout.LayoutList, *tidcommon.ServiceError) {
 	return m.getLayoutListFunc(limit, offset)
 }
 
 func (m *mockLayoutService) GetLayoutListByProject(
-	_ context.Context, projectID string, limit, offset int) (*LayoutList, *tidcommon.ServiceError) {
+	_ context.Context, projectID string, limit, offset int) (*tidlayout.LayoutList, *tidcommon.ServiceError) {
 	return m.getByProjectFunc(projectID, limit, offset)
 }
 
@@ -57,16 +60,16 @@ func (m *mockLayoutService) ProjectHasLayouts(_ context.Context, _ string) (bool
 }
 
 func (m *mockLayoutService) CreateLayout(
-	_ context.Context, layout CreateLayoutRequestWithID) (*Layout, *tidcommon.ServiceError) {
+	_ context.Context, layout tidlayout.CreateLayoutRequestWithID) (*tidlayout.Layout, *tidcommon.ServiceError) {
 	return m.createLayoutFunc(layout)
 }
 
-func (m *mockLayoutService) GetLayout(_ context.Context, id string) (*Layout, *tidcommon.ServiceError) {
+func (m *mockLayoutService) GetLayout(_ context.Context, id string) (*tidlayout.Layout, *tidcommon.ServiceError) {
 	return m.getLayoutFunc(id)
 }
 
 func (m *mockLayoutService) UpdateLayout(_ context.Context,
-	id string, layout UpdateLayoutRequest) (*Layout, *tidcommon.ServiceError) {
+	id string, layout tidlayout.UpdateLayoutRequest) (*tidlayout.Layout, *tidcommon.ServiceError) {
 	return m.updateLayoutFunc(id, layout)
 }
 
@@ -82,25 +85,25 @@ func (m *mockLayoutService) SetDependencyRegistry(_ resourcedependency.Registry)
 
 func (m *mockLayoutService) GetLayoutUsages(
 	_ context.Context, id string, limit, offset int,
-) (*resourcedependency.DependenciesResponse, *tidcommon.ServiceError) {
+) (*tidservices.DependenciesResponse, *tidcommon.ServiceError) {
 	return m.getLayoutUsagesFunc(id, limit, offset)
 }
 
 // Test HandleLayoutListRequest - Success
 func (suite *LayoutHandlerTestSuite) TestHandleLayoutListRequest_Success() {
-	layoutList := &LayoutList{
+	layoutList := &tidlayout.LayoutList{
 		TotalResults: 2,
 		StartIndex:   1,
 		Count:        2,
-		Layouts: []Layout{
+		Layouts: []tidlayout.Layout{
 			{ID: "layout-1", DisplayName: "Layout 1", Description: "Desc 1"},
 			{ID: "layout-2", DisplayName: "Layout 2", Description: "Desc 2"},
 		},
-		Links: []Link{},
+		Links: []tidlayout.Link{},
 	}
 
 	mockSvc := &mockLayoutService{
-		getLayoutListFunc: func(limit, offset int) (*LayoutList, *tidcommon.ServiceError) {
+		getLayoutListFunc: func(limit, offset int) (*tidlayout.LayoutList, *tidcommon.ServiceError) {
 			return layoutList, nil
 		},
 	}
@@ -145,7 +148,7 @@ func (suite *LayoutHandlerTestSuite) TestHandleLayoutListRequest_InvalidOffset()
 // Test HandleLayoutListRequest - Service error
 func (suite *LayoutHandlerTestSuite) TestHandleLayoutListRequest_ServiceError() {
 	mockSvc := &mockLayoutService{
-		getLayoutListFunc: func(limit, offset int) (*LayoutList, *tidcommon.ServiceError) {
+		getLayoutListFunc: func(limit, offset int) (*tidlayout.LayoutList, *tidcommon.ServiceError) {
 			return nil, &tidcommon.InternalServerError
 		},
 	}
@@ -161,7 +164,7 @@ func (suite *LayoutHandlerTestSuite) TestHandleLayoutListRequest_ServiceError() 
 
 // Test HandleLayoutPostRequest - Success
 func (suite *LayoutHandlerTestSuite) TestHandleLayoutPostRequest_Success() {
-	createdLayout := &Layout{
+	createdLayout := &tidlayout.Layout{
 		ID:          "layout-new",
 		DisplayName: "New Layout",
 		Description: "A new layout",
@@ -170,7 +173,8 @@ func (suite *LayoutHandlerTestSuite) TestHandleLayoutPostRequest_Success() {
 	}
 
 	mockSvc := &mockLayoutService{
-		createLayoutFunc: func(layout CreateLayoutRequestWithID) (*Layout, *tidcommon.ServiceError) {
+		createLayoutFunc: func(layout tidlayout.CreateLayoutRequestWithID) (*tidlayout.Layout,
+			*tidcommon.ServiceError) {
 			return createdLayout, nil
 		},
 	}
@@ -189,7 +193,7 @@ func (suite *LayoutHandlerTestSuite) TestHandleLayoutPostRequest_Success() {
 
 	assert.Equal(suite.T(), http.StatusCreated, w.Code)
 
-	var response Layout
+	var response tidlayout.Layout
 	err := json.Unmarshal(w.Body.Bytes(), &response)
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), "layout-new", response.ID)
@@ -211,7 +215,8 @@ func (suite *LayoutHandlerTestSuite) TestHandleLayoutPostRequest_InvalidJSON() {
 // Test HandleLayoutPostRequest - Service error
 func (suite *LayoutHandlerTestSuite) TestHandleLayoutPostRequest_ServiceError() {
 	mockSvc := &mockLayoutService{
-		createLayoutFunc: func(layout CreateLayoutRequestWithID) (*Layout, *tidcommon.ServiceError) {
+		createLayoutFunc: func(layout tidlayout.CreateLayoutRequestWithID) (*tidlayout.Layout,
+			*tidcommon.ServiceError) {
 			return nil, &tidcommon.InternalServerError
 		},
 	}
@@ -232,7 +237,7 @@ func (suite *LayoutHandlerTestSuite) TestHandleLayoutPostRequest_ServiceError() 
 
 // Test HandleLayoutGetRequest - Success
 func (suite *LayoutHandlerTestSuite) TestHandleLayoutGetRequest_Success() {
-	layout := &Layout{
+	layout := &tidlayout.Layout{
 		ID:          "layout-123",
 		DisplayName: "Test Layout",
 		Description: "A test layout",
@@ -241,7 +246,7 @@ func (suite *LayoutHandlerTestSuite) TestHandleLayoutGetRequest_Success() {
 	}
 
 	mockSvc := &mockLayoutService{
-		getLayoutFunc: func(id string) (*Layout, *tidcommon.ServiceError) {
+		getLayoutFunc: func(id string) (*tidlayout.Layout, *tidcommon.ServiceError) {
 			return layout, nil
 		},
 	}
@@ -256,7 +261,7 @@ func (suite *LayoutHandlerTestSuite) TestHandleLayoutGetRequest_Success() {
 
 	assert.Equal(suite.T(), http.StatusOK, w.Code)
 
-	var response Layout
+	var response tidlayout.Layout
 	err := json.Unmarshal(w.Body.Bytes(), &response)
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), "layout-123", response.ID)
@@ -266,7 +271,7 @@ func (suite *LayoutHandlerTestSuite) TestHandleLayoutGetRequest_Success() {
 // Test HandleLayoutGetRequest - Not found
 func (suite *LayoutHandlerTestSuite) TestHandleLayoutGetRequest_NotFound() {
 	mockSvc := &mockLayoutService{
-		getLayoutFunc: func(id string) (*Layout, *tidcommon.ServiceError) {
+		getLayoutFunc: func(id string) (*tidlayout.Layout, *tidcommon.ServiceError) {
 			return nil, &ErrorLayoutNotFound
 		},
 	}
@@ -284,7 +289,7 @@ func (suite *LayoutHandlerTestSuite) TestHandleLayoutGetRequest_NotFound() {
 
 // Test HandleLayoutPutRequest - Success
 func (suite *LayoutHandlerTestSuite) TestHandleLayoutPutRequest_Success() {
-	updatedLayout := &Layout{
+	updatedLayout := &tidlayout.Layout{
 		ID:          "layout-123",
 		DisplayName: "Updated Layout",
 		Description: "Updated desc",
@@ -293,7 +298,8 @@ func (suite *LayoutHandlerTestSuite) TestHandleLayoutPutRequest_Success() {
 	}
 
 	mockSvc := &mockLayoutService{
-		updateLayoutFunc: func(id string, layout UpdateLayoutRequest) (*Layout, *tidcommon.ServiceError) {
+		updateLayoutFunc: func(id string, layout tidlayout.UpdateLayoutRequest) (*tidlayout.Layout,
+			*tidcommon.ServiceError) {
 			return updatedLayout, nil
 		},
 	}
@@ -302,7 +308,7 @@ func (suite *LayoutHandlerTestSuite) TestHandleLayoutPutRequest_Success() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("PUT /design/layouts/{id}", handler.HandleLayoutPutRequest)
 
-	body, _ := json.Marshal(UpdateLayoutRequest{
+	body, _ := json.Marshal(tidlayout.UpdateLayoutRequest{
 		DisplayName: "Updated Layout",
 		Description: "Updated desc",
 		Layout:      json.RawMessage(`{"structure": "flex"}`),
@@ -314,7 +320,7 @@ func (suite *LayoutHandlerTestSuite) TestHandleLayoutPutRequest_Success() {
 
 	assert.Equal(suite.T(), http.StatusOK, w.Code)
 
-	var response Layout
+	var response tidlayout.Layout
 	err := json.Unmarshal(w.Body.Bytes(), &response)
 	assert.NoError(suite.T(), err)
 	assert.True(suite.T(), response.IsReadOnly)
@@ -432,7 +438,7 @@ func (suite *LayoutHandlerTestSuite) TestParsePaginationParams_InvalidOffset() {
 
 // Test toHTTPLinks
 func (suite *LayoutHandlerTestSuite) TestToHTTPLinks() {
-	links := []Link{
+	links := []tidlayout.Link{
 		{Href: "/design/layouts?limit=10&offset=0", Rel: "previous"},
 		{Href: "/design/layouts?limit=10&offset=20", Rel: "next"},
 	}
@@ -447,7 +453,7 @@ func (suite *LayoutHandlerTestSuite) TestToHTTPLinks() {
 }
 
 func (suite *LayoutHandlerTestSuite) TestToHTTPLinks_Empty() {
-	result := toHTTPLinks([]Link{})
+	result := toHTTPLinks([]tidlayout.Link{})
 	assert.Len(suite.T(), result, 0)
 }
 
@@ -510,10 +516,10 @@ func (suite *LayoutHandlerTestSuite) TestHandleError_StatusCodeMapping() {
 func (suite *LayoutHandlerTestSuite) TestHandleLayoutListRequest_ByProject() {
 	var gotProjectID string
 	mockSvc := &mockLayoutService{
-		getByProjectFunc: func(projectID string, limit, offset int) (*LayoutList, *tidcommon.ServiceError) {
+		getByProjectFunc: func(projectID string, limit, offset int) (*tidlayout.LayoutList, *tidcommon.ServiceError) {
 			gotProjectID = projectID
-			return &LayoutList{TotalResults: 1, Count: 1,
-				Layouts: []Layout{{ID: "layout-1", ProjectID: projectID}}, Links: []Link{}}, nil
+			return &tidlayout.LayoutList{TotalResults: 1, Count: 1,
+				Layouts: []tidlayout.Layout{{ID: "layout-1", ProjectID: projectID}}, Links: []tidlayout.Link{}}, nil
 		},
 	}
 
@@ -534,9 +540,10 @@ func (suite *LayoutHandlerTestSuite) TestHandleLayoutListRequest_ByProject() {
 func (suite *LayoutHandlerTestSuite) TestHandleLayoutPostRequest_WithProject() {
 	var gotProjectID string
 	mockSvc := &mockLayoutService{
-		createLayoutFunc: func(layout CreateLayoutRequestWithID) (*Layout, *tidcommon.ServiceError) {
+		createLayoutFunc: func(layout tidlayout.CreateLayoutRequestWithID) (*tidlayout.Layout,
+			*tidcommon.ServiceError) {
 			gotProjectID = layout.ProjectID
-			return &Layout{ID: "layout-new", ProjectID: layout.ProjectID}, nil
+			return &tidlayout.Layout{ID: "layout-new", ProjectID: layout.ProjectID}, nil
 		},
 	}
 
@@ -551,14 +558,14 @@ func (suite *LayoutHandlerTestSuite) TestHandleLayoutPostRequest_WithProject() {
 
 	suite.Equal(http.StatusCreated, w.Code)
 	suite.Equal("proj-1", gotProjectID)
-	var response Layout
+	var response tidlayout.Layout
 	suite.Require().NoError(json.Unmarshal(w.Body.Bytes(), &response))
 	suite.Equal("proj-1", response.ProjectID)
 }
 
 func (suite *LayoutHandlerTestSuite) TestHandleLayoutPostRequest_ProjectRequired() {
 	mockSvc := &mockLayoutService{
-		createLayoutFunc: func(CreateLayoutRequestWithID) (*Layout, *tidcommon.ServiceError) {
+		createLayoutFunc: func(tidlayout.CreateLayoutRequestWithID) (*tidlayout.Layout, *tidcommon.ServiceError) {
 			return nil, &ErrorProjectRequired
 		},
 	}

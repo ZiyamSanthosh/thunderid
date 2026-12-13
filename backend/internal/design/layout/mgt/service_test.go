@@ -18,6 +18,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/sysauthzmock"
 )
@@ -52,7 +54,7 @@ func (suite *LayoutServiceTestSuite) SetupTest() {
 
 // Test GetLayoutList - Success
 func (suite *LayoutServiceTestSuite) TestGetLayoutList_Success() {
-	layouts := []Layout{
+	layouts := []tidlayout.Layout{
 		{
 			ID:          "layout-1",
 			DisplayName: "Classic Layout",
@@ -120,7 +122,7 @@ func (suite *LayoutServiceTestSuite) TestGetLayoutList_InvalidOffset() {
 
 // Test CreateLayout - Success
 func (suite *LayoutServiceTestSuite) TestCreateLayout_Success() {
-	layoutRequest := CreateLayoutRequestWithID{
+	layoutRequest := tidlayout.CreateLayoutRequestWithID{
 		Handle:      "new-layout",
 		DisplayName: "New Layout",
 		Description: "A new layout",
@@ -143,7 +145,7 @@ func (suite *LayoutServiceTestSuite) TestCreateLayout_Success() {
 
 // Test CreateLayout - Honors the provided ID
 func (suite *LayoutServiceTestSuite) TestCreateLayout_HonorsProvidedID() {
-	layoutRequest := CreateLayoutRequestWithID{
+	layoutRequest := tidlayout.CreateLayoutRequestWithID{
 		ID:          "provided-layout-id",
 		Handle:      "new-layout",
 		DisplayName: "New Layout",
@@ -164,7 +166,7 @@ func (suite *LayoutServiceTestSuite) TestCreateLayout_HonorsProvidedID() {
 
 // Test CreateLayout - Missing Display Name
 func (suite *LayoutServiceTestSuite) TestCreateLayout_MissingDisplayName() {
-	layoutRequest := CreateLayoutRequestWithID{
+	layoutRequest := tidlayout.CreateLayoutRequestWithID{
 		Handle:      "my-layout",
 		DisplayName: "",
 		Description: "A layout without name",
@@ -180,7 +182,7 @@ func (suite *LayoutServiceTestSuite) TestCreateLayout_MissingDisplayName() {
 
 // Test CreateLayout - Missing Handle
 func (suite *LayoutServiceTestSuite) TestCreateLayout_MissingHandle() {
-	layoutRequest := CreateLayoutRequestWithID{
+	layoutRequest := tidlayout.CreateLayoutRequestWithID{
 		Handle:      "",
 		DisplayName: "My Layout",
 		Description: "A layout without handle",
@@ -196,7 +198,7 @@ func (suite *LayoutServiceTestSuite) TestCreateLayout_MissingHandle() {
 
 // Test CreateLayout - Duplicate Handle
 func (suite *LayoutServiceTestSuite) TestCreateLayout_DuplicateHandle() {
-	layoutRequest := CreateLayoutRequestWithID{
+	layoutRequest := tidlayout.CreateLayoutRequestWithID{
 		Handle:      "existing-layout",
 		DisplayName: "My Layout",
 		Description: "A layout with duplicate handle",
@@ -217,7 +219,7 @@ func (suite *LayoutServiceTestSuite) TestCreateLayout_DeclarativeModeEnabled() {
 	runtime := config.GetServerRuntime()
 	runtime.Config.Layout.Store = "declarative"
 
-	layoutRequest := CreateLayoutRequestWithID{
+	layoutRequest := tidlayout.CreateLayoutRequestWithID{
 		Handle:      "declarative-layout",
 		DisplayName: "Declarative Layout",
 		Description: "Should be blocked",
@@ -233,7 +235,7 @@ func (suite *LayoutServiceTestSuite) TestCreateLayout_DeclarativeModeEnabled() {
 
 // Test CreateLayout - Invalid Layout JSON
 func (suite *LayoutServiceTestSuite) TestCreateLayout_InvalidJSON() {
-	layoutRequest := CreateLayoutRequestWithID{
+	layoutRequest := tidlayout.CreateLayoutRequestWithID{
 		Handle:      "my-layout",
 		DisplayName: "Layout",
 		Description: "Invalid JSON layout",
@@ -251,7 +253,7 @@ func (suite *LayoutServiceTestSuite) TestCreateLayout_InvalidJSON() {
 
 // Test CreateLayout - Store Error
 func (suite *LayoutServiceTestSuite) TestCreateLayout_StoreError() {
-	layoutRequest := CreateLayoutRequestWithID{
+	layoutRequest := tidlayout.CreateLayoutRequestWithID{
 		Handle:      "my-layout",
 		DisplayName: "Layout",
 		Description: "A layout",
@@ -271,7 +273,7 @@ func (suite *LayoutServiceTestSuite) TestCreateLayout_StoreError() {
 
 // Test GetLayout - Success
 func (suite *LayoutServiceTestSuite) TestGetLayout_Success() {
-	layout := Layout{
+	layout := tidlayout.Layout{
 		ID:          "layout-123",
 		DisplayName: "Test Layout",
 		Description: "A test layout",
@@ -299,7 +301,7 @@ func (suite *LayoutServiceTestSuite) TestGetLayout_InvalidID() {
 
 // Test GetLayout - Not Found
 func (suite *LayoutServiceTestSuite) TestGetLayout_NotFound() {
-	suite.mockStore.On("GetLayout", testCtx(), "non-existent").Return(Layout{}, errLayoutNotFound)
+	suite.mockStore.On("GetLayout", testCtx(), "non-existent").Return(tidlayout.Layout{}, errLayoutNotFound)
 
 	result, err := suite.service.GetLayout(testCtx(), "non-existent")
 
@@ -310,7 +312,7 @@ func (suite *LayoutServiceTestSuite) TestGetLayout_NotFound() {
 
 // Test GetLayout - Store Error
 func (suite *LayoutServiceTestSuite) TestGetLayout_StoreError() {
-	suite.mockStore.On("GetLayout", testCtx(), "layout-123").Return(Layout{}, errors.New("database error"))
+	suite.mockStore.On("GetLayout", testCtx(), "layout-123").Return(tidlayout.Layout{}, errors.New("database error"))
 
 	result, err := suite.service.GetLayout(testCtx(), "layout-123")
 
@@ -320,13 +322,13 @@ func (suite *LayoutServiceTestSuite) TestGetLayout_StoreError() {
 
 // Test UpdateLayout - Success
 func (suite *LayoutServiceTestSuite) TestUpdateLayout_Success() {
-	updateRequest := UpdateLayoutRequest{
+	updateRequest := tidlayout.UpdateLayoutRequest{
 		Handle:      "my-layout",
 		DisplayName: "Updated Layout",
 		Description: "An updated layout",
 		Layout:      json.RawMessage(`{"structure": "flex"}`),
 	}
-	existingLayout := Layout{
+	existingLayout := tidlayout.Layout{
 		ID:     "layout-123",
 		Handle: "my-layout",
 	}
@@ -346,13 +348,13 @@ func (suite *LayoutServiceTestSuite) TestUpdateLayout_Success() {
 
 // Test UpdateLayout - Omitted Handle uses existing handle
 func (suite *LayoutServiceTestSuite) TestUpdateLayout_OmittedHandle_UsesExisting() {
-	updateRequest := UpdateLayoutRequest{
+	updateRequest := tidlayout.UpdateLayoutRequest{
 		Handle:      "",
 		DisplayName: "Updated Layout",
 		Description: "An updated layout",
 		Layout:      json.RawMessage(`{"structure": "flex"}`),
 	}
-	existingLayout := Layout{
+	existingLayout := tidlayout.Layout{
 		ID:     "layout-123",
 		Handle: "existing-handle",
 	}
@@ -370,7 +372,7 @@ func (suite *LayoutServiceTestSuite) TestUpdateLayout_OmittedHandle_UsesExisting
 
 // Test UpdateLayout - Invalid ID
 func (suite *LayoutServiceTestSuite) TestUpdateLayout_InvalidID() {
-	updateRequest := UpdateLayoutRequest{
+	updateRequest := tidlayout.UpdateLayoutRequest{
 		Handle:      "my-layout",
 		DisplayName: "Layout",
 		Description: "A layout",
@@ -386,7 +388,7 @@ func (suite *LayoutServiceTestSuite) TestUpdateLayout_InvalidID() {
 
 // Test UpdateLayout - Missing Display Name
 func (suite *LayoutServiceTestSuite) TestUpdateLayout_MissingDisplayName() {
-	updateRequest := UpdateLayoutRequest{
+	updateRequest := tidlayout.UpdateLayoutRequest{
 		Handle:      "my-layout",
 		DisplayName: "",
 		Description: "A layout",
@@ -402,13 +404,13 @@ func (suite *LayoutServiceTestSuite) TestUpdateLayout_MissingDisplayName() {
 
 // Test UpdateLayout - Immutable Handle
 func (suite *LayoutServiceTestSuite) TestUpdateLayout_ImmutableHandle() {
-	updateRequest := UpdateLayoutRequest{
+	updateRequest := tidlayout.UpdateLayoutRequest{
 		Handle:      "different-handle",
 		DisplayName: "Layout",
 		Description: "A layout",
 		Layout:      json.RawMessage(`{"structure": "grid"}`),
 	}
-	existingLayout := Layout{
+	existingLayout := tidlayout.Layout{
 		ID:     "layout-123",
 		Handle: "my-layout",
 	}
@@ -425,7 +427,7 @@ func (suite *LayoutServiceTestSuite) TestUpdateLayout_ImmutableHandle() {
 
 // Test UpdateLayout - Not Found
 func (suite *LayoutServiceTestSuite) TestUpdateLayout_NotFound() {
-	updateRequest := UpdateLayoutRequest{
+	updateRequest := tidlayout.UpdateLayoutRequest{
 		Handle:      "my-layout",
 		DisplayName: "Layout",
 		Description: "A layout",
@@ -433,7 +435,7 @@ func (suite *LayoutServiceTestSuite) TestUpdateLayout_NotFound() {
 	}
 
 	suite.mockStore.On("IsLayoutDeclarative", testCtx(), "non-existent").Return(false)
-	suite.mockStore.On("GetLayout", testCtx(), "non-existent").Return(Layout{}, errLayoutNotFound)
+	suite.mockStore.On("GetLayout", testCtx(), "non-existent").Return(tidlayout.Layout{}, errLayoutNotFound)
 
 	result, err := suite.service.UpdateLayout(testCtx(), "non-existent", updateRequest)
 
@@ -444,13 +446,13 @@ func (suite *LayoutServiceTestSuite) TestUpdateLayout_NotFound() {
 
 // Test UpdateLayout - Invalid JSON
 func (suite *LayoutServiceTestSuite) TestUpdateLayout_InvalidJSON() {
-	updateRequest := UpdateLayoutRequest{
+	updateRequest := tidlayout.UpdateLayoutRequest{
 		Handle:      "my-layout",
 		DisplayName: "Layout",
 		Description: "A layout",
 		Layout:      json.RawMessage(`{invalid}`),
 	}
-	existingLayout := Layout{
+	existingLayout := tidlayout.Layout{
 		ID:     "layout-123",
 		Handle: "my-layout",
 	}
@@ -535,7 +537,7 @@ func (suite *LayoutServiceTestSuite) TestIsLayoutExist_StoreError() {
 
 // Test CreateLayout - Handle conflict check error
 func (suite *LayoutServiceTestSuite) TestCreateLayout_HandleConflictError() {
-	layoutRequest := CreateLayoutRequestWithID{
+	layoutRequest := tidlayout.CreateLayoutRequestWithID{
 		Handle:      "my-layout",
 		DisplayName: "Layout",
 		Description: "A layout",
@@ -553,7 +555,7 @@ func (suite *LayoutServiceTestSuite) TestCreateLayout_HandleConflictError() {
 
 // Test UpdateLayout - GetLayout store error
 func (suite *LayoutServiceTestSuite) TestUpdateLayout_GetLayoutError() {
-	updateRequest := UpdateLayoutRequest{
+	updateRequest := tidlayout.UpdateLayoutRequest{
 		Handle:      "my-layout",
 		DisplayName: "Layout",
 		Description: "A layout",
@@ -561,7 +563,7 @@ func (suite *LayoutServiceTestSuite) TestUpdateLayout_GetLayoutError() {
 	}
 
 	suite.mockStore.On("IsLayoutDeclarative", testCtx(), "layout-123").Return(false)
-	suite.mockStore.On("GetLayout", testCtx(), "layout-123").Return(Layout{}, errors.New("database error"))
+	suite.mockStore.On("GetLayout", testCtx(), "layout-123").Return(tidlayout.Layout{}, errors.New("database error"))
 
 	result, err := suite.service.UpdateLayout(testCtx(), "layout-123", updateRequest)
 
@@ -573,14 +575,14 @@ func (suite *LayoutServiceTestSuite) TestUpdateLayout_GetLayoutError() {
 
 // stubUsageRegistry is a minimal resourcedependency.Registry for tests.
 type stubUsageRegistry struct {
-	resp *resourcedependency.DependenciesResponse
+	resp *tidservices.DependenciesResponse
 	err  error
 }
 
 func (s *stubUsageRegistry) RegisterProvider(resourcedependency.Provider) {}
 
 func (s *stubUsageRegistry) GetDependencies(
-	_ context.Context, _, _ string) (*resourcedependency.DependenciesResponse, error) {
+	_ context.Context, _, _ string) (*tidservices.DependenciesResponse, error) {
 	return s.resp, s.err
 }
 
@@ -638,11 +640,11 @@ func (suite *LayoutServiceTestSuite) TestGetLayoutUsages_WithUsages() {
 	suite.mockStore.On("IsLayoutExist", testCtx(), "layout-123").Return(true, nil)
 	total := 1
 	suite.service.SetDependencyRegistry(&stubUsageRegistry{
-		resp: &resourcedependency.DependenciesResponse{
+		resp: &tidservices.DependenciesResponse{
 			TotalResults: &total,
 			Count:        1,
 			Summary:      map[string]int{resourcedependency.ResourceTypeApplication: 1},
-			Usages: []resourcedependency.ResourceDependency{
+			Usages: []tidservices.ResourceDependency{
 				{ResourceType: resourcedependency.ResourceTypeApplication, ID: "app-1",
 					DisplayName: "App One", BehaviorOnDelete: resourcedependency.BehaviorFallback},
 			},
@@ -663,11 +665,11 @@ func (suite *LayoutServiceTestSuite) TestGetLayoutUsages_Pagination() {
 	suite.mockStore.On("IsLayoutExist", testCtx(), "layout-123").Return(true, nil)
 	total := 3
 	suite.service.SetDependencyRegistry(&stubUsageRegistry{
-		resp: &resourcedependency.DependenciesResponse{
+		resp: &tidservices.DependenciesResponse{
 			TotalResults: &total,
 			Count:        3,
 			Summary:      map[string]int{resourcedependency.ResourceTypeApplication: 3},
-			Usages: []resourcedependency.ResourceDependency{
+			Usages: []tidservices.ResourceDependency{
 				{ResourceType: resourcedependency.ResourceTypeApplication, ID: "app-1",
 					BehaviorOnDelete: resourcedependency.BehaviorFallback},
 				{ResourceType: resourcedependency.ResourceTypeApplication, ID: "app-2",
@@ -717,8 +719,8 @@ func (suite *LayoutServiceTestSuite) projectAwareService() (LayoutMgtServiceInte
 	return service, checker
 }
 
-func (suite *LayoutServiceTestSuite) newLayoutRequest(projectID string) CreateLayoutRequestWithID {
-	return CreateLayoutRequestWithID{
+func (suite *LayoutServiceTestSuite) newLayoutRequest(projectID string) tidlayout.CreateLayoutRequestWithID {
+	return tidlayout.CreateLayoutRequestWithID{
 		Handle:      "new-layout",
 		DisplayName: "New Layout",
 		ProjectID:   projectID,
@@ -823,9 +825,9 @@ func (suite *LayoutServiceTestSuite) TestCreateLayout_ProjectIDTooLong() {
 func (suite *LayoutServiceTestSuite) TestUpdateLayout_ProjectIDTooLongWithoutProjects() {
 	suite.mockStore.On("IsLayoutDeclarative", testCtx(), "layout-123").Return(false)
 	suite.mockStore.On("GetLayout", testCtx(), "layout-123").
-		Return(Layout{ID: "layout-123", Handle: "my-layout", ProjectID: testProjectID}, nil)
+		Return(tidlayout.Layout{ID: "layout-123", Handle: "my-layout", ProjectID: testProjectID}, nil)
 
-	result, err := suite.service.UpdateLayout(testCtx(), "layout-123", UpdateLayoutRequest{
+	result, err := suite.service.UpdateLayout(testCtx(), "layout-123", tidlayout.UpdateLayoutRequest{
 		DisplayName: "Updated",
 		ProjectID:   strings.Repeat("p", maxProjectIDLength+1),
 		Layout:      json.RawMessage(`{"a": 1}`),
@@ -859,12 +861,18 @@ func (suite *LayoutServiceTestSuite) TestUpdateLayout_ProjectChanges() {
 			}
 			suite.mockStore.On("IsLayoutDeclarative", testCtx(), "layout-123").Return(false)
 			suite.mockStore.On("GetLayout", testCtx(), "layout-123").
-				Return(Layout{ID: "layout-123", Handle: "my-layout", ProjectID: testProjectID}, nil)
-			suite.mockStore.On("UpdateLayout", testCtx(), "layout-123",
-				mock.MatchedBy(func(req UpdateLayoutRequest) bool { return req.ProjectID == tc.expectedProjectID })).
+				Return(tidlayout.Layout{ID: "layout-123", Handle: "my-layout", ProjectID: testProjectID}, nil)
+			suite.mockStore.On(
+				"UpdateLayout",
+				testCtx(),
+				"layout-123",
+				mock.MatchedBy(
+					func(req tidlayout.UpdateLayoutRequest) bool { return req.ProjectID == tc.expectedProjectID },
+				),
+			).
 				Return(nil)
 
-			result, err := service.UpdateLayout(testCtx(), "layout-123", UpdateLayoutRequest{
+			result, err := service.UpdateLayout(testCtx(), "layout-123", tidlayout.UpdateLayoutRequest{
 				DisplayName: "Updated", ProjectID: tc.requestProjectID, Layout: json.RawMessage(`{"a": 1}`),
 			})
 
@@ -883,9 +891,9 @@ func (suite *LayoutServiceTestSuite) TestUpdateLayout_MoveToUnknownProject() {
 	checker.On("ProjectExists", testCtx(), "missing").Return(false, nil)
 	suite.mockStore.On("IsLayoutDeclarative", testCtx(), "layout-123").Return(false)
 	suite.mockStore.On("GetLayout", testCtx(), "layout-123").
-		Return(Layout{ID: "layout-123", Handle: "my-layout", ProjectID: testProjectID}, nil)
+		Return(tidlayout.Layout{ID: "layout-123", Handle: "my-layout", ProjectID: testProjectID}, nil)
 
-	result, err := service.UpdateLayout(testCtx(), "layout-123", UpdateLayoutRequest{
+	result, err := service.UpdateLayout(testCtx(), "layout-123", tidlayout.UpdateLayoutRequest{
 		DisplayName: "Updated", ProjectID: "missing", Layout: json.RawMessage(`{"a": 1}`),
 	})
 
@@ -896,7 +904,10 @@ func (suite *LayoutServiceTestSuite) TestUpdateLayout_MoveToUnknownProject() {
 }
 
 func (suite *LayoutServiceTestSuite) TestGetLayoutListByProject_Success() {
-	layouts := []Layout{{ID: "layout-1", ProjectID: testProjectID}, {ID: "layout-2", ProjectID: testProjectID}}
+	layouts := []tidlayout.Layout{
+		{ID: "layout-1", ProjectID: testProjectID},
+		{ID: "layout-2", ProjectID: testProjectID},
+	}
 	suite.mockStore.On("GetLayoutListCountByProject", testCtx(), testProjectID).Return(5, nil)
 	suite.mockStore.On("GetLayoutListByProject", testCtx(), testProjectID, 2, 2).Return(layouts, nil)
 
@@ -1010,9 +1021,9 @@ func (suite *LayoutServiceTestSuite) TestWritesRefusedWithoutWriteAccess() {
 			service := newLayoutMgtService(newLayoutMgtStoreInterfaceMock(suite.T()), discardingBus{}, nil, false,
 				authz)
 
-			_, err := service.CreateLayout(testCtx(), CreateLayoutRequestWithID{})
+			_, err := service.CreateLayout(testCtx(), tidlayout.CreateLayoutRequestWithID{})
 			suite.Equal(tt.want, err)
-			_, err = service.UpdateLayout(testCtx(), "layout-1", UpdateLayoutRequest{})
+			_, err = service.UpdateLayout(testCtx(), "layout-1", tidlayout.UpdateLayoutRequest{})
 			suite.Equal(tt.want, err)
 			suite.Equal(tt.want, service.DeleteLayout(testCtx(), "layout-1"))
 		})

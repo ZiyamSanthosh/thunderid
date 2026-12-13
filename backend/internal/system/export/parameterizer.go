@@ -421,7 +421,7 @@ func (p *parameterizer) extractValuesFromNode(
 
 // extractDynamicPropertyValues reads actual property values from the original struct before
 // structToNodeIgnoringOmitempty converts them to template placeholders.
-// It navigates each DynamicPropertyFields path, iterates the []cmodels.Property slice found
+// It navigates each DynamicPropertyFields path, iterates the []providers.Property slice found
 // there, and maps generatePropertyVarName(propName) → actual value.
 func (p *parameterizer) extractDynamicPropertyValues(
 	obj interface{}, rules *resourceRules,
@@ -832,14 +832,14 @@ func (p *parameterizer) findFieldByNameCaseInsensitive(t reflect.Type, name stri
 	return reflect.StructField{}, false
 }
 
-// isPropertySlice checks if a type is a slice of cmodels.Property
+// isPropertySlice checks if a type is a slice of providers.Property
 func (p *parameterizer) isPropertySlice(t reflect.Type) bool {
 	if t.Kind() != reflect.Slice {
 		return false
 	}
 	elemType := t.Elem()
-	// Check if element type name contains "Property" and is from cmodels package
-	return strings.Contains(elemType.String(), "cmodels.Property")
+	// Check if element type name contains "Property" and is from the providers package
+	return strings.Contains(elemType.String(), "providers.Property")
 }
 
 // isFieldDynamicProperty checks if a field path is in the DynamicPropertyFields list

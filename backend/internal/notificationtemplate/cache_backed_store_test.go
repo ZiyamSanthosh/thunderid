@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/system/cache"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	"github.com/thunder-id/thunderid/tests/mocks/cachemock"
 )
 
@@ -66,13 +67,13 @@ func setupTemplateCacheMock(mockCache *cachemock.CacheInterfaceMock[templateDAO]
 
 // emailDAO builds an email templateDAO for tests (handle defaults to the id for brevity).
 func emailDAO(id, displayName string) templateDAO {
-	return templateDAO{ID: id, Channel: ChannelTypeEmail, Handle: id, DisplayName: displayName,
-		Content: TemplateContent{Subject: "s", Body: "b"}}
+	return templateDAO{ID: id, Channel: tidnotificationtemplate.ChannelTypeEmail, Handle: id, DisplayName: displayName,
+		Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"}}
 }
 
 // cachedDAO reports the cached entry (if any) for an email handle, using the production key format.
 func (s *CacheBackedStoreTestSuite) cachedDAO(handle string) (templateDAO, bool) {
-	v, ok := s.cacheData[cacheKey(ChannelTypeEmail, handle).Key]
+	v, ok := s.cacheData[cacheKey(tidnotificationtemplate.ChannelTypeEmail, handle).Key]
 	return v, ok
 }
 
@@ -80,9 +81,9 @@ func (s *CacheBackedStoreTestSuite) cachedDAO(handle string) (templateDAO, bool)
 
 // TestGetTemplateByHandle_CacheHit_DoesNotCallStore verifies a hit is served from cache without the store.
 func (s *CacheBackedStoreTestSuite) TestGetTemplateByHandle_CacheHit_DoesNotCallStore() {
-	s.cacheData[cacheKey(ChannelTypeEmail, "h1").Key] = emailDAO("h1", "A")
+	s.cacheData[cacheKey(tidnotificationtemplate.ChannelTypeEmail, "h1").Key] = emailDAO("h1", "A")
 
-	got, err := s.store.GetTemplateByHandle(s.ctx, ChannelTypeEmail, "h1")
+	got, err := s.store.GetTemplateByHandle(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "h1")
 	s.NoError(err)
 	s.Equal("A", got.DisplayName)
 	s.mockStore.AssertNotCalled(s.T(), "GetTemplateByHandle")
@@ -90,10 +91,10 @@ func (s *CacheBackedStoreTestSuite) TestGetTemplateByHandle_CacheHit_DoesNotCall
 
 // TestGetTemplateByHandle_CacheMiss_LoadsAndCaches verifies a miss loads from the store and caches it.
 func (s *CacheBackedStoreTestSuite) TestGetTemplateByHandle_CacheMiss_LoadsAndCaches() {
-	s.mockStore.On("GetTemplateByHandle", mock.Anything, ChannelTypeEmail, "h1").
+	s.mockStore.On("GetTemplateByHandle", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "h1").
 		Return(emailDAO("h1", "A"), nil).Once()
 
-	got, err := s.store.GetTemplateByHandle(s.ctx, ChannelTypeEmail, "h1")
+	got, err := s.store.GetTemplateByHandle(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "h1")
 	s.NoError(err)
 	s.Equal("A", got.DisplayName)
 	_, ok := s.cachedDAO("h1")
@@ -103,10 +104,10 @@ func (s *CacheBackedStoreTestSuite) TestGetTemplateByHandle_CacheMiss_LoadsAndCa
 
 // TestGetTemplateByHandle_StoreError_NotCached verifies a store error is surfaced and nothing is cached.
 func (s *CacheBackedStoreTestSuite) TestGetTemplateByHandle_StoreError_NotCached() {
-	s.mockStore.On("GetTemplateByHandle", mock.Anything, ChannelTypeEmail, "bad").
+	s.mockStore.On("GetTemplateByHandle", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "bad").
 		Return(templateDAO{}, errTemplateNotFound).Once()
 
-	_, err := s.store.GetTemplateByHandle(s.ctx, ChannelTypeEmail, "bad")
+	_, err := s.store.GetTemplateByHandle(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "bad")
 	s.ErrorIs(err, errTemplateNotFound)
 	_, ok := s.cachedDAO("bad")
 	s.False(ok)
@@ -116,9 +117,11 @@ func (s *CacheBackedStoreTestSuite) TestGetTemplateByHandle_StoreError_NotCached
 
 // TestGetTemplate_ByID_Delegates_NotCached verifies by-id reads always delegate and never cache.
 func (s *CacheBackedStoreTestSuite) TestGetTemplate_ByID_Delegates_NotCached() {
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "t1").Return(emailDAO("t1", "A"), nil).Once()
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "t1").
+		Return(emailDAO("t1", "A"), nil).
+		Once()
 
-	got, err := s.store.GetTemplate(s.ctx, ChannelTypeEmail, "t1")
+	got, err := s.store.GetTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "t1")
 	s.NoError(err)
 	s.Equal("A", got.DisplayName)
 	s.Empty(s.cacheData)
@@ -152,10 +155,13 @@ func (s *CacheBackedStoreTestSuite) TestCreateTemplate_StoreError_NotCached() {
 // update (including the immutable handle), so a subsequent read returns the whole committed template,
 // not a partial one.
 func (s *CacheBackedStoreTestSuite) TestUpdateTemplate_ReCachesFullRow() {
-	s.cacheData[cacheKey(ChannelTypeEmail, "otp-verification").Key] = emailDAO("otp-verification", "A")
+	s.cacheData[cacheKey(tidnotificationtemplate.ChannelTypeEmail, "otp-verification").Key] = emailDAO(
+		"otp-verification",
+		"A",
+	)
 	updated := templateDAO{
-		ID: "t1", Channel: ChannelTypeEmail, Handle: "otp-verification", DisplayName: "B",
-		Content: TemplateContent{Subject: "s2", Body: "b2"},
+		ID: "t1", Channel: tidnotificationtemplate.ChannelTypeEmail, Handle: "otp-verification", DisplayName: "B",
+		Content: tidnotificationtemplate.TemplateContent{Subject: "s2", Body: "b2"},
 	}
 	s.mockStore.On("UpdateTemplate", mock.Anything, updated).Return(nil).Once()
 
@@ -166,7 +172,7 @@ func (s *CacheBackedStoreTestSuite) TestUpdateTemplate_ReCachesFullRow() {
 }
 
 func (s *CacheBackedStoreTestSuite) TestUpdateTemplate_StoreError_CacheUntouched() {
-	s.cacheData[cacheKey(ChannelTypeEmail, "h1").Key] = emailDAO("h1", "A")
+	s.cacheData[cacheKey(tidnotificationtemplate.ChannelTypeEmail, "h1").Key] = emailDAO("h1", "A")
 	s.mockStore.On("UpdateTemplate", mock.Anything, mock.Anything).Return(errors.New("db error")).Once()
 
 	s.Error(s.store.UpdateTemplate(s.ctx, emailDAO("h1", "B")))
@@ -178,22 +184,28 @@ func (s *CacheBackedStoreTestSuite) TestUpdateTemplate_StoreError_CacheUntouched
 // --- DeleteTemplate (invalidate) ---
 
 func (s *CacheBackedStoreTestSuite) TestDeleteTemplate_Invalidates() {
-	s.cacheData[cacheKey(ChannelTypeEmail, "h1").Key] = emailDAO("h1", "A")
+	s.cacheData[cacheKey(tidnotificationtemplate.ChannelTypeEmail, "h1").Key] = emailDAO("h1", "A")
 	// Delete addresses by id; the decorator reads the row first to resolve the handle for invalidation.
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "t1").Return(emailDAO("h1", "A"), nil).Once()
-	s.mockStore.On("DeleteTemplate", mock.Anything, ChannelTypeEmail, "t1").Return(nil).Once()
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "t1").
+		Return(emailDAO("h1", "A"), nil).
+		Once()
+	s.mockStore.On("DeleteTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "t1").Return(nil).Once()
 
-	s.NoError(s.store.DeleteTemplate(s.ctx, ChannelTypeEmail, "t1"))
+	s.NoError(s.store.DeleteTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "t1"))
 	_, ok := s.cachedDAO("h1")
 	s.False(ok)
 }
 
 func (s *CacheBackedStoreTestSuite) TestDeleteTemplate_StoreError_CacheUntouched() {
-	s.cacheData[cacheKey(ChannelTypeEmail, "h1").Key] = emailDAO("h1", "A")
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "t1").Return(emailDAO("h1", "A"), nil).Once()
-	s.mockStore.On("DeleteTemplate", mock.Anything, ChannelTypeEmail, "t1").Return(errors.New("db error")).Once()
+	s.cacheData[cacheKey(tidnotificationtemplate.ChannelTypeEmail, "h1").Key] = emailDAO("h1", "A")
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "t1").
+		Return(emailDAO("h1", "A"), nil).
+		Once()
+	s.mockStore.On("DeleteTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "t1").
+		Return(errors.New("db error")).
+		Once()
 
-	s.Error(s.store.DeleteTemplate(s.ctx, ChannelTypeEmail, "t1"))
+	s.Error(s.store.DeleteTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "t1"))
 	_, ok := s.cachedDAO("h1")
 	s.True(ok)
 }
@@ -201,11 +213,11 @@ func (s *CacheBackedStoreTestSuite) TestDeleteTemplate_StoreError_CacheUntouched
 // TestDeleteTemplate_ReadError_AbortsWithoutDeleting verifies a non-not-found read error aborts the
 // delete, so the row is never removed while its cache entry could not be resolved for invalidation.
 func (s *CacheBackedStoreTestSuite) TestDeleteTemplate_ReadError_AbortsWithoutDeleting() {
-	s.cacheData[cacheKey(ChannelTypeEmail, "h1").Key] = emailDAO("h1", "A")
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "t1").
+	s.cacheData[cacheKey(tidnotificationtemplate.ChannelTypeEmail, "h1").Key] = emailDAO("h1", "A")
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "t1").
 		Return(templateDAO{}, errors.New("db error")).Once()
 
-	s.Error(s.store.DeleteTemplate(s.ctx, ChannelTypeEmail, "t1"))
+	s.Error(s.store.DeleteTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "t1"))
 	s.mockStore.AssertNotCalled(s.T(), "DeleteTemplate")
 	_, ok := s.cachedDAO("h1")
 	s.True(ok)
@@ -214,57 +226,64 @@ func (s *CacheBackedStoreTestSuite) TestDeleteTemplate_ReadError_AbortsWithoutDe
 // TestDeleteTemplate_NotFound_StillDeletes verifies a missing row is tolerated: the delete still runs
 // (idempotent) and there is nothing to invalidate.
 func (s *CacheBackedStoreTestSuite) TestDeleteTemplate_NotFound_StillDeletes() {
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "t1").
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "t1").
 		Return(templateDAO{}, errTemplateNotFound).Once()
-	s.mockStore.On("DeleteTemplate", mock.Anything, ChannelTypeEmail, "t1").Return(nil).Once()
+	s.mockStore.On("DeleteTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "t1").Return(nil).Once()
 
-	s.NoError(s.store.DeleteTemplate(s.ctx, ChannelTypeEmail, "t1"))
+	s.NoError(s.store.DeleteTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "t1"))
 }
 
 // --- Pass-through operations ---
 
 func (s *CacheBackedStoreTestSuite) TestListTemplates_Delegates() {
-	s.mockStore.On("ListTemplates", mock.Anything, ChannelTypeEmail, 10, 0).
+	s.mockStore.On("ListTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, 10, 0).
 		Return([]templateDAO{emailDAO("t1", "A")}, nil).Once()
 
-	out, err := s.store.ListTemplates(s.ctx, ChannelTypeEmail, 10, 0)
+	out, err := s.store.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 10, 0)
 	s.NoError(err)
 	s.Len(out, 1)
 	s.mockStore.AssertExpectations(s.T())
 }
 
 func (s *CacheBackedStoreTestSuite) TestCountTemplates_Delegates() {
-	s.mockStore.On("CountTemplates", mock.Anything, ChannelTypeEmail).Return(3, nil).Once()
+	s.mockStore.On("CountTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeEmail).Return(3, nil).Once()
 
-	n, err := s.store.CountTemplates(s.ctx, ChannelTypeEmail)
+	n, err := s.store.CountTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail)
 	s.NoError(err)
 	s.Equal(3, n)
 	s.mockStore.AssertExpectations(s.T())
 }
 
 func (s *CacheBackedStoreTestSuite) TestListTemplatesByOUID_Delegates() {
-	s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, ChannelTypeEmail, []string{"ou-1"}, 10, 0).
-		Return([]templateDAO{emailDAO("t1", "A")}, nil).Once()
+	s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, []string{"ou-1"},
+		10,
+		0).
+		Return([]templateDAO{emailDAO("t1", "A")}, nil).
+		Once()
 
-	out, err := s.store.ListTemplatesByOUIDs(s.ctx, ChannelTypeEmail, []string{"ou-1"}, 10, 0)
+	out, err := s.store.ListTemplatesByOUIDs(s.ctx, tidnotificationtemplate.ChannelTypeEmail, []string{"ou-1"}, 10, 0)
 	s.NoError(err)
 	s.Len(out, 1)
 	s.mockStore.AssertExpectations(s.T())
 }
 
 func (s *CacheBackedStoreTestSuite) TestCountTemplatesByOUID_Delegates() {
-	s.mockStore.On("CountTemplatesByOUIDs", mock.Anything, ChannelTypeEmail, []string{"ou-1"}).Return(3, nil).Once()
+	s.mockStore.On("CountTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, []string{"ou-1"}).
+		Return(3, nil).
+		Once()
 
-	n, err := s.store.CountTemplatesByOUIDs(s.ctx, ChannelTypeEmail, []string{"ou-1"})
+	n, err := s.store.CountTemplatesByOUIDs(s.ctx, tidnotificationtemplate.ChannelTypeEmail, []string{"ou-1"})
 	s.NoError(err)
 	s.Equal(3, n)
 	s.mockStore.AssertExpectations(s.T())
 }
 
 func (s *CacheBackedStoreTestSuite) TestIsHandleExists_Delegates() {
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "otp-verification").Return(true, nil).Once()
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "otp-verification").
+		Return(true, nil).
+		Once()
 
-	ok, err := s.store.IsHandleExists(s.ctx, ChannelTypeEmail, "otp-verification")
+	ok, err := s.store.IsHandleExists(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "otp-verification")
 	s.NoError(err)
 	s.True(ok)
 	s.mockStore.AssertExpectations(s.T())
@@ -274,14 +293,21 @@ func (s *CacheBackedStoreTestSuite) TestIsHandleExists_Delegates() {
 
 // TestCacheKey_ChannelScoped verifies the same handle on different channels maps to distinct keys.
 func (s *CacheBackedStoreTestSuite) TestCacheKey_ChannelScoped() {
-	s.Equal("email:x", cacheKey(ChannelTypeEmail, "x").Key)
-	s.Equal("sms:x", cacheKey(ChannelTypeSMS, "x").Key)
-	s.NotEqual(cacheKey(ChannelTypeEmail, "x").Key, cacheKey(ChannelTypeSMS, "x").Key)
+	s.Equal("email:x", cacheKey(tidnotificationtemplate.ChannelTypeEmail, "x").Key)
+	s.Equal("sms:x", cacheKey(tidnotificationtemplate.ChannelTypeSMS, "x").Key)
+	s.NotEqual(
+		cacheKey(tidnotificationtemplate.ChannelTypeEmail, "x").Key,
+		cacheKey(tidnotificationtemplate.ChannelTypeSMS, "x").Key,
+	)
 }
 
 // TestCreateTemplate_EmptyHandle_NotCached covers the set() guard that skips a dao with no handle.
 func (s *CacheBackedStoreTestSuite) TestCreateTemplate_EmptyHandle_NotCached() {
-	dao := templateDAO{ID: "t1", Channel: ChannelTypeEmail, Content: TemplateContent{Subject: "s", Body: "b"}}
+	dao := templateDAO{
+		ID:      "t1",
+		Channel: tidnotificationtemplate.ChannelTypeEmail,
+		Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
+	}
 	s.mockStore.On("CreateTemplate", mock.Anything, dao).Return(nil).Once()
 
 	s.NoError(s.store.CreateTemplate(s.ctx, dao))
@@ -303,10 +329,12 @@ func (s *CacheBackedStoreTestSuite) TestDeleteTemplate_CacheDeleteError_DoesNotF
 	errCache := cachemock.NewCacheInterfaceMock[templateDAO](s.T())
 	errCache.EXPECT().Delete(mock.Anything, mock.Anything).Return(errors.New("cache down")).Maybe()
 	store := newCacheBackedStore(errCache, s.mockStore)
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "t1").Return(emailDAO("h1", "A"), nil).Once()
-	s.mockStore.On("DeleteTemplate", mock.Anything, ChannelTypeEmail, "t1").Return(nil).Once()
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "t1").
+		Return(emailDAO("h1", "A"), nil).
+		Once()
+	s.mockStore.On("DeleteTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "t1").Return(nil).Once()
 
-	s.NoError(store.DeleteTemplate(s.ctx, ChannelTypeEmail, "t1"))
+	s.NoError(store.DeleteTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "t1"))
 }
 
 // TestTemplateDAO_JSONRoundTrip guards the Redis path, which marshals cached values with encoding/json:
@@ -314,12 +342,12 @@ func (s *CacheBackedStoreTestSuite) TestDeleteTemplate_CacheDeleteError_DoesNotF
 func (s *CacheBackedStoreTestSuite) TestTemplateDAO_JSONRoundTrip() {
 	original := templateDAO{
 		ID:          "t1",
-		Channel:     ChannelTypeEmail,
+		Channel:     tidnotificationtemplate.ChannelTypeEmail,
 		Handle:      "otp-verification",
 		DisplayName: "OTP",
 		Description: "desc",
-		Content:     TemplateContent{Subject: "sub", Body: "body"},
-		Design:      &TemplateDesign{ColorScheme: colorSchemeDark},
+		Content:     tidnotificationtemplate.TemplateContent{Subject: "sub", Body: "body"},
+		Design:      &tidnotificationtemplate.TemplateDesign{ColorScheme: colorSchemeDark},
 	}
 
 	data, err := json.Marshal(original)
@@ -330,19 +358,21 @@ func (s *CacheBackedStoreTestSuite) TestTemplateDAO_JSONRoundTrip() {
 }
 
 func (s *CacheBackedStoreTestSuite) TestListTemplatesByProject_Delegates() {
-	s.mockStore.On("ListTemplatesByProject", mock.Anything, ChannelTypeEmail, "proj-1", 10, 0).
+	s.mockStore.On("ListTemplatesByProject", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "proj-1", 10, 0).
 		Return([]templateDAO{emailDAO("t1", "A")}, nil).Once()
 
-	out, err := s.store.ListTemplatesByProject(s.ctx, ChannelTypeEmail, "proj-1", 10, 0)
+	out, err := s.store.ListTemplatesByProject(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "proj-1", 10, 0)
 	s.NoError(err)
 	s.Len(out, 1)
 	s.mockStore.AssertExpectations(s.T())
 }
 
 func (s *CacheBackedStoreTestSuite) TestCountTemplatesByProject_Delegates() {
-	s.mockStore.On("CountTemplatesByProject", mock.Anything, ChannelTypeEmail, "proj-1").Return(3, nil).Once()
+	s.mockStore.On("CountTemplatesByProject", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "proj-1").
+		Return(3, nil).
+		Once()
 
-	n, err := s.store.CountTemplatesByProject(s.ctx, ChannelTypeEmail, "proj-1")
+	n, err := s.store.CountTemplatesByProject(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "proj-1")
 	s.NoError(err)
 	s.Equal(3, n)
 	s.mockStore.AssertExpectations(s.T())

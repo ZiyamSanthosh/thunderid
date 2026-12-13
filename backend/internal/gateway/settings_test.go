@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/serverconfig"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/serverconfigmock"
 )
@@ -80,11 +80,11 @@ func (s *SettingsTestSuite) TestSettingsMerge() {
 func (s *SettingsTestSuite) TestAutoApplySourceReadsTheSection() {
 	ctx := context.Background()
 	reader := serverconfigmock.NewServerConfigServiceMock(s.T())
-	reader.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameGateway)).
+	reader.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameGateway)).
 		Return(settingsValue{AutoApply: boolPtr(true)}, nil).Once()
-	reader.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameGateway)).
+	reader.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameGateway)).
 		Return(nil, &tidcommon.InternalServerError).Once()
-	reader.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameGateway)).
+	reader.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameGateway)).
 		Return(settingsValue{}, nil).Once()
 	source := autoApplySource{base: false, reader: reader, logger: log.GetLogger()}
 

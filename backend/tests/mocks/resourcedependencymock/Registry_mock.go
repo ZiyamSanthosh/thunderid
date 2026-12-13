@@ -9,6 +9,7 @@ import (
 
 	mock "github.com/stretchr/testify/mock"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -121,23 +122,23 @@ func (_c *RegistryMock_CascadeDelete_Call) RunAndReturn(run func(ctx context.Con
 }
 
 // GetDependencies provides a mock function for the type RegistryMock
-func (_mock *RegistryMock) GetDependencies(ctx context.Context, resourceType string, id string) (*resourcedependency.DependenciesResponse, error) {
+func (_mock *RegistryMock) GetDependencies(ctx context.Context, resourceType string, id string) (*services.DependenciesResponse, error) {
 	ret := _mock.Called(ctx, resourceType, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetDependencies")
 	}
 
-	var r0 *resourcedependency.DependenciesResponse
+	var r0 *services.DependenciesResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*resourcedependency.DependenciesResponse, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*services.DependenciesResponse, error)); ok {
 		return returnFunc(ctx, resourceType, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *resourcedependency.DependenciesResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *services.DependenciesResponse); ok {
 		r0 = returnFunc(ctx, resourceType, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*resourcedependency.DependenciesResponse)
+			r0 = ret.Get(0).(*services.DependenciesResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
@@ -184,12 +185,12 @@ func (_c *RegistryMock_GetDependencies_Call) Run(run func(ctx context.Context, r
 	return _c
 }
 
-func (_c *RegistryMock_GetDependencies_Call) Return(dependenciesResponse *resourcedependency.DependenciesResponse, err error) *RegistryMock_GetDependencies_Call {
+func (_c *RegistryMock_GetDependencies_Call) Return(dependenciesResponse *services.DependenciesResponse, err error) *RegistryMock_GetDependencies_Call {
 	_c.Call.Return(dependenciesResponse, err)
 	return _c
 }
 
-func (_c *RegistryMock_GetDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) (*resourcedependency.DependenciesResponse, error)) *RegistryMock_GetDependencies_Call {
+func (_c *RegistryMock_GetDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) (*services.DependenciesResponse, error)) *RegistryMock_GetDependencies_Call {
 	_c.Call.Return(run)
 	return _c
 }

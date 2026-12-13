@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	flowconfig "github.com/thunder-id/thunderid/internal/flow/config"
-	"github.com/thunder-id/thunderid/internal/serverconfig"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/tests/mocks/actorprovidermock"
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 	"github.com/thunder-id/thunderid/tests/mocks/serverconfigmock"
@@ -35,7 +35,7 @@ func (s *InitTestSuite) TestInitializeRegistersTheManagementRoutes() {
 	dbProvider.EXPECT().GetRuntimePersistentDBTransactioner().
 		Return(transactionmock.NewTransactionerMock(s.T()), nil)
 	reader := serverconfigmock.NewServerConfigServiceMock(s.T())
-	reader.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameSession)).Return(Config{}, nil)
+	reader.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameSession)).Return(Config{}, nil)
 	mux := http.NewServeMux()
 
 	svc, hook, err := Initialize(mux, dbProvider, testDeploymentID, reader, flowconfig.Config{}, nil, nil, nil, nil)

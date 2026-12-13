@@ -11,25 +11,26 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/suite"
 
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
 // fixedExport answers every export with the same files, and records the request.
 type fixedExport struct {
 	ExportServiceInterface
-	request *ExportRequest
+	request *tidexport.ExportRequest
 	err     *tidcommon.ServiceError
 }
 
-func (f *fixedExport) ExportResources(_ context.Context, request *ExportRequest) (*ExportResponse,
+func (f *fixedExport) ExportResources(_ context.Context, request *tidexport.ExportRequest) (*tidexport.ExportResponse,
 	*tidcommon.ServiceError) {
 	f.request = request
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &ExportResponse{
-		Files:   []ExportFile{{FileName: "app.yaml", Content: "resource_type: application\nid: app-a\n"}},
-		EnvFile: &EnvironmentFile{Content: "APPLICATION_APP_A_CLIENT_ID=a\n"},
+	return &tidexport.ExportResponse{
+		Files:   []tidexport.ExportFile{{FileName: "app.yaml", Content: "resource_type: application\nid: app-a\n"}},
+		EnvFile: &tidexport.EnvironmentFile{Content: "APPLICATION_APP_A_CLIENT_ID=a\n"},
 	}, nil
 }
 
@@ -67,7 +68,7 @@ func (s *ExportToolsTestSuite) TestExportToolAnswersAsTheRESTEndpoint() {
 	s.Require().False(result.IsError)
 	s.Equal([]string{"*"}, service.request.Applications)
 
-	exported, _ := service.ExportResources(context.Background(), &ExportRequest{})
+	exported, _ := service.ExportResources(context.Background(), &tidexport.ExportRequest{})
 	raw, err := json.Marshal(result.StructuredContent)
 	s.Require().NoError(err)
 	s.JSONEq(`{"resources":"`+s.jsonEscape(buildCombinedResources(exported.Files))+

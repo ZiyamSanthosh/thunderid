@@ -14,14 +14,15 @@ import (
 	"github.com/thunder-id/thunderid/internal/application"
 	"github.com/thunder-id/thunderid/internal/connection"
 	"github.com/thunder-id/thunderid/internal/entitytype"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/cors"
 	"github.com/thunder-id/thunderid/internal/system/cors/corstest"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	kmprovider "github.com/thunder-id/thunderid/internal/system/kmprovider/common"
 	"github.com/thunder-id/thunderid/internal/system/kmprovider/defaultkm"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/applicationmock"
 	"github.com/thunder-id/thunderid/tests/mocks/entitytypemock"
 	"github.com/thunder-id/thunderid/tests/mocks/idp/idpmock"
@@ -36,7 +37,7 @@ import (
 // testCryptoKey is the shared key used so secret property encryption works in tests.
 const testCryptoKey = "0579f866ac7c9273580d0ff163fa01a7b2401a7ff3ddc3e3b14ae3136fa6025e"
 
-// TestMain wires cmodels' package-level config crypto provider once for the whole test
+// TestMain wires providers' package-level config crypto provider once for the whole test
 // binary, so secret Property encryption works regardless of which test's SetupTest last
 // reset the server runtime.
 // testConfigCrypto is the provider TestMain installs, kept so a test that swaps it can put it back.
@@ -55,7 +56,7 @@ func TestMain(m *testing.M) {
 		fmt.Fprintf(os.Stderr, "failed to initialize default crypto provider: %v\n", err)
 		os.Exit(1)
 	}
-	cmodels.SetConfigCryptoProvider(cfgCryptoSvc)
+	providers.SetConfigCryptoProvider(cfgCryptoSvc)
 	testConfigCrypto = cfgCryptoSvc
 	config.ResetServerRuntime()
 	os.Exit(m.Run())
@@ -114,7 +115,7 @@ func createTestExporters(
 	return []declarativeresource.ResourceExporter{
 		application.NewApplicationExporterForTest(appService, nil, nil),
 		connection.NewConnectionExporterForTest(idpService, notificationService, nil, nil),
-		entitytype.NewEntityTypeExporterForTest(entityTypeService, entitytype.TypeCategoryUser),
+		entitytype.NewEntityTypeExporterForTest(entityTypeService, tidentitytype.TypeCategoryUser),
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/system/config"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 )
 
@@ -67,7 +68,7 @@ func (s *StoreConstantsTestSuite) TestBuildEntityListQueryByOUIDs_WithFilters() 
 
 // The system attribute keys are written in as literals, matching the expression indexes on them.
 func (s *StoreConstantsTestSuite) TestBuildEntityCountQueryBySystemAttributes() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 	q, args, err := buildEntityCountQueryBySystemAttributes("agent", sysQuery, nil, testDeploymentID)
 	s.NoError(err)
 	s.Equal("ASQ-ENTITY_MGT-32", q.ID)
@@ -80,7 +81,7 @@ func (s *StoreConstantsTestSuite) TestBuildEntityCountQueryBySystemAttributes() 
 }
 
 func (s *StoreConstantsTestSuite) TestBuildEntityListQueryBySystemAttributes_AllConditions() {
-	sysQuery := SystemAttributeQuery{
+	sysQuery := tidentity.SystemAttributeQuery{
 		SystemAttributes: map[string]interface{}{"owner": "u1", "agentCategory": "personal-assistant"},
 		Attributes:       map[string]interface{}{"name": "Assistant"},
 	}
@@ -105,7 +106,7 @@ func (s *StoreConstantsTestSuite) TestBuildEntityListQueryBySystemAttributes_All
 
 // The OU-scoped variants always apply the OU list, before the deployment condition.
 func (s *StoreConstantsTestSuite) TestBuildEntityQueryBySystemAttributesAndOUIDs() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 
 	q, args, err := buildEntityCountQueryBySystemAttributesAndOUIDs(
 		"agent", sysQuery, []string{"ou1", "ou2"}, nil, testDeploymentID)
@@ -135,22 +136,27 @@ func (s *StoreConstantsTestSuite) TestBuildEntityQueryBySystemAttributesAndOUIDs
 	s.Contains(q.SQLiteQuery, " AND 1=0", "an empty OU list matches nothing")
 
 	_, _, err = buildEntityCountQueryBySystemAttributesAndOUIDs(
-		"agent", SystemAttributeQuery{}, []string{"ou1"}, nil, testDeploymentID)
+		"agent", tidentity.SystemAttributeQuery{}, []string{"ou1"}, nil, testDeploymentID)
 	s.Error(err)
 	_, _, err = buildEntityListQueryBySystemAttributesAndOUIDs(
-		"agent", SystemAttributeQuery{}, []string{"ou1"}, nil, 10, 0, testDeploymentID)
+		"agent", tidentity.SystemAttributeQuery{}, []string{"ou1"}, nil, 10, 0, testDeploymentID)
 	s.Error(err)
 }
 
 func (s *StoreConstantsTestSuite) TestBuildEntityQueryBySystemAttributes_Errors() {
-	_, _, err := buildEntityCountQueryBySystemAttributes("agent", SystemAttributeQuery{}, nil, testDeploymentID)
+	_, _, err := buildEntityCountQueryBySystemAttributes(
+		"agent",
+		tidentity.SystemAttributeQuery{},
+		nil,
+		testDeploymentID,
+	)
 	s.Error(err, "no system attribute filter")
 
-	badKey := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner'--": "u1"}}
+	badKey := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner'--": "u1"}}
 	_, _, err = buildEntityListQueryBySystemAttributes("agent", badKey, nil, 10, 0, testDeploymentID)
 	s.Error(err, "invalid system attribute key")
 
-	badAttr := SystemAttributeQuery{
+	badAttr := tidentity.SystemAttributeQuery{
 		SystemAttributes: map[string]interface{}{"owner": "u1"},
 		Attributes:       map[string]interface{}{"name'--": "x"},
 	}

@@ -7,30 +7,29 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 var (
-	serializePropertiesToJSONArray = cmodels.SerializePropertiesToJSONArray
-	deserializePropertiesFromJSON  = cmodels.DeserializePropertiesFromJSON
+	serializePropertiesToJSONArray = providers.SerializePropertiesToJSONArray
+	deserializePropertiesFromJSON  = providers.DeserializePropertiesFromJSON
 	getDBProvider                  = provider.GetDBProvider
 )
 
 // notificationStoreInterface defines the interface for notification sender storage operations.
 type notificationStoreInterface interface {
-	createSender(ctx context.Context, sender common.NotificationSenderDTO) error
-	listSenders(ctx context.Context) ([]common.NotificationSenderDTO, error)
+	createSender(ctx context.Context, sender tidnotificationsender.NotificationSenderDTO) error
+	listSenders(ctx context.Context) ([]tidnotificationsender.NotificationSenderDTO, error)
 	listSendersByType(ctx context.Context,
-		senderType common.NotificationSenderType) ([]common.NotificationSenderDTO, error)
-	getSenderByID(ctx context.Context, id string) (*common.NotificationSenderDTO, error)
-	getSenderByName(ctx context.Context, name string) (*common.NotificationSenderDTO, error)
-	updateSender(ctx context.Context, id string, sender common.NotificationSenderDTO) error
+		senderType tidnotificationsender.NotificationSenderType) ([]tidnotificationsender.NotificationSenderDTO, error)
+	getSenderByID(ctx context.Context, id string) (*tidnotificationsender.NotificationSenderDTO, error)
+	getSenderByName(ctx context.Context, name string) (*tidnotificationsender.NotificationSenderDTO, error)
+	updateSender(ctx context.Context, id string, sender tidnotificationsender.NotificationSenderDTO) error
 	deleteSender(ctx context.Context, id string) error
 }
 
@@ -63,7 +62,10 @@ func (s *notificationStore) scope(ctx context.Context) string {
 }
 
 // createSender creates a new notification sender.
-func (s *notificationStore) createSender(ctx context.Context, sender common.NotificationSenderDTO) error {
+func (s *notificationStore) createSender(
+	ctx context.Context,
+	sender tidnotificationsender.NotificationSenderDTO,
+) error {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return fmt.Errorf("failed to get database client: %w", err)
@@ -88,7 +90,7 @@ func (s *notificationStore) createSender(ctx context.Context, sender common.Noti
 }
 
 // listSenders retrieves all notification senders.
-func (s *notificationStore) listSenders(ctx context.Context) ([]common.NotificationSenderDTO, error) {
+func (s *notificationStore) listSenders(ctx context.Context) ([]tidnotificationsender.NotificationSenderDTO, error) {
 	return s.listSendersWithQuery(ctx, queryGetAllNotificationSenders, s.scope(ctx))
 }
 
@@ -96,8 +98,8 @@ func (s *notificationStore) listSenders(ctx context.Context) ([]common.Notificat
 // message/SMS senders, excluding email senders), filtering at the database layer rather
 // than fetching every sender and discarding the ones that don't match.
 func (s *notificationStore) listSendersByType(
-	ctx context.Context, senderType common.NotificationSenderType,
-) ([]common.NotificationSenderDTO, error) {
+	ctx context.Context, senderType tidnotificationsender.NotificationSenderType,
+) ([]tidnotificationsender.NotificationSenderDTO, error) {
 	return s.listSendersWithQuery(ctx, queryGetNotificationSendersByType, string(senderType), s.scope(ctx))
 }
 
@@ -105,7 +107,7 @@ func (s *notificationStore) listSendersByType(
 // shared by listSenders and listSendersByType.
 func (s *notificationStore) listSendersWithQuery(
 	ctx context.Context, query dbmodel.DBQuery, args ...interface{},
-) ([]common.NotificationSenderDTO, error) {
+) ([]tidnotificationsender.NotificationSenderDTO, error) {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)
@@ -116,7 +118,7 @@ func (s *notificationStore) listSendersWithQuery(
 		return nil, fmt.Errorf("failed to execute query: %w", err)
 	}
 
-	senders := make([]common.NotificationSenderDTO, 0, len(results))
+	senders := make([]tidnotificationsender.NotificationSenderDTO, 0, len(results))
 	for _, row := range results {
 		sender, err := s.buildSenderFromResultRow(row)
 		if err != nil {
@@ -147,18 +149,24 @@ func (s *notificationStore) listSendersWithQuery(
 }
 
 // getSenderByID retrieves a notification sender by ID.
-func (s *notificationStore) getSenderByID(ctx context.Context, id string) (*common.NotificationSenderDTO, error) {
+func (s *notificationStore) getSenderByID(
+	ctx context.Context,
+	id string,
+) (*tidnotificationsender.NotificationSenderDTO, error) {
 	return s.getSender(ctx, queryGetNotificationSenderByID, id)
 }
 
 // getSenderByName retrieves a notification sender by name
-func (s *notificationStore) getSenderByName(ctx context.Context, name string) (*common.NotificationSenderDTO, error) {
+func (s *notificationStore) getSenderByName(
+	ctx context.Context,
+	name string,
+) (*tidnotificationsender.NotificationSenderDTO, error) {
 	return s.getSender(ctx, queryGetNotificationSenderByName, name)
 }
 
 // getSender retrieves a notification sender by a specific identifier (ID or name).
 func (s *notificationStore) getSender(ctx context.Context, query dbmodel.DBQuery,
-	identifier string) (*common.NotificationSenderDTO, error) {
+	identifier string) (*tidnotificationsender.NotificationSenderDTO, error) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "NotificationStore"))
 
 	dbClient, err := s.dbProvider.GetConfigDBClient()
@@ -204,7 +212,11 @@ func (s *notificationStore) getSender(ctx context.Context, query dbmodel.DBQuery
 }
 
 // updateSender updates an existing notification sender.
-func (s *notificationStore) updateSender(ctx context.Context, id string, sender common.NotificationSenderDTO) error {
+func (s *notificationStore) updateSender(
+	ctx context.Context,
+	id string,
+	sender tidnotificationsender.NotificationSenderDTO,
+) error {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return fmt.Errorf("failed to get database client: %w", err)
@@ -250,7 +262,7 @@ func (s *notificationStore) deleteSender(ctx context.Context, id string) error {
 
 // buildSenderFromResultRow constructs a NotificationSenderDTO from a database result row.
 func (s *notificationStore) buildSenderFromResultRow(
-	row map[string]interface{}) (*common.NotificationSenderDTO, error) {
+	row map[string]interface{}) (*tidnotificationsender.NotificationSenderDTO, error) {
 	senderID, ok := row["id"].(string)
 	if !ok {
 		return nil, fmt.Errorf("failed to parse id as string")
@@ -281,14 +293,14 @@ func (s *notificationStore) buildSenderFromResultRow(
 		return nil, fmt.Errorf("failed to parse provider as string")
 	}
 
-	sender := &common.NotificationSenderDTO{
+	sender := &tidnotificationsender.NotificationSenderDTO{
 		ID:          senderID,
 		Name:        name,
 		Description: description,
-		Type:        common.NotificationSenderType(_type),
+		Type:        tidnotificationsender.NotificationSenderType(_type),
 		OUID:        ouID,
-		Provider:    common.NotificationProviderType(provider),
-		Properties:  []cmodels.Property{},
+		Provider:    tidnotificationsender.NotificationProviderType(provider),
+		Properties:  []providers.Property{},
 	}
 
 	return sender, nil

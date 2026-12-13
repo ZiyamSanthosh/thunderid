@@ -12,6 +12,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/config"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 
 	"github.com/stretchr/testify/suite"
 )
@@ -202,7 +203,7 @@ func (suite *ThemeFileBasedStoreTestSuite) TestUpdateTheme_NotSupported() {
 	themeReq := suite.createTestTheme("Update Test")
 
 	// Act
-	err := suite.store.UpdateTheme(context.Background(), "theme-009", UpdateThemeRequest{
+	err := suite.store.UpdateTheme(context.Background(), "theme-009", tidtheme.UpdateThemeRequest{
 		DisplayName: "Updated Name",
 		Description: "Updated description",
 		Theme:       themeReq.Theme,
@@ -228,7 +229,7 @@ func (suite *ThemeFileBasedStoreTestSuite) TestCreate_StorerInterface() {
 		"primaryColor": "#00ff00",
 	}
 	themeJSON, _ := json.Marshal(themeConfig)
-	theme := &Theme{
+	theme := &tidtheme.Theme{
 		ID:          "theme-010",
 		DisplayName: "Green Theme",
 		Description: "Test",
@@ -390,7 +391,7 @@ func (suite *ThemeFileBasedStoreTestSuite) TestThemesByProject() {
 
 // The loader hands a parsed theme to the store with its project.
 func (suite *ThemeFileBasedStoreTestSuite) TestCreateKeepsProject() {
-	suite.Require().NoError(suite.store.Create("theme-p", &Theme{
+	suite.Require().NoError(suite.store.Create("theme-p", &tidtheme.Theme{
 		ID: "theme-p", Handle: "theme-p", DisplayName: "Project", ProjectID: "project-1",
 		Theme: json.RawMessage(`{}`),
 	}))

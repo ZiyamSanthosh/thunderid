@@ -3,7 +3,11 @@
 
 package importer
 
-import "context"
+import (
+	"context"
+
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
+)
 
 // plannedUnits are the organization units a dry run would create, by id and by handle, and the projects it would
 // create, by id. A dry run writes nothing, so a resource that the same import places in one of them would otherwise
@@ -43,7 +47,7 @@ func (p *plannedUnits) add(id, handle string) {
 }
 
 // record adds a unit or project the dry run would create, as its document names it; anything else it leaves out.
-func (p *plannedUnits) record(doc parsedDocument, outcome ImportItemOutcome) {
+func (p *plannedUnits) record(doc parsedDocument, outcome tidimporter.ImportItemOutcome) {
 	if p == nil || outcome.Status != statusSuccess {
 		return
 	}

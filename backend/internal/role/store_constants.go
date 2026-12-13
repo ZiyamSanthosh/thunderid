@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 )
 
 var (
@@ -840,9 +841,9 @@ func buildGetDirectAssignmentsQuery(roleID, ouID string, assigneeIDs []string, d
 
 // resourcePermissionsFromMap converts a resource-server-keyed map into []ResourcePermissions,
 // deduplicating and sorting so the order is stable.
-func resourcePermissionsFromMap(byResourceServer map[string][]string) []ResourcePermissions {
+func resourcePermissionsFromMap(byResourceServer map[string][]string) []tidrole.ResourcePermissions {
 	if len(byResourceServer) == 0 {
-		return []ResourcePermissions{}
+		return []tidrole.ResourcePermissions{}
 	}
 
 	resourceServerIDs := make([]string, 0, len(byResourceServer))
@@ -851,7 +852,7 @@ func resourcePermissionsFromMap(byResourceServer map[string][]string) []Resource
 	}
 	sort.Strings(resourceServerIDs)
 
-	result := make([]ResourcePermissions, 0, len(resourceServerIDs))
+	result := make([]tidrole.ResourcePermissions, 0, len(resourceServerIDs))
 	for _, resourceServerID := range resourceServerIDs {
 		seen := make(map[string]bool, len(byResourceServer[resourceServerID]))
 		permissions := make([]string, 0, len(byResourceServer[resourceServerID]))
@@ -863,7 +864,7 @@ func resourcePermissionsFromMap(byResourceServer map[string][]string) []Resource
 			permissions = append(permissions, permission)
 		}
 		sort.Strings(permissions)
-		result = append(result, ResourcePermissions{
+		result = append(result, tidrole.ResourcePermissions{
 			ResourceServerID: resourceServerID,
 			Permissions:      permissions,
 		})
@@ -881,8 +882,8 @@ func addPermission(byOU map[string]map[string][]string, ouID, resourceServerID, 
 }
 
 // permissionsByOUFromMap groups each organization unit's permissions by resource server.
-func permissionsByOUFromMap(byOU map[string]map[string][]string) map[string][]ResourcePermissions {
-	result := make(map[string][]ResourcePermissions, len(byOU))
+func permissionsByOUFromMap(byOU map[string]map[string][]string) map[string][]tidrole.ResourcePermissions {
+	result := make(map[string][]tidrole.ResourcePermissions, len(byOU))
 	for ouID, byResourceServer := range byOU {
 		result[ouID] = resourcePermissionsFromMap(byResourceServer)
 	}
@@ -890,7 +891,9 @@ func permissionsByOUFromMap(byOU map[string]map[string][]string) map[string][]Re
 }
 
 // mergePermissionsByOU unions permissions keyed by assignment organization unit from several sources.
-func mergePermissionsByOU(sources ...map[string][]ResourcePermissions) map[string][]ResourcePermissions {
+func mergePermissionsByOU(
+	sources ...map[string][]tidrole.ResourcePermissions,
+) map[string][]tidrole.ResourcePermissions {
 	byOU := make(map[string]map[string][]string)
 	for _, source := range sources {
 		for ouID, permissions := range source {

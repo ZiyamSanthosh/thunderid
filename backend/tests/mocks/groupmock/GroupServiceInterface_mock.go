@@ -8,8 +8,10 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/group"
+	group0 "github.com/thunder-id/thunderid/internal/group"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -1259,23 +1261,23 @@ func (_c *GroupServiceInterfaceMock_GetMemberGroupIDs_Call) RunAndReturn(run fun
 }
 
 // GetResourceDependencies provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error) {
+func (_mock *GroupServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error) {
 	ret := _mock.Called(ctx, resourceType, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetResourceDependencies")
 	}
 
-	var r0 []resourcedependency.ResourceDependency
+	var r0 []services.ResourceDependency
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]resourcedependency.ResourceDependency, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]services.ResourceDependency, error)); ok {
 		return returnFunc(ctx, resourceType, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []resourcedependency.ResourceDependency); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []services.ResourceDependency); ok {
 		r0 = returnFunc(ctx, resourceType, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]resourcedependency.ResourceDependency)
+			r0 = ret.Get(0).([]services.ResourceDependency)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
@@ -1322,12 +1324,12 @@ func (_c *GroupServiceInterfaceMock_GetResourceDependencies_Call) Run(run func(c
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []resourcedependency.ResourceDependency, err error) *GroupServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *GroupServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []services.ResourceDependency, err error) *GroupServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(resourceDependencys, err)
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error)) *GroupServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *GroupServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error)) *GroupServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1701,7 +1703,7 @@ func (_c *GroupServiceInterfaceMock_SetDependencyRegistry_Call) RunAndReturn(run
 }
 
 // SetRoleAssignmentResolver provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) SetRoleAssignmentResolver(r group.RoleAssignmentResolver) {
+func (_mock *GroupServiceInterfaceMock) SetRoleAssignmentResolver(r group0.RoleAssignmentResolver) {
 	_mock.Called(r)
 	return
 }
@@ -1712,16 +1714,16 @@ type GroupServiceInterfaceMock_SetRoleAssignmentResolver_Call struct {
 }
 
 // SetRoleAssignmentResolver is a helper method to define mock.On call
-//   - r group.RoleAssignmentResolver
+//   - r group0.RoleAssignmentResolver
 func (_e *GroupServiceInterfaceMock_Expecter) SetRoleAssignmentResolver(r any) *GroupServiceInterfaceMock_SetRoleAssignmentResolver_Call {
 	return &GroupServiceInterfaceMock_SetRoleAssignmentResolver_Call{Call: _e.mock.On("SetRoleAssignmentResolver", r)}
 }
 
-func (_c *GroupServiceInterfaceMock_SetRoleAssignmentResolver_Call) Run(run func(r group.RoleAssignmentResolver)) *GroupServiceInterfaceMock_SetRoleAssignmentResolver_Call {
+func (_c *GroupServiceInterfaceMock_SetRoleAssignmentResolver_Call) Run(run func(r group0.RoleAssignmentResolver)) *GroupServiceInterfaceMock_SetRoleAssignmentResolver_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 group.RoleAssignmentResolver
+		var arg0 group0.RoleAssignmentResolver
 		if args[0] != nil {
-			arg0 = args[0].(group.RoleAssignmentResolver)
+			arg0 = args[0].(group0.RoleAssignmentResolver)
 		}
 		run(
 			arg0,
@@ -1735,7 +1737,7 @@ func (_c *GroupServiceInterfaceMock_SetRoleAssignmentResolver_Call) Return() *Gr
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_SetRoleAssignmentResolver_Call) RunAndReturn(run func(r group.RoleAssignmentResolver)) *GroupServiceInterfaceMock_SetRoleAssignmentResolver_Call {
+func (_c *GroupServiceInterfaceMock_SetRoleAssignmentResolver_Call) RunAndReturn(run func(r group0.RoleAssignmentResolver)) *GroupServiceInterfaceMock_SetRoleAssignmentResolver_Call {
 	_c.Run(run)
 	return _c
 }

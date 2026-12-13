@@ -4,10 +4,10 @@
 package connection
 
 import (
-	"github.com/thunder-id/thunderid/internal/connection/authzenpdp"
-	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
-	"github.com/thunder-id/thunderid/internal/sharing"
-	"github.com/thunder-id/thunderid/internal/system/outboundauth"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -53,7 +53,7 @@ type connectionExportModel struct {
 	TimeoutMS               int    `yaml:"timeoutMs,omitempty"                json:"timeoutMs,omitempty"`
 	AuthZENPDPRetryCount    *int   `yaml:"retryCount,omitempty"               json:"retryCount,omitempty"`
 	//nolint:lll
-	SubjectAttributeMappings []authzenpdp.SubjectAttributeMapping `yaml:"subjectAttributeMappings,omitempty" json:"subjectAttributeMappings,omitempty"`
+	SubjectAttributeMappings []tidauthzenpdp.SubjectAttributeMapping `yaml:"subjectAttributeMappings,omitempty" json:"subjectAttributeMappings,omitempty"`
 
 	// SMS-backed vendor fields (twilio, vonage, sms-gateway).
 	AccountSID  string `yaml:"accountSid,omitempty"  json:"accountSid,omitempty"`
@@ -75,12 +75,12 @@ type connectionExportModel struct {
 
 	// HTTP endpoint connection fields. The URL, timeout and authentication are the shared fields
 	// of those names.
-	Headers []httpconnection.Header `yaml:"headers,omitempty" json:"headers,omitempty"`
+	Headers []tidhttpconnection.Header `yaml:"headers,omitempty" json:"headers,omitempty"`
 
 	// Outbound authentication, shared by every vendor that dials out with credentials.
-	Authentication *outboundauth.Authentication `yaml:"authentication,omitempty" json:"authentication,omitempty"`
+	Authentication *tidservices.Authentication `yaml:"authentication,omitempty" json:"authentication,omitempty"`
 
 	// SharingPolicies are the organization units the connection is shared with. They are read by the sharing
 	// framework and the importer, not by the service of the connection's kind.
-	SharingPolicies []sharing.PolicyRequest `yaml:"sharingPolicies,omitempty" json:"sharingPolicies,omitempty"`
+	SharingPolicies []tidsharing.PolicyRequest `yaml:"sharingPolicies,omitempty" json:"sharingPolicies,omitempty"`
 }

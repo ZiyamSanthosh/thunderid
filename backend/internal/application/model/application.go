@@ -8,36 +8,11 @@ package model
 
 import (
 	inboundmodel "github.com/thunder-id/thunderid/internal/inboundclient/model"
-	"github.com/thunder-id/thunderid/internal/sharing"
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	tidinboundclient "github.com/thunder-id/thunderid/pkg/thunderid/services/inboundclient"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
-
-// ApplicationDTO represents the data transfer object for application service operations.
-type ApplicationDTO struct {
-	ID          string          `json:"id,omitempty" jsonschema:"Application ID. Auto-generated unique identifier."`
-	OUID        string          `json:"ouId,omitempty" jsonschema:"Organization unit ID. The OU this application belongs to. Defaults to the system OU."`
-	OUHandle    string          `json:"ouHandle,omitempty" jsonschema:"Organization unit handle. Resolved to an ID by the service layer."`
-	ProjectID   string          `json:"projectId,omitempty" jsonschema:"Project ID, required where projects are served. Places the application in the project. Its organization unit must belong to the project."`
-	Name        string          `json:"name" jsonschema:"Application name."`
-	Description string          `json:"description,omitempty" jsonschema:"Optional description of the application's purpose or functionality."`
-	Type        ApplicationType `json:"type,omitempty" jsonschema:"Application type. Canonical platform/client class: browser, fullstack, mobile, m2m, mcp, or custom. Required at creation and immutable."`
-	Template    string          `json:"template,omitempty" jsonschema:"Application template. Optional. Display metadata identifying the frontend template used to create the application."`
-	FlowSecret  string          `json:"flowSecret,omitempty" jsonschema:"Flow Secret used to authenticate when initiating a flow directly via the Flow Execution API. Issued once on creation only to full-stack, custom, and mcp applications that either have no OAuth 2.0 configuration (embedded) or are configured as a confidential, non-redirect OAuth 2.0 client. Browser, mobile, and m2m applications are never issued one."`
-
-	URL       string   `json:"url,omitempty" jsonschema:"Application home URL. Optional. The main URL where your application is hosted."`
-	LogoURL   string   `json:"logoUrl,omitempty" jsonschema:"Logo image URL. Optional. Displayed in login pages and application listings."`
-	TosURI    string   `json:"tosUri,omitempty" jsonschema:"Terms of Service URI. Optional. Link to your application's terms of service."`
-	PolicyURI string   `json:"policyUri,omitempty" jsonschema:"Privacy Policy URI. Optional. Link to your application's privacy policy."`
-	Contacts  []string `json:"contacts,omitempty" jsonschema:"Contact email addresses. Optional. Administrative contact emails for this application."`
-
-	providers.InboundAuthProfile
-	InboundAuthConfig []providers.InboundAuthConfigWithSecret `json:"inboundAuthConfig,omitempty" jsonschema:"OAuth/OIDC authentication configuration. Required for OAuth-enabled applications. Configure OAuth grant types, redirect URIs, and client authentication methods."`
-	Metadata          map[string]interface{}                  `json:"metadata,omitempty" jsonschema:"Generic metadata. Optional arbitrary key-value pairs for consumer use."`
-
-	SharingPolicies []sharing.PolicyRequest `json:"-"`
-	// Status is the effective access status, set on update results. Never read from a request.
-	Status *providers.ApplicationStatusReport `json:"-"`
-}
 
 // BasicApplicationDTO represents a simplified data transfer object for application service operations.
 type BasicApplicationDTO struct {
@@ -52,7 +27,7 @@ type BasicApplicationDTO struct {
 	SignOutFlowID             string
 	ThemeID                   string
 	LayoutID                  string
-	Type                      ApplicationType
+	Type                      tidapplication.ApplicationType
 	Template                  string
 	ClientID                  string
 	LogoURL                   string
@@ -61,13 +36,13 @@ type BasicApplicationDTO struct {
 
 // ApplicationProcessedDTO represents the processed data transfer object for application service operations.
 type ApplicationProcessedDTO struct {
-	ID          string          `yaml:"id,omitempty"`
-	OUID        string          `yaml:"ouId,omitempty"`
-	ProjectID   string          `yaml:"-"`
-	Name        string          `yaml:"name,omitempty"`
-	Description string          `yaml:"description,omitempty"`
-	Type        ApplicationType `yaml:"type,omitempty"`
-	Template    string          `yaml:"template,omitempty"`
+	ID          string                         `yaml:"id,omitempty"`
+	OUID        string                         `yaml:"ouId,omitempty"`
+	ProjectID   string                         `yaml:"-"`
+	Name        string                         `yaml:"name,omitempty"`
+	Description string                         `yaml:"description,omitempty"`
+	Type        tidapplication.ApplicationType `yaml:"type,omitempty"`
+	Template    string                         `yaml:"template,omitempty"`
 	// Status is the effective access status, derived from the entity at read time. Read-only.
 	Status *providers.ApplicationStatusReport `yaml:"-"`
 
@@ -84,20 +59,20 @@ type ApplicationProcessedDTO struct {
 
 // ApplicationRequest represents the request structure for creating or updating an application.
 type ApplicationRequest struct {
-	OUID        string          `json:"ouId,omitempty" yaml:"ouId,omitempty"`
-	ProjectID   string          `json:"projectId,omitempty" yaml:"projectId,omitempty"`
-	Name        string          `json:"name" yaml:"name" native:"required,min=1,max=100"`
-	Description string          `json:"description" yaml:"description"`
-	Type        ApplicationType `json:"type,omitempty" yaml:"type,omitempty"`
-	Template    string          `json:"template,omitempty" yaml:"template,omitempty"`
-	FlowSecret  string          `json:"flowSecret,omitempty" yaml:"flowSecret,omitempty"`
-	URL         string          `json:"url,omitempty" yaml:"url,omitempty" native:"omitempty,url,max=2048"`
-	LogoURL     string          `json:"logoUrl,omitempty" yaml:"logoUrl,omitempty" native:"omitempty,url,max=2048"`
-	TosURI      string          `json:"tosUri,omitempty" yaml:"tosUri,omitempty" native:"omitempty,url,max=2048"`
-	PolicyURI   string          `json:"policyUri,omitempty" yaml:"policyUri,omitempty" native:"omitempty,url,max=2048"`
-	Contacts    []string        `json:"contacts,omitempty" yaml:"contacts,omitempty"`
+	OUID        string                         `json:"ouId,omitempty" yaml:"ouId,omitempty"`
+	ProjectID   string                         `json:"projectId,omitempty" yaml:"projectId,omitempty"`
+	Name        string                         `json:"name" yaml:"name" native:"required,min=1,max=100"`
+	Description string                         `json:"description" yaml:"description"`
+	Type        tidapplication.ApplicationType `json:"type,omitempty" yaml:"type,omitempty"`
+	Template    string                         `json:"template,omitempty" yaml:"template,omitempty"`
+	FlowSecret  string                         `json:"flowSecret,omitempty" yaml:"flowSecret,omitempty"`
+	URL         string                         `json:"url,omitempty" yaml:"url,omitempty" native:"omitempty,url,max=2048"`
+	LogoURL     string                         `json:"logoUrl,omitempty" yaml:"logoUrl,omitempty" native:"omitempty,url,max=2048"`
+	TosURI      string                         `json:"tosUri,omitempty" yaml:"tosUri,omitempty" native:"omitempty,url,max=2048"`
+	PolicyURI   string                         `json:"policyUri,omitempty" yaml:"policyUri,omitempty" native:"omitempty,url,max=2048"`
+	Contacts    []string                       `json:"contacts,omitempty" yaml:"contacts,omitempty"`
 
-	inboundmodel.InboundAuthProfileReq `yaml:",inline"`
+	tidinboundclient.InboundAuthProfileReq `yaml:",inline"`
 
 	InboundAuthConfig []providers.InboundAuthConfigWithSecret `json:"inboundAuthConfig,omitempty" yaml:"inboundAuthConfig,omitempty"`
 	Metadata          map[string]interface{}                  `json:"metadata,omitempty" yaml:"metadata,omitempty"`
@@ -105,48 +80,48 @@ type ApplicationRequest struct {
 
 // ApplicationRequestWithID represents the request structure for importing an application using file based runtime.
 type ApplicationRequestWithID struct {
-	ID          string          `json:"id" yaml:"id"`
-	OUID        string          `json:"ouId,omitempty" yaml:"ouId,omitempty"`
-	OUHandle    string          `json:"ouHandle,omitempty" yaml:"ouHandle,omitempty"`
-	ProjectID   string          `json:"projectId,omitempty" yaml:"projectId,omitempty"`
-	Name        string          `json:"name" yaml:"name"`
-	Description string          `json:"description" yaml:"description"`
-	Type        ApplicationType `json:"type,omitempty" yaml:"type,omitempty"`
-	Template    string          `json:"template,omitempty" yaml:"template,omitempty"`
-	FlowSecret  string          `json:"flowSecret,omitempty" yaml:"flowSecret,omitempty"`
-	URL         string          `json:"url,omitempty" yaml:"url,omitempty"`
-	LogoURL     string          `json:"logoUrl,omitempty" yaml:"logoUrl,omitempty"`
-	TosURI      string          `json:"tosUri,omitempty" yaml:"tosUri,omitempty"`
-	PolicyURI   string          `json:"policyUri,omitempty" yaml:"policyUri,omitempty"`
-	Contacts    []string        `json:"contacts,omitempty" yaml:"contacts,omitempty"`
+	ID          string                         `json:"id" yaml:"id"`
+	OUID        string                         `json:"ouId,omitempty" yaml:"ouId,omitempty"`
+	OUHandle    string                         `json:"ouHandle,omitempty" yaml:"ouHandle,omitempty"`
+	ProjectID   string                         `json:"projectId,omitempty" yaml:"projectId,omitempty"`
+	Name        string                         `json:"name" yaml:"name"`
+	Description string                         `json:"description" yaml:"description"`
+	Type        tidapplication.ApplicationType `json:"type,omitempty" yaml:"type,omitempty"`
+	Template    string                         `json:"template,omitempty" yaml:"template,omitempty"`
+	FlowSecret  string                         `json:"flowSecret,omitempty" yaml:"flowSecret,omitempty"`
+	URL         string                         `json:"url,omitempty" yaml:"url,omitempty"`
+	LogoURL     string                         `json:"logoUrl,omitempty" yaml:"logoUrl,omitempty"`
+	TosURI      string                         `json:"tosUri,omitempty" yaml:"tosUri,omitempty"`
+	PolicyURI   string                         `json:"policyUri,omitempty" yaml:"policyUri,omitempty"`
+	Contacts    []string                       `json:"contacts,omitempty" yaml:"contacts,omitempty"`
 
-	inboundmodel.InboundAuthProfileReq `yaml:",inline"`
+	tidinboundclient.InboundAuthProfileReq `yaml:",inline"`
 
 	InboundAuthConfig []providers.InboundAuthConfigWithSecret `json:"inboundAuthConfig,omitempty" yaml:"inboundAuthConfig,omitempty"`
 	Metadata          map[string]interface{}                  `json:"metadata,omitempty" yaml:"metadata,omitempty"`
-	SharingPolicies   []sharing.PolicyRequest                 `json:"sharingPolicies,omitempty" yaml:"sharingPolicies,omitempty"`
+	SharingPolicies   []tidsharing.PolicyRequest              `json:"sharingPolicies,omitempty" yaml:"sharingPolicies,omitempty"`
 }
 
 // ApplicationCompleteResponse represents the complete response structure for an application.
 type ApplicationCompleteResponse struct {
-	ID          string          `json:"id,omitempty"`
-	OUID        string          `json:"ouId,omitempty"`
-	ProjectID   string          `json:"projectId,omitempty"`
-	Name        string          `json:"name"`
-	Description string          `json:"description,omitempty"`
-	ClientID    string          `json:"clientId,omitempty"`
-	Type        ApplicationType `json:"type,omitempty"`
-	Template    string          `json:"template,omitempty"`
-	FlowSecret  string          `json:"flowSecret,omitempty"`
-	URL         string          `json:"url,omitempty"`
-	LogoURL     string          `json:"logoUrl,omitempty"`
-	TosURI      string          `json:"tosUri,omitempty"`
-	PolicyURI   string          `json:"policyUri,omitempty"`
-	Contacts    []string        `json:"contacts,omitempty"`
+	ID          string                         `json:"id,omitempty"`
+	OUID        string                         `json:"ouId,omitempty"`
+	ProjectID   string                         `json:"projectId,omitempty"`
+	Name        string                         `json:"name"`
+	Description string                         `json:"description,omitempty"`
+	ClientID    string                         `json:"clientId,omitempty"`
+	Type        tidapplication.ApplicationType `json:"type,omitempty"`
+	Template    string                         `json:"template,omitempty"`
+	FlowSecret  string                         `json:"flowSecret,omitempty"`
+	URL         string                         `json:"url,omitempty"`
+	LogoURL     string                         `json:"logoUrl,omitempty"`
+	TosURI      string                         `json:"tosUri,omitempty"`
+	PolicyURI   string                         `json:"policyUri,omitempty"`
+	Contacts    []string                       `json:"contacts,omitempty"`
 	// Status is the effective access status, set on update responses.
 	Status *providers.ApplicationStatusReport `json:"status,omitempty"`
 
-	inboundmodel.InboundAuthProfileReq
+	tidinboundclient.InboundAuthProfileReq
 
 	InboundAuthConfig []providers.InboundAuthConfigWithSecret `json:"inboundAuthConfig,omitempty"`
 	Metadata          map[string]interface{}                  `json:"metadata,omitempty"`
@@ -154,23 +129,23 @@ type ApplicationCompleteResponse struct {
 
 // ApplicationGetResponse represents the response structure for getting an application.
 type ApplicationGetResponse struct {
-	ID          string          `json:"id,omitempty"`
-	OUID        string          `json:"ouId,omitempty"`
-	ProjectID   string          `json:"projectId,omitempty"`
-	Name        string          `json:"name"`
-	Description string          `json:"description,omitempty"`
-	ClientID    string          `json:"clientId,omitempty"`
-	Type        ApplicationType `json:"type,omitempty"`
-	Template    string          `json:"template,omitempty"`
-	URL         string          `json:"url,omitempty"`
-	LogoURL     string          `json:"logoUrl,omitempty"`
-	TosURI      string          `json:"tosUri,omitempty"`
-	PolicyURI   string          `json:"policyUri,omitempty"`
-	Contacts    []string        `json:"contacts,omitempty"`
+	ID          string                         `json:"id,omitempty"`
+	OUID        string                         `json:"ouId,omitempty"`
+	ProjectID   string                         `json:"projectId,omitempty"`
+	Name        string                         `json:"name"`
+	Description string                         `json:"description,omitempty"`
+	ClientID    string                         `json:"clientId,omitempty"`
+	Type        tidapplication.ApplicationType `json:"type,omitempty"`
+	Template    string                         `json:"template,omitempty"`
+	URL         string                         `json:"url,omitempty"`
+	LogoURL     string                         `json:"logoUrl,omitempty"`
+	TosURI      string                         `json:"tosUri,omitempty"`
+	PolicyURI   string                         `json:"policyUri,omitempty"`
+	Contacts    []string                       `json:"contacts,omitempty"`
 	// Status is the effective access status, derived at read time.
 	Status *providers.ApplicationStatusReport `json:"status,omitempty"`
 
-	inboundmodel.InboundAuthProfileReq
+	tidinboundclient.InboundAuthProfileReq
 
 	InboundAuthConfig []inboundmodel.InboundAuthConfig `json:"inboundAuthConfig,omitempty"`
 	Metadata          map[string]interface{}           `json:"metadata,omitempty"`
@@ -179,40 +154,4 @@ type ApplicationGetResponse struct {
 	IsOwnedByOU *bool `json:"isOwnedByOU,omitempty"`
 	// IsReadOnly reports that the organization unit the application is read in cannot change it.
 	IsReadOnly bool `json:"isReadOnly,omitempty"`
-}
-
-// BasicApplicationResponse represents a simplified response structure for an application.
-// Only carries the subset of inbound-profile fields that make sense in the list view, so it
-// does not embed InboundAuthProfile (which carries Assertion/LoginConsent/etc.).
-type BasicApplicationResponse struct {
-	ID                        string          `json:"id,omitempty" jsonschema:"Application ID."`
-	Name                      string          `json:"name" jsonschema:"Application name."`
-	Description               string          `json:"description,omitempty" jsonschema:"Application description."`
-	ProjectID                 string          `json:"projectId,omitempty" jsonschema:"Project ID, if the application is in a project."`
-	ClientID                  string          `json:"clientId,omitempty" jsonschema:"OAuth Client ID."`
-	LogoURL                   string          `json:"logoUrl,omitempty" jsonschema:"Logo URL."`
-	AuthFlowID                string          `json:"authFlowId,omitempty" jsonschema:"Authentication Flow ID."`
-	DeviceGrantFlowID         string          `json:"deviceGrantFlowId,omitempty" jsonschema:"Device Grant Flow ID."`
-	RegistrationFlowID        string          `json:"registrationFlowId,omitempty" jsonschema:"Registration Flow ID."`
-	IsRegistrationFlowEnabled bool            `json:"isRegistrationFlowEnabled" jsonschema:"Registration enabled status."`
-	RecoveryFlowID            string          `json:"recoveryFlowId,omitempty" jsonschema:"Recovery Flow ID."`
-	IsRecoveryFlowEnabled     bool            `json:"isRecoveryFlowEnabled" jsonschema:"Recovery enabled status."`
-	SignOutFlowID             string          `json:"signOutFlowId,omitempty" jsonschema:"Sign-out flow ID."`
-	IsSignOutFlowEnabled      bool            `json:"isSignOutFlowEnabled" jsonschema:"Sign-out enabled status."`
-	ThemeID                   string          `json:"themeId,omitempty" jsonschema:"Theme ID."`
-	LayoutID                  string          `json:"layoutId,omitempty" jsonschema:"Layout ID."`
-	Type                      ApplicationType `json:"type,omitempty" jsonschema:"Application type (browser, fullstack, mobile, m2m, mcp, custom)."`
-	Template                  string          `json:"template,omitempty" jsonschema:"Application Template."`
-	IsReadOnly                bool            `json:"isReadOnly" jsonschema:"Indicates if the application is read-only (declarative/immutable)."`
-	// Status is the effective access status, derived at read time.
-	Status *providers.ApplicationStatusReport `json:"status,omitempty" jsonschema:"Effective access status. Read-only."`
-	// IsOwnedByOU says whether the listed organization unit owns the application rather than being shared it.
-	IsOwnedByOU *bool `json:"isOwnedByOU,omitempty" jsonschema:"Whether the listed OU owns the application. Read-only."`
-}
-
-// ApplicationListResponse represents the response structure for listing applications.
-type ApplicationListResponse struct {
-	TotalResults int                        `json:"totalResults"`
-	Count        int                        `json:"count"`
-	Applications []BasicApplicationResponse `json:"applications"`
 }

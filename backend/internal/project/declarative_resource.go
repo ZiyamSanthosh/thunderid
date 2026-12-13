@@ -9,6 +9,7 @@ import (
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -81,7 +82,7 @@ func (e *projectExporter) GetResourceByID(
 // ValidateResource validates an exported project and returns its name.
 func (e *projectExporter) ValidateResource(ctx context.Context,
 	resource interface{}, id string, logger *log.Logger,
-) (string, *declarativeresource.ExportError) {
+) (string, *tidservices.ExportError) {
 	project, ok := resource.(*projectDocument)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(resourceTypeProject, id)

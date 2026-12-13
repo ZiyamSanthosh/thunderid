@@ -20,6 +20,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
 )
 
@@ -107,20 +109,20 @@ func adminContext() context.Context {
 }
 
 // auditedRequest is a connection to a decision point that authenticates with a bearer token.
-func auditedRequest() ConnectionRequest {
-	return ConnectionRequest{
+func auditedRequest() tidauthzenpdp.ConnectionRequest {
+	return tidauthzenpdp.ConnectionRequest{
 		OUID:     "ou-1",
 		Name:     testAuditName,
 		Endpoint: testAuditEndpoint,
-		Authentication: &outboundauth.Authentication{
+		Authentication: &tidservices.Authentication{
 			Type: string(outboundauth.TypeBearer), Properties: map[string]string{"token": testAuditBearerToken},
 		},
 	}
 }
 
 // storedConnection is the connection auditedRequest stores.
-func (s *AuthZENPDPServiceAuditTestSuite) storedConnection() AuthZENPDPConnection {
-	return AuthZENPDPConnection{
+func (s *AuthZENPDPServiceAuditTestSuite) storedConnection() tidauthzenpdp.AuthZENPDPConnection {
+	return tidauthzenpdp.AuthZENPDPConnection{
 		ID: testAuditConnectionID, OUID: "ou-1", Name: testAuditName, Endpoint: testAuditEndpoint,
 		AuthenticationProperties: testAuthProperties(s.T(), *auditedRequest().Authentication),
 	}
@@ -154,7 +156,7 @@ func (s *AuthZENPDPServiceAuditTestSuite) requireOnlyEvent(events []publishedEve
 func (s *AuthZENPDPServiceAuditTestSuite) TestCreateAuthZENPDPConnection_PublishesOneEventPerAttempt() {
 	cases := []struct {
 		name    string
-		request func() ConnectionRequest
+		request func() tidauthzenpdp.ConnectionRequest
 		arrange func()
 		outcome audit.Outcome
 	}{
@@ -166,7 +168,7 @@ func (s *AuthZENPDPServiceAuditTestSuite) TestCreateAuthZENPDPConnection_Publish
 		},
 		{
 			name: "the request has no name",
-			request: func() ConnectionRequest {
+			request: func() tidauthzenpdp.ConnectionRequest {
 				request := auditedRequest()
 				request.Name = ""
 				return request

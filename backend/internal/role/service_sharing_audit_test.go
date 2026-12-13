@@ -11,12 +11,14 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	oupkg "github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
@@ -55,9 +57,10 @@ func (s *RoleSharingAuditTestSuite) SetupTest() {
 	}))
 	s.store = newRoleStoreInterfaceMock(s.T())
 	s.store.On("GetRole", mock.Anything, testSharingRoleID).
-		Return(RoleWithPermissions{ID: testSharingRoleID, Name: testAuditRoleName, OUID: testSharingOwnerOU}, nil).
+		Return(tidrole.RoleWithPermissions{ID: testSharingRoleID, Name: testAuditRoleName, OUID: testSharingOwnerOU},
+			nil).
 		Maybe()
-	s.store.On("GetRole", mock.Anything, "missing").Return(RoleWithPermissions{}, ErrRoleNotFound).Maybe()
+	s.store.On("GetRole", mock.Anything, "missing").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound).Maybe()
 	s.sharing = sharingmock.NewSharingServiceInterfaceMock(s.T())
 	authz := sysauthzmock.NewSystemAuthorizationServiceInterfaceMock(s.T())
 	ownerOnly := func(actionCtx *sysauthz.ActionContext) bool {
@@ -69,7 +72,7 @@ func (s *RoleSharingAuditTestSuite) SetupTest() {
 		Return(false, nil).Maybe()
 	ous := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
 	ous.On("GetOrganizationUnit", mock.Anything, testSharingOwnerOU).
-		Return(oupkg.OrganizationUnit{ID: testSharingOwnerOU, Handle: "owner"}, nil).Maybe()
+		Return(tidou.OrganizationUnit{ID: testSharingOwnerOU, Handle: "owner"}, nil).Maybe()
 	var bus eventbus.EventBusInterface
 	bus, s.published = newRecordingBus(s.T())
 	s.service = newRoleService(s.store, entitymock.NewEntityServiceInterfaceMock(s.T()),
@@ -87,8 +90,8 @@ func (s *RoleSharingAuditTestSuite) TearDownTest() {
 }
 
 // policyOf is a policy of the role made by the initiating organization unit.
-func policyOf(initiating string) sharing.Policy {
-	return sharing.Policy{ID: testSharingPolicy, ResourceType: RoleSharingType, ResourceID: testSharingRoleID,
+func policyOf(initiating string) tidsharing.Policy {
+	return tidsharing.Policy{ID: testSharingPolicy, ResourceType: RoleSharingType, ResourceID: testSharingRoleID,
 		InitiatingOUID: initiating}
 }
 
@@ -122,7 +125,7 @@ func (s *RoleSharingAuditTestSuite) TestCreateSharingPolicy_PublishesOneEventPer
 	cases := []struct {
 		name     string
 		roleID   string
-		request  sharing.PolicyRequest
+		request  tidsharing.PolicyRequest
 		arrange  func()
 		policyID string
 		outcome  audit.Outcome
@@ -137,14 +140,14 @@ func (s *RoleSharingAuditTestSuite) TestCreateSharingPolicy_PublishesOneEventPer
 		},
 		{
 			name: "the caller may not act for the initiating unit", roleID: testSharingRoleID,
-			request: sharing.PolicyRequest{InitiatingOUID: testSharingChildOU},
+			request: tidsharing.PolicyRequest{InitiatingOUID: testSharingChildOU},
 			arrange: func() {}, outcome: audit.OutcomeDenied("forbidden"),
 		},
 		{
 			name: "the framework refuses the policy", roleID: testSharingRoleID,
 			arrange: func() {
 				s.sharing.On("CreatePolicy", mock.Anything, RoleSharingType, testSharingRoleID, testSharingOwnerOU,
-					mock.Anything).Return(sharing.Policy{}, &sharing.ErrorPolicyExists).Once()
+					mock.Anything).Return(tidsharing.Policy{}, &sharing.ErrorPolicyExists).Once()
 			},
 			outcome: audit.OutcomeFailed("rol_1023"),
 		},
@@ -156,7 +159,7 @@ func (s *RoleSharingAuditTestSuite) TestCreateSharingPolicy_PublishesOneEventPer
 			// The role is looked up before the caller is checked, so a role that is not there is a failed
 			// attempt whoever the initiating unit is, and records no subject.
 			name: "the role does not exist and the caller may not act for the initiating unit", roleID: "missing",
-			request: sharing.PolicyRequest{InitiatingOUID: testSharingChildOU},
+			request: tidsharing.PolicyRequest{InitiatingOUID: testSharingChildOU},
 			arrange: func() {}, outcome: audit.OutcomeFailed("rol_1003"),
 		},
 	}
@@ -175,7 +178,7 @@ func (s *RoleSharingAuditTestSuite) TestCreateSharingPolicy_PublishesOneEventPer
 func (s *RoleSharingAuditTestSuite) TestUpdateSharingPolicy_PublishesOneEventPerAttempt() {
 	cases := []struct {
 		name    string
-		policy  sharing.Policy
+		policy  tidsharing.Policy
 		arrange func()
 		outcome audit.Outcome
 	}{
@@ -193,7 +196,7 @@ func (s *RoleSharingAuditTestSuite) TestUpdateSharingPolicy_PublishesOneEventPer
 		},
 		{
 			name: "the policy belongs to another role",
-			policy: sharing.Policy{ID: testSharingPolicy, ResourceType: RoleSharingType, ResourceID: "role2",
+			policy: tidsharing.Policy{ID: testSharingPolicy, ResourceType: RoleSharingType, ResourceID: "role2",
 				InitiatingOUID: testSharingOwnerOU},
 			arrange: func() {}, outcome: audit.OutcomeFailed("rol_1022"),
 		},
@@ -205,7 +208,7 @@ func (s *RoleSharingAuditTestSuite) TestUpdateSharingPolicy_PublishesOneEventPer
 			tc.arrange()
 
 			_, svcErr := s.service.UpdateSharingPolicy(adminContext(), testSharingRoleID, testSharingPolicy,
-				sharing.PolicyRequest{Version: 1})
+				tidsharing.PolicyRequest{Version: 1})
 
 			s.Equal(tc.outcome == audit.OutcomeSucceeded, svcErr == nil)
 			s.requireOnlyEvent(audit.EventRoleSharingPolicyUpdate, audit.ActionUpdate, testSharingPolicy, tc.outcome)
@@ -218,7 +221,7 @@ func (s *RoleSharingAuditTestSuite) TestDeleteSharingPolicy_PublishesOneEventPer
 	declared.Declared = true
 	cases := []struct {
 		name    string
-		policy  sharing.Policy
+		policy  tidsharing.Policy
 		arrange func()
 		outcome audit.Outcome
 	}{
@@ -253,11 +256,11 @@ func (s *RoleSharingAuditTestSuite) TestDeleteSharingPolicy_PublishesOneEventPer
 func (s *RoleSharingAuditTestSuite) TestDeleteSharingPolicy_PublishesNothingForAMissingPolicy() {
 	cases := []struct {
 		name   string
-		policy sharing.Policy
+		policy tidsharing.Policy
 		err    *tidcommon.ServiceError
 	}{
 		{name: "no policy has the ID", err: &sharing.ErrorPolicyNotFound},
-		{name: "the policy belongs to another role", policy: sharing.Policy{ID: testSharingPolicy,
+		{name: "the policy belongs to another role", policy: tidsharing.Policy{ID: testSharingPolicy,
 			ResourceType: RoleSharingType, ResourceID: "role2", InitiatingOUID: testSharingOwnerOU}},
 	}
 	for _, tc := range cases {
@@ -276,7 +279,7 @@ func (s *RoleSharingAuditTestSuite) TestDeleteSharingPolicy_PublishesNothingForA
 func (s *RoleSharingAuditTestSuite) TestUpdateAndDeleteSharingPolicy_FailWhenTheRoleDoesNotExist() {
 	s.Run("update", func() {
 		_, svcErr := s.service.UpdateSharingPolicy(adminContext(), "missing", testSharingPolicy,
-			sharing.PolicyRequest{Version: 1})
+			tidsharing.PolicyRequest{Version: 1})
 
 		s.Require().NotNil(svcErr)
 		s.requireOnlyEvent(audit.EventRoleSharingPolicyUpdate, audit.ActionUpdate, testSharingPolicy,
@@ -299,7 +302,7 @@ func (s *RoleSharingAuditTestSuite) TestCreateSharingPolicy_SucceedsWhenTheBusRe
 	s.sharing.On("CreatePolicy", mock.Anything, RoleSharingType, testSharingRoleID, testSharingOwnerOU,
 		mock.Anything).Return(policyOf(testSharingOwnerOU), (*tidcommon.ServiceError)(nil)).Once()
 
-	policy, svcErr := s.service.CreateSharingPolicy(adminContext(), testSharingRoleID, sharing.PolicyRequest{})
+	policy, svcErr := s.service.CreateSharingPolicy(adminContext(), testSharingRoleID, tidsharing.PolicyRequest{})
 
 	s.Nil(svcErr)
 	s.Equal(testSharingPolicy, policy.ID)

@@ -16,13 +16,13 @@ import (
 
 	authnprovidercm "github.com/thunder-id/thunderid/internal/authnprovider/common"
 	"github.com/thunder-id/thunderid/internal/authzen"
-	"github.com/thunder-id/thunderid/internal/connection/authzenpdp"
 	"github.com/thunder-id/thunderid/internal/group"
 	"github.com/thunder-id/thunderid/internal/role"
 	httpservice "github.com/thunder-id/thunderid/internal/system/http"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth/httpauth"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
 )
 
 // newAuthZENPDPEngine creates an AuthZEN PDP authorization engine.
@@ -332,7 +332,7 @@ func (p *authZENPDPEngine) post(
 func toAuthZENEvaluationRequest(
 	evaluation AccessEvaluationRequest,
 	configuredResourceType string,
-	subjectAttributeMappings []authzenpdp.SubjectAttributeMapping,
+	subjectAttributeMappings []tidauthzenpdp.SubjectAttributeMapping,
 	memberships subjectMemberships,
 ) authzen.AccessEvaluationRequest {
 	resourceType := strings.TrimSpace(configuredResourceType)
@@ -378,7 +378,7 @@ func toAuthZENEvaluationRequest(
 // mapAuthZENSubjectProperties filters and optionally renames subject attributes for the PDP.
 func mapAuthZENSubjectProperties(
 	subject Subject,
-	subjectAttributeMappings []authzenpdp.SubjectAttributeMapping,
+	subjectAttributeMappings []tidauthzenpdp.SubjectAttributeMapping,
 	memberships subjectMemberships,
 ) map[string]interface{} {
 	properties := make(map[string]interface{}, len(subject.Properties)+1)
@@ -423,7 +423,7 @@ func mapAuthZENSubjectProperties(
 // subjectMappingForSubject returns the released and renamed attributes for a concrete subject.
 func subjectMappingForSubject(
 	entityType string,
-	subjectAttributeMappings []authzenpdp.SubjectAttributeMapping,
+	subjectAttributeMappings []tidauthzenpdp.SubjectAttributeMapping,
 ) (map[string]struct{}, map[string]string) {
 	resultProperties := make(map[string]struct{})
 	resultMappings := make(map[string]string)
@@ -453,7 +453,7 @@ func subjectMappingForSubject(
 // organization unit when the context carries one, as the role service does.
 func (p *authZENPDPEngine) resolveSubjectMemberships(
 	ctx context.Context,
-	subjectAttributeMappings []authzenpdp.SubjectAttributeMapping,
+	subjectAttributeMappings []tidauthzenpdp.SubjectAttributeMapping,
 	evaluations []AccessEvaluationRequest,
 ) ([]subjectMemberships, error) {
 	resolved := make([]subjectMemberships, len(evaluations))
@@ -562,14 +562,14 @@ func (p *authZENPDPEngine) resolveRoleNames(ctx context.Context, subject Subject
 
 // normalizeSubjectAttributeMappings copies and removes empty subject attribute mappings.
 func normalizeSubjectAttributeMappings(
-	groups []authzenpdp.SubjectAttributeMapping,
-) []authzenpdp.SubjectAttributeMapping {
+	groups []tidauthzenpdp.SubjectAttributeMapping,
+) []tidauthzenpdp.SubjectAttributeMapping {
 	if len(groups) == 0 {
 		return nil
 	}
-	normalized := make([]authzenpdp.SubjectAttributeMapping, 0, len(groups))
+	normalized := make([]tidauthzenpdp.SubjectAttributeMapping, 0, len(groups))
 	for _, group := range groups {
-		attributes := make([]authzenpdp.SubjectAttributeRow, 0, len(group.Attributes))
+		attributes := make([]tidauthzenpdp.SubjectAttributeRow, 0, len(group.Attributes))
 		for _, row := range group.Attributes {
 			attribute := strings.TrimSpace(row.Attribute)
 			pdpAttribute := strings.TrimSpace(row.PDPAttribute)
@@ -579,7 +579,7 @@ func normalizeSubjectAttributeMappings(
 			if pdpAttribute == "" {
 				pdpAttribute = attribute
 			}
-			attributes = append(attributes, authzenpdp.SubjectAttributeRow{
+			attributes = append(attributes, tidauthzenpdp.SubjectAttributeRow{
 				Attribute:    attribute,
 				PDPAttribute: pdpAttribute,
 			})
@@ -587,7 +587,7 @@ func normalizeSubjectAttributeMappings(
 		if len(attributes) == 0 {
 			continue
 		}
-		normalized = append(normalized, authzenpdp.SubjectAttributeMapping{
+		normalized = append(normalized, tidauthzenpdp.SubjectAttributeMapping{
 			EntityType: strings.TrimSpace(group.EntityType),
 			Attributes: attributes,
 		})

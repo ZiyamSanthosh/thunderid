@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/thunder-id/thunderid/internal/application"
-	"github.com/thunder-id/thunderid/internal/application/model"
 	authnprovidercm "github.com/thunder-id/thunderid/internal/authnprovider/common"
 	"github.com/thunder-id/thunderid/internal/cert"
 	inboundmodel "github.com/thunder-id/thunderid/internal/inboundclient/model"
@@ -298,7 +298,7 @@ func appliedLocalizedName(request *DCRRegistrationRequest, preservedBase string)
 // happens whenever a client adopts a secret-based authentication method without already using one.
 // UpdateClient blanks the submitted secret and a stored one is hashed, so any plaintext value here
 // was generated while serving this request, and this response is the only place it ever appears.
-func issuedClientSecret(updated *model.ApplicationDTO) string {
+func issuedClientSecret(updated *tidapplication.ApplicationDTO) string {
 	if updated == nil {
 		return ""
 	}
@@ -625,7 +625,7 @@ func (ds *dcrService) buildClientConfigurationResponse(
 
 // convertDCRToApplication converts DCR registration request to Application DTO.
 func (ds *dcrService) convertDCRToApplication(request *DCRRegistrationRequest) (
-	*model.ApplicationDTO, *tidcommon.ServiceError) {
+	*tidapplication.ApplicationDTO, *tidcommon.ServiceError) {
 	isPublicClient := request.TokenEndpointAuthMethod == providers.TokenEndpointAuthMethodNone
 
 	var oauthCertificate *inboundmodel.Certificate
@@ -701,13 +701,13 @@ func (ds *dcrService) convertDCRToApplication(request *DCRRegistrationRequest) (
 		},
 	}
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   appID,
 		OUID: request.OUID,
 		Name: appName,
 		// Dynamic Client Registration (RFC 7591) has no concept of ThunderID's application type, and
 		// a DCR-registered client can take any shape, so it is always registered as custom.
-		Type:              model.ApplicationTypeCustom,
+		Type:              tidapplication.ApplicationTypeCustom,
 		URL:               request.ClientURI,
 		LogoURL:           request.LogoURI,
 		InboundAuthConfig: inboundAuthConfig,
@@ -780,7 +780,10 @@ func buildIDTokenConfig(request *DCRRegistrationRequest) *providers.IDTokenConfi
 }
 
 // convertApplicationToDCRResponse converts Application DTO to DCR registration response.
-func (ds *dcrService) convertApplicationToDCRResponse(appDTO *model.ApplicationDTO, originalClientName string) (
+func (ds *dcrService) convertApplicationToDCRResponse(
+	appDTO *tidapplication.ApplicationDTO,
+	originalClientName string,
+) (
 	*DCRRegistrationResponse, *tidcommon.ServiceError) {
 	if len(appDTO.InboundAuthConfig) == 0 || appDTO.InboundAuthConfig[0].OAuthConfig == nil {
 		return nil, &ErrorServerError

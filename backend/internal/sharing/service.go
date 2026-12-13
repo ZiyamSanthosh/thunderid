@@ -16,6 +16,8 @@ import (
 	"slices"
 	"sort"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -37,121 +39,150 @@ type SharingServiceInterface interface {
 	// CreatePolicy records one organization unit's decision about one resource. Exactly one policy
 	// exists per resource per initiating organization unit; a second create is refused.
 	CreatePolicy(
-		ctx context.Context, rt ResourceType, resourceID, owningOUID string, req PolicyRequest,
-	) (Policy, *tidcommon.ServiceError)
+		ctx context.Context, rt tidsharing.ResourceType, resourceID, owningOUID string, req tidsharing.PolicyRequest,
+	) (tidsharing.Policy, *tidcommon.ServiceError)
 	// LoadDeclarativeResources reads a resource type's declarative documents and declares the
 	// sharing policies they carry. Called once per shareable resource type, at startup.
 	LoadDeclarativeResources(ctx context.Context, cfg DeclarativeLoaderConfig) error
 	// CreateDeclarativePolicy records a policy declared by a resource file. It runs the identical
 	// validation, but the policy is held in memory and cannot later be edited through the API.
 	CreateDeclarativePolicy(
-		ctx context.Context, rt ResourceType, resourceID, owningOUID string, req PolicyRequest,
-	) (Policy, *tidcommon.ServiceError)
+		ctx context.Context, rt tidsharing.ResourceType, resourceID, owningOUID string, req tidsharing.PolicyRequest,
+	) (tidsharing.Policy, *tidcommon.ServiceError)
 	// UpdatePolicy replaces a policy's contents within the limits of its scope family.
-	UpdatePolicy(ctx context.Context, policyID string, req PolicyRequest) (Policy, *tidcommon.ServiceError)
+	UpdatePolicy(
+		ctx context.Context,
+		policyID string,
+		req tidsharing.PolicyRequest,
+	) (tidsharing.Policy, *tidcommon.ServiceError)
 	// RemovePolicies removes the policies the given organization units issued for one resource, the empty id
 	// meaning the owner, with the reshares beneath them that lose their standing. A unit the caller's document still
 	// names is kept, however the owner is written.
-	RemovePolicies(ctx context.Context, rt ResourceType, resourceID string, initiatingOUIDs, stillNamed []string,
+	RemovePolicies(
+		ctx context.Context,
+		rt tidsharing.ResourceType,
+		resourceID string,
+		initiatingOUIDs, stillNamed []string,
 	) (PolicyReplay, *PolicyReplayError)
 	// ReplacePoliciesForResource applies the policies an imported document carries for one resource.
-	ReplacePoliciesForResource(ctx context.Context, rt ResourceType, resourceID, owningOUID string,
-		requests []PolicyRequest) (PolicyReplay, *PolicyReplayError)
+	ReplacePoliciesForResource(ctx context.Context, rt tidsharing.ResourceType, resourceID, owningOUID string,
+		requests []tidsharing.PolicyRequest) (PolicyReplay, *PolicyReplayError)
 	// DeletePoliciesForResource removes every policy recorded for one resource; its delete must call it.
-	DeletePoliciesForResource(ctx context.Context, rt ResourceType, resourceID string) *tidcommon.ServiceError
+	DeletePoliciesForResource(
+		ctx context.Context,
+		rt tidsharing.ResourceType,
+		resourceID string,
+	) *tidcommon.ServiceError
 	// GetResourceDependencies reports the policies an organization unit issued, each of which keeps
 	// the unit from being deleted. It implements resourcedependency.Provider.
 	GetResourceDependencies(
 		ctx context.Context, resourceType, id string,
-	) ([]resourcedependency.ResourceDependency, error)
+	) ([]tidservices.ResourceDependency, error)
 	// DeletePolicy removes a policy and cleans up the state of every organization unit that loses
 	// visibility as a result.
 	DeletePolicy(ctx context.Context, policyID string) *tidcommon.ServiceError
 	// ValidateShareIntoChildOU checks, as the caller, that a resource may be shared into a direct child of its
 	// owner, and writes nothing. With resourceID empty the resource is about to be created in owningOUID.
 	ValidateShareIntoChildOU(
-		ctx context.Context, rt ResourceType, resourceID, owningOUID, targetOUID string,
+		ctx context.Context, rt tidsharing.ResourceType, resourceID, owningOUID, targetOUID string,
 	) *tidcommon.ServiceError
 	// ShareIntoChildOU shares a resource into a direct child of its owner, on the owner's authority. It does not
 	// authorize the caller: callers check first with ValidateShareIntoChildOU.
-	ShareIntoChildOU(ctx context.Context, rt ResourceType, resourceID, targetOUID string) *tidcommon.ServiceError
+	ShareIntoChildOU(
+		ctx context.Context,
+		rt tidsharing.ResourceType,
+		resourceID, targetOUID string,
+	) *tidcommon.ServiceError
 
 	// GetPolicy returns one policy by id.
-	GetPolicy(ctx context.Context, policyID string) (Policy, *tidcommon.ServiceError)
+	GetPolicy(ctx context.Context, policyID string) (tidsharing.Policy, *tidcommon.ServiceError)
 	// ListPolicies returns every policy recorded for a resource, unbounded. This is the whole-set
 	// read the framework itself uses; a management API wants GetPolicyList instead.
-	ListPolicies(ctx context.Context, rt ResourceType, resourceID string) ([]Policy, *tidcommon.ServiceError)
+	ListPolicies(
+		ctx context.Context,
+		rt tidsharing.ResourceType,
+		resourceID string,
+	) ([]tidsharing.Policy, *tidcommon.ServiceError)
 	// GetPolicyList returns one page of a resource's policies, for a management API to serve.
 	GetPolicyList(
-		ctx context.Context, rt ResourceType, resourceID string, limit, offset int,
-	) (PolicyList, *tidcommon.ServiceError)
+		ctx context.Context, rt tidsharing.ResourceType, resourceID string, limit, offset int,
+	) (tidsharing.PolicyList, *tidcommon.ServiceError)
 	// ExportPolicies returns a resource's policies in an order safe to replay sequentially.
 	ExportPolicies(
-		ctx context.Context, rt ResourceType, resourceID string,
+		ctx context.Context, rt tidsharing.ResourceType, resourceID string,
 	) ([]ReplayablePolicy, *tidcommon.ServiceError)
 
 	// IsVisible reports whether an organization unit can see a resource, as its owner or as a
 	// sharee. The owner is included, so this is not the same question as "has it been shared".
-	IsVisible(ctx context.Context, rt ResourceType, resourceID, ouID string) (bool, *tidcommon.ServiceError)
+	IsVisible(ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string) (bool, *tidcommon.ServiceError)
 	// IsSharedWith reports whether a sharing policy of a resource reaches an organization unit. It leaves ownership
 	// out, for a caller that has read the resource's owner already and found it is not the unit.
-	IsSharedWith(ctx context.Context, rt ResourceType, resourceID, ouID string) (bool, *tidcommon.ServiceError)
+	IsSharedWith(
+		ctx context.Context,
+		rt tidsharing.ResourceType,
+		resourceID, ouID string,
+	) (bool, *tidcommon.ServiceError)
 	// ListVisibleResourceIDs returns the resources of a type an organization unit can see through
 	// a sharing policy, sorted by ID. Resources it owns are not included: ownership is the resource
 	// type's own state, and this framework stores no resource rows to read it from.
 	ListVisibleResourceIDs(
-		ctx context.Context, rt ResourceType, ouID string,
+		ctx context.Context, rt tidsharing.ResourceType, ouID string,
 	) ([]string, *tidcommon.ServiceError)
 	// ListResourceSharedOUIDs returns the organization units a resource's policies reach. It is the reverse
 	// of ListVisibleResourceIDs and leaves the owner out the same way.
-	ListResourceSharedOUIDs(ctx context.Context, rt ResourceType, resourceID string) ([]string, *tidcommon.ServiceError)
+	ListResourceSharedOUIDs(
+		ctx context.Context,
+		rt tidsharing.ResourceType,
+		resourceID string,
+	) ([]string, *tidcommon.ServiceError)
 	// ResolveOverlayRules returns the effective rule per field for one organization unit.
 	ResolveOverlayRules(
-		ctx context.Context, rt ResourceType, resourceID, ouID string,
-	) (ResolvedOverlay, *tidcommon.ServiceError)
+		ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string,
+	) (tidsharing.ResolvedOverlay, *tidcommon.ServiceError)
 	// ResolveFieldRules is ResolveFieldRule for several field keys at once. What the organization unit stands in
 	// with respect to the resource is worked out once for all of them, so a caller that needs many keys pays for
 	// one resolution rather than one for each. It answers by key, and refuses the whole call for a key the type does
 	// not declare.
 	ResolveFieldRules(
-		ctx context.Context, rt ResourceType, resourceID, ouID string, fieldKeys []string,
+		ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string, fieldKeys []string,
 	) (map[string]FieldRule, *tidcommon.ServiceError)
 	// ResolveFieldRule returns the effective rule one organization unit holds for one field key, which may be a
 	// dynamic member the type does not enumerate.
 	ResolveFieldRule(
-		ctx context.Context, rt ResourceType, resourceID, ouID, fieldKey string,
+		ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID, fieldKey string,
 	) (FieldRule, *tidcommon.ServiceError)
 	// ResolveOverlayValues returns the effective value per field for one organization unit: what it
 	// chose for itself where its rule let it choose, and what the rule carries where it did not.
 	ResolveOverlayValues(
-		ctx context.Context, rt ResourceType, resourceID, ouID string,
+		ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string,
 	) (ResolvedValues, *tidcommon.ServiceError)
 
 	// ListOverlayValues returns the values every organization unit holds for a resource, by unit and then by field key.
 	// It reads what is stored and applies no rule, so a value a unit can no longer set is reported too.
 	ListOverlayValues(
-		ctx context.Context, rt ResourceType, resourceID string,
+		ctx context.Context, rt tidsharing.ResourceType, resourceID string,
 	) (map[string]map[string][]string, *tidcommon.ServiceError)
 	// SetOverlayValue records one organization unit's own value for one field of a shared resource.
 	// Refused when the unit cannot see the resource, when its rule pins the field, or when the
 	// value reaches outside what that rule offers.
 	SetOverlayValue(
-		ctx context.Context, rt ResourceType, resourceID, ouID, fieldKey string, value []string,
+		ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID, fieldKey string, value []string,
 	) *tidcommon.ServiceError
 	// DeleteOverlayValue drops an organization unit's own value for one field, returning the field
 	// to whatever its rule carries.
 	DeleteOverlayValue(
-		ctx context.Context, rt ResourceType, resourceID, ouID, fieldKey string,
+		ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID, fieldKey string,
 	) *tidcommon.ServiceError
 	// ReplaceOverlayValues sets the values an organization unit holds for the given fields, all in one transaction
 	// of the sharing store: a field named in values is set, and one that is not goes back to what its rule carries.
 	// Either every field is written or none is, whichever store holds the resource itself. A refusal names the field.
 	ReplaceOverlayValues(
-		ctx context.Context, rt ResourceType, resourceID, ouID string, fieldKeys []string, values map[string][]string,
+		ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string, fieldKeys []string,
+		values map[string][]string,
 	) *OverlayReplaceError
 	// RemoveField drops everything held for one field of a resource: the rule each policy states for it and the
 	// value every organization unit holds for it. It is for a resource that stops declaring the field.
-	RemoveField(ctx context.Context, rt ResourceType, resourceID, fieldKey string) *tidcommon.ServiceError
+	RemoveField(ctx context.Context, rt tidsharing.ResourceType, resourceID, fieldKey string) *tidcommon.ServiceError
 }
 
 // sharingService orchestrates policy storage, chain resolution and the resource type's own hooks. It
@@ -178,7 +209,7 @@ type sharingService struct {
 	// The caches are all derived from the policy graph, so any write clears them wholesale: one
 	// edit can change an unbounded number of resolved answers.
 	visibilityCache  cache.CacheInterface[bool]
-	overlayRuleCache cache.CacheInterface[ResolvedOverlay]
+	overlayRuleCache cache.CacheInterface[tidsharing.ResolvedOverlay]
 
 	allowChildOUCrossTreeSharing bool
 
@@ -203,7 +234,7 @@ func newSharingService(
 	ouEnumerator oupkg.HierarchyEnumeratorInterface,
 	transactioner providers.Transactioner,
 	visibilityCache cache.CacheInterface[bool],
-	overlayRuleCache cache.CacheInterface[ResolvedOverlay],
+	overlayRuleCache cache.CacheInterface[tidsharing.ResolvedOverlay],
 	allowChildOUCrossTreeSharing bool,
 ) SharingServiceInterface {
 	return &sharingService{
@@ -231,8 +262,8 @@ func (s *sharingService) RegisterResourceType(decl ResourceOverlayFieldDeclarati
 // create. A replay goes through this package's own path instead, since it keeps the id and version
 // its document carries.
 func (s *sharingService) CreatePolicy(
-	ctx context.Context, rt ResourceType, resourceID, owningOUID string, req PolicyRequest,
-) (Policy, *tidcommon.ServiceError) {
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, owningOUID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	// The id and the version are the framework's on an interactive create: a caller choosing
 	// either would be replaying something it has no document for.
 	req.ID = ""
@@ -249,12 +280,12 @@ func (s *sharingService) LoadDeclarativeResources(
 
 // CreateDeclarativePolicy records a policy a resource file declares.
 func (s *sharingService) CreateDeclarativePolicy(
-	ctx context.Context, rt ResourceType, resourceID, owningOUID string, req PolicyRequest,
-) (Policy, *tidcommon.ServiceError) {
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, owningOUID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	if s.fileStore == nil {
 		s.logger.Error(ctx, "Declarative policy declared while declarative resources are disabled",
 			log.String("resourceType", string(rt)), log.String("resourceID", resourceID))
-		return Policy{}, &tidcommon.InternalServerError
+		return tidsharing.Policy{}, &tidcommon.InternalServerError
 	}
 	return s.createPolicy(ctx, rt, resourceID, owningOUID, req, true)
 }
@@ -263,11 +294,11 @@ func (s *sharingService) CreateDeclarativePolicy(
 // policy is seeded into the in-memory store instead of the database, which is the only step the
 // two do differently.
 func (s *sharingService) createPolicy(
-	ctx context.Context, rt ResourceType, resourceID, owningOUID string, req PolicyRequest,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, owningOUID string, req tidsharing.PolicyRequest,
 	declared bool,
-) (Policy, *tidcommon.ServiceError) {
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	if _, ok := s.registry.get(rt); !ok {
-		return Policy{}, &ErrorResourceTypeNotRegistered
+		return tidsharing.Policy{}, &ErrorResourceTypeNotRegistered
 	}
 	// A stored policy's version counts the edits made to it in this deployment, so a new one starts
 	// at the first, wherever its request came from. A version a document carries describes edits
@@ -276,10 +307,13 @@ func (s *sharingService) createPolicy(
 		req.Version = 0
 	}
 	if resourceID == "" {
-		return Policy{}, withDetail(ErrorInvalidRequestFormat, "the resource is not named")
+		return tidsharing.Policy{}, withDetail(ErrorInvalidRequestFormat, "the resource is not named")
 	}
 	if owningOUID == "" {
-		return Policy{}, withDetail(ErrorInvalidRequestFormat, "the resource has no owning organization unit")
+		return tidsharing.Policy{}, withDetail(
+			ErrorInvalidRequestFormat,
+			"the resource has no owning organization unit",
+		)
 	}
 	initiatingOUID := req.InitiatingOUID
 	if initiatingOUID == "" {
@@ -288,29 +322,29 @@ func (s *sharingService) createPolicy(
 
 	if declared {
 		if svcErr := s.requireUsableDeclaredID(ctx, req.ID, rt, resourceID, initiatingOUID); svcErr != nil {
-			return Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 	} else if req.ID != "" {
 		id, svcErr := s.replayableStoredID(ctx, req.ID, rt, resourceID)
 		if svcErr != nil {
-			return Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 		req.ID = id
 	}
 
 	// One policy per organization unit per resource, checked before the insert.
 	if svcErr := s.requireSoleGovernor(ctx, rt, resourceID, initiatingOUID, declared); svcErr != nil {
-		return Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 
 	policy, svcErr := s.buildPolicy(ctx, rt, resourceID, owningOUID, initiatingOUID, req, declared)
 	if svcErr != nil {
-		return Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 
 	if declared {
 		if svcErr := s.notifyDeclaredPolicy(ctx, policy); svcErr != nil {
-			return Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 		s.fileStore.seed(policy)
 		s.clearCaches(ctx)
@@ -329,7 +363,7 @@ func (s *sharingService) createPolicy(
 		return s.dropObsoleteValues(txCtx, rt, resourceID)
 	}); err != nil {
 		if svcErr, stopped := hookFailure(err); stopped {
-			return Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 		// The check above and this insert are not atomic, so a concurrent create can take the one
 		// slot between them and leave this one rejected. Re-reading names the policy that won,
@@ -342,15 +376,15 @@ func (s *sharingService) createPolicy(
 		// a server error that describes neither.
 		existing, lookupErr := s.store.GetPolicyByInitiator(ctx, rt, resourceID, initiatingOUID)
 		if lookupErr == nil {
-			return Policy{}, withDetail(ErrorPolicyExists, "existing policy "+existing.ID)
+			return tidsharing.Policy{}, withDetail(ErrorPolicyExists, "existing policy "+existing.ID)
 		}
 		if policy.ID != "" {
 			if byID, idErr := s.store.GetPolicy(ctx, policy.ID); idErr == nil {
-				return Policy{}, withDetail(ErrorPolicyExists, "existing policy "+byID.ID)
+				return tidsharing.Policy{}, withDetail(ErrorPolicyExists, "existing policy "+byID.ID)
 			}
 		}
 		s.logger.Error(ctx, "Failed to create sharing policy", log.Error(err))
-		return Policy{}, &tidcommon.InternalServerError
+		return tidsharing.Policy{}, &tidcommon.InternalServerError
 	}
 	s.clearCaches(ctx)
 	return policy, nil
@@ -371,7 +405,7 @@ func (s *sharingService) createPolicy(
 // the database disagreeing about who governs a pair is an operator's problem to settle, so it is
 // reported rather than silently resolved in favor of one of them.
 func (s *sharingService) requireSoleGovernor(
-	ctx context.Context, rt ResourceType, resourceID, initiatingOUID string, declared bool,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, initiatingOUID string, declared bool,
 ) *tidcommon.ServiceError {
 	// A declaration re-applied from its own file replaces itself, so only a database row conflicts
 	// with it; an API create conflicts with either store, which is what the composite answers.
@@ -400,7 +434,7 @@ func (s *sharingService) requireSoleGovernor(
 // only holds together if the id comes from the file: an id minted here would differ on every
 // startup and every reshare beneath it would point at a policy that no longer exists.
 func (s *sharingService) requireUsableDeclaredID(
-	ctx context.Context, id string, rt ResourceType, resourceID, initiatingOUID string,
+	ctx context.Context, id string, rt tidsharing.ResourceType, resourceID, initiatingOUID string,
 ) *tidcommon.ServiceError {
 	if id == "" {
 		return withDetail(ErrorDeclaredPolicyIDRequired, string(rt)+" "+resourceID)
@@ -434,7 +468,7 @@ func (s *sharingService) requireUsableDeclaredID(
 // empty id. An id another policy of the same resource holds is a real conflict, answered as one
 // rather than as a failed insert.
 func (s *sharingService) replayableStoredID(
-	ctx context.Context, id string, rt ResourceType, resourceID string,
+	ctx context.Context, id string, rt tidsharing.ResourceType, resourceID string,
 ) (string, *tidcommon.ServiceError) {
 	holder, svcErr := s.GetPolicy(ctx, id)
 	switch {
@@ -451,25 +485,25 @@ func (s *sharingService) replayableStoredID(
 
 // buildPolicy validates a request and materializes its rules against what the initiator holds.
 func (s *sharingService) buildPolicy(
-	ctx context.Context, rt ResourceType, resourceID, owningOUID, initiatingOUID string,
-	req PolicyRequest, declared bool,
-) (Policy, *tidcommon.ServiceError) {
-	stage := stageShare
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, owningOUID, initiatingOUID string,
+	req tidsharing.PolicyRequest, declared bool,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
+	stage := tidsharing.StageShare
 	parentPolicyID := ""
 	if initiatingOUID != owningOUID {
-		stage = stageReshare
+		stage = tidsharing.StageReshare
 		visible, covering, svcErr := s.resolveVisibility(ctx, rt, resourceID, owningOUID, initiatingOUID)
 		if svcErr != nil {
-			return Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 		if !visible {
-			return Policy{}, withDetail(ErrorNotShared, initiatingOUID)
+			return tidsharing.Policy{}, withDetail(ErrorNotShared, initiatingOUID)
 		}
 		// Only a frontier unit may reshare: one the covering policy named and stopped at. Where
 		// that policy already reaches below the initiator, its descendants hold the resource on
 		// the granter's terms and there is nothing here left to grant.
 		if svcErr := requireFrontierUnit(covering); svcErr != nil {
-			return Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 		parentPolicyID = canonicalParentID(covering)
 	}
@@ -482,12 +516,12 @@ func (s *sharingService) buildPolicy(
 		generated, err := utils.GenerateUUIDv7()
 		if err != nil {
 			s.logger.Error(ctx, "Failed to generate a policy identifier", log.Error(err))
-			return Policy{}, &tidcommon.InternalServerError
+			return tidsharing.Policy{}, &tidcommon.InternalServerError
 		}
 		id = generated
 	}
 
-	policy := Policy{
+	policy := tidsharing.Policy{
 		ID:             id,
 		ResourceType:   rt,
 		ResourceID:     resourceID,
@@ -500,16 +534,16 @@ func (s *sharingService) buildPolicy(
 	}
 
 	if svcErr := s.buildSections(ctx, req, &policy); svcErr != nil {
-		return Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 
-	if svcErr := s.requireExclusionsInReach(ctx, policy.grants(), initiatingOUID); svcErr != nil {
-		return Policy{}, svcErr
+	if svcErr := s.requireExclusionsInReach(ctx, policyGrants(policy), initiatingOUID); svcErr != nil {
+		return tidsharing.Policy{}, svcErr
 	}
 
 	rules, svcErr := s.materializeRules(ctx, rt, resourceID, owningOUID, initiatingOUID, req)
 	if svcErr != nil {
-		return Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	policy.Rules = rules
 	return policy, nil
@@ -523,7 +557,7 @@ func (s *sharingService) buildPolicy(
 // own policy and by this one. The unit has to withdraw what it granted before the reach above it
 // can be widened.
 func (s *sharingService) requireEditLeavesFrontiersIntact(
-	ctx context.Context, proposed Policy,
+	ctx context.Context, proposed tidsharing.Policy,
 ) *tidcommon.ServiceError {
 	policies, err := s.store.ListAllPoliciesForResource(ctx, proposed.ResourceType, proposed.ResourceID)
 	if err != nil {
@@ -531,7 +565,7 @@ func (s *sharingService) requireEditLeavesFrontiersIntact(
 		return &tidcommon.InternalServerError
 	}
 
-	grants := proposed.grants()
+	grants := policyGrants(proposed)
 	for _, p := range policies {
 		if p.ID == proposed.ID || p.InitiatingOUID == proposed.InitiatingOUID {
 			continue
@@ -642,7 +676,7 @@ func cascadingScope(scope grantScope) bool {
 // hand on.
 func requireFrontierUnit(covering []Coverage) *tidcommon.ServiceError {
 	for _, c := range covering {
-		for _, g := range c.Policy.grants() {
+		for _, g := range policyGrants(c.Policy) {
 			if g.ref == c.Grant && !cascadingScope(g.scope) {
 				return nil
 			}
@@ -658,7 +692,7 @@ func requireFrontierUnit(covering []Coverage) *tidcommon.ServiceError {
 // keeps a unit from being reached twice by one policy: a blanket grant has one set of terms for
 // everything it reaches, and a unit wanting terms of its own is named in a selected section.
 func (s *sharingService) buildSections(
-	ctx context.Context, req PolicyRequest, policy *Policy,
+	ctx context.Context, req tidsharing.PolicyRequest, policy *tidsharing.Policy,
 ) *tidcommon.ServiceError {
 	if req.AllUnits == nil && req.ChildUnits == nil && req.OtherTreeRoots == nil {
 		return withDetail(ErrorInvalidRequestFormat, "the policy reaches no organization unit")
@@ -673,17 +707,17 @@ func (s *sharingService) buildSections(
 		if req.ChildUnits != nil || req.OtherTreeRoots != nil {
 			return withDetail(ErrorInvalidRequestFormat, fmt.Sprintf(
 				"%s cannot be combined with %s or %s",
-				SectionAllUnits, SectionChildUnits, SectionOtherTreeRoots))
+				tidsharing.SectionAllUnits, tidsharing.SectionChildUnits, tidsharing.SectionOtherTreeRoots))
 		}
 		// Reaching every organization unit is the owner's call alone, and only as a first hop.
-		if !isOwner || policy.Stage != stageShare {
-			return withDetail(ErrorInvalidTargetOU, string(SectionAllUnits)+" is owner-only")
+		if !isOwner || policy.Stage != tidsharing.StageShare {
+			return withDetail(ErrorInvalidTargetOU, string(tidsharing.SectionAllUnits)+" is owner-only")
 		}
 		// Reaching every organization unit necessarily leaves the initiator's own tree.
 		if svcErr := s.requireCrossTreeAllowed(ctx, initiatingOUID); svcErr != nil {
 			return svcErr
 		}
-		policy.AllUnits = &AllUnits{ExcludedOUIDs: utils.UniqueStrings(req.AllUnits.ExcludedOUIDs)}
+		policy.AllUnits = &tidsharing.AllUnits{ExcludedOUIDs: utils.UniqueStrings(req.AllUnits.ExcludedOUIDs)}
 		return nil
 	}
 
@@ -703,7 +737,7 @@ func (s *sharingService) buildSections(
 		// Another tree is reached by the resource's owner and by nobody else: a unit the resource
 		// was shared to hands it on beneath itself, never sideways.
 		if !isOwner {
-			return withDetail(ErrorInvalidTargetOU, string(SectionOtherTreeRoots)+" is owner-only")
+			return withDetail(ErrorInvalidTargetOU, string(tidsharing.SectionOtherTreeRoots)+" is owner-only")
 		}
 		otherTreeRoots, svcErr := s.buildOtherTreeRoots(ctx, *req.OtherTreeRoots, initiatingOUID, seen)
 		if svcErr != nil {
@@ -716,37 +750,40 @@ func (s *sharingService) buildSections(
 
 // buildChildUnits validates the decision about the units beneath the initiator.
 func (s *sharingService) buildChildUnits(
-	ctx context.Context, req ChildUnitsRequest, initiatingOUID string, seen map[string]struct{},
-) (*ChildUnits, *tidcommon.ServiceError) {
+	ctx context.Context, req tidsharing.ChildUnitsRequest, initiatingOUID string, seen map[string]struct{},
+) (*tidsharing.ChildUnits, *tidcommon.ServiceError) {
 	switch req.Mode {
-	case ChildUnitsAll:
+	case tidsharing.ChildUnitsAll:
 		if len(req.Units) > 0 {
-			return nil, modeTakesNo(SectionChildUnits, string(req.Mode), "units")
+			return nil, modeTakesNo(tidsharing.SectionChildUnits, string(req.Mode), "units")
 		}
-		return &ChildUnits{
-			Mode:          ChildUnitsAll,
+		return &tidsharing.ChildUnits{
+			Mode:          tidsharing.ChildUnitsAll,
 			ExcludedOUIDs: utils.UniqueStrings(req.ExcludedOUIDs),
 		}, nil
 
-	case ChildUnitsSelected:
+	case tidsharing.ChildUnitsSelected:
 		// A named unit is either reached or left out of the list, and it holds the resource on
 		// the terms stated beside it, so neither blanket field has anything to apply to.
 		if len(req.ExcludedOUIDs) > 0 {
-			return nil, modeTakesNo(SectionChildUnits, string(req.Mode), "excludedOuIds")
+			return nil, modeTakesNo(tidsharing.SectionChildUnits, string(req.Mode), "excludedOuIds")
 		}
 		if len(req.OverlayRules) > 0 {
-			return nil, modeTakesNo(SectionChildUnits, string(req.Mode), "overlayRules of its own")
+			return nil, modeTakesNo(tidsharing.SectionChildUnits, string(req.Mode), "overlayRules of its own")
 		}
 		if len(req.Units) == 0 {
-			return nil, modeNamesNothing(SectionChildUnits, string(req.Mode))
+			return nil, modeNamesNothing(tidsharing.SectionChildUnits, string(req.Mode))
 		}
 
-		out := &ChildUnits{Mode: ChildUnitsSelected, Units: make([]ChildUnit, 0, len(req.Units))}
+		out := &tidsharing.ChildUnits{
+			Mode:  tidsharing.ChildUnitsSelected,
+			Units: make([]tidsharing.ChildUnit, 0, len(req.Units)),
+		}
 		for _, u := range req.Units {
 			if u.OUID == "" {
 				return nil, withDetail(ErrorInvalidRequestFormat, "a child unit needs an ouId")
 			}
-			if u.Reach != ReachUnit && u.Reach != ReachSubtree {
+			if u.Reach != tidsharing.ReachUnit && u.Reach != tidsharing.ReachSubtree {
 				return nil, withDetail(ErrorInvalidRequestFormat,
 					fmt.Sprintf("unknown reach %q for %s", u.Reach, u.OUID))
 			}
@@ -756,25 +793,25 @@ func (s *sharingService) buildChildUnits(
 			if svcErr := nameOnce(seen, u.OUID); svcErr != nil {
 				return nil, svcErr
 			}
-			out.Units = append(out.Units, ChildUnit{OUID: u.OUID, Reach: u.Reach})
+			out.Units = append(out.Units, tidsharing.ChildUnit{OUID: u.OUID, Reach: u.Reach})
 		}
 		return out, nil
 
 	default:
 		return nil, withDetail(ErrorInvalidRequestFormat,
-			fmt.Sprintf("unknown %s mode %q", SectionChildUnits, req.Mode))
+			fmt.Sprintf("unknown %s mode %q", tidsharing.SectionChildUnits, req.Mode))
 	}
 }
 
 // buildOtherTreeRoots validates the decision about the roots of other trees. The caller has already
 // established that the initiator owns the resource.
 func (s *sharingService) buildOtherTreeRoots(
-	ctx context.Context, req OtherTreeRootsRequest, initiatingOUID string, seen map[string]struct{},
-) (*OtherTreeRoots, *tidcommon.ServiceError) {
+	ctx context.Context, req tidsharing.OtherTreeRootsRequest, initiatingOUID string, seen map[string]struct{},
+) (*tidsharing.OtherTreeRoots, *tidcommon.ServiceError) {
 	switch req.Mode {
-	case OtherTreeRootsAll:
+	case tidsharing.OtherTreeRootsAll:
 		if len(req.Units) > 0 {
-			return nil, modeTakesNo(SectionOtherTreeRoots, string(req.Mode), "units")
+			return nil, modeTakesNo(tidsharing.SectionOtherTreeRoots, string(req.Mode), "units")
 		}
 		if svcErr := s.requireCrossTreeAllowed(ctx, initiatingOUID); svcErr != nil {
 			return nil, svcErr
@@ -790,20 +827,23 @@ func (s *sharingService) buildOtherTreeRoots(
 		if ownRoot != initiatingOUID && !slices.Contains(excluded, ownRoot) {
 			excluded = append(excluded, ownRoot)
 		}
-		return &OtherTreeRoots{Mode: OtherTreeRootsAll, ExcludedOUIDs: excluded}, nil
+		return &tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsAll, ExcludedOUIDs: excluded}, nil
 
-	case OtherTreeRootsSelected:
+	case tidsharing.OtherTreeRootsSelected:
 		if len(req.ExcludedOUIDs) > 0 {
-			return nil, modeTakesNo(SectionOtherTreeRoots, string(req.Mode), "excludedOuIds")
+			return nil, modeTakesNo(tidsharing.SectionOtherTreeRoots, string(req.Mode), "excludedOuIds")
 		}
 		if len(req.OverlayRules) > 0 {
-			return nil, modeTakesNo(SectionOtherTreeRoots, string(req.Mode), "overlayRules of its own")
+			return nil, modeTakesNo(tidsharing.SectionOtherTreeRoots, string(req.Mode), "overlayRules of its own")
 		}
 		if len(req.Units) == 0 {
-			return nil, modeNamesNothing(SectionOtherTreeRoots, string(req.Mode))
+			return nil, modeNamesNothing(tidsharing.SectionOtherTreeRoots, string(req.Mode))
 		}
 
-		out := &OtherTreeRoots{Mode: OtherTreeRootsSelected, Units: make([]string, 0, len(req.Units))}
+		out := &tidsharing.OtherTreeRoots{
+			Mode:  tidsharing.OtherTreeRootsSelected,
+			Units: make([]string, 0, len(req.Units)),
+		}
 		for _, root := range req.Units {
 			if root.OUID == "" {
 				return nil, withDetail(ErrorInvalidRequestFormat, "a root unit needs an ouId")
@@ -820,7 +860,7 @@ func (s *sharingService) buildOtherTreeRoots(
 
 	default:
 		return nil, withDetail(ErrorInvalidRequestFormat,
-			fmt.Sprintf("unknown %s mode %q", SectionOtherTreeRoots, req.Mode))
+			fmt.Sprintf("unknown %s mode %q", tidsharing.SectionOtherTreeRoots, req.Mode))
 	}
 }
 
@@ -834,14 +874,14 @@ func nameOnce(seen map[string]struct{}, ouID string) *tidcommon.ServiceError {
 }
 
 // modeTakesNo reports a section carrying a field its mode has no use for.
-func modeTakesNo(section Section, mode, field string) *tidcommon.ServiceError {
+func modeTakesNo(section tidsharing.Section, mode, field string) *tidcommon.ServiceError {
 	return withDetail(ErrorInvalidRequestFormat,
 		fmt.Sprintf("%s with mode %s takes no %s", section, mode, field))
 }
 
 // modeNamesNothing reports a selected section naming no organization unit, which states a decision
 // to reach nobody. Leaving the section out says that.
-func modeNamesNothing(section Section, mode string) *tidcommon.ServiceError {
+func modeNamesNothing(section tidsharing.Section, mode string) *tidcommon.ServiceError {
 	return withDetail(ErrorInvalidRequestFormat,
 		fmt.Sprintf("%s with mode %s names no organization unit", section, mode))
 }
@@ -927,15 +967,18 @@ func (s *sharingService) treeRootOf(ctx context.Context, ouID string) (string, *
 // materializeRules folds every requested rule against what the initiating organization unit itself
 // holds, and stores the result. Resolving at write means a read is one lookup rather than a walk.
 func (s *sharingService) materializeRules(
-	ctx context.Context, rt ResourceType, resourceID, owningOUID, initiatingOUID string, req PolicyRequest,
-) ([]StoredRule, *tidcommon.ServiceError) {
+	ctx context.Context,
+	rt tidsharing.ResourceType,
+	resourceID, owningOUID, initiatingOUID string,
+	req tidsharing.PolicyRequest,
+) ([]tidsharing.StoredRule, *tidcommon.ServiceError) {
 	initiatorRules, _, svcErr := s.initiatorEffectiveRules(ctx, rt, resourceID, owningOUID, initiatingOUID)
 	if svcErr != nil {
 		return nil, svcErr
 	}
 
-	var out []StoredRule
-	for _, g := range req.requestedGrants() {
+	var out []tidsharing.StoredRule
+	for _, g := range requestedGrantsOf(req) {
 		for fieldKey, requested := range g.rules {
 			stored, svcErr := s.narrowOne(
 				ctx, rt, resourceID, fieldKey, g.ref, initiatingOUID, initiatorRules, requested)
@@ -956,7 +999,7 @@ func (s *sharingService) materializeRules(
 // therefore has to resolve one, and both ways of failing to, not implementing the capability and
 // answering with an empty string, are refused here rather than papered over with a default.
 func (s *sharingService) containmentFor(
-	ctx context.Context, rt ResourceType, resourceID, fieldKey string, kind FieldKind,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, fieldKey string, kind FieldKind,
 ) (containment, *tidcommon.ServiceError) {
 	delimiter := ""
 	if kind == FieldHierarchy {
@@ -993,20 +1036,20 @@ func (s *sharingService) containmentFor(
 // tightening its own resource. The type's member check is not repeated: the clamped result cannot
 // exceed the ceiling, and that ceiling's own members were validated when it was written.
 func (s *sharingService) clampOne(
-	ctx context.Context, rt ResourceType, resourceID, fieldKey string, ref GrantRef,
-	initiatorRules map[string]OverlayRule, requested OverlayRule,
-) (StoredRule, *tidcommon.ServiceError) {
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, fieldKey string, ref tidsharing.GrantRef,
+	initiatorRules map[string]tidsharing.OverlayRule, requested tidsharing.OverlayRule,
+) (tidsharing.StoredRule, *tidcommon.ServiceError) {
 	decl, ok := s.registry.field(rt, fieldKey)
 	if !ok {
-		return StoredRule{}, withDetail(ErrorUnknownFieldKey, fieldKey)
+		return tidsharing.StoredRule{}, withDetail(ErrorUnknownFieldKey, fieldKey)
 	}
 	c, svcErr := s.containmentFor(ctx, rt, resourceID, fieldKey, decl.Kind)
 	if svcErr != nil {
-		return StoredRule{}, svcErr
+		return tidsharing.StoredRule{}, svcErr
 	}
 	parent := s.effectiveOrDefault(rt, fieldKey, initiatorRules)
 
-	return StoredRule{
+	return tidsharing.StoredRule{
 		FieldKey:  fieldKey,
 		Grant:     ref,
 		Resolved:  copyRule(c.clamp(parent, requested)),
@@ -1016,32 +1059,37 @@ func (s *sharingService) clampOne(
 
 // narrowOne folds one requested rule and reports the offending field on rejection.
 func (s *sharingService) narrowOne(
-	ctx context.Context, rt ResourceType, resourceID, fieldKey string, ref GrantRef, initiatingOUID string,
-	initiatorRules map[string]OverlayRule, requested OverlayRule,
-) (StoredRule, *tidcommon.ServiceError) {
+	ctx context.Context,
+	rt tidsharing.ResourceType,
+	resourceID, fieldKey string,
+	ref tidsharing.GrantRef,
+	initiatingOUID string,
+	initiatorRules map[string]tidsharing.OverlayRule,
+	requested tidsharing.OverlayRule,
+) (tidsharing.StoredRule, *tidcommon.ServiceError) {
 	decl, ok := s.registry.field(rt, fieldKey)
 	if !ok {
-		return StoredRule{}, withDetail(ErrorUnknownFieldKey, fieldKey)
+		return tidsharing.StoredRule{}, withDetail(ErrorUnknownFieldKey, fieldKey)
 	}
-	if decl.EditableOnly && !requested.statesEditableOnly() {
-		return StoredRule{}, withDetail(ErrorEditableOnlyRule, fieldKey)
+	if decl.EditableOnly && !requested.StatesEditableOnly() {
+		return tidsharing.StoredRule{}, withDetail(ErrorEditableOnlyRule, fieldKey)
 	}
 	if svcErr := s.validateMembers(ctx, rt, resourceID, fieldKey, initiatingOUID, requested); svcErr != nil {
-		return StoredRule{}, svcErr
+		return tidsharing.StoredRule{}, svcErr
 	}
 
 	c, svcErr := s.containmentFor(ctx, rt, resourceID, fieldKey, decl.Kind)
 	if svcErr != nil {
-		return StoredRule{}, svcErr
+		return tidsharing.StoredRule{}, svcErr
 	}
 	parent := s.effectiveOrDefault(rt, fieldKey, initiatorRules)
 
 	resolved, err := c.narrow(parent, requested)
 	if err != nil {
-		return StoredRule{}, mapEngineError(err, fieldKey)
+		return tidsharing.StoredRule{}, mapEngineError(err, fieldKey)
 	}
 
-	return StoredRule{
+	return tidsharing.StoredRule{
 		FieldKey:  fieldKey,
 		Grant:     ref,
 		Resolved:  copyRule(resolved),
@@ -1052,7 +1100,10 @@ func (s *sharingService) narrowOne(
 // validateMembers asks the resource type whether the initiator may name these members, because
 // nothing in the narrowing algebra stops an organization unit pinning an id belonging to another.
 func (s *sharingService) validateMembers(
-	ctx context.Context, rt ResourceType, resourceID, fieldKey, initiatingOUID string, r OverlayRule,
+	ctx context.Context,
+	rt tidsharing.ResourceType,
+	resourceID, fieldKey, initiatingOUID string,
+	r tidsharing.OverlayRule,
 ) *tidcommon.ServiceError {
 	var members []string
 	for _, set := range []*[]string{r.Value, r.AllowedValues, r.ExcludedValues} {
@@ -1101,8 +1152,8 @@ func (s *sharingService) validateMembers(
 // effectiveOrDefault returns the initiator's own rule for a field, falling back to the coarser
 // field it declares and then to the type's declared default.
 func (s *sharingService) effectiveOrDefault(
-	rt ResourceType, fieldKey string, initiatorRules map[string]OverlayRule,
-) OverlayRule {
+	rt tidsharing.ResourceType, fieldKey string, initiatorRules map[string]tidsharing.OverlayRule,
+) tidsharing.OverlayRule {
 	if r, ok := initiatorRules[fieldKey]; ok {
 		return r
 	}
@@ -1119,7 +1170,7 @@ func (s *sharingService) effectiveOrDefault(
 			return d
 		}
 	}
-	return OverlayRule{}
+	return tidsharing.OverlayRule{}
 }
 
 // initiatorEffectiveRules resolves what the initiating organization unit itself holds, through the
@@ -1129,10 +1180,10 @@ func (s *sharingService) effectiveOrDefault(
 // worked out. A caller that skipped that would read an empty rule set as "no opinion" and reach for
 // the type's defaults, which have nothing to do with the ceiling the initiator actually held.
 func (s *sharingService) initiatorEffectiveRules(
-	ctx context.Context, rt ResourceType, resourceID, owningOUID, initiatingOUID string,
-) (map[string]OverlayRule, bool, *tidcommon.ServiceError) {
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, owningOUID, initiatingOUID string,
+) (map[string]tidsharing.OverlayRule, bool, *tidcommon.ServiceError) {
 	if initiatingOUID == owningOUID {
-		return map[string]OverlayRule{}, true, nil
+		return map[string]tidsharing.OverlayRule{}, true, nil
 	}
 	// Uncached on purpose: this runs inside the write transaction.
 	resolved, svcErr := s.resolveOverlayRules(ctx, rt, resourceID, initiatingOUID)
@@ -1152,7 +1203,7 @@ func (s *sharingService) initiatorEffectiveRules(
 // reach, is applied as a rewrite that keeps the reshares the new policy still covers and removes the
 // rest.
 func (s *sharingService) ReplacePoliciesForResource(
-	ctx context.Context, rt ResourceType, resourceID, owningOUID string, requests []PolicyRequest,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, owningOUID string, requests []tidsharing.PolicyRequest,
 ) (PolicyReplay, *PolicyReplayError) {
 	var (
 		replay    PolicyReplay
@@ -1169,7 +1220,7 @@ func (s *sharingService) ReplacePoliciesForResource(
 
 // replacePoliciesForResource is ReplacePoliciesForResource without revoking what the change takes away.
 func (s *sharingService) replacePoliciesForResource(
-	ctx context.Context, rt ResourceType, resourceID, owningOUID string, requests []PolicyRequest,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, owningOUID string, requests []tidsharing.PolicyRequest,
 ) (PolicyReplay, *PolicyReplayError) {
 	var replay PolicyReplay
 	if len(requests) == 0 {
@@ -1221,7 +1272,7 @@ func (s *sharingService) replacePoliciesForResource(
 // in the two, the owner as an explicit id in one and left blank in the other, reads as dropped when it is not.
 // Both lists are resolved against the owner the resource really has, and a unit in both is kept.
 func (s *sharingService) RemovePolicies(
-	ctx context.Context, rt ResourceType, resourceID string, initiatingOUIDs, stillNamed []string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID string, initiatingOUIDs, stillNamed []string,
 ) (PolicyReplay, *PolicyReplayError) {
 	var (
 		replay    PolicyReplay
@@ -1238,7 +1289,7 @@ func (s *sharingService) RemovePolicies(
 
 // removePolicies is RemovePolicies without revoking what the removal takes away.
 func (s *sharingService) removePolicies(
-	ctx context.Context, rt ResourceType, resourceID string, initiatingOUIDs, stillNamed []string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID string, initiatingOUIDs, stillNamed []string,
 ) (PolicyReplay, *PolicyReplayError) {
 	var replay PolicyReplay
 	if len(initiatingOUIDs) == 0 {
@@ -1311,7 +1362,11 @@ func (s *sharingService) removePolicies(
 // reportRemoved records in the replay every policy that existed before it and is gone after it, which
 // is what the document removed and what the cleanup beneath it took along.
 func (s *sharingService) reportRemoved(
-	ctx context.Context, rt ResourceType, resourceID string, before []Policy, replay *PolicyReplay,
+	ctx context.Context,
+	rt tidsharing.ResourceType,
+	resourceID string,
+	before []tidsharing.Policy,
+	replay *PolicyReplay,
 ) error {
 	after, err := s.store.ListAllPoliciesForResource(ctx, rt, resourceID)
 	if err != nil {
@@ -1326,7 +1381,7 @@ func (s *sharingService) reportRemoved(
 			continue
 		}
 		replay.Removed = append(replay.Removed, RemovedPolicy{
-			PolicyID: p.ID, InitiatingOUID: p.InitiatingOUID, Reshare: p.Stage == stageReshare})
+			PolicyID: p.ID, InitiatingOUID: p.InitiatingOUID, Reshare: p.Stage == tidsharing.StageReshare})
 	}
 	return nil
 }
@@ -1334,19 +1389,19 @@ func (s *sharingService) reportRemoved(
 // policyOfInitiator reads the policy one organization unit holds for a resource, as it stands at
 // this point in a replay. A unit holding none is the create case rather than a failure.
 func (s *sharingService) policyOfInitiator(
-	ctx context.Context, rt ResourceType, resourceID, initiatingOUID string, index int,
-) (Policy, bool, *PolicyReplayError) {
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, initiatingOUID string, index int,
+) (tidsharing.Policy, bool, *PolicyReplayError) {
 	policy, err := s.store.GetPolicyByInitiator(ctx, rt, resourceID, initiatingOUID)
 	switch {
 	case err == nil:
 		return policy, true, nil
 	case errors.Is(err, errPolicyNotFound):
-		return Policy{}, false, nil
+		return tidsharing.Policy{}, false, nil
 	default:
 		s.logger.Error(ctx, "Failed to read the policy an organization unit holds while replaying",
 			log.String("resourceType", string(rt)), log.String("resourceID", resourceID),
 			log.String("initiatingOUID", initiatingOUID), log.Error(err))
-		return Policy{}, false, &PolicyReplayError{
+		return tidsharing.Policy{}, false, &PolicyReplayError{
 			Index: index, InitiatingOUID: initiatingOUID, Err: &tidcommon.InternalServerError}
 	}
 }
@@ -1354,7 +1409,7 @@ func (s *sharingService) policyOfInitiator(
 // replayPolicies applies each of the document's policies in turn. It is the body of
 // ReplacePoliciesForResource, kept apart so the transaction wrapping it stays readable.
 func (s *sharingService) replayPolicies(
-	ctx context.Context, rt ResourceType, resourceID, owningOUID string, requests []PolicyRequest,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, owningOUID string, requests []tidsharing.PolicyRequest,
 	replay *PolicyReplay,
 ) *PolicyReplayError {
 	for i, req := range requests {
@@ -1407,18 +1462,18 @@ func (s *sharingService) replayPolicies(
 
 // UpdatePolicy replaces a policy's contents within the limits of its scope family.
 func (s *sharingService) UpdatePolicy(
-	ctx context.Context, policyID string, req PolicyRequest,
-) (Policy, *tidcommon.ServiceError) {
+	ctx context.Context, policyID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	current, svcErr := s.GetPolicy(ctx, policyID)
 	if svcErr != nil {
-		return Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
-	var updated Policy
+	var updated tidsharing.Policy
 	if revokeErr := s.revokeAround(ctx, current.ResourceType, current.ResourceID, func(ctx context.Context) bool {
 		updated, svcErr = s.updatePolicy(ctx, policyID, req, false)
 		return svcErr == nil
 	}); revokeErr != nil {
-		return Policy{}, revokeErr
+		return tidsharing.Policy{}, revokeErr
 	}
 	return updated, svcErr
 }
@@ -1427,42 +1482,42 @@ func (s *sharingService) UpdatePolicy(
 // refusals that protect other people's reach and instead lets the cleanup after the write remove
 // what the new policy no longer covers: the reshares beneath it and the values their units saved.
 func (s *sharingService) updatePolicy(
-	ctx context.Context, policyID string, req PolicyRequest, replacing bool,
-) (Policy, *tidcommon.ServiceError) {
+	ctx context.Context, policyID string, req tidsharing.PolicyRequest, replacing bool,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	current, svcErr := s.GetPolicy(ctx, policyID)
 	if svcErr != nil {
-		return Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	// A declared policy is its file, and never has a stored row. Changing where sharing starts is
 	// an edit to that file; what an organization unit the declaration reached may do here is issue
 	// a policy of its own, which is a reshare rather than a change to this policy's reach.
 	if current.Declared {
-		return Policy{}, &ErrorPolicyDeclared
+		return tidsharing.Policy{}, &ErrorPolicyDeclared
 	}
 
 	proposed, svcErr := s.buildPolicy(ctx, current.ResourceType, current.ResourceID,
 		current.OwningOUID, current.InitiatingOUID, req, false)
 	if svcErr != nil {
-		return Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	proposed.ID = current.ID
 	proposed.Version = current.Version
 
 	if replacing {
 		if req.Version != current.Version {
-			return Policy{}, &ErrorVersionMismatch
+			return tidsharing.Policy{}, &ErrorVersionMismatch
 		}
 	} else {
 		if err := validateEdit(
 			current, proposed, req.Version, current.Version,
 		); err != nil {
-			return Policy{}, mapEditError(err)
+			return tidsharing.Policy{}, mapEditError(err)
 		}
 		if svcErr := s.blanketRulesNarrowOnly(ctx, current, proposed); svcErr != nil {
-			return Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 		if svcErr := s.requireEditLeavesFrontiersIntact(ctx, proposed); svcErr != nil {
-			return Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 	}
 
@@ -1497,13 +1552,13 @@ func (s *sharingService) updatePolicy(
 		return s.dropObsoleteValues(txCtx, current.ResourceType, current.ResourceID)
 	}); err != nil {
 		if svcErr, stopped := hookFailure(err); stopped {
-			return Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 		if errors.Is(err, errPolicyNotFound) {
-			return Policy{}, &ErrorVersionMismatch
+			return tidsharing.Policy{}, &ErrorVersionMismatch
 		}
 		s.logger.Error(ctx, "Failed to update sharing policy", log.Error(err))
-		return Policy{}, &tidcommon.InternalServerError
+		return tidsharing.Policy{}, &tidcommon.InternalServerError
 	}
 
 	s.clearCaches(ctx)
@@ -1531,16 +1586,16 @@ func canonicalParentID(covering []Coverage) string {
 // blanketRulesNarrowOnly reports whether an edit keeps every restriction a blanket grant's rules
 // currently carry.
 func (s *sharingService) blanketRulesNarrowOnly(
-	ctx context.Context, current, proposed Policy,
+	ctx context.Context, current, proposed tidsharing.Policy,
 ) *tidcommon.ServiceError {
 	// ruleKey identifies one stored rule: a field and the grant carrying it. A grant is named by
 	// what it selects, so the same grant carries the same key on both sides of an edit.
 	type ruleKey struct {
 		fieldKey string
-		grant    GrantRef
+		grant    tidsharing.GrantRef
 	}
 
-	next := make(map[ruleKey]OverlayRule, len(proposed.Rules))
+	next := make(map[ruleKey]tidsharing.OverlayRule, len(proposed.Rules))
 	for _, r := range proposed.Rules {
 		next[ruleKey{r.FieldKey, r.Grant}] = r.Resolved
 	}
@@ -1578,15 +1633,15 @@ func (s *sharingService) blanketRulesNarrowOnly(
 // and it still holds for a frontier unit whose covering policy was declarative and so left no
 // parent to walk from. The order is shallowest initiator first, since a covering policy's initiator
 // always sits above the unit it covers, so each ceiling is rebuilt before the rules clamped to it.
-func (s *sharingService) rematerializeDependents(ctx context.Context, edited Policy) error {
+func (s *sharingService) rematerializeDependents(ctx context.Context, edited tidsharing.Policy) error {
 	policies, err := s.store.ListAllPoliciesForResource(ctx, edited.ResourceType, edited.ResourceID)
 	if err != nil {
 		return err
 	}
 
-	dependents := make([]Policy, 0, len(policies))
+	dependents := make([]tidsharing.Policy, 0, len(policies))
 	for _, p := range policies {
-		if p.ID == edited.ID || p.Declared || p.Stage != stageReshare {
+		if p.ID == edited.ID || p.Declared || p.Stage != tidsharing.StageReshare {
 			continue
 		}
 		dependents = append(dependents, p)
@@ -1612,7 +1667,7 @@ func (s *sharingService) rematerializeDependents(ctx context.Context, edited Pol
 			continue
 		}
 
-		rebuilt := make([]StoredRule, 0, len(descendant.Rules))
+		rebuilt := make([]tidsharing.StoredRule, 0, len(descendant.Rules))
 		for _, stored := range descendant.Rules {
 			// Re-narrowing starts from the original request, so an ancestor that later widens
 			// again restores what it had clamped rather than ratcheting permanently downward.
@@ -1649,8 +1704,8 @@ func (s *sharingService) rematerializeDependents(ctx context.Context, edited Pol
 // A policy whose initiator no longer exists is left out. It has no ceiling to be re-narrowed
 // against, and the cleanup after the edit removes it.
 func (s *sharingService) orderByInitiatorDepth(
-	ctx context.Context, policies []Policy,
-) ([]Policy, *tidcommon.ServiceError) {
+	ctx context.Context, policies []tidsharing.Policy,
+) ([]tidsharing.Policy, *tidcommon.ServiceError) {
 	depth := make(map[string]int, len(policies))
 	gone := make(map[string]struct{})
 	for _, p := range policies {
@@ -1671,7 +1726,7 @@ func (s *sharingService) orderByInitiatorDepth(
 		depth[p.InitiatingOUID] = len(ancestors)
 	}
 
-	out := make([]Policy, 0, len(policies))
+	out := make([]tidsharing.Policy, 0, len(policies))
 	for _, p := range policies {
 		if _, isGone := gone[p.InitiatingOUID]; !isGone {
 			out = append(out, p)
@@ -1692,17 +1747,17 @@ func (s *sharingService) orderByInitiatorDepth(
 // edit of that resource. The unit's policies have to be removed before the unit can be.
 func (s *sharingService) GetResourceDependencies(
 	ctx context.Context, resourceType, id string,
-) ([]resourcedependency.ResourceDependency, error) {
+) ([]tidservices.ResourceDependency, error) {
 	if resourceType != resourcedependency.ResourceTypeOU {
-		return []resourcedependency.ResourceDependency{}, nil
+		return []tidservices.ResourceDependency{}, nil
 	}
 	issued, err := s.store.ListPoliciesIssuedBy(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	deps := make([]resourcedependency.ResourceDependency, 0, len(issued))
+	deps := make([]tidservices.ResourceDependency, 0, len(issued))
 	for _, p := range issued {
-		deps = append(deps, resourcedependency.ResourceDependency{
+		deps = append(deps, tidservices.ResourceDependency{
 			ResourceType:     resourcedependency.ResourceTypeSharingPolicy,
 			ID:               p.ID,
 			DisplayName:      fmt.Sprintf("%s %s", p.ResourceType, p.ResourceID),
@@ -1719,7 +1774,7 @@ func (s *sharingService) GetResourceDependencies(
 // be gone by the time it is reached. That is the shape of the walk rather than a failure, so a
 // policy that is no longer there is skipped.
 func (s *sharingService) DeletePoliciesForResource(
-	ctx context.Context, rt ResourceType, resourceID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID string,
 ) *tidcommon.ServiceError {
 	policies, svcErr := s.ListPolicies(ctx, rt, resourceID)
 	if svcErr != nil {
@@ -1811,7 +1866,7 @@ func (s *sharingService) deleteCurrentPolicy(ctx context.Context, policyID strin
 }
 
 // deletePolicy is DeletePolicy for a policy already read.
-func (s *sharingService) deletePolicy(ctx context.Context, policy Policy) *tidcommon.ServiceError {
+func (s *sharingService) deletePolicy(ctx context.Context, policy tidsharing.Policy) *tidcommon.ServiceError {
 	if policy.Declared {
 		return &ErrorPolicyDeclared
 	}
@@ -1851,7 +1906,7 @@ func (s *sharingService) deletePolicy(ctx context.Context, policy Policy) *tidco
 // there, but it would still be there for the resource to check when it changes, and would come back in effect, with
 // whatever meaning it has by then, if the field were opened again. It runs inside the write that changed the rules,
 // so what it resolves is the state that write leaves.
-func (s *sharingService) dropObsoleteValues(ctx context.Context, rt ResourceType, resourceID string) error {
+func (s *sharingService) dropObsoleteValues(ctx context.Context, rt tidsharing.ResourceType, resourceID string) error {
 	if decl, ok := s.registry.get(rt); ok {
 		if _, external := decl.(OverlayCleaner); external {
 			// A resource type that keeps its values in its own storage drops them there.
@@ -1901,7 +1956,7 @@ func (s *sharingService) dropObsoleteValues(ctx context.Context, rt ResourceType
 // sees the resource, a policy governs the field, and the rule lets the unit change it. A type's default is the
 // owner's standing, and a field no policy names is not one the unit may hold a value for.
 func (s *sharingService) holdsValueFor(
-	ctx context.Context, rt ResourceType, resourceID, key string, scope overlayScope,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, key string, scope overlayScope,
 ) (bool, error) {
 	f, declared := s.registry.field(rt, key)
 	if !declared || !scope.visible {
@@ -1925,8 +1980,12 @@ func (s *sharingService) holdsValueFor(
 //
 // Loss cascades. A unit that goes dark can no longer hold up the policies it issued, so whatever
 // those reached has to be re-checked in turn, and so on until a pass turns up nothing new.
-func (s *sharingService) cleanUpLostVisibility(ctx context.Context, changed Policy, before []Policy) error {
-	issuedBy := make(map[string][]Policy, len(before))
+func (s *sharingService) cleanUpLostVisibility(
+	ctx context.Context,
+	changed tidsharing.Policy,
+	before []tidsharing.Policy,
+) error {
+	issuedBy := make(map[string][]tidsharing.Policy, len(before))
 	for _, p := range before {
 		issuedBy[p.InitiatingOUID] = append(issuedBy[p.InitiatingOUID], p)
 	}
@@ -2003,7 +2062,7 @@ func (s *sharingService) cleanUpLostVisibility(ctx context.Context, changed Poli
 
 // candidatesFrom expands one policy's grants into the organization units it reached, which are the
 // ones worth re-checking after it changed.
-func (s *sharingService) candidatesFrom(ctx context.Context, p Policy) ([]string, error) {
+func (s *sharingService) candidatesFrom(ctx context.Context, p tidsharing.Policy) ([]string, error) {
 	return s.ousReachedBy(ctx, p)
 }
 
@@ -2013,7 +2072,7 @@ func (s *sharingService) candidatesFrom(ctx context.Context, p Policy) ([]string
 // A resource type that keeps those values in its own storage rather than the framework's implements
 // OverlayCleaner and is called instead, since the framework's table holds nothing for it to delete.
 func (s *sharingService) clearOverlayValues(
-	ctx context.Context, rt ResourceType, resourceID, ouID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string,
 ) ([]string, error) {
 	if decl, ok := s.registry.get(rt); ok {
 		if cleaner, ok := decl.(OverlayCleaner); ok {
@@ -2034,7 +2093,7 @@ func (s *sharingService) clearOverlayValues(
 // be told. Field-scoped, unlike the overlay values: a policy governing one field has no business
 // deleting the state another field's policy put there.
 func (s *sharingService) notifyVisibilityLost(
-	ctx context.Context, rt ResourceType, resourceID, ouID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string,
 ) error {
 	decl, ok := s.registry.get(rt)
 	if !ok {
@@ -2048,7 +2107,7 @@ func (s *sharingService) notifyVisibilityLost(
 }
 
 // policyWriteHooks returns a resource type's PolicyWriteHooks, if its declaration implements them.
-func (s *sharingService) policyWriteHooks(rt ResourceType) (PolicyWriteHooks, bool) {
+func (s *sharingService) policyWriteHooks(rt tidsharing.ResourceType) (PolicyWriteHooks, bool) {
 	decl, ok := s.registry.get(rt)
 	if !ok {
 		return nil, false
@@ -2059,7 +2118,7 @@ func (s *sharingService) policyWriteHooks(rt ResourceType) (PolicyWriteHooks, bo
 
 // notifyPolicyWritten tells a resource type that one of its policies was written, if it asked to be told, and
 // requires the revocations it answers with.
-func (s *sharingService) notifyPolicyWritten(ctx context.Context, p Policy) error {
+func (s *sharingService) notifyPolicyWritten(ctx context.Context, p tidsharing.Policy) error {
 	hooks, ok := s.policyWriteHooks(p.ResourceType)
 	if !ok {
 		return nil
@@ -2073,7 +2132,7 @@ func (s *sharingService) notifyPolicyWritten(ctx context.Context, p Policy) erro
 
 // notifyPolicyRemoved tells a resource type that one of its policies was removed, if it asked to be told, and
 // requires the revocations it answers with.
-func (s *sharingService) notifyPolicyRemoved(ctx context.Context, p Policy) error {
+func (s *sharingService) notifyPolicyRemoved(ctx context.Context, p tidsharing.Policy) error {
 	hooks, ok := s.policyWriteHooks(p.ResourceType)
 	if !ok {
 		return nil
@@ -2087,7 +2146,7 @@ func (s *sharingService) notifyPolicyRemoved(ctx context.Context, p Policy) erro
 
 // notifyDeclaredPolicy tells a resource type that a declared policy was written, in a transaction of its own since
 // a declaration is written outside one. A type without PolicyWriteHooks opens none.
-func (s *sharingService) notifyDeclaredPolicy(ctx context.Context, p Policy) *tidcommon.ServiceError {
+func (s *sharingService) notifyDeclaredPolicy(ctx context.Context, p tidsharing.Policy) *tidcommon.ServiceError {
 	if _, ok := s.policyWriteHooks(p.ResourceType); !ok {
 		return nil
 	}
@@ -2123,7 +2182,7 @@ func hookFailure(err error) (svcErr *tidcommon.ServiceError, stopped bool) {
 // visibility are almost never the ones the policy names: a subtree or root grant reaches
 // everything below its anchor, an all-children grant reaches everything below its initiator but
 // not the initiator itself, and the blanket scopes reach the deployment.
-func (s *sharingService) ousReachedBy(ctx context.Context, p Policy) ([]string, error) {
+func (s *sharingService) ousReachedBy(ctx context.Context, p tidsharing.Policy) ([]string, error) {
 	var out []string
 
 	appendSubtree := func(anchor string, includeAnchor bool) error {
@@ -2149,7 +2208,7 @@ func (s *sharingService) ousReachedBy(ctx context.Context, p Policy) ([]string, 
 			log.String("policyID", p.ID))
 	}
 
-	for _, g := range p.grants() {
+	for _, g := range policyGrants(p) {
 		switch g.scope {
 		case scopeAllOUs, scopeAllRoots:
 			// Losing a root cuts off everything below it, so the whole deployment is in scope.
@@ -2180,23 +2239,23 @@ func (s *sharingService) ousReachedBy(ctx context.Context, p Policy) ([]string, 
 }
 
 // GetPolicy returns one policy by id.
-func (s *sharingService) GetPolicy(ctx context.Context, policyID string) (Policy, *tidcommon.ServiceError) {
+func (s *sharingService) GetPolicy(ctx context.Context, policyID string) (tidsharing.Policy, *tidcommon.ServiceError) {
 	p, err := s.store.GetPolicy(ctx, policyID)
 	if err == nil {
 		return p, nil
 	}
 	if !errors.Is(err, errPolicyNotFound) {
 		s.logger.Error(ctx, "Failed to get sharing policy", log.Error(err))
-		return Policy{}, &tidcommon.InternalServerError
+		return tidsharing.Policy{}, &tidcommon.InternalServerError
 	}
 	// Neither stored nor declared: not a policy at all.
-	return Policy{}, &ErrorPolicyNotFound
+	return tidsharing.Policy{}, &ErrorPolicyNotFound
 }
 
 // ListPolicies returns every policy recorded for a resource, declared ones included.
 func (s *sharingService) ListPolicies(
-	ctx context.Context, rt ResourceType, resourceID string,
-) ([]Policy, *tidcommon.ServiceError) {
+	ctx context.Context, rt tidsharing.ResourceType, resourceID string,
+) ([]tidsharing.Policy, *tidcommon.ServiceError) {
 	stored, err := s.store.ListAllPoliciesForResource(ctx, rt, resourceID)
 	if err != nil {
 		s.logger.Error(ctx, "Failed to list sharing policies", log.Error(err))
@@ -2211,22 +2270,22 @@ func (s *sharingService) ListPolicies(
 // safe here because a listing is shown to a person, whereas every evaluation read decides coverage
 // from the set as a whole and goes through ListPoliciesForResource instead.
 func (s *sharingService) GetPolicyList(
-	ctx context.Context, rt ResourceType, resourceID string, limit, offset int,
-) (PolicyList, *tidcommon.ServiceError) {
+	ctx context.Context, rt tidsharing.ResourceType, resourceID string, limit, offset int,
+) (tidsharing.PolicyList, *tidcommon.ServiceError) {
 	if svcErr := validatePaginationParams(limit, offset); svcErr != nil {
-		return PolicyList{}, svcErr
+		return tidsharing.PolicyList{}, svcErr
 	}
 
 	total, err := s.store.CountPoliciesForResource(ctx, rt, resourceID)
 	if err != nil {
-		return PolicyList{}, s.listingError(ctx, err)
+		return tidsharing.PolicyList{}, s.listingError(ctx, err)
 	}
 	policies, err := s.store.ListPoliciesForResource(ctx, rt, resourceID, limit, offset)
 	if err != nil {
-		return PolicyList{}, s.listingError(ctx, err)
+		return tidsharing.PolicyList{}, s.listingError(ctx, err)
 	}
 
-	return PolicyList{
+	return tidsharing.PolicyList{
 		TotalResults: total,
 		StartIndex:   offset + 1,
 		Count:        len(policies),
@@ -2258,7 +2317,7 @@ func (s *sharingService) listingError(ctx context.Context, err error) *tidcommon
 // ExportPolicies returns a resource's policies in an order safe to replay sequentially: the policy
 // that made an initiator visible always precedes the policy that initiator issued.
 func (s *sharingService) ExportPolicies(
-	ctx context.Context, rt ResourceType, resourceID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID string,
 ) ([]ReplayablePolicy, *tidcommon.ServiceError) {
 	policies, svcErr := s.ListPolicies(ctx, rt, resourceID)
 	if svcErr != nil {
@@ -2267,7 +2326,7 @@ func (s *sharingService) ExportPolicies(
 
 	// Policies are queued per id rather than stored one-per-id, so two entries sharing an id both
 	// reach the export instead of one silently replacing the other.
-	queued := make(map[string][]Policy, len(policies))
+	queued := make(map[string][]tidsharing.Policy, len(policies))
 	lineages := make([]Lineage, 0, len(policies))
 	for _, p := range policies {
 		queued[p.ID] = append(queued[p.ID], p)
@@ -2294,7 +2353,7 @@ func (s *sharingService) ExportPolicies(
 
 // IsVisible reports whether an organization unit can see a resource, as its owner or as a sharee.
 func (s *sharingService) IsVisible(
-	ctx context.Context, rt ResourceType, resourceID, ouID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string,
 ) (bool, *tidcommon.ServiceError) {
 	// The owner sees its own resource whether or not a policy exists. Answering that from the
 	// policies alone would make a resource nobody has shared yet invisible to the unit that owns it.
@@ -2315,7 +2374,7 @@ func (s *sharingService) IsVisible(
 
 // IsSharedWith reports whether a sharing policy of a resource reaches an organization unit, leaving ownership out.
 func (s *sharingService) IsSharedWith(
-	ctx context.Context, rt ResourceType, resourceID, ouID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string,
 ) (bool, *tidcommon.ServiceError) {
 	key := cache.CacheKey{Key: fmt.Sprintf("%s:%s:%s", rt, resourceID, ouID)}
 	if s.visibilityCache != nil {
@@ -2344,7 +2403,7 @@ func (s *sharingService) IsSharedWith(
 
 // ValidateShareIntoChildOU checks, as the caller, that a resource may be shared into a direct child of its owner.
 func (s *sharingService) ValidateShareIntoChildOU(
-	ctx context.Context, rt ResourceType, resourceID, owningOUID, targetOUID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, owningOUID, targetOUID string,
 ) *tidcommon.ServiceError {
 	authorizer, svcErr := s.shareAuthorizer(rt)
 	if svcErr != nil {
@@ -2368,7 +2427,7 @@ func (s *sharingService) ValidateShareIntoChildOU(
 
 // ShareIntoChildOU shares a resource into a direct child of its owner, on the owner's authority.
 func (s *sharingService) ShareIntoChildOU(
-	ctx context.Context, rt ResourceType, resourceID, targetOUID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, targetOUID string,
 ) *tidcommon.ServiceError {
 	if _, svcErr := s.shareAuthorizer(rt); svcErr != nil {
 		return svcErr
@@ -2394,7 +2453,7 @@ func (s *sharingService) ShareIntoChildOU(
 
 // shareIntoChild adds the child to the owner's policy, or creates one naming it, unless the child already sees it.
 func (s *sharingService) shareIntoChild(
-	ctx context.Context, rt ResourceType, resourceID, owner, childOUID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, owner, childOUID string,
 ) *tidcommon.ServiceError {
 	visible, svcErr := s.IsVisible(ctx, rt, resourceID, childOUID)
 	if svcErr != nil || visible {
@@ -2404,7 +2463,7 @@ func (s *sharingService) shareIntoChild(
 	if svcErr != nil {
 		return svcErr
 	}
-	var ownerPolicy *Policy
+	var ownerPolicy *tidsharing.Policy
 	for i := range policies {
 		if policies[i].InitiatingOUID == owner {
 			ownerPolicy = &policies[i]
@@ -2425,7 +2484,7 @@ func (s *sharingService) shareIntoChild(
 }
 
 // shareAuthorizer returns the declaration's ShareAuthorizer, refusing a type that cannot be shared into a child unit.
-func (s *sharingService) shareAuthorizer(rt ResourceType) (ShareAuthorizer, *tidcommon.ServiceError) {
+func (s *sharingService) shareAuthorizer(rt tidsharing.ResourceType) (ShareAuthorizer, *tidcommon.ServiceError) {
 	decl, ok := s.registry.get(rt)
 	if !ok {
 		return nil, &ErrorResourceTypeNotShareable
@@ -2455,7 +2514,7 @@ func (s *sharingService) requireDirectChild(ctx context.Context, owner, targetOU
 // The framework stores no resource rows, so ownership can only come from the type itself. A type
 // that does not answer reports known false, and the caller falls back to what the policies imply.
 func (s *sharingService) ownerOf(
-	ctx context.Context, rt ResourceType, resourceID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID string,
 ) (ouID string, known bool, svcErr *tidcommon.ServiceError) {
 	decl, ok := s.registry.get(rt)
 	if !ok {
@@ -2474,8 +2533,8 @@ func (s *sharingService) ownerOf(
 
 // ResolveOverlayRules returns the effective rule per field for one organization unit.
 func (s *sharingService) ResolveOverlayRules(
-	ctx context.Context, rt ResourceType, resourceID, ouID string,
-) (ResolvedOverlay, *tidcommon.ServiceError) {
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string,
+) (tidsharing.ResolvedOverlay, *tidcommon.ServiceError) {
 	// Ownership is resolved before the cache is consulted, for the same reason IsVisible does it.
 	// While the resource type resolves no owner, the denial the policies imply is computed for the
 	// owner's own key and cached there, and only a policy write ever clears that cache. Reading the
@@ -2486,7 +2545,7 @@ func (s *sharingService) ResolveOverlayRules(
 	// on ownership being known, so their cached entry stays correct and is still served.
 	owner, known, svcErr := s.ownerOf(ctx, rt, resourceID)
 	if svcErr != nil {
-		return ResolvedOverlay{}, svcErr
+		return tidsharing.ResolvedOverlay{}, svcErr
 	}
 	ownerIsAsking := known && owner == ouID
 
@@ -2499,7 +2558,7 @@ func (s *sharingService) ResolveOverlayRules(
 
 	out, svcErr := s.resolveOverlayRules(ctx, rt, resourceID, ouID)
 	if svcErr != nil {
-		return ResolvedOverlay{}, svcErr
+		return tidsharing.ResolvedOverlay{}, svcErr
 	}
 
 	if s.overlayRuleCache != nil && cachesReads(ctx) {
@@ -2513,7 +2572,7 @@ func (s *sharingService) ResolveOverlayRules(
 // ResolveFieldRule returns the effective rule one organization unit holds for one field key. It is not cached: it
 // answers for keys the cache does not hold, a dynamic member among them.
 func (s *sharingService) ResolveFieldRule(
-	ctx context.Context, rt ResourceType, resourceID, ouID, fieldKey string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID, fieldKey string,
 ) (FieldRule, *tidcommon.ServiceError) {
 	f, ok := s.registry.field(rt, fieldKey)
 	if !ok {
@@ -2538,7 +2597,7 @@ func (s *sharingService) ResolveFieldRule(
 // ResolveFieldRules returns the effective rule one organization unit holds for each of the given field keys. It is not
 // cached, like ResolveFieldRule, and works out the standing of the organization unit once for all the keys.
 func (s *sharingService) ResolveFieldRules(
-	ctx context.Context, rt ResourceType, resourceID, ouID string, fieldKeys []string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string, fieldKeys []string,
 ) (map[string]FieldRule, *tidcommon.ServiceError) {
 	fields := make(map[string]FieldDeclaration, len(fieldKeys))
 	for _, key := range fieldKeys {
@@ -2576,18 +2635,18 @@ func (s *sharingService) ResolveFieldRules(
 // would apply the ceiling as it stood before the edit, and a miss would populate the cache from
 // uncommitted state that outlives a rollback, because the caches are only cleared after a commit.
 func (s *sharingService) resolveOverlayRules(
-	ctx context.Context, rt ResourceType, resourceID, ouID string,
-) (ResolvedOverlay, *tidcommon.ServiceError) {
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string,
+) (tidsharing.ResolvedOverlay, *tidcommon.ServiceError) {
 	scope, svcErr := s.overlayScopeFor(ctx, rt, resourceID, ouID)
 	if svcErr != nil {
-		return ResolvedOverlay{}, svcErr
+		return tidsharing.ResolvedOverlay{}, svcErr
 	}
 
-	out := ResolvedOverlay{
+	out := tidsharing.ResolvedOverlay{
 		OUID:    ouID,
 		Owned:   scope.owned,
 		Visible: scope.visible,
-		Rules:   map[string]OverlayRule{},
+		Rules:   map[string]tidsharing.OverlayRule{},
 		Sources: map[string]string{},
 	}
 
@@ -2608,7 +2667,7 @@ func (s *sharingService) resolveOverlayRules(
 	for _, f := range decl.Fields() {
 		rule, source, svcErr := s.resolvedRule(ctx, rt, resourceID, f.Key, f.Kind, scope)
 		if svcErr != nil {
-			return ResolvedOverlay{}, svcErr
+			return tidsharing.ResolvedOverlay{}, svcErr
 		}
 		if source == "" {
 			continue
@@ -2636,12 +2695,12 @@ type overlayScope struct {
 	owned    bool
 	visible  bool
 	covering []Coverage
-	byID     map[string]Policy
+	byID     map[string]tidsharing.Policy
 }
 
 // overlayScopeFor resolves one organization unit's standing with respect to a resource.
 func (s *sharingService) overlayScopeFor(
-	ctx context.Context, rt ResourceType, resourceID, ouID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string,
 ) (overlayScope, *tidcommon.ServiceError) {
 	chain, svcErr := s.buildChain(ctx, ouID)
 	if svcErr != nil {
@@ -2668,7 +2727,7 @@ func (s *sharingService) overlayScopeFor(
 	out.visible = visible || out.owned
 	out.covering = covering
 
-	out.byID = make(map[string]Policy, len(policies))
+	out.byID = make(map[string]tidsharing.Policy, len(policies))
 	for _, p := range policies {
 		out.byID[p.ID] = p
 	}
@@ -2679,8 +2738,8 @@ func (s *sharingService) overlayScopeFor(
 // it, and reports where that rule came from. An empty source means nothing governs the field: no
 // policy named it and the type declares no default for it.
 func (s *sharingService) resolvedRule(
-	ctx context.Context, rt ResourceType, resourceID, fieldKey string, kind FieldKind, scope overlayScope,
-) (OverlayRule, string, *tidcommon.ServiceError) {
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, fieldKey string, kind FieldKind, scope overlayScope,
+) (tidsharing.OverlayRule, string, *tidcommon.ServiceError) {
 	contributing := contributingRules(scope.covering, scope.byID, fieldKey)
 
 	// Nothing named this field, so the coarser field it falls back to governs it. Without this a
@@ -2700,12 +2759,12 @@ func (s *sharingService) resolvedRule(
 		if d, ok := s.registry.defaultRule(rt, fieldKey); ok {
 			return d, SourceDefault, nil
 		}
-		return OverlayRule{}, "", nil
+		return tidsharing.OverlayRule{}, "", nil
 	}
 
 	c, svcErr := s.containmentFor(ctx, rt, resourceID, fieldKey, kind)
 	if svcErr != nil {
-		return OverlayRule{}, "", svcErr
+		return tidsharing.OverlayRule{}, "", svcErr
 	}
 	return copyRule(c.intersect(contributing)), SourcePolicy, nil
 }
@@ -2716,7 +2775,7 @@ func (s *sharingService) resolvedRule(
 // which only a policy write invalidates; a value changes without any policy changing, so serving
 // values from it would hand back the value as it stood before the unit last edited it.
 func (s *sharingService) ResolveOverlayValues(
-	ctx context.Context, rt ResourceType, resourceID, ouID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string,
 ) (ResolvedValues, *tidcommon.ServiceError) {
 	if !s.ownsOverlayValues(ctx, rt) {
 		return ResolvedValues{}, &tidcommon.InternalServerError
@@ -2793,7 +2852,7 @@ func (s *sharingService) ResolveOverlayValues(
 // The second half is what covers dynamic members. A type declaring "nodes" with DynamicKeys never
 // enumerates "nodes.mfa-step", so a member the unit has chosen a value for is only reachable
 // through what it stored. The result is sorted, so two calls answer in the same order.
-func (s *sharingService) valueKeys(rt ResourceType, stored map[string][]string) []string {
+func (s *sharingService) valueKeys(rt tidsharing.ResourceType, stored map[string][]string) []string {
 	keys := make([]string, 0, len(stored))
 	seen := make(map[string]struct{}, len(stored))
 	add := func(k string) {
@@ -2817,7 +2876,7 @@ func (s *sharingService) valueKeys(rt ResourceType, stored map[string][]string) 
 
 // ListOverlayValues returns the values every organization unit holds for a resource, by unit and then by field key.
 func (s *sharingService) ListOverlayValues(
-	ctx context.Context, rt ResourceType, resourceID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID string,
 ) (map[string]map[string][]string, *tidcommon.ServiceError) {
 	if !s.ownsOverlayValues(ctx, rt) {
 		return nil, &tidcommon.InternalServerError
@@ -2833,7 +2892,7 @@ func (s *sharingService) ListOverlayValues(
 
 // SetOverlayValue records one organization unit's own value for one field of a shared resource.
 func (s *sharingService) SetOverlayValue(
-	ctx context.Context, rt ResourceType, resourceID, ouID, fieldKey string, value []string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID, fieldKey string, value []string,
 ) *tidcommon.ServiceError {
 	rule, kind, svcErr := s.writableRule(ctx, rt, resourceID, ouID, fieldKey)
 	if svcErr != nil {
@@ -2865,7 +2924,7 @@ func (s *sharingService) SetOverlayValue(
 // Editability is checked the same way a write is. A pinned field holds no choice of the unit's to
 // drop, and answering a delete there with success would report that one had been removed.
 func (s *sharingService) DeleteOverlayValue(
-	ctx context.Context, rt ResourceType, resourceID, ouID, fieldKey string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID, fieldKey string,
 ) *tidcommon.ServiceError {
 	if _, _, svcErr := s.writableRule(ctx, rt, resourceID, ouID, fieldKey); svcErr != nil {
 		return svcErr
@@ -2883,7 +2942,7 @@ func (s *sharingService) DeleteOverlayValue(
 // RemoveField drops everything held for one field of a resource: the rule each policy states for it and the value
 // every organization unit holds for it. Policies declared in files are not touched.
 func (s *sharingService) RemoveField(
-	ctx context.Context, rt ResourceType, resourceID, fieldKey string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, fieldKey string,
 ) *tidcommon.ServiceError {
 	err := s.transactioner.Transact(ctx, func(txCtx context.Context) error {
 		return s.store.DeleteField(txCtx, rt, resourceID, fieldKey)
@@ -2903,7 +2962,11 @@ func (s *sharingService) RemoveField(
 // sharing store. Each field is written as SetOverlayValue and DeleteOverlayValue would write it, so the same rules
 // apply, and a refusal of any of them undoes the rest.
 func (s *sharingService) ReplaceOverlayValues(
-	ctx context.Context, rt ResourceType, resourceID, ouID string, fieldKeys []string, values map[string][]string,
+	ctx context.Context,
+	rt tidsharing.ResourceType,
+	resourceID, ouID string,
+	fieldKeys []string,
+	values map[string][]string,
 ) *OverlayReplaceError {
 	var failure *OverlayReplaceError
 	err := s.transactioner.Transact(ctx, func(txCtx context.Context) error {
@@ -2951,33 +3014,33 @@ func (s *sharingService) ReplaceOverlayValues(
 // only, and a dynamic member has no entry there; resolving the single key asked about is both the
 // correct answer and a narrower one.
 func (s *sharingService) writableRule(
-	ctx context.Context, rt ResourceType, resourceID, ouID, fieldKey string,
-) (OverlayRule, FieldKind, *tidcommon.ServiceError) {
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID, fieldKey string,
+) (tidsharing.OverlayRule, FieldKind, *tidcommon.ServiceError) {
 	if !s.ownsOverlayValues(ctx, rt) {
-		return OverlayRule{}, "", &tidcommon.InternalServerError
+		return tidsharing.OverlayRule{}, "", &tidcommon.InternalServerError
 	}
 
 	f, ok := s.registry.field(rt, fieldKey)
 	if !ok {
-		return OverlayRule{}, "", withDetail(ErrorUnknownFieldKey, fieldKey)
+		return tidsharing.OverlayRule{}, "", withDetail(ErrorUnknownFieldKey, fieldKey)
 	}
 
 	scope, svcErr := s.overlayScopeFor(ctx, rt, resourceID, ouID)
 	if svcErr != nil {
-		return OverlayRule{}, "", svcErr
+		return tidsharing.OverlayRule{}, "", svcErr
 	}
 	if !scope.visible {
-		return OverlayRule{}, "", &ErrorNotShared
+		return tidsharing.OverlayRule{}, "", &ErrorNotShared
 	}
 
 	rule, source, svcErr := s.resolvedRule(ctx, rt, resourceID, fieldKey, f.Kind, scope)
 	if svcErr != nil {
-		return OverlayRule{}, "", svcErr
+		return tidsharing.OverlayRule{}, "", svcErr
 	}
 	// Nothing governs the field: no policy named it and the type declares no default. There is no
 	// rule granting the unit a choice, so there is none to write against.
 	if source == "" || !rule.Editable {
-		return OverlayRule{}, "", withDetail(ErrorFieldNotEditable, fieldKey)
+		return tidsharing.OverlayRule{}, "", withDetail(ErrorFieldNotEditable, fieldKey)
 	}
 	return rule, f.Kind, nil
 }
@@ -2990,7 +3053,7 @@ func (s *sharingService) writableRule(
 // answer with: reading would report no choices for a unit that has made some, and writing would
 // leave rows behind that cleanup, which defers to the type, will never come back for. Only the type
 // itself can serve them, so it is told rather than silently half-served.
-func (s *sharingService) ownsOverlayValues(ctx context.Context, rt ResourceType) bool {
+func (s *sharingService) ownsOverlayValues(ctx context.Context, rt tidsharing.ResourceType) bool {
 	decl, ok := s.registry.get(rt)
 	if !ok {
 		return true
@@ -3005,7 +3068,7 @@ func (s *sharingService) ownsOverlayValues(ctx context.Context, rt ResourceType)
 
 // storedOverlayValues reads the values one organization unit has chosen for a resource.
 func (s *sharingService) storedOverlayValues(
-	ctx context.Context, rt ResourceType, resourceID, ouID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string,
 ) (map[string][]string, *tidcommon.ServiceError) {
 	stored, err := s.store.GetOverlayValues(ctx, rt, resourceID, ouID)
 	if err != nil {
@@ -3019,9 +3082,9 @@ func (s *sharingService) storedOverlayValues(
 
 // contributingRules collects what every covering policy says about one field key.
 func contributingRules(
-	covering []Coverage, byID map[string]Policy, fieldKey string,
-) []OverlayRule {
-	out := make([]OverlayRule, 0, len(covering))
+	covering []Coverage, byID map[string]tidsharing.Policy, fieldKey string,
+) []tidsharing.OverlayRule {
+	out := make([]tidsharing.OverlayRule, 0, len(covering))
 	for _, c := range covering {
 		p, ok := byID[c.Policy.ID]
 		if !ok {
@@ -3036,13 +3099,13 @@ func contributingRules(
 
 // ruleFor returns the rule the covering grant carries for one field. Terms travel with the
 // grant, so the grant that reached the organization unit is the one whose terms apply.
-func ruleFor(p Policy, ref GrantRef, fieldKey string) (OverlayRule, bool) {
+func ruleFor(p tidsharing.Policy, ref tidsharing.GrantRef, fieldKey string) (tidsharing.OverlayRule, bool) {
 	for _, r := range p.Rules {
 		if r.FieldKey == fieldKey && r.Grant == ref {
 			return r.Resolved, true
 		}
 	}
-	return OverlayRule{}, false
+	return tidsharing.OverlayRule{}, false
 }
 
 // relevantPolicies fetches the policies that could bear on one organization unit chain, from both
@@ -3054,8 +3117,8 @@ func ruleFor(p Policy, ref GrantRef, fieldKey string) (OverlayRule, bool) {
 // organization units made answering for a single one proportional to all of them. Re-materialization
 // resolves rules for every dependent in turn, which turned that into quadratic work for one edit.
 func (s *sharingService) relevantPolicies(
-	ctx context.Context, rt ResourceType, resourceID string, chain []string,
-) ([]Policy, *tidcommon.ServiceError) {
+	ctx context.Context, rt tidsharing.ResourceType, resourceID string, chain []string,
+) ([]tidsharing.Policy, *tidcommon.ServiceError) {
 	policies, err := s.store.ListPoliciesRelevantToChain(ctx, rt, resourceID, chain)
 	if err != nil {
 		s.logger.Error(ctx, "Failed to list policies relevant to an organization unit chain",
@@ -3069,7 +3132,7 @@ func (s *sharingService) relevantPolicies(
 // resolveVisibility answers whether one organization unit can see a resource, and through which
 // policies, without consulting the cache.
 func (s *sharingService) resolveVisibility(
-	ctx context.Context, rt ResourceType, resourceID, owningOUID, ouID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, owningOUID, ouID string,
 ) (bool, []Coverage, *tidcommon.ServiceError) {
 	if ouID == owningOUID {
 		return true, nil, nil
@@ -3119,7 +3182,7 @@ func (s *sharingService) clearCaches(ctx context.Context) {
 // Each grant yields the units it could cover, and every candidate is confirmed by the chain walk
 // IsVisible runs, over the policies already loaded.
 func (s *sharingService) ListResourceSharedOUIDs(
-	ctx context.Context, rt ResourceType, resourceID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID string,
 ) ([]string, *tidcommon.ServiceError) {
 	owningOUID, known, svcErr := s.ownerOf(ctx, rt, resourceID)
 	if svcErr != nil {
@@ -3140,7 +3203,7 @@ func (s *sharingService) ListResourceSharedOUIDs(
 
 	var candidates []string
 	for _, p := range policies {
-		for _, g := range p.grants() {
+		for _, g := range policyGrants(p) {
 			ouIDs, svcErr := s.reachCandidates(ctx, g)
 			if svcErr != nil {
 				return nil, svcErr
@@ -3197,7 +3260,7 @@ func (s *sharingService) reachCandidates(ctx context.Context, g grant) ([]string
 // predicate: one narrowed fetch returns every policy that could bear on this organization unit
 // across all resources of the type, and each resource is then decided from the policies covering it.
 func (s *sharingService) ListVisibleResourceIDs(
-	ctx context.Context, rt ResourceType, ouID string,
+	ctx context.Context, rt tidsharing.ResourceType, ouID string,
 ) ([]string, *tidcommon.ServiceError) {
 	if ouID == "" {
 		return []string{}, nil
@@ -3216,7 +3279,7 @@ func (s *sharingService) ListVisibleResourceIDs(
 			log.Error(err))
 		return nil, &tidcommon.InternalServerError
 	}
-	byResource := make(map[string][]Policy)
+	byResource := make(map[string][]tidsharing.Policy)
 	order := make([]string, 0, len(policies))
 	for _, p := range policies {
 		if _, seen := byResource[p.ResourceID]; !seen {

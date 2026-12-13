@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"regexp"
 
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -138,7 +139,7 @@ func (e *smsExecutor) Execute(ctx *providers.NodeContext) (*providers.ExecutorRe
 	templateData := e.resolveTemplateData(ctx)
 
 	// SMS has no theme; Locale omitted (renderer falls back to system language).
-	rendered, svcErr := e.templateRenderer.Resolve(ctx.Context, notificationtemplate.ChannelTypeSMS, handle,
+	rendered, svcErr := e.templateRenderer.Resolve(ctx.Context, tidnotificationtemplate.ChannelTypeSMS, handle,
 		notificationtemplate.RenderInput{
 			Data: templateData,
 		})

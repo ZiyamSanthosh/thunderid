@@ -8,6 +8,7 @@ import (
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 )
 
 type credentialFileBasedStore struct {
@@ -24,7 +25,7 @@ func newCredentialFileBasedStore() *credentialFileBasedStore {
 // are loaded through credentialStorer; the management API cannot reach this method because
 // the service refuses creates while the store is in declarative-only mode.
 func (f *credentialFileBasedStore) CreateCredentialConfiguration(
-	_ context.Context, dto CredentialConfigurationDTO,
+	_ context.Context, dto tidcredential.CredentialConfigurationDTO,
 ) error {
 	return f.GenericFileBasedStore.Create(dto.ID, &dto)
 }
@@ -37,7 +38,7 @@ type credentialStorer struct {
 
 // Create implements declarativeresource.Storer for the resource loader.
 func (s *credentialStorer) Create(id string, data interface{}) error {
-	dto, ok := data.(*CredentialConfigurationDTO)
+	dto, ok := data.(*tidcredential.CredentialConfigurationDTO)
 	if !ok {
 		return ErrConfigurationDataCorrupted
 	}
@@ -50,12 +51,12 @@ func (s *credentialStorer) Create(id string, data interface{}) error {
 // GetByID retrieves a credential configuration by ID from the file-based store.
 func (f *credentialFileBasedStore) GetCredentialConfigurationByID(
 	_ context.Context, id string,
-) (*CredentialConfigurationDTO, error) {
+) (*tidcredential.CredentialConfigurationDTO, error) {
 	data, err := f.GenericFileBasedStore.Get(id)
 	if err != nil {
 		return nil, ErrNotFound
 	}
-	dto, ok := data.(*CredentialConfigurationDTO)
+	dto, ok := data.(*tidcredential.CredentialConfigurationDTO)
 	if !ok {
 		declarativeresource.LogTypeAssertionError("credential configuration", id)
 		return nil, ErrConfigurationDataCorrupted
@@ -68,28 +69,28 @@ func (f *credentialFileBasedStore) GetCredentialConfigurationByID(
 // GetByHandle retrieves a credential configuration by handle from the file-based store.
 func (f *credentialFileBasedStore) GetCredentialConfigurationByHandle(
 	_ context.Context, handle string,
-) (*CredentialConfigurationDTO, error) {
+) (*tidcredential.CredentialConfigurationDTO, error) {
 	data, err := f.GenericFileBasedStore.GetByField(handle, func(d interface{}) string {
-		return d.(*CredentialConfigurationDTO).Handle
+		return d.(*tidcredential.CredentialConfigurationDTO).Handle
 	})
 	if err != nil {
 		return nil, ErrNotFound
 	}
-	stored := *data.(*CredentialConfigurationDTO)
+	stored := *data.(*tidcredential.CredentialConfigurationDTO)
 	return &stored, nil
 }
 
 // ListSummaries retrieves minimal listing data from the file-based store.
 func (f *credentialFileBasedStore) ListCredentialConfigurationSummaries(
 	_ context.Context,
-) ([]CredentialConfigurationList, error) {
+) ([]tidcredential.CredentialConfigurationList, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
 	}
-	summaries := make([]CredentialConfigurationList, 0, len(list))
+	summaries := make([]tidcredential.CredentialConfigurationList, 0, len(list))
 	for _, item := range list {
-		if dto, ok := item.Data.(*CredentialConfigurationDTO); ok {
+		if dto, ok := item.Data.(*tidcredential.CredentialConfigurationDTO); ok {
 			summaries = append(summaries, toConfigSummary(*dto))
 		}
 	}
@@ -100,12 +101,12 @@ func (f *credentialFileBasedStore) ListCredentialConfigurationSummaries(
 // organization unit owns from the file-based store.
 func (f *credentialFileBasedStore) ListCredentialConfigurationSummariesByOUID(
 	ctx context.Context, ouID string,
-) ([]CredentialConfigurationList, error) {
+) ([]tidcredential.CredentialConfigurationList, error) {
 	summaries, err := f.ListCredentialConfigurationSummaries(ctx)
 	if err != nil {
 		return nil, err
 	}
-	owned := make([]CredentialConfigurationList, 0, len(summaries))
+	owned := make([]tidcredential.CredentialConfigurationList, 0, len(summaries))
 	for _, summary := range summaries {
 		if summary.OUID == ouID {
 			owned = append(owned, summary)
@@ -118,12 +119,12 @@ func (f *credentialFileBasedStore) ListCredentialConfigurationSummariesByOUID(
 // of a project from the file-based store.
 func (f *credentialFileBasedStore) ListCredentialConfigurationSummariesByProject(
 	ctx context.Context, projectID string,
-) ([]CredentialConfigurationList, error) {
+) ([]tidcredential.CredentialConfigurationList, error) {
 	summaries, err := f.ListCredentialConfigurationSummaries(ctx)
 	if err != nil {
 		return nil, err
 	}
-	inProject := make([]CredentialConfigurationList, 0, len(summaries))
+	inProject := make([]tidcredential.CredentialConfigurationList, 0, len(summaries))
 	for _, summary := range summaries {
 		if summary.ProjectID == projectID {
 			inProject = append(inProject, summary)
@@ -147,14 +148,14 @@ func (f *credentialFileBasedStore) CountCredentialConfigurationsByProject(
 // List retrieves all credential configurations from the file-based store.
 func (f *credentialFileBasedStore) ListCredentialConfigurations(
 	_ context.Context,
-) ([]CredentialConfigurationDTO, error) {
+) ([]tidcredential.CredentialConfigurationDTO, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
 	}
-	configs := make([]CredentialConfigurationDTO, 0, len(list))
+	configs := make([]tidcredential.CredentialConfigurationDTO, 0, len(list))
 	for _, item := range list {
-		if dto, ok := item.Data.(*CredentialConfigurationDTO); ok {
+		if dto, ok := item.Data.(*tidcredential.CredentialConfigurationDTO); ok {
 			configs = append(configs, *dto)
 		}
 	}
@@ -163,7 +164,7 @@ func (f *credentialFileBasedStore) ListCredentialConfigurations(
 
 // Update is not supported in the file-based store.
 func (f *credentialFileBasedStore) UpdateCredentialConfiguration(
-	_ context.Context, _ CredentialConfigurationDTO,
+	_ context.Context, _ tidcredential.CredentialConfigurationDTO,
 ) error {
 	return ErrConfigurationIsImmutable
 }

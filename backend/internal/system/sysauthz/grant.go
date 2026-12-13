@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/system/log"
@@ -33,19 +34,19 @@ const (
 type PermissionResolver interface {
 	// ResolveForEntity returns the permissions an entity holds, directly and through its groups, that it may use:
 	// for each organization unit its roles are assigned in, only those of the resource servers that unit may use.
-	ResolveForEntity(ctx context.Context, entityID string) (security.PermissionSet, error)
+	ResolveForEntity(ctx context.Context, entityID string) (tidservices.PermissionSet, error)
 
 	// ResolveHeldByEntity returns every permission an entity's roles hold, directly and through its groups,
 	// wherever they are assigned. A resolution that names no assignment unit, such as AuthZEN evaluation, counts
 	// them all.
-	ResolveHeldByEntity(ctx context.Context, entityID string) (security.PermissionSet, error)
+	ResolveHeldByEntity(ctx context.Context, entityID string) (tidservices.PermissionSet, error)
 
 	// ResolveForGroup returns the permissions membership in a group confers, including those
 	// carried by its ancestor groups.
-	ResolveForGroup(ctx context.Context, groupID string) (security.PermissionSet, error)
+	ResolveForGroup(ctx context.Context, groupID string) (tidservices.PermissionSet, error)
 
 	// ResolveForRole returns the permissions a role confers on its assignees.
-	ResolveForRole(ctx context.Context, roleID string) (security.PermissionSet, error)
+	ResolveForRole(ctx context.Context, roleID string) (tidservices.PermissionSet, error)
 
 	// ResolveDelimiters returns administrative coverage delimiters; missing entries use exact matching.
 	// The resolver avoids an import cycle between sysauthz and the resource service.
@@ -67,7 +68,7 @@ func (s *systemAuthorizationService) SetPermissionResolver(resolver PermissionRe
 //
 // Any non-nil error is a refusal, including InternalServerError.
 func (s *systemAuthorizationService) CanGrantPermissions(
-	ctx context.Context, granted security.PermissionSet,
+	ctx context.Context, granted tidservices.PermissionSet,
 ) *tidcommon.ServiceError {
 	if decision, decided := s.shortCircuitGrant(ctx); decided {
 		return decision
@@ -93,14 +94,14 @@ func (s *systemAuthorizationService) CanControlEntity(
 		return nil
 	}
 	return s.requireCovers(ctx, entityID, "entity",
-		func(ctx context.Context, id string) (security.PermissionSet, error) {
+		func(ctx context.Context, id string) (tidservices.PermissionSet, error) {
 			return s.permissionResolver.ResolveHeldByEntity(ctx, id)
 		})
 }
 
 // requireCovers refuses unless the caller holds every permission resolve returns for the target.
 func (s *systemAuthorizationService) requireCovers(ctx context.Context, id, what string,
-	resolve func(context.Context, string) (security.PermissionSet, error),
+	resolve func(context.Context, string) (tidservices.PermissionSet, error),
 ) *tidcommon.ServiceError {
 	if decision, decided := s.shortCircuitGrant(ctx); decided {
 		return decision
@@ -139,7 +140,7 @@ func (s *systemAuthorizationService) GrantableMemberships(
 	}
 
 	subject := security.GetSubject(ctx)
-	var actorPermissions security.PermissionSet
+	var actorPermissions tidservices.PermissionSet
 	grantable := make([]string, 0, len(containerIDs))
 	for _, containerID := range containerIDs {
 		conferred, svcErr := s.resolveConferredPermissions(ctx, principalType, containerID)
@@ -162,7 +163,7 @@ func (s *systemAuthorizationService) GrantableMemberships(
 			}
 			actorPermissions = resolved
 			if actorPermissions == nil {
-				actorPermissions = security.PermissionSet{}
+				actorPermissions = tidservices.PermissionSet{}
 			}
 		}
 		delimiters := s.permissionResolver.ResolveDelimiters(ctx, grantedResourceServerIDs(conferred))
@@ -203,7 +204,7 @@ func (s *systemAuthorizationService) shortCircuitGrant(
 // resolveConferredPermissions determines what membership in the given container confers.
 func (s *systemAuthorizationService) resolveConferredPermissions(
 	ctx context.Context, principalType PrincipalType, containerID string,
-) (security.PermissionSet, *tidcommon.ServiceError) {
+) (tidservices.PermissionSet, *tidcommon.ServiceError) {
 	conferred, err := s.conferredBy(principalType)(ctx, containerID)
 	if err != nil {
 		// A failed lookup is not the same as an empty result, so it must not be treated as one.
@@ -220,8 +221,8 @@ func (s *systemAuthorizationService) resolveConferredPermissions(
 // resolver is read when the lookup runs, after shortCircuitGrant has confirmed it is set.
 func (s *systemAuthorizationService) conferredBy(
 	principalType PrincipalType,
-) func(context.Context, string) (security.PermissionSet, error) {
-	return func(ctx context.Context, containerID string) (security.PermissionSet, error) {
+) func(context.Context, string) (tidservices.PermissionSet, error) {
+	return func(ctx context.Context, containerID string) (tidservices.PermissionSet, error) {
 		switch principalType {
 		case PrincipalTypeGroup:
 			return s.permissionResolver.ResolveForGroup(ctx, containerID)
@@ -234,7 +235,7 @@ func (s *systemAuthorizationService) conferredBy(
 
 // requireCoverage refuses unless the caller's permissions cover every permission being granted.
 func (s *systemAuthorizationService) requireCoverage(
-	ctx context.Context, granted security.PermissionSet,
+	ctx context.Context, granted tidservices.PermissionSet,
 ) *tidcommon.ServiceError {
 	logger := s.logger.WithContext(ctx)
 
@@ -271,7 +272,7 @@ func (s *systemAuthorizationService) requireCoverage(
 }
 
 // grantsNothing reports whether a permission set confers nothing.
-func grantsNothing(granted security.PermissionSet) bool {
+func grantsNothing(granted tidservices.PermissionSet) bool {
 	for _, permissions := range granted {
 		if len(permissions) > 0 {
 			return false
@@ -282,7 +283,7 @@ func grantsNothing(granted security.PermissionSet) bool {
 
 // grantedResourceServerIDs lists the resource servers a grant names, which are the only ones whose
 // delimiters the coverage check needs.
-func grantedResourceServerIDs(granted security.PermissionSet) []string {
+func grantedResourceServerIDs(granted tidservices.PermissionSet) []string {
 	ids := make([]string, 0, len(granted))
 	for resourceServerID, permissions := range granted {
 		if resourceServerID == "" || len(permissions) == 0 {

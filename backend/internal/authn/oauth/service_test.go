@@ -22,7 +22,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/authn/common"
 	authnprovidercm "github.com/thunder-id/thunderid/internal/authnprovider/common"
 	oauth2const "github.com/thunder-id/thunderid/internal/oauth/oauth2/constants"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/tests/mocks/httpmock"
 	"github.com/thunder-id/thunderid/tests/mocks/idp/idpmock"
 )
@@ -60,35 +59,35 @@ func (suite *OAuthAuthnServiceTestSuite) SetupTest() {
 }
 
 func createTestIDPDTO() *providers.IDPDTO {
-	clientIDProp, _ := cmodels.NewProperty("client_id", "test_client", false)
-	clientSecretProp, _ := cmodels.NewProperty("client_secret", "test_secret", false)
-	redirectURIProp, _ := cmodels.NewProperty("redirect_uri", "https://app.com/callback", false)
-	scopesProp, _ := cmodels.NewProperty("scopes", "openid", false)
-	tokenEndpointProp, _ := cmodels.NewProperty("token_endpoint", "https://idp.com/token", false)
+	clientIDProp, _ := providers.NewProperty("client_id", "test_client", false)
+	clientSecretProp, _ := providers.NewProperty("client_secret", "test_secret", false)
+	redirectURIProp, _ := providers.NewProperty("redirect_uri", "https://app.com/callback", false)
+	scopesProp, _ := providers.NewProperty("scopes", "openid", false)
+	tokenEndpointProp, _ := providers.NewProperty("token_endpoint", "https://idp.com/token", false)
 
 	return &providers.IDPDTO{
 		ID:   testIDPID,
 		Name: "Test IDP",
 		Type: providers.IDPTypeOAuth,
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			*clientIDProp, *clientSecretProp, *redirectURIProp, *scopesProp, *tokenEndpointProp,
 		},
 	}
 }
 
 func (suite *OAuthAuthnServiceTestSuite) TestGetOAuthClientConfigSuccess() {
-	clientIDProp, _ := cmodels.NewProperty("client_id", "test_client_id", false)
-	clientSecretProp, _ := cmodels.NewProperty("client_secret", "test_client_secret", false)
-	redirectURIProp, _ := cmodels.NewProperty("redirect_uri", "https://app.example.com/callback", false)
-	scopesProp, _ := cmodels.NewProperty("scopes", "openid profile email", false)
-	authzEndpointProp, _ := cmodels.NewProperty("authorization_endpoint", "https://localhost:8090/authorize", false)
-	tokenEndpointProp, _ := cmodels.NewProperty("token_endpoint", "https://localhost:8090/token", false)
+	clientIDProp, _ := providers.NewProperty("client_id", "test_client_id", false)
+	clientSecretProp, _ := providers.NewProperty("client_secret", "test_client_secret", false)
+	redirectURIProp, _ := providers.NewProperty("redirect_uri", "https://app.example.com/callback", false)
+	scopesProp, _ := providers.NewProperty("scopes", "openid profile email", false)
+	authzEndpointProp, _ := providers.NewProperty("authorization_endpoint", "https://localhost:8090/authorize", false)
+	tokenEndpointProp, _ := providers.NewProperty("token_endpoint", "https://localhost:8090/token", false)
 
 	idpDTO := &providers.IDPDTO{
 		ID:   testIDPID,
 		Name: "Test OAuth Provider",
 		Type: providers.IDPTypeOAuth,
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			*clientIDProp,
 			*clientSecretProp,
 			*redirectURIProp,
@@ -175,17 +174,21 @@ func (suite *OAuthAuthnServiceTestSuite) TestGetOAuthClientConfigWithError() {
 }
 
 func (suite *OAuthAuthnServiceTestSuite) TestBuildAuthorizeURLSuccess() {
-	clientIDProp, _ := cmodels.NewProperty("client_id", "test_client_id", false)
-	clientSecretProp, _ := cmodels.NewProperty("client_secret", "test_client_secret", false)
-	redirectURIProp, _ := cmodels.NewProperty("redirect_uri", "https://app.example.com/callback", false)
-	scopesProp, _ := cmodels.NewProperty("scopes", "openid profile", false)
-	authzEndpointProp, _ := cmodels.NewProperty("authorization_endpoint", "https://example.com/oauth/authorize", false)
+	clientIDProp, _ := providers.NewProperty("client_id", "test_client_id", false)
+	clientSecretProp, _ := providers.NewProperty("client_secret", "test_client_secret", false)
+	redirectURIProp, _ := providers.NewProperty("redirect_uri", "https://app.example.com/callback", false)
+	scopesProp, _ := providers.NewProperty("scopes", "openid profile", false)
+	authzEndpointProp, _ := providers.NewProperty(
+		"authorization_endpoint",
+		"https://example.com/oauth/authorize",
+		false,
+	)
 
 	idpDTO := &providers.IDPDTO{
 		ID:   testIDPID,
 		Name: "Test OAuth Provider",
 		Type: providers.IDPTypeOAuth,
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			*clientIDProp, *clientSecretProp, *redirectURIProp, *scopesProp, *authzEndpointProp,
 		},
 	}
@@ -206,21 +209,21 @@ func (suite *OAuthAuthnServiceTestSuite) TestBuildAuthorizeURLSuccess() {
 func (suite *OAuthAuthnServiceTestSuite) TestBuildAuthorizeURLSuccessWithAdditionalParams() {
 	tests := []struct {
 		name         string
-		extraProp    *cmodels.Property
+		extraProp    *providers.Property
 		forbiddenStr string
 	}{
 		{
 			name: "EmptyKey",
-			extraProp: func() *cmodels.Property {
-				p, _ := cmodels.NewProperty("", "should_be_ignored", false)
+			extraProp: func() *providers.Property {
+				p, _ := providers.NewProperty("", "should_be_ignored", false)
 				return p
 			}(),
 			forbiddenStr: "should_be_ignored",
 		},
 		{
 			name: "EmptyValue",
-			extraProp: func() *cmodels.Property {
-				p, _ := cmodels.NewProperty("custom_param", "", false)
+			extraProp: func() *providers.Property {
+				p, _ := providers.NewProperty("custom_param", "", false)
 				return p
 			}(),
 			forbiddenStr: "custom_param",
@@ -233,18 +236,18 @@ func (suite *OAuthAuthnServiceTestSuite) TestBuildAuthorizeURLSuccessWithAdditio
 				svcImpl.idpService = suite.mockIDPService
 			}
 
-			clientIDProp, _ := cmodels.NewProperty("client_id", "test_client_id", false)
-			clientSecretProp, _ := cmodels.NewProperty("client_secret", "test_client_secret", false)
-			redirectURIProp, _ := cmodels.NewProperty("redirect_uri", "https://app.example.com/callback", false)
-			scopesProp, _ := cmodels.NewProperty("scopes", "openid profile", false)
-			authzEndpointProp, _ := cmodels.NewProperty("authorization_endpoint",
+			clientIDProp, _ := providers.NewProperty("client_id", "test_client_id", false)
+			clientSecretProp, _ := providers.NewProperty("client_secret", "test_client_secret", false)
+			redirectURIProp, _ := providers.NewProperty("redirect_uri", "https://app.example.com/callback", false)
+			scopesProp, _ := providers.NewProperty("scopes", "openid profile", false)
+			authzEndpointProp, _ := providers.NewProperty("authorization_endpoint",
 				"https://example.com/oauth/authorize", false)
 
 			idpDTO := &providers.IDPDTO{
 				ID:   testIDPID,
 				Name: "Test OAuth Provider",
 				Type: providers.IDPTypeOAuth,
-				Properties: []cmodels.Property{
+				Properties: []providers.Property{
 					*clientIDProp,
 					*clientSecretProp,
 					*redirectURIProp,
@@ -318,18 +321,18 @@ func (suite *OAuthAuthnServiceTestSuite) TestExchangeCodeForTokenSuccess() {
 
 	for _, tc := range testCases {
 		suite.Run(tc.name, func() {
-			clientIDProp, _ := cmodels.NewProperty("client_id", "test_client", false)
-			clientSecretProp, _ := cmodels.NewProperty("client_secret", "test_secret", false)
-			redirectURIProp, _ := cmodels.NewProperty("redirect_uri", "https://app.com/callback", false)
-			scopesProp, _ := cmodels.NewProperty("scopes", "openid,profile", false)
-			tokenEndpointProp, _ := cmodels.NewProperty(
+			clientIDProp, _ := providers.NewProperty("client_id", "test_client", false)
+			clientSecretProp, _ := providers.NewProperty("client_secret", "test_secret", false)
+			redirectURIProp, _ := providers.NewProperty("redirect_uri", "https://app.com/callback", false)
+			scopesProp, _ := providers.NewProperty("scopes", "openid,profile", false)
+			tokenEndpointProp, _ := providers.NewProperty(
 				"token_endpoint", "https://idp.com/token", false)
 
 			idpData := &providers.IDPDTO{
 				ID:   testIDPID,
 				Name: "Test IDP",
 				Type: providers.IDPTypeOAuth,
-				Properties: []cmodels.Property{
+				Properties: []providers.Property{
 					*clientIDProp, *clientSecretProp, *redirectURIProp, *scopesProp, *tokenEndpointProp,
 				},
 			}
@@ -373,18 +376,18 @@ func (suite *OAuthAuthnServiceTestSuite) TestExchangeCodeForTokenWithFailure() {
 		{
 			name: "HTTPRequestFailure",
 			setupMocks: func() {
-				clientIDProp, _ := cmodels.NewProperty("client_id", "test_client", false)
-				clientSecretProp, _ := cmodels.NewProperty("client_secret", "test_secret", false)
-				redirectURIProp, _ := cmodels.NewProperty("redirect_uri", "https://app.com/callback", false)
-				scopesProp, _ := cmodels.NewProperty("scopes", "openid", false)
-				tokenEndpointProp, _ := cmodels.NewProperty(
+				clientIDProp, _ := providers.NewProperty("client_id", "test_client", false)
+				clientSecretProp, _ := providers.NewProperty("client_secret", "test_secret", false)
+				redirectURIProp, _ := providers.NewProperty("redirect_uri", "https://app.com/callback", false)
+				scopesProp, _ := providers.NewProperty("scopes", "openid", false)
+				tokenEndpointProp, _ := providers.NewProperty(
 					"token_endpoint", "https://idp.com/token", false)
 
 				idpData := &providers.IDPDTO{
 					ID:   testIDPID,
 					Name: "Test IDP",
 					Type: providers.IDPTypeOAuth,
-					Properties: []cmodels.Property{
+					Properties: []providers.Property{
 						*clientIDProp, *clientSecretProp, *redirectURIProp, *scopesProp, *tokenEndpointProp,
 					},
 				}
@@ -438,16 +441,16 @@ func (suite *OAuthAuthnServiceTestSuite) TestExchangeCodeForTokenWithFailure() {
 }
 
 func (suite *OAuthAuthnServiceTestSuite) TestFetchUserInfoEmptyAccessToken() {
-	clientIDProp, _ := cmodels.NewProperty("client_id", "test_client_id", false)
-	clientSecretProp, _ := cmodels.NewProperty("client_secret", "client_secret_value", false)
-	redirectURIProp, _ := cmodels.NewProperty("redirect_uri", "https://app.example.com/callback", false)
-	scopesProp, _ := cmodels.NewProperty("scopes", "openid profile", false)
+	clientIDProp, _ := providers.NewProperty("client_id", "test_client_id", false)
+	clientSecretProp, _ := providers.NewProperty("client_secret", "client_secret_value", false)
+	redirectURIProp, _ := providers.NewProperty("redirect_uri", "https://app.example.com/callback", false)
+	scopesProp, _ := providers.NewProperty("scopes", "openid profile", false)
 
 	idpDTO := &providers.IDPDTO{
 		ID:   testIDPID,
 		Name: "Test OAuth Provider",
 		Type: providers.IDPTypeOAuth,
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			*clientIDProp, *clientSecretProp, *redirectURIProp, *scopesProp,
 		},
 	}
@@ -555,17 +558,17 @@ func (suite *OAuthAuthnServiceTestSuite) TestBuildAuthorizeURLErrors() {
 
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
-			clientIDProp, _ := cmodels.NewProperty("client_id", "test_client", false)
-			clientSecretProp, _ := cmodels.NewProperty("client_secret", "test_secret", false)
-			redirectURIProp, _ := cmodels.NewProperty("redirect_uri", "https://app.com/callback", false)
-			scopesProp, _ := cmodels.NewProperty("scopes", "openid", false)
-			authzEndpointProp, _ := cmodels.NewProperty("authorization_endpoint", tc.authzEndpoint, false)
+			clientIDProp, _ := providers.NewProperty("client_id", "test_client", false)
+			clientSecretProp, _ := providers.NewProperty("client_secret", "test_secret", false)
+			redirectURIProp, _ := providers.NewProperty("redirect_uri", "https://app.com/callback", false)
+			scopesProp, _ := providers.NewProperty("scopes", "openid", false)
+			authzEndpointProp, _ := providers.NewProperty("authorization_endpoint", tc.authzEndpoint, false)
 
 			idpDTO := &providers.IDPDTO{
 				ID:   testIDPID,
 				Name: "Test OAuth Provider",
 				Type: providers.IDPTypeOAuth,
-				Properties: []cmodels.Property{
+				Properties: []providers.Property{
 					*clientIDProp, *clientSecretProp, *redirectURIProp, *scopesProp, *authzEndpointProp,
 				},
 			}
@@ -582,17 +585,17 @@ func (suite *OAuthAuthnServiceTestSuite) TestBuildAuthorizeURLErrors() {
 
 func (suite *OAuthAuthnServiceTestSuite) TestExchangeCodeForTokenWithValidationFailure() {
 	// Prepare IDP data
-	clientIDProp, _ := cmodels.NewProperty("client_id", "test_client", false)
-	clientSecretProp, _ := cmodels.NewProperty("client_secret", "test_secret", false)
-	redirectURIProp, _ := cmodels.NewProperty("redirect_uri", "https://app.com/callback", false)
-	scopesProp, _ := cmodels.NewProperty("scopes", "openid", false)
-	tokenEndpointProp, _ := cmodels.NewProperty("token_endpoint", "https://idp.com/token", false)
+	clientIDProp, _ := providers.NewProperty("client_id", "test_client", false)
+	clientSecretProp, _ := providers.NewProperty("client_secret", "test_secret", false)
+	redirectURIProp, _ := providers.NewProperty("redirect_uri", "https://app.com/callback", false)
+	scopesProp, _ := providers.NewProperty("scopes", "openid", false)
+	tokenEndpointProp, _ := providers.NewProperty("token_endpoint", "https://idp.com/token", false)
 
 	idpData := &providers.IDPDTO{
 		ID:   testIDPID,
 		Name: "Test IDP",
 		Type: providers.IDPTypeOAuth,
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			*clientIDProp, *clientSecretProp, *redirectURIProp, *scopesProp, *tokenEndpointProp,
 		},
 	}
@@ -631,17 +634,17 @@ func (suite *OAuthAuthnServiceTestSuite) TestFetchUserInfoWithClientConfigMissin
 }
 
 func (suite *OAuthAuthnServiceTestSuite) TestExchangeCodeForTokenMissingTokenEndpoint() {
-	clientIDProp, _ := cmodels.NewProperty("client_id", "test_client", false)
-	clientSecretProp, _ := cmodels.NewProperty("client_secret", "test_secret", false)
-	redirectURIProp, _ := cmodels.NewProperty("redirect_uri", "https://app.com/callback", false)
-	scopesProp, _ := cmodels.NewProperty("scopes", "openid", false)
-	tokenEndpointProp, _ := cmodels.NewProperty("token_endpoint", "", false)
+	clientIDProp, _ := providers.NewProperty("client_id", "test_client", false)
+	clientSecretProp, _ := providers.NewProperty("client_secret", "test_secret", false)
+	redirectURIProp, _ := providers.NewProperty("redirect_uri", "https://app.com/callback", false)
+	scopesProp, _ := providers.NewProperty("scopes", "openid", false)
+	tokenEndpointProp, _ := providers.NewProperty("token_endpoint", "", false)
 
 	idpDTO := &providers.IDPDTO{
 		ID:   testIDPID,
 		Name: "Test OAuth Provider",
 		Type: providers.IDPTypeOAuth,
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			*clientIDProp, *clientSecretProp, *redirectURIProp, *scopesProp, *tokenEndpointProp,
 		},
 	}
@@ -654,17 +657,17 @@ func (suite *OAuthAuthnServiceTestSuite) TestExchangeCodeForTokenMissingTokenEnd
 }
 
 func (suite *OAuthAuthnServiceTestSuite) TestFetchUserInfoMissingUserInfoEndpoint() {
-	clientIDProp, _ := cmodels.NewProperty("client_id", "test_client", false)
-	clientSecretProp, _ := cmodels.NewProperty("client_secret", "test_secret", false)
-	redirectURIProp, _ := cmodels.NewProperty("redirect_uri", "https://app.com/callback", false)
-	scopesProp, _ := cmodels.NewProperty("scopes", "openid", false)
-	userInfoEndpointProp, _ := cmodels.NewProperty("userinfo_endpoint", "", false)
+	clientIDProp, _ := providers.NewProperty("client_id", "test_client", false)
+	clientSecretProp, _ := providers.NewProperty("client_secret", "test_secret", false)
+	redirectURIProp, _ := providers.NewProperty("redirect_uri", "https://app.com/callback", false)
+	scopesProp, _ := providers.NewProperty("scopes", "openid", false)
+	userInfoEndpointProp, _ := providers.NewProperty("userinfo_endpoint", "", false)
 
 	idpDTO := &providers.IDPDTO{
 		ID:   testIDPID,
 		Name: "Test OAuth Provider",
 		Type: providers.IDPTypeOAuth,
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			*clientIDProp, *clientSecretProp, *redirectURIProp, *scopesProp, *userInfoEndpointProp,
 		},
 	}
@@ -677,18 +680,18 @@ func (suite *OAuthAuthnServiceTestSuite) TestFetchUserInfoMissingUserInfoEndpoin
 }
 
 func (suite *OAuthAuthnServiceTestSuite) TestAuthenticateSuccess() {
-	clientIDProp, _ := cmodels.NewProperty("client_id", "test_client", false)
-	clientSecretProp, _ := cmodels.NewProperty("client_secret", "test_secret", false)
-	redirectURIProp, _ := cmodels.NewProperty("redirect_uri", "https://app.com/callback", false)
-	scopesProp, _ := cmodels.NewProperty("scopes", "openid", false)
-	tokenEndpointProp, _ := cmodels.NewProperty("token_endpoint", "https://idp.com/token", false)
-	userInfoEndpointProp, _ := cmodels.NewProperty("userinfo_endpoint", "https://idp.com/userinfo", false)
+	clientIDProp, _ := providers.NewProperty("client_id", "test_client", false)
+	clientSecretProp, _ := providers.NewProperty("client_secret", "test_secret", false)
+	redirectURIProp, _ := providers.NewProperty("redirect_uri", "https://app.com/callback", false)
+	scopesProp, _ := providers.NewProperty("scopes", "openid", false)
+	tokenEndpointProp, _ := providers.NewProperty("token_endpoint", "https://idp.com/token", false)
+	userInfoEndpointProp, _ := providers.NewProperty("userinfo_endpoint", "https://idp.com/userinfo", false)
 
 	idpDTO := &providers.IDPDTO{
 		ID:   testIDPID,
 		Name: "Test IDP",
 		Type: providers.IDPTypeOAuth,
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			*clientIDProp, *clientSecretProp, *redirectURIProp, *scopesProp, *tokenEndpointProp, *userInfoEndpointProp,
 		},
 	}
@@ -731,17 +734,17 @@ func (suite *OAuthAuthnServiceTestSuite) TestAuthenticateTokenExchangeFailure() 
 // oauthIDPProperties builds a generic OAuth IDP. An empty endpoint leaves the property out entirely,
 // as the connection API does for an omitted value.
 func oauthIDPProperties(userInfoEndpoint string) *providers.IDPDTO {
-	clientIDProp, _ := cmodels.NewProperty("client_id", "test_client", false)
-	clientSecretProp, _ := cmodels.NewProperty("client_secret", "test_secret", false)
-	redirectURIProp, _ := cmodels.NewProperty("redirect_uri", "https://app.com/callback", false)
-	scopesProp, _ := cmodels.NewProperty("scopes", "read", false)
-	tokenEndpointProp, _ := cmodels.NewProperty("token_endpoint", "https://idp.com/token", false)
+	clientIDProp, _ := providers.NewProperty("client_id", "test_client", false)
+	clientSecretProp, _ := providers.NewProperty("client_secret", "test_secret", false)
+	redirectURIProp, _ := providers.NewProperty("redirect_uri", "https://app.com/callback", false)
+	scopesProp, _ := providers.NewProperty("scopes", "read", false)
+	tokenEndpointProp, _ := providers.NewProperty("token_endpoint", "https://idp.com/token", false)
 
-	props := []cmodels.Property{
+	props := []providers.Property{
 		*clientIDProp, *clientSecretProp, *redirectURIProp, *scopesProp, *tokenEndpointProp,
 	}
 	if userInfoEndpoint != "" {
-		userInfoEndpointProp, _ := cmodels.NewProperty("userinfo_endpoint", userInfoEndpoint, false)
+		userInfoEndpointProp, _ := providers.NewProperty("userinfo_endpoint", userInfoEndpoint, false)
 		props = append(props, *userInfoEndpointProp)
 	}
 
@@ -878,18 +881,18 @@ func (suite *OAuthAuthnServiceTestSuite) TestAuthenticateMissingSub() {
 			svcImpl.idpService = freshIDPMock
 			svcImpl.httpClient = freshHTTPMock
 
-			clientIDProp, _ := cmodels.NewProperty("client_id", "test_client", false)
-			clientSecretProp, _ := cmodels.NewProperty("client_secret", "test_secret", false)
-			redirectURIProp, _ := cmodels.NewProperty("redirect_uri", "https://app.com/callback", false)
-			scopesProp, _ := cmodels.NewProperty("scopes", "openid", false)
-			tokenEndpointProp, _ := cmodels.NewProperty("token_endpoint", "https://idp.com/token", false)
-			userInfoEndpointProp, _ := cmodels.NewProperty("userinfo_endpoint", "https://idp.com/userinfo", false)
+			clientIDProp, _ := providers.NewProperty("client_id", "test_client", false)
+			clientSecretProp, _ := providers.NewProperty("client_secret", "test_secret", false)
+			redirectURIProp, _ := providers.NewProperty("redirect_uri", "https://app.com/callback", false)
+			scopesProp, _ := providers.NewProperty("scopes", "openid", false)
+			tokenEndpointProp, _ := providers.NewProperty("token_endpoint", "https://idp.com/token", false)
+			userInfoEndpointProp, _ := providers.NewProperty("userinfo_endpoint", "https://idp.com/userinfo", false)
 
 			idpDTO := &providers.IDPDTO{
 				ID:   testIDPID,
 				Name: "Test IDP",
 				Type: providers.IDPTypeOAuth,
-				Properties: []cmodels.Property{
+				Properties: []providers.Property{
 					*clientIDProp, *clientSecretProp, *redirectURIProp, *scopesProp,
 					*tokenEndpointProp, *userInfoEndpointProp,
 				},

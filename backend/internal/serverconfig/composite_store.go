@@ -6,6 +6,8 @@ package serverconfig
 import (
 	"context"
 	"encoding/json"
+
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 )
 
 // compositeServerConfigStore combines the file-based (read-only) and database (writable) stores.
@@ -25,7 +27,7 @@ func newCompositeServerConfigStore(fileStore, dbStore serverConfigStoreInterface
 }
 
 func (c *compositeServerConfigStore) GetServerConfig(ctx context.Context,
-	name ConfigName) (storeLayers, error) {
+	name tidserverconfig.ConfigName) (storeLayers, error) {
 	fileLayers, err := c.fileStore.GetServerConfig(ctx, name)
 	if err != nil {
 		return storeLayers{}, err

@@ -10,6 +10,8 @@ import (
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"gopkg.in/yaml.v3"
@@ -34,12 +36,12 @@ type serverConfigExportDoc struct {
 // when it is viewed.
 type serverConfigExporter struct {
 	service  ServerConfigService
-	handlers map[ConfigName]ServerConfigHandlerInterface
+	handlers map[tidserverconfig.ConfigName]ServerConfigHandlerInterface
 }
 
 // newServerConfigExporter creates a new server-config exporter.
 func newServerConfigExporter(service ServerConfigService,
-	handlers map[ConfigName]ServerConfigHandlerInterface) *serverConfigExporter {
+	handlers map[tidserverconfig.ConfigName]ServerConfigHandlerInterface) *serverConfigExporter {
 	return &serverConfigExporter{service: service, handlers: handlers}
 }
 
@@ -74,21 +76,21 @@ func (e *serverConfigExporter) GetResourceByID(ctx context.Context, id string) (
 ) {
 	// A section that stays on this deployment is not exported, whether asked for by name or as part
 	// of everything.
-	if !ConfigName(id).IsPortable() {
+	if !tidserverconfig.ConfigName(id).IsPortable() {
 		return nil, "", &ErrorUnsupportedConfigName
 	}
-	layers, svcErr := e.service.GetConfig(ctx, ConfigName(id))
+	layers, svcErr := e.service.GetConfig(ctx, tidserverconfig.ConfigName(id))
 	if svcErr != nil {
 		return nil, "", svcErr
 	}
 	// GetConfig found the section's handler, so it is registered.
-	configured := e.handlers[ConfigName(id)].Merge(layers.ReadOnly, layers.Writable)
+	configured := e.handlers[tidserverconfig.ConfigName(id)].Merge(layers.ReadOnly, layers.Writable)
 	return &serverConfigExportDoc{Name: id, Value: configured}, id, nil
 }
 
 // ValidateResource validates the export document and extracts its name.
 func (e *serverConfigExporter) ValidateResource(ctx context.Context,
-	resource interface{}, id string, logger *log.Logger) (string, *declarativeresource.ExportError) {
+	resource interface{}, id string, logger *log.Logger) (string, *tidservices.ExportError) {
 	doc, ok := resource.(*serverConfigExportDoc)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(resourceTypeServerConfig, id)
@@ -110,7 +112,7 @@ func (e *serverConfigExporter) GetResourceRules() *declarativeresource.ResourceR
 // layer over an absent read-only layer, laid over this server's default as the effective value.
 func (e *serverConfigExporter) ViewResource(_ context.Context, document *yaml.Node) (interface{}, error) {
 	return declarativeresource.DecodeView(document, func(exported *exportedServerConfig) (interface{}, error) {
-		handler, ok := e.handlers[ConfigName(exported.Name)]
+		handler, ok := e.handlers[tidserverconfig.ConfigName(exported.Name)]
 		if !ok || handler == nil {
 			return nil, fmt.Errorf("serverconfig: no handler registered for %q", exported.Name)
 		}
@@ -122,7 +124,7 @@ func (e *serverConfigExporter) ViewResource(_ context.Context, document *yaml.No
 		}
 		def := handler.Default()
 		merged, mergeErr := effectiveValue(handler, def, readOnly, writable)
-		return ServerConfigLayers{
+		return tidserverconfig.ServerConfigLayers{
 			ReadOnly: readOnly,
 			Writable: writable,
 			Default:  def,

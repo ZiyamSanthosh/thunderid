@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	tidtoken "github.com/thunder-id/thunderid/pkg/thunderid/services/token"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/attributecache"
@@ -150,7 +151,7 @@ func (s *userInfoService) GetUserInfoForDPoP(
 
 // buildResponseFromClaims builds the UserInfo response from validated access token claims.
 func (s *userInfoService) buildResponseFromClaims(
-	ctx context.Context, accessTokenClaims *tokenservice.AccessTokenClaims,
+	ctx context.Context, accessTokenClaims *tidtoken.AccessTokenClaims,
 ) (*UserInfoResponse, *tidcommon.ServiceError) {
 	tokenClaims := accessTokenClaims.Claims
 	sub := accessTokenClaims.Sub

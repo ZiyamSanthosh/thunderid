@@ -9,6 +9,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 	"gopkg.in/yaml.v3"
+
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 )
 
 type AuthenticationTestSuite struct {
@@ -23,8 +25,8 @@ func (s *AuthenticationTestSuite) SetupSuite() {
 	setUpCryptoProvider(s.T())
 }
 
-func basicAuthentication() *Authentication {
-	return &Authentication{
+func basicAuthentication() *tidservices.Authentication {
+	return &tidservices.Authentication{
 		Type: string(TypeBasic),
 		Properties: map[string]string{
 			FieldBasicUsername: "mailer",
@@ -35,9 +37,9 @@ func basicAuthentication() *Authentication {
 
 // An omitted block reaches the server as a nil object.
 func (s *AuthenticationTestSuite) TestAuthenticationConfigTreatsNilAsNone() {
-	var auth *Authentication
+	var auth *tidservices.Authentication
 
-	cfg := auth.Config()
+	cfg := ConfigOf(auth)
 	s.Equal(TypeNone, cfg.Type)
 	s.False(cfg.Enabled())
 }
@@ -46,7 +48,7 @@ func (s *AuthenticationTestSuite) TestAuthenticationConfigNormalizesType() {
 	auth := basicAuthentication()
 	auth.Type = "  BASIC "
 
-	cfg := auth.Config()
+	cfg := ConfigOf(auth)
 	s.Equal(TypeBasic, cfg.Type)
 	s.Equal("mailer", cfg.Get(FieldBasicUsername))
 	s.Equal("s3cret", cfg.Get(FieldBasicPassword))
@@ -54,7 +56,7 @@ func (s *AuthenticationTestSuite) TestAuthenticationConfigNormalizesType() {
 
 // An unrecognized type is kept as given so Validate rejects it instead of it becoming "none".
 func (s *AuthenticationTestSuite) TestAuthenticationConfigPassesUnknownTypeThrough() {
-	cfg := (&Authentication{Type: "digest"}).Config()
+	cfg := ConfigOf((&tidservices.Authentication{Type: "digest"}))
 	s.Equal(Type("digest"), cfg.Type)
 
 	err := Validate(cfg, allTypes())
@@ -67,7 +69,7 @@ func (s *AuthenticationTestSuite) TestAuthenticationConfigPassesUnknownTypeThrou
 func (s *AuthenticationTestSuite) TestAuthenticationConfigCopiesProperties() {
 	auth := basicAuthentication()
 
-	cfg := auth.Config()
+	cfg := ConfigOf(auth)
 	auth.Properties[FieldBasicPassword] = "changed"
 
 	s.Equal("s3cret", cfg.Get(FieldBasicPassword))
@@ -99,7 +101,7 @@ func (s *AuthenticationTestSuite) TestAuthenticationFromValuesDefaultsToNone() {
 }
 
 func (s *AuthenticationTestSuite) TestAuthenticationRoundTripThroughProperties() {
-	props, err := ToProperties(basicAuthentication().Config())
+	props, err := ToProperties(ConfigOf(basicAuthentication()))
 	s.Require().NoError(err)
 
 	auth := AuthenticationFromValues(propertyMap(s.T(), props))
@@ -118,14 +120,14 @@ func (s *AuthenticationTestSuite) TestAuthenticationWireFieldNames() {
 	s.Require().NoError(err)
 	s.YAMLEq("type: basic\nproperties:\n  username: mailer\n  password: s3cret\n", string(encodedYAML))
 
-	var decoded Authentication
+	var decoded tidservices.Authentication
 	s.Require().NoError(yaml.Unmarshal(encodedYAML, &decoded))
 	s.Equal(*basicAuthentication(), decoded)
 }
 
 // A method with no fields omits the property bag on the wire rather than sending null.
 func (s *AuthenticationTestSuite) TestAuthenticationOmitsEmptyProperties() {
-	auth := &Authentication{Type: string(TypeNone)}
+	auth := &tidservices.Authentication{Type: string(TypeNone)}
 
 	encodedJSON, err := json.Marshal(auth)
 	s.Require().NoError(err)

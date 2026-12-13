@@ -15,6 +15,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
 	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 )
 
 // notificationTemplateStoreInterface defines the persistence operations for notification templates.
@@ -22,19 +23,41 @@ import (
 // client picks up a transaction from the context automatically).
 type notificationTemplateStoreInterface interface {
 	CreateTemplate(ctx context.Context, template templateDAO) error
-	GetTemplate(ctx context.Context, channel ChannelType, id string) (templateDAO, error)
-	GetTemplateByHandle(ctx context.Context, channel ChannelType, handle string) (templateDAO, error)
-	ListTemplates(ctx context.Context, channel ChannelType, limit, offset int) ([]templateDAO, error)
-	CountTemplates(ctx context.Context, channel ChannelType) (int, error)
-	ListTemplatesByOUIDs(ctx context.Context, channel ChannelType, ouIDs []string, limit, offset int) (
+	GetTemplate(ctx context.Context, channel tidnotificationtemplate.ChannelType, id string) (templateDAO, error)
+	GetTemplateByHandle(
+		ctx context.Context,
+		channel tidnotificationtemplate.ChannelType,
+		handle string,
+	) (templateDAO, error)
+	ListTemplates(
+		ctx context.Context,
+		channel tidnotificationtemplate.ChannelType,
+		limit, offset int,
+	) ([]templateDAO, error)
+	CountTemplates(ctx context.Context, channel tidnotificationtemplate.ChannelType) (int, error)
+	ListTemplatesByOUIDs(
+		ctx context.Context,
+		channel tidnotificationtemplate.ChannelType,
+		ouIDs []string,
+		limit, offset int,
+	) (
 		[]templateDAO, error)
-	CountTemplatesByOUIDs(ctx context.Context, channel ChannelType, ouIDs []string) (int, error)
-	ListTemplatesByProject(ctx context.Context, channel ChannelType, projectID string, limit, offset int) (
+	CountTemplatesByOUIDs(ctx context.Context, channel tidnotificationtemplate.ChannelType, ouIDs []string) (int, error)
+	ListTemplatesByProject(
+		ctx context.Context,
+		channel tidnotificationtemplate.ChannelType,
+		projectID string,
+		limit, offset int,
+	) (
 		[]templateDAO, error)
-	CountTemplatesByProject(ctx context.Context, channel ChannelType, projectID string) (int, error)
+	CountTemplatesByProject(
+		ctx context.Context,
+		channel tidnotificationtemplate.ChannelType,
+		projectID string,
+	) (int, error)
 	UpdateTemplate(ctx context.Context, template templateDAO) error
-	DeleteTemplate(ctx context.Context, channel ChannelType, id string) error
-	IsHandleExists(ctx context.Context, channel ChannelType, handle string) (bool, error)
+	DeleteTemplate(ctx context.Context, channel tidnotificationtemplate.ChannelType, id string) error
+	IsHandleExists(ctx context.Context, channel tidnotificationtemplate.ChannelType, handle string) (bool, error)
 }
 
 // notificationTemplateStore is the config-DB backed implementation.
@@ -83,7 +106,11 @@ func (s *notificationTemplateStore) CreateTemplate(ctx context.Context, t templa
 }
 
 // GetTemplate retrieves a template by channel and id.
-func (s *notificationTemplateStore) GetTemplate(ctx context.Context, channel ChannelType, id string) (
+func (s *notificationTemplateStore) GetTemplate(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	id string,
+) (
 	templateDAO, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
@@ -107,7 +134,11 @@ func (s *notificationTemplateStore) GetTemplate(ctx context.Context, channel Cha
 
 // GetTemplateByHandle retrieves a template by channel and handle (the runtime lookup key; handles are
 // immutable and unique per channel).
-func (s *notificationTemplateStore) GetTemplateByHandle(ctx context.Context, channel ChannelType, handle string) (
+func (s *notificationTemplateStore) GetTemplateByHandle(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	handle string,
+) (
 	templateDAO, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
@@ -130,7 +161,11 @@ func (s *notificationTemplateStore) GetTemplateByHandle(ctx context.Context, cha
 }
 
 // ListTemplates retrieves a page of templates of a channel.
-func (s *notificationTemplateStore) ListTemplates(ctx context.Context, channel ChannelType, limit, offset int) (
+func (s *notificationTemplateStore) ListTemplates(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	limit, offset int,
+) (
 	[]templateDAO, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
@@ -155,7 +190,10 @@ func (s *notificationTemplateStore) ListTemplates(ctx context.Context, channel C
 }
 
 // CountTemplates returns the number of templates in a channel, for pagination totals.
-func (s *notificationTemplateStore) CountTemplates(ctx context.Context, channel ChannelType) (int, error) {
+func (s *notificationTemplateStore) CountTemplates(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+) (int, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return 0, err
@@ -170,8 +208,12 @@ func (s *notificationTemplateStore) CountTemplates(ctx context.Context, channel 
 }
 
 // ListTemplatesByOUIDs retrieves a page of the templates of a channel the given organization units own.
-func (s *notificationTemplateStore) ListTemplatesByOUIDs(ctx context.Context, channel ChannelType,
-	ouIDs []string, limit, offset int) ([]templateDAO, error) {
+func (s *notificationTemplateStore) ListTemplatesByOUIDs(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	ouIDs []string,
+	limit, offset int,
+) ([]templateDAO, error) {
 	if len(ouIDs) == 0 {
 		return []templateDAO{}, nil
 	}
@@ -202,8 +244,12 @@ func (s *notificationTemplateStore) ListTemplatesByOUIDs(ctx context.Context, ch
 }
 
 // ListTemplatesByProject retrieves a page of the templates of a channel in a project.
-func (s *notificationTemplateStore) ListTemplatesByProject(ctx context.Context, channel ChannelType,
-	projectID string, limit, offset int) ([]templateDAO, error) {
+func (s *notificationTemplateStore) ListTemplatesByProject(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	projectID string,
+	limit, offset int,
+) ([]templateDAO, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return nil, err
@@ -219,8 +265,11 @@ func (s *notificationTemplateStore) ListTemplatesByProject(ctx context.Context, 
 }
 
 // CountTemplatesByProject returns the number of templates of a channel in a project.
-func (s *notificationTemplateStore) CountTemplatesByProject(ctx context.Context, channel ChannelType,
-	projectID string) (int, error) {
+func (s *notificationTemplateStore) CountTemplatesByProject(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	projectID string,
+) (int, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return 0, err
@@ -236,8 +285,11 @@ func (s *notificationTemplateStore) CountTemplatesByProject(ctx context.Context,
 }
 
 // CountTemplatesByOUIDs returns the number of templates of a channel the given organization units own.
-func (s *notificationTemplateStore) CountTemplatesByOUIDs(ctx context.Context, channel ChannelType,
-	ouIDs []string) (int, error) {
+func (s *notificationTemplateStore) CountTemplatesByOUIDs(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	ouIDs []string,
+) (int, error) {
 	if len(ouIDs) == 0 {
 		return 0, nil
 	}
@@ -285,7 +337,11 @@ func (s *notificationTemplateStore) UpdateTemplate(ctx context.Context, t templa
 }
 
 // DeleteTemplate deletes a template row by channel and id.
-func (s *notificationTemplateStore) DeleteTemplate(ctx context.Context, channel ChannelType, id string) error {
+func (s *notificationTemplateStore) DeleteTemplate(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	id string,
+) error {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return err
@@ -300,7 +356,11 @@ func (s *notificationTemplateStore) DeleteTemplate(ctx context.Context, channel 
 
 // IsHandleExists checks whether a template in the channel already uses the given handle. The handle is
 // immutable, so this is only ever a create-time pre-check.
-func (s *notificationTemplateStore) IsHandleExists(ctx context.Context, channel ChannelType, handle string) (
+func (s *notificationTemplateStore) IsHandleExists(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	handle string,
+) (
 	bool, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
@@ -373,7 +433,7 @@ func buildTemplateFromRow(row map[string]interface{}) (templateDAO, error) {
 
 	dao := templateDAO{
 		ID:          id,
-		Channel:     ChannelType(channel),
+		Channel:     tidnotificationtemplate.ChannelType(channel),
 		Handle:      handle,
 		OUID:        ouID,
 		ProjectID:   jsonColumnToString(row["project_id"]),
@@ -388,12 +448,12 @@ func buildTemplateFromRow(row map[string]interface{}) (templateDAO, error) {
 	}
 
 	if designStr := jsonColumnToString(row["design"]); designStr != "" {
-		var design TemplateDesign
+		var design tidnotificationtemplate.TemplateDesign
 		if err := json.Unmarshal([]byte(designStr), &design); err != nil {
 			return templateDAO{}, fmt.Errorf("failed to unmarshal template design: %w", err)
 		}
 		// An empty JSON object ({}) is how a channel without a design is stored; treat it as absent.
-		if design != (TemplateDesign{}) {
+		if design != (tidnotificationtemplate.TemplateDesign{}) {
 			dao.Design = &design
 		}
 	}

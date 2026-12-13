@@ -11,6 +11,8 @@ import (
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"gopkg.in/yaml.v3"
@@ -78,8 +80,8 @@ func (e *configurationExporter) GetResourceByID(ctx context.Context, id string) 
 // ValidateResource validates a credential configuration prior to export,
 // extracting its handle as the stable resource name.
 func (e *configurationExporter) ValidateResource(ctx context.Context,
-	resource interface{}, id string, logger *log.Logger) (string, *declarativeresource.ExportError) {
-	dto, ok := resource.(*CredentialConfigurationDTO)
+	resource interface{}, id string, logger *log.Logger) (string, *tidservices.ExportError) {
+	dto, ok := resource.(*tidcredential.CredentialConfigurationDTO)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(resourceTypeCredentialConfiguration, id)
 	}
@@ -97,26 +99,29 @@ func (e *configurationExporter) GetResourceRules() *declarativeresource.Resource
 
 // ViewResource shows an exported credential configuration as a read of it returns it.
 func (e *configurationExporter) ViewResource(_ context.Context, document *yaml.Node) (interface{}, error) {
-	return declarativeresource.DecodeView(document, func(dto *CredentialConfigurationDTO) (interface{}, error) {
-		return toResponse(*dto), nil
-	})
+	return declarativeresource.DecodeView(
+		document,
+		func(dto *tidcredential.CredentialConfigurationDTO) (interface{}, error) {
+			return toResponse(*dto), nil
+		},
+	)
 }
 
 // configurationRequestWithID is the YAML shape of a declarative credential
 // configuration: the management request body plus the stable resource ID.
 type configurationRequestWithID struct {
-	ID              string             `yaml:"id"`
-	Handle          string             `yaml:"handle"`
-	OUID            string             `yaml:"ouId"`
-	OUHandle        string             `yaml:"ouHandle"`
-	ProjectID       string             `yaml:"projectId"`
-	Name            string             `yaml:"name"`
-	Description     string             `yaml:"description"`
-	Format          string             `yaml:"format"`
-	VCT             string             `yaml:"vct"`
-	Claims          []ClaimMapping     `yaml:"claims"`
-	Display         *CredentialDisplay `yaml:"display"`
-	ValiditySeconds *int               `yaml:"validitySeconds"`
+	ID              string                           `yaml:"id"`
+	Handle          string                           `yaml:"handle"`
+	OUID            string                           `yaml:"ouId"`
+	OUHandle        string                           `yaml:"ouHandle"`
+	ProjectID       string                           `yaml:"projectId"`
+	Name            string                           `yaml:"name"`
+	Description     string                           `yaml:"description"`
+	Format          string                           `yaml:"format"`
+	VCT             string                           `yaml:"vct"`
+	Claims          []tidcredential.ClaimMapping     `yaml:"claims"`
+	Display         *tidcredential.CredentialDisplay `yaml:"display"`
+	ValiditySeconds *int                             `yaml:"validitySeconds"`
 }
 
 // loadDeclarativeResources loads declarative credential-configuration resources from YAML files
@@ -134,7 +139,7 @@ func loadDeclarativeResources(
 			return validateConfigurationWrapper(dto, fileStore, dbStore, service)
 		},
 		IDExtractor: func(dto interface{}) string {
-			return dto.(*CredentialConfigurationDTO).ID
+			return dto.(*tidcredential.CredentialConfigurationDTO).ID
 		},
 	}
 	loader := declarativeresource.NewResourceLoader(resourceConfig, &credentialStorer{store: fileStore})
@@ -150,7 +155,7 @@ func parseToConfigurationDTOWrapper(data []byte) (interface{}, error) {
 	if err := yaml.Unmarshal(data, &req); err != nil {
 		return nil, err
 	}
-	return &CredentialConfigurationDTO{
+	return &tidcredential.CredentialConfigurationDTO{
 		ID:              req.ID,
 		Handle:          req.Handle,
 		OUID:            req.OUID,
@@ -173,7 +178,7 @@ func validateConfigurationWrapper(
 	dto interface{}, fileStore *credentialFileBasedStore, dbStore credentialStoreInterface,
 	service credentialConfigurationDeclarativeService,
 ) error {
-	cfg, ok := dto.(*CredentialConfigurationDTO)
+	cfg, ok := dto.(*tidcredential.CredentialConfigurationDTO)
 	if !ok {
 		return fmt.Errorf("invalid type: expected *CredentialConfigurationDTO")
 	}
@@ -209,7 +214,7 @@ func validateConfigurationWrapper(
 // checkDuplicateConfiguration rejects a configuration whose ID or handle another declarative file
 // already claimed, which would otherwise silently overwrite or shadow the earlier one.
 func checkDuplicateConfiguration(
-	ctx context.Context, cfg *CredentialConfigurationDTO,
+	ctx context.Context, cfg *tidcredential.CredentialConfigurationDTO,
 	fileStore *credentialFileBasedStore, dbStore credentialStoreInterface,
 ) error {
 	if fileStore != nil {

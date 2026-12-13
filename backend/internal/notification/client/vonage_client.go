@@ -16,6 +16,7 @@ import (
 	sysContext "github.com/thunder-id/thunderid/internal/system/context"
 	syshttp "github.com/thunder-id/thunderid/internal/system/http"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 )
 
 const (
@@ -34,7 +35,7 @@ type VonageClient struct {
 }
 
 // newVonageClient creates a new instance of VonageClient.
-func newVonageClient(ctx context.Context, sender common.NotificationSenderDTO,
+func newVonageClient(ctx context.Context, sender tidnotificationsender.NotificationSenderDTO,
 	clients syshttp.OutboundClientFactoryInterface) (MessageClientInterface, error) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, vonageLoggerComponentName))
 

@@ -12,21 +12,22 @@ import (
 	"strings"
 	"testing"
 
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	syshttp "github.com/thunder-id/thunderid/internal/system/http"
 	"github.com/thunder-id/thunderid/internal/system/kmprovider/defaultkm"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // testCryptoKey is the shared key used so secret property encryption works in tests.
 const testCryptoKey = "0579f866ac7c9273580d0ff163fa01a7b2401a7ff3ddc3e3b14ae3136fa6025e"
 
-// TestMain wires cmodels' package-level config crypto provider once for the whole test
+// TestMain wires providers' package-level config crypto provider once for the whole test
 // binary, so secret Property encryption works regardless of which test's SetupSuite last
 // reset the server runtime.
 func TestMain(m *testing.M) {
@@ -42,7 +43,7 @@ func TestMain(m *testing.M) {
 		fmt.Fprintf(os.Stderr, "failed to initialize default crypto provider: %v\n", err)
 		os.Exit(1)
 	}
-	cmodels.SetConfigCryptoProvider(cfgCryptoSvc)
+	providers.SetConfigCryptoProvider(cfgCryptoSvc)
 	config.ResetServerRuntime()
 	os.Exit(m.Run())
 }
@@ -85,11 +86,11 @@ func (suite *TwilioClientTestSuite) SetupSuite() {
 	}
 }
 
-func (suite *TwilioClientTestSuite) getValidTwilioSender() common.NotificationSenderDTO {
-	return common.NotificationSenderDTO{
+func (suite *TwilioClientTestSuite) getValidTwilioSender() tidnotificationsender.NotificationSenderDTO {
+	return tidnotificationsender.NotificationSenderDTO{
 		Name:     "Test Twilio",
-		Provider: common.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{
 			createProperty("account_sid", "AC00112233445566778899aabbccddeeff", true),
 			createProperty("auth_token", "test-auth-token", true),
 			createProperty("sender_id", "+15551234567", false),
@@ -138,7 +139,7 @@ func (suite *TwilioClientTestSuite) TestSendSMS_Success() {
 
 	// Update sender to use test server URL
 	accountSID := "AC00112233445566778899aabbccddeeff"
-	sender.Properties = []cmodels.Property{
+	sender.Properties = []providers.Property{
 		createProperty("account_sid", accountSID, true),
 		createProperty("auth_token", "test-auth-token", true),
 		createProperty("sender_id", "+15551234567", false),
@@ -218,18 +219,18 @@ func (suite *TwilioClientTestSuite) TestNewTwilioClient_WithUnknownProperty() {
 }
 
 // Helper function
-func createProperty(name, value string, isSecret bool) cmodels.Property {
-	prop, _ := cmodels.NewProperty(name, value, isSecret)
+func createProperty(name, value string, isSecret bool) providers.Property {
+	prop, _ := providers.NewProperty(name, value, isSecret)
 	return *prop
 }
 
 // guardTestClient builds a Twilio client with clients, pointed at url.
 func (suite *TwilioClientTestSuite) guardTestClient(clients syshttp.OutboundClientFactoryInterface,
 	url string) MessageClientInterface {
-	client, err := newTwilioClient(context.Background(), common.NotificationSenderDTO{
+	client, err := newTwilioClient(context.Background(), tidnotificationsender.NotificationSenderDTO{
 		Name:     "twilio",
-		Provider: common.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{
 			createProperty(common.TwilioPropKeyAccountSID, "AC00112233445566778899aabbccddeeff", true),
 			createProperty(common.TwilioPropKeyAuthToken, "token", true),
 			createProperty(common.TwilioPropKeySenderID, "+15551234567", false),

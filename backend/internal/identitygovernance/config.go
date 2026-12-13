@@ -9,6 +9,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/serverconfig"
 	sysconfig "github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 )
 
 // accountAccessSourceInterface supplies the effective accountAccess section.
@@ -38,7 +39,7 @@ func newAccountAccessSource(base accountAccessValue,
 
 // Current reads the effective server-config section.
 func (s *accountAccessSource) Current(ctx context.Context) accountAccessValue {
-	value, svcErr := s.reader.GetMergedConfig(ctx, string(serverconfig.ConfigNameAccountAccess))
+	value, svcErr := s.reader.GetMergedConfig(ctx, string(tidserverconfig.ConfigNameAccountAccess))
 	if svcErr != nil {
 		s.logger.Warn(ctx, "Failed to read the accountAccess server config; using the deployment policy",
 			log.String("errorCode", svcErr.Code))

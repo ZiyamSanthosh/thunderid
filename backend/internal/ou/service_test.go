@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/assert"
@@ -26,14 +28,14 @@ import (
 
 // stubDependencyRegistry is a minimal resourcedependency.Registry for delete tests.
 type stubDependencyRegistry struct {
-	resp *resourcedependency.DependenciesResponse
+	resp *tidservices.DependenciesResponse
 	err  error
 }
 
 func (s *stubDependencyRegistry) RegisterProvider(resourcedependency.Provider) {}
 
 func (s *stubDependencyRegistry) GetDependencies(
-	context.Context, string, string) (*resourcedependency.DependenciesResponse, error) {
+	context.Context, string, string) (*tidservices.DependenciesResponse, error) {
 	return s.resp, s.err
 }
 
@@ -120,7 +122,7 @@ func runOUPathListTests[Resp any](suite *OrganizationUnitServiceTestSuite, cfg p
 	suite.Run("not found", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, cfg.validPathSlice).
-			Return(OrganizationUnit{}, ErrOrganizationUnitNotFound).
+			Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound).
 			Once()
 
 		service := suite.newService(store, newAllowAllAuthz(suite.T()))
@@ -133,7 +135,7 @@ func runOUPathListTests[Resp any](suite *OrganizationUnitServiceTestSuite, cfg p
 	suite.Run("store error", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, cfg.validPathSlice).
-			Return(OrganizationUnit{}, errors.New("boom")).
+			Return(tidou.OrganizationUnit{}, errors.New("boom")).
 			Once()
 
 		service := suite.newService(store, newAllowAllAuthz(suite.T()))
@@ -171,7 +173,7 @@ func setupDefaultPathSuccess(
 	extraArgs ...interface{},
 ) {
 	store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-		Return(OrganizationUnit{ID: "ou-1"}, nil).
+		Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).
 		Once()
 	store.On("IsOrganizationUnitExists", mock.Anything, "ou-1").
 		Return(true, nil).
@@ -217,7 +219,7 @@ func invokeChildrenByPath(
 	service *organizationUnitService,
 	path string,
 	limit, offset int,
-) (*OrganizationUnitListResponse, *tidcommon.ServiceError) {
+) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError) {
 	return service.GetOrganizationUnitChildrenByPath(context.Background(), path, limit, offset, nil)
 }
 
@@ -288,7 +290,7 @@ func newAllowAllAuthz(t interface {
 }
 
 func (suite *OrganizationUnitServiceTestSuite) assertOUListResponse(
-	resp *OrganizationUnitListResponse,
+	resp *tidou.OrganizationUnitListResponse,
 	expected *ouListExpectations,
 ) {
 	suite.Require().NotNil(resp)
@@ -325,7 +327,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 					Return(3, nil).
 					Once()
 				store.On("GetOrganizationUnitList", mock.Anything, 2, 1, mock.Anything).
-					Return([]OrganizationUnitBasic{
+					Return([]tidou.OrganizationUnitBasic{
 						{ID: "ou-1", Handle: "root", Name: "Root"},
 						{ID: "ou-2", Handle: "child", Name: "Child"},
 					}, nil).
@@ -429,7 +431,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_SetResolvers() {
 
 func (suite *OrganizationUnitServiceTestSuite) TestOUService_CreateOrganizationUnit() {
 	parentID := testParentOUID
-	validRequest := OrganizationUnitRequestWithID{
+	validRequest := tidou.OrganizationUnitRequestWithID{
 		Handle:      "finance",
 		Name:        "Finance",
 		Description: "desc",
@@ -437,23 +439,23 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_CreateOrganizationU
 
 	testCases := []struct {
 		name    string
-		request OrganizationUnitRequestWithID
+		request tidou.OrganizationUnitRequestWithID
 		setup   func(*organizationUnitStoreInterfaceMock)
 		wantErr *tidcommon.ServiceError
 	}{
 		{
 			name:    "invalid name",
-			request: OrganizationUnitRequestWithID{Handle: "handle", Name: "  "},
+			request: tidou.OrganizationUnitRequestWithID{Handle: "handle", Name: "  "},
 			wantErr: &ErrorInvalidRequestFormat,
 		},
 		{
 			name:    "invalid handle",
-			request: OrganizationUnitRequestWithID{Handle: " ", Name: "Finance"},
+			request: tidou.OrganizationUnitRequestWithID{Handle: " ", Name: "Finance"},
 			wantErr: &ErrorInvalidRequestFormat,
 		},
 		{
 			name: "parent existence check error",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle: "finance",
 				Name:   "Finance",
 				Parent: &parentID,
@@ -467,7 +469,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_CreateOrganizationU
 		},
 		{
 			name: "parent not found",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle: "finance",
 				Name:   "Finance",
 				Parent: &parentID,
@@ -552,7 +554,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_CreateOrganizationU
 					Return(false, nil).
 					Once()
 				store.On("CreateOrganizationUnit", mock.Anything,
-					mock.MatchedBy(func(ou OrganizationUnit) bool {
+					mock.MatchedBy(func(ou tidou.OrganizationUnit) bool {
 						return ou.Name == "Finance" && ou.Handle == "finance"
 					})).
 					Return(nil).
@@ -561,7 +563,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_CreateOrganizationU
 		},
 		{
 			name: "success with design fields",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle:                    "finance",
 				Name:                      "Finance",
 				ThemeID:                   "theme-123",
@@ -582,7 +584,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_CreateOrganizationU
 					Return(false, nil).
 					Once()
 				store.On("CreateOrganizationUnit", mock.Anything,
-					mock.MatchedBy(func(ou OrganizationUnit) bool {
+					mock.MatchedBy(func(ou tidou.OrganizationUnit) bool {
 						return ou.Name == "Finance" && ou.Handle == "finance" &&
 							ou.ThemeID == "theme-123" && ou.LayoutID == "layout-456" &&
 							ou.AuthFlowID == "auth-flow-123" &&
@@ -639,7 +641,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			name: "success",
 			setup: func(store *organizationUnitStoreInterfaceMock) {
 				store.On("GetOrganizationUnit", mock.Anything, "ou-1").
-					Return(OrganizationUnit{ID: "ou-1", Name: "Root"}, nil).
+					Return(tidou.OrganizationUnit{ID: "ou-1", Name: "Root"}, nil).
 					Once()
 				store.On("IsOrganizationUnitDeclarative", mock.Anything, "ou-1").
 					Return(false).
@@ -650,7 +652,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			name: "success declarative organization unit is read-only",
 			setup: func(store *organizationUnitStoreInterfaceMock) {
 				store.On("GetOrganizationUnit", mock.Anything, "ou-1").
-					Return(OrganizationUnit{ID: "ou-1", Name: "Root"}, nil).
+					Return(tidou.OrganizationUnit{ID: "ou-1", Name: "Root"}, nil).
 					Once()
 				store.On("IsOrganizationUnitDeclarative", mock.Anything, "ou-1").
 					Return(true).
@@ -662,7 +664,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			name: "not found",
 			setup: func(store *organizationUnitStoreInterfaceMock) {
 				store.On("GetOrganizationUnit", mock.Anything, "ou-1").
-					Return(OrganizationUnit{}, ErrOrganizationUnitNotFound).
+					Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound).
 					Once()
 			},
 			wantErr: &ErrorOrganizationUnitNotFound,
@@ -671,7 +673,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			name: "store error",
 			setup: func(store *organizationUnitStoreInterfaceMock) {
 				store.On("GetOrganizationUnit", mock.Anything, "ou-1").
-					Return(OrganizationUnit{}, errors.New("boom")).
+					Return(tidou.OrganizationUnit{}, errors.New("boom")).
 					Once()
 			},
 			wantErr: &tidcommon.InternalServerError,
@@ -730,7 +732,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_PathNamingNoUnitFor
 			suite.Run(tc.name, func() {
 				store := newOrganizationUnitStoreInterfaceMock(suite.T())
 				store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root", "gone"}).
-					Return(OrganizationUnit{}, ErrOrganizationUnitNotFound)
+					Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound)
 				authz := sysauthzmock.NewSystemAuthorizationServiceInterfaceMock(suite.T())
 				authz.On("GetBoundary", mock.Anything).
 					Return(sysauthz.Boundary{Type: tc.boundary, OUID: "ou-1"}).Maybe()
@@ -767,7 +769,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			setup: func(store *organizationUnitStoreInterfaceMock) {
 				store.
 					On("GetOrganizationUnitByPath", mock.Anything, []string{"root", "child"}).
-					Return(OrganizationUnit{}, ErrOrganizationUnitNotFound).
+					Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound).
 					Once()
 			},
 			wantErr: &ErrorOrganizationUnitNotFound,
@@ -777,7 +779,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			path: "root",
 			setup: func(store *organizationUnitStoreInterfaceMock) {
 				store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-					Return(OrganizationUnit{}, errors.New("boom")).
+					Return(tidou.OrganizationUnit{}, errors.New("boom")).
 					Once()
 			},
 			wantErr: &tidcommon.InternalServerError,
@@ -787,7 +789,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			path: "root",
 			setup: func(store *organizationUnitStoreInterfaceMock) {
 				store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-					Return(OrganizationUnit{ID: "ou-1", Handle: "root"}, nil).
+					Return(tidou.OrganizationUnit{ID: "ou-1", Handle: "root"}, nil).
 					Once()
 				store.On("IsOrganizationUnitDeclarative", mock.Anything, "ou-1").
 					Return(false).
@@ -799,7 +801,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			path: "root",
 			setup: func(store *organizationUnitStoreInterfaceMock) {
 				store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-					Return(OrganizationUnit{ID: "ou-1", Handle: "root"}, nil).
+					Return(tidou.OrganizationUnit{ID: "ou-1", Handle: "root"}, nil).
 					Once()
 				store.On("IsOrganizationUnitDeclarative", mock.Anything, "ou-1").
 					Return(true).
@@ -899,7 +901,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_IsParent() {
 	suite.Run("returns true for direct parent", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnit", mock.Anything, childID).
-			Return(OrganizationUnit{ID: childID, Parent: &parentID}, nil).
+			Return(tidou.OrganizationUnit{ID: childID, Parent: &parentID}, nil).
 			Once()
 
 		service := suite.newService(store, newAllowAllAuthz(suite.T()))
@@ -913,10 +915,10 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_IsParent() {
 	suite.Run("returns true for ancestor", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnit", mock.Anything, childID).
-			Return(OrganizationUnit{ID: childID, Parent: &testMidID}, nil).
+			Return(tidou.OrganizationUnit{ID: childID, Parent: &testMidID}, nil).
 			Once()
 		store.On("GetOrganizationUnit", mock.Anything, "mid-1").
-			Return(OrganizationUnit{ID: "mid-1", Parent: &parentID}, nil).
+			Return(tidou.OrganizationUnit{ID: "mid-1", Parent: &parentID}, nil).
 			Once()
 
 		service := suite.newService(store, newAllowAllAuthz(suite.T()))
@@ -930,10 +932,10 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_IsParent() {
 	suite.Run("returns false when parent not in hierarchy", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnit", mock.Anything, childID).
-			Return(OrganizationUnit{ID: childID, Parent: &testMidID}, nil).
+			Return(tidou.OrganizationUnit{ID: childID, Parent: &testMidID}, nil).
 			Once()
 		store.On("GetOrganizationUnit", mock.Anything, "mid-1").
-			Return(OrganizationUnit{ID: "mid-1"}, nil).
+			Return(tidou.OrganizationUnit{ID: "mid-1"}, nil).
 			Once()
 
 		service := suite.newService(store, newAllowAllAuthz(suite.T()))
@@ -947,7 +949,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_IsParent() {
 	suite.Run("returns error when child not found", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnit", mock.Anything, childID).
-			Return(OrganizationUnit{}, ErrOrganizationUnitNotFound).
+			Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound).
 			Once()
 
 		service := suite.newService(store, newAllowAllAuthz(suite.T()))
@@ -961,7 +963,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_IsParent() {
 	suite.Run("returns error on store failure", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnit", mock.Anything, childID).
-			Return(OrganizationUnit{}, errors.New("boom")).
+			Return(tidou.OrganizationUnit{}, errors.New("boom")).
 			Once()
 
 		service := suite.newService(store, newAllowAllAuthz(suite.T()))
@@ -978,21 +980,21 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 	tests := []struct {
 		name    string
 		id      string
-		request OrganizationUnitRequestWithID
+		request tidou.OrganizationUnitRequestWithID
 		setup   func(*organizationUnitStoreInterfaceMock)
 		wantErr *tidcommon.ServiceError
-		assert  func(OrganizationUnit)
+		assert  func(tidou.OrganizationUnit)
 	}{
 		{
 			name: "success",
 			id:   "ou-1",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle:      "root",
 				Name:        "Root",
 				Description: "updated",
 			},
 			setup: func(store *organizationUnitStoreInterfaceMock) {
-				existing := OrganizationUnit{
+				existing := tidou.OrganizationUnit{
 					ID:          "ou-1",
 					Handle:      "root",
 					Name:        "Root",
@@ -1008,14 +1010,14 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 					Return(nil).
 					Once()
 			},
-			assert: func(ou OrganizationUnit) {
+			assert: func(ou tidou.OrganizationUnit) {
 				suite.Equal("updated", ou.Description)
 			},
 		},
 		{
 			name: "success with design fields",
 			id:   "ou-1",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle:                    "root",
 				Name:                      "Root",
 				ThemeID:                   "theme-new",
@@ -1029,7 +1031,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 				LogoURL:                   "https://example.com/new-logo.png",
 			},
 			setup: func(store *organizationUnitStoreInterfaceMock) {
-				existing := OrganizationUnit{
+				existing := tidou.OrganizationUnit{
 					ID:                        "ou-1",
 					Handle:                    "root",
 					Name:                      "Root",
@@ -1053,7 +1055,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 					Return(nil).
 					Once()
 			},
-			assert: func(ou OrganizationUnit) {
+			assert: func(ou tidou.OrganizationUnit) {
 				suite.Equal("theme-new", ou.ThemeID)
 				suite.Equal("layout-new", ou.LayoutID)
 				suite.Equal("auth-flow-new", ou.AuthFlowID)
@@ -1068,13 +1070,13 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		{
 			name: "not found on fetch",
 			id:   "missing",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle: "root",
 				Name:   "Root",
 			},
 			setup: func(store *organizationUnitStoreInterfaceMock) {
 				store.On("GetOrganizationUnit", mock.Anything, "missing").
-					Return(OrganizationUnit{}, ErrOrganizationUnitNotFound).
+					Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound).
 					Once()
 			},
 			wantErr: &ErrorOrganizationUnitNotFound,
@@ -1082,13 +1084,13 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		{
 			name: "fetch failure",
 			id:   "ou-1",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle: "root",
 				Name:   "Root",
 			},
 			setup: func(store *organizationUnitStoreInterfaceMock) {
 				store.On("GetOrganizationUnit", mock.Anything, "ou-1").
-					Return(OrganizationUnit{}, errors.New("boom")).
+					Return(tidou.OrganizationUnit{}, errors.New("boom")).
 					Once()
 			},
 			wantErr: &tidcommon.InternalServerError,
@@ -1096,12 +1098,12 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		{
 			name: "invalid handle",
 			id:   "ou-1",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle: " ",
 				Name:   "Root",
 			},
 			setup: func(store *organizationUnitStoreInterfaceMock) {
-				existing := OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
+				existing := tidou.OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
 				store.On("GetOrganizationUnit", mock.Anything, "ou-1").
 					Return(existing, nil).
 					Once()
@@ -1114,13 +1116,13 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		{
 			name: "parent existence check failure",
 			id:   "ou-1",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle: "root",
 				Name:   "Root",
 				Parent: &parentID,
 			},
 			setup: func(store *organizationUnitStoreInterfaceMock) {
-				existing := OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
+				existing := tidou.OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
 				store.On("GetOrganizationUnit", mock.Anything, "ou-1").
 					Return(existing, nil).
 					Once()
@@ -1136,13 +1138,13 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		{
 			name: "parent not found",
 			id:   "ou-1",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle: "root",
 				Name:   "Root",
 				Parent: &parentID,
 			},
 			setup: func(store *organizationUnitStoreInterfaceMock) {
-				existing := OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
+				existing := tidou.OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
 				store.On("GetOrganizationUnit", mock.Anything, "ou-1").
 					Return(existing, nil).
 					Once()
@@ -1158,13 +1160,13 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		{
 			name: "circular dependency",
 			id:   "ou-1",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle: "root",
 				Name:   "Root",
 				Parent: &testOUID,
 			},
 			setup: func(store *organizationUnitStoreInterfaceMock) {
-				existing := OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
+				existing := tidou.OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
 				store.On("GetOrganizationUnit", mock.Anything, "ou-1").
 					Return(existing, nil).
 					Once()
@@ -1180,12 +1182,12 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		{
 			name: "name conflict",
 			id:   "ou-1",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle: "root",
 				Name:   "Finance",
 			},
 			setup: func(store *organizationUnitStoreInterfaceMock) {
-				existing := OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
+				existing := tidou.OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
 				store.On("GetOrganizationUnit", mock.Anything, "ou-1").
 					Return(existing, nil).
 					Once()
@@ -1201,12 +1203,12 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		{
 			name: "name conflict check failure",
 			id:   "ou-1",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle: "root",
 				Name:   "Finance",
 			},
 			setup: func(store *organizationUnitStoreInterfaceMock) {
-				existing := OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
+				existing := tidou.OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
 				store.On("GetOrganizationUnit", mock.Anything, "ou-1").
 					Return(existing, nil).
 					Once()
@@ -1222,12 +1224,12 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		{
 			name: "handle conflict",
 			id:   "ou-1",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle: "finance",
 				Name:   "Root",
 			},
 			setup: func(store *organizationUnitStoreInterfaceMock) {
-				existing := OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
+				existing := tidou.OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
 				store.On("GetOrganizationUnit", mock.Anything, "ou-1").
 					Return(existing, nil).
 					Once()
@@ -1243,12 +1245,12 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		{
 			name: "handle conflict check failure",
 			id:   "ou-1",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle: "finance",
 				Name:   "Root",
 			},
 			setup: func(store *organizationUnitStoreInterfaceMock) {
-				existing := OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
+				existing := tidou.OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
 				store.On("GetOrganizationUnit", mock.Anything, "ou-1").
 					Return(existing, nil).
 					Once()
@@ -1264,12 +1266,12 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		{
 			name: "update returns not found",
 			id:   "ou-1",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle: "root",
 				Name:   "Root",
 			},
 			setup: func(store *organizationUnitStoreInterfaceMock) {
-				existing := OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
+				existing := tidou.OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
 				store.On("GetOrganizationUnit", mock.Anything, "ou-1").
 					Return(existing, nil).
 					Once()
@@ -1285,12 +1287,12 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		{
 			name: "update failure",
 			id:   "ou-1",
-			request: OrganizationUnitRequestWithID{
+			request: tidou.OrganizationUnitRequestWithID{
 				Handle: "root",
 				Name:   "Root",
 			},
 			setup: func(store *organizationUnitStoreInterfaceMock) {
-				existing := OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
+				existing := tidou.OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
 				store.On("GetOrganizationUnit", mock.Anything, "ou-1").
 					Return(existing, nil).
 					Once()
@@ -1332,7 +1334,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 }
 
 func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationUnitByPath() {
-	request := OrganizationUnitRequestWithID{Handle: "root", Name: "Root"}
+	request := tidou.OrganizationUnitRequestWithID{Handle: "root", Name: "Root"}
 
 	suite.Run("invalid path", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
@@ -1347,7 +1349,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 	suite.Run("not found", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-			Return(OrganizationUnit{}, ErrOrganizationUnitNotFound).
+			Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound).
 			Once()
 
 		service := suite.newService(store, newAllowAllAuthz(suite.T()))
@@ -1359,7 +1361,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 	suite.Run("get by path error", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-			Return(OrganizationUnit{}, errors.New("boom")).
+			Return(tidou.OrganizationUnit{}, errors.New("boom")).
 			Once()
 
 		service := suite.newService(store, newAllowAllAuthz(suite.T()))
@@ -1370,7 +1372,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 
 	suite.Run("success", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
-		existing := OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
+		existing := tidou.OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
 			Return(existing, nil).
 			Once()
@@ -1390,7 +1392,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 
 	suite.Run("declarative resource cannot be updated", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
-		existing := OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
+		existing := tidou.OrganizationUnit{ID: "ou-1", Handle: "root", Name: "Root"}
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
 			Return(existing, nil).
 			Once()
@@ -1407,12 +1409,12 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 }
 
 // blockingDeps builds a dependency response containing a single restrict usage.
-func blockingDeps() *resourcedependency.DependenciesResponse {
+func blockingDeps() *tidservices.DependenciesResponse {
 	total := 1
-	return &resourcedependency.DependenciesResponse{
+	return &tidservices.DependenciesResponse{
 		TotalResults: &total,
 		Count:        1,
-		Usages: []resourcedependency.ResourceDependency{{
+		Usages: []tidservices.ResourceDependency{{
 			ResourceType:     resourcedependency.ResourceTypeUser,
 			ID:               "user-1",
 			BehaviorOnDelete: resourcedependency.BehaviorRestrict,
@@ -1421,9 +1423,9 @@ func blockingDeps() *resourcedependency.DependenciesResponse {
 }
 
 // emptyDeps builds a dependency response with no usages.
-func emptyDeps() *resourcedependency.DependenciesResponse {
+func emptyDeps() *tidservices.DependenciesResponse {
 	total := 0
-	return &resourcedependency.DependenciesResponse{TotalResults: &total}
+	return &tidservices.DependenciesResponse{TotalResults: &total}
 }
 
 func (suite *OrganizationUnitServiceTestSuite) TestOUService_DeleteOrganizationUnit() {
@@ -1470,7 +1472,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_DeleteOrganizationU
 				store.On("IsOrganizationUnitDeclarative", mock.Anything, "ou-1").
 					Return(false).Once()
 			},
-			registry: &stubDependencyRegistry{resp: &resourcedependency.DependenciesResponse{}},
+			registry: &stubDependencyRegistry{resp: &tidservices.DependenciesResponse{}},
 			wantErr:  &tidcommon.InternalServerError,
 		},
 		{
@@ -1539,7 +1541,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetResourceDependen
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitChildrenList",
 			mock.Anything, "ou-1", serverconst.MaxCompositeStoreRecords, 0, mock.Anything).
-			Return([]OrganizationUnitBasic{{ID: "child-1", Name: "Child 1"}}, nil).Once()
+			Return([]tidou.OrganizationUnitBasic{{ID: "child-1", Name: "Child 1"}}, nil).Once()
 
 		service := suite.newService(store, newAllowAllAuthz(suite.T()))
 		deps, err := service.GetResourceDependencies(
@@ -1567,7 +1569,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetResourceDependen
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitChildrenList",
 			mock.Anything, "ou-1", serverconst.MaxCompositeStoreRecords, 0, mock.Anything).
-			Return([]OrganizationUnitBasic(nil), errors.New("boom")).Once()
+			Return([]tidou.OrganizationUnitBasic(nil), errors.New("boom")).Once()
 
 		service := suite.newService(store, newAllowAllAuthz(suite.T()))
 		deps, err := service.GetResourceDependencies(
@@ -1582,13 +1584,15 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetResourceDependen
 // The project an organization unit belongs to is read without checking the caller's access.
 func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnitProjectID() {
 	for name, tc := range map[string]struct {
-		ou       OrganizationUnit
+		ou       tidou.OrganizationUnit
 		storeErr error
 		expected string
 		err      *tidcommon.ServiceError
 	}{
-		"a unit in a project":  {ou: OrganizationUnit{ID: testOUID, ProjectID: testProjectID}, expected: testProjectID},
-		"a unit in no project": {ou: OrganizationUnit{ID: testOUID}},
+		"a unit in a project": {
+			ou: tidou.OrganizationUnit{ID: testOUID, ProjectID: testProjectID}, expected: testProjectID,
+		},
+		"a unit in no project": {ou: tidou.OrganizationUnit{ID: testOUID}},
 		"a unit that does not exist": {
 			storeErr: ErrOrganizationUnitNotFound, err: &ErrorOrganizationUnitNotFound,
 		},
@@ -1665,7 +1669,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_DeleteSystemOrganiz
 	suite.Run("by path", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"default"}).
-			Return(OrganizationUnit{ID: "ou-1"}, nil).Once()
+			Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).Once()
 		store.On("IsOrganizationUnitDeclarative", mock.Anything, "ou-1").Return(false).Once()
 		service := suite.newService(store, newAllowAllAuthz(suite.T()))
 		service.SetDependencyRegistry(&stubDependencyRegistry{resp: emptyDeps()})
@@ -1692,7 +1696,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_DeleteOrganizationU
 	suite.Run("not found", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-			Return(OrganizationUnit{}, ErrOrganizationUnitNotFound).
+			Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound).
 			Once()
 
 		service := suite.newService(store, newAllowAllAuthz(suite.T()))
@@ -1704,7 +1708,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_DeleteOrganizationU
 	suite.Run("get by path error", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-			Return(OrganizationUnit{}, errors.New("boom")).
+			Return(tidou.OrganizationUnit{}, errors.New("boom")).
 			Once()
 
 		service := suite.newService(store, newAllowAllAuthz(suite.T()))
@@ -1716,7 +1720,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_DeleteOrganizationU
 	suite.Run("cannot delete - has blocking dependencies", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-			Return(OrganizationUnit{ID: "ou-1"}, nil).Once()
+			Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).Once()
 		store.On("IsOrganizationUnitDeclarative", mock.Anything, "ou-1").
 			Return(false).Twice()
 
@@ -1730,7 +1734,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_DeleteOrganizationU
 	suite.Run("success", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-			Return(OrganizationUnit{ID: "ou-1"}, nil).Once()
+			Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).Once()
 		store.On("IsOrganizationUnitDeclarative", mock.Anything, "ou-1").
 			Return(false).Twice()
 		store.On("DeleteOrganizationUnit", mock.Anything, "ou-1").
@@ -1746,7 +1750,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_DeleteOrganizationU
 	suite.Run("declarative resource cannot be deleted", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-			Return(OrganizationUnit{ID: "ou-1"}, nil).Once()
+			Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).Once()
 		store.On("IsOrganizationUnitDeclarative", mock.Anything, "ou-1").
 			Return(true).Once()
 
@@ -1837,7 +1841,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 					Return(true, nil).
 					Once()
 				store.On("GetOrganizationUnitChildrenList", mock.Anything, "ou-1", 5, 0, mock.Anything).
-					Return([]OrganizationUnitBasic{}, nil).
+					Return([]tidou.OrganizationUnitBasic{}, nil).
 					Once()
 				store.On("GetOrganizationUnitChildrenCount", mock.Anything, "ou-1", mock.Anything).
 					Return(0, errors.New("count fail")).
@@ -1853,7 +1857,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 					Return(true, nil).
 					Once()
 				store.On("GetOrganizationUnitChildrenList", mock.Anything, "ou-1", 2, 0, mock.Anything).
-					Return([]OrganizationUnitBasic{
+					Return([]tidou.OrganizationUnitBasic{
 						{ID: "child-1", Handle: "finance", Name: "Finance"},
 					}, nil).
 					Once()
@@ -1924,15 +1928,15 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_validateOUHandle() 
 }
 
 func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnitChildrenByPath() {
-	config := newDefaultPathListConfig[*OrganizationUnitListResponse](
+	config := newDefaultPathListConfig[*tidou.OrganizationUnitListResponse](
 		" ",
 		5,
 		0,
 		"GetOrganizationUnitChildrenList",
-		[]OrganizationUnitBasic{},
+		[]tidou.OrganizationUnitBasic{},
 		"GetOrganizationUnitChildrenCount",
 		0,
-		func(resp *OrganizationUnitListResponse) {
+		func(resp *tidou.OrganizationUnitListResponse) {
 			suite.Require().NotNil(resp)
 		},
 		invokeChildrenByPath,
@@ -1990,7 +1994,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			},
 			resolverSetup: func(ur *OUUserResolverMock) {
 				ur.On("GetUserListByOUID", mock.Anything, "ou-1", 5, 0, false).
-					Return([]User(nil), 0, errors.New("list")).Once()
+					Return([]tidou.User(nil), 0, errors.New("list")).Once()
 			},
 			wantErr: &tidcommon.InternalServerError,
 		},
@@ -2003,7 +2007,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			},
 			resolverSetup: func(ur *OUUserResolverMock) {
 				ur.On("GetUserListByOUID", mock.Anything, "ou-1", 5, 0, false).
-					Return([]User{{ID: "user-1", IsOwnedByOU: true}, {ID: "user-2"}}, 2, nil).Once()
+					Return([]tidou.User{{ID: "user-1", IsOwnedByOU: true}, {ID: "user-2"}}, 2, nil).Once()
 			},
 		},
 	}
@@ -2053,7 +2057,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 
 	userRes := NewOUUserResolverMock(suite.T())
 	userRes.On("GetUserListByOUID", mock.Anything, "ou-1", 5, 0, true).
-		Return([]User{
+		Return([]tidou.User{
 			{ID: "user-1", Type: "employee", Display: "alice@example.com", IsOwnedByOU: true},
 			{ID: "user-2", Type: "contractor", Display: "Bob Smith"},
 		}, 2, nil).Once()
@@ -2082,7 +2086,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 
 	userRes := NewOUUserResolverMock(suite.T())
 	userRes.On("GetUserListByOUID", mock.Anything, "ou-1", 5, 0, true).
-		Return([]User{
+		Return([]tidou.User{
 			{ID: "user-1", Type: "employee", Display: "user-1"},
 		}, 1, nil).Once()
 
@@ -2235,7 +2239,7 @@ func (suite *OrganizationUnitServiceTestSuite) runResolverPathListTests(
 	suite.Run("not found", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-			Return(OrganizationUnit{}, ErrOrganizationUnitNotFound).Once()
+			Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound).Once()
 
 		userRes, groupRes := makeResolvers()
 		service := suite.newServiceWithResolvers(store, newAllowAllAuthz(suite.T()), userRes, groupRes)
@@ -2247,7 +2251,7 @@ func (suite *OrganizationUnitServiceTestSuite) runResolverPathListTests(
 	suite.Run("store error", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-			Return(OrganizationUnit{}, errors.New("db connection failed")).Once()
+			Return(tidou.OrganizationUnit{}, errors.New("db connection failed")).Once()
 
 		userRes, groupRes := makeResolvers()
 		service := suite.newServiceWithResolvers(store, newAllowAllAuthz(suite.T()), userRes, groupRes)
@@ -2259,7 +2263,7 @@ func (suite *OrganizationUnitServiceTestSuite) runResolverPathListTests(
 	suite.Run("resolver error", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-			Return(OrganizationUnit{ID: "ou-1"}, nil).Once()
+			Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).Once()
 		store.On("IsOrganizationUnitExists", mock.Anything, "ou-1").
 			Return(true, nil).Once()
 
@@ -2273,7 +2277,7 @@ func (suite *OrganizationUnitServiceTestSuite) runResolverPathListTests(
 	suite.Run("success", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-			Return(OrganizationUnit{ID: "ou-1"}, nil).Once()
+			Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).Once()
 		store.On("IsOrganizationUnitExists", mock.Anything, "ou-1").
 			Return(true, nil).Once()
 
@@ -2301,7 +2305,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 		func() (OUUserResolver, OUGroupResolver) {
 			userRes := new(OUUserResolverMock)
 			userRes.On("GetUserListByOUID", mock.Anything, "ou-1", 5, 0, false).
-				Return([]User{}, 0, nil).Once()
+				Return([]tidou.User{}, 0, nil).Once()
 			return userRes, nil
 		},
 		func(svc *organizationUnitService, path string, limit,
@@ -2314,13 +2318,13 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnitUsersByPath_WithDisplay() {
 	store := newOrganizationUnitStoreInterfaceMock(suite.T())
 	store.On("GetOrganizationUnitByPath", mock.Anything, []string{"engineering"}).
-		Return(OrganizationUnit{ID: "ou-1"}, nil).Once()
+		Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).Once()
 	store.On("IsOrganizationUnitExists", mock.Anything, "ou-1").
 		Return(true, nil).Once()
 
 	userRes := NewOUUserResolverMock(suite.T())
 	userRes.On("GetUserListByOUID", mock.Anything, "ou-1", 2, 0, true).
-		Return([]User{
+		Return([]tidou.User{
 			{ID: "user-1", Type: "employee", Display: "alice@example.com"},
 			{ID: "user-2", Type: "employee", Display: "bob@example.com"},
 		}, 4, nil).Once()
@@ -2367,7 +2371,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnitRolesByPath_AccessDenied() {
 	store := newOrganizationUnitStoreInterfaceMock(suite.T())
 	store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-		Return(OrganizationUnit{ID: "ou-1"}, nil).Once()
+		Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).Once()
 
 	authzMock := sysauthzmock.NewSystemAuthorizationServiceInterfaceMock(suite.T())
 	authzMock.On("IsActionAllowed", mock.Anything, security.ActionReadRole, mock.Anything).
@@ -2384,7 +2388,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnitUsersByPath_AccessDenied() {
 	store := newOrganizationUnitStoreInterfaceMock(suite.T())
 	store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-		Return(OrganizationUnit{ID: "ou-1"}, nil).Once()
+		Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).Once()
 
 	authzMock := sysauthzmock.NewSystemAuthorizationServiceInterfaceMock(suite.T())
 	authzMock.On("IsActionAllowed", mock.Anything, mock.Anything, mock.Anything).
@@ -2407,7 +2411,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 		resolverSetup func(*OUGroupResolverMock)
 		nilResolver   bool
 		wantErr       *tidcommon.ServiceError
-		assert        func(*GroupListResponse)
+		assert        func(*tidou.GroupListResponse)
 	}{
 		{
 			name:    "invalid pagination",
@@ -2429,7 +2433,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			},
 			resolverSetup: func(gr *OUGroupResolverMock) {
 				gr.On("GetGroupListByOUID", mock.Anything, "ou-1", 5, 0).
-					Return([]Group(nil), errors.New("boom")).Once()
+					Return([]tidou.Group(nil), errors.New("boom")).Once()
 			},
 			wantErr: &tidcommon.InternalServerError,
 		},
@@ -2442,11 +2446,11 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			},
 			resolverSetup: func(gr *OUGroupResolverMock) {
 				gr.On("GetGroupListByOUID", mock.Anything, "ou-1", 5, 0).
-					Return([]Group{{ID: "g1"}}, nil).Once()
+					Return([]tidou.Group{{ID: "g1"}}, nil).Once()
 				gr.On("GetGroupCountByOUID", mock.Anything, "ou-1").
 					Return(1, nil).Once()
 			},
-			assert: func(resp *GroupListResponse) {
+			assert: func(resp *tidou.GroupListResponse) {
 				suite.Require().Equal(1, resp.TotalResults)
 			},
 		},
@@ -2492,7 +2496,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 }
 
 func (suite *OrganizationUnitServiceTestSuite) TestOUService_BuildUserListResponse() {
-	users := []User{{ID: "u1"}, {ID: "u2"}}
+	users := []tidou.User{{ID: "u1"}, {ID: "u2"}}
 	resp, err := buildUserListResponse("/organization-units", users, 10, 5, 0, false)
 	suite.Nil(err)
 	suite.NotNil(resp)
@@ -2529,7 +2533,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 		func() (OUUserResolver, OUGroupResolver) {
 			groupRes := new(OUGroupResolverMock)
 			groupRes.On("GetGroupListByOUID", mock.Anything, "ou-1", 5, 0).
-				Return([]Group{}, nil).Once()
+				Return([]tidou.Group{}, nil).Once()
 			groupRes.On("GetGroupCountByOUID", mock.Anything, "ou-1").
 				Return(0, nil).Once()
 			return nil, groupRes
@@ -2544,13 +2548,13 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnitGroupsByPath_LinksUseTreePath() {
 	store := newOrganizationUnitStoreInterfaceMock(suite.T())
 	store.On("GetOrganizationUnitByPath", mock.Anything, []string{"finance"}).
-		Return(OrganizationUnit{ID: "ou-1"}, nil).Once()
+		Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).Once()
 	store.On("IsOrganizationUnitExists", mock.Anything, "ou-1").
 		Return(true, nil).Once()
 
 	groupRes := NewOUGroupResolverMock(suite.T())
 	groupRes.On("GetGroupListByOUID", mock.Anything, "ou-1", 2, 2).
-		Return([]Group{{ID: "g1"}, {ID: "g2"}}, nil).Once()
+		Return([]tidou.Group{{ID: "g1"}, {ID: "g2"}}, nil).Once()
 	groupRes.On("GetGroupCountByOUID", mock.Anything, "ou-1").
 		Return(5, nil).Once()
 
@@ -2569,7 +2573,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnitGroupsByPath_AccessDenied() {
 	store := newOrganizationUnitStoreInterfaceMock(suite.T())
 	store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-		Return(OrganizationUnit{ID: "ou-1"}, nil).Once()
+		Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).Once()
 
 	authzMock := sysauthzmock.NewSystemAuthorizationServiceInterfaceMock(suite.T())
 	authzMock.On("IsActionAllowed", mock.Anything, mock.Anything, mock.Anything).
@@ -2592,7 +2596,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 		resolverSetup func(*OURoleResolverMock)
 		nilResolver   bool
 		wantErr       *tidcommon.ServiceError
-		assert        func(*RoleListResponse)
+		assert        func(*tidou.RoleListResponse)
 	}{
 		{
 			name:    "invalid pagination",
@@ -2614,7 +2618,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			},
 			resolverSetup: func(rr *OURoleResolverMock) {
 				rr.On("GetRoleListByOUID", mock.Anything, "ou-1", 5, 0).
-					Return([]Role(nil), 0, errors.New("boom")).Once()
+					Return([]tidou.Role(nil), 0, errors.New("boom")).Once()
 			},
 			wantErr: &tidcommon.InternalServerError,
 		},
@@ -2627,10 +2631,12 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			},
 			resolverSetup: func(rr *OURoleResolverMock) {
 				rr.On("GetRoleListByOUID", mock.Anything, "ou-1", 5, 0).
-					Return([]Role{{ID: "r1", Name: "Admin", IsOwnedByOU: true}, {ID: "r2", Name: "Shared"}}, 2, nil).
+					Return([]tidou.Role{
+						{ID: "r1", Name: "Admin", IsOwnedByOU: true}, {ID: "r2", Name: "Shared"},
+					}, 2, nil).
 					Once()
 			},
-			assert: func(resp *RoleListResponse) {
+			assert: func(resp *tidou.RoleListResponse) {
 				suite.Require().Equal(2, resp.TotalResults)
 				suite.Require().Equal("Admin", resp.Roles[0].Name)
 				suite.Require().True(resp.Roles[0].IsOwnedByOU)
@@ -2698,7 +2704,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 	suite.Run("not found", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-			Return(OrganizationUnit{}, ErrOrganizationUnitNotFound).Once()
+			Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound).Once()
 
 		roleRes := new(OURoleResolverMock)
 		service := suite.newServiceWithRoleResolver(store, newAllowAllAuthz(suite.T()), roleRes)
@@ -2710,7 +2716,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 	suite.Run("store error", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"root"}).
-			Return(OrganizationUnit{}, errors.New("db connection failed")).Once()
+			Return(tidou.OrganizationUnit{}, errors.New("db connection failed")).Once()
 
 		roleRes := new(OURoleResolverMock)
 		service := suite.newServiceWithRoleResolver(store, newAllowAllAuthz(suite.T()), roleRes)
@@ -2722,13 +2728,13 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 	suite.Run("success links use tree path", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitByPath", mock.Anything, []string{"plain-llamas-lead"}).
-			Return(OrganizationUnit{ID: "ou-1"}, nil).Once()
+			Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).Once()
 		store.On("IsOrganizationUnitExists", mock.Anything, "ou-1").
 			Return(true, nil).Once()
 
 		roleRes := new(OURoleResolverMock)
 		roleRes.On("GetRoleListByOUID", mock.Anything, "ou-1", 2, 2).
-			Return([]Role{{ID: "r1", Name: "Admin"}, {ID: "r2", Name: "Editor"}}, 5, nil).Once()
+			Return([]tidou.Role{{ID: "r1", Name: "Admin"}, {ID: "r2", Name: "Editor"}}, 5, nil).Once()
 
 		service := suite.newServiceWithRoleResolver(store, newAllowAllAuthz(suite.T()), roleRes)
 		resp, err := service.GetOrganizationUnitRolesByPath(context.Background(), "plain-llamas-lead", 2, 2)
@@ -2809,10 +2815,10 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_CheckCircularDepend
 	parentID := testParentID
 
 	store.On("GetOrganizationUnit", mock.Anything, parentID).
-		Return(OrganizationUnit{ID: parentID, Parent: &testGrandID}, nil).
+		Return(tidou.OrganizationUnit{ID: parentID, Parent: &testGrandID}, nil).
 		Once()
 	store.On("GetOrganizationUnit", mock.Anything, "grand").
-		Return(OrganizationUnit{ID: "grand", Parent: &testOUID}, nil).
+		Return(tidou.OrganizationUnit{ID: "grand", Parent: &testOUID}, nil).
 		Once()
 
 	err := service.checkCircularDependency(context.Background(), "ou-1", &parentID)
@@ -2822,7 +2828,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_CheckCircularDepend
 	store2 := newOrganizationUnitStoreInterfaceMock(suite.T())
 	service2 := suite.newService(store2, newAllowAllAuthz(suite.T()))
 	store2.On("GetOrganizationUnit", mock.Anything, parentID).
-		Return(OrganizationUnit{}, ErrOrganizationUnitNotFound).
+		Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound).
 		Once()
 
 	err = service2.checkCircularDependency(context.Background(), "ou-1", &parentID)
@@ -2831,7 +2837,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_CheckCircularDepend
 	store3 := newOrganizationUnitStoreInterfaceMock(suite.T())
 	service3 := suite.newService(store3, newAllowAllAuthz(suite.T()))
 	store3.On("GetOrganizationUnit", mock.Anything, parentID).
-		Return(OrganizationUnit{}, errors.New("boom")).
+		Return(tidou.OrganizationUnit{}, errors.New("boom")).
 		Once()
 
 	err = service3.checkCircularDependency(context.Background(), "ou-1", &parentID)
@@ -2843,7 +2849,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 
 	suite.Run("skips conflict checks when name handle and parent unchanged", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
-		existing := OrganizationUnit{
+		existing := tidou.OrganizationUnit{
 			ID:          testOUID,
 			Handle:      "finance",
 			Name:        "Finance",
@@ -2861,9 +2867,9 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 			Once()
 		// checkCircularDependency walks up from parent
 		store.On("GetOrganizationUnit", mock.Anything, parentID).
-			Return(OrganizationUnit{ID: parentID, Parent: nil}, nil).
+			Return(tidou.OrganizationUnit{ID: parentID, Parent: nil}, nil).
 			Once()
-		store.On("UpdateOrganizationUnit", mock.Anything, mock.MatchedBy(func(ou OrganizationUnit) bool {
+		store.On("UpdateOrganizationUnit", mock.Anything, mock.MatchedBy(func(ou tidou.OrganizationUnit) bool {
 			return ou.ID == testOUID && ou.Description == "updated" && *ou.Parent == parentID
 		})).
 			Return(nil).
@@ -2873,7 +2879,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		result, err := service.UpdateOrganizationUnit(
 			context.Background(),
 			testOUID,
-			OrganizationUnitRequestWithID{
+			tidou.OrganizationUnitRequestWithID{
 				Handle:      "finance",
 				Name:        "Finance",
 				Description: "updated",
@@ -2890,7 +2896,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 
 	suite.Run("runs conflict checks when parent changes from nil to value", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
-		existing := OrganizationUnit{
+		existing := tidou.OrganizationUnit{
 			ID:     testOUID,
 			Handle: "finance",
 			Name:   "Finance",
@@ -2907,7 +2913,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 			Once()
 		// checkCircularDependency walks up from parent
 		store.On("GetOrganizationUnit", mock.Anything, parentID).
-			Return(OrganizationUnit{ID: parentID, Parent: nil}, nil).
+			Return(tidou.OrganizationUnit{ID: parentID, Parent: nil}, nil).
 			Once()
 		store.On("CheckOrganizationUnitNameConflict", mock.Anything, "Finance", mock.MatchedBy(func(p *string) bool {
 			return p != nil && *p == parentID
@@ -2919,7 +2925,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		})).
 			Return(false, nil).
 			Once()
-		store.On("UpdateOrganizationUnit", mock.Anything, mock.MatchedBy(func(ou OrganizationUnit) bool {
+		store.On("UpdateOrganizationUnit", mock.Anything, mock.MatchedBy(func(ou tidou.OrganizationUnit) bool {
 			return ou.ID == testOUID && *ou.Parent == parentID
 		})).
 			Return(nil).
@@ -2929,7 +2935,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		result, err := service.UpdateOrganizationUnit(
 			context.Background(),
 			testOUID,
-			OrganizationUnitRequestWithID{
+			tidou.OrganizationUnitRequestWithID{
 				Handle: "finance",
 				Name:   "Finance",
 				Parent: &parentID,
@@ -2943,7 +2949,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 
 	suite.Run("runs conflict checks when parent changes from value to nil", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
-		existing := OrganizationUnit{
+		existing := tidou.OrganizationUnit{
 			ID:     testOUID,
 			Handle: "finance",
 			Name:   "Finance",
@@ -2961,7 +2967,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		store.On("CheckOrganizationUnitHandleConflict", mock.Anything, "finance", (*string)(nil)).
 			Return(false, nil).
 			Once()
-		store.On("UpdateOrganizationUnit", mock.Anything, mock.MatchedBy(func(ou OrganizationUnit) bool {
+		store.On("UpdateOrganizationUnit", mock.Anything, mock.MatchedBy(func(ou tidou.OrganizationUnit) bool {
 			return ou.ID == testOUID && ou.Parent == nil
 		})).
 			Return(nil).
@@ -2971,7 +2977,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		result, err := service.UpdateOrganizationUnit(
 			context.Background(),
 			testOUID,
-			OrganizationUnitRequestWithID{
+			tidou.OrganizationUnitRequestWithID{
 				Handle: "finance",
 				Name:   "Finance",
 				Parent: nil,
@@ -3010,7 +3016,9 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		suite.Run(tc.name, func() {
 			store := newOrganizationUnitStoreInterfaceMock(suite.T())
 			store.On("GetOrganizationUnit", mock.Anything, testOUID).
-				Return(OrganizationUnit{ID: testOUID, Handle: "finance", Name: "Finance", Parent: tc.existing}, nil).
+				Return(tidou.OrganizationUnit{
+					ID: testOUID, Handle: "finance", Name: "Finance", Parent: tc.existing,
+				}, nil).
 				Once()
 			store.On("IsOrganizationUnitDeclarative", mock.Anything, testOUID).Return(false).Once()
 			wantUpdated := !tc.checksCreate || tc.createAllowed
@@ -3018,7 +3026,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 				if tc.requested != nil {
 					store.On("IsOrganizationUnitExists", mock.Anything, *tc.requested).Return(true, nil).Once()
 					store.On("GetOrganizationUnit", mock.Anything, *tc.requested).
-						Return(OrganizationUnit{ID: *tc.requested}, nil).Once()
+						Return(tidou.OrganizationUnit{ID: *tc.requested}, nil).Once()
 				}
 				if !stringPtrEqual(tc.existing, tc.requested) {
 					store.On("CheckOrganizationUnitNameConflict", mock.Anything, "Finance", tc.requested).
@@ -3047,7 +3055,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 
 			service := suite.newService(store, authzMock)
 			_, err := service.UpdateOrganizationUnit(context.Background(), testOUID,
-				OrganizationUnitRequestWithID{Handle: "finance", Name: "Finance", Parent: tc.requested})
+				tidou.OrganizationUnitRequestWithID{Handle: "finance", Name: "Finance", Parent: tc.requested})
 
 			if wantUpdated {
 				suite.Require().Nil(err)
@@ -3131,7 +3139,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			},
 			setupStore: func(store *organizationUnitStoreInterfaceMock) {
 				store.On("GetOrganizationUnitsByIDs", mock.Anything, []string{"ou-1"}).
-					Return([]OrganizationUnitBasic{{ID: "ou-1"}}, nil).
+					Return([]tidou.OrganizationUnitBasic{{ID: "ou-1"}}, nil).
 					Once()
 			},
 			wantTotal: 1,
@@ -3148,7 +3156,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			setupStore: func(store *organizationUnitStoreInterfaceMock) {
 				store.On("GetOrganizationUnitListCount", mock.Anything, mock.Anything).Return(0, nil).Once()
 				store.On("GetOrganizationUnitList", mock.Anything, 10, 0, mock.Anything).
-					Return([]OrganizationUnitBasic{}, ErrResultLimitExceededInCompositeMode).
+					Return([]tidou.OrganizationUnitBasic{}, ErrResultLimitExceededInCompositeMode).
 					Once()
 			},
 			wantErr: &ErrorResultLimitExceeded,
@@ -3236,7 +3244,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_listAccessibleOrgan
 			offset: 0,
 			setupStore: func(store *organizationUnitStoreInterfaceMock) {
 				store.On("GetOrganizationUnitsByIDs", mock.Anything, []string{"ou-1"}).
-					Return([]OrganizationUnitBasic{}, errors.New("boom")).
+					Return([]tidou.OrganizationUnitBasic{}, errors.New("boom")).
 					Once()
 			},
 			wantErr: &tidcommon.InternalServerError,
@@ -3248,7 +3256,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_listAccessibleOrgan
 			offset: 1,
 			setupStore: func(store *organizationUnitStoreInterfaceMock) {
 				store.On("GetOrganizationUnitsByIDs", mock.Anything, []string{"ou-2", "ou-3"}).
-					Return([]OrganizationUnitBasic{{ID: "ou-2"}, {ID: "ou-3"}}, nil).
+					Return([]tidou.OrganizationUnitBasic{{ID: "ou-2"}, {ID: "ou-3"}}, nil).
 					Once()
 			},
 			wantTotal: 3,
@@ -3270,7 +3278,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_listAccessibleOrgan
 			}},
 			setupStore: func(store *organizationUnitStoreInterfaceMock) {
 				store.On("GetOrganizationUnitsByIDs", mock.Anything, []string{"ou-1", "ou-2"}).
-					Return([]OrganizationUnitBasic{
+					Return([]tidou.OrganizationUnitBasic{
 						{ID: "ou-1", Name: "Engineering"},
 						{ID: "ou-2", Name: "Sales"},
 					}, nil).
@@ -3295,7 +3303,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_listAccessibleOrgan
 			}},
 			setupStore: func(store *organizationUnitStoreInterfaceMock) {
 				store.On("GetOrganizationUnitsByIDs", mock.Anything, []string{"ou-1", "ou-2"}).
-					Return([]OrganizationUnitBasic{
+					Return([]tidou.OrganizationUnitBasic{
 						{ID: "ou-1", Name: "Engineering"},
 						{ID: "ou-2", Name: "Sales"},
 					}, nil).
@@ -3374,7 +3382,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 	suite.Run("success", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitsByIDs", mock.Anything, []string{"ou-1", "ou-2"}).
-			Return([]OrganizationUnitBasic{
+			Return([]tidou.OrganizationUnitBasic{
 				{ID: "ou-1", Handle: "handle-1"},
 				{ID: "ou-2", Handle: "handle-2"},
 			}, nil).Once()
@@ -3445,7 +3453,7 @@ func (suite *OrganizationUnitServiceTestSuite) newProjectService(
 func expectCreate(store *organizationUnitStoreInterfaceMock, parent *string, projectID string) {
 	store.On("CheckOrganizationUnitNameConflict", mock.Anything, "Finance", parent).Return(false, nil).Once()
 	store.On("CheckOrganizationUnitHandleConflict", mock.Anything, "finance", parent).Return(false, nil).Once()
-	store.On("CreateOrganizationUnit", mock.Anything, mock.MatchedBy(func(ou OrganizationUnit) bool {
+	store.On("CreateOrganizationUnit", mock.Anything, mock.MatchedBy(func(ou tidou.OrganizationUnit) bool {
 		return ou.ProjectID == projectID
 	})).Return(nil).Once()
 }
@@ -3454,8 +3462,10 @@ func expectCreate(store *organizationUnitStoreInterfaceMock, parent *string, pro
 // in the same project.
 func (suite *OrganizationUnitServiceTestSuite) TestOUService_CreateOrganizationUnit_Project() {
 	parentID := testParentOUID
-	request := func(projectID string, parent *string) OrganizationUnitRequestWithID {
-		return OrganizationUnitRequestWithID{Handle: "finance", Name: "Finance", ProjectID: projectID, Parent: parent}
+	request := func(projectID string, parent *string) tidou.OrganizationUnitRequestWithID {
+		return tidou.OrganizationUnitRequestWithID{
+			Handle: "finance", Name: "Finance", ProjectID: projectID, Parent: parent,
+		}
 	}
 
 	suite.Run("requires a project", func() {
@@ -3494,7 +3504,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_CreateOrganizationU
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("IsOrganizationUnitExists", mock.Anything, parentID).Return(true, nil).Once()
 		store.On("GetOrganizationUnit", mock.Anything, parentID).
-			Return(OrganizationUnit{ID: parentID, ProjectID: testOtherProjectID}, nil).Once()
+			Return(tidou.OrganizationUnit{ID: parentID, ProjectID: testOtherProjectID}, nil).Once()
 		checker := newProjectCheckerMock(suite.T())
 		checker.EXPECT().ProjectExists(mock.Anything, testProjectID).Return(true, nil).Once()
 		service := suite.newProjectService(store, checker)
@@ -3507,7 +3517,8 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_CreateOrganizationU
 	suite.Run("fails when the parent cannot be read", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("IsOrganizationUnitExists", mock.Anything, parentID).Return(true, nil).Once()
-		store.On("GetOrganizationUnit", mock.Anything, parentID).Return(OrganizationUnit{}, errors.New("boom")).Once()
+		store.On("GetOrganizationUnit", mock.Anything, parentID).
+			Return(tidou.OrganizationUnit{}, errors.New("boom")).Once()
 		checker := newProjectCheckerMock(suite.T())
 		checker.EXPECT().ProjectExists(mock.Anything, testProjectID).Return(true, nil).Once()
 		service := suite.newProjectService(store, checker)
@@ -3521,7 +3532,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_CreateOrganizationU
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("IsOrganizationUnitExists", mock.Anything, parentID).Return(true, nil).Once()
 		store.On("GetOrganizationUnit", mock.Anything, parentID).
-			Return(OrganizationUnit{ID: parentID, ProjectID: testProjectID}, nil).Once()
+			Return(tidou.OrganizationUnit{ID: parentID, ProjectID: testProjectID}, nil).Once()
 		expectCreate(store, &parentID, testProjectID)
 		checker := newProjectCheckerMock(suite.T())
 		checker.EXPECT().ProjectExists(mock.Anything, testProjectID).Return(true, nil).Once()
@@ -3540,7 +3551,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_CreateOrganizationU
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("IsOrganizationUnitExists", mock.Anything, systemOUID).Return(true, nil).Once()
 		store.On("GetOrganizationUnit", mock.Anything, systemOUID).
-			Return(OrganizationUnit{ID: systemOUID}, nil).Once()
+			Return(tidou.OrganizationUnit{ID: systemOUID}, nil).Once()
 		expectCreate(store, &systemOUID, testProjectID)
 		checker := newProjectCheckerMock(suite.T())
 		checker.EXPECT().ProjectExists(mock.Anything, testProjectID).Return(true, nil).Once()
@@ -3583,7 +3594,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_SystemOrganizationU
 		expectCreate(store, nil, "")
 		service := suite.newProjectService(store, newProjectCheckerMock(suite.T()))
 
-		_, err := service.CreateOrganizationUnit(context.Background(), OrganizationUnitRequestWithID{
+		_, err := service.CreateOrganizationUnit(context.Background(), tidou.OrganizationUnitRequestWithID{
 			ID: testSystemOUID, Handle: "finance", Name: "Finance",
 		})
 
@@ -3594,7 +3605,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_SystemOrganizationU
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		service := suite.newProjectService(store, newProjectCheckerMock(suite.T()))
 
-		_, err := service.CreateOrganizationUnit(context.Background(), OrganizationUnitRequestWithID{
+		_, err := service.CreateOrganizationUnit(context.Background(), tidou.OrganizationUnitRequestWithID{
 			ID: testSystemOUID, Handle: "finance", Name: "Finance", ProjectID: testProjectID,
 		})
 
@@ -3604,13 +3615,12 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_SystemOrganizationU
 	suite.Run("is not moved into a project", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnit", mock.Anything, testSystemOUID).
-			Return(OrganizationUnit{ID: testSystemOUID, Handle: "finance", Name: "Finance"}, nil).Once()
+			Return(tidou.OrganizationUnit{ID: testSystemOUID, Handle: "finance", Name: "Finance"}, nil).Once()
 		store.On("IsOrganizationUnitDeclarative", mock.Anything, testSystemOUID).Return(false).Once()
 		service := suite.newProjectService(store, newProjectCheckerMock(suite.T()))
 
-		_, err := service.UpdateOrganizationUnit(context.Background(), testSystemOUID, OrganizationUnitRequestWithID{
-			Handle: "finance", Name: "Finance", ProjectID: testProjectID,
-		})
+		_, err := service.UpdateOrganizationUnit(context.Background(), testSystemOUID,
+			tidou.OrganizationUnitRequestWithID{Handle: "finance", Name: "Finance", ProjectID: testProjectID})
 
 		suite.Equal(&ErrorSystemOUInProject, err)
 	})
@@ -3619,18 +3629,20 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_SystemOrganizationU
 // An update keeps an organization unit in its project unless it names another one, and moves only a unit
 // without child organization units.
 func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationUnit_Project() {
-	existing := OrganizationUnit{ID: testOUID, Handle: "finance", Name: "Finance", ProjectID: testProjectID}
+	existing := tidou.OrganizationUnit{ID: testOUID, Handle: "finance", Name: "Finance", ProjectID: testProjectID}
 	expectExisting := func(store *organizationUnitStoreInterfaceMock) {
 		store.On("GetOrganizationUnit", mock.Anything, testOUID).Return(existing, nil).Once()
 		store.On("IsOrganizationUnitDeclarative", mock.Anything, testOUID).Return(false).Once()
 	}
 	expectUpdate := func(store *organizationUnitStoreInterfaceMock, projectID string) {
-		store.On("UpdateOrganizationUnit", mock.Anything, mock.MatchedBy(func(ou OrganizationUnit) bool {
+		store.On("UpdateOrganizationUnit", mock.Anything, mock.MatchedBy(func(ou tidou.OrganizationUnit) bool {
 			return ou.ProjectID == projectID
 		})).Return(nil).Once()
 	}
-	request := func(projectID string, parent *string) OrganizationUnitRequestWithID {
-		return OrganizationUnitRequestWithID{Handle: "finance", Name: "Finance", ProjectID: projectID, Parent: parent}
+	request := func(projectID string, parent *string) tidou.OrganizationUnitRequestWithID {
+		return tidou.OrganizationUnitRequestWithID{
+			Handle: "finance", Name: "Finance", ProjectID: projectID, Parent: parent,
+		}
 	}
 
 	suite.Run("keeps the project when the update names none", func() {
@@ -3660,15 +3672,15 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		return moveServiceWith(store, &stubDependencyRegistry{resp: emptyDeps()})
 	}
 	expectChildren := func(store *organizationUnitStoreInterfaceMock, parentID string, childIDs ...string) {
-		children := make([]OrganizationUnitBasic, 0, len(childIDs))
+		children := make([]tidou.OrganizationUnitBasic, 0, len(childIDs))
 		for _, id := range childIDs {
-			children = append(children, OrganizationUnitBasic{ID: id})
+			children = append(children, tidou.OrganizationUnitBasic{ID: id})
 		}
 		store.On("GetOrganizationUnitChildrenList", mock.Anything, parentID, hierarchyPageSize, 0,
 			(*tidcommon.FilterGroup)(nil)).Return(children, nil).Once()
 	}
 	expectMoved := func(store *organizationUnitStoreInterfaceMock, id string) {
-		store.On("UpdateOrganizationUnit", mock.Anything, mock.MatchedBy(func(ou OrganizationUnit) bool {
+		store.On("UpdateOrganizationUnit", mock.Anything, mock.MatchedBy(func(ou tidou.OrganizationUnit) bool {
 			return ou.ID == id && ou.ProjectID == testOtherProjectID
 		})).Return(nil).Once()
 	}
@@ -3685,7 +3697,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		}
 		descendantsMoved := store.On("UpdateOrganizationUnitsProject", mock.Anything, descendants,
 			testOtherProjectID, mock.AnythingOfType("time.Time")).Return(nil).Once()
-		store.On("UpdateOrganizationUnit", mock.Anything, mock.MatchedBy(func(ou OrganizationUnit) bool {
+		store.On("UpdateOrganizationUnit", mock.Anything, mock.MatchedBy(func(ou tidou.OrganizationUnit) bool {
 			return ou.ID == testOUID && ou.ProjectID == testOtherProjectID
 		})).Return(nil).Once().NotBefore(descendantsMoved)
 
@@ -3769,8 +3781,8 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 			testOtherProjectID, mock.AnythingOfType("time.Time")).Return(nil).Once()
 		expectMoved(store, testOUID)
 		total := 1
-		childOnly := &resourcedependency.DependenciesResponse{TotalResults: &total, Count: 1,
-			Usages: []resourcedependency.ResourceDependency{{
+		childOnly := &tidservices.DependenciesResponse{TotalResults: &total, Count: 1,
+			Usages: []tidservices.ResourceDependency{{
 				ResourceType:     resourcedependency.ResourceTypeOU,
 				ID:               testCoverageChild1ID,
 				BehaviorOnDelete: resourcedependency.BehaviorRestrict,
@@ -3793,7 +3805,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 			registry: &stubDependencyRegistry{err: errors.New("boom")}, expected: &tidcommon.InternalServerError,
 		},
 		"refuses a move when a provider did not report": {
-			registry: &stubDependencyRegistry{resp: &resourcedependency.DependenciesResponse{}},
+			registry: &stubDependencyRegistry{resp: &tidservices.DependenciesResponse{}},
 			expected: &tidcommon.InternalServerError,
 		},
 		"refuses a move without a dependency registry": {expected: &tidcommon.InternalServerError},
@@ -3845,7 +3857,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 		expectExisting(store)
 		store.On("IsOrganizationUnitExists", mock.Anything, parentID).Return(true, nil).Once()
 		store.On("GetOrganizationUnit", mock.Anything, parentID).
-			Return(OrganizationUnit{ID: parentID, ProjectID: testOtherProjectID}, nil).Twice()
+			Return(tidou.OrganizationUnit{ID: parentID, ProjectID: testOtherProjectID}, nil).Twice()
 		checker := newProjectCheckerMock(suite.T())
 		checker.EXPECT().ProjectExists(mock.Anything, testProjectID).Return(true, nil).Once()
 		service := suite.newProjectService(store, checker)
@@ -3858,15 +3870,15 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_UpdateOrganizationU
 
 // A placement listing leads with the system organization unit, then lists the project's top organization units.
 func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnitPlacementList() {
-	systemUnit := OrganizationUnit{ID: testSystemOUID, Handle: "default", Name: "Default"}
+	systemUnit := tidou.OrganizationUnit{ID: testSystemOUID, Handle: "default", Name: "Default"}
 	expectSystem := func(store *organizationUnitStoreInterfaceMock) {
 		store.On("GetOrganizationUnit", mock.Anything, testSystemOUID).Return(systemUnit, nil).Once()
 		store.On("IsOrganizationUnitDeclarative", mock.Anything, testSystemOUID).Return(false).Once()
 	}
 	expectProject := func(store *organizationUnitStoreInterfaceMock, total, limit, offset int, ids ...string) {
-		units := make([]OrganizationUnitBasic, 0, len(ids))
+		units := make([]tidou.OrganizationUnitBasic, 0, len(ids))
 		for _, id := range ids {
-			units = append(units, OrganizationUnitBasic{ID: id, ProjectID: testProjectID})
+			units = append(units, tidou.OrganizationUnitBasic{ID: id, ProjectID: testProjectID})
 		}
 		store.On("GetOrganizationUnitListCountByProject", mock.Anything, testProjectID,
 			(*tidcommon.FilterGroup)(nil)).Return(total, nil).Once()
@@ -3878,7 +3890,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 		checker.EXPECT().ProjectExists(mock.Anything, testProjectID).Return(true, nil).Once()
 		return checker
 	}
-	ids := func(resp *OrganizationUnitListResponse) []string {
+	ids := func(resp *tidou.OrganizationUnitListResponse) []string {
 		out := make([]string, 0, len(resp.OrganizationUnits))
 		for _, unit := range resp.OrganizationUnits {
 			out = append(out, unit.ID)
@@ -3950,7 +3962,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 		suite.useSystemOU()
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnitsByIDs", mock.Anything, []string{"ou-a"}).
-			Return([]OrganizationUnitBasic{{ID: "ou-a", ProjectID: testProjectID}}, nil).Once()
+			Return([]tidou.OrganizationUnitBasic{{ID: "ou-a", ProjectID: testProjectID}}, nil).Once()
 		authz := sysauthzmock.NewSystemAuthorizationServiceInterfaceMock(suite.T())
 		authz.On("GetAccessibleResources", mock.Anything, mock.Anything, mock.Anything).
 			Return(&sysauthz.AccessibleResources{IDs: []string{"ou-a"}}, nil)
@@ -4012,7 +4024,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			setup: func(store *organizationUnitStoreInterfaceMock, checker *projectCheckerMock) {
 				checker.EXPECT().ProjectExists(mock.Anything, testProjectID).Return(true, nil).Once()
 				store.On("GetOrganizationUnit", mock.Anything, testSystemOUID).
-					Return(OrganizationUnit{}, errors.New("boom")).Once()
+					Return(tidou.OrganizationUnit{}, errors.New("boom")).Once()
 			},
 			expected: &tidcommon.InternalServerError,
 		},
@@ -4050,7 +4062,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 		store.On("GetOrganizationUnitChildrenCountInProject", mock.Anything, testSystemOUID, testProjectID).
 			Return(1, nil).Once()
 		store.On("GetOrganizationUnitChildrenListInProject", mock.Anything, testSystemOUID, testProjectID, 9, 0).
-			Return([]OrganizationUnitBasic{
+			Return([]tidou.OrganizationUnitBasic{
 				{ID: "under-system", ProjectID: testProjectID, Parent: &systemParent},
 			}, nil).Once()
 		service := suite.newProjectService(store, existingProject())
@@ -4072,7 +4084,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 		store.On("GetOrganizationUnitChildrenCountInProject", mock.Anything, testSystemOUID, testProjectID).
 			Return(2, nil).Once()
 		store.On("GetOrganizationUnitChildrenListInProject", mock.Anything, testSystemOUID, testProjectID, 2, 0).
-			Return([]OrganizationUnitBasic{
+			Return([]tidou.OrganizationUnitBasic{
 				{ID: "under-a", ProjectID: testProjectID, Parent: &systemParent},
 				{ID: "under-b", ProjectID: testProjectID, Parent: &systemParent},
 			}, nil).Once()
@@ -4091,7 +4103,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 		suite.useSystemOU()
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnit", mock.Anything, "project-ou").
-			Return(OrganizationUnit{ID: "project-ou", Name: "Retail", ProjectID: testProjectID}, nil).Once()
+			Return(tidou.OrganizationUnit{ID: "project-ou", Name: "Retail", ProjectID: testProjectID}, nil).Once()
 		store.On("IsOrganizationUnitDeclarative", mock.Anything, "project-ou").Return(false).Once()
 		service := suite.newProjectService(store, existingProject())
 
@@ -4103,7 +4115,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 		suite.Equal(1, resp.TotalResults)
 	})
 
-	for name, unit := range map[string]OrganizationUnit{
+	for name, unit := range map[string]tidou.OrganizationUnit{
 		"lists none within a unit of another project": {ID: "other-ou", ProjectID: testOtherProjectID},
 		"lists none within a unit of no project":      {ID: "other-ou"},
 	} {
@@ -4126,7 +4138,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 		suite.useSystemOU()
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnit", mock.Anything, "missing-ou").
-			Return(OrganizationUnit{}, ErrOrganizationUnitNotFound).Once()
+			Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound).Once()
 		service := suite.newProjectService(store, existingProject())
 
 		resp, err := service.GetOrganizationUnitPlacementList(context.Background(), testProjectID, "missing-ou", 10, 0)
@@ -4139,7 +4151,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 		suite.useSystemOU()
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnit", mock.Anything, "project-ou").
-			Return(OrganizationUnit{ID: "project-ou", ProjectID: testProjectID}, nil).Once()
+			Return(tidou.OrganizationUnit{ID: "project-ou", ProjectID: testProjectID}, nil).Once()
 		authz := sysauthzmock.NewSystemAuthorizationServiceInterfaceMock(suite.T())
 		authz.On("GetAccessibleResources", mock.Anything, mock.Anything, mock.Anything).
 			Return(&sysauthz.AccessibleResources{IDs: []string{"another-ou"}}, nil)
@@ -4155,7 +4167,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 	for name, setup := range map[string]func(*organizationUnitStoreInterfaceMock) string{
 		"fails when the unit within cannot be read": func(store *organizationUnitStoreInterfaceMock) string {
 			store.On("GetOrganizationUnit", mock.Anything, "project-ou").
-				Return(OrganizationUnit{}, errors.New("boom")).Once()
+				Return(tidou.OrganizationUnit{}, errors.New("boom")).Once()
 			return "project-ou"
 		},
 		"fails when the project's units under the system one cannot be counted": func(
@@ -4222,7 +4234,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		expectSystem(store)
 		store.On("GetOrganizationUnitsByIDs", mock.Anything, []string{testSystemOUID, "under-system", "project-root",
-			"other-under-system"}).Return([]OrganizationUnitBasic{
+			"other-under-system"}).Return([]tidou.OrganizationUnitBasic{
 			{ID: testSystemOUID},
 			{ID: "under-system", ProjectID: testProjectID, Parent: &systemParent},
 			{ID: "project-root", ProjectID: testProjectID},
@@ -4248,7 +4260,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 		suite.useSystemOU()
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		store.On("GetOrganizationUnit", mock.Anything, testSystemOUID).
-			Return(OrganizationUnit{}, ErrOrganizationUnitNotFound).Once()
+			Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound).Once()
 		expectProject(store, 1, 10, 0, "ou-a")
 		service := suite.newProjectService(store, existingProject())
 
@@ -4299,7 +4311,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 			(*tidcommon.FilterGroup)(nil)).Return(1, nil).Once()
 		store.On("GetOrganizationUnitListByProject", mock.Anything, testProjectID, 10, 0,
 			(*tidcommon.FilterGroup)(nil)).
-			Return([]OrganizationUnitBasic{{ID: "ou-a", ProjectID: testProjectID}}, nil).Once()
+			Return([]tidou.OrganizationUnitBasic{{ID: "ou-a", ProjectID: testProjectID}}, nil).Once()
 		service := suite.newService(store, newAllowAllAuthz(suite.T()))
 
 		resp, err := service.GetOrganizationUnitListByProject(context.Background(), testProjectID, 10, 0, nil)
@@ -4361,7 +4373,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_GetOrganizationUnit
 	suite.Run("lists only the accessible organization units in the project", func() {
 		store := newOrganizationUnitStoreInterfaceMock(suite.T())
 		ids := []string{"ou-a", "ou-b", "ou-c"}
-		store.On("GetOrganizationUnitsByIDs", mock.Anything, ids).Return([]OrganizationUnitBasic{
+		store.On("GetOrganizationUnitsByIDs", mock.Anything, ids).Return([]tidou.OrganizationUnitBasic{
 			{ID: "ou-a", ProjectID: testProjectID}, {ID: "ou-b", ProjectID: testOtherProjectID},
 			{ID: "ou-c", ProjectID: testProjectID},
 		}, nil).Once()

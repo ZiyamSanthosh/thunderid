@@ -15,15 +15,17 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	notifcommon "github.com/thunder-id/thunderid/internal/notification/common"
 	notificationconfig "github.com/thunder-id/thunderid/internal/notification/config"
 	"github.com/thunder-id/thunderid/internal/notificationtemplate"
-	"github.com/thunder-id/thunderid/internal/serverconfig"
 	syscontext "github.com/thunder-id/thunderid/internal/system/context"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitytypemock"
@@ -55,24 +57,24 @@ func (s *NotifierTestSuite) SetupTest() {
 	// The test user's type maps its primary email to email.
 	s.entityTypes = entitytypemock.NewEntityTypeServiceInterfaceMock(s.T())
 	s.entityTypes.EXPECT().GetEntityTypeByHandle(mock.MatchedBy(security.IsRuntimeContext),
-		entitytype.TypeCategoryUser, testUser().Type).
-		Return(&entitytype.EntityType{Handle: testUser().Type,
-			SystemAttributes: &entitytype.SystemAttributes{PrimaryEmail: "email"}}, nil).Maybe()
+		tidentitytype.TypeCategoryUser, testUser().Type).
+		Return(&tidentitytype.EntityType{Handle: testUser().Type,
+			SystemAttributes: &tidentitytype.SystemAttributes{PrimaryEmail: "email"}}, nil).Maybe()
 	s.templates = newNotificationTemplateRendererMock(s.T())
 	s.senders = notificationmock.NewNotificationSenderServiceInterfaceMock(s.T())
 	// The notification section names the default email sender.
 	s.serverConfig = serverconfigmock.NewServerConfigServiceMock(s.T())
-	s.serverConfig.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameNotification)).
+	s.serverConfig.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameNotification)).
 		Return(notificationconfig.NotificationSectionConfig{DefaultEmailSenderID: testSenderID}, nil).Maybe()
 	s.sent = make(chan notifcommon.EmailData, 4)
 }
 
-func testUser() GovernedEntity {
-	return GovernedEntity{ID: "user-1", Category: providers.EntityCategoryUser, Type: "member"}
+func testUser() tidgovernance.GovernedEntity {
+	return tidgovernance.GovernedEntity{ID: "user-1", Category: providers.EntityCategoryUser, Type: "member"}
 }
 
-func testLockEpisode() LockEpisode {
-	return LockEpisode{Duration: 5 * time.Minute, UnlockAt: "2026-10-08T10:05:00Z", LockCount: 1}
+func testLockEpisode() tidgovernance.LockEpisode {
+	return tidgovernance.LockEpisode{Duration: 5 * time.Minute, UnlockAt: "2026-10-08T10:05:00Z", LockCount: 1}
 }
 
 // testLockTemplate is the expiring lock template the enabled lock email names.
@@ -113,14 +115,14 @@ func (s *NotifierTestSuite) notifierFor(settings accountAccessLockEmail) *lockEm
 }
 
 // expectProfile answers the profile read with the given string attributes.
-func (s *NotifierTestSuite) expectProfile(entity GovernedEntity, attributes map[string]string) {
+func (s *NotifierTestSuite) expectProfile(entity tidgovernance.GovernedEntity, attributes map[string]string) {
 	raw, err := json.Marshal(attributes)
 	s.Require().NoError(err)
 	s.expectProfileJSON(entity, string(raw))
 }
 
 // expectProfileJSON answers the profile read with the given attributes document.
-func (s *NotifierTestSuite) expectProfileJSON(entity GovernedEntity, attributes string) {
+func (s *NotifierTestSuite) expectProfileJSON(entity tidgovernance.GovernedEntity, attributes string) {
 	s.profiles.EXPECT().GetEntityProfile(mock.Anything, entity.ID).Return(
 		&providers.Entity{ID: entity.ID, Category: entity.Category, Type: entity.Type,
 			Attributes: json.RawMessage(attributes)}, nil)
@@ -128,8 +130,8 @@ func (s *NotifierTestSuite) expectProfileJSON(entity GovernedEntity, attributes 
 
 // expectRender returns a rendered mail and captures the handle and template data.
 func (s *NotifierTestSuite) expectRender(handle *string, data *map[string]string) {
-	s.templates.EXPECT().Resolve(mock.Anything, notificationtemplate.ChannelTypeEmail, mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, _ notificationtemplate.ChannelType, h string,
+	s.templates.EXPECT().Resolve(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, mock.Anything, mock.Anything).
+		RunAndReturn(func(_ context.Context, _ tidnotificationtemplate.ChannelType, h string,
 			in notificationtemplate.RenderInput) (*notificationtemplate.ResolvedContent, *tidcommon.ServiceError) {
 			*handle, *data = h, in.Data
 			return &notificationtemplate.ResolvedContent{Subject: "Sign-in was locked", Body: "body"}, nil
@@ -209,9 +211,9 @@ func (s *NotifierTestSuite) TestDeliveryKeepsOnlyTheTraceAndDeploymentOfTheReque
 				Attributes: json.RawMessage(`{"email":"member@example.com"}`)}, nil
 		})
 	s.templates.EXPECT().
-		Resolve(mock.Anything, notificationtemplate.ChannelTypeEmail,
+		Resolve(mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
 			testLockTemplate, mock.Anything).
-		RunAndReturn(func(ctx context.Context, _ notificationtemplate.ChannelType, _ string,
+		RunAndReturn(func(ctx context.Context, _ tidnotificationtemplate.ChannelType, _ string,
 			_ notificationtemplate.RenderInput) (*notificationtemplate.ResolvedContent, *tidcommon.ServiceError) {
 			seen <- observedContext(ctx)
 			return &notificationtemplate.ResolvedContent{Subject: "Sign-in was locked", Body: "body"}, nil
@@ -322,7 +324,7 @@ func (s *NotifierTestSuite) TestStopIsBoundedWhenSendsBlock() {
 			return &providers.Entity{ID: id, Type: testUser().Type,
 				Attributes: json.RawMessage(`{"email":"member@example.com"}`)}, nil
 		})
-	s.templates.EXPECT().Resolve(mock.Anything, notificationtemplate.ChannelTypeEmail, mock.Anything, mock.Anything).
+	s.templates.EXPECT().Resolve(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, mock.Anything, mock.Anything).
 		Return(&notificationtemplate.ResolvedContent{Subject: "Sign-in was locked", Body: "body"}, nil)
 	sending := make(chan struct{}, noticeWorkers+1)
 	s.senders.EXPECT().SendEmail(mock.Anything, testSenderID, mock.Anything).
@@ -402,7 +404,7 @@ func (s *NotifierTestSuite) TestProfileReadFailureSkipsDelivery() {
 func (s *NotifierTestSuite) TestTemplateFailureSendsNothing() {
 	entity := testUser()
 	s.expectProfile(entity, map[string]string{"email": "member@example.com"})
-	s.templates.EXPECT().Resolve(mock.Anything, notificationtemplate.ChannelTypeEmail,
+	s.templates.EXPECT().Resolve(mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
 		testLockTemplate,
 		mock.Anything).Return(nil, &tidcommon.ServiceError{Code: "NTPL-404"})
 
@@ -452,7 +454,7 @@ func (s *NotifierTestSuite) TestNoDefaultSenderSendsNothing() {
 	entity := testUser()
 	s.expectProfile(entity, map[string]string{"email": "member@example.com"})
 	s.serverConfig = serverconfigmock.NewServerConfigServiceMock(s.T())
-	s.serverConfig.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameNotification)).
+	s.serverConfig.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameNotification)).
 		Return(notificationconfig.NotificationSectionConfig{DefaultEmailSenderID: "  "}, nil).Once()
 
 	notifier := s.newNotifier(enabledLockEmail())
@@ -468,7 +470,7 @@ func (s *NotifierTestSuite) TestAnUnreadableSenderSectionSendsNothing() {
 	entity := testUser()
 	s.expectProfile(entity, map[string]string{"email": "member@example.com"})
 	s.serverConfig = serverconfigmock.NewServerConfigServiceMock(s.T())
-	s.serverConfig.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameNotification)).
+	s.serverConfig.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameNotification)).
 		Return(nil, &tidcommon.InternalServerError).Once()
 	notifier := s.newNotifier(enabledLockEmail())
 
@@ -492,7 +494,7 @@ func (s *NotifierTestSuite) TestTheDefaultSenderIsReadThroughTheServerConfigServ
 	s.expectRender(&handle, &data)
 	s.expectSend(nil)
 	s.serverConfig = serverconfigmock.NewServerConfigServiceMock(s.T())
-	s.serverConfig.EXPECT().GetMergedConfig(mock.Anything, string(serverconfig.ConfigNameNotification)).
+	s.serverConfig.EXPECT().GetMergedConfig(mock.Anything, string(tidserverconfig.ConfigNameNotification)).
 		Return(notificationconfig.NotificationSectionConfig{DefaultEmailSenderID: testSenderID}, nil).Once()
 
 	notifier := s.notifierFor(enabledLockEmail())
@@ -524,25 +526,25 @@ func (s *NotifierTestSuite) TestFullQueueDropsTheNotice() {
 }
 
 // staffUser is a user whose type maps its primary email to workEmail.
-func staffUser() GovernedEntity {
-	return GovernedEntity{ID: "user-2", Category: providers.EntityCategoryUser, Type: "staff"}
+func staffUser() tidgovernance.GovernedEntity {
+	return tidgovernance.GovernedEntity{ID: "user-2", Category: providers.EntityCategoryUser, Type: "staff"}
 }
 
 // expectStaffType answers the staff type read, made with runtime privilege, with the given system
 // attributes.
-func (s *NotifierTestSuite) expectStaffType(attributes *entitytype.SystemAttributes) {
-	s.entityTypes.EXPECT().GetEntityTypeByHandle(mock.Anything, entitytype.TypeCategoryUser, "staff").
-		RunAndReturn(func(ctx context.Context, _ entitytype.TypeCategory,
-			handle string) (*entitytype.EntityType, *tidcommon.ServiceError) {
+func (s *NotifierTestSuite) expectStaffType(attributes *tidentitytype.SystemAttributes) {
+	s.entityTypes.EXPECT().GetEntityTypeByHandle(mock.Anything, tidentitytype.TypeCategoryUser, "staff").
+		RunAndReturn(func(ctx context.Context, _ tidentitytype.TypeCategory,
+			handle string) (*tidentitytype.EntityType, *tidcommon.ServiceError) {
 			s.True(security.IsRuntimeContext(ctx))
-			return &entitytype.EntityType{Handle: handle, SystemAttributes: attributes}, nil
+			return &tidentitytype.EntityType{Handle: handle, SystemAttributes: attributes}, nil
 		})
 }
 
 // The user type's primary email is used even when an "email" attribute also exists.
 func (s *NotifierTestSuite) TestSendsToThePrimaryEmail() {
 	entity := staffUser()
-	s.expectStaffType(&entitytype.SystemAttributes{PrimaryEmail: "workEmail"})
+	s.expectStaffType(&tidentitytype.SystemAttributes{PrimaryEmail: "workEmail"})
 	s.expectProfile(entity, map[string]string{
 		"email":     "personal@example.com",
 		"workEmail": "work@example.com",
@@ -562,15 +564,15 @@ func (s *NotifierTestSuite) TestSendsToThePrimaryEmail() {
 // recorded. No other attribute is tried.
 func (s *NotifierTestSuite) TestNoPrimaryEmailSendsNothing() {
 	for name, tc := range map[string]struct {
-		attributes *entitytype.SystemAttributes
+		attributes *tidentitytype.SystemAttributes
 		profile    map[string]string
 	}{
 		"a type with no system attributes": {nil, map[string]string{"email": "personal@example.com"}},
-		"a type with no primary email": {&entitytype.SystemAttributes{Display: "email"},
+		"a type with no primary email": {&tidentitytype.SystemAttributes{Display: "email"},
 			map[string]string{"email": "personal@example.com"}},
-		"no value": {&entitytype.SystemAttributes{PrimaryEmail: "workEmail"},
+		"no value": {&tidentitytype.SystemAttributes{PrimaryEmail: "workEmail"},
 			map[string]string{"email": "personal@example.com"}},
-		"an empty value": {&entitytype.SystemAttributes{PrimaryEmail: "workEmail"},
+		"an empty value": {&tidentitytype.SystemAttributes{PrimaryEmail: "workEmail"},
 			map[string]string{"email": "personal@example.com", "workEmail": ""}},
 	} {
 		s.Run(name, func() {
@@ -595,7 +597,7 @@ func (s *NotifierTestSuite) TestNoPrimaryEmailSendsNothing() {
 
 // A profile with no type has no primary email, so no type is read and nothing is sent.
 func (s *NotifierTestSuite) TestAProfileWithoutATypeSendsNothing() {
-	entity := GovernedEntity{ID: "user-3", Category: providers.EntityCategoryUser}
+	entity := tidgovernance.GovernedEntity{ID: "user-3", Category: providers.EntityCategoryUser}
 	s.expectProfile(entity, map[string]string{"email": "personal@example.com"})
 	notifier := s.newNotifier(enabledLockEmail())
 
@@ -613,7 +615,7 @@ func (s *NotifierTestSuite) TestAProfileWithoutATypeSendsNothing() {
 // A failed type read sends nothing and is recorded with its error code.
 func (s *NotifierTestSuite) TestAnUnreadableTypeSendsNothing() {
 	entity := staffUser()
-	s.entityTypes.EXPECT().GetEntityTypeByHandle(mock.Anything, entitytype.TypeCategoryUser, "staff").
+	s.entityTypes.EXPECT().GetEntityTypeByHandle(mock.Anything, tidentitytype.TypeCategoryUser, "staff").
 		Return(nil, &tidcommon.InternalServerError)
 	s.expectProfile(entity, map[string]string{"email": "personal@example.com", "workEmail": "work@example.com"})
 	notifier := s.newNotifier(enabledLockEmail())
@@ -632,7 +634,7 @@ func (s *NotifierTestSuite) TestAnUnreadableTypeSendsNothing() {
 // An unusable primary email is skipped without trying another attribute.
 func (s *NotifierTestSuite) TestAnUnusablePrimaryEmailNeverFallsBack() {
 	entity := staffUser()
-	s.expectStaffType(&entitytype.SystemAttributes{PrimaryEmail: "workEmail"})
+	s.expectStaffType(&tidentitytype.SystemAttributes{PrimaryEmail: "workEmail"})
 	s.expectProfile(entity, map[string]string{"email": "personal@example.com", "workEmail": "not an address"})
 
 	notifier := s.notifierFor(enabledLockEmail())

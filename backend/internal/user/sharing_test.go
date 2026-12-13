@@ -19,6 +19,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
@@ -160,26 +162,26 @@ func (s *UserSharingTestSuite) newUnwiredMandatesFixture() *mandatesFixture {
 }
 
 // fixedRoles is a roles rule pinning roleIDs, as requested and as resolved.
-func fixedRoles(ouID string, roleIDs ...string) sharing.StoredRule {
-	rule := sharing.OverlayRule{Value: &roleIDs}
-	return sharing.StoredRule{
-		FieldKey: RolesFieldKey, Grant: sharing.GrantRef{Section: sharing.SectionChildUnits, OUID: ouID},
+func fixedRoles(ouID string, roleIDs ...string) tidsharing.StoredRule {
+	rule := tidsharing.OverlayRule{Value: &roleIDs}
+	return tidsharing.StoredRule{
+		FieldKey: RolesFieldKey, Grant: tidsharing.GrantRef{Section: tidsharing.SectionChildUnits, OUID: ouID},
 		Requested: rule, Resolved: rule,
 	}
 }
 
 // policyNaming is a policy over the test user naming each unit, carrying the given rules.
-func policyNaming(units []string, rules ...sharing.StoredRule) sharing.Policy {
+func policyNaming(units []string, rules ...tidsharing.StoredRule) tidsharing.Policy {
 	p := userPolicy(shareOwnerOU)
-	p.ChildUnits = &sharing.ChildUnits{Mode: sharing.ChildUnitsSelected}
+	p.ChildUnits = &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsSelected}
 	for _, ouID := range units {
-		p.ChildUnits.Units = append(p.ChildUnits.Units, sharing.ChildUnit{OUID: ouID, Reach: sharing.ReachUnit})
+		p.ChildUnits.Units = append(p.ChildUnits.Units, tidsharing.ChildUnit{OUID: ouID, Reach: tidsharing.ReachUnit})
 	}
 	p.Rules = rules
 	return p
 }
 
-var mandatedAssignee = role.RoleAssignment{ID: svcTestUserID1, Type: role.AssigneeTypeUser}
+var mandatedAssignee = tidrole.RoleAssignment{ID: svcTestUserID1, Type: tidrole.AssigneeTypeUser}
 
 // A created or updated policy mandates, per named unit, the roles its rule pins; a unit with no roles rule gets none.
 func (s *UserSharingTestSuite) TestWrittenPolicyAppliesItsMandates() {
@@ -213,14 +215,14 @@ func (s *UserSharingTestSuite) TestRewritingAPolicyAppliesTheSameMandates() {
 }
 
 // refusalOf keeps the refusal of a write hook, for a test about the refusal rather than what it revokes.
-func refusalOf(_ []sharing.Revocation, svcErr *tidcommon.ServiceError) *tidcommon.ServiceError {
+func refusalOf(_ []tidsharing.Revocation, svcErr *tidcommon.ServiceError) *tidcommon.ServiceError {
 	return svcErr
 }
 
 // The revocations the dropped mandates need come back from the hook, for the sharing change to run.
 func (s *UserSharingTestSuite) TestWriteHooksAnswerWithTheRevocationsTheirDroppedMandatesNeed() {
 	f := s.newMandatesFixture()
-	dropped := []sharing.Revocation{{PreFlow: "system-mandated-role-removal-pre",
+	dropped := []tidsharing.Revocation{{PreFlow: "system-mandated-role-removal-pre",
 		Inputs: map[string]string{"targetRoleId": "role-a"}}}
 	f.assignments.EXPECT().ApplyMandatedAssignments(mock.Anything, sharePolicyID, mandatedAssignee,
 		map[string][]string{}).Return(dropped, nil).Once()
@@ -265,12 +267,12 @@ func (s *UserSharingTestSuite) TestRoleSideRefusalsPassThrough() {
 func (s *UserSharingTestSuite) TestRolesOnlyOnNamedChildUnits() {
 	cases := []struct {
 		name  string
-		grant sharing.GrantRef
+		grant tidsharing.GrantRef
 	}{
-		{"AllUnits", sharing.GrantRef{Section: sharing.SectionAllUnits}},
-		{"EveryChildUnit", sharing.GrantRef{Section: sharing.SectionChildUnits}},
-		{"AllOtherTreeRoots", sharing.GrantRef{Section: sharing.SectionOtherTreeRoots}},
-		{"NamedTreeRoot", sharing.GrantRef{Section: sharing.SectionOtherTreeRoots, OUID: "partner-root"}},
+		{"AllUnits", tidsharing.GrantRef{Section: tidsharing.SectionAllUnits}},
+		{"EveryChildUnit", tidsharing.GrantRef{Section: tidsharing.SectionChildUnits}},
+		{"AllOtherTreeRoots", tidsharing.GrantRef{Section: tidsharing.SectionOtherTreeRoots}},
+		{"NamedTreeRoot", tidsharing.GrantRef{Section: tidsharing.SectionOtherTreeRoots, OUID: "partner-root"}},
 	}
 	for _, tc := range cases {
 		s.Run(tc.name, func() {
@@ -289,19 +291,19 @@ func (s *UserSharingTestSuite) TestRolesOnlyOnNamedChildUnits() {
 // A named unit carries roles only when the policy reaches no further than it: under reach subtree the rule would
 // also cover every unit beneath, where nothing is mandated.
 func (s *UserSharingTestSuite) TestRolesNeedReachUnit() {
-	for _, reach := range []sharing.UnitReach{sharing.ReachUnit, sharing.ReachSubtree} {
+	for _, reach := range []tidsharing.UnitReach{tidsharing.ReachUnit, tidsharing.ReachSubtree} {
 		s.Run(string(reach), func() {
 			f := s.newMandatesFixture()
 			p := policyNaming([]string{shareChildOU}, fixedRoles(shareChildOU, "role-a"))
 			p.ChildUnits.Units[0].Reach = reach
-			if reach == sharing.ReachUnit {
+			if reach == tidsharing.ReachUnit {
 				f.assignments.EXPECT().ApplyMandatedAssignments(mock.Anything, sharePolicyID, mandatedAssignee,
 					map[string][]string{shareChildOU: {"role-a"}}).Return(nil, nil).Once()
 			}
 
 			svcErr := refusalOf(f.decl.OnPolicyWritten(context.Background(), p))
 
-			if reach == sharing.ReachUnit {
+			if reach == tidsharing.ReachUnit {
 				s.Nil(svcErr)
 				return
 			}
@@ -315,7 +317,7 @@ func (s *UserSharingTestSuite) TestRolesNeedReachUnit() {
 func (s *UserSharingTestSuite) TestDeclaredRolesNeedReachUnit() {
 	f := s.newUnwiredMandatesFixture()
 	declared := policyNaming([]string{shareChildOU}, fixedRoles(shareChildOU, "role-a"))
-	declared.ChildUnits.Units[0].Reach = sharing.ReachSubtree
+	declared.ChildUnits.Units[0].Reach = tidsharing.ReachSubtree
 	declared.Declared = true
 
 	svcErr := refusalOf(f.decl.OnPolicyWritten(context.Background(), declared))
@@ -332,11 +334,11 @@ func (s *UserSharingTestSuite) TestRolesRuleMustBeFixed() {
 	none := []string{}
 	cases := []struct {
 		name string
-		rule sharing.OverlayRule
+		rule tidsharing.OverlayRule
 	}{
-		{"NoValue", sharing.OverlayRule{}},
-		{"EmptyValue", sharing.OverlayRule{Value: &none}},
-		{"ExcludedValues", sharing.OverlayRule{Value: &roles, ExcludedValues: &roles}},
+		{"NoValue", tidsharing.OverlayRule{}},
+		{"EmptyValue", tidsharing.OverlayRule{Value: &none}},
+		{"ExcludedValues", tidsharing.OverlayRule{Value: &roles, ExcludedValues: &roles}},
 	}
 	for _, tc := range cases {
 		s.Run(tc.name, func() {
@@ -432,7 +434,7 @@ func (s *UserSharingTestSuite) TestDeclaredMandatesWaitForRoles() {
 func (s *UserSharingTestSuite) TestDeclaredRolesRuleIsCheckedAtLoad() {
 	f := s.newUnwiredMandatesFixture()
 	rule := fixedRoles("", "role-a")
-	rule.Grant = sharing.GrantRef{Section: sharing.SectionAllUnits}
+	rule.Grant = tidsharing.GrantRef{Section: tidsharing.SectionAllUnits}
 	declared := policyNaming(nil, rule)
 	declared.Declared = true
 

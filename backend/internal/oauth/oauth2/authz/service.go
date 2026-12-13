@@ -38,6 +38,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/jose/jwt"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
+	tidsession "github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -216,7 +218,7 @@ func (as *authorizeService) subjectFromIDTokenHint(ctx context.Context, idTokenH
 // sessionData wins over the cookie, as it does in the flow.
 func (as *authorizeService) resolveSSOSession(
 	ctx context.Context, app *providers.OAuthClient, sessionData []oauth2model.SessionData,
-) *flowsession.Session {
+) *tidsession.Session {
 	if as.ssoSession == nil || as.flowProvider == nil {
 		return nil
 	}
@@ -796,7 +798,7 @@ func (as *authorizeService) startAuthorizationFlow(
 		runtimeData[flowcm.RuntimeKeyRequestedAuthorizationDetails] = preparedDetails
 	}
 	as.addMetadataDocumentClientHosts(runtimeData, app, oauthParams.RedirectURI)
-	flowInitCtx := &flowexec.FlowInitContext{
+	flowInitCtx := &tidflowexec.FlowInitContext{
 		ApplicationID:    app.ID,
 		FlowType:         string(providers.FlowTypeAuthentication),
 		RuntimeData:      runtimeData,
@@ -976,10 +978,10 @@ func isSignInBoundaryRefusal(code string) bool {
 }
 
 // toFlowSessionData converts the sessions a client presents to the form the flow service takes.
-func toFlowSessionData(sessionData []oauth2model.SessionData) []flowexec.SessionData {
-	converted := make([]flowexec.SessionData, 0, len(sessionData))
+func toFlowSessionData(sessionData []oauth2model.SessionData) []tidflowexec.SessionData {
+	converted := make([]tidflowexec.SessionData, 0, len(sessionData))
 	for _, entry := range sessionData {
-		converted = append(converted, flowexec.SessionData{
+		converted = append(converted, tidflowexec.SessionData{
 			FlowIdentifier: entry.FlowIdentifier,
 			SessionHandle:  entry.SessionHandle,
 		})
@@ -988,7 +990,7 @@ func toFlowSessionData(sessionData []oauth2model.SessionData) []flowexec.Session
 }
 
 // fromFlowSessionData converts the sessions a flow step returned to the form the callback keeps.
-func fromFlowSessionData(issued []flowexec.IssuedSessionData) []oauth2model.SessionData {
+func fromFlowSessionData(issued []tidflowexec.IssuedSessionData) []oauth2model.SessionData {
 	converted := make([]oauth2model.SessionData, 0, len(issued))
 	for _, entry := range issued {
 		converted = append(converted, oauth2model.SessionData{

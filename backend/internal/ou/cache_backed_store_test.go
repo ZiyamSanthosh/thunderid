@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/mock"
@@ -23,11 +24,11 @@ import (
 type CacheBackedOUStoreTestSuite struct {
 	suite.Suite
 	mockStore             *organizationUnitStoreInterfaceMock
-	ouByIDCache           *cachemock.CacheInterfaceMock[*OrganizationUnit]
-	ouByHandleParentCache *cachemock.CacheInterfaceMock[*OrganizationUnit]
+	ouByIDCache           *cachemock.CacheInterfaceMock[*tidou.OrganizationUnit]
+	ouByHandleParentCache *cachemock.CacheInterfaceMock[*tidou.OrganizationUnit]
 	cachedStore           *cacheBackedOUStore
-	ouByIDData            map[string]*OrganizationUnit
-	ouByHandleParentData  map[string]*OrganizationUnit
+	ouByIDData            map[string]*tidou.OrganizationUnit
+	ouByHandleParentData  map[string]*tidou.OrganizationUnit
 }
 
 func TestCacheBackedOUStoreTestSuite(t *testing.T) {
@@ -36,11 +37,11 @@ func TestCacheBackedOUStoreTestSuite(t *testing.T) {
 
 func (s *CacheBackedOUStoreTestSuite) SetupTest() {
 	s.mockStore = newOrganizationUnitStoreInterfaceMock(s.T())
-	s.ouByIDData = make(map[string]*OrganizationUnit)
-	s.ouByHandleParentData = make(map[string]*OrganizationUnit)
+	s.ouByIDData = make(map[string]*tidou.OrganizationUnit)
+	s.ouByHandleParentData = make(map[string]*tidou.OrganizationUnit)
 
-	s.ouByIDCache = cachemock.NewCacheInterfaceMock[*OrganizationUnit](s.T())
-	s.ouByHandleParentCache = cachemock.NewCacheInterfaceMock[*OrganizationUnit](s.T())
+	s.ouByIDCache = cachemock.NewCacheInterfaceMock[*tidou.OrganizationUnit](s.T())
+	s.ouByHandleParentCache = cachemock.NewCacheInterfaceMock[*tidou.OrganizationUnit](s.T())
 
 	setupOUCacheMock(s.ouByIDCache, s.ouByIDData)
 	setupOUCacheMock(s.ouByHandleParentCache, s.ouByHandleParentData)
@@ -94,8 +95,8 @@ func setupOUCacheMock[T any](
 	mockCache.EXPECT().CleanupExpired().Maybe()
 }
 
-func (s *CacheBackedOUStoreTestSuite) makeOU(handle string, parent *string) OrganizationUnit {
-	return OrganizationUnit{
+func (s *CacheBackedOUStoreTestSuite) makeOU(handle string, parent *string) tidou.OrganizationUnit {
+	return tidou.OrganizationUnit{
 		ID:     cacheTestOUID,
 		Handle: handle,
 		Name:   "Test OU " + handle,
@@ -134,7 +135,7 @@ func (s *CacheBackedOUStoreTestSuite) TestGetOrganizationUnit_CacheMiss() {
 func (s *CacheBackedOUStoreTestSuite) TestGetOrganizationUnit_StoreError() {
 	storeErr := errors.New("db error")
 	s.mockStore.On("GetOrganizationUnit", mock.Anything, "bad-id").
-		Return(OrganizationUnit{}, storeErr).Once()
+		Return(tidou.OrganizationUnit{}, storeErr).Once()
 
 	_, err := s.cachedStore.GetOrganizationUnit(context.Background(), "bad-id")
 	s.Equal(storeErr, err)
@@ -196,7 +197,7 @@ func (s *CacheBackedOUStoreTestSuite) TestGetOrganizationUnitByHandle_CacheMiss(
 func (s *CacheBackedOUStoreTestSuite) TestGetOrganizationUnitByHandle_StoreError() {
 	storeErr := errors.New("db error")
 	s.mockStore.On("GetOrganizationUnitByHandle", mock.Anything, "bad-handle",
-		(*string)(nil)).Return(OrganizationUnit{}, storeErr).Once()
+		(*string)(nil)).Return(tidou.OrganizationUnit{}, storeErr).Once()
 
 	_, err := s.cachedStore.GetOrganizationUnitByHandle(
 		context.Background(), "bad-handle", nil)
@@ -402,7 +403,7 @@ func (s *CacheBackedOUStoreTestSuite) TestPassThroughMethods() {
 	s.Equal(5, count)
 
 	s.mockStore.On("GetOrganizationUnitList", mock.Anything, 10, 0,
-		(*tidcommon.FilterGroup)(nil)).Return([]OrganizationUnitBasic{}, nil).Once()
+		(*tidcommon.FilterGroup)(nil)).Return([]tidou.OrganizationUnitBasic{}, nil).Once()
 	list, err := s.cachedStore.GetOrganizationUnitList(ctx, 10, 0, nil)
 	s.Nil(err)
 	s.Empty(list)
@@ -414,7 +415,7 @@ func (s *CacheBackedOUStoreTestSuite) TestPassThroughMethods() {
 	s.Equal(2, projectCount)
 
 	s.mockStore.On("GetOrganizationUnitListByProject", mock.Anything, "project-1", 10, 0,
-		(*tidcommon.FilterGroup)(nil)).Return([]OrganizationUnitBasic{}, nil).Once()
+		(*tidcommon.FilterGroup)(nil)).Return([]tidou.OrganizationUnitBasic{}, nil).Once()
 	projectList, err := s.cachedStore.GetOrganizationUnitListByProject(ctx, "project-1", 10, 0, nil)
 	s.Nil(err)
 	s.Empty(projectList)
@@ -426,19 +427,19 @@ func (s *CacheBackedOUStoreTestSuite) TestPassThroughMethods() {
 	s.Equal(1, projectChildCount)
 
 	s.mockStore.On("GetOrganizationUnitChildrenListInProject", mock.Anything, "parent-1", "project-1", 10, 0).
-		Return([]OrganizationUnitBasic{}, nil).Once()
+		Return([]tidou.OrganizationUnitBasic{}, nil).Once()
 	projectChildren, err := s.cachedStore.GetOrganizationUnitChildrenListInProject(ctx, "parent-1", "project-1", 10, 0)
 	s.Nil(err)
 	s.Empty(projectChildren)
 
 	s.mockStore.On("GetOrganizationUnitsByIDs", mock.Anything,
-		[]string{"id-1"}).Return([]OrganizationUnitBasic{}, nil).Once()
+		[]string{"id-1"}).Return([]tidou.OrganizationUnitBasic{}, nil).Once()
 	byIDs, err := s.cachedStore.GetOrganizationUnitsByIDs(ctx, []string{"id-1"})
 	s.Nil(err)
 	s.Empty(byIDs)
 
 	s.mockStore.On("GetOrganizationUnitByPath", mock.Anything,
-		[]string{"root", "child"}).Return(OrganizationUnit{ID: "path-ou"}, nil).Once()
+		[]string{"root", "child"}).Return(tidou.OrganizationUnit{ID: "path-ou"}, nil).Once()
 	byPath, err := s.cachedStore.GetOrganizationUnitByPath(ctx, []string{"root", "child"})
 	s.Nil(err)
 	s.Equal("path-ou", byPath.ID)
@@ -466,7 +467,7 @@ func (s *CacheBackedOUStoreTestSuite) TestPassThroughMethods() {
 	s.Equal(3, childCount)
 
 	s.mockStore.On("GetOrganizationUnitChildrenList", mock.Anything, "ou-1", 10, 0,
-		(*tidcommon.FilterGroup)(nil)).Return([]OrganizationUnitBasic{}, nil).Once()
+		(*tidcommon.FilterGroup)(nil)).Return([]tidou.OrganizationUnitBasic{}, nil).Once()
 	children, err := s.cachedStore.GetOrganizationUnitChildrenList(ctx, "ou-1", 10, 0, nil)
 	s.Nil(err)
 	s.Empty(children)
@@ -499,7 +500,7 @@ func (s *CacheBackedOUStoreTestSuite) TestIsOrganizationUnitExists_CacheMiss_Del
 // --- Cache error handling tests ---
 
 func (s *CacheBackedOUStoreTestSuite) TestCacheSetError_DoesNotPropagateOnGetEntity() {
-	failingIDCache := cachemock.NewCacheInterfaceMock[*OrganizationUnit](s.T())
+	failingIDCache := cachemock.NewCacheInterfaceMock[*tidou.OrganizationUnit](s.T())
 	failingIDCache.EXPECT().Get(mock.Anything, mock.Anything).
 		Return(nil, false).Once()
 	failingIDCache.EXPECT().Set(mock.Anything, mock.Anything, mock.Anything).
@@ -526,7 +527,7 @@ func (s *CacheBackedOUStoreTestSuite) TestCacheSetError_DoesNotPropagateOnGetEnt
 }
 
 func (s *CacheBackedOUStoreTestSuite) TestCacheSetError_DoesNotPropagateOnGetByHandle() {
-	failingHandleCache := cachemock.NewCacheInterfaceMock[*OrganizationUnit](s.T())
+	failingHandleCache := cachemock.NewCacheInterfaceMock[*tidou.OrganizationUnit](s.T())
 	failingHandleCache.EXPECT().Get(mock.Anything, mock.Anything).
 		Return(nil, false).Once()
 	failingHandleCache.EXPECT().Set(mock.Anything, mock.Anything, mock.Anything).
@@ -554,7 +555,7 @@ func (s *CacheBackedOUStoreTestSuite) TestCacheSetError_DoesNotPropagateOnGetByH
 }
 
 func (s *CacheBackedOUStoreTestSuite) TestCacheDeleteError_DoesNotPropagateOnDelete() {
-	failingIDCache := cachemock.NewCacheInterfaceMock[*OrganizationUnit](s.T())
+	failingIDCache := cachemock.NewCacheInterfaceMock[*tidou.OrganizationUnit](s.T())
 	failingIDCache.EXPECT().Get(mock.Anything, mock.Anything).Return(nil, false).Maybe()
 	failingIDCache.EXPECT().Set(mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()
 	failingIDCache.EXPECT().Delete(mock.Anything, mock.Anything).
@@ -586,7 +587,7 @@ func (s *CacheBackedOUStoreTestSuite) TestDeleteOrganizationUnit_HandleParentInv
 	// OU is NOT in cache, and store.GetOrganizationUnit fails — handle+parent cache should
 	// remain (graceful degradation), but DeleteOrganizationUnit should still succeed.
 	s.mockStore.On("GetOrganizationUnit", mock.Anything, cacheTestOUID).
-		Return(OrganizationUnit{}, errors.New("fetch error")).Once()
+		Return(tidou.OrganizationUnit{}, errors.New("fetch error")).Once()
 	s.mockStore.On("DeleteOrganizationUnit", mock.Anything, cacheTestOUID).
 		Return(nil).Once()
 

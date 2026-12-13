@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -51,7 +52,7 @@ func TestRegistryTestSuite(t *testing.T) {
 	suite.Run(t, new(RegistryTestSuite))
 }
 
-func (suite *RegistryTestSuite) newProvider(usages []ResourceDependency, err error) *ProviderMock {
+func (suite *RegistryTestSuite) newProvider(usages []tidservices.ResourceDependency, err error) *ProviderMock {
 	p := NewProviderMock(suite.T())
 	p.EXPECT().GetResourceDependencies(mock.Anything, mock.Anything, mock.Anything).
 		Return(usages, err).Maybe()
@@ -62,11 +63,11 @@ func (suite *RegistryTestSuite) newProvider(usages []ResourceDependency, err err
 
 func (suite *RegistryTestSuite) TestGetDependenciesAggregatesAcrossProviders() {
 	reg := newRegistry()
-	reg.RegisterProvider(suite.newProvider([]ResourceDependency{
+	reg.RegisterProvider(suite.newProvider([]tidservices.ResourceDependency{
 		{ResourceType: "application", ID: "a1", DisplayName: "App 1", BehaviorOnDelete: BehaviorFallback},
 		{ResourceType: "application", ID: "a2", DisplayName: "App 2", BehaviorOnDelete: BehaviorFallback},
 	}, nil))
-	reg.RegisterProvider(suite.newProvider([]ResourceDependency{
+	reg.RegisterProvider(suite.newProvider([]tidservices.ResourceDependency{
 		{ResourceType: "agent", ID: "g1", DisplayName: "Agent 1", BehaviorOnDelete: BehaviorFallback},
 	}, nil))
 
@@ -82,7 +83,7 @@ func (suite *RegistryTestSuite) TestGetDependenciesAggregatesAcrossProviders() {
 
 func (suite *RegistryTestSuite) TestGetDependenciesProviderErrorReturnsUnknown() {
 	reg := newRegistry()
-	reg.RegisterProvider(suite.newProvider([]ResourceDependency{
+	reg.RegisterProvider(suite.newProvider([]tidservices.ResourceDependency{
 		{ResourceType: "application", ID: "a1", DisplayName: "App 1", BehaviorOnDelete: BehaviorFallback},
 	}, nil))
 	reg.RegisterProvider(suite.newProvider(nil, errors.New("lookup failed")))
@@ -99,7 +100,7 @@ func (suite *RegistryTestSuite) TestGetDependenciesProviderErrorReturnsUnknown()
 func (suite *RegistryTestSuite) TestRegisterProviderIgnoresNil() {
 	reg := newRegistry()
 	reg.RegisterProvider(nil)
-	reg.RegisterProvider(suite.newProvider([]ResourceDependency{
+	reg.RegisterProvider(suite.newProvider([]tidservices.ResourceDependency{
 		{ResourceType: "application", ID: "a1", DisplayName: "App 1", BehaviorOnDelete: BehaviorFallback},
 	}, nil))
 
@@ -272,7 +273,7 @@ func (suite *RegistryTestSuite) TestHasDependenciesInOU() {
 }
 
 func (suite *RegistryTestSuite) TestSummarizeBlockingUsagesHumanizesTypes() {
-	usages := []ResourceDependency{
+	usages := []tidservices.ResourceDependency{
 		{ResourceType: ResourceTypeFlow},
 		{ResourceType: ResourceTypeFlow},
 		// A camelCase / non-shared type must not leak its raw identifier into the summary.
@@ -288,13 +289,13 @@ func (suite *RegistryTestSuite) TestSummarizeBlockingUsagesHumanizesTypes() {
 
 // Only restrict blocks a deletion: a fallback reference survives it and a cascade dependent is removed with it.
 func (suite *RegistryTestSuite) TestBlockingUsagesKeepsOnlyRestrict() {
-	blocking := BlockingUsages(&DependenciesResponse{Usages: []ResourceDependency{
+	blocking := BlockingUsages(&tidservices.DependenciesResponse{Usages: []tidservices.ResourceDependency{
 		{ID: "restrict", BehaviorOnDelete: BehaviorRestrict},
 		{ID: "fallback", BehaviorOnDelete: BehaviorFallback},
 		{ID: "cascade", BehaviorOnDelete: BehaviorCascade},
 	}})
 
-	suite.Equal([]ResourceDependency{{ID: "restrict", BehaviorOnDelete: BehaviorRestrict}}, blocking)
+	suite.Equal([]tidservices.ResourceDependency{{ID: "restrict", BehaviorOnDelete: BehaviorRestrict}}, blocking)
 }
 
 // SuspensionDependents collects the dependents named by every provider that lists them, skipping the others.

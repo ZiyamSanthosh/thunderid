@@ -18,17 +18,17 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/connection/authzenpdp"
-	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
-	"github.com/thunder-id/thunderid/internal/idp"
 	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/sharing"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/kmprovider/defaultkm"
-	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tididp "github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
@@ -45,7 +45,7 @@ import (
 const testCryptoKey = "0579f866ac7c9273580d0ff163fa01a7b2401a7ff3ddc3e3b14ae3136fa6025e"
 
 // initConfigWithTestCryptoKey initializes the server runtime with the test crypto key and
-// wires cmodels' package-level config crypto provider so secret Property encryption works.
+// wires providers' package-level config crypto provider so secret Property encryption works.
 func initConfigWithTestCryptoKey(t *testing.T) {
 	t.Helper()
 	config.ResetServerRuntime()
@@ -54,7 +54,7 @@ func initConfigWithTestCryptoKey(t *testing.T) {
 	}))
 	_, cfgCryptoSvc, err := defaultkm.Initialize(nil)
 	require.NoError(t, err)
-	cmodels.SetConfigCryptoProvider(cfgCryptoSvc)
+	providers.SetConfigCryptoProvider(cfgCryptoSvc)
 }
 
 // newConnectionTestHandler returns a connection handler over fresh mock IdP and
@@ -88,7 +88,7 @@ func newAuthZENPDPServiceMock(t *testing.T) *authzenpdpmock.AuthZENPDPServiceInt
 	t.Helper()
 	mockPDP := authzenpdpmock.NewAuthZENPDPServiceInterfaceMock(t)
 	mockPDP.On("ListAuthZENPDPs", mock.Anything).
-		Return([]authzenpdp.AuthZENPDPConnection{}, (*tidcommon.ServiceError)(nil)).Maybe()
+		Return([]tidauthzenpdp.AuthZENPDPConnection{}, (*tidcommon.ServiceError)(nil)).Maybe()
 	return mockPDP
 }
 
@@ -98,7 +98,7 @@ func newHTTPConnectionServiceMock(t *testing.T) *httpconnectionmock.HTTPConnecti
 	t.Helper()
 	mockHTTP := httpconnectionmock.NewHTTPConnectionServiceInterfaceMock(t)
 	mockHTTP.On("ListHTTPConnections", mock.Anything).
-		Return([]httpconnection.HTTPConnection{}, (*tidcommon.ServiceError)(nil)).Maybe()
+		Return([]tidhttpconnection.HTTPConnection{}, (*tidcommon.ServiceError)(nil)).Maybe()
 	return mockHTTP
 }
 
@@ -111,14 +111,14 @@ func newSharingServiceMock(t *testing.T) *sharingmock.SharingServiceInterfaceMoc
 	mockSharing.On("DeletePoliciesForResource", mock.Anything, ConnectionSharingType, mock.Anything).
 		Return((*tidcommon.ServiceError)(nil)).Maybe()
 	mockSharing.On("ListPolicies", mock.Anything, ConnectionSharingType, mock.Anything).
-		Return([]sharing.Policy{}, (*tidcommon.ServiceError)(nil)).Maybe()
+		Return([]tidsharing.Policy{}, (*tidcommon.ServiceError)(nil)).Maybe()
 	return mockSharing
 }
 
 // mustProperty builds a property, failing the test on error.
-func mustProperty(t *testing.T, name, value string, isSecret bool) cmodels.Property {
+func mustProperty(t *testing.T, name, value string, isSecret bool) providers.Property {
 	t.Helper()
-	prop, err := cmodels.NewProperty(name, value, isSecret)
+	prop, err := providers.NewProperty(name, value, isSecret)
 	require.NoError(t, err)
 	return *prop
 }
@@ -211,7 +211,7 @@ func (s *InitTestSuite) TestInitializeRefusesANilEventBus() {
 func (s *InitTestSuite) TestRouteTable() {
 	githubDTO := &providers.IDPDTO{ID: "gh-1", Name: "GH", Type: providers.IDPTypeGitHub}
 	s.mockIDP.On("GetIdentityProviderList", mock.Anything).
-		Return([]idp.BasicIDPDTO{{ID: "gh-1", Name: "GH", Type: providers.IDPTypeGitHub}},
+		Return([]tididp.BasicIDPDTO{{ID: "gh-1", Name: "GH", Type: providers.IDPTypeGitHub}},
 			(*tidcommon.ServiceError)(nil))
 	s.mockIDP.On("CreateIdentityProvider", mock.Anything, mock.Anything).
 		Return(githubDTO, (*tidcommon.ServiceError)(nil))
@@ -222,15 +222,17 @@ func (s *InitTestSuite) TestRouteTable() {
 	s.mockIDP.On("DeleteIdentityProvider", mock.Anything, "gh-1").
 		Return((*tidcommon.ServiceError)(nil))
 
-	twilioDTO := &ncommon.NotificationSenderDTO{
-		ID: "tw-1", Name: "TW", Type: ncommon.NotificationSenderTypeMessage,
-		Provider: ncommon.NotificationProviderTypeTwilio,
+	twilioDTO := &tidnotificationsender.NotificationSenderDTO{
+		ID: "tw-1", Name: "TW", Type: tidnotificationsender.NotificationSenderTypeMessage,
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio,
 	}
-	s.mockNotif.On("ListSendersByType", mock.Anything, ncommon.NotificationSenderTypeMessage).
-		Return([]ncommon.NotificationSenderDTO{*twilioDTO}, (*tidcommon.ServiceError)(nil))
-	s.mockNotif.On("CreateSender", mock.Anything, mock.MatchedBy(func(dto ncommon.NotificationSenderDTO) bool {
-		return dto.Provider == ncommon.NotificationProviderTypeTwilio
-	})).Return(twilioDTO, (*tidcommon.ServiceError)(nil))
+	s.mockNotif.On("ListSendersByType", mock.Anything, tidnotificationsender.NotificationSenderTypeMessage).
+		Return([]tidnotificationsender.NotificationSenderDTO{*twilioDTO}, (*tidcommon.ServiceError)(nil))
+	s.mockNotif.On("CreateSender", mock.Anything,
+		mock.MatchedBy(func(dto tidnotificationsender.NotificationSenderDTO) bool {
+			return dto.Provider == tidnotificationsender.NotificationProviderTypeTwilio
+		})).
+		Return(twilioDTO, (*tidcommon.ServiceError)(nil))
 	s.mockNotif.On("GetSender", mock.Anything, "tw-1").
 		Return(twilioDTO, (*tidcommon.ServiceError)(nil))
 	s.mockNotif.On("UpdateSender", mock.Anything, "tw-1", mock.Anything).
@@ -238,13 +240,15 @@ func (s *InitTestSuite) TestRouteTable() {
 	s.mockNotif.On("DeleteSender", mock.Anything, "tw-1").
 		Return((*tidcommon.ServiceError)(nil))
 
-	smsGatewayDTO := &ncommon.NotificationSenderDTO{
-		ID: "sg-1", Name: "SG", Type: ncommon.NotificationSenderTypeMessage,
-		Provider: ncommon.NotificationProviderTypeCustom,
+	smsGatewayDTO := &tidnotificationsender.NotificationSenderDTO{
+		ID: "sg-1", Name: "SG", Type: tidnotificationsender.NotificationSenderTypeMessage,
+		Provider: tidnotificationsender.NotificationProviderTypeCustom,
 	}
-	s.mockNotif.On("CreateSender", mock.Anything, mock.MatchedBy(func(dto ncommon.NotificationSenderDTO) bool {
-		return dto.Provider == ncommon.NotificationProviderTypeCustom
-	})).Return(smsGatewayDTO, (*tidcommon.ServiceError)(nil))
+	s.mockNotif.On("CreateSender", mock.Anything,
+		mock.MatchedBy(func(dto tidnotificationsender.NotificationSenderDTO) bool {
+			return dto.Provider == tidnotificationsender.NotificationProviderTypeCustom
+		})).
+		Return(smsGatewayDTO, (*tidcommon.ServiceError)(nil))
 	s.mockNotif.On("GetSender", mock.Anything, "sg-1").
 		Return(smsGatewayDTO, (*tidcommon.ServiceError)(nil))
 	s.mockNotif.On("UpdateSender", mock.Anything, "sg-1", mock.Anything).
@@ -252,16 +256,18 @@ func (s *InitTestSuite) TestRouteTable() {
 	s.mockNotif.On("DeleteSender", mock.Anything, "sg-1").
 		Return((*tidcommon.ServiceError)(nil))
 
-	smtpDTO := &ncommon.NotificationSenderDTO{
-		ID: "sm-1", Name: "SM", Type: ncommon.NotificationSenderTypeEmail,
-		Provider:   ncommon.NotificationProviderTypeSMTP,
-		Properties: []cmodels.Property{mustProperty(s.T(), ncommon.SMTPPropKeyPort, "587", false)},
+	smtpDTO := &tidnotificationsender.NotificationSenderDTO{
+		ID: "sm-1", Name: "SM", Type: tidnotificationsender.NotificationSenderTypeEmail,
+		Provider:   tidnotificationsender.NotificationProviderTypeSMTP,
+		Properties: []providers.Property{mustProperty(s.T(), ncommon.SMTPPropKeyPort, "587", false)},
 	}
-	s.mockNotif.On("ListSendersByType", mock.Anything, ncommon.NotificationSenderTypeEmail).
-		Return([]ncommon.NotificationSenderDTO{*smtpDTO}, (*tidcommon.ServiceError)(nil))
-	s.mockNotif.On("CreateSender", mock.Anything, mock.MatchedBy(func(dto ncommon.NotificationSenderDTO) bool {
-		return dto.Provider == ncommon.NotificationProviderTypeSMTP
-	})).Return(smtpDTO, (*tidcommon.ServiceError)(nil))
+	s.mockNotif.On("ListSendersByType", mock.Anything, tidnotificationsender.NotificationSenderTypeEmail).
+		Return([]tidnotificationsender.NotificationSenderDTO{*smtpDTO}, (*tidcommon.ServiceError)(nil))
+	s.mockNotif.On("CreateSender", mock.Anything,
+		mock.MatchedBy(func(dto tidnotificationsender.NotificationSenderDTO) bool {
+			return dto.Provider == tidnotificationsender.NotificationProviderTypeSMTP
+		})).
+		Return(smtpDTO, (*tidcommon.ServiceError)(nil))
 	s.mockNotif.On("GetSender", mock.Anything, "sm-1").
 		Return(smtpDTO, (*tidcommon.ServiceError)(nil))
 	s.mockNotif.On("UpdateSender", mock.Anything, "sm-1", mock.Anything).
@@ -269,8 +275,8 @@ func (s *InitTestSuite) TestRouteTable() {
 	s.mockNotif.On("DeleteSender", mock.Anything, "sm-1").
 		Return((*tidcommon.ServiceError)(nil))
 
-	emptyUsages := &resourcedependency.DependenciesResponse{
-		Usages: []resourcedependency.ResourceDependency{},
+	emptyUsages := &tidservices.DependenciesResponse{
+		Usages: []tidservices.ResourceDependency{},
 	}
 	s.mockIDP.On("GetIDPUsages", mock.Anything, "gh-1").
 		Return(emptyUsages, (*tidcommon.ServiceError)(nil))
@@ -281,7 +287,7 @@ func (s *InitTestSuite) TestRouteTable() {
 	s.mockNotif.On("GetSenderUsages", mock.Anything, "sm-1").
 		Return(emptyUsages, (*tidcommon.ServiceError)(nil))
 
-	pdp := &authzenpdp.AuthZENPDPConnection{
+	pdp := &tidauthzenpdp.AuthZENPDPConnection{
 		ID:            "pdp-1",
 		Name:          "PDP",
 		Endpoint:      "https://pdp.example.com/access/v1/evaluation",
@@ -289,17 +295,17 @@ func (s *InitTestSuite) TestRouteTable() {
 	}
 	s.authZENPDP.On("GetAuthZENPDP", mock.Anything, "pdp-1").Return(pdp, (*tidcommon.ServiceError)(nil))
 	s.authZENPDP.On("ListAuthZENPDPs", mock.Anything).
-		Return([]authzenpdp.AuthZENPDPConnection{*pdp}, (*tidcommon.ServiceError)(nil))
+		Return([]tidauthzenpdp.AuthZENPDPConnection{*pdp}, (*tidcommon.ServiceError)(nil))
 	s.authZENPDP.On("CreateAuthZENPDPConnection", mock.Anything, mock.Anything).
-		Return(&authzenpdp.AuthZENPDPConnection{ID: "pdp-new", Name: "PDP-new"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidauthzenpdp.AuthZENPDPConnection{ID: "pdp-new", Name: "PDP-new"}, (*tidcommon.ServiceError)(nil))
 	s.authZENPDP.On("UpdateAuthZENPDPConnection", mock.Anything, "pdp-1", mock.Anything).
 		Return(pdp, (*tidcommon.ServiceError)(nil))
 	s.authZENPDP.On("DeleteAuthZENPDPConnection", mock.Anything, "pdp-1").Return((*tidcommon.ServiceError)(nil))
 
-	httpConnection := &httpconnection.HTTPConnection{ID: "http-1", Name: "Risk",
+	httpConnection := &tidhttpconnection.HTTPConnection{ID: "http-1", Name: "Risk",
 		URL: "https://risk.example.com/evaluate", TimeoutMS: 10000}
 	s.mockHTTP.On("ListHTTPConnections", mock.Anything).
-		Return([]httpconnection.HTTPConnection{*httpConnection}, (*tidcommon.ServiceError)(nil))
+		Return([]tidhttpconnection.HTTPConnection{*httpConnection}, (*tidcommon.ServiceError)(nil))
 	s.mockHTTP.On("CreateHTTPConnection", mock.Anything, mock.Anything).
 		Return(httpConnection, (*tidcommon.ServiceError)(nil))
 	s.mockHTTP.On("GetHTTPConnection", mock.Anything, "http-1").
@@ -321,11 +327,11 @@ func (s *InitTestSuite) TestRouteTable() {
 	smsGatewayBody, _ := json.Marshal(smsGatewayConnectionRequest{
 		Name: "SG", URL: "https://sms.example.com/send", HTTPMethod: "POST",
 	})
-	authZENPDPBody, _ := json.Marshal(authzenpdp.ConnectionRequest{
+	authZENPDPBody, _ := json.Marshal(tidauthzenpdp.ConnectionRequest{
 		Name: "PDP-new", Endpoint: "https://pdp.example.com/access/v1/evaluation",
 		BatchEndpoint: "https://pdp.example.com/access/v1/evaluations",
 	})
-	authZENPDPUpdateBody, _ := json.Marshal(authzenpdp.ConnectionRequest{
+	authZENPDPUpdateBody, _ := json.Marshal(tidauthzenpdp.ConnectionRequest{
 		Name: "PDP", Endpoint: "https://pdp.example.com/access/v1/evaluation",
 		BatchEndpoint: "https://pdp.example.com/access/v1/evaluations",
 	})

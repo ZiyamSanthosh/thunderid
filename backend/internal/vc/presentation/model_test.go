@@ -7,10 +7,12 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 )
 
 func TestToResponse(t *testing.T) {
-	dto := PresentationDefinitionDTO{
+	dto := tidpresentation.PresentationDefinitionDTO{
 		ID:              "def-1",
 		Handle:          "eudi-pid",
 		OUID:            "ou-1",
@@ -22,7 +24,7 @@ func TestToResponse(t *testing.T) {
 		MandatoryClaims: []string{"family_name"},
 		OptionalClaims:  []string{"birthdate"},
 		ClaimValues:     map[string][]string{"address.country": {"DE"}},
-		TrustedAuthorities: []TrustedAuthority{
+		TrustedAuthorities: []tidpresentation.TrustedAuthority{
 			{Name: "root-a", Certificate: "pem-a"}, {Name: "root-b", Certificate: "pem-b"},
 		},
 		SubjectClaim: "family_name",
@@ -46,11 +48,11 @@ func TestToResponse(t *testing.T) {
 }
 
 func TestToResponseOmitsEmptyTrustedAuthorities(t *testing.T) {
-	assert.Nil(t, toResponse(PresentationDefinitionDTO{ID: "def-1"}).TrustedAuthorities)
+	assert.Nil(t, toResponse(tidpresentation.PresentationDefinitionDTO{ID: "def-1"}).TrustedAuthorities)
 }
 
 func TestToSummary(t *testing.T) {
-	dto := PresentationDefinitionDTO{
+	dto := tidpresentation.PresentationDefinitionDTO{
 		ID:              "def-1",
 		Handle:          "eudi-pid",
 		OUID:            "ou-1",
@@ -63,7 +65,7 @@ func TestToSummary(t *testing.T) {
 
 	summary := toSummary(dto)
 
-	assert.Equal(t, PresentationDefinitionList{
+	assert.Equal(t, tidpresentation.PresentationDefinitionList{
 		ID:       "def-1",
 		Handle:   "eudi-pid",
 		OUID:     "ou-1",

@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -32,7 +33,12 @@ func (s *ConfigurationHandlerTestSuite) SetupTest() {
 }
 
 func (s *ConfigurationHandlerTestSuite) TestHandleCreate_Success() {
-	dto := &CredentialConfigurationDTO{ID: "cfg-1", Handle: "eudi-pid", VCT: "v", Format: DefaultCredentialFormat}
+	dto := &tidcredential.CredentialConfigurationDTO{
+		ID:     "cfg-1",
+		Handle: "eudi-pid",
+		VCT:    "v",
+		Format: DefaultCredentialFormat,
+	}
 	s.service.EXPECT().CreateCredentialConfiguration(mock.Anything, mock.Anything).Return(dto, nil)
 
 	req := httptest.NewRequest(http.MethodPost, configurationsPath,
@@ -53,7 +59,10 @@ func (s *ConfigurationHandlerTestSuite) TestHandleCreate_InvalidBody() {
 
 func (s *ConfigurationHandlerTestSuite) TestHandleCreate_WithoutOUIDIsLeftToTheService() {
 	s.service.EXPECT().CreateCredentialConfiguration(mock.Anything,
-		mock.MatchedBy(func(dto *CredentialConfigurationDTO) bool { return dto.OUID == "" && dto.ProjectID == "" })).
+		mock.MatchedBy(func(dto *tidcredential.CredentialConfigurationDTO) bool {
+			return dto.OUID == "" && dto.ProjectID == ""
+		}),
+	).
 		Return(nil, &ErrorConfigurationInvalidOU)
 
 	req := httptest.NewRequest(http.MethodPost, configurationsPath,
@@ -67,8 +76,8 @@ func (s *ConfigurationHandlerTestSuite) TestHandleCreate_WithoutOUIDIsLeftToTheS
 
 func (s *ConfigurationHandlerTestSuite) TestHandleCreate_PassesTheProject() {
 	s.service.EXPECT().CreateCredentialConfiguration(mock.Anything,
-		mock.MatchedBy(func(dto *CredentialConfigurationDTO) bool { return dto.ProjectID == "proj-1" })).
-		Return(&CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v", ProjectID: "proj-1"}, nil)
+		mock.MatchedBy(func(dto *tidcredential.CredentialConfigurationDTO) bool { return dto.ProjectID == "proj-1" })).
+		Return(&tidcredential.CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v", ProjectID: "proj-1"}, nil)
 
 	req := httptest.NewRequest(http.MethodPost, configurationsPath,
 		strings.NewReader(`{"handle":"h","vct":"v","projectId":"proj-1"}`))
@@ -81,7 +90,7 @@ func (s *ConfigurationHandlerTestSuite) TestHandleCreate_PassesTheProject() {
 
 func (s *ConfigurationHandlerTestSuite) TestHandleList_ByProject() {
 	s.service.EXPECT().ListCredentialConfigurationSummariesByProject(mock.Anything, "proj-1").
-		Return([]CredentialConfigurationList{{ID: "cfg-1", Handle: "h", ProjectID: "proj-1"}}, nil)
+		Return([]tidcredential.CredentialConfigurationList{{ID: "cfg-1", Handle: "h", ProjectID: "proj-1"}}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, configurationsPath+"?projectId=proj-1", nil)
 	rec := httptest.NewRecorder()
@@ -105,7 +114,7 @@ func (s *ConfigurationHandlerTestSuite) TestHandleCreate_ServiceError() {
 
 func (s *ConfigurationHandlerTestSuite) TestHandleList_Success() {
 	s.service.EXPECT().ListCredentialConfigurationSummaries(mock.Anything).
-		Return([]CredentialConfigurationList{{ID: "cfg-1", Handle: "h"}}, nil)
+		Return([]tidcredential.CredentialConfigurationList{{ID: "cfg-1", Handle: "h"}}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, configurationsPath, nil)
 	rec := httptest.NewRecorder()
@@ -126,7 +135,12 @@ func (s *ConfigurationHandlerTestSuite) TestHandleList_ServiceError() {
 }
 
 func (s *ConfigurationHandlerTestSuite) TestHandleGet_Success() {
-	dto := &CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v", Format: DefaultCredentialFormat}
+	dto := &tidcredential.CredentialConfigurationDTO{
+		ID:     "cfg-1",
+		Handle: "h",
+		VCT:    "v",
+		Format: DefaultCredentialFormat,
+	}
 	s.service.EXPECT().GetCredentialConfiguration(mock.Anything, "cfg-1").Return(dto, nil)
 
 	req := httptest.NewRequest(http.MethodGet, configurationsPath+"/cfg-1", nil)
@@ -158,7 +172,12 @@ func (s *ConfigurationHandlerTestSuite) TestHandleGet_NotFound() {
 }
 
 func (s *ConfigurationHandlerTestSuite) TestHandleUpdate_Success() {
-	dto := &CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v", Format: DefaultCredentialFormat}
+	dto := &tidcredential.CredentialConfigurationDTO{
+		ID:     "cfg-1",
+		Handle: "h",
+		VCT:    "v",
+		Format: DefaultCredentialFormat,
+	}
 	s.service.EXPECT().UpdateCredentialConfiguration(mock.Anything, "cfg-1", mock.Anything).Return(dto, nil)
 
 	req := httptest.NewRequest(http.MethodPut, configurationsPath+"/cfg-1",
@@ -240,11 +259,11 @@ func (s *ConfigurationHandlerTestSuite) TestRequestToDTOSanitizes() {
 		Description: " A PID credential ",
 		Format:      " dc+sd-jwt ",
 		VCT:         " v ",
-		Claims: []ClaimMapping{
+		Claims: []tidcredential.ClaimMapping{
 			{Name: "  given_name  ", DisplayName: "  Given Name  "},
 			{Name: "   ", DisplayName: "  unnamed  "},
 		},
-		Display:         &CredentialDisplay{Locale: " en-US ", LogoURI: " uri "},
+		Display:         &tidcredential.CredentialDisplay{Locale: " en-US ", LogoURI: " uri "},
 		ValiditySeconds: &validity,
 	}
 
@@ -267,7 +286,7 @@ func (s *ConfigurationHandlerTestSuite) TestRequestToDTOSanitizes() {
 }
 
 func (s *ConfigurationHandlerTestSuite) TestSanitizeClaimsKeepsUnnamedForValidation() {
-	out := sanitizeClaims([]ClaimMapping{{Name: "   "}})
+	out := sanitizeClaims([]tidcredential.ClaimMapping{{Name: "   "}})
 	s.Require().Len(out, 1)
 	s.Equal("", out[0].Name)
 }
@@ -281,7 +300,7 @@ func (s *ConfigurationHandlerTestSuite) TestSanitizeDisplayNil() {
 }
 
 func (s *ConfigurationHandlerTestSuite) TestSanitizeDisplayAllEmpty() {
-	s.Nil(sanitizeDisplay(&CredentialDisplay{Locale: " ", LogoURI: " "}))
+	s.Nil(sanitizeDisplay(&tidcredential.CredentialDisplay{Locale: " ", LogoURI: " "}))
 }
 
 func (s *ConfigurationHandlerTestSuite) TestWriteConfigurationErrorServerError() {

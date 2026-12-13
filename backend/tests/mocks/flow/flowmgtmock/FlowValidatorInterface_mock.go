@@ -8,7 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/flow/mgt"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -49,7 +49,7 @@ func (_m *FlowValidatorInterfaceMock) EXPECT() *FlowValidatorInterfaceMock_Expec
 }
 
 // ValidateFlowDefinition provides a mock function for the type FlowValidatorInterfaceMock
-func (_mock *FlowValidatorInterfaceMock) ValidateFlowDefinition(ctx context.Context, flowDef *flowmgt.FlowDefinition) *common.ServiceError {
+func (_mock *FlowValidatorInterfaceMock) ValidateFlowDefinition(ctx context.Context, flowDef *flow.FlowDefinition) *common.ServiceError {
 	ret := _mock.Called(ctx, flowDef)
 
 	if len(ret) == 0 {
@@ -57,7 +57,7 @@ func (_mock *FlowValidatorInterfaceMock) ValidateFlowDefinition(ctx context.Cont
 	}
 
 	var r0 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *flowmgt.FlowDefinition) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *flow.FlowDefinition) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, flowDef)
 	} else {
 		if ret.Get(0) != nil {
@@ -74,20 +74,20 @@ type FlowValidatorInterfaceMock_ValidateFlowDefinition_Call struct {
 
 // ValidateFlowDefinition is a helper method to define mock.On call
 //   - ctx context.Context
-//   - flowDef *flowmgt.FlowDefinition
+//   - flowDef *flow.FlowDefinition
 func (_e *FlowValidatorInterfaceMock_Expecter) ValidateFlowDefinition(ctx any, flowDef any) *FlowValidatorInterfaceMock_ValidateFlowDefinition_Call {
 	return &FlowValidatorInterfaceMock_ValidateFlowDefinition_Call{Call: _e.mock.On("ValidateFlowDefinition", ctx, flowDef)}
 }
 
-func (_c *FlowValidatorInterfaceMock_ValidateFlowDefinition_Call) Run(run func(ctx context.Context, flowDef *flowmgt.FlowDefinition)) *FlowValidatorInterfaceMock_ValidateFlowDefinition_Call {
+func (_c *FlowValidatorInterfaceMock_ValidateFlowDefinition_Call) Run(run func(ctx context.Context, flowDef *flow.FlowDefinition)) *FlowValidatorInterfaceMock_ValidateFlowDefinition_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *flowmgt.FlowDefinition
+		var arg1 *flow.FlowDefinition
 		if args[1] != nil {
-			arg1 = args[1].(*flowmgt.FlowDefinition)
+			arg1 = args[1].(*flow.FlowDefinition)
 		}
 		run(
 			arg0,
@@ -102,13 +102,13 @@ func (_c *FlowValidatorInterfaceMock_ValidateFlowDefinition_Call) Return(service
 	return _c
 }
 
-func (_c *FlowValidatorInterfaceMock_ValidateFlowDefinition_Call) RunAndReturn(run func(ctx context.Context, flowDef *flowmgt.FlowDefinition) *common.ServiceError) *FlowValidatorInterfaceMock_ValidateFlowDefinition_Call {
+func (_c *FlowValidatorInterfaceMock_ValidateFlowDefinition_Call) RunAndReturn(run func(ctx context.Context, flowDef *flow.FlowDefinition) *common.ServiceError) *FlowValidatorInterfaceMock_ValidateFlowDefinition_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ValidateSystemFlowDefinition provides a mock function for the type FlowValidatorInterfaceMock
-func (_mock *FlowValidatorInterfaceMock) ValidateSystemFlowDefinition(ctx context.Context, flowDef *flowmgt.FlowDefinition) *common.ServiceError {
+func (_mock *FlowValidatorInterfaceMock) ValidateSystemFlowDefinition(ctx context.Context, flowDef *flow.FlowDefinition) *common.ServiceError {
 	ret := _mock.Called(ctx, flowDef)
 
 	if len(ret) == 0 {
@@ -116,7 +116,7 @@ func (_mock *FlowValidatorInterfaceMock) ValidateSystemFlowDefinition(ctx contex
 	}
 
 	var r0 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *flowmgt.FlowDefinition) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *flow.FlowDefinition) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, flowDef)
 	} else {
 		if ret.Get(0) != nil {
@@ -133,20 +133,20 @@ type FlowValidatorInterfaceMock_ValidateSystemFlowDefinition_Call struct {
 
 // ValidateSystemFlowDefinition is a helper method to define mock.On call
 //   - ctx context.Context
-//   - flowDef *flowmgt.FlowDefinition
+//   - flowDef *flow.FlowDefinition
 func (_e *FlowValidatorInterfaceMock_Expecter) ValidateSystemFlowDefinition(ctx any, flowDef any) *FlowValidatorInterfaceMock_ValidateSystemFlowDefinition_Call {
 	return &FlowValidatorInterfaceMock_ValidateSystemFlowDefinition_Call{Call: _e.mock.On("ValidateSystemFlowDefinition", ctx, flowDef)}
 }
 
-func (_c *FlowValidatorInterfaceMock_ValidateSystemFlowDefinition_Call) Run(run func(ctx context.Context, flowDef *flowmgt.FlowDefinition)) *FlowValidatorInterfaceMock_ValidateSystemFlowDefinition_Call {
+func (_c *FlowValidatorInterfaceMock_ValidateSystemFlowDefinition_Call) Run(run func(ctx context.Context, flowDef *flow.FlowDefinition)) *FlowValidatorInterfaceMock_ValidateSystemFlowDefinition_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *flowmgt.FlowDefinition
+		var arg1 *flow.FlowDefinition
 		if args[1] != nil {
-			arg1 = args[1].(*flowmgt.FlowDefinition)
+			arg1 = args[1].(*flow.FlowDefinition)
 		}
 		run(
 			arg0,
@@ -161,7 +161,7 @@ func (_c *FlowValidatorInterfaceMock_ValidateSystemFlowDefinition_Call) Return(s
 	return _c
 }
 
-func (_c *FlowValidatorInterfaceMock_ValidateSystemFlowDefinition_Call) RunAndReturn(run func(ctx context.Context, flowDef *flowmgt.FlowDefinition) *common.ServiceError) *FlowValidatorInterfaceMock_ValidateSystemFlowDefinition_Call {
+func (_c *FlowValidatorInterfaceMock_ValidateSystemFlowDefinition_Call) RunAndReturn(run func(ctx context.Context, flowDef *flow.FlowDefinition) *common.ServiceError) *FlowValidatorInterfaceMock_ValidateSystemFlowDefinition_Call {
 	_c.Call.Return(run)
 	return _c
 }

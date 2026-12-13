@@ -5,6 +5,8 @@ package importer
 
 import (
 	"context"
+
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
 )
 
 // projectDocument is a declared project with the ID another system gave it.
@@ -18,8 +20,8 @@ type projectDocument struct {
 // importProject imports a declared project. Where projects are not served the document is skipped,
 // so a Control Plane export applies to a Data Plane unchanged.
 func (s *importService) importProject(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool,
-) ImportItemOutcome {
+	ctx context.Context, doc parsedDocument, options *tidimporter.ImportOptions, dryRun bool,
+) tidimporter.ImportItemOutcome {
 	var req projectDocument
 	if err := doc.Node.Decode(&req); err != nil {
 		return decodeErrorOutcome(resourceTypeProject, req.ID, req.DisplayName, err)

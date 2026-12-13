@@ -14,11 +14,12 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
@@ -89,8 +90,8 @@ func adminContext() context.Context {
 }
 
 // auditedFlowDefinition is an authentication flow as an admin would send it.
-func auditedFlowDefinition() *FlowDefinition {
-	return &FlowDefinition{
+func auditedFlowDefinition() *tidflow.FlowDefinition {
+	return &tidflow.FlowDefinition{
 		OUID:     "ou-1",
 		Handle:   testAuditFlowHandle,
 		Name:     testAuditFlowName,
@@ -104,7 +105,7 @@ func auditedFlowDefinition() *FlowDefinition {
 }
 
 // storedFlow is the flow the store holds for flowDef under the audited ID.
-func storedFlow(flowDef *FlowDefinition, version int) *providers.CompleteFlowDefinition {
+func storedFlow(flowDef *tidflow.FlowDefinition, version int) *providers.CompleteFlowDefinition {
 	return &providers.CompleteFlowDefinition{
 		ID:            testAuditFlowID,
 		OUID:          flowDef.OUID,
@@ -140,7 +141,7 @@ func (s *FlowMgtServiceAuditTestSuite) SetupTest() {
 	// A flow that was never shared has no policies, saved values or sharees.
 	s.mockSharing = sharingmock.NewSharingServiceInterfaceMock(s.T())
 	s.mockSharing.EXPECT().ListPolicies(mock.Anything, FlowSharingType, mock.Anything).
-		Return([]sharing.Policy{}, nil).Maybe()
+		Return([]tidsharing.Policy{}, nil).Maybe()
 	s.mockSharing.EXPECT().ListOverlayValues(mock.Anything, FlowSharingType, mock.Anything).
 		Return(map[string]map[string][]string{}, nil).Maybe()
 	s.mockSharing.EXPECT().DeletePoliciesForResource(mock.Anything, FlowSharingType, mock.Anything).
@@ -203,7 +204,7 @@ func (s *FlowMgtServiceAuditTestSuite) TestCreateFlow_PublishesTheCreatedFlow() 
 	s.mockStore.EXPECT().IsFlowExistsByHandle(mock.Anything, testAuditFlowHandle, providers.FlowTypeAuthentication).
 		Return(false, nil).Once()
 	s.mockStore.EXPECT().CreateFlow(mock.Anything, mock.Anything, flowDef).
-		RunAndReturn(func(_ context.Context, flowID string, def *FlowDefinition) (
+		RunAndReturn(func(_ context.Context, flowID string, def *tidflow.FlowDefinition) (
 			*providers.CompleteFlowDefinition, error) {
 			created := storedFlow(def, 1)
 			created.ID = flowID
@@ -220,12 +221,12 @@ func (s *FlowMgtServiceAuditTestSuite) TestCreateFlow_PublishesTheCreatedFlow() 
 func (s *FlowMgtServiceAuditTestSuite) TestCreateFlow_PublishesTheSameNameWhenItFails() {
 	cases := []struct {
 		name    string
-		arrange func(flowDef *FlowDefinition)
+		arrange func(flowDef *tidflow.FlowDefinition)
 		outcome audit.Outcome
 	}{
 		{
 			name: "the definition is invalid",
-			arrange: func(flowDef *FlowDefinition) {
+			arrange: func(flowDef *tidflow.FlowDefinition) {
 				s.mockValidator.EXPECT().ValidateFlowDefinition(mock.Anything, flowDef).
 					Return(&ErrorInvalidFlowType).Once()
 			},
@@ -233,7 +234,7 @@ func (s *FlowMgtServiceAuditTestSuite) TestCreateFlow_PublishesTheSameNameWhenIt
 		},
 		{
 			name: "the handle is taken",
-			arrange: func(flowDef *FlowDefinition) {
+			arrange: func(flowDef *tidflow.FlowDefinition) {
 				s.mockValidator.EXPECT().ValidateFlowDefinition(mock.Anything, flowDef).Return(nil).Once()
 				s.mockStore.EXPECT().IsFlowExistsByHandle(mock.Anything, testAuditFlowHandle,
 					providers.FlowTypeAuthentication).Return(true, nil).Once()
@@ -242,7 +243,7 @@ func (s *FlowMgtServiceAuditTestSuite) TestCreateFlow_PublishesTheSameNameWhenIt
 		},
 		{
 			name: "the store fails",
-			arrange: func(flowDef *FlowDefinition) {
+			arrange: func(flowDef *tidflow.FlowDefinition) {
 				s.mockValidator.EXPECT().ValidateFlowDefinition(mock.Anything, flowDef).Return(nil).Once()
 				s.mockStore.EXPECT().IsFlowExistsByHandle(mock.Anything, testAuditFlowHandle,
 					providers.FlowTypeAuthentication).Return(false, nil).Once()
@@ -271,18 +272,18 @@ func (s *FlowMgtServiceAuditTestSuite) TestCreateFlow_PublishesTheSameNameWhenIt
 func (s *FlowMgtServiceAuditTestSuite) TestUpdateFlow_PublishesTheUpdatedFlow() {
 	cases := []struct {
 		name   string
-		update func(service *flowMgtService, flowDef *FlowDefinition) *tidcommon.ServiceError
+		update func(service *flowMgtService, flowDef *tidflow.FlowDefinition) *tidcommon.ServiceError
 	}{
 		{
 			name: "an update",
-			update: func(service *flowMgtService, flowDef *FlowDefinition) *tidcommon.ServiceError {
+			update: func(service *flowMgtService, flowDef *tidflow.FlowDefinition) *tidcommon.ServiceError {
 				_, svcErr := service.UpdateFlow(adminContext(), testAuditFlowID, flowDef)
 				return svcErr
 			},
 		},
 		{
 			name: "an update with no sharing policies",
-			update: func(service *flowMgtService, flowDef *FlowDefinition) *tidcommon.ServiceError {
+			update: func(service *flowMgtService, flowDef *tidflow.FlowDefinition) *tidcommon.ServiceError {
 				_, svcErr := service.UpdateFlowWithSharing(adminContext(), testAuditFlowID, flowDef, nil)
 				return svcErr
 			},
@@ -309,12 +310,12 @@ func (s *FlowMgtServiceAuditTestSuite) TestUpdateFlow_PublishesTheUpdatedFlow() 
 func (s *FlowMgtServiceAuditTestSuite) TestUpdateFlow_PublishesTheCallersIDWhenItFails() {
 	cases := []struct {
 		name    string
-		arrange func(flowDef *FlowDefinition)
+		arrange func(flowDef *tidflow.FlowDefinition)
 		outcome audit.Outcome
 	}{
 		{
 			name: "the flow does not exist",
-			arrange: func(flowDef *FlowDefinition) {
+			arrange: func(flowDef *tidflow.FlowDefinition) {
 				s.mockValidator.EXPECT().ValidateFlowDefinition(mock.Anything, flowDef).Return(nil).Once()
 				s.mockStore.EXPECT().GetFlowByID(mock.Anything, testAuditFlowID).Return(nil, errFlowNotFound).Once()
 			},
@@ -322,7 +323,7 @@ func (s *FlowMgtServiceAuditTestSuite) TestUpdateFlow_PublishesTheCallersIDWhenI
 		},
 		{
 			name: "the flow is declared in a file",
-			arrange: func(flowDef *FlowDefinition) {
+			arrange: func(flowDef *tidflow.FlowDefinition) {
 				declared := storedFlow(flowDef, 1)
 				declared.IsReadOnly = true
 				s.mockValidator.EXPECT().ValidateFlowDefinition(mock.Anything, flowDef).Return(nil).Once()
@@ -433,7 +434,7 @@ func (s *FlowMgtServiceAuditTestSuite) TestRestoreFlowVersion_PublishesOneEventP
 			arrange: func() {
 				flowDef := auditedFlowDefinition()
 				s.mockStore.EXPECT().GetFlowVersion(mock.Anything, testAuditFlowID, 1).
-					Return(&FlowVersion{Version: 1, Nodes: flowDef.Nodes}, nil).Once()
+					Return(&tidflow.FlowVersion{Version: 1, Nodes: flowDef.Nodes}, nil).Once()
 				s.mockStore.EXPECT().GetFlowByID(mock.Anything, testAuditFlowID).
 					Return(storedFlow(flowDef, 2), nil).Once()
 				s.mockStore.EXPECT().RestoreFlowVersion(mock.Anything, testAuditFlowID, 1).

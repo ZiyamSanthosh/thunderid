@@ -12,9 +12,10 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/thunder-id/thunderid/internal/connection/authzenpdp"
-	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 )
 
 func viewConnectionDocument(t *testing.T, model connectionExportModel) *yaml.Node {
@@ -99,7 +100,7 @@ func TestViewResourceShowsAnEmailSMTPConnectionAsItsRead(t *testing.T) {
 		viewConnectionDocument(t, connectionExportModel{
 			ID: "smtp-1", Type: emailSMTPVendorName, Name: "Mail", Host: "smtp.example.com", Port: 587,
 			FromAddress: "no-reply@example.com", TLS: "starttls",
-			Authentication: &outboundauth.Authentication{Type: string(outboundauth.TypeBasic),
+			Authentication: &tidservices.Authentication{Type: string(outboundauth.TypeBasic),
 				Properties: map[string]string{
 					outboundauth.FieldBasicUsername: "mailer",
 					outboundauth.FieldBasicPassword: "sec:CONNECTION_MAIL_PASSWORD",
@@ -154,7 +155,7 @@ func TestViewResourceRefusesAnUnreadableConnection(t *testing.T) {
 
 // A notification sender whose provider has no connection view is refused.
 func TestViewSenderConnectionRefusesAnUnsupportedProvider(t *testing.T) {
-	_, err := viewSenderConnection(ncommon.NotificationSenderDTO{ID: "sender-1", Provider: "unknown"})
+	_, err := viewSenderConnection(tidnotificationsender.NotificationSenderDTO{ID: "sender-1", Provider: "unknown"})
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "unsupported notification provider for connection view: unknown")
@@ -166,7 +167,7 @@ func (s *DeclarativeResourceTestSuite) TestViewResourceShowsAnHTTPConnectionAsIt
 	view, err := exporter.ViewResource(context.Background(), viewConnectionDocument(s.T(), connectionExportModel{
 		ID: "http-1", Type: httpVendorName, Name: "Risk Engine", URL: "https://risk.example.com/evaluate",
 		TimeoutMS: 5000,
-		Authentication: &outboundauth.Authentication{Type: string(outboundauth.TypeBasic),
+		Authentication: &tidservices.Authentication{Type: string(outboundauth.TypeBasic),
 			Properties: map[string]string{
 				outboundauth.FieldBasicUsername: "svc-user",
 				outboundauth.FieldBasicPassword: "sec:CONNECTION_RISK_ENGINE_PASSWORD",

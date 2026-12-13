@@ -8,6 +8,8 @@ import (
 	"errors"
 	"html"
 
+	tidi18n "github.com/thunder-id/thunderid/pkg/thunderid/services/i18n"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	translationmgt "github.com/thunder-id/thunderid/internal/system/i18n/mgt"
@@ -17,7 +19,7 @@ import (
 // translationResolver is the narrow slice of the translation service the renderer needs.
 type translationResolver interface {
 	ResolveTranslationsForKey(ctx context.Context, language, namespace, key string) (
-		*translationmgt.TranslationResponse, *tidcommon.ServiceError)
+		*tidi18n.TranslationResponse, *tidcommon.ServiceError)
 }
 
 // designResolver substitutes {{design(<token>)}} placeholders against a theme's color scheme.
@@ -35,7 +37,7 @@ type designResolver interface {
 // inserted verbatim. Context is substituted last.
 type TemplateRendererInterface interface {
 	Resolve(
-		ctx context.Context, channel ChannelType, handle string, in RenderInput,
+		ctx context.Context, channel tidnotificationtemplate.ChannelType, handle string, in RenderInput,
 	) (*ResolvedContent, *tidcommon.ServiceError)
 	// SetDesignResolver injects the design resolve service, which is built after this renderer.
 	SetDesignResolver(resolver designResolver)
@@ -63,7 +65,12 @@ func (r *templateRenderer) SetDesignResolver(resolver designResolver) {
 
 // Resolve loads the template by handle and produces fully resolved, ready-to-send content for the
 // locale, failing closed if any required placeholder cannot be resolved.
-func (r *templateRenderer) Resolve(ctx context.Context, channel ChannelType, handle string, in RenderInput) (
+func (r *templateRenderer) Resolve(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	handle string,
+	in RenderInput,
+) (
 	*ResolvedContent, *tidcommon.ServiceError) {
 	if svcErr := validateChannel(channel); svcErr != nil {
 		return nil, svcErr
@@ -86,9 +93,13 @@ func (r *templateRenderer) Resolve(ctx context.Context, channel ChannelType, han
 
 // resolveContent renders the subject and body. An email body is HTML and may carry design tokens; the
 // subject is plain text; SMS has neither a subject nor design.
-func (r *templateRenderer) resolveContent(ctx context.Context, channel ChannelType, dao templateDAO,
-	in RenderInput) (*ResolvedContent, *tidcommon.ServiceError) {
-	htmlBody := channel == ChannelTypeEmail
+func (r *templateRenderer) resolveContent(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	dao templateDAO,
+	in RenderInput,
+) (*ResolvedContent, *tidcommon.ServiceError) {
+	htmlBody := channel == tidnotificationtemplate.ChannelTypeEmail
 
 	// Shared across the subject and body so a key used in both is resolved only once.
 	translations := map[string]string{}

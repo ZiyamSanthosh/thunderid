@@ -11,7 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/serverconfig"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -21,7 +22,7 @@ type fakeServerConfigService struct {
 }
 
 func (f *fakeServerConfigService) SetConfig(
-	_ context.Context, name serverconfig.ConfigName, value json.RawMessage,
+	_ context.Context, name tidserverconfig.ConfigName, value json.RawMessage,
 ) *common.ServiceError {
 	if f.returnErr != nil {
 		return f.returnErr
@@ -49,7 +50,7 @@ func TestImportResources_ServerConfig_SetsWritable(t *testing.T) {
 	scSvc := &fakeServerConfigService{}
 	svc := newServerConfigImportService(scSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: serverConfigImportDoc})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: serverConfigImportDoc})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -63,11 +64,14 @@ func TestImportResources_ServerConfig_GatewayRefused(t *testing.T) {
 	scSvc := &fakeServerConfigService{}
 	svc := newServerConfigImportService(scSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: `resource_type: server_config
+	resp, err := svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: `resource_type: server_config
 name: gateway
 value:
   autoApply: true
-`})
+`},
+	)
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -81,7 +85,7 @@ func TestImportResources_ServerConfig_DryRunDoesNotWrite(t *testing.T) {
 	svc := newServerConfigImportService(scSvc)
 
 	resp, err := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: serverConfigImportDoc, DryRun: true})
+		&tidimporter.ImportRequest{Content: serverConfigImportDoc, DryRun: true})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -97,7 +101,7 @@ func TestImportResources_ServerConfig_ServiceErrorReported(t *testing.T) {
 	}}
 	svc := newServerConfigImportService(scSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: serverConfigImportDoc})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: serverConfigImportDoc})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -108,7 +112,7 @@ func TestImportResources_ServerConfig_ServiceErrorReported(t *testing.T) {
 func TestImportResources_ServerConfig_AdapterNotConfigured(t *testing.T) {
 	svc := newServerConfigImportService(nil)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: serverConfigImportDoc})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: serverConfigImportDoc})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)

@@ -11,12 +11,13 @@ import (
 
 	"github.com/stretchr/testify/mock"
 
-	"github.com/thunder-id/thunderid/internal/entity"
 	"github.com/thunder-id/thunderid/internal/identitygovernance"
 	"github.com/thunder-id/thunderid/internal/revocation"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
@@ -65,7 +66,7 @@ func (suite *AgentServiceTestSuite) ownerSuspensionFixture(ownerSuspended bool) 
 	calls := []string{}
 	governance := identitygovernancemock.NewIdentityGovernanceServiceInterfaceMock(suite.T())
 	governance.EXPECT().ReadAccess(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, entities []providers.Entity) []identitygovernance.AccessRead {
+		func(_ context.Context, entities []providers.Entity) []tidgovernance.AccessRead {
 			reads := activeReads(context.Background(), entities)
 			if ownerSuspended {
 				for i := range reads {
@@ -245,7 +246,7 @@ func (suite *AgentServiceTestSuite) TestSuspendOwnedAgents_SkipsAndCounts() {
 		Return([]providers.Entity{*first, *second, *already}, nil).Once()
 	governance.ExpectedCalls = nil
 	governance.EXPECT().ReadAccess(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, entities []providers.Entity) []identitygovernance.AccessRead {
+		func(_ context.Context, entities []providers.Entity) []tidgovernance.AccessRead {
 			reads := activeReads(context.Background(), entities)
 			reads[2].Status = ownerSuspendedStatus()
 			return reads
@@ -343,7 +344,7 @@ func (suite *AgentServiceTestSuite) TestSuspensionDependents() {
 	declarative := withKind(buildAgentEntityFixture("file", "", "alice", "cid-2"), providers.AgentKindPersonalAssistant)
 	declarative.ID, declarative.IsReadOnly = "declarative-agent", true
 	mockEntity.On("GetEntityListBySystemAttributes", mock.Anything, providers.EntityCategoryAgent,
-		entity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{
+		tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{
 			fieldOwnerID: "alice", fieldKind: string(providers.AgentKindPersonalAssistant),
 		}}, mock.Anything, 0).
 		Return([]providers.Entity{{ID: "agent-1"}, *declarative}, nil).Once()

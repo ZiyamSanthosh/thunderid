@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	flowconfig "github.com/thunder-id/thunderid/internal/flow/config"
+	tidsession "github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 )
 
 type StateTestSuite struct {
@@ -153,7 +154,7 @@ func (s *StateTestSuite) TestSessionRowCarriesNoTransientExecutionState() {
 	}
 
 	types := []reflect.Type{
-		reflect.TypeOf(Session{}),
+		reflect.TypeOf(tidsession.Session{}),
 	}
 
 	for _, typ := range types {

@@ -6,6 +6,9 @@ package executor
 import (
 	"encoding/json"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
@@ -29,10 +32,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/session"
-	"github.com/thunder-id/thunderid/internal/group"
 	inboundmodel "github.com/thunder-id/thunderid/internal/inboundclient/model"
 	oauth2const "github.com/thunder-id/thunderid/internal/oauth/oauth2/constants"
-	"github.com/thunder-id/thunderid/internal/role"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/tests/mocks/attributecachemock"
@@ -1756,8 +1757,8 @@ func (suite *AuthAssertExecutorTestSuite) TestResolveUserAttributes_UserType_Emi
 	}
 
 	suite.mockEntityTypeService.On("GetEntityTypeByHandle",
-		mock.Anything, entitytype.TypeCategoryUser, "retail-customer").
-		Return(&entitytype.EntityType{Handle: "retail-customer", DisplayName: "Retail Customer"}, nil)
+		mock.Anything, tidentitytype.TypeCategoryUser, "retail-customer").
+		Return(&tidentitytype.EntityType{Handle: "retail-customer", DisplayName: "Retail Customer"}, nil)
 
 	attrs, err := suite.executor.resolveUserAttributes(ctx, []string{oauth2const.ClaimUserType},
 		nil, "user-123", string(providers.EntityCategoryUser), "retail-customer", "")
@@ -1776,8 +1777,8 @@ func (suite *AuthAssertExecutorTestSuite) TestResolveUserAttributes_UserTypeHand
 	}
 
 	suite.mockEntityTypeService.On("GetEntityTypeByHandle",
-		mock.Anything, entitytype.TypeCategoryUser, "retail-customer").
-		Return(&entitytype.EntityType{Handle: "retail-customer", DisplayName: "Retail Customer"}, nil)
+		mock.Anything, tidentitytype.TypeCategoryUser, "retail-customer").
+		Return(&tidentitytype.EntityType{Handle: "retail-customer", DisplayName: "Retail Customer"}, nil)
 
 	attrs, err := suite.executor.resolveUserAttributes(ctx,
 		[]string{oauth2const.ClaimUserTypeHandle, oauth2const.ClaimUserTypeName},
@@ -1799,8 +1800,8 @@ func (suite *AuthAssertExecutorTestSuite) TestResolveUserAttributes_UserType_Loo
 		RuntimeData: map[string]string{},
 	}
 
-	suite.mockEntityTypeService.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "person").
-		Return((*entitytype.EntityType)(nil), &tidcommon.ServiceError{
+	suite.mockEntityTypeService.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "person").
+		Return((*tidentitytype.EntityType)(nil), &tidcommon.ServiceError{
 			Error: tidcommon.I18nMessage{DefaultValue: "not found"},
 		})
 
@@ -2825,7 +2826,7 @@ func (suite *AuthAssertExecutorTestSuite) TestExecute_VerificationClaims() {
 			ctx := newVerificationClaimContext(tc.requested, tc.runtimeData)
 			suite.setupUserEntityReference()
 			suite.setupGetUserAttributesWith(tc.fetched)
-			suite.mockEntityTypeService.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "person",
+			suite.mockEntityTypeService.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "person",
 				entitytype.AttributeFilter{AllowNonCredential: true}).Return(tc.schema, nil).Once()
 			var claims map[string]interface{}
 			suite.mockJWTService.On("GenerateJWT", mock.Anything, "user-123", mock.Anything, mock.Anything,
@@ -3026,7 +3027,7 @@ func (suite *AuthAssertExecutorTestSuite) TestExecute_VerificationClaims_SchemaR
 	ctx := newVerificationClaimContext([]string{"email", "email_verified"}, nil)
 	suite.setupUserEntityReference()
 	suite.setupGetUserAttributesWith(map[string]*providers.AttributeResponse{"email": {Value: testEmail}})
-	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "person",
+	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "person",
 		mock.Anything).Return(nil, &tidcommon.InternalServerError).Once()
 
 	resp, err := suite.executor.Execute(ctx)
@@ -3089,14 +3090,14 @@ func (suite *AuthAssertExecutorTestSuite) TestResolveUserAttributes_SessionOnlyA
 
 	suite.mockEntityProvider.On("GetTransitiveEntityGroups", mock.Anything, "user-123").Return(storedGroups, nil)
 	suite.mockGroupService.On("GetGroupsByIDs", mock.Anything, []string{"mapped-group", "parent-group"}).
-		Return(map[string]*group.Group{
+		Return(map[string]*tidgroup.Group{
 			"mapped-group": {ID: "mapped-group", Name: "mapped"},
 			"parent-group": {ID: "parent-group", Name: "parent"},
 		}, (*tidcommon.ServiceError)(nil))
 	suite.mockRoleService.On("GetUserRoles", mock.Anything, "user-123",
 		[]string{"stored-group", "mapped-group", "parent-group"}, "").Return([]string{"group-role"}, nil)
 	suite.mockRoleService.On("GetRolesByIDs", mock.Anything, []string{"mapped-role", "deleted-role"}).
-		Return(map[string]*role.Role{"mapped-role": {ID: "mapped-role", Name: "mapped-role-name"}},
+		Return(map[string]*tidrole.Role{"mapped-role": {ID: "mapped-role", Name: "mapped-role-name"}},
 			(*tidcommon.ServiceError)(nil))
 
 	attrs, err := suite.executor.resolveUserAttributes(ctx,
@@ -3139,7 +3140,7 @@ func (suite *AuthAssertExecutorTestSuite) TestResolveUserAttributes_SessionOnlyM
 	suite.mockEntityProvider.On("GetTransitiveEntityGroups", mock.Anything, "user-123").
 		Return([]providers.EntityGroup{}, nil)
 	suite.mockGroupService.On("GetGroupsByIDs", mock.Anything, []string{"mapped-group"}).
-		Return((map[string]*group.Group)(nil), &tidcommon.InternalServerError)
+		Return((map[string]*tidgroup.Group)(nil), &tidcommon.InternalServerError)
 
 	_, err := suite.executor.resolveUserAttributes(ctx, []string{oauth2const.UserAttributeGroups},
 		nil, "user-123", "", "", "")
@@ -3158,7 +3159,7 @@ func (suite *AuthAssertExecutorTestSuite) TestResolveUserAttributes_SessionOnlyM
 		Return([]providers.EntityGroup{}, nil)
 	suite.mockRoleService.On("GetUserRoles", mock.Anything, "user-123", []string{}, "").Return([]string{}, nil)
 	suite.mockRoleService.On("GetRolesByIDs", mock.Anything, []string{"mapped-role"}).
-		Return(map[string]*role.Role(nil), &tidcommon.InternalServerError)
+		Return(map[string]*tidrole.Role(nil), &tidcommon.InternalServerError)
 
 	_, err := suite.executor.resolveUserAttributes(ctx, []string{oauth2const.UserAttributeRoles},
 		nil, "user-123", "", "", "")

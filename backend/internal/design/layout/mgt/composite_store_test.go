@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
 )
 
 // CompositeLayoutStoreTestSuite contains tests for the composite layout store.
@@ -76,8 +78,8 @@ func (suite *CompositeLayoutStoreTestSuite) TestGetLayoutListCount_EmptyStores()
 
 // Test GetLayoutList - Pagination with merged results
 func (suite *CompositeLayoutStoreTestSuite) TestGetLayoutList_Pagination() {
-	dbLayouts := []Layout{{ID: "layout1"}, {ID: "layout2"}}
-	fileLayouts := []Layout{{ID: "layout2"}, {ID: "layout3"}}
+	dbLayouts := []tidlayout.Layout{{ID: "layout1"}, {ID: "layout2"}}
+	fileLayouts := []tidlayout.Layout{{ID: "layout2"}, {ID: "layout3"}}
 
 	suite.mockDBStore.On("GetLayoutListCount", testCtx()).Return(2, nil)
 	suite.mockFileStore.On("GetLayoutListCount", testCtx()).Return(2, nil)
@@ -141,7 +143,7 @@ func (suite *CompositeLayoutStoreTestSuite) TestGetLayoutList_DBLayoutsListError
 // Test GetLayoutList - File layouts list error
 func (suite *CompositeLayoutStoreTestSuite) TestGetLayoutList_FileLayoutsListError() {
 	testErr := errors.New("file list error")
-	dbLayouts := []Layout{{ID: "layout1"}}
+	dbLayouts := []tidlayout.Layout{{ID: "layout1"}}
 	suite.mockDBStore.On("GetLayoutListCount", testCtx()).Return(1, nil)
 	suite.mockFileStore.On("GetLayoutListCount", testCtx()).Return(2, nil)
 	suite.mockDBStore.On("GetLayoutList", testCtx(), 1, 0).Return(dbLayouts, nil)
@@ -184,7 +186,7 @@ func (suite *CompositeLayoutStoreTestSuite) TestCreateLayout_DBStoreError() {
 
 // Test GetLayout - From DB store (DB takes precedence)
 func (suite *CompositeLayoutStoreTestSuite) TestGetLayout_FromDBStore() {
-	expectedLayout := Layout{ID: "layout1", DisplayName: "DB Layout"}
+	expectedLayout := tidlayout.Layout{ID: "layout1", DisplayName: "DB Layout"}
 	suite.mockDBStore.On("GetLayout", testCtx(), "layout1").Return(expectedLayout, nil)
 
 	layout, err := suite.store.GetLayout(testCtx(), "layout1")
@@ -197,8 +199,8 @@ func (suite *CompositeLayoutStoreTestSuite) TestGetLayout_FromDBStore() {
 
 // Test GetLayout - From file store (fallback when not in DB store)
 func (suite *CompositeLayoutStoreTestSuite) TestGetLayout_FromFileStore() {
-	expectedLayout := Layout{ID: "layout1", DisplayName: "File Layout"}
-	suite.mockDBStore.On("GetLayout", testCtx(), "layout1").Return(Layout{}, errLayoutNotFound)
+	expectedLayout := tidlayout.Layout{ID: "layout1", DisplayName: "File Layout"}
+	suite.mockDBStore.On("GetLayout", testCtx(), "layout1").Return(tidlayout.Layout{}, errLayoutNotFound)
 	suite.mockFileStore.On("GetLayout", testCtx(), "layout1").Return(expectedLayout, nil)
 
 	layout, err := suite.store.GetLayout(testCtx(), "layout1")
@@ -211,8 +213,8 @@ func (suite *CompositeLayoutStoreTestSuite) TestGetLayout_FromFileStore() {
 
 // Test GetLayout - Not found in either store
 func (suite *CompositeLayoutStoreTestSuite) TestGetLayout_NotFound() {
-	suite.mockFileStore.On("GetLayout", testCtx(), "layout1").Return(Layout{}, errLayoutNotFound)
-	suite.mockDBStore.On("GetLayout", testCtx(), "layout1").Return(Layout{}, errLayoutNotFound)
+	suite.mockFileStore.On("GetLayout", testCtx(), "layout1").Return(tidlayout.Layout{}, errLayoutNotFound)
+	suite.mockDBStore.On("GetLayout", testCtx(), "layout1").Return(tidlayout.Layout{}, errLayoutNotFound)
 
 	_, err := suite.store.GetLayout(testCtx(), "layout1")
 
@@ -265,7 +267,7 @@ func (suite *CompositeLayoutStoreTestSuite) TestIsLayoutExist_DBStoreError() {
 
 // Test UpdateLayout - Success (DB layout)
 func (suite *CompositeLayoutStoreTestSuite) TestUpdateLayout_Success() {
-	updateReq := UpdateLayoutRequest{
+	updateReq := tidlayout.UpdateLayoutRequest{
 		DisplayName: "Updated Layout",
 	}
 	suite.mockFileStore.On("IsLayoutExist", testCtx(), "layout1").Return(false, nil)
@@ -278,7 +280,7 @@ func (suite *CompositeLayoutStoreTestSuite) TestUpdateLayout_Success() {
 
 // Test UpdateLayout - Rejects declarative layout
 func (suite *CompositeLayoutStoreTestSuite) TestUpdateLayout_RejectsDeclarative() {
-	updateReq := UpdateLayoutRequest{
+	updateReq := tidlayout.UpdateLayoutRequest{
 		DisplayName: "Updated Layout",
 	}
 	suite.mockFileStore.On("IsLayoutExist", testCtx(), "layout1").Return(true, nil)
@@ -292,7 +294,7 @@ func (suite *CompositeLayoutStoreTestSuite) TestUpdateLayout_RejectsDeclarative(
 // Test UpdateLayout - File store check error
 func (suite *CompositeLayoutStoreTestSuite) TestUpdateLayout_FileStoreCheckError() {
 	testErr := errors.New("file store error")
-	updateReq := UpdateLayoutRequest{
+	updateReq := tidlayout.UpdateLayoutRequest{
 		DisplayName: "Updated Layout",
 	}
 	suite.mockFileStore.On("IsLayoutExist", testCtx(), "layout1").Return(false, testErr)
@@ -363,11 +365,11 @@ func (suite *CompositeLayoutStoreTestSuite) TestIsLayoutDeclarative_Error() {
 
 // Test mergeAndDeduplicateLayouts - File layouts take precedence
 func (suite *CompositeLayoutStoreTestSuite) TestMergeAndDeduplicateLayouts() {
-	dbLayouts := []Layout{
+	dbLayouts := []tidlayout.Layout{
 		{ID: "layout1", DisplayName: "DB Layout 1"},
 		{ID: "layout2", DisplayName: "DB Layout 2"},
 	}
-	fileLayouts := []Layout{
+	fileLayouts := []tidlayout.Layout{
 		{ID: "layout2", DisplayName: "File Layout 2"}, // Duplicate ID
 		{ID: "layout3", DisplayName: "File Layout 3"},
 	}
@@ -383,7 +385,7 @@ func (suite *CompositeLayoutStoreTestSuite) TestMergeAndDeduplicateLayouts() {
 
 // Test mergeAndDeduplicateLayouts - Empty stores
 func (suite *CompositeLayoutStoreTestSuite) TestMergeAndDeduplicateLayouts_EmptyStores() {
-	merged := mergeAndDeduplicateLayouts([]Layout{}, []Layout{})
+	merged := mergeAndDeduplicateLayouts([]tidlayout.Layout{}, []tidlayout.Layout{})
 
 	suite.Len(merged, 0)
 }
@@ -449,9 +451,9 @@ func (suite *CompositeLayoutStoreTestSuite) TestGetLayoutListByProject() {
 	suite.mockDBStore.On("GetLayoutListCountByProject", testCtx(), "proj-1").Return(2, nil)
 	suite.mockFileStore.On("GetLayoutListCountByProject", testCtx(), "proj-1").Return(1, nil)
 	suite.mockDBStore.On("GetLayoutListByProject", testCtx(), "proj-1", 2, 0).
-		Return([]Layout{{ID: "db-1"}, {ID: "db-2"}}, nil)
+		Return([]tidlayout.Layout{{ID: "db-1"}, {ID: "db-2"}}, nil)
 	suite.mockFileStore.On("GetLayoutListByProject", testCtx(), "proj-1", 1, 0).
-		Return([]Layout{{ID: "file-1"}}, nil)
+		Return([]tidlayout.Layout{{ID: "file-1"}}, nil)
 
 	layouts, err := suite.store.GetLayoutListByProject(testCtx(), "proj-1", 10, 0)
 	suite.NoError(err)

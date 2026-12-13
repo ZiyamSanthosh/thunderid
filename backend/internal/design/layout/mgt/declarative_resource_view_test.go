@@ -10,6 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
+
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
 )
 
 func viewLayoutDocument(t *testing.T, content string) *yaml.Node {
@@ -32,7 +34,7 @@ func TestViewResourceShowsAnExportedLayoutAsItsRead(t *testing.T) {
 	view, err := newLayoutExporter(nil).ViewResource(context.Background(), viewLayoutDocument(t, string(exported)))
 
 	require.NoError(t, err)
-	layout, ok := view.(Layout)
+	layout, ok := view.(tidlayout.Layout)
 	require.True(t, ok)
 	assert.Equal(t, "layout-1", layout.ID)
 	assert.Equal(t, "classic", layout.Handle)
@@ -50,7 +52,7 @@ func TestViewResourceShowsALayoutMapAsJSON(t *testing.T) {
 		viewLayoutDocument(t, "id: layout-1\ndisplayName: Classic\nlayout:\n  a: 1\n"))
 
 	require.NoError(t, err)
-	layout, ok := view.(Layout)
+	layout, ok := view.(tidlayout.Layout)
 	require.True(t, ok)
 	assert.JSONEq(t, `{"a":1}`, string(layout.Layout))
 }

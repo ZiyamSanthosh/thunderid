@@ -8,6 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/token"
 )
 
 // NewTokenIntrospectionServiceInterfaceMock creates a new instance of TokenIntrospectionServiceInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -47,27 +48,27 @@ func (_m *TokenIntrospectionServiceInterfaceMock) EXPECT() *TokenIntrospectionSe
 }
 
 // IntrospectToken provides a mock function for the type TokenIntrospectionServiceInterfaceMock
-func (_mock *TokenIntrospectionServiceInterfaceMock) IntrospectToken(ctx context.Context, token string, tokenTypeHint string) (*IntrospectResponse, error) {
-	ret := _mock.Called(ctx, token, tokenTypeHint)
+func (_mock *TokenIntrospectionServiceInterfaceMock) IntrospectToken(ctx context.Context, token1 string, tokenTypeHint string) (*token.IntrospectResponse, error) {
+	ret := _mock.Called(ctx, token1, tokenTypeHint)
 
 	if len(ret) == 0 {
 		panic("no return value specified for IntrospectToken")
 	}
 
-	var r0 *IntrospectResponse
+	var r0 *token.IntrospectResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*IntrospectResponse, error)); ok {
-		return returnFunc(ctx, token, tokenTypeHint)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*token.IntrospectResponse, error)); ok {
+		return returnFunc(ctx, token1, tokenTypeHint)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *IntrospectResponse); ok {
-		r0 = returnFunc(ctx, token, tokenTypeHint)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *token.IntrospectResponse); ok {
+		r0 = returnFunc(ctx, token1, tokenTypeHint)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*IntrospectResponse)
+			r0 = ret.Get(0).(*token.IntrospectResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
-		r1 = returnFunc(ctx, token, tokenTypeHint)
+		r1 = returnFunc(ctx, token1, tokenTypeHint)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -81,13 +82,13 @@ type TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call struct {
 
 // IntrospectToken is a helper method to define mock.On call
 //   - ctx context.Context
-//   - token string
+//   - token1 string
 //   - tokenTypeHint string
-func (_e *TokenIntrospectionServiceInterfaceMock_Expecter) IntrospectToken(ctx any, token any, tokenTypeHint any) *TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call {
-	return &TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call{Call: _e.mock.On("IntrospectToken", ctx, token, tokenTypeHint)}
+func (_e *TokenIntrospectionServiceInterfaceMock_Expecter) IntrospectToken(ctx any, token1 any, tokenTypeHint any) *TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call {
+	return &TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call{Call: _e.mock.On("IntrospectToken", ctx, token1, tokenTypeHint)}
 }
 
-func (_c *TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call) Run(run func(ctx context.Context, token string, tokenTypeHint string)) *TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call {
+func (_c *TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call) Run(run func(ctx context.Context, token1 string, tokenTypeHint string)) *TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -110,12 +111,12 @@ func (_c *TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call) Run(run f
 	return _c
 }
 
-func (_c *TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call) Return(introspectResponse *IntrospectResponse, err error) *TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call {
+func (_c *TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call) Return(introspectResponse *token.IntrospectResponse, err error) *TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call {
 	_c.Call.Return(introspectResponse, err)
 	return _c
 }
 
-func (_c *TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call) RunAndReturn(run func(ctx context.Context, token string, tokenTypeHint string) (*IntrospectResponse, error)) *TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call {
+func (_c *TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call) RunAndReturn(run func(ctx context.Context, token1 string, tokenTypeHint string) (*token.IntrospectResponse, error)) *TokenIntrospectionServiceInterfaceMock_IntrospectToken_Call {
 	_c.Call.Return(run)
 	return _c
 }

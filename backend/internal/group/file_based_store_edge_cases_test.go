@@ -9,6 +9,7 @@ import (
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
@@ -115,8 +116,8 @@ func (suite *GroupFileBasedStoreEdgeCaseTestSuite) TestGetGroupMembers_ZeroLimit
 		ID:   "grp1",
 		Name: "Admins",
 		OUID: "ou1",
-		Members: []Member{
-			{ID: "user1", Type: memberTypeEntity},
+		Members: []tidgroup.Member{
+			{ID: "user1", Type: tidgroup.MemberTypeEntity},
 		},
 	})
 
@@ -132,8 +133,8 @@ func (suite *GroupFileBasedStoreEdgeCaseTestSuite) TestGetGroupMembers_OffsetBey
 		ID:   "grp1",
 		Name: "Admins",
 		OUID: "ou1",
-		Members: []Member{
-			{ID: "user1", Type: memberTypeEntity},
+		Members: []tidgroup.Member{
+			{ID: "user1", Type: tidgroup.MemberTypeEntity},
 		},
 	})
 
@@ -149,10 +150,10 @@ func (suite *GroupFileBasedStoreEdgeCaseTestSuite) TestGetGroupMembers_Paginatio
 		ID:   "grp1",
 		Name: "Admins",
 		OUID: "ou1",
-		Members: []Member{
-			{ID: "user1", Type: memberTypeEntity},
-			{ID: "user2", Type: memberTypeEntity},
-			{ID: "user3", Type: memberTypeEntity},
+		Members: []tidgroup.Member{
+			{ID: "user1", Type: tidgroup.MemberTypeEntity},
+			{ID: "user2", Type: tidgroup.MemberTypeEntity},
+			{ID: "user3", Type: tidgroup.MemberTypeEntity},
 		},
 	})
 

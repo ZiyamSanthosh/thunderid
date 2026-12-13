@@ -12,6 +12,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -32,7 +33,7 @@ type entityTypeResolution struct {
 
 // resolveAuthFlow admits authentication only when the application allows at least one type of the
 // category.
-func (r *entityTypeResolution) resolveAuthFlow(ctx *providers.NodeContext, category entitytype.TypeCategory,
+func (r *entityTypeResolution) resolveAuthFlow(ctx *providers.NodeContext, category tidentitytype.TypeCategory,
 	execResp *providers.ExecutorResponse,
 ) *providers.ExecutorResponse {
 	if len(traitsFor(category).applicationAllowedTypes(ctx)) == 0 {
@@ -49,7 +50,7 @@ func (r *entityTypeResolution) resolveAuthFlow(ctx *providers.NodeContext, categ
 // the type catalog, narrowed by the node's allowed types and by the selected organization unit. The
 // application's allowed types are not consulted: they govern which types may authenticate to an
 // application, not which an administrator may create.
-func (r *entityTypeResolution) resolveOnboardingFlow(ctx *providers.NodeContext, category entitytype.TypeCategory,
+func (r *entityTypeResolution) resolveOnboardingFlow(ctx *providers.NodeContext, category tidentitytype.TypeCategory,
 	execResp *providers.ExecutorResponse, logger *log.Logger,
 ) (*providers.ExecutorResponse, error) {
 	allowedTypes := allowedTypesFromProperties(ctx, traitsFor(category).allowedTypesProperty)
@@ -87,7 +88,7 @@ func (r *entityTypeResolution) resolveOnboardingFlow(ctx *providers.NodeContext,
 
 // resolveSubmitted validates a type the caller already chose.
 func (r *entityTypeResolution) resolveSubmitted(ctx *providers.NodeContext,
-	category entitytype.TypeCategory, selected string, allowedTypes []string,
+	category tidentitytype.TypeCategory, selected string, allowedTypes []string,
 	execResp *providers.ExecutorResponse, logger *log.Logger,
 ) (*providers.ExecutorResponse, error) {
 	if len(allowedTypes) > 0 && !slices.Contains(allowedTypes, selected) {
@@ -133,9 +134,9 @@ func (r *entityTypeResolution) resolveSubmitted(ctx *providers.NodeContext,
 // candidates lists the types the node may resolve to, narrowed by the allowed list and by the
 // selected organization unit. A false second return means execResp already carries the outcome.
 func (r *entityTypeResolution) candidates(ctx *providers.NodeContext,
-	category entitytype.TypeCategory, allowedTypes []string, execResp *providers.ExecutorResponse,
+	category tidentitytype.TypeCategory, allowedTypes []string, execResp *providers.ExecutorResponse,
 	logger *log.Logger,
-) ([]entitytype.EntityTypeListItem, bool, error) {
+) ([]tidentitytype.EntityTypeListItem, bool, error) {
 	// Reading the types grants nothing; the entity provisioned as one is authorized as the caller.
 	list, svcErr := r.entityTypeService.GetEntityTypeList(
 		security.WithRuntimeContext(ctx.Context), category, entityTypeCandidateLimit, 0, false)
@@ -178,7 +179,7 @@ func (r *entityTypeResolution) candidates(ctx *providers.NodeContext,
 // application's allowed types for the category, narrowed by the node's allowed types, and only a type
 // open to self-registration is accepted.
 func (r *entityTypeResolution) resolveRegistrationFlow(ctx *providers.NodeContext,
-	category entitytype.TypeCategory, execResp *providers.ExecutorResponse, logger *log.Logger,
+	category tidentitytype.TypeCategory, execResp *providers.ExecutorResponse, logger *log.Logger,
 ) (*providers.ExecutorResponse, error) {
 	allowed := traitsFor(category).applicationAllowedTypes(ctx)
 	if len(allowed) == 0 {
@@ -215,7 +216,7 @@ func (r *entityTypeResolution) resolveRegistrationFlow(ctx *providers.NodeContex
 		allowed = []string{selected}
 	}
 
-	selfRegEnabled := make([]*entitytype.EntityType, 0, len(allowed))
+	selfRegEnabled := make([]*tidentitytype.EntityType, 0, len(allowed))
 	for _, handle := range allowed {
 		entityType, _, err := r.entityTypeAndOU(ctx.Context, category, handle)
 		if err != nil {
@@ -249,7 +250,7 @@ func (r *entityTypeResolution) resolveRegistrationFlow(ctx *providers.NodeContex
 }
 
 // accept records the resolved type handle, its category and the organization unit it lives in.
-func (r *entityTypeResolution) accept(ctx *providers.NodeContext, category entitytype.TypeCategory,
+func (r *entityTypeResolution) accept(ctx *providers.NodeContext, category tidentitytype.TypeCategory,
 	handle, ouID string, execResp *providers.ExecutorResponse, logger *log.Logger,
 ) *providers.ExecutorResponse {
 	logger.Debug(ctx.Context, "Entity type resolved", log.String(categoryTypeKey, handle),
@@ -264,7 +265,7 @@ func (r *entityTypeResolution) accept(ctx *providers.NodeContext, category entit
 
 // prompt offers the options on the executor's first declared input, forwarding it so a prompt node
 // renders the same choice.
-func (r *entityTypeResolution) prompt(ctx *providers.NodeContext, category entitytype.TypeCategory,
+func (r *entityTypeResolution) prompt(ctx *providers.NodeContext, category tidentitytype.TypeCategory,
 	options []string, defaultInputs []providers.Input, execResp *providers.ExecutorResponse,
 	logger *log.Logger,
 ) {
@@ -281,9 +282,9 @@ func (r *entityTypeResolution) prompt(ctx *providers.NodeContext, category entit
 }
 
 // entityTypeAndOU reads a type by handle and the organization unit it lives in.
-func (r *entityTypeResolution) entityTypeAndOU(ctx context.Context, category entitytype.TypeCategory,
+func (r *entityTypeResolution) entityTypeAndOU(ctx context.Context, category tidentitytype.TypeCategory,
 	handle string,
-) (*entitytype.EntityType, string, error) {
+) (*tidentitytype.EntityType, string, error) {
 	entityType, svcErr := r.entityTypeService.GetEntityTypeByHandle(ctx, category, handle)
 	if svcErr != nil {
 		return nil, "", fmt.Errorf("failed to resolve %s type: %s", category, handle)
@@ -298,13 +299,13 @@ func (r *entityTypeResolution) entityTypeAndOU(ctx context.Context, category ent
 // filterTypesByAllowed narrows the types to the allowed list, or returns them all when it is
 // empty.
 func filterTypesByAllowed(
-	types []entitytype.EntityTypeListItem, allowedTypes []string,
-) []entitytype.EntityTypeListItem {
+	types []tidentitytype.EntityTypeListItem, allowedTypes []string,
+) []tidentitytype.EntityTypeListItem {
 	if len(allowedTypes) == 0 {
 		return types
 	}
 
-	filtered := make([]entitytype.EntityTypeListItem, 0, len(types))
+	filtered := make([]tidentitytype.EntityTypeListItem, 0, len(types))
 	for _, entityType := range types {
 		if slices.Contains(allowedTypes, entityType.Handle) {
 			filtered = append(filtered, entityType)
@@ -317,9 +318,9 @@ func filterTypesByAllowed(
 // filterTypesByOU keeps the types whose own organization unit is an ancestor of, or equal to, the
 // selected one.
 func (r *entityTypeResolution) filterTypesByOU(ctx *providers.NodeContext,
-	types []entitytype.EntityTypeListItem, selectedOUID string, logger *log.Logger,
-) ([]entitytype.EntityTypeListItem, error) {
-	filtered := make([]entitytype.EntityTypeListItem, 0, len(types))
+	types []tidentitytype.EntityTypeListItem, selectedOUID string, logger *log.Logger,
+) ([]tidentitytype.EntityTypeListItem, error) {
+	filtered := make([]tidentitytype.EntityTypeListItem, 0, len(types))
 	for _, entityType := range types {
 		isValid, svcErr := r.ouService.IsParent(security.WithRuntimeContext(ctx.Context), entityType.OUID, selectedOUID)
 		if svcErr != nil {

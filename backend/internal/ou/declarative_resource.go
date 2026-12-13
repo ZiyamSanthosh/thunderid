@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"gopkg.in/yaml.v3"
@@ -132,8 +134,8 @@ func (e *ouExporter) GetResourceByID(
 // ValidateResource validates an organization unit resource.
 func (e *ouExporter) ValidateResource(ctx context.Context,
 	resource interface{}, id string, logger *log.Logger,
-) (string, *declarativeresource.ExportError) {
-	ou, ok := resource.(*OrganizationUnit)
+) (string, *tidservices.ExportError) {
+	ou, ok := resource.(*tidou.OrganizationUnit)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(resourceTypeOU, id)
 	}
@@ -149,7 +151,7 @@ func (e *ouExporter) ValidateResource(ctx context.Context,
 // ViewResource shows an exported organization unit as a read of it returns it. Its children, users
 // and groups are resources of their own, so an organization unit has no parts.
 func (e *ouExporter) ViewResource(_ context.Context, document *yaml.Node) (interface{}, error) {
-	return declarativeresource.DecodeView(document, func(ou *OrganizationUnit) (interface{}, error) {
+	return declarativeresource.DecodeView(document, func(ou *tidou.OrganizationUnit) (interface{}, error) {
 		return *ou, nil
 	})
 }
@@ -183,7 +185,7 @@ func loadDeclarativeResources(
 			return validateOUWrapper(data, store, dbStore, requireProject)
 		},
 		IDExtractor: func(data interface{}) string {
-			return data.(*OrganizationUnit).ID
+			return data.(*tidou.OrganizationUnit).ID
 		},
 	}
 
@@ -209,7 +211,7 @@ func validateDeclaredOUPlacement(fileStore *fileBasedStore, dbStore organization
 		return fmt.Errorf("failed to list declared organization units: %w", err)
 	}
 	for _, item := range list {
-		ou, ok := item.Data.(*OrganizationUnit)
+		ou, ok := item.Data.(*tidou.OrganizationUnit)
 		if !ok || ou.Parent == nil || ou.ProjectID == "" {
 			continue
 		}
@@ -235,8 +237,8 @@ func parseToOUWrapper(data []byte) (interface{}, error) {
 }
 
 // parseToOU parses YAML data to OrganizationUnit.
-func parseToOU(data []byte) (*OrganizationUnit, error) {
-	var ou OrganizationUnit
+func parseToOU(data []byte) (*tidou.OrganizationUnit, error) {
+	var ou tidou.OrganizationUnit
 	err := yaml.Unmarshal(data, &ou)
 	if err != nil {
 		return nil, err
@@ -252,7 +254,7 @@ func parseToOU(data []byte) (*OrganizationUnit, error) {
 func validateOUWrapper(
 	data interface{}, fileStore *fileBasedStore, dbStore organizationUnitStoreInterface, requireProject bool,
 ) error {
-	ou, ok := data.(*OrganizationUnit)
+	ou, ok := data.(*tidou.OrganizationUnit)
 	if !ok {
 		return fmt.Errorf("invalid type: expected *OrganizationUnit")
 	}

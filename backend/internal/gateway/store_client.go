@@ -17,19 +17,20 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/variablestore"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 )
 
 // gatewayStoreClientInterface reads and writes a gateway's variables and secrets, presenting its key.
 // A call the gateway refuses fails with a *StoreRefusal.
 type gatewayStoreClientInterface interface {
 	ListVariables(ctx context.Context, gw *Gateway, key string,
-		query StoreListQuery) (*variablestore.VariableListResponse, error)
-	GetVariable(ctx context.Context, gw *Gateway, key, name string) (*variablestore.Variable, error)
+		query StoreListQuery) (*tidvariable.VariableListResponse, error)
+	GetVariable(ctx context.Context, gw *Gateway, key, name string) (*tidvariable.Variable, error)
 	CreateVariable(ctx context.Context, gw *Gateway, key string,
-		req variablestore.VariableRequest) (*variablestore.Variable, error)
+		req tidvariable.VariableRequest) (*tidvariable.Variable, error)
 	// SetVariable creates or replaces a variable, and reports whether it created it.
 	SetVariable(ctx context.Context, gw *Gateway, key, name string,
-		req variablestore.VariableUpdateRequest) (*variablestore.Variable, bool, error)
+		req tidvariable.VariableUpdateRequest) (*tidvariable.Variable, bool, error)
 	DeleteVariable(ctx context.Context, gw *Gateway, key, name string) error
 
 	ListSecrets(ctx context.Context, gw *Gateway, key string,
@@ -116,8 +117,8 @@ func nameBatches(names []string) [][]string {
 }
 
 func (c *gatewayClient) ListVariables(ctx context.Context, gw *Gateway, key string,
-	query StoreListQuery) (*variablestore.VariableListResponse, error) {
-	var listing variablestore.VariableListResponse
+	query StoreListQuery) (*tidvariable.VariableListResponse, error) {
+	var listing tidvariable.VariableListResponse
 	if _, err := c.callStore(ctx, gw, key, http.MethodGet, "/"+collectionVariables, query.values(), nil,
 		&listing); err != nil {
 		return nil, err
@@ -126,8 +127,8 @@ func (c *gatewayClient) ListVariables(ctx context.Context, gw *Gateway, key stri
 }
 
 func (c *gatewayClient) GetVariable(ctx context.Context, gw *Gateway, key,
-	name string) (*variablestore.Variable, error) {
-	var variable variablestore.Variable
+	name string) (*tidvariable.Variable, error) {
+	var variable tidvariable.Variable
 	if _, err := c.callStore(ctx, gw, key, http.MethodGet, itemPath(collectionVariables, name), nil, nil,
 		&variable); err != nil {
 		return nil, err
@@ -136,8 +137,8 @@ func (c *gatewayClient) GetVariable(ctx context.Context, gw *Gateway, key,
 }
 
 func (c *gatewayClient) CreateVariable(ctx context.Context, gw *Gateway, key string,
-	req variablestore.VariableRequest) (*variablestore.Variable, error) {
-	var variable variablestore.Variable
+	req tidvariable.VariableRequest) (*tidvariable.Variable, error) {
+	var variable tidvariable.Variable
 	if _, err := c.callStore(ctx, gw, key, http.MethodPost, "/"+collectionVariables, nil, req,
 		&variable); err != nil {
 		return nil, err
@@ -146,8 +147,8 @@ func (c *gatewayClient) CreateVariable(ctx context.Context, gw *Gateway, key str
 }
 
 func (c *gatewayClient) SetVariable(ctx context.Context, gw *Gateway, key, name string,
-	req variablestore.VariableUpdateRequest) (*variablestore.Variable, bool, error) {
-	var variable variablestore.Variable
+	req tidvariable.VariableUpdateRequest) (*tidvariable.Variable, bool, error) {
+	var variable tidvariable.Variable
 	status, err := c.callStore(ctx, gw, key, http.MethodPut, itemPath(collectionVariables, name), nil, req,
 		&variable)
 	if err != nil {

@@ -10,6 +10,11 @@ import (
 	"slices"
 	"testing"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidrevocation "github.com/thunder-id/thunderid/pkg/thunderid/services/revocation"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -17,10 +22,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/group"
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
-	"github.com/thunder-id/thunderid/internal/revocation"
 	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
@@ -58,11 +61,11 @@ func TestRoleAssignmentServiceTestSuite(t *testing.T) {
 // applications are shareable, agents are not.
 func registerSharedCategories(entitySvc *entitymock.EntityServiceInterfaceMock) {
 	entitySvc.On("GetSharedResourceType", providers.EntityCategoryUser).
-		Return(sharing.ResourceType("user"), true).Maybe()
+		Return(tidsharing.ResourceType("user"), true).Maybe()
 	entitySvc.On("GetSharedResourceType", providers.EntityCategoryApp).
-		Return(sharing.ResourceType("application"), true).Maybe()
+		Return(tidsharing.ResourceType("application"), true).Maybe()
 	entitySvc.On("GetSharedResourceType", providers.EntityCategoryAgent).
-		Return(sharing.ResourceType(""), false).Maybe()
+		Return(tidsharing.ResourceType(""), false).Maybe()
 }
 
 func (suite *RoleAssignmentServiceTestSuite) SetupTest() {
@@ -95,13 +98,13 @@ func (suite *RoleAssignmentServiceTestSuite) TearDownTest() {
 // GetRoleAssignments Tests
 
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_Success() {
-	expectedAssignments := []RoleAssignment{
-		{ID: testUserID1, Type: assigneeTypeEntity},
-		{ID: "group1", Type: AssigneeTypeGroup},
+	expectedAssignments := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeEntity},
+		{ID: "group1", Type: tidrole.AssigneeTypeGroup},
 	}
 
 	suite.mockStore.On("GetRole", mock.Anything,
-		"role1").Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		"role1").Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.mockStore.On("GetRoleAssignmentsCount", mock.Anything,
 		"role1", mock.Anything).Return(2, nil)
 	suite.mockStore.On("GetRoleAssignments", mock.Anything,
@@ -119,9 +122,9 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_Success() {
 	suite.Equal(2, result.Count)
 	suite.Equal(2, len(result.Assignments))
 	suite.Equal(testUserID1, result.Assignments[0].ID)
-	suite.Equal(AssigneeTypeUser, result.Assignments[0].Type)
+	suite.Equal(tidrole.AssigneeTypeUser, result.Assignments[0].Type)
 	suite.Equal("group1", result.Assignments[1].ID)
-	suite.Equal(AssigneeTypeGroup, result.Assignments[1].Type)
+	suite.Equal(tidrole.AssigneeTypeGroup, result.Assignments[1].Type)
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_MissingID() {
@@ -142,7 +145,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_InvalidPagin
 
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_RoleNotFound() {
 	suite.mockStore.On("GetRole", mock.Anything,
-		"nonexistent").Return(RoleWithPermissions{}, ErrRoleNotFound)
+		"nonexistent").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 
 	result, err := suite.service.GetRoleAssignments(context.Background(), "nonexistent", "", 10, 0, false)
 
@@ -153,7 +156,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_RoleNotFound
 
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_GetRoleError() {
 	suite.mockStore.On("GetRole", mock.Anything,
-		"role1").Return(RoleWithPermissions{}, errors.New("database error"))
+		"role1").Return(tidrole.RoleWithPermissions{}, errors.New("database error"))
 
 	result, err := suite.service.GetRoleAssignments(context.Background(), "role1", "", 10, 0, false)
 
@@ -164,7 +167,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_GetRoleError
 
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_CountError() {
 	suite.mockStore.On("GetRole", mock.Anything,
-		"role1").Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		"role1").Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.mockStore.On("GetRoleAssignmentsCount", mock.Anything,
 		"role1", mock.Anything).Return(0, errors.New("count error"))
 
@@ -177,11 +180,11 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_CountError()
 
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_GetListError() {
 	suite.mockStore.On("GetRole", mock.Anything,
-		"role1").Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		"role1").Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.mockStore.On("GetRoleAssignmentsCount", mock.Anything,
 		"role1", mock.Anything).Return(2, nil)
 	suite.mockStore.On("GetRoleAssignments", mock.Anything,
-		"role1", mock.Anything, 10, 0).Return([]RoleAssignment{}, errors.New("list error"))
+		"role1", mock.Anything, 10, 0).Return([]tidrole.RoleAssignment{}, errors.New("list error"))
 
 	result, err := suite.service.GetRoleAssignments(context.Background(), "role1", "", 10, 0, false)
 
@@ -191,13 +194,13 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_GetListError
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_WithDisplay_Success() {
-	expectedAssignments := []RoleAssignment{
-		{ID: testUserID1, Type: assigneeTypeEntity},
-		{ID: "group1", Type: AssigneeTypeGroup},
+	expectedAssignments := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeEntity},
+		{ID: "group1", Type: tidrole.AssigneeTypeGroup},
 	}
 
 	suite.mockStore.On("GetRole", mock.Anything,
-		"role1").Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		"role1").Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.mockStore.On("GetRoleAssignmentsCount", mock.Anything,
 		"role1", mock.Anything).Return(2, nil)
 	suite.mockStore.On("GetRoleAssignments", mock.Anything,
@@ -212,7 +215,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_WithDisplay_
 		},
 	}, nil).Once()
 	suite.mockGroupService.On("GetGroupsByIDs", mock.Anything,
-		[]string{"group1"}).Return(map[string]*group.Group{
+		[]string{"group1"}).Return(map[string]*tidgroup.Group{
 		"group1": {Name: "Test Group"},
 	}, (*tidcommon.ServiceError)(nil)).Once()
 	suite.mockEntityTypeService.On("GetDisplayAttributesByHandles", mock.Anything, mock.Anything,
@@ -226,19 +229,19 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_WithDisplay_
 	suite.NotNil(result)
 	suite.Equal(2, result.TotalResults)
 	suite.Equal(2, result.Count)
-	suite.Equal(AssigneeTypeUser, result.Assignments[0].Type)
-	suite.Equal(AssigneeTypeGroup, result.Assignments[1].Type)
+	suite.Equal(tidrole.AssigneeTypeUser, result.Assignments[0].Type)
+	suite.Equal(tidrole.AssigneeTypeGroup, result.Assignments[1].Type)
 	suite.Equal("alice@example.com", result.Assignments[0].Display)
 	suite.Equal("Test Group", result.Assignments[1].Display)
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_WithDisplay_FallbackToID() {
-	expectedAssignments := []RoleAssignment{
-		{ID: testUserID1, Type: assigneeTypeEntity},
+	expectedAssignments := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeEntity},
 	}
 
 	suite.mockStore.On("GetRole", mock.Anything,
-		"role1").Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		"role1").Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.mockStore.On("GetRoleAssignmentsCount", mock.Anything,
 		"role1", mock.Anything).Return(1, nil)
 	suite.mockStore.On("GetRoleAssignments", mock.Anything,
@@ -258,10 +261,10 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_WithDisplay_
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_WithDisplay_FetchErrors() {
 	suite.Run("User fetch error", func() {
 		suite.mockStore.On("GetRole", mock.Anything, "role1").
-			Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
+			Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
 		suite.mockStore.On("GetRoleAssignmentsCount", mock.Anything, "role1", mock.Anything).Return(1, nil).Once()
 		suite.mockStore.On("GetRoleAssignments", mock.Anything, "role1", mock.Anything, 10, 0).
-			Return([]RoleAssignment{{ID: testUserID1, Type: assigneeTypeEntity}}, nil).Once()
+			Return([]tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeEntity}}, nil).Once()
 		suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).
 			Return([]providers.Entity(nil), errors.New("internal error")).Once()
 
@@ -274,12 +277,12 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_WithDisplay_
 
 	suite.Run("Group fetch error", func() {
 		suite.mockStore.On("GetRole", mock.Anything, "role1").
-			Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
+			Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
 		suite.mockStore.On("GetRoleAssignmentsCount", mock.Anything, "role1", mock.Anything).Return(1, nil).Once()
 		suite.mockStore.On("GetRoleAssignments", mock.Anything, "role1", mock.Anything, 10, 0).
-			Return([]RoleAssignment{{ID: "group1", Type: AssigneeTypeGroup}}, nil).Once()
+			Return([]tidrole.RoleAssignment{{ID: "group1", Type: tidrole.AssigneeTypeGroup}}, nil).Once()
 		suite.mockGroupService.On("GetGroupsByIDs", mock.Anything, []string{"group1"}).
-			Return((map[string]*group.Group)(nil), &tidcommon.ServiceError{Code: "INTERNAL_ERROR"}).Once()
+			Return((map[string]*tidgroup.Group)(nil), &tidcommon.ServiceError{Code: "INTERNAL_ERROR"}).Once()
 
 		result, err := suite.service.GetRoleAssignments(context.Background(), "role1", "", 10, 0, true)
 
@@ -293,13 +296,13 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_WithDisplay_
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_WithDisplay_PartialResults() {
-	expectedAssignments := []RoleAssignment{
-		{ID: testUserID1, Type: assigneeTypeEntity},
-		{ID: "group1", Type: AssigneeTypeGroup},
+	expectedAssignments := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeEntity},
+		{ID: "group1", Type: tidrole.AssigneeTypeGroup},
 	}
 
 	suite.mockStore.On("GetRole", mock.Anything,
-		"role1").Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		"role1").Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.mockStore.On("GetRoleAssignmentsCount", mock.Anything,
 		"role1", mock.Anything).Return(2, nil)
 	suite.mockStore.On("GetRoleAssignments", mock.Anything,
@@ -309,7 +312,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_WithDisplay_
 		[]string{testUserID1}).Return([]providers.Entity{}, nil).Once()
 	// Group found but not in map — display falls back to ID.
 	suite.mockGroupService.On("GetGroupsByIDs", mock.Anything,
-		[]string{"group1"}).Return(map[string]*group.Group{}, (*tidcommon.ServiceError)(nil)).Once()
+		[]string{"group1"}).Return(map[string]*tidgroup.Group{}, (*tidcommon.ServiceError)(nil)).Once()
 
 	result, err := suite.service.GetRoleAssignments(context.Background(), "role1", "", 10, 0, true)
 
@@ -322,12 +325,12 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_WithDisplay_
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_WithDisplay_NestedDisplayAttribute() {
-	expectedAssignments := []RoleAssignment{
-		{ID: testUserID1, Type: assigneeTypeEntity},
+	expectedAssignments := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeEntity},
 	}
 
 	suite.mockStore.On("GetRole", mock.Anything,
-		"role1").Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		"role1").Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.mockStore.On("GetRoleAssignmentsCount", mock.Anything,
 		"role1", mock.Anything).Return(1, nil)
 	suite.mockStore.On("GetRoleAssignments", mock.Anything,
@@ -354,12 +357,12 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_WithDisplay_
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_WithDisplay_SchemaServiceError() {
-	expectedAssignments := []RoleAssignment{
-		{ID: testUserID1, Type: assigneeTypeEntity},
+	expectedAssignments := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeEntity},
 	}
 
 	suite.mockStore.On("GetRole", mock.Anything,
-		"role1").Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		"role1").Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.mockStore.On("GetRoleAssignmentsCount", mock.Anything,
 		"role1", mock.Anything).Return(1, nil)
 	suite.mockStore.On("GetRoleAssignments", mock.Anything,
@@ -388,12 +391,13 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_WithDisplay_
 
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_IncludeDisplay_AgentUsesDisplayAttribute() {
 	suite.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.mockStore.On("GetRoleAssignmentsCount", mock.Anything, "role1", mock.Anything).Return(2, nil)
-	suite.mockStore.On("GetRoleAssignments", mock.Anything, "role1", mock.Anything, 10, 0).Return([]RoleAssignment{
-		{ID: "agent-1", Type: assigneeTypeEntity},
-		{ID: "agent-2", Type: assigneeTypeEntity},
-	}, nil)
+	suite.mockStore.On("GetRoleAssignments", mock.Anything, "role1", mock.Anything, 10, 0).
+		Return([]tidrole.RoleAssignment{
+			{ID: "agent-1", Type: tidrole.AssigneeTypeEntity},
+			{ID: "agent-2", Type: tidrole.AssigneeTypeEntity},
+		}, nil)
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything,
 		mock.MatchedBy(func(ids []string) bool { return len(ids) == 2 })).Return([]providers.Entity{
 		{ID: "agent-1", Category: providers.EntityCategoryAgent, Type: "default",
@@ -402,7 +406,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_IncludeDispl
 			Attributes: json.RawMessage(`{"model":"x"}`)},
 	}, nil).Once()
 	suite.mockEntityTypeService.On("GetDisplayAttributesByHandles", mock.Anything,
-		entitytype.TypeCategoryAgent, []string{"default"}).Return(
+		tidentitytype.TypeCategoryAgent, []string{"default"}).Return(
 		map[string]string{"default": "name"}, (*tidcommon.ServiceError)(nil)).Once()
 
 	result, err := suite.service.GetRoleAssignments(context.Background(), "role1", "", 10, 0, true)
@@ -419,13 +423,13 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignmentsByType_UserFi
 	// Verifies that ?type=user fetches all entity assignments, filters to user-category
 	// entities, paginates in memory, and returns public AssigneeTypeUser (not entity).
 	suite.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
 	suite.mockStore.On("GetRoleAssignmentsCountByType", mock.Anything, "role1", mock.Anything,
-		string(assigneeTypeEntity)).Return(2, nil).Once()
+		string(tidrole.AssigneeTypeEntity)).Return(2, nil).Once()
 	suite.mockStore.On("GetRoleAssignmentsByType", mock.Anything, "role1", mock.Anything, 2, 0,
-		string(assigneeTypeEntity)).Return([]RoleAssignment{
-		{ID: testUserID1, Type: assigneeTypeEntity},
-		{ID: "app-001", Type: assigneeTypeEntity},
+		string(tidrole.AssigneeTypeEntity)).Return([]tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeEntity},
+		{ID: "app-001", Type: tidrole.AssigneeTypeEntity},
 	}, nil).Once()
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything,
 		mock.MatchedBy(func(ids []string) bool { return len(ids) == 2 })).
@@ -448,19 +452,19 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignmentsByType_UserFi
 	suite.Equal(1, result.Count)
 	suite.Equal(1, len(result.Assignments))
 	suite.Equal(testUserID1, result.Assignments[0].ID)
-	suite.Equal(AssigneeTypeUser, result.Assignments[0].Type)
+	suite.Equal(tidrole.AssigneeTypeUser, result.Assignments[0].Type)
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignmentsByType_EntityServiceFailure() {
 	// When entity service fails during category batch-fetch in getAssignmentsByEntityCategory,
 	// the call should return a hard error (not a soft warn with empty results).
 	suite.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
 	suite.mockStore.On("GetRoleAssignmentsCountByType", mock.Anything, "role1", mock.Anything,
-		string(assigneeTypeEntity)).Return(1, nil).Once()
+		string(tidrole.AssigneeTypeEntity)).Return(1, nil).Once()
 	suite.mockStore.On("GetRoleAssignmentsByType", mock.Anything, "role1", mock.Anything, 1, 0,
-		string(assigneeTypeEntity)).Return([]RoleAssignment{
-		{ID: testUserID1, Type: assigneeTypeEntity},
+		string(tidrole.AssigneeTypeEntity)).Return([]tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeEntity},
 	}, nil).Once()
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything,
 		[]string{testUserID1}).Return([]providers.Entity(nil), errors.New("entity service down")).Once()
@@ -475,8 +479,8 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignmentsByType_Entity
 // AddAssignments Tests
 
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_MissingRoleID() {
-	request := []RoleAssignment{
-		{ID: testUserID1, Type: AssigneeTypeUser},
+	request := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 	}
 
 	err := suite.service.AddAssignments(context.Background(), "", "", request)
@@ -486,7 +490,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_MissingRoleID() 
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_EmptyAssignments() {
-	err := suite.service.AddAssignments(context.Background(), "role1", "", []RoleAssignment{})
+	err := suite.service.AddAssignments(context.Background(), "role1", "", []tidrole.RoleAssignment{})
 
 	suite.NotNil(err)
 	suite.Equal(ErrorEmptyAssignments.Code, err.Code)
@@ -495,24 +499,29 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_EmptyAssignments
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_InvalidAssignmentFormat() {
 	testCases := []struct {
 		name        string
-		assignment  RoleAssignment
+		assignment  tidrole.RoleAssignment
 		expectedErr string
 	}{
 		{
 			name:        "InvalidType",
-			assignment:  RoleAssignment{ID: testUserID1, Type: "invalid_type"},
+			assignment:  tidrole.RoleAssignment{ID: testUserID1, Type: "invalid_type"},
 			expectedErr: ErrorInvalidAssigneeType.Code,
 		},
 		{
 			name:        "EmptyID",
-			assignment:  RoleAssignment{ID: "", Type: AssigneeTypeUser},
+			assignment:  tidrole.RoleAssignment{ID: "", Type: tidrole.AssigneeTypeUser},
 			expectedErr: ErrorInvalidRequestFormat.Code,
 		},
 	}
 
 	for _, tc := range testCases {
 		suite.T().Run(tc.name, func(t *testing.T) {
-			err := suite.service.AddAssignments(context.Background(), "role1", "", []RoleAssignment{tc.assignment})
+			err := suite.service.AddAssignments(
+				context.Background(),
+				"role1",
+				"",
+				[]tidrole.RoleAssignment{tc.assignment},
+			)
 			suite.NotNil(err)
 			suite.Equal(tc.expectedErr, err.Code)
 		})
@@ -520,11 +529,11 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_InvalidAssignmen
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_RoleNotFound() {
-	request := []RoleAssignment{
-		{ID: testUserID1, Type: AssigneeTypeUser},
+	request := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 	}
 
-	suite.mockStore.On("GetRole", mock.Anything, "nonexistent").Return(RoleWithPermissions{}, ErrRoleNotFound)
+	suite.mockStore.On("GetRole", mock.Anything, "nonexistent").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 
 	err := suite.service.AddAssignments(context.Background(), "nonexistent", "", request)
 
@@ -533,11 +542,12 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_RoleNotFound() {
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_GetRoleError() {
-	request := []RoleAssignment{
-		{ID: testUserID1, Type: AssigneeTypeUser},
+	request := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 	}
 
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{}, errors.New("database error"))
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{}, errors.New("database error"))
 
 	err := suite.service.AddAssignments(context.Background(), "role1", "", request)
 
@@ -546,11 +556,11 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_GetRoleError() {
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_Success() {
-	request := []RoleAssignment{
-		{ID: testUserID1, Type: AssigneeTypeUser},
+	request := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 	}
-	normalized := []RoleAssignment{
-		{ID: testUserID1, Type: assigneeTypeEntity, OUID: testOwnerOU},
+	normalized := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testOwnerOU},
 	}
 
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything,
@@ -573,7 +583,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_UnassignableKind
 		Return([]providers.Entity{agent}, nil)
 
 	err := suite.service.AddAssignments(context.Background(), "role1", "",
-		[]RoleAssignment{{ID: "agent-1", Type: AssigneeTypeAgent}})
+		[]tidrole.RoleAssignment{{ID: "agent-1", Type: tidrole.AssigneeTypeAgent}})
 
 	suite.Equal(&ErrorPersonalAgentNotAssignable, err)
 	suite.mockStore.AssertNotCalled(suite.T(), "AddAssignments", mock.Anything, mock.Anything, mock.Anything)
@@ -581,7 +591,8 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_UnassignableKind
 
 // ownedRole stubs a role owned by testOwnerOU.
 func (suite *RoleAssignmentServiceTestSuite) ownedRole(id string) *mock.Call {
-	return suite.mockStore.On("GetRole", mock.Anything, id).Return(RoleWithPermissions{ID: id, OUID: testOwnerOU}, nil)
+	return suite.mockStore.On("GetRole", mock.Anything, id).
+		Return(tidrole.RoleWithPermissions{ID: id, OUID: testOwnerOU}, nil)
 }
 
 // ownedUser is testUserID1, a user owned by testOwnerOU.
@@ -598,9 +609,9 @@ const testShareeOU = "ou-child"
 func (suite *RoleAssignmentServiceTestSuite) sharedWithChild(assignmentsOpen bool) {
 	suite.ownedRole("role1")
 	suite.mockSharingService.EXPECT().ResolveOverlayRules(mock.Anything, RoleSharingType, "role1", testShareeOU).
-		Return(sharing.ResolvedOverlay{
+		Return(tidsharing.ResolvedOverlay{
 			OUID: testShareeOU, Visible: true,
-			Rules: map[string]sharing.OverlayRule{roleAssignmentsFieldKey: {Editable: assignmentsOpen}},
+			Rules: map[string]tidsharing.OverlayRule{roleAssignmentsFieldKey: {Editable: assignmentsOpen}},
 		}, nil)
 }
 
@@ -612,15 +623,15 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_InSharedOU() {
 		{ID: "own-user", Category: providers.EntityCategoryUser, OUID: testShareeOU},
 		{ID: "shared-user", Category: providers.EntityCategoryUser, OUID: testOwnerOU},
 	}, nil)
-	suite.mockSharingService.EXPECT().IsVisible(mock.Anything, sharing.ResourceType("user"), "shared-user",
+	suite.mockSharingService.EXPECT().IsVisible(mock.Anything, tidsharing.ResourceType("user"), "shared-user",
 		testShareeOU).Return(true, nil)
-	suite.mockStore.On("AddAssignments", mock.Anything, "role1", []RoleAssignment{
-		{ID: "own-user", Type: assigneeTypeEntity, OUID: testShareeOU},
-		{ID: "shared-user", Type: assigneeTypeEntity, OUID: testShareeOU},
+	suite.mockStore.On("AddAssignments", mock.Anything, "role1", []tidrole.RoleAssignment{
+		{ID: "own-user", Type: tidrole.AssigneeTypeEntity, OUID: testShareeOU},
+		{ID: "shared-user", Type: tidrole.AssigneeTypeEntity, OUID: testShareeOU},
 	}).Return(nil)
 
-	err := suite.service.AddAssignments(context.Background(), "role1", testShareeOU, []RoleAssignment{
-		{ID: "own-user", Type: AssigneeTypeUser}, {ID: "shared-user", Type: AssigneeTypeUser},
+	err := suite.service.AddAssignments(context.Background(), "role1", testShareeOU, []tidrole.RoleAssignment{
+		{ID: "own-user", Type: tidrole.AssigneeTypeUser}, {ID: "shared-user", Type: tidrole.AssigneeTypeUser},
 	})
 
 	suite.Nil(err)
@@ -629,8 +640,8 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_InSharedOU() {
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_InSharedOU_AssignmentsTurnedOff() {
 	suite.sharedWithChild(false)
 
-	err := suite.service.AddAssignments(context.Background(), "role1", testShareeOU, []RoleAssignment{
-		{ID: testUserID1, Type: AssigneeTypeUser},
+	err := suite.service.AddAssignments(context.Background(), "role1", testShareeOU, []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 	})
 
 	suite.Require().NotNil(err)
@@ -646,15 +657,15 @@ func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_InSharedOU_As
 		{ID: testUserID1, Category: providers.EntityCategoryUser, OUID: "elsewhere"},
 	}, nil)
 	suite.mockStore.On("GetDirectAssignments", mock.Anything, "role1", testShareeOU, []string{testUserID1}).
-		Return([]RoleAssignment{{ID: testUserID1, Type: assigneeTypeEntity, OUID: testShareeOU}}, nil)
+		Return([]tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testShareeOU}}, nil)
 	suite.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", testShareeOU).
-		Return([]RoleAssignment{}, nil)
-	suite.mockStore.On("RemoveAssignments", mock.Anything, "role1", []RoleAssignment{
-		{ID: testUserID1, Type: assigneeTypeEntity, OUID: testShareeOU},
+		Return([]tidrole.RoleAssignment{}, nil)
+	suite.mockStore.On("RemoveAssignments", mock.Anything, "role1", []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testShareeOU},
 	}).Return(nil)
 
-	err := suite.service.RemoveAssignments(context.Background(), "role1", testShareeOU, []RoleAssignment{
-		{ID: testUserID1, Type: AssigneeTypeUser},
+	err := suite.service.RemoveAssignments(context.Background(), "role1", testShareeOU, []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 	})
 
 	suite.Nil(err)
@@ -663,19 +674,19 @@ func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_InSharedOU_As
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_InOUNotShared() {
 	suite.ownedRole("role1")
 	suite.mockSharingService.EXPECT().ResolveOverlayRules(mock.Anything, RoleSharingType, "role1", "stranger").
-		Return(sharing.ResolvedOverlay{OUID: "stranger"}, nil)
+		Return(tidsharing.ResolvedOverlay{OUID: "stranger"}, nil)
 	suite.mockSharingService.EXPECT().ResolveOverlayRules(mock.Anything, RoleSharingType, "role1", "gone").
-		Return(sharing.ResolvedOverlay{}, &oupkg.ErrorOrganizationUnitNotFound)
+		Return(tidsharing.ResolvedOverlay{}, &oupkg.ErrorOrganizationUnitNotFound)
 	suite.mockSharingService.EXPECT().ResolveOverlayRules(mock.Anything, RoleSharingType, "role1", "broken").
-		Return(sharing.ResolvedOverlay{}, &tidcommon.InternalServerError)
+		Return(tidsharing.ResolvedOverlay{}, &tidcommon.InternalServerError)
 
 	for ouID, code := range map[string]string{
 		"stranger": ErrorRoleNotSharedToOU.Code,
 		"gone":     ErrorRoleNotSharedToOU.Code,
 		"broken":   tidcommon.InternalServerError.Code,
 	} {
-		err := suite.service.AddAssignments(context.Background(), "role1", ouID, []RoleAssignment{
-			{ID: testUserID1, Type: AssigneeTypeUser},
+		err := suite.service.AddAssignments(context.Background(), "role1", ouID, []tidrole.RoleAssignment{
+			{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 		})
 		suite.Require().NotNil(err, ouID)
 		suite.Equal(code, err.Code, ouID)
@@ -690,11 +701,11 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_AssigneeNotInOU(
 	suite.Run("unshared user", func() {
 		suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{"stranger"}).Return(
 			[]providers.Entity{{ID: "stranger", Category: providers.EntityCategoryUser, OUID: "elsewhere"}}, nil).Once()
-		suite.mockSharingService.EXPECT().IsVisible(mock.Anything, sharing.ResourceType("user"), "stranger",
+		suite.mockSharingService.EXPECT().IsVisible(mock.Anything, tidsharing.ResourceType("user"), "stranger",
 			testOwnerOU).Return(false, nil).Once()
 
-		err := suite.service.AddAssignments(context.Background(), "role1", "", []RoleAssignment{
-			{ID: "stranger", Type: AssigneeTypeUser},
+		err := suite.service.AddAssignments(context.Background(), "role1", "", []tidrole.RoleAssignment{
+			{ID: "stranger", Type: tidrole.AssigneeTypeUser},
 		})
 		suite.Require().NotNil(err)
 		suite.Equal(ErrorAssigneeNotInOU.Code, err.Code)
@@ -703,8 +714,8 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_AssigneeNotInOU(
 		suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{"agent"}).Return(
 			[]providers.Entity{{ID: "agent", Category: providers.EntityCategoryAgent, OUID: "elsewhere"}}, nil).Once()
 
-		err := suite.service.AddAssignments(context.Background(), "role1", "", []RoleAssignment{
-			{ID: "agent", Type: AssigneeTypeAgent},
+		err := suite.service.AddAssignments(context.Background(), "role1", "", []tidrole.RoleAssignment{
+			{ID: "agent", Type: tidrole.AssigneeTypeAgent},
 		})
 		suite.Require().NotNil(err)
 		suite.Equal(ErrorAssigneeNotInOU.Code, err.Code)
@@ -712,10 +723,10 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_AssigneeNotInOU(
 	suite.Run("group from elsewhere", func() {
 		suite.mockGroupService.On("ValidateGroupIDs", mock.Anything, []string{"grp"}).Return(nil).Once()
 		suite.mockGroupService.On("GetGroupsByIDs", mock.Anything, []string{"grp"}).
-			Return(map[string]*group.Group{"grp": {ID: "grp", OUID: "elsewhere"}}, nil).Once()
+			Return(map[string]*tidgroup.Group{"grp": {ID: "grp", OUID: "elsewhere"}}, nil).Once()
 
-		err := suite.service.AddAssignments(context.Background(), "role1", "", []RoleAssignment{
-			{ID: "grp", Type: AssigneeTypeGroup},
+		err := suite.service.AddAssignments(context.Background(), "role1", "", []tidrole.RoleAssignment{
+			{ID: "grp", Type: tidrole.AssigneeTypeGroup},
 		})
 		suite.Require().NotNil(err)
 		suite.Equal(ErrorAssigneeNotInOU.Code, err.Code)
@@ -723,11 +734,11 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_AssigneeNotInOU(
 	suite.Run("sharing lookup fails", func() {
 		suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{"app"}).Return(
 			[]providers.Entity{{ID: "app", Category: providers.EntityCategoryApp, OUID: "elsewhere"}}, nil).Once()
-		suite.mockSharingService.EXPECT().IsVisible(mock.Anything, sharing.ResourceType("application"), "app",
+		suite.mockSharingService.EXPECT().IsVisible(mock.Anything, tidsharing.ResourceType("application"), "app",
 			testOwnerOU).Return(false, &tidcommon.InternalServerError).Once()
 
-		err := suite.service.AddAssignments(context.Background(), "role1", "", []RoleAssignment{
-			{ID: "app", Type: AssigneeTypeApp},
+		err := suite.service.AddAssignments(context.Background(), "role1", "", []tidrole.RoleAssignment{
+			{ID: "app", Type: tidrole.AssigneeTypeApp},
 		})
 		suite.Require().NotNil(err)
 		suite.Equal(tidcommon.InternalServerError.Code, err.Code)
@@ -741,12 +752,12 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneesToRoles_AssignsInTh
 	suite.sharedWithChild(true)
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).Return(
 		[]providers.Entity{{ID: testUserID1, Category: providers.EntityCategoryUser, OUID: testShareeOU}}, nil)
-	suite.mockStore.On("AddAssignments", mock.Anything, "role1", []RoleAssignment{
-		{ID: testUserID1, Type: assigneeTypeEntity, OUID: testShareeOU},
+	suite.mockStore.On("AddAssignments", mock.Anything, "role1", []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testShareeOU},
 	}).Return(nil)
 
 	err := suite.service.AddAssigneesToRoles(context.Background(),
-		[]RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser}}, []string{"role1"})
+		[]tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeUser}}, []string{"role1"})
 
 	suite.Nil(err)
 }
@@ -755,7 +766,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneesToRoles_UnknownEnti
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{"ghost"}).Return([]providers.Entity{}, nil)
 
 	err := suite.service.AddAssigneesToRoles(context.Background(),
-		[]RoleAssignment{{ID: "ghost", Type: AssigneeTypeUser}}, []string{"role1"})
+		[]tidrole.RoleAssignment{{ID: "ghost", Type: tidrole.AssigneeTypeUser}}, []string{"role1"})
 
 	suite.Require().NotNil(err)
 	suite.Equal(ErrorInvalidAssignmentID.Code, err.Code)
@@ -769,17 +780,17 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneesToRoles_NamedAndAss
 		[]providers.Entity{{ID: "child-user", Category: providers.EntityCategoryUser, OUID: testShareeOU}}, nil)
 	suite.mockGroupService.On("ValidateGroupIDs", mock.Anything, []string{"grp"}).Return(nil)
 	suite.mockGroupService.On("GetGroupsByIDs", mock.Anything, []string{"grp"}).
-		Return(map[string]*group.Group{"grp": {ID: "grp", OUID: testOwnerOU}}, nil)
-	suite.mockStore.On("AddAssignments", mock.Anything, "role1", []RoleAssignment{
-		{ID: "child-user", Type: assigneeTypeEntity, OUID: testShareeOU},
+		Return(map[string]*tidgroup.Group{"grp": {ID: "grp", OUID: testOwnerOU}}, nil)
+	suite.mockStore.On("AddAssignments", mock.Anything, "role1", []tidrole.RoleAssignment{
+		{ID: "child-user", Type: tidrole.AssigneeTypeEntity, OUID: testShareeOU},
 	}).Return(nil).Once()
-	suite.mockStore.On("AddAssignments", mock.Anything, "role1", []RoleAssignment{
-		{ID: "grp", Type: AssigneeTypeGroup, OUID: testOwnerOU},
+	suite.mockStore.On("AddAssignments", mock.Anything, "role1", []tidrole.RoleAssignment{
+		{ID: "grp", Type: tidrole.AssigneeTypeGroup, OUID: testOwnerOU},
 	}).Return(nil).Once()
 
-	err := suite.service.AddAssigneesToRoles(context.Background(), []RoleAssignment{
-		{ID: "child-user", Type: AssigneeTypeUser, OUID: testShareeOU},
-		{ID: "grp", Type: AssigneeTypeGroup},
+	err := suite.service.AddAssigneesToRoles(context.Background(), []tidrole.RoleAssignment{
+		{ID: "child-user", Type: tidrole.AssigneeTypeUser, OUID: testShareeOU},
+		{ID: "grp", Type: tidrole.AssigneeTypeGroup},
 	}, []string{"role1"})
 
 	suite.Nil(err)
@@ -789,10 +800,10 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneesToRoles_NamedAndAss
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneesToRoles_UnsharedOU() {
 	suite.ownedRole("role1")
 	suite.mockSharingService.EXPECT().ResolveOverlayRules(mock.Anything, RoleSharingType, "role1", "ou-other").
-		Return(sharing.ResolvedOverlay{OUID: "ou-other"}, nil)
+		Return(tidsharing.ResolvedOverlay{OUID: "ou-other"}, nil)
 
-	err := suite.service.AddAssigneesToRoles(context.Background(), []RoleAssignment{
-		{ID: testUserID1, Type: AssigneeTypeUser, OUID: "ou-other"},
+	err := suite.service.AddAssigneesToRoles(context.Background(), []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser, OUID: "ou-other"},
 	}, []string{"role1"})
 
 	suite.Require().NotNil(err)
@@ -807,10 +818,10 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneesToRoles_NothingToAd
 // A filter on the organization unit lists the assignments made there, and its links keep it.
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_InOU() {
 	suite.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.mockStore.On("GetRoleAssignmentsCount", mock.Anything, "role1", testShareeOU).Return(3, nil)
 	suite.mockStore.On("GetRoleAssignments", mock.Anything, "role1", testShareeOU, 1, 0).
-		Return([]RoleAssignment{{ID: "grp", Type: AssigneeTypeGroup, OUID: testShareeOU}}, nil)
+		Return([]tidrole.RoleAssignment{{ID: "grp", Type: tidrole.AssigneeTypeGroup, OUID: testShareeOU}}, nil)
 
 	result, err := suite.service.GetRoleAssignments(context.Background(), "role1", testShareeOU, 1, 0, false)
 
@@ -824,8 +835,8 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_InOU() {
 // RemoveAssignments Tests
 
 func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_MissingRoleID() {
-	request := []RoleAssignment{
-		{ID: testUserID1, Type: AssigneeTypeUser},
+	request := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 	}
 
 	err := suite.service.RemoveAssignments(context.Background(), "", "", request)
@@ -835,18 +846,18 @@ func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_MissingRoleID
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_EmptyAssignments() {
-	err := suite.service.RemoveAssignments(context.Background(), "role1", "", []RoleAssignment{})
+	err := suite.service.RemoveAssignments(context.Background(), "role1", "", []tidrole.RoleAssignment{})
 
 	suite.NotNil(err)
 	suite.Equal(ErrorEmptyAssignments.Code, err.Code)
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_RoleNotFound() {
-	request := []RoleAssignment{
-		{ID: testUserID1, Type: AssigneeTypeUser},
+	request := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 	}
 
-	suite.mockStore.On("GetRole", mock.Anything, "nonexistent").Return(RoleWithPermissions{}, ErrRoleNotFound)
+	suite.mockStore.On("GetRole", mock.Anything, "nonexistent").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 
 	err := suite.service.RemoveAssignments(context.Background(), "nonexistent", "", request)
 
@@ -855,11 +866,12 @@ func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_RoleNotFound(
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_GetRoleError() {
-	request := []RoleAssignment{
-		{ID: testUserID1, Type: AssigneeTypeUser},
+	request := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 	}
 
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{}, errors.New("database error"))
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{}, errors.New("database error"))
 
 	err := suite.service.RemoveAssignments(context.Background(), "role1", "", request)
 
@@ -869,8 +881,8 @@ func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_GetRoleError(
 
 // A store failure while adding or removing assignments is a server error.
 func (suite *RoleAssignmentServiceTestSuite) TestModifyAssignments_StoreError() {
-	request := []RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser}}
-	normalized := []RoleAssignment{{ID: testUserID1, Type: assigneeTypeEntity, OUID: testOwnerOU}}
+	request := []tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeUser}}
+	normalized := []tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testOwnerOU}}
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).
 		Return([]providers.Entity{ownedUser()}, nil)
 	suite.ownedRole("role1")
@@ -878,10 +890,10 @@ func (suite *RoleAssignmentServiceTestSuite) TestModifyAssignments_StoreError() 
 	suite.mockStore.On("GetDirectAssignments", mock.Anything, "role1", testOwnerOU, []string{testUserID1}).
 		Return(normalized, nil)
 	suite.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", testOwnerOU).
-		Return([]RoleAssignment{}, nil)
+		Return([]tidrole.RoleAssignment{}, nil)
 	suite.mockStore.On("RemoveAssignments", mock.Anything, "role1", normalized).Return(errors.New("store error"))
 
-	type modifyFunc func(context.Context, string, string, []RoleAssignment) *tidcommon.ServiceError
+	type modifyFunc func(context.Context, string, string, []tidrole.RoleAssignment) *tidcommon.ServiceError
 	for name, modify := range map[string]modifyFunc{
 		"add":    suite.service.AddAssignments,
 		"remove": suite.service.RemoveAssignments,
@@ -894,11 +906,11 @@ func (suite *RoleAssignmentServiceTestSuite) TestModifyAssignments_StoreError() 
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_Success() {
-	request := []RoleAssignment{
-		{ID: testUserID1, Type: AssigneeTypeUser},
+	request := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 	}
-	normalized := []RoleAssignment{
-		{ID: testUserID1, Type: assigneeTypeEntity, OUID: testOwnerOU},
+	normalized := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testOwnerOU},
 	}
 
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything,
@@ -909,7 +921,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_Success() {
 	suite.mockStore.On("GetDirectAssignments", mock.Anything, "role1", testOwnerOU, []string{testUserID1}).
 		Return(normalized, nil)
 	suite.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", testOwnerOU).
-		Return([]RoleAssignment{}, nil)
+		Return([]tidrole.RoleAssignment{}, nil)
 	suite.mockStore.On("RemoveAssignments", mock.Anything,
 		"role1", normalized).Return(nil)
 
@@ -920,7 +932,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_Success() {
 
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_GetRole_DatabaseError() {
 	suite.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{}, errors.New("mock database tracking timeout")).Once()
+		Return(tidrole.RoleWithPermissions{}, errors.New("mock database tracking timeout")).Once()
 
 	result, err := suite.service.GetRoleAssignments(context.Background(), "role1", "", 10, 0, false)
 
@@ -930,7 +942,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_GetRole_Data
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_Transaction_DatabaseError() {
-	assignments := []RoleAssignment{{ID: "user1", Type: "user"}}
+	assignments := []tidrole.RoleAssignment{{ID: "user1", Type: "user"}}
 
 	suite.ownedRole("role1").Once()
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{"user1"}).
@@ -946,7 +958,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_Transaction_Data
 
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignmentsByType_CountStoreError() {
 	suite.mockStore.On("GetRole", mock.Anything, "role-1").
-		Return(RoleWithPermissions{ID: "role-1", OUID: testOwnerOU}, nil).Once()
+		Return(tidrole.RoleWithPermissions{ID: "role-1", OUID: testOwnerOU}, nil).Once()
 
 	suite.mockStore.On("GetRoleAssignmentsCountByType", mock.Anything, "role-1", mock.Anything, "entity").
 		Return(0, errors.New("mock db counter crash")).Once()
@@ -959,13 +971,13 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignmentsByType_CountS
 
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignmentsByType_ListStoreError() {
 	suite.mockStore.On("GetRole", mock.Anything, "role-1").
-		Return(RoleWithPermissions{ID: "role-1", OUID: testOwnerOU}, nil).Once()
+		Return(tidrole.RoleWithPermissions{ID: "role-1", OUID: testOwnerOU}, nil).Once()
 
 	suite.mockStore.On("GetRoleAssignmentsCountByType", mock.Anything, "role-1", mock.Anything, "entity").
 		Return(1, nil).Once()
 
 	suite.mockStore.On("GetRoleAssignmentsByType", mock.Anything, "role-1", mock.Anything, 1, 0, "entity").
-		Return([]RoleAssignment{}, errors.New("mock db row scan failure")).Once()
+		Return([]tidrole.RoleAssignment{}, errors.New("mock db row scan failure")).Once()
 
 	result, err := suite.service.GetRoleAssignmentsByType(context.Background(), "role-1", "", 10, 0, false, "user")
 	suite.Nil(result)
@@ -976,16 +988,16 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignmentsByType_ListSt
 // AddAssigneesToRoles Tests
 
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneesToRoles_EmptyRoleIDs() {
-	assignments := []RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser}}
+	assignments := []tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeUser}}
 	err := suite.service.AddAssigneesToRoles(context.Background(), assignments, []string{})
 	suite.Nil(err)
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneesToRoles_AddAssignmentsFails() {
-	assignments := []RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser}}
+	assignments := []tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeUser}}
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).
 		Return([]providers.Entity{ownedUser()}, nil).Once()
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{}, ErrRoleNotFound).Once()
+	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound).Once()
 
 	err := suite.service.AddAssigneesToRoles(context.Background(), assignments, []string{"role1"})
 
@@ -994,7 +1006,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneesToRoles_AddAssignme
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneesToRoles_TransactionerError() {
-	assignments := []RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser}}
+	assignments := []tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeUser}}
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).
 		Return([]providers.Entity{ownedUser()}, nil).Once()
 	suite.transactioner.err = errors.New("tx begin failed")
@@ -1006,8 +1018,8 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneesToRoles_Transaction
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneesToRoles_Success() {
-	assignments := []RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser}}
-	normalized := []RoleAssignment{{ID: testUserID1, Type: assigneeTypeEntity, OUID: testOwnerOU}}
+	assignments := []tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeUser}}
+	normalized := []tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testOwnerOU}}
 
 	suite.ownedRole("role1").Once()
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).
@@ -1020,8 +1032,8 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneesToRoles_Success() {
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneesToRoles_MultipleRoles_Success() {
-	assignments := []RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser}}
-	normalized := []RoleAssignment{{ID: testUserID1, Type: assigneeTypeEntity, OUID: testOwnerOU}}
+	assignments := []tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeUser}}
+	normalized := []tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testOwnerOU}}
 
 	suite.ownedRole("role1").Once()
 	suite.ownedRole("role2").Once()
@@ -1048,8 +1060,8 @@ func (suite *RoleAssignmentServiceTestSuite) TestGetResourceDependencies_Returns
 // The assignments removed in the unit come back as the entities that held the role through them, a group's members
 // included, once each.
 func (suite *RoleAssignmentServiceTestSuite) TestDeleteAssignmentsInOU() {
-	suite.mockStore.On("DeleteAssignmentsInOU", mock.Anything, "role1", "ou-child").Return([]RoleAssignment{
-		{ID: "user-1", Type: AssigneeTypeUser}, {ID: "group-1", Type: AssigneeTypeGroup},
+	suite.mockStore.On("DeleteAssignmentsInOU", mock.Anything, "role1", "ou-child").Return([]tidrole.RoleAssignment{
+		{ID: "user-1", Type: tidrole.AssigneeTypeUser}, {ID: "group-1", Type: tidrole.AssigneeTypeGroup},
 	}, nil).Once()
 	suite.mockGroupService.On("GetTransitiveMemberEntities", mock.Anything, "group-1").
 		Return([]string{"user-1", "user-2"}, (*tidcommon.ServiceError)(nil)).Once()
@@ -1067,7 +1079,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestDeleteAssignmentsInOU() {
 
 // A group nested too deep to expand refuses the change as the role deletion does, and a failure to read it fails it.
 func (suite *RoleAssignmentServiceTestSuite) TestDeleteAssignmentsInOU_AGroupThatCannotBeExpanded() {
-	group := []RoleAssignment{{ID: "group-1", Type: AssigneeTypeGroup}}
+	group := []tidrole.RoleAssignment{{ID: "group-1", Type: tidrole.AssigneeTypeGroup}}
 	suite.mockStore.On("DeleteAssignmentsInOU", mock.Anything, "role1", mock.Anything).Return(group, nil).Twice()
 	deep := &tidcommon.ServiceError{Type: tidcommon.ClientErrorType, Code: "GRP-1017"}
 	suite.mockGroupService.On("GetTransitiveMemberEntities", mock.Anything, "group-1").
@@ -1082,7 +1094,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestDeleteAssignmentsInOU_AGroupTha
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestCascadeDeleteDependencies_User_DeletesAssignments() {
-	suite.mockStore.On("DeleteAssignmentsByAssignee", mock.Anything, string(assigneeTypeEntity), "user-1").
+	suite.mockStore.On("DeleteAssignmentsByAssignee", mock.Anything, string(tidrole.AssigneeTypeEntity), "user-1").
 		Return(int64(3), nil)
 
 	deleted, err := suite.service.CascadeDeleteDependencies(
@@ -1102,7 +1114,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestCascadeDeleteDependencies_Unkno
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestCascadeDeleteDependencies_StoreError() {
-	suite.mockStore.On("DeleteAssignmentsByAssignee", mock.Anything, string(assigneeTypeEntity), "user-1").
+	suite.mockStore.On("DeleteAssignmentsByAssignee", mock.Anything, string(tidrole.AssigneeTypeEntity), "user-1").
 		Return(int64(0), errors.New("db error"))
 
 	deleted, err := suite.service.CascadeDeleteDependencies(
@@ -1114,7 +1126,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestCascadeDeleteDependencies_Store
 
 func (suite *RoleAssignmentServiceTestSuite) TestHasGroupRoleAssignments() {
 	suite.Run("group assigned a role", func() {
-		suite.mockStore.On("HasAssigneeAssignments", mock.Anything, string(AssigneeTypeGroup), "grp-1").
+		suite.mockStore.On("HasAssigneeAssignments", mock.Anything, string(tidrole.AssigneeTypeGroup), "grp-1").
 			Return(true, nil).Once()
 
 		found, err := suite.service.HasGroupRoleAssignments(context.Background(), "grp-1")
@@ -1123,7 +1135,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestHasGroupRoleAssignments() {
 		suite.True(found)
 	})
 	suite.Run("group assigned no role", func() {
-		suite.mockStore.On("HasAssigneeAssignments", mock.Anything, string(AssigneeTypeGroup), "grp-2").
+		suite.mockStore.On("HasAssigneeAssignments", mock.Anything, string(tidrole.AssigneeTypeGroup), "grp-2").
 			Return(false, nil).Once()
 
 		found, err := suite.service.HasGroupRoleAssignments(context.Background(), "grp-2")
@@ -1132,7 +1144,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestHasGroupRoleAssignments() {
 		suite.False(found)
 	})
 	suite.Run("store error", func() {
-		suite.mockStore.On("HasAssigneeAssignments", mock.Anything, string(AssigneeTypeGroup), "grp-3").
+		suite.mockStore.On("HasAssigneeAssignments", mock.Anything, string(tidrole.AssigneeTypeGroup), "grp-3").
 			Return(false, errors.New("db error")).Once()
 
 		found, err := suite.service.HasGroupRoleAssignments(context.Background(), "grp-3")
@@ -1144,7 +1156,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestHasGroupRoleAssignments() {
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestCascadeDeleteDependencies_Group_DeletesAssignments() {
-	suite.mockStore.On("DeleteAssignmentsByAssignee", mock.Anything, string(AssigneeTypeGroup), "group-1").
+	suite.mockStore.On("DeleteAssignmentsByAssignee", mock.Anything, string(tidrole.AssigneeTypeGroup), "group-1").
 		Return(int64(1), nil)
 
 	deleted, err := suite.service.CascadeDeleteDependencies(
@@ -1169,27 +1181,27 @@ func (suite *RoleAssignmentServiceTestSuite) withRoleStore(mode serverconst.Stor
 
 // mandated is the row a sharing policy holds for testUserID1.
 func mandated(roleID, ouID string) MandatedAssignment {
-	return MandatedAssignment{RoleID: roleID, Assignment: RoleAssignment{
-		ID: testUserID1, Type: assigneeTypeEntity, OUID: ouID, PolicyID: testPolicyID}}
+	return MandatedAssignment{RoleID: roleID, Assignment: tidrole.RoleAssignment{
+		ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: ouID, PolicyID: testPolicyID}}
 }
 
 // holdsNothingElse answers that testUserID1 holds no role, directly or through another mandate, once a mandate
 // is dropped.
 func (suite *RoleAssignmentServiceTestSuite) holdsNothingElse() {
 	suite.mockStore.On("GetDirectAssignments", mock.Anything, mock.Anything, mock.Anything, []string{testUserID1}).
-		Return([]RoleAssignment{}, nil)
+		Return([]tidrole.RoleAssignment{}, nil)
 	suite.mockStore.On("ListMandatedAssignmentsOfAssignee", mock.Anything, mock.Anything, mock.Anything,
-		testUserID1).Return([]RoleAssignment{}, nil)
+		testUserID1).Return([]tidrole.RoleAssignment{}, nil)
 }
 
 // errOf keeps the refusal of a mandate call, for a test about the refusal rather than what it revokes.
-func errOf(_ []sharing.Revocation, svcErr *tidcommon.ServiceError) *tidcommon.ServiceError {
+func errOf(_ []tidsharing.Revocation, svcErr *tidcommon.ServiceError) *tidcommon.ServiceError {
 	return svcErr
 }
 
 // mandateRevocation is the revocation the role asks for when testUserID1 loses roleID in ouID.
-func mandateRevocation(roleID, ouID string) sharing.Revocation {
-	return sharing.Revocation{PreFlow: systemFlowMandateRemovalPre, Inputs: map[string]string{
+func mandateRevocation(roleID, ouID string) tidsharing.Revocation {
+	return tidsharing.Revocation{PreFlow: systemFlowMandateRemovalPre, Inputs: map[string]string{
 		systemFlowInputRole: roleID, systemFlowInputAssignee: testUserID1, systemFlowInputAssignmentOU: ouID}}
 }
 
@@ -1221,7 +1233,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_SyncsT
 	suite.holdsNothingElse()
 
 	revocations, err := suite.service.ApplyMandatedAssignments(context.Background(), testPolicyID,
-		RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}, map[string][]string{
+		tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeUser}, map[string][]string{
 			"ou-grow":   {"role-a", "role-b", "role-c", "role-c"},
 			"ou-narrow": {"role-b"},
 			"ou-same":   {"role-a"},
@@ -1230,7 +1242,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_SyncsT
 		})
 
 	suite.Nil(err)
-	suite.ElementsMatch([]sharing.Revocation{mandateRevocation("role-a", "ou-narrow"),
+	suite.ElementsMatch([]tidsharing.Revocation{mandateRevocation("role-a", "ou-narrow"),
 		mandateRevocation("role-a", "ou-dropped")}, revocations, "each dropped role is revoked in its unit")
 }
 
@@ -1253,8 +1265,15 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_Refuse
 	authz.On("CanGrantMembership", mock.Anything, sysauthz.PrincipalTypeRole, "role-a").
 		Return(&sysauthz.ErrorGrantNotPermitted).Once()
 
-	err := errOf(suite.service.ApplyMandatedAssignments(context.Background(), testPolicyID,
-		RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}, map[string][]string{testOwnerOU: {"role-a"}}))
+	err := errOf(suite.service.ApplyMandatedAssignments(
+		context.Background(),
+		testPolicyID,
+		tidrole.RoleAssignment{
+			ID:   testUserID1,
+			Type: tidrole.AssigneeTypeUser,
+		},
+		map[string][]string{testOwnerOU: {"role-a"}},
+	))
 
 	suite.Require().NotNil(err)
 	suite.Equal(sysauthz.ErrorGrantNotPermitted.Code, err.Code)
@@ -1288,7 +1307,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_Checks
 	suite.holdsNothingElse()
 
 	suite.Nil(errOf(suite.service.ApplyMandatedAssignments(context.Background(), testPolicyID,
-		RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}, map[string][]string{
+		tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeUser}, map[string][]string{
 			"ou-1": {"role-b"},
 			"ou-2": {"role-b"},
 			"ou-3": {"role-b"},
@@ -1309,7 +1328,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_Declar
 		Return(nil).Once()
 
 	suite.Nil(errOf(suite.service.ApplyMandatedAssignments(security.WithRuntimeContext(context.Background()),
-		testPolicyID, RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser},
+		testPolicyID, tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 		map[string][]string{testOwnerOU: {"role-a"}})))
 }
 
@@ -1320,8 +1339,15 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_Visibi
 	suite.mockSharingService.EXPECT().IsVisible(mock.Anything, RoleSharingType, "role-a", testShareeOU).
 		Return(false, &sharing.ErrorResourceTypeNotRegistered)
 
-	err := errOf(suite.service.ApplyMandatedAssignments(context.Background(), testPolicyID,
-		RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}, map[string][]string{testShareeOU: {"role-a"}}))
+	err := errOf(suite.service.ApplyMandatedAssignments(
+		context.Background(),
+		testPolicyID,
+		tidrole.RoleAssignment{
+			ID:   testUserID1,
+			Type: tidrole.AssigneeTypeUser,
+		},
+		map[string][]string{testShareeOU: {"role-a"}},
+	))
 
 	suite.Require().NotNil(err)
 	suite.Equal(ErrorMandatedRoleNotInOU.Code, err.Code)
@@ -1337,8 +1363,15 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_IsIdem
 	suite.mockStore.On("ListMandatedAssignments", mock.Anything, testPolicyID).
 		Return([]MandatedAssignment{mandated("role-a", testShareeOU)}, nil)
 
-	err := errOf(suite.service.ApplyMandatedAssignments(context.Background(), testPolicyID,
-		RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}, map[string][]string{testShareeOU: {"role-a"}}))
+	err := errOf(suite.service.ApplyMandatedAssignments(
+		context.Background(),
+		testPolicyID,
+		tidrole.RoleAssignment{
+			ID:   testUserID1,
+			Type: tidrole.AssigneeTypeUser,
+		},
+		map[string][]string{testShareeOU: {"role-a"}},
+	))
 
 	suite.Nil(err)
 	suite.mockStore.AssertNotCalled(suite.T(), "AddMandatedAssignments",
@@ -1354,8 +1387,15 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_InTheR
 	suite.mockStore.On("AddMandatedAssignments", mock.Anything, testPolicyID, "role-a", testOwnerOU, mandatedUser).
 		Return(nil).Once()
 
-	err := errOf(suite.service.ApplyMandatedAssignments(context.Background(), testPolicyID,
-		RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}, map[string][]string{testOwnerOU: {"role-a"}}))
+	err := errOf(suite.service.ApplyMandatedAssignments(
+		context.Background(),
+		testPolicyID,
+		tidrole.RoleAssignment{
+			ID:   testUserID1,
+			Type: tidrole.AssigneeTypeUser,
+		},
+		map[string][]string{testOwnerOU: {"role-a"}},
+	))
 
 	suite.Nil(err)
 }
@@ -1375,7 +1415,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_Refuse
 				Return(false, nil)
 		}, ErrorMandatedRoleNotInOU.Code, testShareeOU, []string{"role-a"}},
 		{"no such role", func() {
-			suite.mockStore.On("GetRole", mock.Anything, "ghost").Return(RoleWithPermissions{}, ErrRoleNotFound)
+			suite.mockStore.On("GetRole", mock.Anything, "ghost").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 		}, ErrorMandatedRoleNotInOU.Code, testShareeOU, []string{"ghost"}},
 		{"no such organization unit", func() {
 			suite.ownedRole("role-a")
@@ -1388,7 +1428,8 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_Refuse
 				Return(false, &tidcommon.InternalServerError)
 		}, tidcommon.InternalServerError.Code, testShareeOU, []string{"role-a"}},
 		{"role read fails", func() {
-			suite.mockStore.On("GetRole", mock.Anything, "role-a").Return(RoleWithPermissions{}, errors.New("db down"))
+			suite.mockStore.On("GetRole", mock.Anything, "role-a").
+				Return(tidrole.RoleWithPermissions{}, errors.New("db down"))
 		}, tidcommon.InternalServerError.Code, testShareeOU, []string{"role-a"}},
 	}
 	for _, tc := range cases {
@@ -1397,8 +1438,15 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_Refuse
 			suite.withRoleStore(serverconst.StoreModeMutable)
 			tc.stub()
 
-			err := errOf(suite.service.ApplyMandatedAssignments(context.Background(), testPolicyID,
-				RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}, map[string][]string{tc.ouID: tc.roles}))
+			err := errOf(suite.service.ApplyMandatedAssignments(
+				context.Background(),
+				testPolicyID,
+				tidrole.RoleAssignment{
+					ID:   testUserID1,
+					Type: tidrole.AssigneeTypeUser,
+				},
+				map[string][]string{tc.ouID: tc.roles},
+			))
 
 			suite.Require().NotNil(err)
 			suite.Equal(tc.code, err.Code)
@@ -1423,7 +1471,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_JoinsT
 		suite.mockEntityTypeService, nil, txr, newAllowAllRoleAuthz(suite.T()), suite.mockSharingService,
 		discardingBus{})
 	suite.mockStore.On("GetRole", inCallerTx, "role-a").
-		Return(RoleWithPermissions{ID: "role-a", OUID: testOwnerOU}, nil)
+		Return(tidrole.RoleWithPermissions{ID: "role-a", OUID: testOwnerOU}, nil)
 	suite.mockSharingService.EXPECT().IsVisible(inCallerTx, RoleSharingType, "role-a", testShareeOU).Return(true, nil)
 	suite.mockStore.On("ListMandatedAssignments", inCallerTx, testPolicyID).
 		Return([]MandatedAssignment{mandated("role-a", "ou-dropped")}, nil)
@@ -1433,12 +1481,19 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_JoinsT
 		Return(nil).Once()
 	suite.mockStore.On("DeleteMandatedAssignments", inCallerTx, testPolicyID, MandatedFilter{}).Return(nil).Once()
 	suite.mockStore.On("GetDirectAssignments", inCallerTx, "role-a", "ou-dropped", []string{testUserID1}).
-		Return([]RoleAssignment{}, nil)
+		Return([]tidrole.RoleAssignment{}, nil)
 	suite.mockStore.On("ListMandatedAssignmentsOfAssignee", inCallerTx, "role-a", "ou-dropped", testUserID1).
-		Return([]RoleAssignment{}, nil)
+		Return([]tidrole.RoleAssignment{}, nil)
 
-	suite.Nil(errOf(suite.service.ApplyMandatedAssignments(caller, testPolicyID,
-		RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}, map[string][]string{testShareeOU: {"role-a"}})))
+	suite.Nil(errOf(suite.service.ApplyMandatedAssignments(
+		caller,
+		testPolicyID,
+		tidrole.RoleAssignment{
+			ID:   testUserID1,
+			Type: tidrole.AssigneeTypeUser,
+		},
+		map[string][]string{testShareeOU: {"role-a"}},
+	)))
 	suite.Nil(errOf(suite.service.RemoveMandatedAssignments(caller, testPolicyID)))
 }
 
@@ -1449,8 +1504,15 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_StoreE
 	suite.mockStore.On("ListMandatedAssignments", mock.Anything, testPolicyID).
 		Return(nil, errors.New("db down"))
 
-	err := errOf(suite.service.ApplyMandatedAssignments(context.Background(), testPolicyID,
-		RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}, map[string][]string{testOwnerOU: {"role-a"}}))
+	err := errOf(suite.service.ApplyMandatedAssignments(
+		context.Background(),
+		testPolicyID,
+		tidrole.RoleAssignment{
+			ID:   testUserID1,
+			Type: tidrole.AssigneeTypeUser,
+		},
+		map[string][]string{testOwnerOU: {"role-a"}},
+	))
 
 	suite.Require().NotNil(err)
 	suite.Equal(tidcommon.InternalServerError.Code, err.Code)
@@ -1459,13 +1521,20 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_StoreE
 func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_InvalidAssignee() {
 	suite.withRoleStore(serverconst.StoreModeMutable)
 
-	err := errOf(suite.service.ApplyMandatedAssignments(context.Background(), testPolicyID,
-		RoleAssignment{ID: testUserID1, Type: assigneeTypeEntity}, map[string][]string{testOwnerOU: {"role-a"}}))
+	err := errOf(suite.service.ApplyMandatedAssignments(
+		context.Background(),
+		testPolicyID,
+		tidrole.RoleAssignment{
+			ID:   testUserID1,
+			Type: tidrole.AssigneeTypeEntity,
+		},
+		map[string][]string{testOwnerOU: {"role-a"}},
+	))
 	suite.Require().NotNil(err)
 	suite.Equal(ErrorInvalidAssigneeType.Code, err.Code)
 
 	err = errOf(suite.service.ApplyMandatedAssignments(context.Background(), testPolicyID,
-		RoleAssignment{Type: AssigneeTypeUser}, map[string][]string{testOwnerOU: {"role-a"}}))
+		tidrole.RoleAssignment{Type: tidrole.AssigneeTypeUser}, map[string][]string{testOwnerOU: {"role-a"}}))
 	suite.Require().NotNil(err)
 	suite.Equal(ErrorInvalidRequestFormat.Code, err.Code)
 }
@@ -1474,7 +1543,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_Invali
 // mandating nothing and a removal have nothing to do.
 func (suite *RoleAssignmentServiceTestSuite) TestMandatedAssignments_DeclarativeRoleStore() {
 	suite.withRoleStore(serverconst.StoreModeDeclarative)
-	assignee := RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}
+	assignee := tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeUser}
 
 	err := errOf(suite.service.ApplyMandatedAssignments(context.Background(), testPolicyID, assignee,
 		map[string][]string{testShareeOU: {"role-a"}}))
@@ -1498,20 +1567,23 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_Compos
 		mandatedUser).Return(nil).Once()
 
 	suite.Nil(errOf(suite.service.ApplyMandatedAssignments(context.Background(), testPolicyID,
-		RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser},
+		tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 		map[string][]string{testShareeOU: {"declared-role"}})))
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestRemoveMandatedAssignments() {
 	suite.withRoleStore(serverconst.StoreModeMutable)
 	suite.mockStore.On("ListMandatedAssignments", mock.Anything, testPolicyID).Return([]MandatedAssignment{
-		{RoleID: "role1", Assignment: RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser, OUID: testShareeOU}},
+		{
+			RoleID:     "role1",
+			Assignment: tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeUser, OUID: testShareeOU},
+		},
 	}, nil).Once()
 	suite.mockStore.On("DeleteMandatedAssignments", mock.Anything, testPolicyID, MandatedFilter{}).Return(nil).Once()
 	suite.holdsNothingElse()
 	revocations, svcErr := suite.service.RemoveMandatedAssignments(context.Background(), testPolicyID)
 	suite.Nil(svcErr)
-	suite.Equal([]sharing.Revocation{mandateRevocation("role1", testShareeOU)}, revocations)
+	suite.Equal([]tidsharing.Revocation{mandateRevocation("role1", testShareeOU)}, revocations)
 
 	suite.mockStore.On("ListMandatedAssignments", mock.Anything, "broken").Return(nil, nil).Once()
 	suite.mockStore.On("DeleteMandatedAssignments", mock.Anything, "broken", MandatedFilter{}).
@@ -1535,7 +1607,8 @@ func (suite *RoleAssignmentServiceTestSuite) TestDroppingAMandate_KeptByADirectA
 		Return([]MandatedAssignment{mandated("role-a", testShareeOU)}, nil).Once()
 	suite.mockStore.On("DeleteMandatedAssignments", mock.Anything, testPolicyID, MandatedFilter{}).Return(nil).Once()
 	suite.mockStore.On("GetDirectAssignments", mock.Anything, "role-a", testShareeOU, []string{testUserID1}).
-		Return([]RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser, OUID: testShareeOU}}, nil).Once()
+		Return([]tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeUser, OUID: testShareeOU}}, nil).
+		Once()
 
 	revocations, svcErr := suite.service.RemoveMandatedAssignments(context.Background(), testPolicyID)
 
@@ -1552,10 +1625,12 @@ func (suite *RoleAssignmentServiceTestSuite) TestDroppingAMandate_KeptByAnotherM
 		Return([]MandatedAssignment{mandated("role-a", testShareeOU)}, nil).Once()
 	suite.mockStore.On("DeleteMandatedAssignments", mock.Anything, testPolicyID, MandatedFilter{}).Return(nil).Once()
 	suite.mockStore.On("GetDirectAssignments", mock.Anything, "role-a", testShareeOU, []string{testUserID1}).
-		Return([]RoleAssignment{}, nil).Once()
+		Return([]tidrole.RoleAssignment{}, nil).Once()
 	suite.mockStore.On("ListMandatedAssignmentsOfAssignee", mock.Anything, "role-a", testShareeOU, testUserID1).
-		Return([]RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser, OUID: testShareeOU, PolicyID: "other"}},
-			nil).Once()
+		Return([]tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeUser, OUID: testShareeOU,
+			PolicyID: "other"}},
+			nil).
+		Once()
 
 	revocations, svcErr := suite.service.RemoveMandatedAssignments(context.Background(), testPolicyID)
 
@@ -1569,20 +1644,26 @@ func (suite *RoleAssignmentServiceTestSuite) TestDroppingTwoMandatesOfARole_Revo
 	suite.withRoleStore(serverconst.StoreModeMutable)
 	var calls []string
 	record := func(name string) func(mock.Arguments) { return func(mock.Arguments) { calls = append(calls, name) } }
-	remaining := []RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser, OUID: testShareeOU, PolicyID: "second"}}
+	remaining := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser, OUID: testShareeOU, PolicyID: "second"},
+	}
 	for _, policyID := range []string{"first", "second"} {
 		suite.mockStore.On("ListMandatedAssignments", mock.Anything, policyID).Return([]MandatedAssignment{
-			{RoleID: "role-a", Assignment: RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser, OUID: testShareeOU,
-				PolicyID: policyID}}}, nil).Once()
+			{
+				RoleID: "role-a",
+				Assignment: tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeUser, OUID: testShareeOU,
+					PolicyID: policyID},
+			},
+		}, nil).Once()
 		suite.mockStore.On("DeleteMandatedAssignments", mock.Anything, policyID, MandatedFilter{}).Return(nil).
 			Run(record("delete " + policyID)).Once()
 	}
 	suite.mockStore.On("GetDirectAssignments", mock.Anything, "role-a", testShareeOU, []string{testUserID1}).
-		Return([]RoleAssignment{}, nil).Twice()
+		Return([]tidrole.RoleAssignment{}, nil).Twice()
 	suite.mockStore.On("ListMandatedAssignmentsOfAssignee", mock.Anything, "role-a", testShareeOU, testUserID1).
 		Return(remaining, nil).Run(record("check")).Once()
 	suite.mockStore.On("ListMandatedAssignmentsOfAssignee", mock.Anything, "role-a", testShareeOU, testUserID1).
-		Return([]RoleAssignment{}, nil).Run(record("check")).Once()
+		Return([]tidrole.RoleAssignment{}, nil).Run(record("check")).Once()
 
 	first, svcErr := suite.service.RemoveMandatedAssignments(context.Background(), "first")
 	suite.Nil(svcErr)
@@ -1590,7 +1671,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestDroppingTwoMandatesOfARole_Revo
 	second, svcErr := suite.service.RemoveMandatedAssignments(context.Background(), "second")
 	suite.Nil(svcErr)
 
-	suite.Equal([]sharing.Revocation{mandateRevocation("role-a", testShareeOU)}, second)
+	suite.Equal([]tidsharing.Revocation{mandateRevocation("role-a", testShareeOU)}, second)
 	suite.Equal([]string{"delete first", "check", "delete second", "check"}, calls,
 		"each mandate is checked only once it is gone")
 }
@@ -1601,13 +1682,13 @@ func (suite *RoleAssignmentServiceTestSuite) TestDirectAssignmentRespectsTheRule
 	suite.withRoleStore(serverconst.StoreModeMutable)
 	suite.ownedRole("role1")
 	suite.mockSharingService.EXPECT().ResolveOverlayRules(mock.Anything, RoleSharingType, "role1", testShareeOU).
-		Return(sharing.ResolvedOverlay{
+		Return(tidsharing.ResolvedOverlay{
 			OUID: testShareeOU, Visible: true,
-			Rules: map[string]sharing.OverlayRule{roleAssignmentsFieldKey: {Editable: false}},
+			Rules: map[string]tidsharing.OverlayRule{roleAssignmentsFieldKey: {Editable: false}},
 		}, nil).Once()
 
-	err := suite.service.AddAssignments(context.Background(), "role1", testShareeOU, []RoleAssignment{
-		{ID: testUserID1, Type: AssigneeTypeUser},
+	err := suite.service.AddAssignments(context.Background(), "role1", testShareeOU, []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 	})
 	suite.Require().NotNil(err)
 	suite.Equal(ErrorSharedRoleFieldNotEditable.Code, err.Code)
@@ -1620,19 +1701,26 @@ func (suite *RoleAssignmentServiceTestSuite) TestDirectAssignmentRespectsTheRule
 	suite.mockStore.On("AddMandatedAssignments", mock.Anything, testPolicyID, "role1", testShareeOU, mandatedUser).
 		Return(nil).Once()
 
-	suite.Nil(errOf(suite.service.ApplyMandatedAssignments(context.Background(), testPolicyID,
-		RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}, map[string][]string{testShareeOU: {"role1"}})))
+	suite.Nil(errOf(suite.service.ApplyMandatedAssignments(
+		context.Background(),
+		testPolicyID,
+		tidrole.RoleAssignment{
+			ID:   testUserID1,
+			Type: tidrole.AssigneeTypeUser,
+		},
+		map[string][]string{testShareeOU: {"role1"}},
+	)))
 	suite.mockStore.AssertNotCalled(suite.T(), "AddAssignments", mock.Anything, mock.Anything, mock.Anything)
 }
 
 // removingInChild stubs a removal of testUserID1 from role1 in testShareeOU, where the user holds the
 // given rows.
-func (suite *RoleAssignmentServiceTestSuite) removingInChild(rows ...RoleAssignment) {
+func (suite *RoleAssignmentServiceTestSuite) removingInChild(rows ...tidrole.RoleAssignment) {
 	suite.sharedWithChild(true)
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).Return(
 		[]providers.Entity{{ID: testUserID1, Category: providers.EntityCategoryUser, OUID: testOwnerOU}}, nil)
-	var mandatedRows []RoleAssignment
-	direct := []RoleAssignment{}
+	var mandatedRows []tidrole.RoleAssignment
+	direct := []tidrole.RoleAssignment{}
 	for _, row := range rows {
 		if row.PolicyID != "" {
 			mandatedRows = append(mandatedRows, row)
@@ -1648,11 +1736,11 @@ func (suite *RoleAssignmentServiceTestSuite) removingInChild(rows ...RoleAssignm
 
 // The organization unit cannot take away an assignment a sharing policy mandates.
 func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_RefusesAMandatedOnlyAssignment() {
-	suite.removingInChild(RoleAssignment{
-		ID: testUserID1, Type: assigneeTypeEntity, OUID: testShareeOU, PolicyID: testPolicyID})
+	suite.removingInChild(tidrole.RoleAssignment{
+		ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testShareeOU, PolicyID: testPolicyID})
 
-	err := suite.service.RemoveAssignments(context.Background(), "role1", testShareeOU, []RoleAssignment{
-		{ID: testUserID1, Type: AssigneeTypeUser},
+	err := suite.service.RemoveAssignments(context.Background(), "role1", testShareeOU, []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 	})
 
 	suite.Require().NotNil(err)
@@ -1663,27 +1751,33 @@ func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_RefusesAManda
 // A direct assignment beside a mandated one is still the organization unit's to remove.
 func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_RemovesTheDirectRowBesideAMandatedOne() {
 	suite.removingInChild(
-		RoleAssignment{ID: testUserID1, Type: assigneeTypeEntity, OUID: testShareeOU, PolicyID: testPolicyID},
-		RoleAssignment{ID: testUserID1, Type: assigneeTypeEntity, OUID: testShareeOU},
+		tidrole.RoleAssignment{
+			ID:       testUserID1,
+			Type:     tidrole.AssigneeTypeEntity,
+			OUID:     testShareeOU,
+			PolicyID: testPolicyID,
+		},
+		tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testShareeOU},
 	)
-	suite.mockStore.On("RemoveAssignments", mock.Anything, "role1", []RoleAssignment{
-		{ID: testUserID1, Type: assigneeTypeEntity, OUID: testShareeOU},
+	suite.mockStore.On("RemoveAssignments", mock.Anything, "role1", []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testShareeOU},
 	}).Return(nil).Once()
 
-	suite.Nil(suite.service.RemoveAssignments(context.Background(), "role1", testShareeOU, []RoleAssignment{
-		{ID: testUserID1, Type: AssigneeTypeUser},
+	suite.Nil(suite.service.RemoveAssignments(context.Background(), "role1", testShareeOU, []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 	}))
 }
 
 // Assignments listed through the service carry the policy that mandates them.
 func (suite *RoleAssignmentServiceTestSuite) TestGetRoleAssignments_CarriesTheMandatingPolicy() {
 	suite.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.mockStore.On("GetRoleAssignmentsCount", mock.Anything, "role1", testShareeOU).Return(2, nil)
-	suite.mockStore.On("GetRoleAssignments", mock.Anything, "role1", testShareeOU, 10, 0).Return([]RoleAssignment{
-		{ID: testUserID1, Type: assigneeTypeEntity, OUID: testShareeOU},
-		{ID: testUserID1, Type: assigneeTypeEntity, OUID: testShareeOU, PolicyID: testPolicyID},
-	}, nil)
+	suite.mockStore.On("GetRoleAssignments", mock.Anything, "role1", testShareeOU, 10, 0).
+		Return([]tidrole.RoleAssignment{
+			{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testShareeOU},
+			{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testShareeOU, PolicyID: testPolicyID},
+		}, nil)
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1, testUserID1}).Return(
 		[]providers.Entity{{ID: testUserID1, Category: providers.EntityCategoryUser}}, nil)
 
@@ -1740,17 +1834,17 @@ func (s *RoleAssignmentRemovalValidationTestSuite) mayChangeAssignments() {
 	s.authz.On("CanGrantMembership", mock.Anything, sysauthz.PrincipalTypeRole, targetRoleID).Return(nil)
 }
 
-func (s *RoleAssignmentRemovalValidationTestSuite) roleGranting(permissions []ResourcePermissions) {
+func (s *RoleAssignmentRemovalValidationTestSuite) roleGranting(permissions []tidrole.ResourcePermissions) {
 	s.store.On("GetRole", mock.Anything, targetRoleID).
-		Return(RoleWithPermissions{ID: targetRoleID, OUID: testOwnerOU, Permissions: permissions}, nil)
+		Return(tidrole.RoleWithPermissions{ID: targetRoleID, OUID: testOwnerOU, Permissions: permissions}, nil)
 }
 
 // assigned stubs the role's assignments in any organization unit, each entity assignee of the given category.
 func (s *RoleAssignmentRemovalValidationTestSuite) assigned(
-	category providers.EntityCategory, assignments ...RoleAssignment) {
+	category providers.EntityCategory, assignments ...tidrole.RoleAssignment) {
 	s.directlyAssigned(mock.Anything, assignments)
 	for _, assignment := range assignments {
-		if assignment.Type == assigneeTypeEntity {
+		if assignment.Type == tidrole.AssigneeTypeEntity {
 			s.entities.On("GetEntitiesByIDs", mock.Anything, []string{assignment.ID}).
 				Return([]providers.Entity{{ID: assignment.ID, Category: category}}, nil).Maybe()
 		}
@@ -1760,10 +1854,10 @@ func (s *RoleAssignmentRemovalValidationTestSuite) assigned(
 }
 
 // directlyAssigned stubs the store's read of the named assignees' direct assignments in ouID.
-func (s *RoleAssignmentRemovalValidationTestSuite) directlyAssigned(ouID any, assignments []RoleAssignment) {
+func (s *RoleAssignmentRemovalValidationTestSuite) directlyAssigned(ouID any, assignments []tidrole.RoleAssignment) {
 	s.store.EXPECT().GetDirectAssignments(mock.Anything, targetRoleID, ouID, mock.Anything).RunAndReturn(
-		func(_ context.Context, _, _ string, assigneeIDs []string) ([]RoleAssignment, error) {
-			direct := []RoleAssignment{}
+		func(_ context.Context, _, _ string, assigneeIDs []string) ([]tidrole.RoleAssignment, error) {
+			direct := []tidrole.RoleAssignment{}
 			for _, assignment := range assignments {
 				if assignment.PolicyID == "" && slices.Contains(assigneeIDs, assignment.ID) {
 					direct = append(direct, assignment)
@@ -1774,8 +1868,8 @@ func (s *RoleAssignmentRemovalValidationTestSuite) directlyAssigned(ouID any, as
 }
 
 // mandatedRowsOf keeps the rows a sharing policy mandates.
-func mandatedRowsOf(assignments []RoleAssignment) []RoleAssignment {
-	rows := []RoleAssignment{}
+func mandatedRowsOf(assignments []tidrole.RoleAssignment) []tidrole.RoleAssignment {
+	rows := []tidrole.RoleAssignment{}
 	for _, assignment := range assignments {
 		if assignment.PolicyID != "" {
 			rows = append(rows, assignment)
@@ -1786,11 +1880,11 @@ func mandatedRowsOf(assignments []RoleAssignment) []RoleAssignment {
 
 func (s *RoleAssignmentRemovalValidationTestSuite) TestPairsEachPermissionWithItsAudience() {
 	s.mayChangeAssignments()
-	s.roleGranting([]ResourcePermissions{
+	s.roleGranting([]tidrole.ResourcePermissions{
 		{ResourceServerID: californiaRSID, Permissions: []string{"license"}},
 		{ResourceServerID: ohioRSID, Permissions: []string{"license"}},
 	})
-	s.assigned(providers.EntityCategoryUser, RoleAssignment{ID: targetUserID, Type: assigneeTypeEntity})
+	s.assigned(providers.EntityCategoryUser, tidrole.RoleAssignment{ID: targetUserID, Type: tidrole.AssigneeTypeEntity})
 	stubResourceServer(s.resources, californiaRSID, californiaAud)
 	stubResourceServer(s.resources, ohioRSID, ohioAud)
 
@@ -1798,17 +1892,17 @@ func (s *RoleAssignmentRemovalValidationTestSuite) TestPairsEachPermissionWithIt
 
 	s.Require().Nil(svcErr)
 	s.Equal([]string{targetUserID}, target.EntityIDs)
-	s.ElementsMatch([]revocation.AudienceScope{
+	s.ElementsMatch([]tidrevocation.AudienceScope{
 		{Audience: californiaAud, Scope: "license"},
 		{Audience: ohioAud, Scope: "license"},
 	}, target.Scopes)
-	s.Equal(string(AssigneeTypeUser), target.AssigneeType, "the public type, never the storage type")
+	s.Equal(string(tidrole.AssigneeTypeUser), target.AssigneeType, "the public type, never the storage type")
 }
 
 func (s *RoleAssignmentRemovalValidationTestSuite) TestExpandsAGroupAssignee() {
 	s.mayChangeAssignments()
-	s.roleGranting([]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
-	s.assigned("", RoleAssignment{ID: targetGroupID, Type: AssigneeTypeGroup})
+	s.roleGranting([]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
+	s.assigned("", tidrole.RoleAssignment{ID: targetGroupID, Type: tidrole.AssigneeTypeGroup})
 	s.groups.On("ValidateGroupIDs", mock.Anything, []string{targetGroupID}).Return(nil)
 	stubResourceServer(s.resources, californiaRSID, californiaAud)
 	stubGroupEntities(s.groups, targetGroupID, "member-1", "member-2")
@@ -1817,25 +1911,28 @@ func (s *RoleAssignmentRemovalValidationTestSuite) TestExpandsAGroupAssignee() {
 
 	s.Require().Nil(svcErr)
 	s.ElementsMatch([]string{"member-1", "member-2"}, target.EntityIDs)
-	s.Equal(string(AssigneeTypeGroup), target.AssigneeType)
+	s.Equal(string(tidrole.AssigneeTypeGroup), target.AssigneeType)
 }
 
 func (s *RoleAssignmentRemovalValidationTestSuite) TestRoleWithoutPermissionsYieldsNoScopes() {
 	s.mayChangeAssignments()
 	s.roleGranting(nil)
-	s.assigned(providers.EntityCategoryApp, RoleAssignment{ID: targetUserID, Type: assigneeTypeEntity})
+	s.assigned(providers.EntityCategoryApp, tidrole.RoleAssignment{ID: targetUserID, Type: tidrole.AssigneeTypeEntity})
 
 	target, svcErr := s.service.ValidateRemoveAssignment(context.Background(), targetRoleID, "", targetUserID)
 
 	s.Require().Nil(svcErr)
 	s.Empty(target.Scopes)
-	s.Equal(string(AssigneeTypeApp), target.AssigneeType)
+	s.Equal(string(tidrole.AssigneeTypeApp), target.AssigneeType)
 }
 
 func (s *RoleAssignmentRemovalValidationTestSuite) TestRefusesAnAssigneeThatDoesNotHoldTheRole() {
 	s.mayChangeAssignments()
 	s.roleGranting(nil)
-	s.assigned(providers.EntityCategoryUser, RoleAssignment{ID: "someone-else", Type: assigneeTypeEntity})
+	s.assigned(
+		providers.EntityCategoryUser,
+		tidrole.RoleAssignment{ID: "someone-else", Type: tidrole.AssigneeTypeEntity},
+	)
 
 	_, svcErr := s.service.ValidateRemoveAssignment(context.Background(), targetRoleID, "", targetUserID)
 
@@ -1847,14 +1944,14 @@ func (s *RoleAssignmentRemovalValidationTestSuite) TestRefusesAnAssigneeThatDoes
 // off there.
 func (s *RoleAssignmentRemovalValidationTestSuite) sharedWithSharee(assignmentsOpen bool) {
 	s.sharing.EXPECT().ResolveOverlayRules(mock.Anything, RoleSharingType, targetRoleID, testShareeOU).
-		Return(sharing.ResolvedOverlay{
+		Return(tidsharing.ResolvedOverlay{
 			OUID: testShareeOU, Visible: true,
-			Rules: map[string]sharing.OverlayRule{roleAssignmentsFieldKey: {Editable: assignmentsOpen}},
+			Rules: map[string]tidsharing.OverlayRule{roleAssignmentsFieldKey: {Editable: assignmentsOpen}},
 		}, nil)
 }
 
 // assignedIn stubs the assignments made in one organization unit, and only there.
-func (s *RoleAssignmentRemovalValidationTestSuite) assignedIn(ouID string, assignments ...RoleAssignment) {
+func (s *RoleAssignmentRemovalValidationTestSuite) assignedIn(ouID string, assignments ...tidrole.RoleAssignment) {
 	s.directlyAssigned(ouID, assignments)
 	s.store.On("ListMandatedAssignmentsForRole", mock.Anything, targetRoleID, ouID).
 		Return(mandatedRowsOf(assignments), nil).Maybe()
@@ -1873,9 +1970,11 @@ func (s *RoleAssignmentRemovalValidationTestSuite) TestFindsTheAssignmentInTheOU
 		s.Run(tc.name, func() {
 			s.SetupTest()
 			s.mayChangeAssignments()
-			s.roleGranting([]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
+			s.roleGranting(
+				[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}},
+			)
 			s.sharedWithSharee(tc.assignmentsOpen)
-			s.assignedIn(testShareeOU, RoleAssignment{ID: targetUserID, Type: assigneeTypeEntity})
+			s.assignedIn(testShareeOU, tidrole.RoleAssignment{ID: targetUserID, Type: tidrole.AssigneeTypeEntity})
 			s.entities.On("GetEntitiesByIDs", mock.Anything, []string{targetUserID}).
 				Return([]providers.Entity{{ID: targetUserID, Category: providers.EntityCategoryUser}}, nil)
 			stubResourceServer(s.resources, californiaRSID, californiaAud)
@@ -1885,7 +1984,7 @@ func (s *RoleAssignmentRemovalValidationTestSuite) TestFindsTheAssignmentInTheOU
 
 			s.Require().Nil(svcErr)
 			s.Equal([]string{targetUserID}, target.EntityIDs)
-			s.Equal(string(AssigneeTypeUser), target.AssigneeType)
+			s.Equal(string(tidrole.AssigneeTypeUser), target.AssigneeType)
 			s.store.AssertNotCalled(s.T(), "GetDirectAssignments",
 				mock.Anything, targetRoleID, testOwnerOU, mock.Anything)
 		})
@@ -1897,7 +1996,7 @@ func (s *RoleAssignmentRemovalValidationTestSuite) TestRefusesAnOUTheRoleIsNotSh
 	s.mayChangeAssignments()
 	s.roleGranting(nil)
 	s.sharing.EXPECT().ResolveOverlayRules(mock.Anything, RoleSharingType, targetRoleID, "stranger").
-		Return(sharing.ResolvedOverlay{OUID: "stranger"}, nil)
+		Return(tidsharing.ResolvedOverlay{OUID: "stranger"}, nil)
 
 	_, svcErr := s.service.ValidateRemoveAssignment(context.Background(), targetRoleID, "stranger", targetUserID)
 
@@ -1912,11 +2011,12 @@ func (s *RoleAssignmentRemovalValidationTestSuite) TestReadsOnlyTheNamedAssignee
 	s.mayChangeAssignments()
 	s.roleGranting(nil)
 	s.store.EXPECT().GetDirectAssignments(mock.Anything, targetRoleID, testOwnerOU, []string{targetUserID}).
-		Return([]RoleAssignment{{ID: targetUserID, Type: assigneeTypeEntity, OUID: testOwnerOU}}, nil).Once()
+		Return([]tidrole.RoleAssignment{{ID: targetUserID, Type: tidrole.AssigneeTypeEntity, OUID: testOwnerOU}}, nil).
+		Once()
 	s.entities.On("GetEntitiesByIDs", mock.Anything, []string{targetUserID}).
 		Return([]providers.Entity{{ID: targetUserID, Category: providers.EntityCategoryUser}}, nil)
 	s.store.On("ListMandatedAssignmentsForRole", mock.Anything, targetRoleID, testOwnerOU).
-		Return([]RoleAssignment{}, nil)
+		Return([]tidrole.RoleAssignment{}, nil)
 
 	target, svcErr := s.service.ValidateRemoveAssignment(context.Background(), targetRoleID, "", targetUserID)
 
@@ -1942,7 +2042,7 @@ func (s *RoleAssignmentRemovalValidationTestSuite) TestAssignmentReadFailureIsAS
 func (s *RoleAssignmentRemovalValidationTestSuite) TestRunsTheRemovalsAssigneeChecks() {
 	s.mayChangeAssignments()
 	s.roleGranting(nil)
-	s.assigned("", RoleAssignment{ID: targetGroupID, Type: AssigneeTypeGroup})
+	s.assigned("", tidrole.RoleAssignment{ID: targetGroupID, Type: tidrole.AssigneeTypeGroup})
 	s.groups.On("ValidateGroupIDs", mock.Anything, []string{targetGroupID}).
 		Return(&group.ErrorInvalidGroupMemberID)
 
@@ -1977,7 +2077,7 @@ func (s *RoleAssignmentRemovalValidationTestSuite) TestRequiresBothIdentifiers()
 
 func (s *RoleAssignmentRemovalValidationTestSuite) TestRoleNotFound() {
 	s.mayChangeAssignments()
-	s.store.On("GetRole", mock.Anything, targetRoleID).Return(RoleWithPermissions{}, ErrRoleNotFound)
+	s.store.On("GetRole", mock.Anything, targetRoleID).Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 
 	_, svcErr := s.service.ValidateRemoveAssignment(context.Background(), targetRoleID, "", targetUserID)
 
@@ -1987,7 +2087,7 @@ func (s *RoleAssignmentRemovalValidationTestSuite) TestRoleNotFound() {
 
 func (s *RoleAssignmentRemovalValidationTestSuite) TestRoleReadFailureIsAServerError() {
 	s.mayChangeAssignments()
-	s.store.On("GetRole", mock.Anything, targetRoleID).Return(RoleWithPermissions{}, errors.New("db down"))
+	s.store.On("GetRole", mock.Anything, targetRoleID).Return(tidrole.RoleWithPermissions{}, errors.New("db down"))
 
 	_, svcErr := s.service.ValidateRemoveAssignment(context.Background(), targetRoleID, "", targetUserID)
 
@@ -1997,8 +2097,8 @@ func (s *RoleAssignmentRemovalValidationTestSuite) TestRoleReadFailureIsAServerE
 
 func (s *RoleAssignmentRemovalValidationTestSuite) TestResourceServerLookupFailureStopsAssignmentRemoval() {
 	s.mayChangeAssignments()
-	s.assigned(providers.EntityCategoryUser, RoleAssignment{ID: targetUserID, Type: assigneeTypeEntity})
-	s.roleGranting([]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
+	s.assigned(providers.EntityCategoryUser, tidrole.RoleAssignment{ID: targetUserID, Type: tidrole.AssigneeTypeEntity})
+	s.roleGranting([]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
 	s.resources.On("GetResourceServer", mock.Anything, californiaRSID).
 		Return((*providers.ResourceServer)(nil), &tidcommon.InternalServerError).Once()
 
@@ -2044,7 +2144,7 @@ assignments:
 	s.Require().Nil(svcErr)
 	s.Require().NotEmpty(target.Scopes)
 	for _, scope := range target.Scopes {
-		s.Equal(revocation.AudienceScope{Audience: californiaAud, Scope: "license"}, scope)
+		s.Equal(tidrevocation.AudienceScope{Audience: californiaAud, Scope: "license"}, scope)
 	}
 	s.Equal([]string{targetUserID}, target.EntityIDs)
 }
@@ -2055,7 +2155,7 @@ func (s *RoleAssignmentRemovalValidationTestSuite) TestRefusesAMandatedOnlyAssig
 	s.mayChangeAssignments()
 	s.roleGranting(nil)
 	s.assigned(providers.EntityCategoryUser,
-		RoleAssignment{ID: targetUserID, Type: assigneeTypeEntity, PolicyID: testPolicyID})
+		tidrole.RoleAssignment{ID: targetUserID, Type: tidrole.AssigneeTypeEntity, PolicyID: testPolicyID})
 
 	_, svcErr := s.service.ValidateRemoveAssignment(context.Background(), targetRoleID, "", targetUserID)
 
@@ -2067,17 +2167,17 @@ func (s *RoleAssignmentRemovalValidationTestSuite) TestRefusesAMandatedOnlyAssig
 // removing it revokes nothing.
 func (s *RoleAssignmentRemovalValidationTestSuite) TestADirectAssignmentKeptByAMandateRevokesNothing() {
 	s.mayChangeAssignments()
-	s.roleGranting([]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
+	s.roleGranting([]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
 	s.assigned(providers.EntityCategoryUser,
-		RoleAssignment{ID: targetUserID, Type: assigneeTypeEntity, PolicyID: testPolicyID},
-		RoleAssignment{ID: targetUserID, Type: assigneeTypeEntity})
+		tidrole.RoleAssignment{ID: targetUserID, Type: tidrole.AssigneeTypeEntity, PolicyID: testPolicyID},
+		tidrole.RoleAssignment{ID: targetUserID, Type: tidrole.AssigneeTypeEntity})
 	s.entities.On("GetEntitiesByIDs", mock.Anything, []string{targetUserID}).
 		Return([]providers.Entity{{ID: targetUserID, Category: providers.EntityCategoryUser}}, nil)
 
 	target, svcErr := s.service.ValidateRemoveAssignment(context.Background(), targetRoleID, "", targetUserID)
 
 	s.Require().Nil(svcErr)
-	s.Equal(&revocation.AccessRevocationTarget{AssigneeType: string(AssigneeTypeUser)}, target,
+	s.Equal(&tidrevocation.AccessRevocationTarget{AssigneeType: string(tidrole.AssigneeTypeUser)}, target,
 		"no entity loses a scope, and the removal still knows the assignee's type")
 	s.resources.AssertNotCalled(s.T(), "GetResourceServer", mock.Anything, mock.Anything)
 }
@@ -2095,7 +2195,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestApplyMandatedAssignments_SameDe
 	suite.mockStore.On("ListMandatedAssignments", mock.Anything, testPolicyID).
 		Return([]MandatedAssignment{mandated("role-a", testShareeOU)}, nil).Once()
 	desired := map[string][]string{testShareeOU: {"role-a"}}
-	assignee := RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}
+	assignee := tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeUser}
 
 	suite.Nil(errOf(suite.service.ApplyMandatedAssignments(context.Background(), testPolicyID, assignee, desired)))
 	suite.Nil(errOf(suite.service.ApplyMandatedAssignments(context.Background(), testPolicyID, assignee, desired)))
@@ -2119,13 +2219,13 @@ func (suite *RoleAssignmentServiceTestSuite) TestReconcileMandatedAssignments_Re
 		{PolicyID: testPolicyID, RoleID: "role-gone", OUID: testShareeOU},
 	}, nil).Once()
 	suite.mockSharingService.EXPECT().GetPolicy(mock.Anything, "policy-gone").
-		Return(sharing.Policy{}, &sharing.ErrorPolicyNotFound).Once()
+		Return(tidsharing.Policy{}, &sharing.ErrorPolicyNotFound).Once()
 	suite.mockSharingService.EXPECT().GetPolicy(mock.Anything, testPolicyID).
-		Return(sharing.Policy{ID: testPolicyID}, nil).Once()
+		Return(tidsharing.Policy{ID: testPolicyID}, nil).Once()
 	suite.mockSharingService.EXPECT().GetPolicy(mock.Anything, "policy-2").
-		Return(sharing.Policy{ID: "policy-2"}, nil).Once()
+		Return(tidsharing.Policy{ID: "policy-2"}, nil).Once()
 	suite.ownedRole("role-a")
-	suite.mockStore.On("GetRole", mock.Anything, "role-gone").Return(RoleWithPermissions{}, ErrRoleNotFound)
+	suite.mockStore.On("GetRole", mock.Anything, "role-gone").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 	suite.mockSharingService.EXPECT().IsVisible(mock.Anything, RoleSharingType, "role-a", "ou-unshared").
 		Return(false, nil).Once()
 	suite.mockSharingService.EXPECT().IsVisible(mock.Anything, RoleSharingType, "role-a", "ou-deleted").
@@ -2161,12 +2261,12 @@ func (suite *RoleAssignmentServiceTestSuite) TestReconcileMandatedAssignments_Fa
 		{"policy read fails", func() {
 			suite.mockStore.On("ListMandatedRoleUnits", mock.Anything).Return([]MandatedRoleUnit{unit}, nil)
 			suite.mockSharingService.EXPECT().GetPolicy(mock.Anything, testPolicyID).
-				Return(sharing.Policy{}, &tidcommon.InternalServerError)
+				Return(tidsharing.Policy{}, &tidcommon.InternalServerError)
 		}},
 		{"role check fails", func() {
 			suite.mockStore.On("ListMandatedRoleUnits", mock.Anything).Return([]MandatedRoleUnit{unit}, nil)
 			suite.mockSharingService.EXPECT().GetPolicy(mock.Anything, testPolicyID).
-				Return(sharing.Policy{ID: testPolicyID}, nil)
+				Return(tidsharing.Policy{ID: testPolicyID}, nil)
 			suite.ownedRole("role-a")
 			suite.mockSharingService.EXPECT().IsVisible(mock.Anything, RoleSharingType, "role-a", testShareeOU).
 				Return(false, &tidcommon.InternalServerError)
@@ -2174,7 +2274,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestReconcileMandatedAssignments_Fa
 		{"removal fails", func() {
 			suite.mockStore.On("ListMandatedRoleUnits", mock.Anything).Return([]MandatedRoleUnit{unit}, nil)
 			suite.mockSharingService.EXPECT().GetPolicy(mock.Anything, testPolicyID).
-				Return(sharing.Policy{}, &sharing.ErrorPolicyNotFound)
+				Return(tidsharing.Policy{}, &sharing.ErrorPolicyNotFound)
 			suite.mockStore.On("DeleteMandatedAssignments", mock.Anything, testPolicyID,
 				MandatedFilter{OUID: testShareeOU, RoleID: "role-a"}).Return(errors.New("db down"))
 		}},
@@ -2204,20 +2304,20 @@ func (suite *RoleAssignmentServiceTestSuite) TestReconcileMandatedAssignments_De
 func (suite *RoleAssignmentServiceTestSuite) assignableIn() *sysauthzmock.SystemAuthorizationServiceInterfaceMock {
 	authz := suite.withGrantChecks()
 	suite.mockStore.On("GetRoleListCountByOUID", mock.Anything, testShareeOU).Return(2, nil)
-	suite.mockStore.On("GetRoleListByOUID", mock.Anything, testShareeOU, 2, 0).Return([]Role{
+	suite.mockStore.On("GetRoleListByOUID", mock.Anything, testShareeOU, 2, 0).Return([]tidrole.Role{
 		{ID: "owned-1", OUID: testShareeOU}, {ID: "owned-ungrantable", OUID: testShareeOU},
 	}, nil)
 	suite.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, testShareeOU).
 		Return([]string{"shared-closed", "shared-open"}, nil)
 	for id, editable := range map[string]bool{"shared-open": true, "shared-closed": false} {
 		suite.mockSharingService.EXPECT().ResolveOverlayRules(mock.Anything, RoleSharingType, id, testShareeOU).
-			Return(sharing.ResolvedOverlay{
+			Return(tidsharing.ResolvedOverlay{
 				OUID: testShareeOU, Visible: true,
-				Rules: map[string]sharing.OverlayRule{roleAssignmentsFieldKey: {Editable: editable}},
+				Rules: map[string]tidsharing.OverlayRule{roleAssignmentsFieldKey: {Editable: editable}},
 			}, nil)
 	}
 	suite.mockStore.On("GetRolesByIDs", mock.Anything, []string{"shared-open"}).
-		Return([]Role{{ID: "shared-open", OUID: testOwnerOU}}, nil)
+		Return([]tidrole.Role{{ID: "shared-open", OUID: testOwnerOU}}, nil)
 	return authz
 }
 
@@ -2267,7 +2367,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestListAssignableRoles_StoreErrors
 			suite.withGrantChecks()
 			suite.mockStore.On("GetRoleListCountByOUID", mock.Anything, testShareeOU).Return(1, tc.countErr)
 			suite.mockStore.On("GetRoleListByOUID", mock.Anything, testShareeOU, 1, 0).
-				Return([]Role(nil), tc.listErr).Maybe()
+				Return([]tidrole.Role(nil), tc.listErr).Maybe()
 
 			roles, svcErr := suite.service.ListAssignableRoles(context.Background(), testShareeOU)
 
@@ -2283,7 +2383,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestListAssignableRoles_UnknownUnit
 	authz := suite.withGrantChecks()
 	suite.mockStore.On("GetRoleListCountByOUID", mock.Anything, testShareeOU).Return(1, nil)
 	suite.mockStore.On("GetRoleListByOUID", mock.Anything, testShareeOU, 1, 0).
-		Return([]Role{{ID: "owned-1", OUID: testShareeOU}}, nil)
+		Return([]tidrole.Role{{ID: "owned-1", OUID: testShareeOU}}, nil)
 	suite.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, testShareeOU).
 		Return(nil, &oupkg.ErrorOrganizationUnitNotFound)
 	authz.On("GrantableMemberships", mock.Anything, sysauthz.PrincipalTypeRole, []string{"owned-1"}).
@@ -2292,7 +2392,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestListAssignableRoles_UnknownUnit
 	roles, svcErr := suite.service.ListAssignableRoles(context.Background(), testShareeOU)
 
 	suite.Nil(svcErr)
-	suite.Equal([]Role{{ID: "owned-1", OUID: testShareeOU}}, roles)
+	suite.Equal([]tidrole.Role{{ID: "owned-1", OUID: testShareeOU}}, roles)
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestListAssignableRoles_SharedRoleLookupErrors() {
@@ -2316,7 +2416,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestListAssignableRoles_SharedRoleL
 		suite.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, testShareeOU).
 			Return([]string{"shared-open"}, nil)
 		suite.mockSharingService.EXPECT().ResolveOverlayRules(mock.Anything, RoleSharingType, "shared-open",
-			testShareeOU).Return(sharing.ResolvedOverlay{}, &tidcommon.InternalServerError)
+			testShareeOU).Return(tidsharing.ResolvedOverlay{}, &tidcommon.InternalServerError)
 
 		roles, svcErr := suite.service.ListAssignableRoles(context.Background(), testShareeOU)
 
@@ -2331,10 +2431,10 @@ func (suite *RoleAssignmentServiceTestSuite) TestListAssignableRoles_SharedRoleL
 		suite.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, testShareeOU).
 			Return([]string{"shared-open"}, nil)
 		suite.mockSharingService.EXPECT().ResolveOverlayRules(mock.Anything, RoleSharingType, "shared-open",
-			testShareeOU).Return(sharing.ResolvedOverlay{OUID: testShareeOU, Visible: true,
-			Rules: map[string]sharing.OverlayRule{roleAssignmentsFieldKey: {Editable: true}}}, nil)
+			testShareeOU).Return(tidsharing.ResolvedOverlay{OUID: testShareeOU, Visible: true,
+			Rules: map[string]tidsharing.OverlayRule{roleAssignmentsFieldKey: {Editable: true}}}, nil)
 		suite.mockStore.On("GetRolesByIDs", mock.Anything, []string{"shared-open"}).
-			Return([]Role(nil), errors.New("store down"))
+			Return([]tidrole.Role(nil), errors.New("store down"))
 
 		roles, svcErr := suite.service.ListAssignableRoles(context.Background(), testShareeOU)
 
@@ -2347,14 +2447,14 @@ func (suite *RoleAssignmentServiceTestSuite) TestListAssignableRoles_SharedRoleL
 // A direct assignment is reported for the assignee holding the role in the unit and none for one that does
 // not, and a missing role is reported as one.
 func (suite *RoleAssignmentServiceTestSuite) TestGetDirectAssignment() {
-	direct := []RoleAssignment{{ID: testUserID1, Type: assigneeTypeEntity, OUID: testOwnerOU}}
+	direct := []tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testOwnerOU}}
 	suite.mockStore.On("IsRoleExist", mock.Anything, "role1").Return(true, nil)
 	suite.mockStore.On("IsRoleExist", mock.Anything, "missing").Return(false, nil)
 	suite.mockStore.On("IsRoleExist", mock.Anything, "broken").Return(false, errors.New("store error"))
 	suite.mockStore.On("GetDirectAssignments", mock.Anything, "role1", testOwnerOU, []string{testUserID1}).
 		Return(direct, nil)
 	suite.mockStore.On("GetDirectAssignments", mock.Anything, "role1", testOwnerOU, []string{"other"}).
-		Return([]RoleAssignment{}, nil)
+		Return([]tidrole.RoleAssignment{}, nil)
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).
 		Return([]providers.Entity{ownedUser()}, nil)
 
@@ -2411,11 +2511,13 @@ func (suite *RoleAssignmentServiceTestSuite) TestListAssignableRoles_UnreadableA
 // AddAssigneeToExistingRoles Tests
 
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneeToExistingRoles_SkipsMissingRoles() {
-	assignment := RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}
-	normalized := []RoleAssignment{{ID: testUserID1, Type: assigneeTypeEntity, OUID: testOwnerOU}}
+	assignment := tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeUser}
+	normalized := []tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testOwnerOU}}
 
 	suite.ownedRole("role1")
-	suite.mockStore.On("GetRole", mock.Anything, "deleted-role").Return(RoleWithPermissions{}, ErrRoleNotFound).Once()
+	suite.mockStore.On("GetRole", mock.Anything, "deleted-role").
+		Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound).
+		Once()
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).
 		Return([]providers.Entity{ownedUser()}, nil)
 	suite.mockStore.On("AddAssignments", mock.Anything, "role1", normalized).Return(nil).Once()
@@ -2429,19 +2531,20 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneeToExistingRoles_Skip
 // A role that doesn't reach the assignee's unit, or whose assignments aren't open there, is skipped, and
 // the rest are still assigned.
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneeToExistingRoles_SkipsRolesNotAssignableInOU() {
-	assignment := RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}
-	normalized := []RoleAssignment{{ID: testUserID1, Type: assigneeTypeEntity, OUID: testOwnerOU}}
+	assignment := tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeUser}
+	normalized := []tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testOwnerOU}}
 
 	suite.ownedRole("role1")
 	for _, rid := range []string{"unshared-role", "closed-role"} {
-		suite.mockStore.On("GetRole", mock.Anything, rid).Return(RoleWithPermissions{ID: rid, OUID: "ou-other"}, nil)
+		suite.mockStore.On("GetRole", mock.Anything, rid).
+			Return(tidrole.RoleWithPermissions{ID: rid, OUID: "ou-other"}, nil)
 	}
 	suite.mockSharingService.EXPECT().ResolveOverlayRules(mock.Anything, RoleSharingType, "unshared-role", testOwnerOU).
-		Return(sharing.ResolvedOverlay{OUID: testOwnerOU}, nil)
+		Return(tidsharing.ResolvedOverlay{OUID: testOwnerOU}, nil)
 	suite.mockSharingService.EXPECT().ResolveOverlayRules(mock.Anything, RoleSharingType, "closed-role", testOwnerOU).
-		Return(sharing.ResolvedOverlay{
+		Return(tidsharing.ResolvedOverlay{
 			OUID: testOwnerOU, Visible: true,
-			Rules: map[string]sharing.OverlayRule{roleAssignmentsFieldKey: {Editable: false}},
+			Rules: map[string]tidsharing.OverlayRule{roleAssignmentsFieldKey: {Editable: false}},
 		}, nil)
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).
 		Return([]providers.Entity{ownedUser()}, nil)
@@ -2456,10 +2559,12 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneeToExistingRoles_Skip
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneeToExistingRoles_NoRoleExists() {
-	assignment := RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}
+	assignment := tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeUser}
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).
 		Return([]providers.Entity{ownedUser()}, nil)
-	suite.mockStore.On("GetRole", mock.Anything, "deleted-role").Return(RoleWithPermissions{}, ErrRoleNotFound).Once()
+	suite.mockStore.On("GetRole", mock.Anything, "deleted-role").
+		Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound).
+		Once()
 
 	err := suite.service.AddAssigneeToExistingRoles(context.Background(), assignment, []string{"deleted-role"})
 
@@ -2468,10 +2573,12 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneeToExistingRoles_NoRo
 }
 
 func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneeToExistingRoles_StoreError() {
-	assignment := RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}
+	assignment := tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeUser}
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).
 		Return([]providers.Entity{ownedUser()}, nil)
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{}, errors.New("db down")).Once()
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{}, errors.New("db down")).
+		Once()
 
 	err := suite.service.AddAssigneeToExistingRoles(context.Background(), assignment, []string{"role1"})
 
@@ -2483,7 +2590,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneeToExistingRoles_Decl
 	suite.withRoleStore(serverconst.StoreModeDeclarative)
 
 	err := suite.service.AddAssigneeToExistingRoles(context.Background(),
-		RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}, []string{"role1"})
+		tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeUser}, []string{"role1"})
 
 	suite.Nil(err)
 	suite.mockStore.AssertNotCalled(suite.T(), "GetRole", mock.Anything, mock.Anything)
@@ -2494,7 +2601,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneeToExistingRoles_Assi
 		Return(nil, errors.New("db down")).Once()
 
 	err := suite.service.AddAssigneeToExistingRoles(context.Background(),
-		RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}, []string{"role1"})
+		tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeUser}, []string{"role1"})
 
 	suite.Require().NotNil(err)
 	suite.Equal(tidcommon.InternalServerError.Code, err.Code)
@@ -2505,12 +2612,12 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssigneeToExistingRoles_Shar
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).
 		Return([]providers.Entity{ownedUser()}, nil).Once()
 	suite.mockStore.On("GetRole", mock.Anything, "shared-role").
-		Return(RoleWithPermissions{ID: "shared-role", OUID: "ou-other"}, nil).Once()
+		Return(tidrole.RoleWithPermissions{ID: "shared-role", OUID: "ou-other"}, nil).Once()
 	suite.mockSharingService.EXPECT().ResolveOverlayRules(mock.Anything, RoleSharingType, "shared-role", testOwnerOU).
-		Return(sharing.ResolvedOverlay{}, &tidcommon.InternalServerError)
+		Return(tidsharing.ResolvedOverlay{}, &tidcommon.InternalServerError)
 
 	err := suite.service.AddAssigneeToExistingRoles(context.Background(),
-		RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}, []string{"shared-role"})
+		tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeUser}, []string{"shared-role"})
 
 	suite.Require().NotNil(err)
 	suite.Equal(tidcommon.InternalServerError.Code, err.Code)
@@ -2541,7 +2648,9 @@ func (s *RoleAssignmentRemovalValidationTestSuite) TestGetMandateRemovalRevocati
 	const shareeOU = "sharee-ou"
 	s.Run("TheRolesScopesForTheAssignee", func() {
 		s.SetupTest()
-		s.roleGranting([]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
+		s.roleGranting(
+			[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}},
+		)
 		stubResourceServer(s.resources, californiaRSID, californiaAud)
 
 		target, svcErr := s.service.GetMandateRemovalRevocationTarget(
@@ -2549,12 +2658,12 @@ func (s *RoleAssignmentRemovalValidationTestSuite) TestGetMandateRemovalRevocati
 
 		s.Require().Nil(svcErr)
 		s.Equal([]string{targetUserID}, target.EntityIDs)
-		s.Equal([]revocation.AudienceScope{{Audience: californiaAud, Scope: "license"}}, target.Scopes)
-		s.Equal(string(AssigneeTypeUser), target.AssigneeType)
+		s.Equal([]tidrevocation.AudienceScope{{Audience: californiaAud, Scope: "license"}}, target.Scopes)
+		s.Equal(string(tidrole.AssigneeTypeUser), target.AssigneeType)
 	})
 	s.Run("RoleGone", func() {
 		s.SetupTest()
-		s.store.On("GetRole", mock.Anything, targetRoleID).Return(RoleWithPermissions{}, ErrRoleNotFound)
+		s.store.On("GetRole", mock.Anything, targetRoleID).Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 
 		_, svcErr := s.service.GetMandateRemovalRevocationTarget(
 			context.Background(), targetRoleID, shareeOU, targetUserID)
@@ -2563,7 +2672,7 @@ func (s *RoleAssignmentRemovalValidationTestSuite) TestGetMandateRemovalRevocati
 	})
 	s.Run("RoleUnreadable", func() {
 		s.SetupTest()
-		s.store.On("GetRole", mock.Anything, targetRoleID).Return(RoleWithPermissions{}, errors.New("db down"))
+		s.store.On("GetRole", mock.Anything, targetRoleID).Return(tidrole.RoleWithPermissions{}, errors.New("db down"))
 
 		_, svcErr := s.service.GetMandateRemovalRevocationTarget(
 			context.Background(), targetRoleID, shareeOU, targetUserID)

@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -18,7 +20,6 @@ import (
 	"github.com/stretchr/testify/suite"
 	"gopkg.in/yaml.v3"
 
-	"github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
@@ -69,15 +70,15 @@ func (suite *GroupExporterTestSuite) TestGetResourceRules() {
 
 // Test GetAllResourceIDs - single page of results
 func (suite *GroupExporterTestSuite) TestGetAllResourceIDs_SinglePage() {
-	groupList := &GroupListResponse{
-		Groups: []GroupBasic{
+	groupList := &tidgroup.GroupListResponse{
+		Groups: []tidgroup.GroupBasic{
 			{ID: "group1", Name: "Admins", OUID: "ou1"},
 			{ID: "group2", Name: "Engineers", OUID: "ou1"},
 		},
 		TotalResults: 2,
 	}
-	emptyPage := &GroupListResponse{
-		Groups:       []GroupBasic{},
+	emptyPage := &tidgroup.GroupListResponse{
+		Groups:       []tidgroup.GroupBasic{},
 		TotalResults: 2,
 	}
 
@@ -97,16 +98,16 @@ func (suite *GroupExporterTestSuite) TestGetAllResourceIDs_SinglePage() {
 
 // Test GetAllResourceIDs - multiple pages of results
 func (suite *GroupExporterTestSuite) TestGetAllResourceIDs_MultiplePages() {
-	page1 := &GroupListResponse{
-		Groups:       []GroupBasic{{ID: "group1", Name: "Admins", OUID: "ou1"}},
+	page1 := &tidgroup.GroupListResponse{
+		Groups:       []tidgroup.GroupBasic{{ID: "group1", Name: "Admins", OUID: "ou1"}},
 		TotalResults: 2,
 	}
-	page2 := &GroupListResponse{
-		Groups:       []GroupBasic{{ID: "group2", Name: "Engineers", OUID: "ou1"}},
+	page2 := &tidgroup.GroupListResponse{
+		Groups:       []tidgroup.GroupBasic{{ID: "group2", Name: "Engineers", OUID: "ou1"}},
 		TotalResults: 2,
 	}
-	emptyPage := &GroupListResponse{
-		Groups:       []GroupBasic{},
+	emptyPage := &tidgroup.GroupListResponse{
+		Groups:       []tidgroup.GroupBasic{},
 		TotalResults: 2,
 	}
 
@@ -128,7 +129,7 @@ func (suite *GroupExporterTestSuite) TestGetAllResourceIDs_MultiplePages() {
 
 // Test GetAllResourceIDs - empty store
 func (suite *GroupExporterTestSuite) TestGetAllResourceIDs_Empty() {
-	emptyPage := &GroupListResponse{Groups: []GroupBasic{}, TotalResults: 0}
+	emptyPage := &tidgroup.GroupListResponse{Groups: []tidgroup.GroupBasic{}, TotalResults: 0}
 	suite.mockService.On("GetGroupList", suite.ctx, serverconst.MaxPageSize, 0, map[string]interface{}(nil), false).
 		Return(emptyPage, nil)
 
@@ -155,20 +156,20 @@ func (suite *GroupExporterTestSuite) TestGetAllResourceIDs_ServiceError() {
 
 // Test GetResourceByID - success with members
 func (suite *GroupExporterTestSuite) TestGetResourceByID_WithMembers() {
-	grp := &Group{
+	grp := &tidgroup.Group{
 		ID:          "group1",
 		Name:        "Admins",
 		Description: "Admin group",
 		OUID:        "ou1",
 	}
-	membersPage1 := &MemberListResponse{
-		Members: []Member{
-			{ID: "user1", Type: MemberTypeUser},
-			{ID: "group2", Type: MemberTypeGroup},
+	membersPage1 := &tidgroup.MemberListResponse{
+		Members: []tidgroup.Member{
+			{ID: "user1", Type: tidgroup.MemberTypeUser},
+			{ID: "group2", Type: tidgroup.MemberTypeGroup},
 		},
 		TotalResults: 2,
 	}
-	membersEmpty := &MemberListResponse{Members: []Member{}, TotalResults: 2}
+	membersEmpty := &tidgroup.MemberListResponse{Members: []tidgroup.Member{}, TotalResults: 2}
 
 	suite.mockService.On("GetGroup", suite.ctx, "group1", false).Return(grp, nil)
 	suite.mockService.On("GetGroupMembers", suite.ctx, "group1", serverconst.MaxPageSize, 0, false).
@@ -190,20 +191,20 @@ func (suite *GroupExporterTestSuite) TestGetResourceByID_WithMembers() {
 	assert.Equal(suite.T(), "ou1", exported.OUID)
 	assert.Len(suite.T(), exported.Members, 2)
 	assert.Equal(suite.T(), "user1", exported.Members[0].ID)
-	assert.Equal(suite.T(), MemberTypeUser, exported.Members[0].Type)
+	assert.Equal(suite.T(), tidgroup.MemberTypeUser, exported.Members[0].Type)
 	assert.Equal(suite.T(), "group2", exported.Members[1].ID)
-	assert.Equal(suite.T(), MemberTypeGroup, exported.Members[1].Type)
+	assert.Equal(suite.T(), tidgroup.MemberTypeGroup, exported.Members[1].Type)
 	suite.mockService.AssertExpectations(suite.T())
 }
 
 // Test GetResourceByID - success with no members
 func (suite *GroupExporterTestSuite) TestGetResourceByID_NoMembers() {
-	grp := &Group{
+	grp := &tidgroup.Group{
 		ID:   "group1",
 		Name: "Admins",
 		OUID: "ou1",
 	}
-	emptyMembers := &MemberListResponse{Members: []Member{}, TotalResults: 0}
+	emptyMembers := &tidgroup.MemberListResponse{Members: []tidgroup.Member{}, TotalResults: 0}
 
 	suite.mockService.On("GetGroup", suite.ctx, "group1", false).Return(grp, nil)
 	suite.mockService.On("GetGroupMembers", suite.ctx, "group1", serverconst.MaxPageSize, 0, false).
@@ -221,10 +222,10 @@ func (suite *GroupExporterTestSuite) TestGetResourceByID_NoMembers() {
 
 // A group's project travels with its export, so a deploy scoped to the project carries the group.
 func (suite *GroupExporterTestSuite) TestGetResourceByID_KeepsTheProject() {
-	grp := &Group{ID: "group1", Name: "Admins", OUID: "ou1", ProjectID: "project-1"}
+	grp := &tidgroup.Group{ID: "group1", Name: "Admins", OUID: "ou1", ProjectID: "project-1"}
 	suite.mockService.On("GetGroup", suite.ctx, "group1", false).Return(grp, nil)
 	suite.mockService.On("GetGroupMembers", suite.ctx, "group1", serverconst.MaxPageSize, 0, false).
-		Return(&MemberListResponse{Members: []Member{}}, nil)
+		Return(&tidgroup.MemberListResponse{Members: []tidgroup.Member{}}, nil)
 
 	resource, _, err := suite.exporter.GetResourceByID(suite.ctx, "group1")
 
@@ -236,16 +237,16 @@ func (suite *GroupExporterTestSuite) TestGetResourceByID_KeepsTheProject() {
 
 // Test GetResourceByID - members fetched across multiple pages
 func (suite *GroupExporterTestSuite) TestGetResourceByID_MembersPaginated() {
-	grp := &Group{ID: "group1", Name: "Big Group", OUID: "ou1"}
-	page1 := &MemberListResponse{
-		Members:      []Member{{ID: "u1", Type: MemberTypeUser}},
+	grp := &tidgroup.Group{ID: "group1", Name: "Big Group", OUID: "ou1"}
+	page1 := &tidgroup.MemberListResponse{
+		Members:      []tidgroup.Member{{ID: "u1", Type: tidgroup.MemberTypeUser}},
 		TotalResults: 2,
 	}
-	page2 := &MemberListResponse{
-		Members:      []Member{{ID: "u2", Type: MemberTypeUser}},
+	page2 := &tidgroup.MemberListResponse{
+		Members:      []tidgroup.Member{{ID: "u2", Type: tidgroup.MemberTypeUser}},
 		TotalResults: 2,
 	}
-	emptyPage := &MemberListResponse{Members: []Member{}, TotalResults: 2}
+	emptyPage := &tidgroup.MemberListResponse{Members: []tidgroup.Member{}, TotalResults: 2}
 
 	suite.mockService.On("GetGroup", suite.ctx, "group1", false).Return(grp, nil)
 	suite.mockService.On("GetGroupMembers", suite.ctx, "group1", serverconst.MaxPageSize, 0, false).
@@ -280,7 +281,7 @@ func (suite *GroupExporterTestSuite) TestGetResourceByID_ErrorOnGetGroup() {
 
 // Test GetResourceByID - error on GetGroupMembers
 func (suite *GroupExporterTestSuite) TestGetResourceByID_ErrorOnGetGroupMembers() {
-	grp := &Group{ID: "group1", Name: "Admins", OUID: "ou1"}
+	grp := &tidgroup.Group{ID: "group1", Name: "Admins", OUID: "ou1"}
 	serviceErr := &tidcommon.ServiceError{Code: "500"}
 
 	suite.mockService.On("GetGroup", suite.ctx, "group1", false).Return(grp, nil)
@@ -317,8 +318,8 @@ func (suite *GroupExporterTestSuite) TestValidateResource_WithMembers() {
 		ID:   "group1",
 		Name: "Admins",
 		OUID: "ou1",
-		Members: []Member{
-			{ID: "user1", Type: MemberTypeUser},
+		Members: []tidgroup.Member{
+			{ID: "user1", Type: tidgroup.MemberTypeUser},
 		},
 	}
 	logger := log.GetLogger()
@@ -378,9 +379,9 @@ members:
 	assert.Equal(suite.T(), "ou1", grp.OUID)
 	assert.Len(suite.T(), grp.Members, 2)
 	assert.Equal(suite.T(), "user1", grp.Members[0].ID)
-	assert.Equal(suite.T(), memberTypeEntity, grp.Members[0].Type)
+	assert.Equal(suite.T(), tidgroup.MemberTypeEntity, grp.Members[0].Type)
 	assert.Equal(suite.T(), "group2", grp.Members[1].ID)
-	assert.Equal(suite.T(), MemberTypeGroup, grp.Members[1].Type)
+	assert.Equal(suite.T(), tidgroup.MemberTypeGroup, grp.Members[1].Type)
 }
 
 // Test parseToGroup - invalid YAML
@@ -449,10 +450,10 @@ members:
 
 	assert.NoError(suite.T(), err)
 	assert.Len(suite.T(), grp.Members, 4)
-	assert.Equal(suite.T(), memberTypeEntity, grp.Members[0].Type)
-	assert.Equal(suite.T(), memberTypeEntity, grp.Members[1].Type)
-	assert.Equal(suite.T(), memberTypeEntity, grp.Members[2].Type)
-	assert.Equal(suite.T(), MemberTypeGroup, grp.Members[3].Type)
+	assert.Equal(suite.T(), tidgroup.MemberTypeEntity, grp.Members[0].Type)
+	assert.Equal(suite.T(), tidgroup.MemberTypeEntity, grp.Members[1].Type)
+	assert.Equal(suite.T(), tidgroup.MemberTypeEntity, grp.Members[2].Type)
+	assert.Equal(suite.T(), tidgroup.MemberTypeGroup, grp.Members[3].Type)
 }
 
 // Test parseToGroupWrapper - returns correct type
@@ -491,9 +492,9 @@ func (suite *GroupExporterTestSuite) TestValidateGroupWrapper_WithMembers() {
 		ID:   "group1",
 		Name: "Admins",
 		OUID: "ou1",
-		Members: []Member{
-			{ID: "user1", Type: memberTypeEntity},
-			{ID: "group2", Type: MemberTypeGroup},
+		Members: []tidgroup.Member{
+			{ID: "user1", Type: tidgroup.MemberTypeEntity},
+			{ID: "group2", Type: tidgroup.MemberTypeGroup},
 		},
 	}
 
@@ -526,10 +527,10 @@ func (suite *GroupExporterTestSuite) TestValidateGroupWrapper_MembersAvailableIn
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
 	store.On("GetGroupsByIDs", mock.Anything, []string{"group2"}).
 		Return([]GroupBasicDAO{{ID: "group2", OUID: "ou1"}}, nil).Once()
-	grp := &groupDeclarativeResource{ID: "group1", Name: "Admins", OUID: "ou1", Members: []Member{
-		{ID: "user1", Type: memberTypeEntity},
-		{ID: "user2", Type: memberTypeEntity},
-		{ID: "group2", Type: MemberTypeGroup},
+	grp := &groupDeclarativeResource{ID: "group1", Name: "Admins", OUID: "ou1", Members: []tidgroup.Member{
+		{ID: "user1", Type: tidgroup.MemberTypeEntity},
+		{ID: "user2", Type: tidgroup.MemberTypeEntity},
+		{ID: "group2", Type: tidgroup.MemberTypeGroup},
 	}}
 
 	err := validateGroupWrapper(grp, nil, nil, nil, svc)
@@ -544,7 +545,7 @@ func (suite *GroupExporterTestSuite) TestValidateGroupWrapper_EntityOutsideGroup
 	sharingSvc.On("IsVisible", mock.Anything, mock.Anything, "user1", "ou1").
 		Return(false, (*tidcommon.ServiceError)(nil)).Once()
 	grp := &groupDeclarativeResource{ID: "group1", Name: "Admins", OUID: "ou1",
-		Members: []Member{{ID: "user1", Type: memberTypeEntity}}}
+		Members: []tidgroup.Member{{ID: "user1", Type: tidgroup.MemberTypeEntity}}}
 
 	err := validateGroupWrapper(grp, nil, nil, nil, svc)
 
@@ -558,7 +559,7 @@ func (suite *GroupExporterTestSuite) TestValidateGroupWrapper_NestedGroupOutside
 	store.On("GetGroupsByIDs", mock.Anything, []string{"group2"}).
 		Return([]GroupBasicDAO{{ID: "group2", OUID: "ou2"}}, nil).Once()
 	grp := &groupDeclarativeResource{ID: "group1", Name: "Admins", OUID: "ou1",
-		Members: []Member{{ID: "group2", Type: MemberTypeGroup}}}
+		Members: []tidgroup.Member{{ID: "group2", Type: tidgroup.MemberTypeGroup}}}
 
 	err := validateGroupWrapper(grp, nil, nil, nil, svc)
 
@@ -574,10 +575,10 @@ func (suite *GroupExporterTestSuite) TestValidateGroupWrapper_UnloadedMembersAre
 		Return([]providers.Entity{}, nil).Once()
 	store.On("GetGroupsByIDs", mock.Anything, []string{"group2"}).
 		Return([]GroupBasicDAO{}, nil).Once()
-	grp := &groupDeclarativeResource{ID: "group1", Name: "Admins", OUID: "ou1", Members: []Member{
-		{ID: "app1", Type: memberTypeEntity},
-		{ID: "agent1", Type: memberTypeEntity},
-		{ID: "group2", Type: MemberTypeGroup},
+	grp := &groupDeclarativeResource{ID: "group1", Name: "Admins", OUID: "ou1", Members: []tidgroup.Member{
+		{ID: "app1", Type: tidgroup.MemberTypeEntity},
+		{ID: "agent1", Type: tidgroup.MemberTypeEntity},
+		{ID: "group2", Type: tidgroup.MemberTypeGroup},
 	}}
 
 	err := validateGroupWrapper(grp, nil, nil, nil, svc)
@@ -590,7 +591,7 @@ func (suite *GroupExporterTestSuite) TestValidateGroupWrapper_MemberLookupFails(
 	entitySvc.On("GetEntitiesByIDs", mock.Anything, []string{"user1"}).
 		Return(nil, errors.New("db failure")).Once()
 	grp := &groupDeclarativeResource{ID: "group1", Name: "Admins", OUID: "ou1",
-		Members: []Member{{ID: "user1", Type: memberTypeEntity}}}
+		Members: []tidgroup.Member{{ID: "user1", Type: tidgroup.MemberTypeEntity}}}
 
 	err := validateGroupWrapper(grp, nil, nil, nil, svc)
 
@@ -653,7 +654,7 @@ func (suite *GroupExporterTestSuite) TestValidateGroupWrapper_OUHandleUsesRuntim
 	ouSvc := oumock.NewOrganizationUnitServiceInterfaceMock(suite.T())
 	ouSvc.EXPECT().
 		GetOrganizationUnitByPath(mock.MatchedBy(security.IsRuntimeContext), "root/eng").
-		Return(ou.OrganizationUnit{ID: "ou-123"}, nil).Once()
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil).Once()
 
 	grp := &groupDeclarativeResource{
 		ID:       "group1",

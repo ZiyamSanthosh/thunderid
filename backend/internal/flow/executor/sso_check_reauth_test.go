@@ -10,6 +10,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/session"
+	tidsession "github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/flow/sessionmock"
 )
@@ -23,7 +24,7 @@ func reauthNodeContext(runtimeData map[string]string) *providers.NodeContext {
 }
 
 // sessionAuthenticatedAgo returns a live session whose subject authenticated the given duration ago.
-func sessionAuthenticatedAgo(d time.Duration) *session.Session {
+func sessionAuthenticatedAgo(d time.Duration) *tidsession.Session {
 	s := liveSession()
 	s.AuthenticatedAt = time.Now().UTC().Add(-d)
 	return s

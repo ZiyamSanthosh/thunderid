@@ -13,10 +13,10 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/export"
 	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
@@ -49,7 +49,7 @@ func knowsTheUserType(t *testing.T) *entitytypemock.EntityTypeServiceInterfaceMo
 	t.Helper()
 	entityTypes := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 	entityTypes.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-		Return(&entitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Maybe()
+		Return(&tidentitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Maybe()
 	return entityTypes
 }
 

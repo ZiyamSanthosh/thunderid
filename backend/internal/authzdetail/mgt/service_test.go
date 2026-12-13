@@ -16,11 +16,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/crypto/cryptomock"
@@ -728,12 +728,12 @@ func withTestCrypto(t *testing.T) {
 		func(_ context.Context, content []byte) ([]byte, error) {
 			return hex.DecodeString(string(content))
 		}).Maybe()
-	cmodels.SetConfigCryptoProvider(provider)
-	t.Cleanup(func() { cmodels.SetConfigCryptoProvider(nil) })
+	providers.SetConfigCryptoProvider(provider)
+	t.Cleanup(func() { providers.SetConfigCryptoProvider(nil) })
 }
 
-func bearer(token string) *outboundauth.Authentication {
-	return &outboundauth.Authentication{Type: string(outboundauth.TypeBearer),
+func bearer(token string) *tidservices.Authentication {
+	return &tidservices.Authentication{Type: string(outboundauth.TypeBearer),
 		Properties: map[string]string{outboundauth.FieldBearerToken: token}}
 }
 
@@ -746,7 +746,7 @@ func storedBearer(t *testing.T) *providers.AuthorizationDetailProcessor {
 	return &providers.AuthorizationDetailProcessor{Endpoint: endpoint, AuthenticationProperties: properties}
 }
 
-func storedToken(t *testing.T, properties []cmodels.Property) string {
+func storedToken(t *testing.T, properties []providers.Property) string {
 	config, err := outboundauth.FromProperties(properties)
 	require.NoError(t, err)
 	return config.Get(outboundauth.FieldBearerToken)
@@ -756,7 +756,7 @@ func (s *ServiceTestSuite) TestProcessorAuthentication_IsStoredEncryptedAndRetur
 	withTestCrypto(s.T())
 	processor := storedBearer(s.T())
 
-	encoded, err := cmodels.SerializePropertiesToJSONArray(processor.AuthenticationProperties)
+	encoded, err := providers.SerializePropertiesToJSONArray(processor.AuthenticationProperties)
 	s.Require().NoError(err)
 	s.NotContains(encoded, testProcessorToken, "the credential is not stored in clear")
 	s.Equal(testProcessorToken, storedToken(s.T(), processor.AuthenticationProperties))
@@ -782,7 +782,7 @@ func (s *ServiceTestSuite) TestProcessorAuthentication_UpdateKeepsMaskedCredenti
 	withTestCrypto(s.T())
 	existing := storedBearer(s.T())
 
-	for name, request := range map[string]*outboundauth.Authentication{
+	for name, request := range map[string]*tidservices.Authentication{
 		"left out":         nil,
 		"sent back masked": bearer("******"),
 	} {
@@ -814,12 +814,12 @@ func (s *ServiceTestSuite) TestProcessorAuthentication_Refused() {
 	withTestCrypto(s.T())
 	processor := &providers.AuthorizationDetailProcessor{Endpoint: testProcessorURL}
 	cases := map[string]struct {
-		request   *outboundauth.Authentication
+		request   *tidservices.Authentication
 		processor *providers.AuthorizationDetailProcessor
 	}{
-		"unsupported method": {&outboundauth.Authentication{Type: "kerberos"}, processor},
+		"unsupported method": {&tidservices.Authentication{Type: "kerberos"}, processor},
 		"missing credential": {
-			&outboundauth.Authentication{Type: string(outboundauth.TypeBearer)}, processor},
+			&tidservices.Authentication{Type: string(outboundauth.TypeBearer)}, processor},
 	}
 	for name, tc := range cases {
 		_, svcErr := processorAuthenticationProperties(tc.request, tc.processor, nil)
@@ -877,7 +877,7 @@ func (s *ServiceTestSuite) TestSetProcessorAuthentication_KeepsTheStoredCredenti
 
 	_, svcErr = toType(&AuthorizationDetailTypeRequest{Type: existing.Type, Name: existing.Name,
 		Schema: existing.Schema, Processor: &ProcessorRequest{Endpoint: testProcessorURL,
-			Authentication: &outboundauth.Authentication{Type: "unknown"}}})
+			Authentication: &tidservices.Authentication{Type: "unknown"}}})
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorInvalidProcessorAuthentication.Code, svcErr.Code)
 }
@@ -889,7 +889,7 @@ func (s *ServiceTestSuite) TestSetProcessorAuthentication_SentNoneClearsTheStore
 	existing.Processor = storedBearer(s.T())
 	updated, svcErr := toType(&AuthorizationDetailTypeRequest{Type: existing.Type, Name: existing.Name,
 		Schema: existing.Schema, Processor: &ProcessorRequest{Endpoint: testProcessorURL,
-			Authentication: &outboundauth.Authentication{Type: string(outboundauth.TypeNone)}}})
+			Authentication: &tidservices.Authentication{Type: string(outboundauth.TypeNone)}}})
 	s.Require().Nil(svcErr)
 
 	s.Require().Nil(setProcessorAuthentication(&updated, existing.Processor))

@@ -17,6 +17,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/config"
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 )
@@ -88,7 +89,7 @@ func policyRow(id string) map[string]interface{} {
 		"resource_id":      testResource,
 		"owning_ou_id":     ownerOU,
 		"initiating_ou_id": rootOU,
-		"policy_stage":     string(stageShare),
+		"policy_stage":     string(tidsharing.StageShare),
 		"parent_policy_id": "",
 		"sections":         "{}",
 		"version":          int64(2),
@@ -149,42 +150,51 @@ func (s *StoreTestSuite) expectHydrateAll(policyIDs []string, units, rules []map
 // plus the units those sections name and their rules, all in one call.
 func (s *StoreTestSuite) TestCreatePolicyWritesEveryPart() {
 	s.clientAvailable()
-	p := Policy{
-		ID: "p1", ResourceType: testType, ResourceID: testResource, OwningOUID: ownerOU,
-		InitiatingOUID: rootOU, Stage: stageShare, Version: 1,
-		ChildUnits: &ChildUnits{
-			Mode:  ChildUnitsSelected,
-			Units: []ChildUnit{{OUID: childOU, Reach: ReachSubtree}},
+	p := tidsharing.Policy{
+		ID:             "p1",
+		ResourceType:   testType,
+		ResourceID:     testResource,
+		OwningOUID:     ownerOU,
+		InitiatingOUID: rootOU,
+		Stage:          tidsharing.StageShare,
+		Version:        1,
+		ChildUnits: &tidsharing.ChildUnits{
+			Mode:  tidsharing.ChildUnitsSelected,
+			Units: []tidsharing.ChildUnit{{OUID: childOU, Reach: tidsharing.ReachSubtree}},
 		},
-		OtherTreeRoots: &OtherTreeRoots{Mode: OtherTreeRootsAll, ExcludedOUIDs: []string{otherOU, otherOU}},
-		Rules: []StoredRule{
+		OtherTreeRoots: &tidsharing.OtherTreeRoots{
+			Mode:          tidsharing.OtherTreeRootsAll,
+			ExcludedOUIDs: []string{otherOU, otherOU},
+		},
+		Rules: []tidsharing.StoredRule{
 			{
-				FieldKey: "assignments", Grant: GrantRef{Section: SectionChildUnits, OUID: childOU},
-				Resolved:  OverlayRule{Editable: true, AllowedValues: members("a", "b")},
-				Requested: OverlayRule{Editable: true, AllowedValues: members("a", "b")},
+				FieldKey:  "assignments",
+				Grant:     tidsharing.GrantRef{Section: tidsharing.SectionChildUnits, OUID: childOU},
+				Resolved:  tidsharing.OverlayRule{Editable: true, AllowedValues: members("a", "b")},
+				Requested: tidsharing.OverlayRule{Editable: true, AllowedValues: members("a", "b")},
 			},
-			{FieldKey: "assignments", Grant: GrantRef{Section: SectionOtherTreeRoots}},
+			{FieldKey: "assignments", Grant: tidsharing.GrantRef{Section: tidsharing.SectionOtherTreeRoots}},
 		},
 	}
 
 	// The sections travel on the policy row as one document: their modes, and what the blanket
 	// one excludes, with the duplicate dropped. A section the policy does not state has no entry.
 	s.client.On("ExecuteContext", mock.Anything, queryCreatePolicy,
-		"p1", string(testType), testResource, ownerOU, rootOU, string(stageShare), nil,
+		"p1", string(testType), testResource, ownerOU, rootOU, string(tidsharing.StageShare), nil,
 		`{"childUnits":{"mode":"selected"},"otherTreeRoots":{"mode":"all","excludedOuIds":["`+otherOU+`"]}}`,
 		1, storeDeploymentID).
 		Return(int64(1), nil).Once()
 	s.client.On("ExecuteContext", mock.Anything, queryInsertUnit,
-		"p1", string(SectionChildUnits), childOU, string(ReachSubtree), storeDeploymentID).
+		"p1", string(tidsharing.SectionChildUnits), childOU, string(tidsharing.ReachSubtree), storeDeploymentID).
 		Return(int64(1), nil).Once()
 	// One insert per rule: both forms of it travel as documents. A named unit's rule is stored
 	// against that unit, and a blanket section's against no unit at all.
 	s.client.On("ExecuteContext", mock.Anything, queryInsertRule,
-		mock.Anything, "p1", string(SectionChildUnits), childOU, "assignments",
+		mock.Anything, "p1", string(tidsharing.SectionChildUnits), childOU, "assignments",
 		mock.Anything, mock.Anything, storeDeploymentID).
 		Return(int64(1), nil).Once()
 	s.client.On("ExecuteContext", mock.Anything, queryInsertRule,
-		mock.Anything, "p1", string(SectionOtherTreeRoots), nil, "assignments",
+		mock.Anything, "p1", string(tidsharing.SectionOtherTreeRoots), nil, "assignments",
 		mock.Anything, mock.Anything, storeDeploymentID).
 		Return(int64(1), nil).Once()
 
@@ -194,14 +204,14 @@ func (s *StoreTestSuite) TestCreatePolicyWritesEveryPart() {
 // A policy reaching every organization unit states that on its own row, and names no unit.
 func (s *StoreTestSuite) TestCreatePolicyWritesAllUnitsOnThePolicyRow() {
 	s.clientAvailable()
-	p := Policy{
+	p := tidsharing.Policy{
 		ID: "p1", ResourceType: testType, ResourceID: testResource, OwningOUID: ownerOU,
-		InitiatingOUID: ownerOU, Stage: stageShare, Version: 1,
-		AllUnits: &AllUnits{ExcludedOUIDs: []string{childOU}},
+		InitiatingOUID: ownerOU, Stage: tidsharing.StageShare, Version: 1,
+		AllUnits: &tidsharing.AllUnits{ExcludedOUIDs: []string{childOU}},
 	}
 
 	s.client.On("ExecuteContext", mock.Anything, queryCreatePolicy,
-		"p1", string(testType), testResource, ownerOU, ownerOU, string(stageShare), nil,
+		"p1", string(testType), testResource, ownerOU, ownerOU, string(tidsharing.StageShare), nil,
 		`{"allUnits":{"excludedOuIds":["`+childOU+`"]}}`, 1, storeDeploymentID).
 		Return(int64(1), nil).Once()
 
@@ -212,15 +222,15 @@ func (s *StoreTestSuite) TestCreatePolicyWritesAllUnitsOnThePolicyRow() {
 // row records.
 func (s *StoreTestSuite) TestCreatePolicyWritesANamedTopUnitAsAUnitReach() {
 	s.clientAvailable()
-	p := Policy{
+	p := tidsharing.Policy{
 		ID: "p1", ResourceType: testType, ResourceID: testResource, OwningOUID: ownerOU,
-		InitiatingOUID: ownerOU, Stage: stageShare, Version: 1,
-		OtherTreeRoots: &OtherTreeRoots{Mode: OtherTreeRootsSelected, Units: []string{rootOU}},
+		InitiatingOUID: ownerOU, Stage: tidsharing.StageShare, Version: 1,
+		OtherTreeRoots: &tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsSelected, Units: []string{rootOU}},
 	}
 
 	s.expectExec(queryCreatePolicy, 10)
 	s.client.On("ExecuteContext", mock.Anything, queryInsertUnit,
-		"p1", string(SectionOtherTreeRoots), rootOU, string(ReachUnit), storeDeploymentID).
+		"p1", string(tidsharing.SectionOtherTreeRoots), rootOU, string(tidsharing.ReachUnit), storeDeploymentID).
 		Return(int64(1), nil).Once()
 
 	s.Require().NoError(s.store.CreatePolicy(context.Background(), p))
@@ -233,7 +243,7 @@ func (s *StoreTestSuite) TestEveryMethodSurfacesAClientFailure() {
 	ctx := context.Background()
 
 	calls := map[string]func() error{
-		"CreatePolicy": func() error { return s.store.CreatePolicy(ctx, Policy{ID: "p1"}) },
+		"CreatePolicy": func() error { return s.store.CreatePolicy(ctx, tidsharing.Policy{ID: "p1"}) },
 		"GetPolicy":    func() error { _, err := s.store.GetPolicy(ctx, "p1"); return err },
 		"ListPoliciesForResource": func() error {
 			_, err := s.store.ListPoliciesForResource(ctx, testType, testResource, 100, 0)
@@ -248,8 +258,10 @@ func (s *StoreTestSuite) TestEveryMethodSurfacesAClientFailure() {
 			return err
 		},
 
-		"ReplacePolicyContents": func() error { return s.store.ReplacePolicyContents(ctx, Policy{ID: "p1"}, 1) },
-		"DeletePolicy":          func() error { return s.store.DeletePolicy(ctx, "p1") },
+		"ReplacePolicyContents": func() error {
+			return s.store.ReplacePolicyContents(ctx, tidsharing.Policy{ID: "p1"}, 1)
+		},
+		"DeletePolicy": func() error { return s.store.DeletePolicy(ctx, "p1") },
 		"GetOverlayValues": func() error {
 			_, err := s.store.GetOverlayValues(ctx, testType, testResource, rootOU)
 			return err
@@ -293,18 +305,22 @@ func (s *StoreTestSuite) TestGetPolicyHydratesEveryPart() {
 		}, nil).Once()
 	s.expectHydrate("p1",
 		[]map[string]interface{}{
-			{"section": string(SectionChildUnits), "ou_id": childOU, "reach": string(ReachSubtree)},
+			{
+				"section": string(tidsharing.SectionChildUnits),
+				"ou_id":   childOU,
+				"reach":   string(tidsharing.ReachSubtree),
+			},
 		},
 		[]map[string]interface{}{
 			{
 				"id": "r1", "field_key": "assignments",
-				"section": string(SectionChildUnits), "ou_id": childOU,
+				"section": string(tidsharing.SectionChildUnits), "ou_id": childOU,
 				"resolved":  `{"editable":true,"allowedValues":["a"]}`,
 				"requested": `{"editable":true,"allowedValues":["a"]}`,
 			},
 			{
 				"id": "r2", "field_key": "assignments",
-				"section": string(SectionOtherTreeRoots), "ou_id": nil,
+				"section": string(tidsharing.SectionOtherTreeRoots), "ou_id": nil,
 				"resolved": `{"editable":false}`, "requested": `{"editable":false}`,
 			},
 		})
@@ -313,20 +329,23 @@ func (s *StoreTestSuite) TestGetPolicyHydratesEveryPart() {
 	s.Require().NoError(err)
 
 	s.Equal("p1", p.ID)
-	s.Equal(stageShare, p.Stage)
+	s.Equal(tidsharing.StageShare, p.Stage)
 	s.Equal(2, p.Version)
 	s.Nil(p.AllUnits, "a section the row does not state is not made up")
-	s.Equal(&ChildUnits{
-		Mode:  ChildUnitsSelected,
-		Units: []ChildUnit{{OUID: childOU, Reach: ReachSubtree}},
+	s.Equal(&tidsharing.ChildUnits{
+		Mode:  tidsharing.ChildUnitsSelected,
+		Units: []tidsharing.ChildUnit{{OUID: childOU, Reach: tidsharing.ReachSubtree}},
 	}, p.ChildUnits)
-	s.Equal(&OtherTreeRoots{Mode: OtherTreeRootsAll, ExcludedOUIDs: []string{otherOU}}, p.OtherTreeRoots)
+	s.Equal(
+		&tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsAll, ExcludedOUIDs: []string{otherOU}},
+		p.OtherTreeRoots,
+	)
 	s.Require().Len(p.Rules, 2)
 	s.Equal("assignments", p.Rules[0].FieldKey)
-	s.Equal(GrantRef{Section: SectionChildUnits, OUID: childOU}, p.Rules[0].Grant)
+	s.Equal(tidsharing.GrantRef{Section: tidsharing.SectionChildUnits, OUID: childOU}, p.Rules[0].Grant)
 	s.Equal([]string{"a"}, *p.Rules[0].Resolved.AllowedValues)
 	s.Nil(p.Rules[0].Resolved.Value, "a set flag of false has to come back absent, not empty")
-	s.Equal(GrantRef{Section: SectionOtherTreeRoots}, p.Rules[1].Grant,
+	s.Equal(tidsharing.GrantRef{Section: tidsharing.SectionOtherTreeRoots}, p.Rules[1].Grant,
 		"a blanket section's rule names no unit")
 }
 
@@ -341,15 +360,19 @@ func (s *StoreTestSuite) TestHydrateIgnoresUnitRowsTheSectionsDoNotCarry() {
 		}, nil).Once()
 	s.expectHydrate("p1",
 		[]map[string]interface{}{
-			{"section": string(SectionChildUnits), "ou_id": childOU, "reach": string(ReachUnit)},
-			{"section": string(SectionOtherTreeRoots), "ou_id": otherOU, "reach": string(ReachUnit)},
+			{"section": string(tidsharing.SectionChildUnits), "ou_id": childOU, "reach": string(tidsharing.ReachUnit)},
+			{
+				"section": string(tidsharing.SectionOtherTreeRoots),
+				"ou_id":   otherOU,
+				"reach":   string(tidsharing.ReachUnit),
+			},
 		},
 		nil)
 
 	p, err := s.store.GetPolicy(context.Background(), "p1")
 	s.Require().NoError(err)
 
-	s.Equal(&ChildUnits{Mode: ChildUnitsAll, ExcludedOUIDs: []string{childOU}}, p.ChildUnits)
+	s.Equal(&tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsAll, ExcludedOUIDs: []string{childOU}}, p.ChildUnits)
 	s.Nil(p.OtherTreeRoots)
 	s.Nil(p.AllUnits)
 }
@@ -359,38 +382,44 @@ func (s *StoreTestSuite) TestHydrateIgnoresUnitRowsTheSectionsDoNotCarry() {
 func (s *StoreTestSuite) TestSectionsRoundTripThroughTheirDocument() {
 	cases := []struct {
 		name   string
-		policy Policy
+		policy tidsharing.Policy
 		want   string
 	}{
 		{
 			name:   "all child units, nothing excluded",
-			policy: Policy{ChildUnits: &ChildUnits{Mode: ChildUnitsAll}},
+			policy: tidsharing.Policy{ChildUnits: &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsAll}},
 			want:   `{"childUnits":{"mode":"all"}}`,
 		},
 		{
 			name:   "every organization unit",
-			policy: Policy{AllUnits: &AllUnits{ExcludedOUIDs: []string{childOU, grandOU}}},
+			policy: tidsharing.Policy{AllUnits: &tidsharing.AllUnits{ExcludedOUIDs: []string{childOU, grandOU}}},
 			want:   `{"allUnits":{"excludedOuIds":["` + childOU + `","` + grandOU + `"]}}`,
 		},
 		{
 			name:   "every organization unit, nothing excluded",
-			policy: Policy{AllUnits: &AllUnits{}},
+			policy: tidsharing.Policy{AllUnits: &tidsharing.AllUnits{}},
 			want:   `{"allUnits":{}}`,
 		},
 		{
 			name: "both blanket sections, each with its own exclusions",
-			policy: Policy{
-				ChildUnits:     &ChildUnits{Mode: ChildUnitsAll, ExcludedOUIDs: []string{childOU}},
-				OtherTreeRoots: &OtherTreeRoots{Mode: OtherTreeRootsAll, ExcludedOUIDs: []string{otherOU, rootOU}},
+			policy: tidsharing.Policy{
+				ChildUnits: &tidsharing.ChildUnits{
+					Mode:          tidsharing.ChildUnitsAll,
+					ExcludedOUIDs: []string{childOU},
+				},
+				OtherTreeRoots: &tidsharing.OtherTreeRoots{
+					Mode:          tidsharing.OtherTreeRootsAll,
+					ExcludedOUIDs: []string{otherOU, rootOU},
+				},
 			},
 			want: `{"childUnits":{"mode":"all","excludedOuIds":["` + childOU + `"]},` +
 				`"otherTreeRoots":{"mode":"all","excludedOuIds":["` + otherOU + `","` + rootOU + `"]}}`,
 		},
 		{
 			name: "sections naming units record only their mode",
-			policy: Policy{
-				ChildUnits:     &ChildUnits{Mode: ChildUnitsSelected},
-				OtherTreeRoots: &OtherTreeRoots{Mode: OtherTreeRootsSelected},
+			policy: tidsharing.Policy{
+				ChildUnits:     &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsSelected},
+				OtherTreeRoots: &tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsSelected},
 			},
 			want: `{"childUnits":{"mode":"selected"},"otherTreeRoots":{"mode":"selected"}}`,
 		},
@@ -402,7 +431,7 @@ func (s *StoreTestSuite) TestSectionsRoundTripThroughTheirDocument() {
 			s.Require().NoError(err)
 			s.JSONEq(tt.want, encoded)
 
-			var got Policy
+			var got tidsharing.Policy
 			s.Require().NoError(decodeSections(&got, encoded))
 			s.Equal(tt.policy.AllUnits == nil, got.AllUnits == nil)
 			s.Equal(tt.policy.ChildUnits == nil, got.ChildUnits == nil)
@@ -415,8 +444,11 @@ func (s *StoreTestSuite) TestSectionsRoundTripThroughTheirDocument() {
 	}
 
 	s.Run("a duplicate exclusion is written once", func() {
-		encoded, err := encodeSections(Policy{
-			ChildUnits: &ChildUnits{Mode: ChildUnitsAll, ExcludedOUIDs: []string{childOU, childOU}},
+		encoded, err := encodeSections(tidsharing.Policy{
+			ChildUnits: &tidsharing.ChildUnits{
+				Mode:          tidsharing.ChildUnitsAll,
+				ExcludedOUIDs: []string{childOU, childOU},
+			},
 		})
 		s.Require().NoError(err)
 		s.JSONEq(`{"childUnits":{"mode":"all","excludedOuIds":["`+childOU+`"]}}`, encoded)
@@ -425,23 +457,23 @@ func (s *StoreTestSuite) TestSectionsRoundTripThroughTheirDocument() {
 	// Only a section reaching a whole group withholds anything, so a list beside a section naming
 	// units is left out rather than read as exclusions nothing would apply.
 	s.Run("exclusions beside a section naming units are ignored", func() {
-		var got Policy
+		var got tidsharing.Policy
 		s.Require().NoError(decodeSections(&got,
 			`{"childUnits":{"mode":"selected","excludedOuIds":["`+childOU+`"]},`+
 				`"otherTreeRoots":{"mode":"selected","excludedOuIds":["`+otherOU+`"]}}`))
-		s.Equal(&ChildUnits{Mode: ChildUnitsSelected}, got.ChildUnits)
-		s.Equal(&OtherTreeRoots{Mode: OtherTreeRootsSelected}, got.OtherTreeRoots)
+		s.Equal(&tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsSelected}, got.ChildUnits)
+		s.Equal(&tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsSelected}, got.OtherTreeRoots)
 	})
 
 	// PostgreSQL hands a JSONB column back as bytes, and a column carrying nothing states no
 	// section at all; both have to read as cleanly as a string does.
 	s.Run("the column is read whatever the driver returns", func() {
-		var fromBytes Policy
+		var fromBytes tidsharing.Policy
 		s.Require().NoError(decodeSections(&fromBytes, []byte(`{"allUnits":{"excludedOuIds":["`+childOU+`"]}}`)))
 		s.Require().NotNil(fromBytes.AllUnits)
 		s.Equal([]string{childOU}, fromBytes.AllUnits.ExcludedOUIDs)
 
-		var fromNothing Policy
+		var fromNothing tidsharing.Policy
 		s.Require().NoError(decodeSections(&fromNothing, nil))
 		s.Nil(fromNothing.AllUnits)
 		s.Nil(fromNothing.ChildUnits)
@@ -510,7 +542,7 @@ func (s *StoreTestSuite) TestReplacePolicyContentsRefusesAStaleVersion() {
 		"{}", "p1", 1, storeDeploymentID).
 		Return(int64(0), nil).Once()
 
-	err := s.store.ReplacePolicyContents(context.Background(), Policy{ID: "p1"}, 1)
+	err := s.store.ReplacePolicyContents(context.Background(), tidsharing.Policy{ID: "p1"}, 1)
 	s.ErrorIs(err, errPolicyNotFound)
 }
 
@@ -526,9 +558,10 @@ func (s *StoreTestSuite) TestReplacePolicyContentsClearsBeforeWriting() {
 	s.expectExec(queryDeleteUnits, 2)
 	s.expectExec(queryInsertUnit, 5)
 
-	err := s.store.ReplacePolicyContents(context.Background(), Policy{
-		ID: "p1", ChildUnits: &ChildUnits{
-			Mode: ChildUnitsSelected, Units: []ChildUnit{{OUID: childOU, Reach: ReachUnit}},
+	err := s.store.ReplacePolicyContents(context.Background(), tidsharing.Policy{
+		ID: "p1", ChildUnits: &tidsharing.ChildUnits{
+			Mode:  tidsharing.ChildUnitsSelected,
+			Units: []tidsharing.ChildUnit{{OUID: childOU, Reach: tidsharing.ReachUnit}},
 		},
 	}, 2)
 	s.Require().NoError(err)
@@ -627,13 +660,13 @@ func (s *StoreTestSuite) TestWriteFailuresAreWrappedWithTheirPart() {
 	cases := []struct {
 		name    string
 		arrange func()
-		policy  Policy
+		policy  tidsharing.Policy
 		wantMsg string
 	}{
 		{
 			name:    "the policy row",
 			arrange: func() { s.expectExecError(queryCreatePolicy, 10, failure) },
-			policy:  Policy{ID: "p1"},
+			policy:  tidsharing.Policy{ID: "p1"},
 			wantMsg: "failed to create sharing policy",
 		},
 		{
@@ -642,8 +675,9 @@ func (s *StoreTestSuite) TestWriteFailuresAreWrappedWithTheirPart() {
 				s.expectExec(queryCreatePolicy, 10)
 				s.expectExecError(queryInsertUnit, 5, failure)
 			},
-			policy: Policy{ID: "p1", ChildUnits: &ChildUnits{
-				Mode: ChildUnitsSelected, Units: []ChildUnit{{OUID: childOU, Reach: ReachUnit}},
+			policy: tidsharing.Policy{ID: "p1", ChildUnits: &tidsharing.ChildUnits{
+				Mode:  tidsharing.ChildUnitsSelected,
+				Units: []tidsharing.ChildUnit{{OUID: childOU, Reach: tidsharing.ReachUnit}},
 			}},
 			wantMsg: "failed to create sharing policy unit",
 		},
@@ -653,8 +687,8 @@ func (s *StoreTestSuite) TestWriteFailuresAreWrappedWithTheirPart() {
 				s.expectExec(queryCreatePolicy, 10)
 				s.expectExecError(queryInsertUnit, 5, failure)
 			},
-			policy: Policy{ID: "p1", OtherTreeRoots: &OtherTreeRoots{
-				Mode: OtherTreeRootsSelected, Units: []string{rootOU},
+			policy: tidsharing.Policy{ID: "p1", OtherTreeRoots: &tidsharing.OtherTreeRoots{
+				Mode: tidsharing.OtherTreeRootsSelected, Units: []string{rootOU},
 			}},
 			wantMsg: "failed to create sharing policy unit",
 		},
@@ -664,7 +698,7 @@ func (s *StoreTestSuite) TestWriteFailuresAreWrappedWithTheirPart() {
 				s.expectExec(queryCreatePolicy, 10)
 				s.expectExecError(queryInsertRule, 8, failure)
 			},
-			policy:  Policy{ID: "p1", Rules: []StoredRule{{FieldKey: "assignments"}}},
+			policy:  tidsharing.Policy{ID: "p1", Rules: []tidsharing.StoredRule{{FieldKey: "assignments"}}},
 			wantMsg: "failed to create overlay rule",
 		},
 	}
@@ -881,7 +915,7 @@ func (s *StoreTestSuite) TestHydrateAllAttachesEachRowToItsPolicy() {
 
 	s.Require().NoError(err)
 	s.Require().Len(got, 2)
-	s.Equal([]ChildUnit{{OUID: "child-a", Reach: ReachSubtree}}, got[0].ChildUnits.Units)
+	s.Equal([]tidsharing.ChildUnit{{OUID: "child-a", Reach: tidsharing.ReachSubtree}}, got[0].ChildUnits.Units)
 	s.Require().Len(got[0].Rules, 1)
 	s.Equal("assignments", got[0].Rules[0].FieldKey)
 	s.Equal([]string{"root-b"}, got[1].OtherTreeRoots.Units)
@@ -969,7 +1003,7 @@ func (s *StoreTestSuite) TestReplacePolicyContentsWrapsEachClearingFailure() {
 			s.clientAvailable()
 			tt.arrange()
 
-			err := s.store.ReplacePolicyContents(context.Background(), Policy{ID: "p1"}, 2)
+			err := s.store.ReplacePolicyContents(context.Background(), tidsharing.Policy{ID: "p1"}, 2)
 			s.Require().Error(err)
 			s.Contains(err.Error(), tt.wantMsg)
 			s.ErrorIs(err, failure)
@@ -1098,7 +1132,7 @@ func (s *StoreTestSuite) TestGetPolicyByInitiatorHydrates() {
 		Return([]map[string]interface{}{sectionsRow(`{"childUnits":{"mode":"selected"}}`)}, nil).Once()
 	s.expectHydrate("p1",
 		[]map[string]interface{}{
-			{"section": string(SectionChildUnits), "ou_id": childOU, "reach": string(ReachUnit)},
+			{"section": string(tidsharing.SectionChildUnits), "ou_id": childOU, "reach": string(tidsharing.ReachUnit)},
 		},
 		nil)
 
@@ -1107,7 +1141,7 @@ func (s *StoreTestSuite) TestGetPolicyByInitiatorHydrates() {
 	s.Require().NoError(err)
 	s.Equal(rootOU, p.InitiatingOUID)
 	s.Require().NotNil(p.ChildUnits)
-	s.Equal([]ChildUnit{{OUID: childOU, Reach: ReachUnit}}, p.ChildUnits.Units)
+	s.Equal([]tidsharing.ChildUnit{{OUID: childOU, Reach: tidsharing.ReachUnit}}, p.ChildUnits.Units)
 }
 
 // A failed read of an organization unit's values is reported, not reported as no values, which
@@ -1160,13 +1194,13 @@ func (s *StoreTestSuite) TestQueriesFallBackToTheConfiguredDeployment() {
 func (s *StoreTestSuite) TestRuleDocumentsKeepAbsentApartFromEmpty() {
 	cases := []struct {
 		name  string
-		rule  OverlayRule
-		check func(OverlayRule)
+		rule  tidsharing.OverlayRule
+		check func(tidsharing.OverlayRule)
 	}{
 		{
 			name: "omitted stays omitted",
-			rule: OverlayRule{Editable: true},
-			check: func(got OverlayRule) {
+			rule: tidsharing.OverlayRule{Editable: true},
+			check: func(got tidsharing.OverlayRule) {
 				s.Nil(got.AllowedValues)
 				s.Nil(got.Value)
 				s.Nil(got.ExcludedValues)
@@ -1174,16 +1208,16 @@ func (s *StoreTestSuite) TestRuleDocumentsKeepAbsentApartFromEmpty() {
 		},
 		{
 			name: "explicitly empty stays empty",
-			rule: OverlayRule{Editable: true, AllowedValues: members()},
-			check: func(got OverlayRule) {
+			rule: tidsharing.OverlayRule{Editable: true, AllowedValues: members()},
+			check: func(got tidsharing.OverlayRule) {
 				s.Require().NotNil(got.AllowedValues)
 				s.Empty(*got.AllowedValues)
 			},
 		},
 		{
 			name: "a populated set survives",
-			rule: OverlayRule{Editable: false, Value: members("a", "b"), ExcludedValues: members("c")},
-			check: func(got OverlayRule) {
+			rule: tidsharing.OverlayRule{Editable: false, Value: members("a", "b"), ExcludedValues: members("c")},
+			check: func(got tidsharing.OverlayRule) {
 				s.False(got.Editable)
 				s.Equal([]string{"a", "b"}, *got.Value)
 				s.Equal([]string{"c"}, *got.ExcludedValues)
@@ -1212,7 +1246,7 @@ func (s *StoreTestSuite) TestRuleDocumentsKeepAbsentApartFromEmpty() {
 // storing sets this way rather than one row per member in a bounded column.
 func (s *StoreTestSuite) TestARuleDocumentBoundsNoSingleMember() {
 	long := strings.Repeat("a", 4096)
-	encoded, err := json.Marshal(OverlayRule{Editable: true, AllowedValues: members(long)})
+	encoded, err := json.Marshal(tidsharing.OverlayRule{Editable: true, AllowedValues: members(long)})
 	s.Require().NoError(err)
 
 	got, err := hydrateRule(map[string]interface{}{
@@ -1317,7 +1351,7 @@ func (s *StoreTestSuite) TestListPoliciesIssuedByHydrates() {
 	s.Require().Len(got, 1)
 	s.Equal(rootOU, got[0].InitiatingOUID)
 	s.Require().NotNil(got[0].ChildUnits)
-	s.Equal(ChildUnitsAll, got[0].ChildUnits.Mode)
+	s.Equal(tidsharing.ChildUnitsAll, got[0].ChildUnits.Mode)
 }
 
 // A failed read is reported, not read as an organization unit that issued nothing, which would let

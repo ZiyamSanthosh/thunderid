@@ -440,6 +440,12 @@ type RuntimeCryptoProvider interface {
 	GetSupportedEncryptionAlgorithms() []string
 }
 
+// ConfigCryptoProvider encrypts and decrypts the values of secret properties.
+type ConfigCryptoProvider interface {
+	Encrypt(ctx context.Context, content []byte) ([]byte, error)
+	Decrypt(ctx context.Context, content []byte) ([]byte, error)
+}
+
 // IdentityGovernanceProvider checks access, records granted activity, and applies lifecycle operations.
 type IdentityGovernanceProvider interface {
 	// EvaluateAccess reports whether the identity may be used at the plane and authentication method;

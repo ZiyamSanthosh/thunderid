@@ -17,13 +17,6 @@ import (
 // so a lock and a lifespan that never end read alike.
 const permanentUnlockAt = authnprovidercm.UnboundedValidUntil
 
-// LockReason says why an account-wide lock entry exists. Descriptive only; the unlock time decides
-// expiry.
-type LockReason string
-
-// lockReasonPostSuspension marks the account-wide lock written on unsuspend.
-const lockReasonPostSuspension LockReason = "POST_SUSPENDED"
-
 // granularity is what a lock holds: the authentication method that failed, or the whole account.
 type granularity string
 

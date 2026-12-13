@@ -24,6 +24,9 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/outboundauth/httpauth"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -32,7 +35,10 @@ import (
 type HTTPConnectionProvider interface {
 	// GetResolvedConnection returns the connection's URL, timeout and headers with its
 	// authentication applied, or ErrorNotFound when the connection does not exist.
-	GetResolvedConnection(ctx context.Context, id string) (*ResolvedHTTPConnection, *tidcommon.ServiceError)
+	GetResolvedConnection(
+		ctx context.Context,
+		id string,
+	) (*tidhttpconnection.ResolvedHTTPConnection, *tidcommon.ServiceError)
 }
 
 // HTTPConnectionServiceInterface defines HTTP connection management operations. A connection's
@@ -40,20 +46,26 @@ type HTTPConnectionProvider interface {
 // decision, made before an update.
 type HTTPConnectionServiceInterface interface {
 	HTTPConnectionProvider
-	CreateHTTPConnection(ctx context.Context, connection HTTPConnection) (*HTTPConnection, *tidcommon.ServiceError)
-	ListHTTPConnections(ctx context.Context) ([]HTTPConnection, *tidcommon.ServiceError)
-	GetHTTPConnection(ctx context.Context, id string) (*HTTPConnection, *tidcommon.ServiceError)
-	UpdateHTTPConnection(ctx context.Context, id string, connection HTTPConnection) (
-		*HTTPConnection, *tidcommon.ServiceError)
+	CreateHTTPConnection(
+		ctx context.Context,
+		connection tidhttpconnection.HTTPConnection,
+	) (*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError)
+	ListHTTPConnections(ctx context.Context) ([]tidhttpconnection.HTTPConnection, *tidcommon.ServiceError)
+	GetHTTPConnection(ctx context.Context, id string) (*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError)
+	UpdateHTTPConnection(ctx context.Context, id string, connection tidhttpconnection.HTTPConnection) (
+		*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError)
 	DeleteHTTPConnection(ctx context.Context, id string) *tidcommon.ServiceError
 	GetHTTPConnectionUsages(ctx context.Context, id string) (
-		*resourcedependency.DependenciesResponse, *tidcommon.ServiceError)
+		*tidservices.DependenciesResponse, *tidcommon.ServiceError)
 	SetDependencyRegistry(registry resourcedependency.Registry)
-	ValidateHTTPConnection(ctx context.Context, connection *HTTPConnection) *tidcommon.ServiceError
-	ResolveConnectionOU(ctx context.Context, connection *HTTPConnection) *tidcommon.ServiceError
-	ValidateHTTPConnectionCreate(ctx context.Context, connection *HTTPConnection) *tidcommon.ServiceError
-	ValidateHTTPConnectionUpdate(ctx context.Context, existing *HTTPConnection,
-		connection *HTTPConnection) *tidcommon.ServiceError
+	ValidateHTTPConnection(ctx context.Context, connection *tidhttpconnection.HTTPConnection) *tidcommon.ServiceError
+	ResolveConnectionOU(ctx context.Context, connection *tidhttpconnection.HTTPConnection) *tidcommon.ServiceError
+	ValidateHTTPConnectionCreate(
+		ctx context.Context,
+		connection *tidhttpconnection.HTTPConnection,
+	) *tidcommon.ServiceError
+	ValidateHTTPConnectionUpdate(ctx context.Context, existing *tidhttpconnection.HTTPConnection,
+		connection *tidhttpconnection.HTTPConnection) *tidcommon.ServiceError
 }
 
 // httpConnectionService validates and manages HTTP connections.
@@ -66,7 +78,7 @@ type httpConnectionService struct {
 }
 
 // ownerErrors are the errors given when the organization unit of an HTTP connection is refused.
-var ownerErrors = ou.OwnerErrors{
+var ownerErrors = tidou.OwnerErrors{
 	Required: ErrorOURequired,
 	NotFound: ErrorInvalidOU,
 	Changed:  ErrorOUUpdateNotAllowed,
@@ -88,7 +100,7 @@ func newHTTPConnectionService(store httpConnectionStoreInterface,
 // GetResolvedConnection returns a connection ready to call, its headers carrying the decrypted
 // credential. The authentication refuses a credential that would cross the network in clear.
 func (s *httpConnectionService) GetResolvedConnection(ctx context.Context, id string) (
-	*ResolvedHTTPConnection, *tidcommon.ServiceError) {
+	*tidhttpconnection.ResolvedHTTPConnection, *tidcommon.ServiceError) {
 	connection, svcErr := s.GetHTTPConnection(ctx, id)
 	if svcErr != nil {
 		return nil, svcErr
@@ -120,7 +132,7 @@ func (s *httpConnectionService) GetResolvedConnection(ctx context.Context, id st
 			log.Error(err), log.String("connectionID", id))
 		return nil, &tidcommon.InternalServerError
 	}
-	return &ResolvedHTTPConnection{
+	return &tidhttpconnection.ResolvedHTTPConnection{
 		URL:     connection.URL,
 		Timeout: time.Duration(connection.TimeoutMS) * time.Millisecond,
 		Headers: headers,
@@ -128,8 +140,8 @@ func (s *httpConnectionService) GetResolvedConnection(ctx context.Context, id st
 }
 
 // CreateHTTPConnection validates and stores a connection.
-func (s *httpConnectionService) CreateHTTPConnection(ctx context.Context, connection HTTPConnection) (
-	*HTTPConnection, *tidcommon.ServiceError) {
+func (s *httpConnectionService) CreateHTTPConnection(ctx context.Context, connection tidhttpconnection.HTTPConnection) (
+	*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError) {
 	created, svcErr := s.createHTTPConnection(ctx, connection)
 	var connectionID string
 	if svcErr == nil {
@@ -140,8 +152,8 @@ func (s *httpConnectionService) CreateHTTPConnection(ctx context.Context, connec
 }
 
 // createHTTPConnection validates and stores a connection without publishing its audit event.
-func (s *httpConnectionService) createHTTPConnection(ctx context.Context, connection HTTPConnection) (
-	*HTTPConnection, *tidcommon.ServiceError) {
+func (s *httpConnectionService) createHTTPConnection(ctx context.Context, connection tidhttpconnection.HTTPConnection) (
+	*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError) {
 	if svcErr := s.checkCreate(ctx, &connection); svcErr != nil {
 		return nil, svcErr
 	}
@@ -169,7 +181,7 @@ func (s *httpConnectionService) createHTTPConnection(ctx context.Context, connec
 }
 
 // ListHTTPConnections returns all HTTP connections.
-func (s *httpConnectionService) ListHTTPConnections(ctx context.Context) ([]HTTPConnection,
+func (s *httpConnectionService) ListHTTPConnections(ctx context.Context) ([]tidhttpconnection.HTTPConnection,
 	*tidcommon.ServiceError) {
 	connections, err := s.store.ListHTTPConnections(ctx)
 	if err != nil {
@@ -183,7 +195,7 @@ func (s *httpConnectionService) ListHTTPConnections(ctx context.Context) ([]HTTP
 }
 
 // GetHTTPConnection returns a connection by ID, or ErrorNotFound when it does not exist.
-func (s *httpConnectionService) GetHTTPConnection(ctx context.Context, id string) (*HTTPConnection,
+func (s *httpConnectionService) GetHTTPConnection(ctx context.Context, id string) (*tidhttpconnection.HTTPConnection,
 	*tidcommon.ServiceError) {
 	if strings.TrimSpace(id) == "" {
 		return nil, &ErrorNotFound
@@ -200,8 +212,12 @@ func (s *httpConnectionService) GetHTTPConnection(ctx context.Context, id string
 }
 
 // UpdateHTTPConnection validates a connection and replaces the stored one.
-func (s *httpConnectionService) UpdateHTTPConnection(ctx context.Context, id string, connection HTTPConnection) (
-	*HTTPConnection, *tidcommon.ServiceError) {
+func (s *httpConnectionService) UpdateHTTPConnection(
+	ctx context.Context,
+	id string,
+	connection tidhttpconnection.HTTPConnection,
+) (
+	*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError) {
 	updated, svcErr := s.updateHTTPConnection(ctx, id, connection)
 	s.publishConnectionEvent(ctx, audit.EventConnectionUpdate, audit.ActionUpdate, id, svcErr)
 	return updated, svcErr
@@ -209,8 +225,12 @@ func (s *httpConnectionService) UpdateHTTPConnection(ctx context.Context, id str
 
 // updateHTTPConnection validates a connection and replaces the stored one without publishing its audit
 // event.
-func (s *httpConnectionService) updateHTTPConnection(ctx context.Context, id string, connection HTTPConnection) (
-	*HTTPConnection, *tidcommon.ServiceError) {
+func (s *httpConnectionService) updateHTTPConnection(
+	ctx context.Context,
+	id string,
+	connection tidhttpconnection.HTTPConnection,
+) (
+	*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError) {
 	if svcErr := s.checkUpdate(ctx, &connection); svcErr != nil {
 		return nil, svcErr
 	}
@@ -285,13 +305,13 @@ func (s *httpConnectionService) publishConnectionEvent(ctx context.Context, name
 
 // GetHTTPConnectionUsages returns the resources that use a connection.
 func (s *httpConnectionService) GetHTTPConnectionUsages(ctx context.Context, id string) (
-	*resourcedependency.DependenciesResponse, *tidcommon.ServiceError) {
+	*tidservices.DependenciesResponse, *tidcommon.ServiceError) {
 	if _, svcErr := s.GetHTTPConnection(ctx, id); svcErr != nil {
 		return nil, svcErr
 	}
 	if s.dependencyRegistry == nil {
 		s.logger.Warn(ctx, "Dependency registry not set; returning unknown usages", log.String("connectionID", id))
-		return &resourcedependency.DependenciesResponse{Usages: []resourcedependency.ResourceDependency{}}, nil
+		return &tidservices.DependenciesResponse{Usages: []tidservices.ResourceDependency{}}, nil
 	}
 	result, err := s.dependencyRegistry.GetDependencies(ctx, resourcedependency.ResourceTypeHTTPConnection, id)
 	if err != nil {
@@ -338,7 +358,7 @@ func (s *httpConnectionService) ensureNoBlockingDependencies(ctx context.Context
 // ValidateHTTPConnection runs the checks create and update run on the connection alone, normalizing it
 // in place.
 func (s *httpConnectionService) ValidateHTTPConnection(ctx context.Context,
-	connection *HTTPConnection) *tidcommon.ServiceError {
+	connection *tidhttpconnection.HTTPConnection) *tidcommon.ServiceError {
 	return s.validate(ctx, connection)
 }
 
@@ -346,7 +366,7 @@ func (s *httpConnectionService) ValidateHTTPConnection(ctx context.Context,
 // normalizing the connection in place. The store's refusals of a taken ID or name are read rather than
 // written.
 func (s *httpConnectionService) ValidateHTTPConnectionCreate(ctx context.Context,
-	connection *HTTPConnection) *tidcommon.ServiceError {
+	connection *tidhttpconnection.HTTPConnection) *tidcommon.ServiceError {
 	if svcErr := s.checkCreate(ctx, connection); svcErr != nil {
 		return svcErr
 	}
@@ -361,8 +381,11 @@ func (s *httpConnectionService) ValidateHTTPConnectionCreate(ctx context.Context
 // ValidateHTTPConnectionUpdate reports what UpdateHTTPConnection would refuse of an update to existing,
 // as read by the caller, without writing, normalizing the connection in place. The store's refusals are
 // read rather than written.
-func (s *httpConnectionService) ValidateHTTPConnectionUpdate(ctx context.Context, existing *HTTPConnection,
-	connection *HTTPConnection) *tidcommon.ServiceError {
+func (s *httpConnectionService) ValidateHTTPConnectionUpdate(
+	ctx context.Context,
+	existing *tidhttpconnection.HTTPConnection,
+	connection *tidhttpconnection.HTTPConnection,
+) *tidcommon.ServiceError {
 	if svcErr := s.checkUpdate(ctx, connection); svcErr != nil {
 		return svcErr
 	}
@@ -378,7 +401,10 @@ func (s *httpConnectionService) ValidateHTTPConnectionUpdate(ctx context.Context
 
 // checkCreate runs the checks a create makes before it writes, normalizing the connection in place and resolving
 // its owner.
-func (s *httpConnectionService) checkCreate(ctx context.Context, connection *HTTPConnection) *tidcommon.ServiceError {
+func (s *httpConnectionService) checkCreate(
+	ctx context.Context,
+	connection *tidhttpconnection.HTTPConnection,
+) *tidcommon.ServiceError {
 	if svcErr := declarativeresource.CheckDeclarativeCreate(); svcErr != nil {
 		return svcErr
 	}
@@ -389,7 +415,10 @@ func (s *httpConnectionService) checkCreate(ctx context.Context, connection *HTT
 }
 
 // checkUpdate runs the checks an update makes before it writes, normalizing the connection in place.
-func (s *httpConnectionService) checkUpdate(ctx context.Context, connection *HTTPConnection) *tidcommon.ServiceError {
+func (s *httpConnectionService) checkUpdate(
+	ctx context.Context,
+	connection *tidhttpconnection.HTTPConnection,
+) *tidcommon.ServiceError {
 	if svcErr := declarativeresource.CheckDeclarativeUpdate(); svcErr != nil {
 		return svcErr
 	}
@@ -399,7 +428,7 @@ func (s *httpConnectionService) checkUpdate(ctx context.Context, connection *HTT
 // checkNameFree returns ErrorAlreadyExists when another connection, stored or declared, has the
 // connection's name.
 func (s *httpConnectionService) checkNameFree(ctx context.Context,
-	connection HTTPConnection) *tidcommon.ServiceError {
+	connection tidhttpconnection.HTTPConnection) *tidcommon.ServiceError {
 	named, err := s.store.GetHTTPConnectionByName(ctx, connection.Name)
 	if err != nil {
 		s.logger.Error(ctx, "Failed to get HTTP connection by name", log.Error(err),
@@ -413,7 +442,10 @@ func (s *httpConnectionService) checkNameFree(ctx context.Context,
 }
 
 // validate checks a connection and normalizes it in place for storage.
-func (s *httpConnectionService) validate(ctx context.Context, connection *HTTPConnection) *tidcommon.ServiceError {
+func (s *httpConnectionService) validate(
+	ctx context.Context,
+	connection *tidhttpconnection.HTTPConnection,
+) *tidcommon.ServiceError {
 	connection.Name = strings.TrimSpace(connection.Name)
 	if connection.Name == "" || utf8.RuneCountInString(connection.Name) > maxNameLength {
 		return &ErrorInvalidName
@@ -439,8 +471,8 @@ func (s *httpConnectionService) validate(ctx context.Context, connection *HTTPCo
 }
 
 // validateHeaders trims plain headers and checks that each is valid, not repeated and not reserved.
-func (s *httpConnectionService) validateHeaders(connection *HTTPConnection) *tidcommon.ServiceError {
-	headers := make([]Header, 0, len(connection.Headers))
+func (s *httpConnectionService) validateHeaders(connection *tidhttpconnection.HTTPConnection) *tidcommon.ServiceError {
+	headers := make([]tidhttpconnection.Header, 0, len(connection.Headers))
 	seen := make(map[string]bool, len(connection.Headers))
 	for _, header := range connection.Headers {
 		name := strings.TrimSpace(header.Name)
@@ -450,7 +482,7 @@ func (s *httpConnectionService) validateHeaders(connection *HTTPConnection) *tid
 			return &ErrorInvalidHeaders
 		}
 		seen[canonical] = true
-		headers = append(headers, Header{Name: name, Value: header.Value})
+		headers = append(headers, tidhttpconnection.Header{Name: name, Value: header.Value})
 	}
 	connection.Headers = headers
 	return nil
@@ -458,8 +490,11 @@ func (s *httpConnectionService) validateHeaders(connection *HTTPConnection) *tid
 
 // validateAuthentication checks the connection's outbound authentication against its method, and
 // that no plain header repeats a header the method sets.
-func (s *httpConnectionService) validateAuthentication(ctx context.Context, connection *HTTPConnection,
-	endpoint *url.URL) *tidcommon.ServiceError {
+func (s *httpConnectionService) validateAuthentication(
+	ctx context.Context,
+	connection *tidhttpconnection.HTTPConnection,
+	endpoint *url.URL,
+) *tidcommon.ServiceError {
 	authConfig, err := outboundauth.FromProperties(connection.AuthProperties)
 	if err != nil {
 		s.logger.Error(ctx, "Failed to read HTTP connection authentication", log.Error(err))
@@ -503,7 +538,7 @@ func (s *httpConnectionService) validateAuthentication(ctx context.Context, conn
 // handle, and a handle is resolved to the id of the unit it names; when both are given the id wins. A connection has
 // to name an organization unit, and it has to exist.
 func (s *httpConnectionService) ResolveConnectionOU(
-	ctx context.Context, connection *HTTPConnection,
+	ctx context.Context, connection *tidhttpconnection.HTTPConnection,
 ) *tidcommon.ServiceError {
 	ouID, svcErr := s.ouService.ResolveOwner(ctx, connection.OUID, connection.OUHandle, ownerErrors)
 	if svcErr != nil {
@@ -515,7 +550,7 @@ func (s *httpConnectionService) ResolveConnectionOU(
 
 // checkOwnerUnchanged keeps the owner of a connection being updated. An owner cannot change; leaving it out keeps the
 // one the connection has.
-func (s *httpConnectionService) checkOwnerUnchanged(ctx context.Context, connection *HTTPConnection,
+func (s *httpConnectionService) checkOwnerUnchanged(ctx context.Context, connection *tidhttpconnection.HTTPConnection,
 	currentOUID string) *tidcommon.ServiceError {
 	ouID, svcErr := s.ouService.ResolveOwnerForUpdate(
 		ctx, connection.OUID, connection.OUHandle, currentOUID, ownerErrors)

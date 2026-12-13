@@ -6,6 +6,7 @@ package application
 import (
 	"context"
 
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/entity"
@@ -14,7 +15,7 @@ import (
 )
 
 // ApplicationSharingType is the sharing framework's identifier for applications.
-const ApplicationSharingType sharing.ResourceType = resourceTypeApplication
+const ApplicationSharingType tidsharing.ResourceType = resourceTypeApplication
 
 // applicationSharingDeclaration is how an application participates in sharing.
 //
@@ -31,7 +32,7 @@ func newApplicationSharingDeclaration(service ApplicationServiceInterface) *appl
 }
 
 // ResourceType identifies applications to the sharing framework.
-func (d *applicationSharingDeclaration) ResourceType() sharing.ResourceType {
+func (d *applicationSharingDeclaration) ResourceType() tidsharing.ResourceType {
 	return ApplicationSharingType
 }
 

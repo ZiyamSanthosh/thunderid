@@ -7,10 +7,10 @@ import (
 	"context"
 	"errors"
 
-	"github.com/thunder-id/thunderid/internal/notification/common"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -20,12 +20,15 @@ type notificationFileBasedStore struct {
 
 // Create implements declarativeresource.Storer interface for resource loader
 func (f *notificationFileBasedStore) Create(id string, data interface{}) error {
-	sender := data.(*common.NotificationSenderDTO)
+	sender := data.(*tidnotificationsender.NotificationSenderDTO)
 	return f.createSender(context.Background(), *sender)
 }
 
 // createSender implements notificationStoreInterface.
-func (f *notificationFileBasedStore) createSender(ctx context.Context, sender common.NotificationSenderDTO) error {
+func (f *notificationFileBasedStore) createSender(
+	ctx context.Context,
+	sender tidnotificationsender.NotificationSenderDTO,
+) error {
 	return f.GenericFileBasedStore.Create(sender.ID, &sender)
 }
 
@@ -36,12 +39,12 @@ func (f *notificationFileBasedStore) deleteSender(ctx context.Context, id string
 
 // getSenderByID implements notificationStoreInterface.
 func (f *notificationFileBasedStore) getSenderByID(
-	ctx context.Context, id string) (*common.NotificationSenderDTO, error) {
+	ctx context.Context, id string) (*tidnotificationsender.NotificationSenderDTO, error) {
 	data, err := f.GenericFileBasedStore.Get(id)
 	if err != nil {
 		return nil, err
 	}
-	sender, ok := data.(*common.NotificationSenderDTO)
+	sender, ok := data.(*tidnotificationsender.NotificationSenderDTO)
 	if !ok {
 		declarativeresource.LogTypeAssertionError("notification sender", id)
 		return nil, errors.New("notification sender data corrupted")
@@ -51,26 +54,28 @@ func (f *notificationFileBasedStore) getSenderByID(
 
 // getSenderByName implements notificationStoreInterface.
 func (f *notificationFileBasedStore) getSenderByName(
-	ctx context.Context, name string) (*common.NotificationSenderDTO, error) {
+	ctx context.Context, name string) (*tidnotificationsender.NotificationSenderDTO, error) {
 	data, err := f.GenericFileBasedStore.GetByField(name, func(d interface{}) string {
-		return d.(*common.NotificationSenderDTO).Name
+		return d.(*tidnotificationsender.NotificationSenderDTO).Name
 	})
 	if err != nil {
 		return nil, nil // Return nil for not found to match original behavior
 	}
-	return data.(*common.NotificationSenderDTO), nil
+	return data.(*tidnotificationsender.NotificationSenderDTO), nil
 }
 
 // listSenders implements notificationStoreInterface.
-func (f *notificationFileBasedStore) listSenders(ctx context.Context) ([]common.NotificationSenderDTO, error) {
+func (f *notificationFileBasedStore) listSenders(
+	ctx context.Context,
+) ([]tidnotificationsender.NotificationSenderDTO, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
 	}
 
-	senderList := make([]common.NotificationSenderDTO, 0)
+	senderList := make([]tidnotificationsender.NotificationSenderDTO, 0)
 	for _, item := range list {
-		if sender, ok := item.Data.(*common.NotificationSenderDTO); ok {
+		if sender, ok := item.Data.(*tidnotificationsender.NotificationSenderDTO); ok {
 			senderList = append(senderList, *sender)
 		}
 	}
@@ -79,13 +84,15 @@ func (f *notificationFileBasedStore) listSenders(ctx context.Context) ([]common.
 
 // listSendersByType implements notificationStoreInterface.
 func (f *notificationFileBasedStore) listSendersByType(
-	ctx context.Context, senderType common.NotificationSenderType) ([]common.NotificationSenderDTO, error) {
+	ctx context.Context,
+	senderType tidnotificationsender.NotificationSenderType,
+) ([]tidnotificationsender.NotificationSenderDTO, error) {
 	all, err := f.listSenders(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	senderList := make([]common.NotificationSenderDTO, 0)
+	senderList := make([]tidnotificationsender.NotificationSenderDTO, 0)
 	for _, sender := range all {
 		if sender.Type == senderType {
 			senderList = append(senderList, sender)
@@ -96,7 +103,7 @@ func (f *notificationFileBasedStore) listSendersByType(
 
 // updateSender implements notificationStoreInterface.
 func (f *notificationFileBasedStore) updateSender(
-	ctx context.Context, id string, sender common.NotificationSenderDTO) error {
+	ctx context.Context, id string, sender tidnotificationsender.NotificationSenderDTO) error {
 	return errors.New("updateSender is not supported in file-based store")
 }
 

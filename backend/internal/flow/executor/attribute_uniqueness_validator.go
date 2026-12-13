@@ -13,6 +13,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/core"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -82,7 +83,7 @@ func (e *attributeUniquenessValidator) Execute(ctx *providers.NodeContext) (*pro
 		return execResp, nil
 	}
 
-	category := entitytype.TypeCategory(categoryName)
+	category := tidentitytype.TypeCategory(categoryName)
 	if !category.IsValid() {
 		return nil, fmt.Errorf("invalid category: %s", category)
 	}
@@ -129,7 +130,7 @@ func (e *attributeUniquenessValidator) Execute(ctx *providers.NodeContext) (*pro
 
 // reaskInput builds the input that asks for a conflicting value again. It takes the display name, type
 // and choices from the schema attribute when the schema has it, and is a plain required text input otherwise.
-func (e *attributeUniquenessValidator) reaskInput(ctx context.Context, category entitytype.TypeCategory,
+func (e *attributeUniquenessValidator) reaskInput(ctx context.Context, category tidentitytype.TypeCategory,
 	entityType, attr string) providers.Input {
 	input := providers.Input{Identifier: attr, Type: providers.InputTypeText, Required: true}
 	attrs, svcErr := e.entityTypeService.GetAttributes(ctx, category, entityType,

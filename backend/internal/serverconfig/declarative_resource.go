@@ -11,12 +11,13 @@ import (
 	"gopkg.in/yaml.v3"
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 )
 
 // loadDeclarativeResources loads the read-only server-config documents from declarative files into the
 // file store. Each document is validated through the same per-section handler that validates API writes.
 func loadDeclarativeResources(fileStore *fileBasedStore,
-	handlers map[ConfigName]ServerConfigHandlerInterface) error {
+	handlers map[tidserverconfig.ConfigName]ServerConfigHandlerInterface) error {
 	resourceConfig := declarativeresource.ResourceConfig{
 		ResourceType:  "ServerConfig",
 		DirectoryName: "server_configs",
@@ -50,13 +51,13 @@ func parseServerConfigDoc(data []byte) (interface{}, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &serverConfigDoc{Name: ConfigName(doc.Name), Value: value}, nil
+	return &serverConfigDoc{Name: tidserverconfig.ConfigName(doc.Name), Value: value}, nil
 }
 
 // validateServerConfigDoc gates the name, rejects duplicates already loaded, then decodes the value and
 // routes it to the handler's Validate (no prior layers, since this document is the read-only layer itself).
 func validateServerConfigDoc(data interface{}, fileStore *fileBasedStore,
-	handlers map[ConfigName]ServerConfigHandlerInterface) error {
+	handlers map[tidserverconfig.ConfigName]ServerConfigHandlerInterface) error {
 	doc, ok := data.(*serverConfigDoc)
 	if !ok {
 		return fmt.Errorf("serverconfig: unexpected declarative type %T", data)

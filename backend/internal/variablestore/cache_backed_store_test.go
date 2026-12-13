@@ -10,20 +10,21 @@ import (
 	"time"
 
 	"github.com/thunder-id/thunderid/internal/system/cache"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 )
 
 // countingStore records how often it was read, so a test can tell a cache hit from a miss.
 type countingStore struct {
 	storeInterface
-	variable  *Variable
+	variable  *tidvariable.Variable
 	secret    *Secret
 	reads     int
 	writeErr  error
 	deleteErr error
 }
 
-func (c *countingStore) GetVariable(context.Context, string) (*Variable, error) {
+func (c *countingStore) GetVariable(context.Context, string) (*tidvariable.Variable, error) {
 	c.reads++
 	return c.variable, nil
 }
@@ -33,7 +34,7 @@ func (c *countingStore) GetSecret(context.Context, string) (*Secret, error) {
 	return c.secret, nil
 }
 
-func (c *countingStore) UpsertVariable(_ context.Context, v Variable) (bool, error) {
+func (c *countingStore) UpsertVariable(_ context.Context, v tidvariable.Variable) (bool, error) {
 	if c.writeErr != nil {
 		return false, c.writeErr
 	}
@@ -98,16 +99,16 @@ func (c *countingStore) UpsertSecret(_ context.Context, name, _, description str
 // heldValue is what the database holds for the name these tests read.
 const heldValue = "db.internal"
 
-func newTestCaches() (cache.CacheInterface[*Variable], cache.CacheInterface[*Secret]) {
+func newTestCaches() (cache.CacheInterface[*tidvariable.Variable], cache.CacheInterface[*Secret]) {
 	manager := cache.Initialize(engineconfig.CacheConfig{Size: 100, TTL: 300}, "test-deployment")
-	return cache.GetCache[*Variable](manager, "TestVariableCache"),
+	return cache.GetCache[*tidvariable.Variable](manager, "TestVariableCache"),
 		cache.GetCache[*Secret](manager, "TestSecretCache")
 }
 
 // A second read of the same name is served without going to the database. This is the whole point:
 // a value resolved on every authentication must not be a query each time.
 func TestASecondReadIsServedFromTheCache(t *testing.T) {
-	inner := &countingStore{variable: &Variable{Name: "DB_HOST", Value: heldValue}}
+	inner := &countingStore{variable: &tidvariable.Variable{Name: "DB_HOST", Value: heldValue}}
 	vars, secrets := newTestCaches()
 	store := newCacheBackedStore(inner, vars, secrets)
 	ctx := context.Background()
@@ -132,7 +133,7 @@ func TestASecondReadIsServedFromTheCache(t *testing.T) {
 // A write drops the cached entry, so the next read sees what was written rather than what it
 // replaced. This is what makes rotating a value take effect at once.
 func TestAWriteMakesTheNextReadSeeIt(t *testing.T) {
-	inner := &countingStore{variable: &Variable{Name: "DB_HOST", Value: "old.internal"}}
+	inner := &countingStore{variable: &tidvariable.Variable{Name: "DB_HOST", Value: "old.internal"}}
 	vars, secrets := newTestCaches()
 	store := newCacheBackedStore(inner, vars, secrets)
 	ctx := context.Background()
@@ -140,7 +141,7 @@ func TestAWriteMakesTheNextReadSeeIt(t *testing.T) {
 	if _, err := store.GetVariable(ctx, "DB_HOST"); err != nil {
 		t.Fatalf("priming read: %v", err)
 	}
-	if _, err := store.UpsertVariable(ctx, Variable{Name: "DB_HOST", Value: "new.internal"}); err != nil {
+	if _, err := store.UpsertVariable(ctx, tidvariable.Variable{Name: "DB_HOST", Value: "new.internal"}); err != nil {
 		t.Fatalf("write: %v", err)
 	}
 
@@ -164,7 +165,7 @@ func TestADeleteMakesTheNextReadMiss(t *testing.T) {
 	}{
 		{
 			name:  "variable",
-			inner: &countingStore{variable: &Variable{Name: "DB_HOST", Value: heldValue}},
+			inner: &countingStore{variable: &tidvariable.Variable{Name: "DB_HOST", Value: heldValue}},
 			resolve: func(store storeInterface) (bool, error) {
 				variable, err := store.GetVariable(context.Background(), "DB_HOST")
 				return variable != nil, err
@@ -219,7 +220,7 @@ func TestADeleteMakesTheNextReadMiss(t *testing.T) {
 // the entry would only cost a read, but answering from a refreshed one would be wrong.
 func TestAFailedWriteDoesNotChangeWhatIsRead(t *testing.T) {
 	inner := &countingStore{
-		variable: &Variable{Name: "DB_HOST", Value: heldValue},
+		variable: &tidvariable.Variable{Name: "DB_HOST", Value: heldValue},
 		writeErr: errors.New("the database is unreachable"),
 	}
 	vars, secrets := newTestCaches()
@@ -229,7 +230,7 @@ func TestAFailedWriteDoesNotChangeWhatIsRead(t *testing.T) {
 	if _, err := store.GetVariable(ctx, "DB_HOST"); err != nil {
 		t.Fatalf("priming read: %v", err)
 	}
-	if _, err := store.UpsertVariable(ctx, Variable{Name: "DB_HOST", Value: "never.stored"}); err == nil {
+	if _, err := store.UpsertVariable(ctx, tidvariable.Variable{Name: "DB_HOST", Value: "never.stored"}); err == nil {
 		t.Fatal("the write was reported as succeeding")
 	}
 
@@ -291,7 +292,7 @@ func TestNothingCachedForASecretHoldsItsValue(t *testing.T) {
 func TestADeleteOfManyNamesMakesTheNextReadsMiss(t *testing.T) {
 	ctx := context.Background()
 	vars, secrets := newTestCaches()
-	inner := &countingStore{variable: &Variable{Name: "DB_HOST", Value: heldValue},
+	inner := &countingStore{variable: &tidvariable.Variable{Name: "DB_HOST", Value: heldValue},
 		secret: &Secret{Name: "API_KEY", Exists: true}}
 	store := newCacheBackedStore(inner, vars, secrets)
 	if _, err := store.GetVariable(ctx, "DB_HOST"); err != nil {
@@ -325,7 +326,7 @@ func TestADeleteOfManyNamesMakesTheNextReadsMiss(t *testing.T) {
 func TestAFailedDeleteOfManyNamesKeepsTheCache(t *testing.T) {
 	ctx := context.Background()
 	vars, secrets := newTestCaches()
-	inner := &countingStore{variable: &Variable{Name: "DB_HOST", Value: heldValue}}
+	inner := &countingStore{variable: &tidvariable.Variable{Name: "DB_HOST", Value: heldValue}}
 	store := newCacheBackedStore(inner, vars, secrets)
 	if _, err := store.GetVariable(ctx, "DB_HOST"); err != nil {
 		t.Fatalf("priming read: %v", err)

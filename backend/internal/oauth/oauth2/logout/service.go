@@ -18,6 +18,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/jose/jwt"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -117,7 +118,7 @@ func (s *logoutService) InitiateSignOutFlow(
 	forwardedQueryParams := sysutils.FilterSensitiveQueryParams(
 		filterQueryParams(resolution.QueryParams, constants.RequestParamIDTokenHint))
 
-	initContext := &flowexec.FlowInitContext{
+	initContext := &tidflowexec.FlowInitContext{
 		ApplicationID: resolution.AppID,
 		FlowType:      string(providers.FlowTypeSignOut),
 		InitiatorRequest: &providers.InitiatorRequest{

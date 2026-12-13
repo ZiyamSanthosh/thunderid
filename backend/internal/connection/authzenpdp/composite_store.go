@@ -9,6 +9,7 @@ import (
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
 )
 
 // ErrAuthZENPDPIsImmutable is returned when attempting to modify a declarative AuthZEN PDP connection.
@@ -26,20 +27,24 @@ func newCompositeStore(fileStore, dbStore authZENPDPStoreInterface) authZENPDPSt
 }
 
 // CreateAuthZENPDP writes mutable connections to the database store.
-func (s *compositeStore) CreateAuthZENPDP(ctx context.Context, connection AuthZENPDPConnection) error {
+func (s *compositeStore) CreateAuthZENPDP(ctx context.Context, connection tidauthzenpdp.AuthZENPDPConnection) error {
 	return s.dbStore.CreateAuthZENPDP(ctx, connection)
 }
 
 // UpdateAuthZENPDP rejects declarative connections and updates mutable connections.
-func (s *compositeStore) UpdateAuthZENPDP(ctx context.Context, id string, connection AuthZENPDPConnection) error {
+func (s *compositeStore) UpdateAuthZENPDP(
+	ctx context.Context,
+	id string,
+	connection tidauthzenpdp.AuthZENPDPConnection,
+) error {
 	return declarativeresource.CompositeUpdateHelper(
 		connection,
-		func(AuthZENPDPConnection) string { return id },
+		func(tidauthzenpdp.AuthZENPDPConnection) string { return id },
 		func(id string) (bool, error) {
 			found, err := s.fileStore.GetAuthZENPDP(ctx, id)
 			return found != nil, err
 		},
-		func(connection AuthZENPDPConnection) error {
+		func(connection tidauthzenpdp.AuthZENPDPConnection) error {
 			return s.dbStore.UpdateAuthZENPDP(ctx, id, connection)
 		},
 		ErrAuthZENPDPIsImmutable,
@@ -60,7 +65,7 @@ func (s *compositeStore) DeleteAuthZENPDP(ctx context.Context, id string) error 
 }
 
 // GetAuthZENPDP retrieves a connection by ID, preferring the database store.
-func (s *compositeStore) GetAuthZENPDP(ctx context.Context, id string) (*AuthZENPDPConnection, error) {
+func (s *compositeStore) GetAuthZENPDP(ctx context.Context, id string) (*tidauthzenpdp.AuthZENPDPConnection, error) {
 	connection, err := s.dbStore.GetAuthZENPDP(ctx, id)
 	if err != nil {
 		return nil, err
@@ -72,7 +77,10 @@ func (s *compositeStore) GetAuthZENPDP(ctx context.Context, id string) (*AuthZEN
 }
 
 // GetAuthZENPDPByName retrieves a connection by name, preferring the database store.
-func (s *compositeStore) GetAuthZENPDPByName(ctx context.Context, name string) (*AuthZENPDPConnection, error) {
+func (s *compositeStore) GetAuthZENPDPByName(
+	ctx context.Context,
+	name string,
+) (*tidauthzenpdp.AuthZENPDPConnection, error) {
 	connection, err := s.dbStore.GetAuthZENPDPByName(ctx, name)
 	if err != nil {
 		return nil, err
@@ -84,7 +92,7 @@ func (s *compositeStore) GetAuthZENPDPByName(ctx context.Context, name string) (
 }
 
 // ListAuthZENPDPs merges database and declarative connections, preferring database entries by ID.
-func (s *compositeStore) ListAuthZENPDPs(ctx context.Context) ([]AuthZENPDPConnection, error) {
+func (s *compositeStore) ListAuthZENPDPs(ctx context.Context) ([]tidauthzenpdp.AuthZENPDPConnection, error) {
 	dbCount, err := s.dbStore.CountAuthZENPDPs(ctx)
 	if err != nil {
 		return nil, err
@@ -96,8 +104,8 @@ func (s *compositeStore) ListAuthZENPDPs(ctx context.Context) ([]AuthZENPDPConne
 	connections, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		func() (int, error) { return dbCount, nil },
 		func() (int, error) { return fileCount, nil },
-		func(int) ([]AuthZENPDPConnection, error) { return s.dbStore.ListAuthZENPDPs(ctx) },
-		func(int) ([]AuthZENPDPConnection, error) { return s.fileStore.ListAuthZENPDPs(ctx) },
+		func(int) ([]tidauthzenpdp.AuthZENPDPConnection, error) { return s.dbStore.ListAuthZENPDPs(ctx) },
+		func(int) ([]tidauthzenpdp.AuthZENPDPConnection, error) { return s.fileStore.ListAuthZENPDPs(ctx) },
 		mergeAuthZENPDPConnections,
 		dbCount+fileCount,
 		0,
@@ -121,8 +129,8 @@ func (s *compositeStore) CountAuthZENPDPs(ctx context.Context) (int, error) {
 }
 
 // mergeAuthZENPDPConnections combines mutable and declarative connections by ID.
-func mergeAuthZENPDPConnections(db, file []AuthZENPDPConnection) []AuthZENPDPConnection {
-	result := make([]AuthZENPDPConnection, 0, len(db)+len(file))
+func mergeAuthZENPDPConnections(db, file []tidauthzenpdp.AuthZENPDPConnection) []tidauthzenpdp.AuthZENPDPConnection {
+	result := make([]tidauthzenpdp.AuthZENPDPConnection, 0, len(db)+len(file))
 	seen := make(map[string]struct{}, len(db)+len(file))
 	for _, connection := range db {
 		if _, exists := seen[connection.ID]; exists {

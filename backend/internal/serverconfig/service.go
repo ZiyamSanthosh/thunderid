@@ -18,6 +18,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/observability/event"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -26,22 +27,23 @@ const loggerComponentName = "ServerConfigService"
 
 // ServerConfigService defines the interface for the server config service.
 type ServerConfigService interface {
-	ListConfigNames(ctx context.Context) ([]ConfigName, *common.ServiceError)
-	GetConfig(ctx context.Context, name ConfigName) (ServerConfigLayers, *common.ServiceError)
+	ListConfigNames(ctx context.Context) ([]tidserverconfig.ConfigName, *common.ServiceError)
+	GetConfig(
+		ctx context.Context,
+		name tidserverconfig.ConfigName,
+	) (tidserverconfig.ServerConfigLayers, *common.ServiceError)
 	GetReadOnlyConfig(ctx context.Context, name string) (any, *common.ServiceError)
 	GetWritableConfig(ctx context.Context, name string) (any, *common.ServiceError)
 	GetMergedConfig(ctx context.Context, name string) (any, *common.ServiceError)
-	SetConfig(ctx context.Context, name ConfigName, value json.RawMessage) *common.ServiceError
+	SetConfig(ctx context.Context, name tidserverconfig.ConfigName, value json.RawMessage) *common.ServiceError
 	// UpdateConfig changes a section's writable layer from what it holds now, through updater, and
 	// writes it only while no other write changed it since it was read, on any node, trying again a few
 	// times when one did. Two updates that change different parts of a section both survive.
-	UpdateConfig(ctx context.Context, name ConfigName, updater ConfigUpdater) *common.ServiceError
-}
-
-// ConfigUpdater works out a section's next writable layer from the one it holds, decoded as its handler
-// decodes it. An error refuses the update as an invalid value.
-type ConfigUpdater interface {
-	Update(current any) (any, error)
+	UpdateConfig(
+		ctx context.Context,
+		name tidserverconfig.ConfigName,
+		updater tidserverconfig.ConfigUpdater,
+	) *common.ServiceError
 }
 
 // maxConfigUpdateAttempts bounds how many times an update reads the section again after another write
@@ -56,7 +58,7 @@ const (
 type serverConfigService struct {
 	authzService sysauthz.SystemAuthorizationServiceInterface
 	store        serverConfigStoreInterface
-	handlers     map[ConfigName]ServerConfigHandlerInterface
+	handlers     map[tidserverconfig.ConfigName]ServerConfigHandlerInterface
 	// observability receives a SERVER_CONFIG_UPDATED event per write. Optional.
 	observability providers.ObservabilityProvider
 	bus           eventbus.EventBusInterface
@@ -75,7 +77,7 @@ type serverConfigService struct {
 // implementation depending on the configured store mode, and declarativeOnly says the mode is
 // declarative, so no section can be written.
 func newServerConfigService(store serverConfigStoreInterface,
-	handlers map[ConfigName]ServerConfigHandlerInterface,
+	handlers map[tidserverconfig.ConfigName]ServerConfigHandlerInterface,
 	observability providers.ObservabilityProvider, bus eventbus.EventBusInterface,
 	authzService sysauthz.SystemAuthorizationServiceInterface, declarativeOnly bool) ServerConfigService {
 	return &serverConfigService{
@@ -94,9 +96,9 @@ func newServerConfigService(store serverConfigStoreInterface,
 // A name is listed only when a handler is registered for it. A server built without the service a
 // section configures, such as a data plane, which deploys to no gateways, registers no handler for it,
 // and listing the name would offer a section that every read of then fails.
-func (s *serverConfigService) ListConfigNames(_ context.Context) ([]ConfigName, *common.ServiceError) {
-	names := make([]ConfigName, 0, len(supportedConfigNames))
-	for _, name := range supportedConfigNames {
+func (s *serverConfigService) ListConfigNames(_ context.Context) ([]tidserverconfig.ConfigName, *common.ServiceError) {
+	names := make([]tidserverconfig.ConfigName, 0, len(tidserverconfig.SupportedConfigNames))
+	for _, name := range tidserverconfig.SupportedConfigNames {
 		if handler, ok := s.handlers[name]; ok && handler != nil {
 			names = append(names, name)
 		}
@@ -107,21 +109,21 @@ func (s *serverConfigService) ListConfigNames(_ context.Context) ([]ConfigName, 
 // GetConfig resolves a section's readOnly (declarative) and writable (db) layers and its effective
 // value, which lays them over the section's default.
 func (s *serverConfigService) GetConfig(ctx context.Context,
-	name ConfigName) (ServerConfigLayers, *common.ServiceError) {
+	name tidserverconfig.ConfigName) (tidserverconfig.ServerConfigLayers, *common.ServiceError) {
 	handler, svcErr := s.handlerFor(ctx, name)
 	if svcErr != nil {
-		return ServerConfigLayers{}, svcErr
+		return tidserverconfig.ServerConfigLayers{}, svcErr
 	}
 
 	rawLayers, err := s.store.GetServerConfig(ctx, name)
 	if err != nil {
 		s.logger.Error(ctx, "Failed to get server config from store", log.Error(err))
-		return ServerConfigLayers{}, &common.InternalServerError
+		return tidserverconfig.ServerConfigLayers{}, &common.InternalServerError
 	}
 
 	readOnly, writable, svcErr := s.decodeLayers(ctx, name, handler, rawLayers)
 	if svcErr != nil {
-		return ServerConfigLayers{}, svcErr
+		return tidserverconfig.ServerConfigLayers{}, svcErr
 	}
 	// Stored values were validated at write or load time, so a failure here is an internal error.
 	def := handler.Default()
@@ -129,9 +131,9 @@ func (s *serverConfigService) GetConfig(ctx context.Context,
 	if err != nil {
 		s.logger.Error(ctx, "Failed to lay the server config over its default",
 			log.String("name", string(name)), log.Error(err))
-		return ServerConfigLayers{}, &common.InternalServerError
+		return tidserverconfig.ServerConfigLayers{}, &common.InternalServerError
 	}
-	return ServerConfigLayers{
+	return tidserverconfig.ServerConfigLayers{
 		ReadOnly: readOnly,
 		Writable: writable,
 		Default:  def,
@@ -152,7 +154,7 @@ func (s *serverConfigService) GetWritableConfig(ctx context.Context, name string
 // GetMergedConfig returns the effective value of a section: its configured value, composed from its
 // read-only and writable layers, over its default.
 func (s *serverConfigService) GetMergedConfig(ctx context.Context, name string) (any, *common.ServiceError) {
-	layers, svcErr := s.GetConfig(ctx, ConfigName(name))
+	layers, svcErr := s.GetConfig(ctx, tidserverconfig.ConfigName(name))
 	if svcErr != nil {
 		return nil, svcErr
 	}
@@ -163,7 +165,7 @@ func (s *serverConfigService) GetMergedConfig(ctx context.Context, name string) 
 // is an internal error; the name is validated via handlerFor.
 func (s *serverConfigService) getConfigLayer(ctx context.Context, name string,
 	layer string) (any, *common.ServiceError) {
-	configName := ConfigName(name)
+	configName := tidserverconfig.ConfigName(name)
 	handler, svcErr := s.handlerFor(ctx, configName)
 	if svcErr != nil {
 		return nil, svcErr
@@ -186,7 +188,7 @@ func (s *serverConfigService) getConfigLayer(ctx context.Context, name string,
 // SetConfig decodes and validates an incoming value against the current layers and persists the raw
 // bytes to the writable layer. A bad incoming value is a client error; the stored bytes are kept as-is.
 func (s *serverConfigService) SetConfig(ctx context.Context,
-	name ConfigName, value json.RawMessage) *common.ServiceError {
+	name tidserverconfig.ConfigName, value json.RawMessage) *common.ServiceError {
 	svcErr := s.checkWriteAccess(ctx, name)
 	if svcErr == nil {
 		svcErr = s.refuseManaged(ctx, name)
@@ -201,7 +203,7 @@ func (s *serverConfigService) SetConfig(ctx context.Context,
 // refuseManaged refuses a write to a section a control plane deployed, unless the write is the managed
 // import's. Only SetConfig is refused: a section a control plane deployed still takes the updates the
 // server makes itself, such as another resource's origins, through UpdateConfig.
-func (s *serverConfigService) refuseManaged(ctx context.Context, name ConfigName) *common.ServiceError {
+func (s *serverConfigService) refuseManaged(ctx context.Context, name tidserverconfig.ConfigName) *common.ServiceError {
 	managed, err := managedresource.IsReadOnly(ctx, s.managed, string(name), managedresource.TypeServerConfig)
 	if err != nil {
 		s.logger.Error(ctx, "Failed to read whether a control plane deployed the configuration section",
@@ -216,7 +218,7 @@ func (s *serverConfigService) refuseManaged(ctx context.Context, name ConfigName
 
 // setConfig writes a section without publishing its audit event.
 func (s *serverConfigService) setConfig(ctx context.Context,
-	name ConfigName, value json.RawMessage) (svcErr *common.ServiceError) {
+	name tidserverconfig.ConfigName, value json.RawMessage) (svcErr *common.ServiceError) {
 	handler, svcErr := s.handlerFor(ctx, name)
 	if svcErr != nil {
 		return svcErr
@@ -262,16 +264,16 @@ func (s *serverConfigService) setConfig(ctx context.Context,
 
 // UpdateConfig changes a section's writable layer from the one it holds, with a conditional write that
 // loses to any write made since the read, and reads and tries again when it does.
-func (s *serverConfigService) UpdateConfig(ctx context.Context, name ConfigName,
-	updater ConfigUpdater) *common.ServiceError {
+func (s *serverConfigService) UpdateConfig(ctx context.Context, name tidserverconfig.ConfigName,
+	updater tidserverconfig.ConfigUpdater) *common.ServiceError {
 	svcErr := s.updateConfig(ctx, name, updater)
 	s.publishServerConfigEvent(ctx, name, svcErr)
 	return svcErr
 }
 
 // updateConfig changes a section from the one it holds without publishing its audit event.
-func (s *serverConfigService) updateConfig(ctx context.Context, name ConfigName,
-	updater ConfigUpdater) (svcErr *common.ServiceError) {
+func (s *serverConfigService) updateConfig(ctx context.Context, name tidserverconfig.ConfigName,
+	updater tidserverconfig.ConfigUpdater) (svcErr *common.ServiceError) {
 	handler, svcErr := s.handlerFor(ctx, name)
 	if svcErr != nil {
 		return svcErr
@@ -339,7 +341,7 @@ func (s *serverConfigService) updateConfig(ctx context.Context, name ConfigName,
 // publishServerConfigEvent publishes the audit event of an attempt to change the section name, after the
 // change was stored or refused. The target is the section, never its value, since a section may hold
 // secrets.
-func (s *serverConfigService) publishServerConfigEvent(ctx context.Context, name ConfigName,
+func (s *serverConfigService) publishServerConfigEvent(ctx context.Context, name tidserverconfig.ConfigName,
 	svcErr *common.ServiceError) {
 	// A failed attempt keeps the name the caller asked for, even one that is not a section, as forensic
 	// evidence of what was probed; the payload caps it and the sink escapes it.
@@ -351,7 +353,7 @@ func (s *serverConfigService) publishServerConfigEvent(ctx context.Context, name
 
 // publishConfigWrite records who wrote which section and the outcome. It never records the value,
 // since a section may hold secrets.
-func (s *serverConfigService) publishConfigWrite(ctx context.Context, name ConfigName,
+func (s *serverConfigService) publishConfigWrite(ctx context.Context, name tidserverconfig.ConfigName,
 	svcErr *common.ServiceError) {
 	actor := security.GetSubject(ctx)
 	if svcErr == nil {
@@ -386,7 +388,7 @@ func (s *serverConfigService) isDeclarative(handler ServerConfigHandlerInterface
 
 // decodeLayers decodes the stored readOnly and writable layers into typed values. A failure here is an
 // internal invariant violation — stored values were validated at write or load time — not a client error.
-func (s *serverConfigService) decodeLayers(ctx context.Context, name ConfigName,
+func (s *serverConfigService) decodeLayers(ctx context.Context, name tidserverconfig.ConfigName,
 	handler ServerConfigHandlerInterface, rawLayers storeLayers) (any, any, *common.ServiceError) {
 	readOnly, err := handler.Decode(rawLayers.ReadOnly)
 	if err != nil {
@@ -405,7 +407,7 @@ func (s *serverConfigService) decodeLayers(ctx context.Context, name ConfigName,
 
 // decodeLayer decodes a single stored layer into its typed value. A failure here is an internal invariant
 // violation — stored values were validated at write or load time — not a client error.
-func (s *serverConfigService) decodeLayer(ctx context.Context, name ConfigName,
+func (s *serverConfigService) decodeLayer(ctx context.Context, name tidserverconfig.ConfigName,
 	handler ServerConfigHandlerInterface, raw json.RawMessage, layer string) (any, *common.ServiceError) {
 	decoded, err := handler.Decode(raw)
 	if err != nil {
@@ -419,7 +421,7 @@ func (s *serverConfigService) decodeLayer(ctx context.Context, name ConfigName,
 // handlerFor returns the registered handler for a section. An unsupported name is a client error; a
 // supported name with no registered handler is a wiring error.
 func (s *serverConfigService) handlerFor(ctx context.Context,
-	name ConfigName) (ServerConfigHandlerInterface, *common.ServiceError) {
+	name tidserverconfig.ConfigName) (ServerConfigHandlerInterface, *common.ServiceError) {
 	if !name.IsValid() {
 		return nil, &ErrorUnsupportedConfigName
 	}
@@ -433,7 +435,10 @@ func (s *serverConfigService) handlerFor(ctx context.Context,
 
 // checkWriteAccess refuses a caller who may not write a configuration section through the server
 // configuration API or import.
-func (s *serverConfigService) checkWriteAccess(ctx context.Context, name ConfigName) *common.ServiceError {
+func (s *serverConfigService) checkWriteAccess(
+	ctx context.Context,
+	name tidserverconfig.ConfigName,
+) *common.ServiceError {
 	allowed, svcErr := s.authzService.IsActionAllowed(ctx, security.ActionUpdateServerConfig,
 		&sysauthz.ActionContext{ResourceType: security.ResourceTypeServerConfig, ResourceID: string(name)})
 	if svcErr != nil {

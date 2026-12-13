@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
@@ -31,7 +32,7 @@ func newExportHandler(service ExportServiceInterface) *exportHandler {
 func (eh *exportHandler) HandleExportRequest(w http.ResponseWriter, r *http.Request) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "ExportHandler"))
 
-	exportRequest, err := sysutils.DecodeJSONBody[ExportRequest](r)
+	exportRequest, err := sysutils.DecodeJSONBody[tidexport.ExportRequest](r)
 	if err != nil {
 		errResp := apierror.ErrorResponse{
 			Code:        ErrorInvalidRequest.Code,
@@ -65,7 +66,7 @@ func (eh *exportHandler) HandleExportRequest(w http.ResponseWriter, r *http.Requ
 	sysutils.WriteSuccessResponse(r.Context(), w, http.StatusOK, jsonResponse)
 }
 
-func buildCombinedResources(files []ExportFile) string {
+func buildCombinedResources(files []tidexport.ExportFile) string {
 	var builder strings.Builder
 
 	for i, file := range files {

@@ -16,6 +16,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/session"
 	"github.com/thunder-id/thunderid/internal/system/cache"
 	"github.com/thunder-id/thunderid/internal/system/config"
+	tidsession "github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/flow/sessionmock"
 )
@@ -58,7 +59,7 @@ func signOutNodeContext() *providers.NodeContext {
 func (suite *SessionSignOutExecutorTestSuite) TestTerminatesAndSignalsClear() {
 	sso := sessionmock.NewServiceMock(suite.T())
 	sso.EXPECT().Terminate(mock.Anything, "handle-abc", "flow-1").
-		Return(&session.Session{SessionID: "sess-1", State: session.StateEnded}, nil)
+		Return(&tidsession.Session{SessionID: "sess-1", State: tidsession.StateEnded}, nil)
 	exec := suite.newExecutor(sso)
 
 	resp, err := exec.Execute(signOutNodeContext())
@@ -120,7 +121,7 @@ func (suite *SessionSignOutExecutorTestSuite) TestPromptsWhenConfirmationRequire
 func (suite *SessionSignOutExecutorTestSuite) TestTerminatesAfterConfirmation() {
 	sso := sessionmock.NewServiceMock(suite.T())
 	sso.EXPECT().Terminate(mock.Anything, "handle-abc", "flow-1").
-		Return(&session.Session{SessionID: "sess-1", State: session.StateEnded}, nil)
+		Return(&tidsession.Session{SessionID: "sess-1", State: tidsession.StateEnded}, nil)
 	exec := suite.newExecutor(sso)
 
 	ctx := signOutNodeContext()

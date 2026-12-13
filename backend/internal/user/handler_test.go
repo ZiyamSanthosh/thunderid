@@ -11,15 +11,17 @@ import (
 	"strings"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
+	tiduser "github.com/thunder-id/thunderid/pkg/thunderid/services/user"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/role"
-	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/error/apierror"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	"github.com/thunder-id/thunderid/internal/system/security"
@@ -232,7 +234,7 @@ func TestHandleSelfUserCredentialUpdateRequest_Success(t *testing.T) {
 	authCtx := security.NewSecurityContextForTest(userID, "", "", nil, nil)
 
 	mockSvc := NewUserServiceInterfaceMock(t)
-	mockSvc.On("UpdateSelfUserCredential", mock.Anything, UpdateSelfUserCredentialRequest{
+	mockSvc.On("UpdateSelfUserCredential", mock.Anything, tiduser.UpdateSelfUserCredentialRequest{
 		Name: "password", CurrentValue: "0ldP@ssword!", NewValue: "n3wP@ssword!",
 	}).Return(nil).Once()
 
@@ -251,7 +253,7 @@ func TestHandleSelfUserCredentialUpdateRequest_Success(t *testing.T) {
 func TestHandleSelfUserCredentialUpdateRequest_ErrorCases(t *testing.T) {
 	userID := testUserID789
 	authCtx := security.NewSecurityContextForTest(userID, "", "", nil, nil)
-	request := UpdateSelfUserCredentialRequest{Name: "password", CurrentValue: "old", NewValue: "new"}
+	request := tiduser.UpdateSelfUserCredentialRequest{Name: "password", CurrentValue: "old", NewValue: "new"}
 	body := `{"name":"password","currentValue":"old","newValue":"new"}`
 
 	testCases := []struct {
@@ -299,7 +301,7 @@ func TestHandleSelfUserCredentialUpdateRequest_RecentAuthenticationRequired(t *t
 	authCtx := security.NewSecurityContextForTest(userID, "", "", nil, nil)
 
 	mockSvc := NewUserServiceInterfaceMock(t)
-	mockSvc.On("UpdateSelfUserCredential", mock.Anything, UpdateSelfUserCredentialRequest{
+	mockSvc.On("UpdateSelfUserCredential", mock.Anything, tiduser.UpdateSelfUserCredentialRequest{
 		Name: "password", NewValue: "n3wP@ssword!",
 	}).Return(apierror.ErrRecentAuthenticationRequired.WithParams(
 		map[string]string{apierror.ErrorParamMaxAge: "300"})).Once()
@@ -470,7 +472,7 @@ func TestHandleUserCredentialUpdateRequest_MultipleCredentialTypes(t *testing.T)
 
 func TestHandleUserListRequest_Success(t *testing.T) {
 	mockSvc := NewUserServiceInterfaceMock(t)
-	expectedResp := &UserListResponse{
+	expectedResp := &tiduser.UserListResponse{
 		TotalResults: 10,
 		Users:        []providers.User{{ID: "user-1"}},
 	}
@@ -483,14 +485,14 @@ func TestHandleUserListRequest_Success(t *testing.T) {
 	handler.HandleUserListRequest(rr, req)
 
 	require.Equal(t, http.StatusOK, rr.Code)
-	var resp UserListResponse
+	var resp tiduser.UserListResponse
 	require.NoError(t, json.NewDecoder(rr.Body).Decode(&resp))
 	require.Equal(t, expectedResp.TotalResults, resp.TotalResults)
 }
 
 func TestHandleUserListRequest_ByProject(t *testing.T) {
 	mockSvc := NewUserServiceInterfaceMock(t)
-	expectedResp := &UserListResponse{
+	expectedResp := &tiduser.UserListResponse{
 		TotalResults: 1,
 		Users:        []providers.User{{ID: "user-1", ProjectID: "project-1"}},
 	}
@@ -504,7 +506,7 @@ func TestHandleUserListRequest_ByProject(t *testing.T) {
 	handler.HandleUserListRequest(rr, req)
 
 	require.Equal(t, http.StatusOK, rr.Code)
-	var resp UserListResponse
+	var resp tiduser.UserListResponse
 	require.NoError(t, json.NewDecoder(rr.Body).Decode(&resp))
 	require.Equal(t, "project-1", resp.Users[0].ProjectID)
 }
@@ -525,7 +527,7 @@ func TestHandleUserListRequest_ByProjectError(t *testing.T) {
 
 func TestHandleUserListRequest_WithIncludeDisplay(t *testing.T) {
 	mockSvc := NewUserServiceInterfaceMock(t)
-	expectedResp := &UserListResponse{
+	expectedResp := &tiduser.UserListResponse{
 		TotalResults: 1,
 		Users:        []providers.User{{ID: "user-1", Display: "Alice"}},
 	}
@@ -538,14 +540,14 @@ func TestHandleUserListRequest_WithIncludeDisplay(t *testing.T) {
 	handler.HandleUserListRequest(rr, req)
 
 	require.Equal(t, http.StatusOK, rr.Code)
-	var resp UserListResponse
+	var resp tiduser.UserListResponse
 	require.NoError(t, json.NewDecoder(rr.Body).Decode(&resp))
 	require.Equal(t, "Alice", resp.Users[0].Display)
 }
 
 func TestHandleUserListRequest_WithInvalidIncludeParam(t *testing.T) {
 	mockSvc := NewUserServiceInterfaceMock(t)
-	expectedResp := &UserListResponse{
+	expectedResp := &tiduser.UserListResponse{
 		TotalResults: 1,
 		Users:        []providers.User{{ID: "user-1"}},
 	}
@@ -559,7 +561,7 @@ func TestHandleUserListRequest_WithInvalidIncludeParam(t *testing.T) {
 	handler.HandleUserListRequest(rr, req)
 
 	require.Equal(t, http.StatusOK, rr.Code)
-	var resp UserListResponse
+	var resp tiduser.UserListResponse
 	require.NoError(t, json.NewDecoder(rr.Body).Decode(&resp))
 	require.Empty(t, resp.Users[0].Display)
 }
@@ -754,7 +756,7 @@ func TestHandleUserPostRequest_InProject(t *testing.T) {
 
 func TestHandleUserListByPathRequest_Success(t *testing.T) {
 	mockSvc := NewUserServiceInterfaceMock(t)
-	expectedResp := &UserListResponse{
+	expectedResp := &tiduser.UserListResponse{
 		TotalResults: 5,
 		Users:        []providers.User{{ID: "user-path-1"}},
 	}
@@ -773,7 +775,7 @@ func TestHandleUserListByPathRequest_Success(t *testing.T) {
 
 func TestHandleUserListByPathRequest_WithIncludeDisplay(t *testing.T) {
 	mockSvc := NewUserServiceInterfaceMock(t)
-	expectedResp := &UserListResponse{
+	expectedResp := &tiduser.UserListResponse{
 		TotalResults: 1,
 		Users:        []providers.User{{ID: "user-1", Display: "Bob"}},
 	}
@@ -789,7 +791,7 @@ func TestHandleUserListByPathRequest_WithIncludeDisplay(t *testing.T) {
 	handler.HandleUserListByPathRequest(rr, req)
 
 	require.Equal(t, http.StatusOK, rr.Code)
-	var resp UserListResponse
+	var resp tiduser.UserListResponse
 	require.NoError(t, json.NewDecoder(rr.Body).Decode(&resp))
 	require.Equal(t, "Bob", resp.Users[0].Display)
 }
@@ -813,7 +815,7 @@ func TestHandleUserPostByPathRequest_Success(t *testing.T) {
 func TestHandleUserGroupsGetRequest_Success(t *testing.T) {
 	mockSvc := NewUserServiceInterfaceMock(t)
 	userID := testUserID123
-	expectedResp := &UserGroupListResponse{
+	expectedResp := &tiduser.UserGroupListResponse{
 		TotalResults: 2,
 		Groups:       []providers.EntityGroup{{ID: "group-1", Name: "Admin"}},
 	}
@@ -827,7 +829,7 @@ func TestHandleUserGroupsGetRequest_Success(t *testing.T) {
 	handler.HandleUserGroupsGetRequest(rr, req)
 
 	require.Equal(t, http.StatusOK, rr.Code)
-	var resp UserGroupListResponse
+	var resp tiduser.UserGroupListResponse
 	require.NoError(t, json.NewDecoder(rr.Body).Decode(&resp))
 	require.Equal(t, 2, resp.TotalResults)
 }
@@ -845,7 +847,7 @@ func TestHandleUserListRequest_InvalidParams(t *testing.T) {
 
 func TestHandleUserListRequest_WithFilter(t *testing.T) {
 	mockSvc := NewUserServiceInterfaceMock(t)
-	expectedResp := &UserListResponse{TotalResults: 1}
+	expectedResp := &tiduser.UserListResponse{TotalResults: 1}
 	mockSvc.On("GetUserList", mock.Anything, mock.Anything, mock.Anything,
 		mock.MatchedBy(func(m map[string]interface{}) bool {
 			return m["username"] == "alice"
@@ -862,7 +864,7 @@ func TestHandleUserListRequest_WithFilter(t *testing.T) {
 
 func TestHandleUserListRequest_WithFilter_Unquoted(t *testing.T) {
 	mockSvc := NewUserServiceInterfaceMock(t)
-	expectedResp := &UserListResponse{TotalResults: 1}
+	expectedResp := &tiduser.UserListResponse{TotalResults: 1}
 	mockSvc.On("GetUserList", mock.Anything, mock.Anything, mock.Anything,
 		mock.MatchedBy(func(m map[string]interface{}) bool {
 			return m["age"] == int64(30)
@@ -1420,11 +1422,11 @@ func TestHandleUserUsagesGetRequest_Success(t *testing.T) {
 	mockSvc := NewUserServiceInterfaceMock(t)
 	total := 1
 	mockSvc.On("GetUserUsages", mock.Anything, testUserID123).
-		Return(&resourcedependency.DependenciesResponse{
+		Return(&tidservices.DependenciesResponse{
 			TotalResults: &total,
 			Count:        1,
 			Summary:      map[string]int{resourcedependency.ResourceTypeAgent: 1},
-			Usages: []resourcedependency.ResourceDependency{
+			Usages: []tidservices.ResourceDependency{
 				{ResourceType: resourcedependency.ResourceTypeAgent, ID: "agent-1",
 					DisplayName: "Support Agent", BehaviorOnDelete: resourcedependency.BehaviorFallback},
 			},
@@ -1438,7 +1440,7 @@ func TestHandleUserUsagesGetRequest_Success(t *testing.T) {
 	handler.HandleUserUsagesGetRequest(rr, req)
 
 	require.Equal(t, http.StatusOK, rr.Code)
-	var response resourcedependency.DependenciesResponse
+	var response tidservices.DependenciesResponse
 	require.NoError(t, json.NewDecoder(rr.Body).Decode(&response))
 	require.NotNil(t, response.TotalResults)
 	require.Equal(t, 1, *response.TotalResults)
@@ -1478,7 +1480,7 @@ func TestHandleSelfUserMetadataGetRequest_Success(t *testing.T) {
 	authCtx := security.NewSecurityContextForTest(userID, "", "", nil, nil)
 
 	mockSvc := NewUserServiceInterfaceMock(t)
-	expectedSchema := &entitytype.EntityType{
+	expectedSchema := &tidentitytype.EntityType{
 		Handle: "employee",
 		Schema: json.RawMessage(`{"email":{"type":"string"}}`),
 	}
@@ -1575,19 +1577,19 @@ func TestHandleSharingPolicyPostRequest_RefusesADeploymentWideReach(t *testing.T
 }
 
 func TestHandleSharingPolicyPostRequest_PassesTheWireShapeToTheService(t *testing.T) {
-	expected := sharing.PolicyRequest{
+	expected := tidsharing.PolicyRequest{
 		InitiatingOUID: "ou-child",
-		ChildUnits: &sharing.ChildUnitsRequest{
-			Mode: sharing.ChildUnitsSelected,
-			Units: []sharing.ChildUnitRequest{
-				{OUID: "ou-a", Reach: sharing.ReachUnit},
-				{OUID: "ou-b", Reach: sharing.ReachSubtree},
+		ChildUnits: &tidsharing.ChildUnitsRequest{
+			Mode: tidsharing.ChildUnitsSelected,
+			Units: []tidsharing.ChildUnitRequest{
+				{OUID: "ou-a", Reach: tidsharing.ReachUnit},
+				{OUID: "ou-b", Reach: tidsharing.ReachSubtree},
 			},
 		},
 	}
 	mockSvc := NewUserServiceInterfaceMock(t)
 	mockSvc.On("CreateSharingPolicy", mock.Anything, "user-1", expected).
-		Return(sharing.Policy{ID: "policy-1", Version: 1}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(tidsharing.Policy{ID: "policy-1", Version: 1}, (*tidcommon.ServiceError)(nil)).Once()
 	handler := newUserHandler(mockSvc)
 	body := `{"initiatingOuId":"ou-child","childUnits":{"mode":"selected","units":[` +
 		`{"ouId":"ou-a","reach":"unit"},{"ouId":"ou-b","reach":"subtree"}]}}`
@@ -1603,11 +1605,11 @@ func TestHandleSharingPolicyPostRequest_PassesTheWireShapeToTheService(t *testin
 // Overlay rules decode and reach the service, on a section and on a named unit. The refusal is the service's, which
 // the handler answers as it gets it.
 func TestHandleSharingPolicyPostRequest_PassesOverlayRulesToTheService(t *testing.T) {
-	var recorded sharing.PolicyRequest
+	var recorded tidsharing.PolicyRequest
 	mockSvc := NewUserServiceInterfaceMock(t)
 	mockSvc.On("CreateSharingPolicy", mock.Anything, "user-1", mock.Anything).
-		Run(func(args mock.Arguments) { recorded = args.Get(2).(sharing.PolicyRequest) }).
-		Return(sharing.Policy{}, &ErrorInvalidSharingPolicy).Once()
+		Run(func(args mock.Arguments) { recorded = args.Get(2).(tidsharing.PolicyRequest) }).
+		Return(tidsharing.Policy{}, &ErrorInvalidSharingPolicy).Once()
 	handler := newUserHandler(mockSvc)
 	body := `{"childUnits":{"mode":"selected","overlayRules":{"roles":{"editable":false}},"units":[` +
 		`{"ouId":"ou-1","reach":"unit","overlayRules":{"roles":{"editable":true}}}]}}`
@@ -1645,9 +1647,9 @@ func TestHandleSharingPolicyWrite_MandatedRoleRefusals(t *testing.T) {
 		t.Run(tc.refusal.Code, func(t *testing.T) {
 			mockSvc := NewUserServiceInterfaceMock(t)
 			mockSvc.On("CreateSharingPolicy", mock.Anything, "user-1", mock.Anything).
-				Return(sharing.Policy{}, &tc.refusal).Once()
+				Return(tidsharing.Policy{}, &tc.refusal).Once()
 			mockSvc.On("UpdateSharingPolicy", mock.Anything, "user-1", "policy-1", mock.Anything).
-				Return(sharing.Policy{}, &tc.refusal).Once()
+				Return(tidsharing.Policy{}, &tc.refusal).Once()
 			handler := newUserHandler(mockSvc)
 
 			create := httptest.NewRequest(http.MethodPost, "/users/user-1/sharing-policies", strings.NewReader(body))
@@ -1693,13 +1695,13 @@ func TestHandleSharingPolicyPutRequest_RefusesAChangeOfIssuer(t *testing.T) {
 }
 
 func TestHandleSharingPolicyPutRequest_PassesTheSectionsToTheService(t *testing.T) {
-	expected := sharing.PolicyRequest{
-		ChildUnits: &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll, ExcludedOUIDs: []string{"ou-a"}},
+	expected := tidsharing.PolicyRequest{
+		ChildUnits: &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll, ExcludedOUIDs: []string{"ou-a"}},
 		Version:    3,
 	}
 	mockSvc := NewUserServiceInterfaceMock(t)
 	mockSvc.On("UpdateSharingPolicy", mock.Anything, "user-1", "policy-1", expected).
-		Return(sharing.Policy{ID: "policy-1", Version: 4}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(tidsharing.Policy{ID: "policy-1", Version: 4}, (*tidcommon.ServiceError)(nil)).Once()
 	handler := newUserHandler(mockSvc)
 	body := `{"childUnits":{"mode":"all","excludedOuIds":["ou-a"]},"version":3}`
 	req := httptest.NewRequest(http.MethodPut, "/users/user-1/sharing-policies/policy-1", strings.NewReader(body))
@@ -1733,7 +1735,7 @@ func TestHandleSharingPolicy_StatusPerError(t *testing.T) {
 			svcErr := tc.svcErr
 			mockSvc := NewUserServiceInterfaceMock(t)
 			mockSvc.On("GetSharingPolicy", mock.Anything, "user-1", "policy-1").
-				Return(sharing.Policy{}, &svcErr).Once()
+				Return(tidsharing.Policy{}, &svcErr).Once()
 			handler := newUserHandler(mockSvc)
 			req := httptest.NewRequest(http.MethodGet, "/users/user-1/sharing-policies/policy-1", nil)
 			req.SetPathValue("id", "user-1")
@@ -1751,7 +1753,7 @@ func TestHandleSharingPolicyListRequest_Pagination(t *testing.T) {
 	t.Run("DefaultsThePageSize", func(t *testing.T) {
 		mockSvc := NewUserServiceInterfaceMock(t)
 		mockSvc.On("ListSharingPolicies", mock.Anything, "user-1", 30, 0).
-			Return(sharing.PolicyList{}, (*tidcommon.ServiceError)(nil)).Once()
+			Return(tidsharing.PolicyList{}, (*tidcommon.ServiceError)(nil)).Once()
 		req := httptest.NewRequest(http.MethodGet, "/users/user-1/sharing-policies", nil)
 		req.SetPathValue("id", "user-1")
 		rr := httptest.NewRecorder()

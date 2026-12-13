@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 )
 
 type RegistryTestSuite struct {
@@ -105,12 +107,15 @@ func (s *RegistryTestSuite) TestSecretFieldPathsExcludeFieldsShownInClear() {
 // Each credential an authentication holds gets a variable path; fields shown in clear, empty credentials
 // and unknown methods get none.
 func (s *RegistryTestSuite) TestSecretVariablePaths() {
-	s.Equal([]string{"P." + FieldBasicPassword}, SecretVariablePaths(&Authentication{Type: string(TypeBasic),
-		Properties: map[string]string{FieldBasicUsername: "u", FieldBasicPassword: "p"}}, "P"))
-	s.Equal([]string{"P.X-Api-Key"}, SecretVariablePaths(&Authentication{Type: string(TypeAPIKey),
+	s.Equal(
+		[]string{"P." + FieldBasicPassword},
+		SecretVariablePaths(&tidservices.Authentication{Type: string(TypeBasic),
+			Properties: map[string]string{FieldBasicUsername: "u", FieldBasicPassword: "p"}}, "P"),
+	)
+	s.Equal([]string{"P.X-Api-Key"}, SecretVariablePaths(&tidservices.Authentication{Type: string(TypeAPIKey),
 		Properties: map[string]string{"X-Api-Key": "k", "X-Empty": ""}}, "P"))
-	s.Empty(SecretVariablePaths(&Authentication{Type: string(TypeBearer),
+	s.Empty(SecretVariablePaths(&tidservices.Authentication{Type: string(TypeBearer),
 		Properties: map[string]string{FieldBearerToken: ""}}, "P"))
-	s.Empty(SecretVariablePaths(&Authentication{Type: "kerberos"}, "P"))
+	s.Empty(SecretVariablePaths(&tidservices.Authentication{Type: "kerberos"}, "P"))
 	s.Empty(SecretVariablePaths(nil, "P"))
 }

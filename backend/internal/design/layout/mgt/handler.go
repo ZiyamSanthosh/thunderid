@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
@@ -44,7 +45,7 @@ func (lh *layoutMgtHandler) HandleLayoutListRequest(w http.ResponseWriter, r *ht
 	}
 
 	// With a project, the list is of the project's layouts. Without one, it is of every layout.
-	var layoutList *LayoutList
+	var layoutList *tidlayout.LayoutList
 	if query := r.URL.Query(); query.Has(projectIDQueryParam) {
 		layoutList, svcErr = lh.layoutMgtService.GetLayoutListByProject(
 			ctx, sysutils.SanitizeString(query.Get(projectIDQueryParam)), limit, offset)
@@ -95,7 +96,7 @@ func (lh *layoutMgtHandler) HandleLayoutPostRequest(w http.ResponseWriter, r *ht
 		return
 	}
 
-	createdLayout, svcErr := lh.layoutMgtService.CreateLayout(ctx, CreateLayoutRequestWithID{
+	createdLayout, svcErr := lh.layoutMgtService.CreateLayout(ctx, tidlayout.CreateLayoutRequestWithID{
 		Handle:      createRequest.Handle,
 		DisplayName: createRequest.DisplayName,
 		Description: createRequest.Description,
@@ -107,7 +108,7 @@ func (lh *layoutMgtHandler) HandleLayoutPostRequest(w http.ResponseWriter, r *ht
 		return
 	}
 
-	layoutResponse := Layout{
+	layoutResponse := tidlayout.Layout{
 		ID:          createdLayout.ID,
 		Handle:      createdLayout.Handle,
 		DisplayName: createdLayout.DisplayName,
@@ -144,7 +145,7 @@ func (lh *layoutMgtHandler) HandleLayoutGetRequest(w http.ResponseWriter, r *htt
 func (lh *layoutMgtHandler) HandleLayoutPutRequest(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := r.PathValue("id")
-	updateRequest, err := sysutils.DecodeJSONBody[UpdateLayoutRequest](r)
+	updateRequest, err := sysutils.DecodeJSONBody[tidlayout.UpdateLayoutRequest](r)
 	if err != nil {
 		handleError(ctx, w, &ErrorInvalidLayoutData)
 		return
@@ -157,7 +158,7 @@ func (lh *layoutMgtHandler) HandleLayoutPutRequest(w http.ResponseWriter, r *htt
 		return
 	}
 
-	layoutResponse := Layout{
+	layoutResponse := tidlayout.Layout{
 		ID:          updatedLayout.ID,
 		Handle:      updatedLayout.Handle,
 		DisplayName: updatedLayout.DisplayName,
@@ -236,7 +237,7 @@ func parsePaginationParams(query url.Values) (int, int, *tidcommon.ServiceError)
 }
 
 // toHTTPLinks converts service layer Links to HTTP LinkResponses.
-func toHTTPLinks(links []Link) []LinkResponse {
+func toHTTPLinks(links []tidlayout.Link) []LinkResponse {
 	httpLinks := make([]LinkResponse, len(links))
 	for i, link := range links {
 		httpLinks[i] = LinkResponse(link)
@@ -272,8 +273,8 @@ func handleError(ctx context.Context, w http.ResponseWriter, svcErr *tidcommon.S
 }
 
 // toLayoutGetResponse builds the body a read of a layout returns.
-func toLayoutGetResponse(layout *Layout) Layout {
-	return Layout{
+func toLayoutGetResponse(layout *tidlayout.Layout) tidlayout.Layout {
+	return tidlayout.Layout{
 		ID:          layout.ID,
 		Handle:      layout.Handle,
 		DisplayName: layout.DisplayName,

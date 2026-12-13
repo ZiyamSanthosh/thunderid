@@ -8,6 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -298,23 +299,23 @@ func (_c *idpStoreInterfaceMock_GetIdentityProviderByName_Call) RunAndReturn(run
 }
 
 // GetIdentityProviderList provides a mock function for the type idpStoreInterfaceMock
-func (_mock *idpStoreInterfaceMock) GetIdentityProviderList(ctx context.Context) ([]BasicIDPDTO, error) {
+func (_mock *idpStoreInterfaceMock) GetIdentityProviderList(ctx context.Context) ([]idp.BasicIDPDTO, error) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetIdentityProviderList")
 	}
 
-	var r0 []BasicIDPDTO
+	var r0 []idp.BasicIDPDTO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]BasicIDPDTO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]idp.BasicIDPDTO, error)); ok {
 		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []BasicIDPDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []idp.BasicIDPDTO); ok {
 		r0 = returnFunc(ctx)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]BasicIDPDTO)
+			r0 = ret.Get(0).([]idp.BasicIDPDTO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
@@ -349,12 +350,12 @@ func (_c *idpStoreInterfaceMock_GetIdentityProviderList_Call) Run(run func(ctx c
 	return _c
 }
 
-func (_c *idpStoreInterfaceMock_GetIdentityProviderList_Call) Return(basicIDPDTOs []BasicIDPDTO, err error) *idpStoreInterfaceMock_GetIdentityProviderList_Call {
+func (_c *idpStoreInterfaceMock_GetIdentityProviderList_Call) Return(basicIDPDTOs []idp.BasicIDPDTO, err error) *idpStoreInterfaceMock_GetIdentityProviderList_Call {
 	_c.Call.Return(basicIDPDTOs, err)
 	return _c
 }
 
-func (_c *idpStoreInterfaceMock_GetIdentityProviderList_Call) RunAndReturn(run func(ctx context.Context) ([]BasicIDPDTO, error)) *idpStoreInterfaceMock_GetIdentityProviderList_Call {
+func (_c *idpStoreInterfaceMock_GetIdentityProviderList_Call) RunAndReturn(run func(ctx context.Context) ([]idp.BasicIDPDTO, error)) *idpStoreInterfaceMock_GetIdentityProviderList_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -494,8 +495,8 @@ func (_c *idpStoreInterfaceMock_GetIdentityProvidersByProperty_Call) RunAndRetur
 }
 
 // UpdateIdentityProvider provides a mock function for the type idpStoreInterfaceMock
-func (_mock *idpStoreInterfaceMock) UpdateIdentityProvider(ctx context.Context, idp *providers.IDPDTO) error {
-	ret := _mock.Called(ctx, idp)
+func (_mock *idpStoreInterfaceMock) UpdateIdentityProvider(ctx context.Context, idp1 *providers.IDPDTO) error {
+	ret := _mock.Called(ctx, idp1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateIdentityProvider")
@@ -503,7 +504,7 @@ func (_mock *idpStoreInterfaceMock) UpdateIdentityProvider(ctx context.Context, 
 
 	var r0 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, *providers.IDPDTO) error); ok {
-		r0 = returnFunc(ctx, idp)
+		r0 = returnFunc(ctx, idp1)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -517,12 +518,12 @@ type idpStoreInterfaceMock_UpdateIdentityProvider_Call struct {
 
 // UpdateIdentityProvider is a helper method to define mock.On call
 //   - ctx context.Context
-//   - idp *providers.IDPDTO
-func (_e *idpStoreInterfaceMock_Expecter) UpdateIdentityProvider(ctx any, idp any) *idpStoreInterfaceMock_UpdateIdentityProvider_Call {
-	return &idpStoreInterfaceMock_UpdateIdentityProvider_Call{Call: _e.mock.On("UpdateIdentityProvider", ctx, idp)}
+//   - idp1 *providers.IDPDTO
+func (_e *idpStoreInterfaceMock_Expecter) UpdateIdentityProvider(ctx any, idp1 any) *idpStoreInterfaceMock_UpdateIdentityProvider_Call {
+	return &idpStoreInterfaceMock_UpdateIdentityProvider_Call{Call: _e.mock.On("UpdateIdentityProvider", ctx, idp1)}
 }
 
-func (_c *idpStoreInterfaceMock_UpdateIdentityProvider_Call) Run(run func(ctx context.Context, idp *providers.IDPDTO)) *idpStoreInterfaceMock_UpdateIdentityProvider_Call {
+func (_c *idpStoreInterfaceMock_UpdateIdentityProvider_Call) Run(run func(ctx context.Context, idp1 *providers.IDPDTO)) *idpStoreInterfaceMock_UpdateIdentityProvider_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -545,7 +546,7 @@ func (_c *idpStoreInterfaceMock_UpdateIdentityProvider_Call) Return(err error) *
 	return _c
 }
 
-func (_c *idpStoreInterfaceMock_UpdateIdentityProvider_Call) RunAndReturn(run func(ctx context.Context, idp *providers.IDPDTO) error) *idpStoreInterfaceMock_UpdateIdentityProvider_Call {
+func (_c *idpStoreInterfaceMock_UpdateIdentityProvider_Call) RunAndReturn(run func(ctx context.Context, idp1 *providers.IDPDTO) error) *idpStoreInterfaceMock_UpdateIdentityProvider_Call {
 	_c.Call.Return(run)
 	return _c
 }

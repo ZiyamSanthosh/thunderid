@@ -22,7 +22,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	oauth2const "github.com/thunder-id/thunderid/internal/oauth/oauth2/constants"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	httpservice "github.com/thunder-id/thunderid/internal/system/http"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
@@ -159,7 +158,7 @@ func withTestCrypto(t *testing.T) {
 		func(_ context.Context, content []byte) ([]byte, error) {
 			return hex.DecodeString(string(content))
 		}).Maybe()
-	cmodels.SetConfigCryptoProvider(provider)
+	providers.SetConfigCryptoProvider(provider)
 }
 
 // processorWith returns a processor using the given outbound authentication, stored encrypted.
@@ -197,11 +196,11 @@ func (s *ProcessorTestSuite) TestProcess_UnreadableAuthenticationFailsClosed() {
 		called = true
 	}))
 	defer server.Close()
-	unknown, err := cmodels.NewProperty(outboundauth.PropertyKeyType, "kerberos", false)
+	unknown, err := providers.NewProperty(outboundauth.PropertyKeyType, "kerberos", false)
 	s.Require().NoError(err)
 
 	_, err = s.client.Process(context.Background(), providers.AuthorizationDetailProcessor{Endpoint: server.URL,
-		AuthenticationProperties: []cmodels.Property{*unknown}}, sampleProcessorRequest())
+		AuthenticationProperties: []providers.Property{*unknown}}, sampleProcessorRequest())
 
 	s.Require().ErrorIs(err, errProcessorUnavailable)
 	s.False(called, "the details are not sent without the authentication the type declares")

@@ -11,19 +11,20 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/variablestore"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // newStoreFixture serves a gateway's store over TLS, answering every call with status and body, and
 // returns a service administering it as gw-1, its key sealed.
 func newStoreFixture(t *testing.T, status int, body string) (StoreServiceInterface, *[]storeCall) {
 	t.Helper()
-	cmodels.SetConfigCryptoProvider(reversingCrypto{})
-	t.Cleanup(func() { cmodels.SetConfigCryptoProvider(nil) })
-	property, err := cmodels.NewProperty("key", "the-key", true)
+	providers.SetConfigCryptoProvider(reversingCrypto{})
+	t.Cleanup(func() { providers.SetConfigCryptoProvider(nil) })
+	property, err := providers.NewProperty("key", "the-key", true)
 	require.NoError(t, err)
-	sealedKey, err := cmodels.SerializePropertiesToJSONArray([]cmodels.Property{*property})
+	sealedKey, err := providers.SerializePropertiesToJSONArray([]providers.Property{*property})
 	require.NoError(t, err)
 
 	gw, calls := storeGateway(t, status, body)
@@ -38,11 +39,11 @@ func TestTheStoreServiceCallsTheGatewayWithItsKey(t *testing.T) {
 
 	variable, svcErr := svc.GetVariable(ctx, "gw-1", "A")
 	require.Nil(t, svcErr)
-	assert.Equal(t, &variablestore.Variable{Name: "A", Value: "1"}, variable.Value)
-	set, svcErr := svc.SetVariable(ctx, "gw-1", "A", variablestore.VariableUpdateRequest{Value: "2"})
+	assert.Equal(t, &tidvariable.Variable{Name: "A", Value: "1"}, variable.Value)
+	set, svcErr := svc.SetVariable(ctx, "gw-1", "A", tidvariable.VariableUpdateRequest{Value: "2"})
 	require.Nil(t, svcErr)
 	assert.False(t, set.Created)
-	created, svcErr := svc.CreateVariable(ctx, "gw-1", variablestore.VariableRequest{Name: "A", Value: "1"})
+	created, svcErr := svc.CreateVariable(ctx, "gw-1", tidvariable.VariableRequest{Name: "A", Value: "1"})
 	require.Nil(t, svcErr)
 	assert.True(t, created.Created)
 	removed, svcErr := svc.DeleteVariable(ctx, "gw-1", "A")

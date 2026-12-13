@@ -14,6 +14,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
 )
@@ -59,7 +60,7 @@ func (s *ServiceSharingAuditTestSuite) requireOnlyEvent(events []publishedUserEv
 }
 
 // anotherUsersPolicy is a policy the owning unit made for a user other than the fixture's.
-func anotherUsersPolicy() sharing.Policy {
+func anotherUsersPolicy() tidsharing.Policy {
 	foreign := userPolicy(shareOwnerOU)
 	foreign.ResourceID = "user-2"
 	return foreign
@@ -69,7 +70,7 @@ func (s *ServiceSharingAuditTestSuite) TestCreateSharingPolicy_PublishesOneEvent
 	cases := []struct {
 		name     string
 		userID   string
-		request  sharing.PolicyRequest
+		request  tidsharing.PolicyRequest
 		arrange  func()
 		policyID string
 		outcome  audit.Outcome
@@ -84,14 +85,14 @@ func (s *ServiceSharingAuditTestSuite) TestCreateSharingPolicy_PublishesOneEvent
 		},
 		{
 			name: "the caller may not act for the initiating unit", userID: svcTestUserID1,
-			request: sharing.PolicyRequest{InitiatingOUID: shareChildOU},
+			request: tidsharing.PolicyRequest{InitiatingOUID: shareChildOU},
 			arrange: func() {}, outcome: audit.OutcomeDenied("forbidden"),
 		},
 		{
 			name: "the framework refuses the policy", userID: svcTestUserID1,
 			arrange: func() {
 				s.fixture.sharing.On("CreatePolicy", mock.Anything, UserSharingType, svcTestUserID1, shareOwnerOU,
-					mock.Anything).Return(sharing.Policy{}, &sharing.ErrorPolicyExists).Once()
+					mock.Anything).Return(tidsharing.Policy{}, &sharing.ErrorPolicyExists).Once()
 			},
 			outcome: audit.OutcomeFailed("usr_1031"),
 		},
@@ -138,7 +139,7 @@ func (s *ServiceSharingAuditTestSuite) TestUpdateSharingPolicy_PublishesOneEvent
 			name: "the framework fails", initiating: shareOwnerOU,
 			arrange: func() {
 				s.fixture.sharing.On("UpdatePolicy", mock.Anything, sharePolicyID, mock.Anything).
-					Return(sharing.Policy{}, &tidcommon.InternalServerError).Once()
+					Return(tidsharing.Policy{}, &tidcommon.InternalServerError).Once()
 			},
 			outcome: audit.OutcomeFailed("sse_5000"),
 		},
@@ -152,7 +153,7 @@ func (s *ServiceSharingAuditTestSuite) TestUpdateSharingPolicy_PublishesOneEvent
 			tc.arrange()
 
 			_, svcErr := s.fixture.service.UpdateSharingPolicy(adminContext(), svcTestUserID1, sharePolicyID,
-				sharing.PolicyRequest{Version: 1})
+				tidsharing.PolicyRequest{Version: 1})
 
 			s.Equal(tc.outcome == audit.OutcomeSucceeded, svcErr == nil)
 			s.requireOnlyEvent(published(), audit.EventUserSharingPolicyUpdate, audit.ActionUpdate, sharePolicyID,
@@ -170,7 +171,7 @@ func (s *ServiceSharingAuditTestSuite) TestUpdateSharingPolicy_PublishesAFailure
 			Return(anotherUsersPolicy(), (*tidcommon.ServiceError)(nil)).Once()
 
 		_, svcErr := s.fixture.service.UpdateSharingPolicy(adminContext(), svcTestUserID1, sharePolicyID,
-			sharing.PolicyRequest{Version: 1})
+			tidsharing.PolicyRequest{Version: 1})
 
 		s.Equal(&ErrorSharingPolicyNotFound, svcErr)
 		s.requireOnlyEvent(published(), audit.EventUserSharingPolicyUpdate, audit.ActionUpdate, sharePolicyID,
@@ -181,13 +182,13 @@ func (s *ServiceSharingAuditTestSuite) TestUpdateSharingPolicy_PublishesAFailure
 func (s *ServiceSharingAuditTestSuite) TestDeleteSharingPolicy_PublishesOneEventPerAttempt() {
 	cases := []struct {
 		name    string
-		policy  func() sharing.Policy
+		policy  func() tidsharing.Policy
 		arrange func()
 		outcome audit.Outcome
 	}{
 		{
 			name:   "the policy is deleted",
-			policy: func() sharing.Policy { return userPolicy(shareOwnerOU) },
+			policy: func() tidsharing.Policy { return userPolicy(shareOwnerOU) },
 			arrange: func() {
 				s.fixture.sharing.On("DeletePolicy", mock.Anything, sharePolicyID).
 					Return((*tidcommon.ServiceError)(nil)).Once()
@@ -196,13 +197,13 @@ func (s *ServiceSharingAuditTestSuite) TestDeleteSharingPolicy_PublishesOneEvent
 		},
 		{
 			name:    "another unit's policy",
-			policy:  func() sharing.Policy { return userPolicy(shareChildOU) },
+			policy:  func() tidsharing.Policy { return userPolicy(shareChildOU) },
 			arrange: func() {},
 			outcome: audit.OutcomeDenied("forbidden"),
 		},
 		{
 			name: "a declared policy",
-			policy: func() sharing.Policy {
+			policy: func() tidsharing.Policy {
 				declared := userPolicy(shareOwnerOU)
 				declared.Declared = true
 				return declared
@@ -233,7 +234,7 @@ func (s *ServiceSharingAuditTestSuite) TestDeleteSharingPolicy_PublishesOneEvent
 func (s *ServiceSharingAuditTestSuite) TestDeleteSharingPolicy_PublishesNothingForAMissingPolicy() {
 	cases := []struct {
 		name   string
-		policy sharing.Policy
+		policy tidsharing.Policy
 		err    *tidcommon.ServiceError
 	}{
 		{name: "no policy has the ID", err: &sharing.ErrorPolicyNotFound},
@@ -263,7 +264,7 @@ func (s *ServiceSharingAuditTestSuite) TestCreateSharingPolicy_SucceedsWhenTheBu
 			mock.Anything).Return(userPolicy(shareOwnerOU), (*tidcommon.ServiceError)(nil)).Once()
 
 		policy, svcErr := s.fixture.service.CreateSharingPolicy(adminContext(), svcTestUserID1,
-			sharing.PolicyRequest{})
+			tidsharing.PolicyRequest{})
 
 		s.Nil(svcErr)
 		s.Equal(sharePolicyID, policy.ID)

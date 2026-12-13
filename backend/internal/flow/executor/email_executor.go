@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -153,7 +154,7 @@ func (e *emailExecutor) executeSend(ctx *providers.NodeContext) (*providers.Exec
 	templateData := e.resolveTemplateData(ctx)
 
 	// Locale omitted (renderer falls back to system language); flow-injected locale is future work.
-	rendered, svcErr := e.templateRenderer.Resolve(ctx.Context, notificationtemplate.ChannelTypeEmail, handle,
+	rendered, svcErr := e.templateRenderer.Resolve(ctx.Context, tidnotificationtemplate.ChannelTypeEmail, handle,
 		notificationtemplate.RenderInput{
 			Data:    templateData,
 			ThemeID: ctx.Application.ThemeID,

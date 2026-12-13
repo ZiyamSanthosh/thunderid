@@ -8,7 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/connection/authzenpdp"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 

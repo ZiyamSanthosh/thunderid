@@ -16,6 +16,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
+	tidconsent "github.com/thunder-id/thunderid/pkg/thunderid/services/consent"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 )
 
@@ -93,12 +94,17 @@ func (s *ConsentStoreTestSuite) TestCreateConsent_Success() {
 	s.mockDBClient.On("ExecuteContext", anyArgs(queryWithID("CNQ-CONSENT_MGT-05"), 7)...).
 		Return(int64(1), nil).Once()
 
-	consent := &Consent{
+	consent := &tidconsent.Consent{
 		ID:      "c1",
 		GroupID: "app1",
-		Status:  ConsentStatusActive,
-		Authorizations: []ConsentAuthorization{
-			{ID: "a1", UserID: "user1", Type: AuthorizationTypeAuthorization, Status: AuthorizationStatusApproved},
+		Status:  tidconsent.ConsentStatusActive,
+		Authorizations: []tidconsent.ConsentAuthorization{
+			{
+				ID:     "a1",
+				UserID: "user1",
+				Type:   tidconsent.AuthorizationTypeAuthorization,
+				Status: tidconsent.AuthorizationStatusApproved,
+			},
 		},
 	}
 
@@ -109,7 +115,7 @@ func (s *ConsentStoreTestSuite) TestCreateConsent_NoAuthorizations_SkipsInsert()
 	s.mockDBProvider.On("GetRuntimePersistentDBClient").Return(s.mockDBClient, nil)
 	s.mockDBClient.On("ExecuteContext", anyArgs(QueryCreateConsent, 9)...).Return(int64(1), nil).Once()
 
-	consent := &Consent{ID: "c1", GroupID: "app1", Status: ConsentStatusActive}
+	consent := &tidconsent.Consent{ID: "c1", GroupID: "app1", Status: tidconsent.ConsentStatusActive}
 
 	s.NoError(s.store.CreateConsent(context.Background(), consent))
 	s.mockDBClient.AssertNotCalled(s.T(), "ExecuteContext", anyArgs(queryWithID("CNQ-CONSENT_MGT-05"), 7)...)
@@ -118,11 +124,11 @@ func (s *ConsentStoreTestSuite) TestCreateConsent_NoAuthorizations_SkipsInsert()
 func (s *ConsentStoreTestSuite) TestCreateConsent_StoresProperties() {
 	tests := []struct {
 		name       string
-		properties ConsentProperties
+		properties tidconsent.ConsentProperties
 		stored     interface{}
 	}{
-		{"one time is written as JSON", ConsentProperties{OneTime: true}, `{"oneTime":true}`},
-		{"no properties are written as NULL", ConsentProperties{}, nil},
+		{"one time is written as JSON", tidconsent.ConsentProperties{OneTime: true}, `{"oneTime":true}`},
+		{"no properties are written as NULL", tidconsent.ConsentProperties{}, nil},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
@@ -132,7 +138,12 @@ func (s *ConsentStoreTestSuite) TestCreateConsent_StoresProperties() {
 			args[7] = tc.stored
 			s.mockDBClient.On("ExecuteContext", args...).Return(int64(1), nil).Once()
 
-			consent := &Consent{ID: "c1", GroupID: "app1", Status: ConsentStatusActive, Properties: tc.properties}
+			consent := &tidconsent.Consent{
+				ID:         "c1",
+				GroupID:    "app1",
+				Status:     tidconsent.ConsentStatusActive,
+				Properties: tc.properties,
+			}
 
 			s.NoError(s.store.CreateConsent(context.Background(), consent))
 		})
@@ -153,7 +164,7 @@ func (s *ConsentStoreTestSuite) TestGetConsent_ReadsProperties() {
 	consent, err := s.store.GetConsent(context.Background(), "c1")
 
 	s.NoError(err)
-	s.Equal(ConsentProperties{OneTime: true}, consent.Properties)
+	s.Equal(tidconsent.ConsentProperties{OneTime: true}, consent.Properties)
 }
 
 func (s *ConsentStoreTestSuite) TestGetConsent_Found() {
@@ -168,7 +179,7 @@ func (s *ConsentStoreTestSuite) TestGetConsent_Found() {
 	s.NoError(err)
 	s.Equal("c1", consent.ID)
 	s.Equal("app1", consent.GroupID)
-	s.Equal(ConsentStatusActive, consent.Status)
+	s.Equal(tidconsent.ConsentStatusActive, consent.Status)
 	s.Len(consent.Purposes, 1)
 	s.Equal("attributes:app1", consent.Purposes[0].Name)
 	s.Len(consent.Authorizations, 1)
@@ -197,12 +208,17 @@ func (s *ConsentStoreTestSuite) TestUpdateConsent_Success() {
 	s.mockDBClient.On("ExecuteContext", anyArgs(queryWithID("CNQ-CONSENT_MGT-05"), 7)...).
 		Return(int64(1), nil).Once()
 
-	consent := &Consent{
+	consent := &tidconsent.Consent{
 		ID:      "c1",
 		GroupID: "app1",
-		Status:  ConsentStatusActive,
-		Authorizations: []ConsentAuthorization{
-			{ID: "a1", UserID: "user1", Type: AuthorizationTypeAuthorization, Status: AuthorizationStatusApproved},
+		Status:  tidconsent.ConsentStatusActive,
+		Authorizations: []tidconsent.ConsentAuthorization{
+			{
+				ID:     "a1",
+				UserID: "user1",
+				Type:   tidconsent.AuthorizationTypeAuthorization,
+				Status: tidconsent.AuthorizationStatusApproved,
+			},
 		},
 	}
 
@@ -212,11 +228,11 @@ func (s *ConsentStoreTestSuite) TestUpdateConsent_Success() {
 func (s *ConsentStoreTestSuite) TestUpdateConsent_StoresProperties() {
 	tests := []struct {
 		name       string
-		properties ConsentProperties
+		properties tidconsent.ConsentProperties
 		stored     interface{}
 	}{
-		{"one time is written as JSON", ConsentProperties{OneTime: true}, `{"oneTime":true}`},
-		{"a later decision that is remembered clears it to NULL", ConsentProperties{}, nil},
+		{"one time is written as JSON", tidconsent.ConsentProperties{OneTime: true}, `{"oneTime":true}`},
+		{"a later decision that is remembered clears it to NULL", tidconsent.ConsentProperties{}, nil},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
@@ -228,7 +244,12 @@ func (s *ConsentStoreTestSuite) TestUpdateConsent_StoresProperties() {
 			s.mockDBClient.On("ExecuteContext", anyArgs(QueryDeleteConsentAuthorizations, 2)...).
 				Return(int64(1), nil).Once()
 
-			consent := &Consent{ID: "c1", GroupID: "app1", Status: ConsentStatusActive, Properties: tc.properties}
+			consent := &tidconsent.Consent{
+				ID:         "c1",
+				GroupID:    "app1",
+				Status:     tidconsent.ConsentStatusActive,
+				Properties: tc.properties,
+			}
 
 			s.NoError(s.store.UpdateConsent(context.Background(), consent))
 		})
@@ -239,7 +260,7 @@ func (s *ConsentStoreTestSuite) TestUpdateConsent_NotFound() {
 	s.mockDBProvider.On("GetRuntimePersistentDBClient").Return(s.mockDBClient, nil)
 	s.mockDBClient.On("ExecuteContext", anyArgs(QueryUpdateConsent, 7)...).Return(int64(0), nil).Once()
 
-	consent := &Consent{ID: "c1", GroupID: "app1", Status: ConsentStatusActive}
+	consent := &tidconsent.Consent{ID: "c1", GroupID: "app1", Status: tidconsent.ConsentStatusActive}
 
 	err := s.store.UpdateConsent(context.Background(), consent)
 	s.ErrorIs(err, errConsentNotFound)
@@ -257,11 +278,11 @@ func (s *ConsentStoreTestSuite) TestSearchConsents_ReturnsResultsWithAuthorizati
 			sampleAuthRow("c2", "a2"),
 		}, nil).Once()
 
-	consents, err := s.store.SearchConsents(context.Background(), ConsentFilter{GroupID: "app1"})
+	consents, err := s.store.SearchConsents(context.Background(), tidconsent.ConsentFilter{GroupID: "app1"})
 
 	s.NoError(err)
 	s.Len(consents, 2)
-	byID := map[string]*Consent{}
+	byID := map[string]*tidconsent.Consent{}
 	for _, c := range consents {
 		byID[c.ID] = c
 	}
@@ -276,7 +297,7 @@ func (s *ConsentStoreTestSuite) TestSearchConsents_NoResults() {
 	s.mockDBClient.On("QueryContext", anyArgs(queryWithID("CNQ-CONSENT_MGT-07"), 2)...).
 		Return([]map[string]interface{}{}, nil).Once()
 
-	consents, err := s.store.SearchConsents(context.Background(), ConsentFilter{GroupID: "app1"})
+	consents, err := s.store.SearchConsents(context.Background(), tidconsent.ConsentFilter{GroupID: "app1"})
 
 	s.NoError(err)
 	s.Empty(consents)
@@ -287,35 +308,48 @@ func (s *ConsentStoreTestSuite) TestSearchConsents_NoResults() {
 
 func (s *ConsentStoreTestSuite) TestBuildSearchConsentsQuery() {
 	s.Run("group only", func() {
-		q, args := buildSearchConsentsQuery(ConsentFilter{GroupID: "app1"}, testDeploymentID)
+		q, args := buildSearchConsentsQuery(tidconsent.ConsentFilter{GroupID: "app1"}, testDeploymentID)
 		s.NotContains(q.Query, "INNER JOIN")
 		s.Equal([]interface{}{testDeploymentID, "app1"}, args)
 	})
 
 	s.Run("with user joins authorization", func() {
-		q, args := buildSearchConsentsQuery(ConsentFilter{GroupID: "app1", UserID: "user1"}, testDeploymentID)
+		q, args := buildSearchConsentsQuery(
+			tidconsent.ConsentFilter{GroupID: "app1", UserID: "user1"},
+			testDeploymentID,
+		)
 		s.Contains(q.Query, "INNER JOIN")
 		s.Equal([]interface{}{testDeploymentID, "app1", "user1"}, args)
 	})
 
 	s.Run("deployment only", func() {
-		_, args := buildSearchConsentsQuery(ConsentFilter{}, testDeploymentID)
+		_, args := buildSearchConsentsQuery(tidconsent.ConsentFilter{}, testDeploymentID)
 		s.Equal([]interface{}{testDeploymentID}, args)
 	})
 
 	s.Run("selects the properties", func() {
-		q, _ := buildSearchConsentsQuery(ConsentFilter{GroupID: "app1"}, testDeploymentID)
+		q, _ := buildSearchConsentsQuery(tidconsent.ConsentFilter{GroupID: "app1"}, testDeploymentID)
 		s.Contains(q.Query, "C.PROPERTIES")
 
-		q, _ = buildSearchConsentsQuery(ConsentFilter{GroupID: "app1", UserID: "user1"}, testDeploymentID)
+		q, _ = buildSearchConsentsQuery(tidconsent.ConsentFilter{GroupID: "app1", UserID: "user1"}, testDeploymentID)
 		s.Contains(q.Query, "C.PROPERTIES")
 	})
 }
 
 func (s *ConsentStoreTestSuite) TestBuildInsertConsentAuthorizationsQuery() {
-	auths := []ConsentAuthorization{
-		{ID: "a1", UserID: "u1", Type: AuthorizationTypeAuthorization, Status: AuthorizationStatusApproved},
-		{ID: "a2", UserID: "u2", Type: AuthorizationTypeReAuthorization, Status: AuthorizationStatusRejected},
+	auths := []tidconsent.ConsentAuthorization{
+		{
+			ID:     "a1",
+			UserID: "u1",
+			Type:   tidconsent.AuthorizationTypeAuthorization,
+			Status: tidconsent.AuthorizationStatusApproved,
+		},
+		{
+			ID:     "a2",
+			UserID: "u2",
+			Type:   tidconsent.AuthorizationTypeReAuthorization,
+			Status: tidconsent.AuthorizationStatusRejected,
+		},
 	}
 	q, args := buildInsertConsentAuthorizationsQuery("c1", auths, testDeploymentID)
 
@@ -336,9 +370,9 @@ func (s *ConsentStoreTestSuite) TestBuildGetConsentAuthorizationsQuery() {
 // Marshaling helpers
 
 func (s *ConsentStoreTestSuite) TestMarshalUnmarshalPurposes_RoundTrip() {
-	purposes := []ConsentPurposeItem{
-		{Name: "attributes:app1", Elements: []ConsentElementApproval{
-			{Name: "email", Namespace: NamespaceAttribute, IsUserApproved: true},
+	purposes := []tidconsent.ConsentPurposeItem{
+		{Name: "attributes:app1", Elements: []tidconsent.ConsentElementApproval{
+			{Name: "email", Namespace: tidconsent.NamespaceAttribute, IsUserApproved: true},
 		}},
 	}
 	data, err := marshalPurposes(purposes)
@@ -378,12 +412,12 @@ func (s *ConsentStoreTestSuite) TestUnmarshalPurposes() {
 
 func (s *ConsentStoreTestSuite) TestMarshalProperties() {
 	s.Run("empty properties are NULL", func() {
-		got, err := marshalProperties(ConsentProperties{})
+		got, err := marshalProperties(tidconsent.ConsentProperties{})
 		s.NoError(err)
 		s.Nil(got)
 	})
 	s.Run("one time is JSON", func() {
-		got, err := marshalProperties(ConsentProperties{OneTime: true})
+		got, err := marshalProperties(tidconsent.ConsentProperties{OneTime: true})
 		s.NoError(err)
 		s.Equal(`{"oneTime":true}`, got)
 	})
@@ -391,25 +425,25 @@ func (s *ConsentStoreTestSuite) TestMarshalProperties() {
 
 func (s *ConsentStoreTestSuite) TestUnmarshalProperties() {
 	s.Run("nil", func() {
-		s.Equal(ConsentProperties{}, unmarshalProperties(nil))
+		s.Equal(tidconsent.ConsentProperties{}, unmarshalProperties(nil))
 	})
 	s.Run("blank", func() {
-		s.Equal(ConsentProperties{}, unmarshalProperties("   "))
+		s.Equal(tidconsent.ConsentProperties{}, unmarshalProperties("   "))
 	})
 	s.Run("text", func() {
-		s.Equal(ConsentProperties{OneTime: true}, unmarshalProperties(`{"oneTime":true}`))
+		s.Equal(tidconsent.ConsentProperties{OneTime: true}, unmarshalProperties(`{"oneTime":true}`))
 	})
 	s.Run("bytes", func() {
-		s.Equal(ConsentProperties{OneTime: true}, unmarshalProperties([]byte(`{"oneTime":true}`)))
+		s.Equal(tidconsent.ConsentProperties{OneTime: true}, unmarshalProperties([]byte(`{"oneTime":true}`)))
 	})
 	s.Run("keys this version does not know are ignored", func() {
-		s.Equal(ConsentProperties{OneTime: true}, unmarshalProperties(`{"oneTime":true,"other":"x"}`))
+		s.Equal(tidconsent.ConsentProperties{OneTime: true}, unmarshalProperties(`{"oneTime":true,"other":"x"}`))
 	})
 	s.Run("invalid json is empty", func() {
-		s.Equal(ConsentProperties{}, unmarshalProperties(`{not json`))
+		s.Equal(tidconsent.ConsentProperties{}, unmarshalProperties(`{not json`))
 	})
 	s.Run("unexpected type is empty", func() {
-		s.Equal(ConsentProperties{}, unmarshalProperties(42))
+		s.Equal(tidconsent.ConsentProperties{}, unmarshalProperties(42))
 	})
 }
 
@@ -455,7 +489,7 @@ func (s *ConsentStoreTestSuite) TestBuildConsentFromResultRow() {
 	s.NoError(err)
 	s.Equal("c1", consent.ID)
 	s.Equal("app1", consent.GroupID)
-	s.Equal(ConsentStatusActive, consent.Status)
+	s.Equal(tidconsent.ConsentStatusActive, consent.Status)
 	s.Zero(consent.ValidityTime)
 	s.Len(consent.Purposes, 1)
 }
@@ -465,8 +499,8 @@ func (s *ConsentStoreTestSuite) TestBuildAuthorizationFromResultRow() {
 	s.NoError(err)
 	s.Equal("a1", auth.ID)
 	s.Equal("user1", auth.UserID)
-	s.Equal(AuthorizationTypeAuthorization, auth.Type)
-	s.Equal(AuthorizationStatusApproved, auth.Status)
+	s.Equal(tidconsent.AuthorizationTypeAuthorization, auth.Type)
+	s.Equal(tidconsent.AuthorizationStatusApproved, auth.Status)
 }
 
 // A request names the deployment it acts for, and the store must scope by that rather than by the

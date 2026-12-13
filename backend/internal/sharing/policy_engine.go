@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -125,7 +126,7 @@ func (c containment) union(a, b []string) []string {
 }
 
 // validate checks a rule against itself, independent of any parent.
-func (c containment) validate(r OverlayRule) error {
+func (c containment) validate(r tidsharing.OverlayRule) error {
 	// A menu no one may choose from means the author misunderstood the shape, so this is an error
 	// rather than a silent no-op.
 	if !r.Editable && r.AllowedValues != nil {
@@ -142,17 +143,17 @@ func (c containment) validate(r OverlayRule) error {
 // narrow folds a requested rule against the initiating organization unit's own effective rule and
 // returns what may actually be stored. A request that asks for anything the initiator does not
 // itself hold is rejected rather than silently clamped, so the caller learns its policy was wrong.
-func (c containment) narrow(parent, requested OverlayRule) (OverlayRule, error) {
+func (c containment) narrow(parent, requested tidsharing.OverlayRule) (tidsharing.OverlayRule, error) {
 	if err := c.validate(requested); err != nil {
-		return OverlayRule{}, err
+		return tidsharing.OverlayRule{}, err
 	}
 
 	// An initiator holding editable false can never hand on editable true.
 	if requested.Editable && !parent.Editable {
-		return OverlayRule{}, errWidens
+		return tidsharing.OverlayRule{}, errWidens
 	}
 
-	out := OverlayRule{Editable: requested.Editable}
+	out := tidsharing.OverlayRule{Editable: requested.Editable}
 
 	// Omitted on the child inherits the parent's bound; it does not mean unconstrained.
 	switch {
@@ -162,7 +163,7 @@ func (c containment) narrow(parent, requested OverlayRule) (OverlayRule, error) 
 		out.AllowedValues = requested.AllowedValues
 	default:
 		if !c.setCovers(*parent.AllowedValues, *requested.AllowedValues) {
-			return OverlayRule{}, errWidens
+			return tidsharing.OverlayRule{}, errWidens
 		}
 		out.AllowedValues = requested.AllowedValues
 	}
@@ -180,7 +181,7 @@ func (c containment) narrow(parent, requested OverlayRule) (OverlayRule, error) 
 		out.Value = requested.Value
 	default:
 		if !c.setCovers(*parent.Value, *requested.Value) {
-			return OverlayRule{}, errWidens
+			return tidsharing.OverlayRule{}, errWidens
 		}
 		out.Value = requested.Value
 	}
@@ -206,13 +207,13 @@ func (c containment) narrow(parent, requested OverlayRule) (OverlayRule, error) 
 		case !c.setCovers(*out.AllowedValues, *out.Value):
 			// Reachable when the parent bounds the field but names no value of its own, so the
 			// value narrowing above had nothing to check the request against.
-			return OverlayRule{}, errWidens
+			return tidsharing.OverlayRule{}, errWidens
 		}
 		out.AllowedValues = nil
 	}
 
 	if err := c.validate(out); err != nil {
-		return OverlayRule{}, err
+		return tidsharing.OverlayRule{}, err
 	}
 	return out, nil
 }
@@ -222,7 +223,7 @@ func (c containment) narrow(parent, requested OverlayRule) (OverlayRule, error) 
 // Which field carries that depends on editability: an editable rule grants its menu, and a pinned
 // one grants its value alone. A nil result means unbounded, because an editable rule with no menu
 // may choose anything and a pinned rule with no value of its own takes the owner's whole value.
-func reach(r OverlayRule) *[]string {
+func reach(r tidsharing.OverlayRule) *[]string {
 	if r.Editable {
 		return r.AllowedValues
 	}
@@ -239,7 +240,7 @@ func reach(r OverlayRule) *[]string {
 // The comparison goes through reach rather than field by field. A pinned rule carries no menu, by
 // the invariant Narrow maintains, so comparing its absent AllowedValues against the bound of an
 // editable rule would read pinning as a widening when it is the narrowest thing a rule can do.
-func (c containment) widens(current, proposed OverlayRule) bool {
+func (c containment) widens(current, proposed tidsharing.OverlayRule) bool {
 	if proposed.Editable && !current.Editable {
 		return true
 	}
@@ -283,9 +284,9 @@ func (c containment) unionExclusions(parent, child *[]string) *[]string {
 // the nearest because peer coverage will hand it two, and a unit reached twice must hold only what
 // both permit. Write-time narrowing already keeps a nearer rule inside a farther one, so on a
 // parent chain the two agree anyway.
-func (c containment) intersect(rules []OverlayRule) OverlayRule {
+func (c containment) intersect(rules []tidsharing.OverlayRule) tidsharing.OverlayRule {
 	if len(rules) == 0 {
-		return OverlayRule{}
+		return tidsharing.OverlayRule{}
 	}
 	out := rules[0]
 	for _, r := range rules[1:] {
@@ -301,7 +302,7 @@ func (c containment) intersect(rules []OverlayRule) OverlayRule {
 // nothing, because its value is the owner's decision rather than an opening position. Exclusions
 // are subtracted last, as everywhere else, so a carved-out member is refused even when the menu
 // covers it.
-func (c containment) permits(r OverlayRule, members []string) bool {
+func (c containment) permits(r tidsharing.OverlayRule, members []string) bool {
 	if !r.Editable {
 		return false
 	}
@@ -328,7 +329,7 @@ func (c containment) permits(r OverlayRule, members []string) bool {
 // it was written must not stop an ancestor from narrowing the field afterwards. A pinned rule
 // ignores the choice outright, since a choice made before the field was pinned is not a choice the
 // target still holds.
-func (c containment) effective(r OverlayRule, chosen []string) []string {
+func (c containment) effective(r tidsharing.OverlayRule, chosen []string) []string {
 	base := chosen
 	if !r.Editable || chosen == nil {
 		base = nil
@@ -357,13 +358,13 @@ func (c containment) effective(r OverlayRule, chosen []string) []string {
 // has since tightened. Refusing there would let a sharee's old request stop an owner from narrowing
 // its own resource, so the request is cut back to the new ceiling instead. The original request is
 // what is kept on the policy, so widening the ancestor again restores what it had cut back.
-func (c containment) clamp(parent, requested OverlayRule) OverlayRule {
+func (c containment) clamp(parent, requested tidsharing.OverlayRule) tidsharing.OverlayRule {
 	return c.intersectPair(parent, requested)
 }
 
 // intersectPair folds two rules into the single rule that satisfies both.
-func (c containment) intersectPair(a, b OverlayRule) OverlayRule {
-	out := OverlayRule{Editable: a.Editable && b.Editable}
+func (c containment) intersectPair(a, b tidsharing.OverlayRule) tidsharing.OverlayRule {
+	out := tidsharing.OverlayRule{Editable: a.Editable && b.Editable}
 
 	switch {
 	case a.AllowedValues == nil:
@@ -418,7 +419,7 @@ func (c containment) intersectPair(a, b OverlayRule) OverlayRule {
 // write, so today exactly one policy covers a position and the slice holds one entry. The slice is
 // the return type all the same: peer grants reach a unit sideways, without needing the position
 // above it covered, and will put a second policy on units a parent-chain policy already reaches.
-func evaluateChain(chain []string, policies []Policy) (visible bool, covering []Coverage) {
+func evaluateChain(chain []string, policies []tidsharing.Policy) (visible bool, covering []Coverage) {
 	if len(chain) == 0 || len(policies) == 0 {
 		return false, nil
 	}
@@ -427,7 +428,7 @@ func evaluateChain(chain []string, policies []Policy) (visible bool, covering []
 	// Flattened once, since every position below reads every policy's grants.
 	flat := make([][]grant, len(policies))
 	for i, p := range policies {
-		flat[i] = p.grants()
+		flat[i] = policyGrants(p)
 	}
 
 	covered := make([]bool, len(chain))
@@ -463,10 +464,10 @@ func evaluateChain(chain []string, policies []Policy) (visible bool, covering []
 
 // rootCoverage returns the share-stage policies reaching a tree's root directly. Root targeting is
 // owner-only, so only share-stage policies are considered.
-func rootCoverage(ouID string, policies []Policy, flat [][]grant) []Coverage {
+func rootCoverage(ouID string, policies []tidsharing.Policy, flat [][]grant) []Coverage {
 	var out []Coverage
 	for i, p := range policies {
-		if p.Stage != stageShare {
+		if p.Stage != tidsharing.StageShare {
 			continue
 		}
 		for _, g := range flat[i] {
@@ -486,7 +487,7 @@ func rootCoverage(ouID string, policies []Policy, flat [][]grant) []Coverage {
 
 // descendantCoverage returns every policy reaching chain[i] from a covered position above it.
 func descendantCoverage(
-	chain []string, i int, covered []bool, policies []Policy, flat [][]grant,
+	chain []string, i int, covered []bool, policies []tidsharing.Policy, flat [][]grant,
 ) []Coverage {
 	var out []Coverage
 	ouID := chain[i]
@@ -518,7 +519,7 @@ func descendantCoverage(
 }
 
 // allOUsCoverage returns a deployment-wide policy reaching chain[i], if one exists.
-func allOUsCoverage(chain []string, i int, policies []Policy, flat [][]grant) (Coverage, bool) {
+func allOUsCoverage(chain []string, i int, policies []tidsharing.Policy, flat [][]grant) (Coverage, bool) {
 	for k, p := range policies {
 		for _, g := range flat[k] {
 			if g.scope == scopeAllOUs && !excludedAnywhere(chain[:i+1], g.excludedOUIDs) {
@@ -554,7 +555,7 @@ func dedupe(in []Coverage) []Coverage {
 	}
 	type coverageKey struct {
 		policyID string
-		grant    GrantRef
+		grant    tidsharing.GrantRef
 	}
 	seen := make(map[coverageKey]struct{}, len(in))
 	out := make([]Coverage, 0, len(in))
@@ -570,7 +571,11 @@ func dedupe(in []Coverage) []Coverage {
 }
 
 // policySections lists the sections an edit is checked against, one at a time.
-var policySections = []Section{SectionAllUnits, SectionChildUnits, SectionOtherTreeRoots}
+var policySections = []tidsharing.Section{
+	tidsharing.SectionAllUnits,
+	tidsharing.SectionChildUnits,
+	tidsharing.SectionOtherTreeRoots,
+}
 
 // validateEdit reports whether a proposed policy is a legal edit of the current one.
 //
@@ -583,13 +588,13 @@ var policySections = []Section{SectionAllUnits, SectionChildUnits, SectionOtherT
 // the meaning of every reshare derived from it. A section naming units may grow within the one-hop
 // rule, which creates no authority its initiator did not already have when the policy was first
 // checked.
-func validateEdit(current, proposed Policy, expectedVersion, actualVersion int) error {
+func validateEdit(current, proposed tidsharing.Policy, expectedVersion, actualVersion int) error {
 	if expectedVersion != actualVersion {
 		return errVersionMismatchEngine
 	}
 
 	for _, section := range policySections {
-		was, becomes := current.kindOf(section), proposed.kindOf(section)
+		was, becomes := policyKindOf(current, section), policyKindOf(proposed, section)
 		switch {
 		case was == becomes:
 			// A blanket section's exclusions may be edited in both directions. Adding one carves
@@ -654,21 +659,27 @@ func orderByDependency(lineages []Lineage) []Lineage {
 
 // childUnitShareRequest returns the request adding childOUID to the owner's policy, or one creating a policy naming it
 // when the owner has none (create). An owner policy reaching units as a whole, which left the child out, withholds it.
-func childUnitShareRequest(owner *Policy, childOUID string) (PolicyRequest, bool, *tidcommon.ServiceError) {
-	unit := ChildUnitRequest{OUID: childOUID, Reach: ReachUnit}
+func childUnitShareRequest(
+	owner *tidsharing.Policy,
+	childOUID string,
+) (tidsharing.PolicyRequest, bool, *tidcommon.ServiceError) {
+	unit := tidsharing.ChildUnitRequest{OUID: childOUID, Reach: tidsharing.ReachUnit}
 	if owner == nil {
-		return PolicyRequest{ChildUnits: &ChildUnitsRequest{
-			Mode: ChildUnitsSelected, Units: []ChildUnitRequest{unit},
+		return tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{
+			Mode: tidsharing.ChildUnitsSelected, Units: []tidsharing.ChildUnitRequest{unit},
 		}}, true, nil
 	}
-	if owner.AllUnits != nil || (owner.ChildUnits != nil && owner.ChildUnits.Mode == ChildUnitsAll) {
-		return PolicyRequest{}, false, &ErrorChildUnitWithheld
+	if owner.AllUnits != nil || (owner.ChildUnits != nil && owner.ChildUnits.Mode == tidsharing.ChildUnitsAll) {
+		return tidsharing.PolicyRequest{}, false, &ErrorChildUnitWithheld
 	}
 	req := requestFromPolicy(*owner)
 	if req.ChildUnits == nil {
-		req.ChildUnits = &ChildUnitsRequest{Mode: ChildUnitsSelected}
+		req.ChildUnits = &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsSelected}
 	}
-	if !slices.ContainsFunc(req.ChildUnits.Units, func(u ChildUnitRequest) bool { return u.OUID == childOUID }) {
+	if !slices.ContainsFunc(
+		req.ChildUnits.Units,
+		func(u tidsharing.ChildUnitRequest) bool { return u.OUID == childOUID },
+	) {
 		req.ChildUnits.Units = append(req.ChildUnits.Units, unit)
 	}
 	return req, false, nil
@@ -678,10 +689,10 @@ func childUnitShareRequest(owner *Policy, childOUID string) (PolicyRequest, bool
 // resolved rules are exported rather than the requested ones, so replaying reaches the same
 // result and the export is a fixed point. The id travels with it, because a declared policy owns
 // its own and a replay without it is refused; an API create mints a fresh one and ignores it.
-func requestFromPolicy(p Policy) PolicyRequest {
+func requestFromPolicy(p tidsharing.Policy) tidsharing.PolicyRequest {
 	// Absent rather than empty: a replay of the export has to produce the same policy, and an
 	// empty map is not what a grant carrying no terms was created from.
-	rulesOf := func(ref GrantRef) map[string]OverlayRule {
+	rulesOf := func(ref tidsharing.GrantRef) map[string]tidsharing.OverlayRule {
 		rules := p.GrantRules(ref)
 		if len(rules) == 0 {
 			return nil
@@ -689,44 +700,44 @@ func requestFromPolicy(p Policy) PolicyRequest {
 		return rules
 	}
 
-	req := PolicyRequest{
+	req := tidsharing.PolicyRequest{
 		ID:             p.ID,
 		InitiatingOUID: p.InitiatingOUID,
 		Version:        p.Version,
 	}
 
 	if p.AllUnits != nil {
-		req.AllUnits = &AllUnitsRequest{
+		req.AllUnits = &tidsharing.AllUnitsRequest{
 			ExcludedOUIDs: slices.Clone(p.AllUnits.ExcludedOUIDs),
-			OverlayRules:  rulesOf(GrantRef{Section: SectionAllUnits}),
+			OverlayRules:  rulesOf(tidsharing.GrantRef{Section: tidsharing.SectionAllUnits}),
 		}
 	}
 
 	if c := p.ChildUnits; c != nil {
-		req.ChildUnits = &ChildUnitsRequest{Mode: c.Mode}
-		if c.Mode == ChildUnitsAll {
+		req.ChildUnits = &tidsharing.ChildUnitsRequest{Mode: c.Mode}
+		if c.Mode == tidsharing.ChildUnitsAll {
 			req.ChildUnits.ExcludedOUIDs = slices.Clone(c.ExcludedOUIDs)
-			req.ChildUnits.OverlayRules = rulesOf(GrantRef{Section: SectionChildUnits})
+			req.ChildUnits.OverlayRules = rulesOf(tidsharing.GrantRef{Section: tidsharing.SectionChildUnits})
 		}
 		for _, u := range c.Units {
-			req.ChildUnits.Units = append(req.ChildUnits.Units, ChildUnitRequest{
+			req.ChildUnits.Units = append(req.ChildUnits.Units, tidsharing.ChildUnitRequest{
 				OUID:         u.OUID,
 				Reach:        u.Reach,
-				OverlayRules: rulesOf(GrantRef{Section: SectionChildUnits, OUID: u.OUID}),
+				OverlayRules: rulesOf(tidsharing.GrantRef{Section: tidsharing.SectionChildUnits, OUID: u.OUID}),
 			})
 		}
 	}
 
 	if t := p.OtherTreeRoots; t != nil {
-		roots := &OtherTreeRootsRequest{Mode: t.Mode}
-		if t.Mode == OtherTreeRootsAll {
+		roots := &tidsharing.OtherTreeRootsRequest{Mode: t.Mode}
+		if t.Mode == tidsharing.OtherTreeRootsAll {
 			roots.ExcludedOUIDs = slices.Clone(t.ExcludedOUIDs)
-			roots.OverlayRules = rulesOf(GrantRef{Section: SectionOtherTreeRoots})
+			roots.OverlayRules = rulesOf(tidsharing.GrantRef{Section: tidsharing.SectionOtherTreeRoots})
 		}
 		for _, ouID := range t.Units {
-			roots.Units = append(roots.Units, RootUnitRequest{
+			roots.Units = append(roots.Units, tidsharing.RootUnitRequest{
 				OUID:         ouID,
-				OverlayRules: rulesOf(GrantRef{Section: SectionOtherTreeRoots, OUID: ouID}),
+				OverlayRules: rulesOf(tidsharing.GrantRef{Section: tidsharing.SectionOtherTreeRoots, OUID: ouID}),
 			})
 		}
 		req.OtherTreeRoots = roots
@@ -740,13 +751,13 @@ func requestFromPolicy(p Policy) PolicyRequest {
 //
 // Order is not part of what a section says, and neither is the difference between a list left out
 // and a list left empty, so both are evened out before the two are compared.
-func sameSections(a, b PolicyRequest) bool {
+func sameSections(a, b tidsharing.PolicyRequest) bool {
 	return reflect.DeepEqual(normalizeSections(a), normalizeSections(b))
 }
 
 // normalizeSections returns the sections of a request with their lists sorted and their empty
 // lists and rule sets dropped, leaving everything else about the request behind.
-func normalizeSections(r PolicyRequest) PolicyRequest {
+func normalizeSections(r tidsharing.PolicyRequest) tidsharing.PolicyRequest {
 	sorted := func(ouIDs []string) []string {
 		if len(ouIDs) == 0 {
 			return nil
@@ -755,22 +766,22 @@ func normalizeSections(r PolicyRequest) PolicyRequest {
 		slices.Sort(out)
 		return out
 	}
-	rules := func(in map[string]OverlayRule) map[string]OverlayRule {
+	rules := func(in map[string]tidsharing.OverlayRule) map[string]tidsharing.OverlayRule {
 		if len(in) == 0 {
 			return nil
 		}
 		return in
 	}
 
-	var out PolicyRequest
+	var out tidsharing.PolicyRequest
 	if r.AllUnits != nil {
-		out.AllUnits = &AllUnitsRequest{
+		out.AllUnits = &tidsharing.AllUnitsRequest{
 			ExcludedOUIDs: sorted(r.AllUnits.ExcludedOUIDs),
 			OverlayRules:  rules(r.AllUnits.OverlayRules),
 		}
 	}
 	if c := r.ChildUnits; c != nil {
-		out.ChildUnits = &ChildUnitsRequest{
+		out.ChildUnits = &tidsharing.ChildUnitsRequest{
 			Mode:          c.Mode,
 			ExcludedOUIDs: sorted(c.ExcludedOUIDs),
 			OverlayRules:  rules(c.OverlayRules),
@@ -779,12 +790,12 @@ func normalizeSections(r PolicyRequest) PolicyRequest {
 			u.OverlayRules = rules(u.OverlayRules)
 			out.ChildUnits.Units = append(out.ChildUnits.Units, u)
 		}
-		slices.SortFunc(out.ChildUnits.Units, func(x, y ChildUnitRequest) int {
+		slices.SortFunc(out.ChildUnits.Units, func(x, y tidsharing.ChildUnitRequest) int {
 			return strings.Compare(x.OUID, y.OUID)
 		})
 	}
 	if t := r.OtherTreeRoots; t != nil {
-		out.OtherTreeRoots = &OtherTreeRootsRequest{
+		out.OtherTreeRoots = &tidsharing.OtherTreeRootsRequest{
 			Mode:          t.Mode,
 			ExcludedOUIDs: sorted(t.ExcludedOUIDs),
 			OverlayRules:  rules(t.OverlayRules),
@@ -793,7 +804,7 @@ func normalizeSections(r PolicyRequest) PolicyRequest {
 			u.OverlayRules = rules(u.OverlayRules)
 			out.OtherTreeRoots.Units = append(out.OtherTreeRoots.Units, u)
 		}
-		slices.SortFunc(out.OtherTreeRoots.Units, func(x, y RootUnitRequest) int {
+		slices.SortFunc(out.OtherTreeRoots.Units, func(x, y tidsharing.RootUnitRequest) int {
 			return strings.Compare(x.OUID, y.OUID)
 		})
 	}

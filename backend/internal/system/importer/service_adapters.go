@@ -11,19 +11,27 @@ import (
 	"slices"
 	"sort"
 
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/thunder-id/thunderid/internal/agent"
 	agentmodel "github.com/thunder-id/thunderid/internal/agent/model"
 	authzdetailmgt "github.com/thunder-id/thunderid/internal/authzdetail/mgt"
-	layoutmgt "github.com/thunder-id/thunderid/internal/design/layout/mgt"
-	thememgt "github.com/thunder-id/thunderid/internal/design/theme/mgt"
 	"github.com/thunder-id/thunderid/internal/entitytype"
 	entitytypemodel "github.com/thunder-id/thunderid/internal/entitytype/model"
-	"github.com/thunder-id/thunderid/internal/group"
 	"github.com/thunder-id/thunderid/internal/notificationtemplate"
-	"github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/resource"
 	"github.com/thunder-id/thunderid/internal/role"
 	"github.com/thunder-id/thunderid/internal/sharing"
@@ -32,8 +40,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/managedresource"
 	"github.com/thunder-id/thunderid/internal/user"
-	"github.com/thunder-id/thunderid/internal/vc/credential"
-	"github.com/thunder-id/thunderid/internal/vc/presentation"
 )
 
 // resolveImportOUHandle resolves an ou_handle to its corresponding OU ID for import operations.
@@ -76,45 +82,45 @@ func documentState(doc parsedDocument) (string, bool) {
 }
 
 type roleDeclarativeYAML struct {
-	ID              string                     `yaml:"id"`
-	Name            string                     `yaml:"name"`
-	Description     string                     `yaml:"description,omitempty"`
-	OUID            string                     `yaml:"ouId,omitempty"`
-	OUHandle        string                     `yaml:"ouHandle,omitempty"`
-	ProjectID       string                     `yaml:"projectId,omitempty"`
-	Permissions     []role.ResourcePermissions `yaml:"permissions"`
-	SharingPolicies []sharing.PolicyRequest    `yaml:"sharingPolicies,omitempty"`
-	Assignments     []role.RoleAssignment      `yaml:"assignments,omitempty"`
+	ID              string                        `yaml:"id"`
+	Name            string                        `yaml:"name"`
+	Description     string                        `yaml:"description,omitempty"`
+	OUID            string                        `yaml:"ouId,omitempty"`
+	OUHandle        string                        `yaml:"ouHandle,omitempty"`
+	ProjectID       string                        `yaml:"projectId,omitempty"`
+	Permissions     []tidrole.ResourcePermissions `yaml:"permissions"`
+	SharingPolicies []tidsharing.PolicyRequest    `yaml:"sharingPolicies,omitempty"`
+	Assignments     []tidrole.RoleAssignment      `yaml:"assignments,omitempty"`
 }
 
 // resourceServerDeclarativeYAML is a resource server document: the resource server, and the sharing policies it
 // carries, which the importer replays once the resource server is written.
 type resourceServerDeclarativeYAML struct {
 	providers.ResourceServer `yaml:",inline"`
-	SharingPolicies          []sharing.PolicyRequest `yaml:"sharingPolicies,omitempty"`
+	SharingPolicies          []tidsharing.PolicyRequest `yaml:"sharingPolicies,omitempty"`
 }
 
 type userDeclarativeYAML struct {
-	ID              string                  `yaml:"id"`
-	Type            string                  `yaml:"type"`
-	OUID            string                  `yaml:"ouId,omitempty"`
-	OUHandle        string                  `yaml:"ouHandle,omitempty"`
-	ProjectID       string                  `yaml:"projectId,omitempty"`
-	Attributes      map[string]interface{}  `yaml:"attributes"`
-	Credentials     map[string]interface{}  `yaml:"credentials,omitempty"`
-	SharingPolicies []sharing.PolicyRequest `yaml:"sharingPolicies,omitempty"`
+	ID              string                     `yaml:"id"`
+	Type            string                     `yaml:"type"`
+	OUID            string                     `yaml:"ouId,omitempty"`
+	OUHandle        string                     `yaml:"ouHandle,omitempty"`
+	ProjectID       string                     `yaml:"projectId,omitempty"`
+	Attributes      map[string]interface{}     `yaml:"attributes"`
+	Credentials     map[string]interface{}     `yaml:"credentials,omitempty"`
+	SharingPolicies []tidsharing.PolicyRequest `yaml:"sharingPolicies,omitempty"`
 }
 
 type entityTypeDeclarativeYAML struct {
-	ID                    string                       `yaml:"id"`
-	Category              entitytype.TypeCategory      `yaml:"category,omitempty"`
-	Handle                string                       `yaml:"handle"`
-	DisplayName           string                       `yaml:"displayName"`
-	OUID                  string                       `yaml:"ouId,omitempty"`
-	OUHandle              string                       `yaml:"ouHandle,omitempty"`
-	AllowSelfRegistration bool                         `yaml:"allowSelfRegistration,omitempty"`
-	SystemAttributes      *entitytype.SystemAttributes `yaml:"systemAttributes,omitempty"`
-	Schema                interface{}                  `yaml:"schema"`
+	ID                    string                          `yaml:"id"`
+	Category              tidentitytype.TypeCategory      `yaml:"category,omitempty"`
+	Handle                string                          `yaml:"handle"`
+	DisplayName           string                          `yaml:"displayName"`
+	OUID                  string                          `yaml:"ouId,omitempty"`
+	OUHandle              string                          `yaml:"ouHandle,omitempty"`
+	AllowSelfRegistration bool                            `yaml:"allowSelfRegistration,omitempty"`
+	SystemAttributes      *tidentitytype.SystemAttributes `yaml:"systemAttributes,omitempty"`
+	Schema                interface{}                     `yaml:"schema"`
 }
 
 type themeDeclarativeYAML struct {
@@ -156,18 +162,18 @@ type notificationTemplateDeclarativeYAML struct {
 }
 
 func (s *importService) importOrganizationUnit(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool,
-) ImportItemOutcome {
+	ctx context.Context, doc parsedDocument, options *tidimporter.ImportOptions, dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.ouService == nil {
 		return unsupportedAdapterOutcome(resourceTypeOrganizationUnit, "organization unit")
 	}
 
-	var req ou.OrganizationUnit
+	var req tidou.OrganizationUnit
 	if err := doc.Node.Decode(&req); err != nil {
 		return decodeErrorOutcome(resourceTypeOrganizationUnit, req.ID, req.Name, err)
 	}
 
-	createReq := ou.OrganizationUnitRequestWithID{
+	createReq := tidou.OrganizationUnitRequestWithID{
 		ID:                        req.ID,
 		Handle:                    req.Handle,
 		Name:                      req.Name,
@@ -224,8 +230,8 @@ func (s *importService) importOrganizationUnit(
 }
 
 func (s *importService) importEntityType(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool,
-) ImportItemOutcome {
+	ctx context.Context, doc parsedDocument, options *tidimporter.ImportOptions, dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.entityTypeService == nil {
 		return unsupportedAdapterOutcome(resourceTypeEntityType, "user type")
 	}
@@ -245,7 +251,7 @@ func (s *importService) importEntityType(
 	default:
 		schemaBytes, err = json.Marshal(v)
 		if err != nil {
-			return ImportItemOutcome{
+			return tidimporter.ImportItemOutcome{
 				ResourceType: resourceTypeEntityType,
 				ResourceID:   req.ID,
 				ResourceName: req.DisplayName,
@@ -259,13 +265,13 @@ func (s *importService) importEntityType(
 	category := req.Category
 	if category == "" {
 		if doc.ResourceType == resourceTypeAgentType {
-			category = entitytype.TypeCategoryAgent
+			category = tidentitytype.TypeCategoryAgent
 		} else {
-			category = entitytype.TypeCategoryUser
+			category = tidentitytype.TypeCategoryUser
 		}
 	}
 	if !category.IsValid() {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeEntityType,
 			ResourceID:   req.ID,
 			ResourceName: req.DisplayName,
@@ -275,7 +281,7 @@ func (s *importService) importEntityType(
 		}
 	}
 
-	createReq := entitytype.CreateEntityTypeRequestWithID{
+	createReq := tidentitytype.CreateEntityTypeRequestWithID{
 		ID:                    req.ID,
 		Handle:                req.Handle,
 		DisplayName:           req.DisplayName,
@@ -285,7 +291,7 @@ func (s *importService) importEntityType(
 		SystemAttributes:      req.SystemAttributes,
 		Schema:                schemaBytes,
 	}
-	updateReq := entitytype.UpdateEntityTypeRequest{
+	updateReq := tidentitytype.UpdateEntityTypeRequest{
 		Handle:                createReq.Handle,
 		DisplayName:           createReq.DisplayName,
 		OUID:                  createReq.OUID,
@@ -329,8 +335,8 @@ func (s *importService) importEntityType(
 }
 
 func (s *importService) importRole(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool,
-) ImportItemOutcome {
+	ctx context.Context, doc parsedDocument, options *tidimporter.ImportOptions, dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.roleService == nil {
 		return unsupportedAdapterOutcome(resourceTypeRole, "role")
 	}
@@ -349,7 +355,7 @@ func (s *importService) importRole(
 
 	// Assignments are added by linkRoleAssignments, after the applications they may name, so a flow imported in
 	// between can name the role.
-	createReq := role.RoleCreationDetail{
+	createReq := tidrole.RoleCreationDetail{
 		ID:          req.ID,
 		Name:        req.Name,
 		Description: req.Description,
@@ -357,7 +363,7 @@ func (s *importService) importRole(
 		ProjectID:   req.ProjectID,
 		Permissions: req.Permissions,
 	}
-	updateReq := role.RoleUpdateDetail{
+	updateReq := tidrole.RoleUpdateDetail{
 		Name:        req.Name,
 		Description: req.Description,
 		OUID:        req.OUID,
@@ -420,7 +426,7 @@ func (s *importService) importRole(
 // addRoleAssignments adds a role document's assignments, each in the organization unit it names or,
 // when it names none, in the one owning its assignee.
 func (s *importService) addRoleAssignments(
-	ctx context.Context, roleID string, assignments []role.RoleAssignment,
+	ctx context.Context, roleID string, assignments []tidrole.RoleAssignment,
 ) *tidcommon.ServiceError {
 	managed := s.managed != nil && managedresource.IsManagedImport(ctx)
 	if len(assignments) == 0 && !managed {
@@ -447,22 +453,22 @@ func (s *importService) addRoleAssignments(
 }
 
 func (s *importService) importGroup(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool,
-) ImportItemOutcome {
+	ctx context.Context, doc parsedDocument, options *tidimporter.ImportOptions, dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.groupService == nil {
 		return unsupportedAdapterOutcome(resourceTypeGroup, "group")
 	}
 
-	var req group.CreateGroupRequest
+	var req tidgroup.CreateGroupRequest
 	// Use a local struct to capture the ID from YAML (ID is json:"-" on CreateGroupRequest)
 	var raw struct {
-		ID          string         `yaml:"id"`
-		Name        string         `yaml:"name"`
-		Description string         `yaml:"description,omitempty"`
-		OUID        string         `yaml:"ouId,omitempty"`
-		OUHandle    string         `yaml:"ouHandle,omitempty"`
-		ProjectID   string         `yaml:"projectId,omitempty"`
-		Members     []group.Member `yaml:"members,omitempty"`
+		ID          string            `yaml:"id"`
+		Name        string            `yaml:"name"`
+		Description string            `yaml:"description,omitempty"`
+		OUID        string            `yaml:"ouId,omitempty"`
+		OUHandle    string            `yaml:"ouHandle,omitempty"`
+		ProjectID   string            `yaml:"projectId,omitempty"`
+		Members     []tidgroup.Member `yaml:"members,omitempty"`
 	}
 	if err := doc.Node.Decode(&raw); err != nil {
 		return decodeErrorOutcome(resourceTypeGroup, raw.ID, raw.Name, err)
@@ -475,7 +481,7 @@ func (s *importService) importGroup(
 	}
 	raw.OUID = resolvedOUID
 
-	req = group.CreateGroupRequest{
+	req = tidgroup.CreateGroupRequest{
 		ID:          raw.ID,
 		Name:        raw.Name,
 		Description: raw.Description,
@@ -483,7 +489,7 @@ func (s *importService) importGroup(
 		ProjectID:   raw.ProjectID,
 	}
 
-	updateReq := group.UpdateGroupRequest{
+	updateReq := tidgroup.UpdateGroupRequest{
 		Name:        raw.Name,
 		Description: raw.Description,
 		OUID:        raw.OUID,
@@ -534,7 +540,7 @@ func (s *importService) linkGroupMembers(
 	ctx context.Context, doc parsedDocument, groupID string,
 ) *tidcommon.ServiceError {
 	var raw struct {
-		Members []group.Member `yaml:"members,omitempty"`
+		Members []tidgroup.Member `yaml:"members,omitempty"`
 	}
 	if err := doc.Node.Decode(&raw); err != nil {
 		return &tidcommon.InternalServerError
@@ -560,8 +566,8 @@ func (s *importService) linkRoleAssignments(
 }
 
 func (s *importService) importResourceServer(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool, plan *removalPlan,
-) ImportItemOutcome {
+	ctx context.Context, doc parsedDocument, options *tidimporter.ImportOptions, dryRun bool, plan *removalPlan,
+) tidimporter.ImportItemOutcome {
 	if s.resourceService == nil {
 		return unsupportedAdapterOutcome(resourceTypeResourceServer, "resource server")
 	}
@@ -601,12 +607,12 @@ func (s *importService) importResourceServer(
 		if svcErr == nil {
 			// The policies the document dropped go before the resource server is written. A shared resource server
 			// cannot move to another organization unit or project, and one the document drops would refuse the move.
-			var removed []RemovedSharingPolicy
+			var removed []tidimporter.RemovedSharingPolicy
 			if initiators := plan.initiators(resourceTypeResourceServer, req.ID); len(initiators) > 0 {
 				var failure *sharingRemovalFailure
 				if removed, failure = s.removeSharingOf(ctx, resourceTypeResourceServer, req.ID, initiators,
 					plan.stillNamed(resourceTypeResourceServer, req.ID)); failure != nil {
-					return ImportItemOutcome{ResourceType: resourceTypeResourceServer, ResourceID: req.ID,
+					return tidimporter.ImportItemOutcome{ResourceType: resourceTypeResourceServer, ResourceID: req.ID,
 						ResourceName: req.Name, Operation: operationUpdate, Status: statusFailed, Code: failure.Code,
 						Message: failure.Message}
 				}
@@ -647,8 +653,8 @@ func (s *importService) importResourceServer(
 // updateImportedResourceServer writes an existing resource server from its document, then its resources, actions and
 // sharing policies.
 func (s *importService) updateImportedResourceServer(
-	ctx context.Context, req providers.ResourceServer, policies []sharing.PolicyRequest,
-) ImportItemOutcome {
+	ctx context.Context, req providers.ResourceServer, policies []tidsharing.PolicyRequest,
+) tidimporter.ImportItemOutcome {
 	updated, svcErr := s.resourceService.UpdateResourceServer(ctx, req.ID, req)
 	if svcErr != nil {
 		return serviceErrorOutcome(resourceTypeResourceServer, req.ID, req.Name, operationUpdate, svcErr)
@@ -665,7 +671,11 @@ func (s *importService) updateImportedResourceServer(
 
 //nolint:dupl // Theme and layout imports share the same upsert pattern with type-specific services.
 func (s *importService) importTheme(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool) ImportItemOutcome {
+	ctx context.Context,
+	doc parsedDocument,
+	options *tidimporter.ImportOptions,
+	dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.themeService == nil {
 		return unsupportedAdapterOutcome(resourceTypeTheme, "theme")
 	}
@@ -677,7 +687,7 @@ func (s *importService) importTheme(
 
 	themeBytes, err := json.Marshal(req.Theme)
 	if err != nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeTheme,
 			ResourceID:   req.ID,
 			ResourceName: req.DisplayName,
@@ -687,7 +697,7 @@ func (s *importService) importTheme(
 		}
 	}
 
-	createReq := thememgt.CreateThemeRequestWithID{
+	createReq := tidtheme.CreateThemeRequestWithID{
 		ID:          req.ID,
 		Handle:      req.Handle,
 		DisplayName: req.DisplayName,
@@ -695,7 +705,7 @@ func (s *importService) importTheme(
 		ProjectID:   req.ProjectID,
 		Theme:       themeBytes,
 	}
-	updateReq := thememgt.UpdateThemeRequest{
+	updateReq := tidtheme.UpdateThemeRequest{
 		Handle:      req.Handle,
 		DisplayName: req.DisplayName,
 		Description: req.Description,
@@ -739,7 +749,11 @@ func (s *importService) importTheme(
 
 //nolint:dupl // Theme and layout imports share the same upsert pattern with type-specific services.
 func (s *importService) importLayout(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool) ImportItemOutcome {
+	ctx context.Context,
+	doc parsedDocument,
+	options *tidimporter.ImportOptions,
+	dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.layoutService == nil {
 		return unsupportedAdapterOutcome(resourceTypeLayout, "layout")
 	}
@@ -751,7 +765,7 @@ func (s *importService) importLayout(
 
 	layoutBytes, err := json.Marshal(req.Layout)
 	if err != nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeLayout,
 			ResourceID:   req.ID,
 			ResourceName: req.DisplayName,
@@ -761,7 +775,7 @@ func (s *importService) importLayout(
 		}
 	}
 
-	createReq := layoutmgt.CreateLayoutRequestWithID{
+	createReq := tidlayout.CreateLayoutRequestWithID{
 		ID:          req.ID,
 		Handle:      req.Handle,
 		DisplayName: req.DisplayName,
@@ -769,7 +783,7 @@ func (s *importService) importLayout(
 		ProjectID:   req.ProjectID,
 		Layout:      layoutBytes,
 	}
-	updateReq := layoutmgt.UpdateLayoutRequest{
+	updateReq := tidlayout.UpdateLayoutRequest{
 		Handle:      req.Handle,
 		DisplayName: req.DisplayName,
 		Description: req.Description,
@@ -834,7 +848,7 @@ func credentialsToWrite(credentials map[string]interface{}, update bool) (json.R
 // withDeclaredCredentials moves the credentials the type declares into the attributes, so a create
 // that requires them finds them. The rest are returned to write after the create.
 func (s *importService) withDeclaredCredentials(
-	ctx context.Context, category entitytype.TypeCategory, typeHandle string,
+	ctx context.Context, category tidentitytype.TypeCategory, typeHandle string,
 	attributes, credentials map[string]interface{},
 ) (map[string]interface{}, map[string]interface{}) {
 	declared := s.declaredCredentials(ctx, category, typeHandle)
@@ -861,7 +875,7 @@ func (s *importService) withDeclaredCredentials(
 
 // declaredCredentials names the credentials a type declares, or none when the type cannot be read.
 func (s *importService) declaredCredentials(
-	ctx context.Context, category entitytype.TypeCategory, handle string,
+	ctx context.Context, category tidentitytype.TypeCategory, handle string,
 ) map[string]bool {
 	declared, _ := s.readDeclaredCredentials(ctx, category, handle)
 	return declared
@@ -872,7 +886,7 @@ func (s *importService) declaredCredentials(
 // not proceed on a guess checks the second value. A type that is not named, or does not exist, declares none: the
 // create refuses it with an error of its own.
 func (s *importService) readDeclaredCredentials(
-	ctx context.Context, category entitytype.TypeCategory, handle string,
+	ctx context.Context, category tidentitytype.TypeCategory, handle string,
 ) (map[string]bool, bool) {
 	if handle == "" {
 		return nil, true
@@ -892,7 +906,7 @@ func (s *importService) readDeclaredCredentials(
 		return nil, false
 	}
 	declared := make(map[string]bool)
-	for _, attribute := range schema.GetAttributes(entitytypemodel.AttributeFilter{AllowCredential: true}) {
+	for _, attribute := range schema.GetAttributes(tidentitytype.AttributeFilter{AllowCredential: true}) {
 		declared[attribute.Attribute] = true
 	}
 	return declared, true
@@ -917,14 +931,18 @@ type userSharingReplay struct {
 	resultIndex int
 	userID      string
 	owningOUID  string
-	policies    []sharing.PolicyRequest
+	policies    []tidsharing.PolicyRequest
 	operation   string
 }
 
 // importUser imports a user, deferring the sharing policies that mandate roles to mandating.
 func (s *importService) importUser(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool, mandating *[]userSharingReplay,
-) ImportItemOutcome {
+	ctx context.Context,
+	doc parsedDocument,
+	options *tidimporter.ImportOptions,
+	dryRun bool,
+	mandating *[]userSharingReplay,
+) tidimporter.ImportItemOutcome {
 	if s.userService == nil {
 		return unsupportedAdapterOutcome(resourceTypeUser, "user")
 	}
@@ -943,7 +961,7 @@ func (s *importService) importUser(
 
 	attributesJSON, err := json.Marshal(req.Attributes)
 	if err != nil {
-		return ImportItemOutcome{ResourceType: resourceTypeUser, ResourceID: req.ID, Status: statusFailed,
+		return tidimporter.ImportItemOutcome{ResourceType: resourceTypeUser, ResourceID: req.ID, Status: statusFailed,
 			Code: ErrorInvalidYAMLContent.Code, Message: fmt.Sprintf("failed to marshal user attributes: %v", err)}
 	}
 
@@ -961,7 +979,7 @@ func (s *importService) importUser(
 	// without a credential they could never sign in, so an empty one is refused on a create.
 	credentialsToKeep, err := credentialsToWrite(req.Credentials, true)
 	if err != nil {
-		return ImportItemOutcome{ResourceType: resourceTypeUser, ResourceID: req.ID, Status: statusFailed,
+		return tidimporter.ImportItemOutcome{ResourceType: resourceTypeUser, ResourceID: req.ID, Status: statusFailed,
 			Code: ErrorInvalidYAMLContent.Code, Message: fmt.Sprintf("failed to marshal user credentials: %v", err)}
 	}
 
@@ -993,7 +1011,7 @@ func (s *importService) importUser(
 					credentialsToKeep,
 				); credErr != nil {
 					// Profile is already committed; emit a clear partial-failure outcome.
-					return ImportItemOutcome{
+					return tidimporter.ImportItemOutcome{
 						ResourceType: resourceTypeUser,
 						ResourceID:   req.ID,
 						Operation:    operationUpdate,
@@ -1021,15 +1039,15 @@ func (s *importService) importUser(
 	}
 
 	createAttributes, createCredentials := s.withDeclaredCredentials(
-		ctx, entitytype.TypeCategoryUser, req.Type, req.Attributes, req.Credentials)
+		ctx, tidentitytype.TypeCategoryUser, req.Type, req.Attributes, req.Credentials)
 	createAttributesJSON, err := json.Marshal(createAttributes)
 	if err != nil {
-		return ImportItemOutcome{ResourceType: resourceTypeUser, ResourceID: req.ID, Status: statusFailed,
+		return tidimporter.ImportItemOutcome{ResourceType: resourceTypeUser, ResourceID: req.ID, Status: statusFailed,
 			Code: ErrorInvalidYAMLContent.Code, Message: fmt.Sprintf("failed to marshal user attributes: %v", err)}
 	}
 	credentialsJSON, err := credentialsToWrite(createCredentials, false)
 	if err != nil {
-		return ImportItemOutcome{ResourceType: resourceTypeUser, ResourceID: req.ID, Status: statusFailed,
+		return tidimporter.ImportItemOutcome{ResourceType: resourceTypeUser, ResourceID: req.ID, Status: statusFailed,
 			Code: ErrorInvalidYAMLContent.Code, Message: fmt.Sprintf("failed to marshal user credentials: %v", err)}
 	}
 	createReq := *userReq
@@ -1084,7 +1102,7 @@ type linkedDocument struct {
 
 // needsLinking reports whether an imported document is a group or role whose members or assignments are still to be
 // added.
-func needsLinking(doc parsedDocument, outcome ImportItemOutcome, dryRun bool) bool {
+func needsLinking(doc parsedDocument, outcome tidimporter.ImportItemOutcome, dryRun bool) bool {
 	return !dryRun && outcome.Status == statusSuccess &&
 		(doc.ResourceType == resourceTypeGroup || doc.ResourceType == resourceTypeRole)
 }
@@ -1093,7 +1111,7 @@ func needsLinking(doc parsedDocument, outcome ImportItemOutcome, dryRun bool) bo
 // how many failed. A failure turns the outcome of the group or role into one but leaves the group or role in place,
 // since a flow imported meanwhile may already assign it. Importing again adds what was refused.
 func (s *importService) linkGroupsAndRoles(
-	ctx context.Context, links []linkedDocument, results []ImportItemOutcome,
+	ctx context.Context, links []linkedDocument, results []tidimporter.ImportItemOutcome,
 ) int {
 	failed := 0
 	for _, link := range links {
@@ -1116,7 +1134,7 @@ func (s *importService) linkGroupsAndRoles(
 
 // replayMandatingUserSharing replays the role-mandating user shares after the roles, returning how many failed.
 func (s *importService) replayMandatingUserSharing(
-	ctx context.Context, mandating []userSharingReplay, results []ImportItemOutcome,
+	ctx context.Context, mandating []userSharingReplay, results []tidimporter.ImportItemOutcome,
 ) int {
 	refused := 0
 	for _, r := range mandating {
@@ -1126,7 +1144,7 @@ func (s *importService) replayMandatingUserSharing(
 		if outcome == nil {
 			for _, removed := range report.Removed() {
 				results[r.resultIndex].RemovedSharing = append(results[r.resultIndex].RemovedSharing,
-					RemovedSharingPolicy{PolicyID: removed.PolicyID, InitiatingOUID: removed.InitiatingOUID,
+					tidimporter.RemovedSharingPolicy{PolicyID: removed.PolicyID, InitiatingOUID: removed.InitiatingOUID,
 						Reshare: removed.Reshare})
 			}
 			continue
@@ -1149,7 +1167,7 @@ func (s *importService) undoUserCreate(ctx context.Context, userID string) {
 }
 
 // mandatesRoles reports whether any of a user's sharing policies carries a roles rule.
-func mandatesRoles(policies []sharing.PolicyRequest) bool {
+func mandatesRoles(policies []tidsharing.PolicyRequest) bool {
 	for _, p := range policies {
 		for _, rules := range overlayRuleSets(p) {
 			if _, ok := rules[user.RolesFieldKey]; ok {
@@ -1161,8 +1179,8 @@ func mandatesRoles(policies []sharing.PolicyRequest) bool {
 }
 
 // overlayRuleSets lists every set of overlay rules a policy carries, section by section and unit by unit.
-func overlayRuleSets(p sharing.PolicyRequest) []map[string]sharing.OverlayRule {
-	var sets []map[string]sharing.OverlayRule
+func overlayRuleSets(p tidsharing.PolicyRequest) []map[string]tidsharing.OverlayRule {
+	var sets []map[string]tidsharing.OverlayRule
 	if p.AllUnits != nil {
 		sets = append(sets, p.AllUnits.OverlayRules)
 	}
@@ -1182,8 +1200,8 @@ func overlayRuleSets(p sharing.PolicyRequest) []map[string]sharing.OverlayRule {
 }
 
 // withoutMandatedRoles returns copies of the policies with every roles rule left out.
-func withoutMandatedRoles(policies []sharing.PolicyRequest) []sharing.PolicyRequest {
-	out := make([]sharing.PolicyRequest, len(policies))
+func withoutMandatedRoles(policies []tidsharing.PolicyRequest) []tidsharing.PolicyRequest {
+	out := make([]tidsharing.PolicyRequest, len(policies))
 	for i, p := range policies {
 		if p.AllUnits != nil {
 			all := *p.AllUnits
@@ -1214,7 +1232,7 @@ func withoutMandatedRoles(policies []sharing.PolicyRequest) []sharing.PolicyRequ
 }
 
 // withoutRolesRule returns rules less the roles rule, leaving the given map unchanged.
-func withoutRolesRule(rules map[string]sharing.OverlayRule) map[string]sharing.OverlayRule {
+func withoutRolesRule(rules map[string]tidsharing.OverlayRule) map[string]tidsharing.OverlayRule {
 	if _, ok := rules[user.RolesFieldKey]; !ok {
 		return rules
 	}
@@ -1223,7 +1241,11 @@ func withoutRolesRule(rules map[string]sharing.OverlayRule) map[string]sharing.O
 	return out
 }
 
-func (s *importService) importTranslation(ctx context.Context, doc parsedDocument, dryRun bool) ImportItemOutcome {
+func (s *importService) importTranslation(
+	ctx context.Context,
+	doc parsedDocument,
+	dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.translationService == nil {
 		return unsupportedAdapterOutcome(resourceTypeTranslation, "translation")
 	}
@@ -1239,7 +1261,7 @@ func (s *importService) importTranslation(ctx context.Context, doc parsedDocumen
 
 	_, i18nErr := s.translationService.SetTranslationOverrides(ctx, req.Language, req.Translations)
 	if i18nErr != nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeTranslation,
 			ResourceName: req.Language,
 			Operation:    operationUpdate,
@@ -1505,8 +1527,12 @@ func parentsFirst(resources []providers.Resource) []providers.Resource {
 }
 
 func (s *importService) importAgent(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool, flowIDAliases map[string]string,
-) ImportItemOutcome {
+	ctx context.Context,
+	doc parsedDocument,
+	options *tidimporter.ImportOptions,
+	dryRun bool,
+	flowIDAliases map[string]string,
+) tidimporter.ImportItemOutcome {
 	if s.agentService == nil {
 		return unsupportedAdapterOutcome(resourceTypeAgent, "agent")
 	}
@@ -1530,7 +1556,7 @@ func (s *importService) importAgent(
 	if len(req.Attributes) > 0 {
 		raw, err := json.Marshal(req.Attributes)
 		if err != nil {
-			return ImportItemOutcome{
+			return tidimporter.ImportItemOutcome{
 				ResourceType: resourceTypeAgent,
 				ResourceID:   req.ID,
 				Status:       statusFailed,
@@ -1546,7 +1572,7 @@ func (s *importService) importAgent(
 	// An update leaves a credential with no value as the agent has it, as for a user. A create refuses an empty one.
 	credentialsToKeep, err := credentialsToWrite(req.Credentials, true)
 	if err != nil {
-		return ImportItemOutcome{ResourceType: resourceTypeAgent, ResourceID: req.ID, Status: statusFailed,
+		return tidimporter.ImportItemOutcome{ResourceType: resourceTypeAgent, ResourceID: req.ID, Status: statusFailed,
 			Code: ErrorInvalidYAMLContent.Code, Message: fmt.Sprintf("failed to marshal agent credentials: %v", err)}
 	}
 
@@ -1585,7 +1611,7 @@ func (s *importService) importAgent(
 		},
 		InboundAuthConfig: req.InboundAuthConfig,
 	}
-	updateReq := &agentmodel.UpdateAgentRequest{
+	updateReq := &tidagent.UpdateAgentRequest{
 		OUID:                  req.OUID,
 		OUHandle:              req.OUHandle,
 		ProjectID:             req.ProjectID,
@@ -1629,18 +1655,23 @@ func (s *importService) importAgent(
 		return serviceErrorOutcome(resourceTypeAgent, req.ID, "", operationCreate, svcErr)
 	}
 	createAttributes, createCredentials := s.withDeclaredCredentials(
-		ctx, entitytype.TypeCategoryAgent, req.Type, req.Attributes, req.Credentials)
+		ctx, tidentitytype.TypeCategoryAgent, req.Type, req.Attributes, req.Credentials)
 	if len(createCredentials) < len(req.Credentials) {
 		raw, err := json.Marshal(createAttributes)
 		if err != nil {
-			return ImportItemOutcome{ResourceType: resourceTypeAgent, ResourceID: req.ID, Status: statusFailed,
-				Code: ErrorInvalidYAMLContent.Code, Message: fmt.Sprintf("failed to marshal agent attributes: %v", err)}
+			return tidimporter.ImportItemOutcome{
+				ResourceType: resourceTypeAgent,
+				ResourceID:   req.ID,
+				Status:       statusFailed,
+				Code:         ErrorInvalidYAMLContent.Code,
+				Message:      fmt.Sprintf("failed to marshal agent attributes: %v", err),
+			}
 		}
 		createReq.Attributes = raw
 	}
 	credentialsJSON, err := credentialsToWrite(createCredentials, false)
 	if err != nil {
-		return ImportItemOutcome{ResourceType: resourceTypeAgent, ResourceID: req.ID, Status: statusFailed,
+		return tidimporter.ImportItemOutcome{ResourceType: resourceTypeAgent, ResourceID: req.ID, Status: statusFailed,
 			Code: ErrorInvalidYAMLContent.Code, Message: fmt.Sprintf("failed to marshal agent credentials: %v", err)}
 	}
 	created, svcErr := s.agentService.CreateAgent(ctx, createReq)
@@ -1662,8 +1693,11 @@ func (s *importService) importAgent(
 // dryRunAgent predicts the outcome of importing an agent, refusing what the import refuses about a personal agent's
 // credentials so that a dry run does not report success for a document the real import would reject.
 func (s *importService) dryRunAgent(
-	ctx context.Context, req *agentmodel.AgentRequestWithID, options *ImportOptions, credentials json.RawMessage,
-) ImportItemOutcome {
+	ctx context.Context,
+	req *agentmodel.AgentRequestWithID,
+	options *tidimporter.ImportOptions,
+	credentials json.RawMessage,
+) tidimporter.ImportItemOutcome {
 	if options.IsUpsertEnabled() && req.ID != "" {
 		existing, svcErr := s.agentService.GetAgent(ctx, req.ID, false)
 		if svcErr == nil {
@@ -1716,9 +1750,9 @@ func normalizeAgentOAuthConfigForImport(ctx context.Context, req *agentmodel.Age
 // role assignments and resource server children are applied: by the importer, after the resource
 // itself is written, rather than by the resource's own create and update.
 func (s *importService) applySharingPolicies(
-	ctx context.Context, rt sharing.ResourceType, resourceType, resourceID, resourceName, owningOUID string,
-	policies []sharing.PolicyRequest, operation string,
-) *ImportItemOutcome {
+	ctx context.Context, rt tidsharing.ResourceType, resourceType, resourceID, resourceName, owningOUID string,
+	policies []tidsharing.PolicyRequest, operation string,
+) *tidimporter.ImportItemOutcome {
 	if len(policies) == 0 {
 		return nil
 	}
@@ -1761,8 +1795,8 @@ func (s *importService) applySharingPolicies(
 	return &outcome
 }
 
-func unsupportedAdapterOutcome(resourceType, name string) ImportItemOutcome {
-	return ImportItemOutcome{
+func unsupportedAdapterOutcome(resourceType, name string) tidimporter.ImportItemOutcome {
+	return tidimporter.ImportItemOutcome{
 		ResourceType: resourceType,
 		Status:       statusFailed,
 		Code:         ErrorInvalidImportRequest.Code,
@@ -1770,8 +1804,8 @@ func unsupportedAdapterOutcome(resourceType, name string) ImportItemOutcome {
 	}
 }
 
-func decodeErrorOutcome(resourceType, id, name string, err error) ImportItemOutcome {
-	return ImportItemOutcome{
+func decodeErrorOutcome(resourceType, id, name string, err error) tidimporter.ImportItemOutcome {
+	return tidimporter.ImportItemOutcome{
 		ResourceType: resourceType,
 		ResourceID:   id,
 		ResourceName: name,
@@ -1784,7 +1818,7 @@ func decodeErrorOutcome(resourceType, id, name string, err error) ImportItemOutc
 // refusePersonalAgentCredentialUpdate refuses a document that carries credentials for an existing personal agent,
 // since only its owner sets them.
 func refusePersonalAgentCredentialUpdate(
-	existing *agentmodel.AgentGetResponse, credentials json.RawMessage,
+	existing *tidagent.AgentGetResponse, credentials json.RawMessage,
 ) *tidcommon.ServiceError {
 	if credentials != nil && existing.Kind == providers.AgentKindPersonalAssistant {
 		return &agent.ErrorPersonalAgentCredentialsNotUpdatable
@@ -1805,7 +1839,7 @@ func (s *importService) refusePersonalAgentCredentials(
 	if len(req.Credentials) > 0 {
 		return &agent.ErrorPersonalAgentCredentialsNotUpdatable
 	}
-	declared, readable := s.readDeclaredCredentials(ctx, entitytype.TypeCategoryAgent, req.Type)
+	declared, readable := s.readDeclaredCredentials(ctx, tidentitytype.TypeCategoryAgent, req.Type)
 	if !readable {
 		return &tidcommon.InternalServerError
 	}
@@ -1819,8 +1853,8 @@ func (s *importService) refusePersonalAgentCredentials(
 
 // updateExistingAgent updates an agent the import found, then its credentials. Only the owner sets a personal
 // agent's credentials, so a document that carries one is refused before the profile is written.
-func (s *importService) updateExistingAgent(ctx context.Context, existing *agentmodel.AgentGetResponse, id string,
-	updateReq *agentmodel.UpdateAgentRequest, credentials json.RawMessage) ImportItemOutcome {
+func (s *importService) updateExistingAgent(ctx context.Context, existing *tidagent.AgentGetResponse, id string,
+	updateReq *tidagent.UpdateAgentRequest, credentials json.RawMessage) tidimporter.ImportItemOutcome {
 	if refused := refusePersonalAgentCredentialUpdate(existing, credentials); refused != nil {
 		return serviceErrorOutcome(resourceTypeAgent, id, "", operationUpdate, refused)
 	}
@@ -1831,7 +1865,7 @@ func (s *importService) updateExistingAgent(ctx context.Context, existing *agent
 	if credentials != nil {
 		if credErr := s.agentService.UpdateAgentCredentials(ctx, id, credentials); credErr != nil {
 			// The profile is already committed, so this is a partial failure.
-			return ImportItemOutcome{
+			return tidimporter.ImportItemOutcome{
 				ResourceType: resourceTypeAgent,
 				ResourceID:   id,
 				Operation:    operationUpdate,
@@ -1847,8 +1881,8 @@ func (s *importService) updateExistingAgent(ctx context.Context, existing *agent
 func serviceErrorOutcome(
 	resourceType, id, name, operation string,
 	svcErr *tidcommon.ServiceError,
-) ImportItemOutcome {
-	return ImportItemOutcome{
+) tidimporter.ImportItemOutcome {
+	return tidimporter.ImportItemOutcome{
 		ResourceType: resourceType,
 		ResourceID:   id,
 		ResourceName: name,
@@ -1859,8 +1893,8 @@ func serviceErrorOutcome(
 	}
 }
 
-func successOutcome(resourceType, id, name, operation string) ImportItemOutcome {
-	return ImportItemOutcome{
+func successOutcome(resourceType, id, name, operation string) tidimporter.ImportItemOutcome {
+	return tidimporter.ImportItemOutcome{
 		ResourceType: resourceType,
 		ResourceID:   id,
 		ResourceName: name,
@@ -1871,10 +1905,10 @@ func successOutcome(resourceType, id, name, operation string) ImportItemOutcome 
 
 //nolint:dupl // parallel to importCredentialConfiguration; kept separate per resource type.
 func (s *importService) importPresentationDefinition(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool,
-) ImportItemOutcome {
+	ctx context.Context, doc parsedDocument, options *tidimporter.ImportOptions, dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.presentationDefinitionService == nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypePresentationDefinition,
 			Status:       statusFailed,
 			Code:         ErrorAdapterNotConfigured.Code,
@@ -1882,9 +1916,9 @@ func (s *importService) importPresentationDefinition(
 		}
 	}
 
-	var dto presentation.PresentationDefinitionDTO
+	var dto tidpresentation.PresentationDefinitionDTO
 	if err := doc.Node.Decode(&dto); err != nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypePresentationDefinition,
 			Status:       statusFailed,
 			Code:         ErrorInvalidYAMLContent.Code,
@@ -1934,10 +1968,10 @@ func (s *importService) importPresentationDefinition(
 
 //nolint:dupl // parallel to importPresentationDefinition; kept separate per resource type.
 func (s *importService) importCredentialConfiguration(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool,
-) ImportItemOutcome {
+	ctx context.Context, doc parsedDocument, options *tidimporter.ImportOptions, dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.credentialConfigurationService == nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeCredentialConfiguration,
 			Status:       statusFailed,
 			Code:         ErrorAdapterNotConfigured.Code,
@@ -1945,9 +1979,9 @@ func (s *importService) importCredentialConfiguration(
 		}
 	}
 
-	var dto credential.CredentialConfigurationDTO
+	var dto tidcredential.CredentialConfigurationDTO
 	if err := doc.Node.Decode(&dto); err != nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeCredentialConfiguration,
 			Status:       statusFailed,
 			Code:         ErrorInvalidYAMLContent.Code,
@@ -1997,8 +2031,8 @@ func (s *importService) importCredentialConfiguration(
 // validateImportedTemplate validates a notification template document as a create. A template exported
 // before templates had projects names none; when the import may update an existing template, which keeps
 // its project as UpdateTemplate does, the document is validated in that project.
-func (s *importService) validateImportedTemplate(ctx context.Context, channel notificationtemplate.ChannelType,
-	createReq notificationtemplate.CreateTemplateRequest, mayUpdate bool) *tidcommon.ServiceError {
+func (s *importService) validateImportedTemplate(ctx context.Context, channel tidnotificationtemplate.ChannelType,
+	createReq tidnotificationtemplate.CreateTemplateRequest, mayUpdate bool) *tidcommon.ServiceError {
 	svcErr := s.notifTemplateService.ValidateTemplate(ctx, channel, createReq)
 	if svcErr == nil || !mayUpdate || svcErr.Code != notificationtemplate.ErrorProjectRequired.Code {
 		return svcErr
@@ -2014,8 +2048,8 @@ func (s *importService) validateImportedTemplate(ctx context.Context, channel no
 // importNotificationTemplate imports a notification_template document.
 // Templates are keyed by (channel, handle); with upsert, existing templates are matched by handle and updated.
 func (s *importService) importNotificationTemplate(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool,
-) ImportItemOutcome {
+	ctx context.Context, doc parsedDocument, options *tidimporter.ImportOptions, dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.notifTemplateService == nil {
 		return unsupportedAdapterOutcome(resourceTypeNotificationTemplate, "notification template")
 	}
@@ -2032,13 +2066,13 @@ func (s *importService) importNotificationTemplate(
 	}
 	raw.OUID = resolvedOUID
 
-	channel := notificationtemplate.ChannelType(raw.Channel)
-	content := notificationtemplate.TemplateContent{Subject: raw.Content.Subject, Body: raw.Content.Body}
-	var design *notificationtemplate.TemplateDesign
+	channel := tidnotificationtemplate.ChannelType(raw.Channel)
+	content := tidnotificationtemplate.TemplateContent{Subject: raw.Content.Subject, Body: raw.Content.Body}
+	var design *tidnotificationtemplate.TemplateDesign
 	if raw.Design != nil {
-		design = &notificationtemplate.TemplateDesign{ColorScheme: raw.Design.ColorScheme}
+		design = &tidnotificationtemplate.TemplateDesign{ColorScheme: raw.Design.ColorScheme}
 	}
-	createReq := notificationtemplate.CreateTemplateRequest{
+	createReq := tidnotificationtemplate.CreateTemplateRequest{
 		ID:          raw.ID,
 		Handle:      raw.Handle,
 		OUID:        raw.OUID,
@@ -2123,7 +2157,7 @@ func (s *importService) importNotificationTemplate(
 	}
 
 	updated, updErr := s.notifTemplateService.UpdateTemplate(ctx, channel, existingID,
-		notificationtemplate.UpdateTemplateRequest{
+		tidnotificationtemplate.UpdateTemplateRequest{
 			ProjectID:   raw.ProjectID,
 			DisplayName: raw.DisplayName,
 			Description: raw.Description,
@@ -2138,8 +2172,8 @@ func (s *importService) importNotificationTemplate(
 
 // importAuthorizationDetailType imports an authorization_detail_type document.
 func (s *importService) importAuthorizationDetailType(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool,
-) ImportItemOutcome {
+	ctx context.Context, doc parsedDocument, options *tidimporter.ImportOptions, dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.authorizationDetailTypeService == nil {
 		return unsupportedAdapterOutcome(resourceTypeAuthorizationDetailType, "authorization details type")
 	}
@@ -2209,7 +2243,7 @@ func (s *importService) validateImportedType(ctx context.Context,
 // dryRunAuthorizationDetailType predicts the outcome of importing a type, refusing it in the order the
 // real update or create would.
 func (s *importService) dryRunAuthorizationDetailType(ctx context.Context, t *providers.AuthorizationDetailType,
-	options *ImportOptions) ImportItemOutcome {
+	options *tidimporter.ImportOptions) tidimporter.ImportItemOutcome {
 	var existing *providers.AuthorizationDetailType
 	if t.ID != "" {
 		found, svcErr := s.authorizationDetailTypeService.GetAuthorizationDetailType(ctx, t.ID)

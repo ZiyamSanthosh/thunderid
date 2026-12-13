@@ -9,8 +9,8 @@ import (
 
 	"github.com/stretchr/testify/mock"
 
-	flowcommon "github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/system/config"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -22,7 +22,7 @@ type regenerationFixture struct {
 	holder *ClientSecretHolderInterfaceMock
 	flows  *systemFlowProviderMock
 	order  []string
-	runs   []*flowcommon.SystemFlowContext
+	runs   []*tidflow.SystemFlowContext
 	stored json.RawMessage
 }
 
@@ -60,14 +60,14 @@ func (f *regenerationFixture) allows() {
 // recordsFlows records every system flow run, failing the run of the handle named failing with failure.
 func (f *regenerationFixture) recordsFlows(failing string, failure *tidcommon.ServiceError) {
 	f.flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+		func(_ context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 			*tidcommon.ServiceError) {
 			f.runs = append(f.runs, sysCtx)
 			f.order = append(f.order, sysCtx.Handle)
 			if sysCtx.Handle == failing {
 				return nil, failure
 			}
-			return &flowcommon.SystemFlowResult{RuntimeData: map[string]string{"plan": sysCtx.Handle}}, nil
+			return &tidflow.SystemFlowResult{RuntimeData: map[string]string{"plan": sysCtx.Handle}}, nil
 		})
 }
 
@@ -95,7 +95,7 @@ func (s *ServiceTestSuite) TestRegenerateClientSecret_RevokesAroundTheWrite() {
 	s.NotEmpty(regenerated.ClientSecret)
 	s.True(regenerated.Revoked)
 	s.Nil(regenerated.RevocationError)
-	s.Equal([]*flowcommon.SystemFlowContext{
+	s.Equal([]*tidflow.SystemFlowContext{
 		{Handle: systemFlowSecretRotatePre, Inputs: secretRotationInputs},
 		{Handle: systemFlowRevocationPost, Inputs: secretRotationInputs,
 			RuntimeData: map[string]string{"plan": systemFlowSecretRotatePre}},

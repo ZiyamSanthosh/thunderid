@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 )
 
 // CompositeThemeStoreTestSuite contains tests for the composite theme store.
@@ -76,8 +78,8 @@ func (suite *CompositeThemeStoreTestSuite) TestGetThemeListCount_EmptyStores() {
 
 // Test GetThemeList - Pagination with merged results
 func (suite *CompositeThemeStoreTestSuite) TestGetThemeList_Pagination() {
-	dbThemes := []Theme{{ID: "theme1"}, {ID: "theme2"}}
-	fileThemes := []Theme{{ID: "theme2"}, {ID: "theme3"}}
+	dbThemes := []tidtheme.Theme{{ID: "theme1"}, {ID: "theme2"}}
+	fileThemes := []tidtheme.Theme{{ID: "theme2"}, {ID: "theme3"}}
 
 	suite.mockDBStore.On("GetThemeListCount", testCtx()).Return(2, nil)
 	suite.mockFileStore.On("GetThemeListCount", testCtx()).Return(2, nil)
@@ -141,7 +143,7 @@ func (suite *CompositeThemeStoreTestSuite) TestGetThemeList_DBThemesListError() 
 // Test GetThemeList - File themes list error
 func (suite *CompositeThemeStoreTestSuite) TestGetThemeList_FileThemesListError() {
 	testErr := errors.New("file list error")
-	dbThemes := []Theme{{ID: "theme1"}}
+	dbThemes := []tidtheme.Theme{{ID: "theme1"}}
 	suite.mockDBStore.On("GetThemeListCount", testCtx()).Return(1, nil)
 	suite.mockFileStore.On("GetThemeListCount", testCtx()).Return(2, nil)
 	suite.mockDBStore.On("GetThemeList", testCtx(), 1, 0).Return(dbThemes, nil)
@@ -184,7 +186,7 @@ func (suite *CompositeThemeStoreTestSuite) TestCreateTheme_DBStoreError() {
 
 // Test GetTheme - From DB store (DB takes precedence)
 func (suite *CompositeThemeStoreTestSuite) TestGetTheme_FromDBStore() {
-	expectedTheme := Theme{ID: "theme1", DisplayName: "DB Theme"}
+	expectedTheme := tidtheme.Theme{ID: "theme1", DisplayName: "DB Theme"}
 	suite.mockDBStore.On("GetTheme", testCtx(), "theme1").Return(expectedTheme, nil)
 
 	theme, err := suite.store.GetTheme(testCtx(), "theme1")
@@ -197,8 +199,8 @@ func (suite *CompositeThemeStoreTestSuite) TestGetTheme_FromDBStore() {
 
 // Test GetTheme - From file store (fallback when not in DB store)
 func (suite *CompositeThemeStoreTestSuite) TestGetTheme_FromFileStore() {
-	expectedTheme := Theme{ID: "theme1", DisplayName: "File Theme"}
-	suite.mockDBStore.On("GetTheme", testCtx(), "theme1").Return(Theme{}, errThemeNotFound)
+	expectedTheme := tidtheme.Theme{ID: "theme1", DisplayName: "File Theme"}
+	suite.mockDBStore.On("GetTheme", testCtx(), "theme1").Return(tidtheme.Theme{}, errThemeNotFound)
 	suite.mockFileStore.On("GetTheme", testCtx(), "theme1").Return(expectedTheme, nil)
 
 	theme, err := suite.store.GetTheme(testCtx(), "theme1")
@@ -211,8 +213,8 @@ func (suite *CompositeThemeStoreTestSuite) TestGetTheme_FromFileStore() {
 
 // Test GetTheme - Not found in either store
 func (suite *CompositeThemeStoreTestSuite) TestGetTheme_NotFound() {
-	suite.mockFileStore.On("GetTheme", testCtx(), "theme1").Return(Theme{}, errThemeNotFound)
-	suite.mockDBStore.On("GetTheme", testCtx(), "theme1").Return(Theme{}, errThemeNotFound)
+	suite.mockFileStore.On("GetTheme", testCtx(), "theme1").Return(tidtheme.Theme{}, errThemeNotFound)
+	suite.mockDBStore.On("GetTheme", testCtx(), "theme1").Return(tidtheme.Theme{}, errThemeNotFound)
 
 	_, err := suite.store.GetTheme(testCtx(), "theme1")
 
@@ -265,7 +267,7 @@ func (suite *CompositeThemeStoreTestSuite) TestIsThemeExist_DBStoreError() {
 
 // Test UpdateTheme - Success (DB theme)
 func (suite *CompositeThemeStoreTestSuite) TestUpdateTheme_Success() {
-	updateReq := UpdateThemeRequest{
+	updateReq := tidtheme.UpdateThemeRequest{
 		DisplayName: "Updated Theme",
 	}
 	suite.mockFileStore.On("IsThemeExist", testCtx(), "theme1").Return(false, nil)
@@ -278,7 +280,7 @@ func (suite *CompositeThemeStoreTestSuite) TestUpdateTheme_Success() {
 
 // Test UpdateTheme - Rejects declarative theme
 func (suite *CompositeThemeStoreTestSuite) TestUpdateTheme_RejectsDeclarative() {
-	updateReq := UpdateThemeRequest{
+	updateReq := tidtheme.UpdateThemeRequest{
 		DisplayName: "Updated Theme",
 	}
 	suite.mockFileStore.On("IsThemeExist", testCtx(), "theme1").Return(true, nil)
@@ -292,7 +294,7 @@ func (suite *CompositeThemeStoreTestSuite) TestUpdateTheme_RejectsDeclarative() 
 // Test UpdateTheme - File store check error
 func (suite *CompositeThemeStoreTestSuite) TestUpdateTheme_FileStoreCheckError() {
 	testErr := errors.New("file store error")
-	updateReq := UpdateThemeRequest{
+	updateReq := tidtheme.UpdateThemeRequest{
 		DisplayName: "Updated Theme",
 	}
 	suite.mockFileStore.On("IsThemeExist", testCtx(), "theme1").Return(false, testErr)
@@ -363,11 +365,11 @@ func (suite *CompositeThemeStoreTestSuite) TestIsThemeDeclarative_Error() {
 
 // Test mergeAndDeduplicateThemes - File themes take precedence
 func (suite *CompositeThemeStoreTestSuite) TestMergeAndDeduplicateThemes() {
-	dbThemes := []Theme{
+	dbThemes := []tidtheme.Theme{
 		{ID: "theme1", DisplayName: "DB Theme 1"},
 		{ID: "theme2", DisplayName: "DB Theme 2"},
 	}
-	fileThemes := []Theme{
+	fileThemes := []tidtheme.Theme{
 		{ID: "theme2", DisplayName: "File Theme 2"}, // Duplicate ID
 		{ID: "theme3", DisplayName: "File Theme 3"},
 	}
@@ -383,7 +385,7 @@ func (suite *CompositeThemeStoreTestSuite) TestMergeAndDeduplicateThemes() {
 
 // Test mergeAndDeduplicateThemes - Empty stores
 func (suite *CompositeThemeStoreTestSuite) TestMergeAndDeduplicateThemes_EmptyStores() {
-	merged := mergeAndDeduplicateThemes([]Theme{}, []Theme{})
+	merged := mergeAndDeduplicateThemes([]tidtheme.Theme{}, []tidtheme.Theme{})
 
 	suite.Len(merged, 0)
 }
@@ -450,9 +452,9 @@ func (suite *CompositeThemeStoreTestSuite) TestThemesByProject() {
 	suite.mockDBStore.On("GetThemeListCountByProject", testCtx(), "project-1").Return(1, nil)
 	suite.mockFileStore.On("GetThemeListCountByProject", testCtx(), "project-1").Return(1, nil)
 	suite.mockDBStore.On("GetThemeListByProject", testCtx(), "project-1", 1, 0).
-		Return([]Theme{{ID: "db-theme"}}, nil)
+		Return([]tidtheme.Theme{{ID: "db-theme"}}, nil)
 	suite.mockFileStore.On("GetThemeListByProject", testCtx(), "project-1", 1, 0).
-		Return([]Theme{{ID: "file-theme"}}, nil)
+		Return([]tidtheme.Theme{{ID: "file-theme"}}, nil)
 
 	count, err := suite.store.GetThemeListCountByProject(testCtx(), "project-1")
 	suite.NoError(err)

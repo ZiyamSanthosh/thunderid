@@ -15,10 +15,11 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
-	"github.com/thunder-id/thunderid/internal/agent/model"
 	"github.com/thunder-id/thunderid/internal/entity"
 	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/flow/executormeta"
@@ -395,7 +396,7 @@ func (t *agentTools) listAgents(
 		filters[nameAttribute] = input.Name
 	}
 
-	var resp *model.AgentListResponse
+	var resp *tidagent.AgentListResponse
 	var svcErr *tidcommon.ServiceError
 	switch {
 	case input.Owner != "":
@@ -441,7 +442,7 @@ func (t *agentTools) getAgent(
 		return nil, nil, errors.New("failed to get agent: give either agentId or clientId")
 	}
 
-	var agent *model.AgentGetResponse
+	var agent *tidagent.AgentGetResponse
 	var svcErr *tidcommon.ServiceError
 	if input.AgentID != "" {
 		agent, svcErr = t.agentService.GetAgent(ctx, input.AgentID, true)
@@ -751,7 +752,7 @@ func (t *agentTools) rotateAgentCredentials(
 }
 
 // rotateKeySet adds or retires keys in an agent's registered key set, leaving every other setting as it is.
-func (t *agentTools) rotateKeySet(ctx context.Context, current *model.AgentGetResponse,
+func (t *agentTools) rotateKeySet(ctx context.Context, current *tidagent.AgentGetResponse,
 	currentConfig *providers.OAuthConfigWithSecret, input rotateAgentCredentialsMCPInput) (
 	*mcp.CallToolResult, *rotateAgentCredentialsMCPResponse, error) {
 	if currentConfig.Certificate == nil || currentConfig.Certificate.Type != providers.CertificateTypeJWKS {
@@ -803,7 +804,7 @@ func (t *agentTools) rotateKeySet(ctx context.Context, current *model.AgentGetRe
 // agent service authorizes each tool's agent action, so reading the type needs no permission of its own.
 func (t *agentTools) nameAttribute(ctx context.Context) (string, *tidcommon.ServiceError) {
 	agentType, svcErr := t.entityTypeService.GetEntityTypeByHandle(
-		security.WithRuntimeContext(ctx), entitytype.TypeCategoryAgent, entitytype.DefaultAgentTypeHandle)
+		security.WithRuntimeContext(ctx), tidentitytype.TypeCategoryAgent, entitytype.DefaultAgentTypeHandle)
 	if svcErr != nil {
 		return "", svcErr
 	}
@@ -818,7 +819,7 @@ func (t *agentTools) nameAttribute(ctx context.Context) (string, *tidcommon.Serv
 // whose type requires a credential attribute can't be created here at all.
 func (t *agentTools) attributeProblems(ctx context.Context, attributes, given map[string]any, isNew bool) (
 	[]string, error) {
-	schema, svcErr := t.entityTypeService.GetAttributes(ctx, entitytype.TypeCategoryAgent,
+	schema, svcErr := t.entityTypeService.GetAttributes(ctx, tidentitytype.TypeCategoryAgent,
 		entitytype.DefaultAgentTypeHandle, entitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true})
 	if svcErr != nil {
 		return nil, errors.New(svcErr.ErrorDescription.String())
@@ -1035,7 +1036,7 @@ func (t *agentTools) approvalFlows(ctx context.Context) ([]string, error) {
 }
 
 // describeAgent describes an agent in the terms onboard_agent and update_agent take.
-func describeAgent(agent *model.AgentGetResponse, nameAttribute string) agentMCPDetails {
+func describeAgent(agent *tidagent.AgentGetResponse, nameAttribute string) agentMCPDetails {
 	caps := describeCapabilities(oauthConfigOf(agent.InboundAuthConfig))
 	attributes := decodeAttributes(agent.Attributes)
 	name := agent.Display
@@ -1197,9 +1198,9 @@ func changesAccess(input agentAccessMCPInput) bool {
 // updateRequestOf builds an agent update that writes back everything read about the agent, with the
 // given attributes and OAuth settings. The agent service replaces the whole agent, so anything left out
 // would be deleted. The lifespan is left out, which keeps it as it is.
-func updateRequestOf(current *model.AgentGetResponse, attributes json.RawMessage,
-	oauthConfig *providers.OAuthConfigWithSecret) *model.UpdateAgentRequest {
-	req := &model.UpdateAgentRequest{
+func updateRequestOf(current *tidagent.AgentGetResponse, attributes json.RawMessage,
+	oauthConfig *providers.OAuthConfigWithSecret) *tidagent.UpdateAgentRequest {
+	req := &tidagent.UpdateAgentRequest{
 		OUID:                  current.OUID,
 		Type:                  current.Type,
 		Description:           current.Description,
@@ -1217,8 +1218,8 @@ func updateRequestOf(current *model.AgentGetResponse, attributes json.RawMessage
 }
 
 // readViewOf adapts a create or update result to the read shape the tools describe.
-func readViewOf(agent *model.AgentCompleteResponse) *model.AgentGetResponse {
-	view := &model.AgentGetResponse{
+func readViewOf(agent *tidagent.AgentCompleteResponse) *tidagent.AgentGetResponse {
+	view := &tidagent.AgentGetResponse{
 		ID:                    agent.ID,
 		OUID:                  agent.OUID,
 		OUHandle:              agent.OUHandle,

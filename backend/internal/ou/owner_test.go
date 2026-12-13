@@ -9,10 +9,11 @@ import (
 
 	"github.com/stretchr/testify/mock"
 
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
-var testOwnerErrors = OwnerErrors{
+var testOwnerErrors = tidou.OwnerErrors{
 	Required: tidcommon.ServiceError{Code: "T-1"},
 	NotFound: tidcommon.ServiceError{Code: "T-2"},
 	Changed:  tidcommon.ServiceError{Code: "T-3"},
@@ -65,7 +66,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_ResolveOwner() {
 			handle: "acme",
 			setup: func(s *organizationUnitStoreInterfaceMock) {
 				s.On("GetOrganizationUnitByPath", mock.Anything, []string{"acme"}).
-					Return(OrganizationUnit{ID: "ou-acme"}, nil).Once()
+					Return(tidou.OrganizationUnit{ID: "ou-acme"}, nil).Once()
 				s.On("IsOrganizationUnitDeclarative", mock.Anything, "ou-acme").Return(false).Once()
 			},
 			wantID: "ou-acme",
@@ -75,7 +76,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_ResolveOwner() {
 			handle: "nowhere",
 			setup: func(s *organizationUnitStoreInterfaceMock) {
 				s.On("GetOrganizationUnitByPath", mock.Anything, []string{"nowhere"}).
-					Return(OrganizationUnit{}, ErrOrganizationUnitNotFound).Once()
+					Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound).Once()
 			},
 			wantErr: &testOwnerErrors.NotFound,
 		},
@@ -84,7 +85,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_ResolveOwner() {
 			handle: "acme",
 			setup: func(s *organizationUnitStoreInterfaceMock) {
 				s.On("GetOrganizationUnitByPath", mock.Anything, []string{"acme"}).
-					Return(OrganizationUnit{}, errors.New("boom")).Once()
+					Return(tidou.OrganizationUnit{}, errors.New("boom")).Once()
 			},
 			wantErr: &tidcommon.InternalServerError,
 		},
@@ -127,7 +128,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_ResolveOwnerForUpda
 			handle: "acme",
 			setup: func(s *organizationUnitStoreInterfaceMock) {
 				s.On("GetOrganizationUnitByPath", mock.Anything, []string{"acme"}).
-					Return(OrganizationUnit{ID: "ou-1"}, nil).Once()
+					Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).Once()
 				s.On("IsOrganizationUnitDeclarative", mock.Anything, "ou-1").Return(false).Once()
 			},
 			wantOwner: "ou-1",
@@ -138,7 +139,7 @@ func (suite *OrganizationUnitServiceTestSuite) TestOUService_ResolveOwnerForUpda
 			handle: "nowhere",
 			setup: func(s *organizationUnitStoreInterfaceMock) {
 				s.On("GetOrganizationUnitByPath", mock.Anything, []string{"nowhere"}).
-					Return(OrganizationUnit{}, ErrOrganizationUnitNotFound).Once()
+					Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound).Once()
 			},
 			wantErr: &testOwnerErrors.NotFound,
 		},

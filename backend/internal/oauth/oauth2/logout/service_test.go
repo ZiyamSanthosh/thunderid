@@ -15,9 +15,9 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	flowcommon "github.com/thunder-id/thunderid/internal/flow/common"
-	"github.com/thunder-id/thunderid/internal/flow/flowexec"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/jose/jwt"
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/actorprovidermock"
@@ -69,9 +69,9 @@ func (suite *LogoutServiceTestSuite) TestInitiateSignOutFlow_StoresContextAndIni
 		AppID: "app-1", PostLogoutRedirectURI: "https://rp.example/after", State: "xyz",
 	}).Return("logout-1", nil)
 	flowSvc := flowexecmock.NewFlowExecServiceInterfaceMock(suite.T())
-	var captured *flowexec.FlowInitContext
+	var captured *tidflowexec.FlowInitContext
 	flowSvc.EXPECT().InitiateFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, ic *flowexec.FlowInitContext) (string, *tidcommon.ServiceError) {
+		func(_ context.Context, ic *tidflowexec.FlowInitContext) (string, *tidcommon.ServiceError) {
 			captured = ic
 			return testExecutionID, nil
 		})
@@ -96,9 +96,9 @@ func (suite *LogoutServiceTestSuite) TestInitiateSignOutFlow_PromptRequiredSetsR
 	store := newLogoutRequestStoreInterfaceMock(suite.T())
 	store.EXPECT().AddRequest(mock.Anything, mock.Anything).Return("logout-1", nil)
 	flowSvc := flowexecmock.NewFlowExecServiceInterfaceMock(suite.T())
-	var captured *flowexec.FlowInitContext
+	var captured *tidflowexec.FlowInitContext
 	flowSvc.EXPECT().InitiateFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, ic *flowexec.FlowInitContext) (string, *tidcommon.ServiceError) {
+		func(_ context.Context, ic *tidflowexec.FlowInitContext) (string, *tidcommon.ServiceError) {
 			captured = ic
 			return "exec-1", nil
 		})
@@ -162,9 +162,9 @@ func (suite *LogoutServiceTestSuite) TestInitiateSignOutFlow_StripsIDTokenHintFr
 	store := newLogoutRequestStoreInterfaceMock(suite.T())
 	store.EXPECT().AddRequest(mock.Anything, mock.Anything).Return("logout-1", nil)
 	flowSvc := flowexecmock.NewFlowExecServiceInterfaceMock(suite.T())
-	var captured *flowexec.FlowInitContext
+	var captured *tidflowexec.FlowInitContext
 	flowSvc.EXPECT().InitiateFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, ic *flowexec.FlowInitContext) (string, *tidcommon.ServiceError) {
+		func(_ context.Context, ic *tidflowexec.FlowInitContext) (string, *tidcommon.ServiceError) {
 			captured = ic
 			return testExecutionID, nil
 		})

@@ -20,7 +20,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/idp"
 	"github.com/thunder-id/thunderid/internal/notification"
 	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
@@ -29,6 +28,12 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/secretresolver"
 	"github.com/thunder-id/thunderid/internal/system/varname"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tididp "github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/connection/authzenpdpmock"
@@ -67,7 +72,7 @@ func (s *DeclarativeResourceTestSuite) TestGetResourceType() {
 func (s *DeclarativeResourceTestSuite) TestConnectionModelFromIDPDTOUnmasksSecret() {
 	dto := providers.IDPDTO{
 		ID: "google-1", Name: "My Google", Type: providers.IDPTypeGoogle,
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			mustProperty(s.T(), idp.PropClientID, "client-123", false),
 			mustProperty(s.T(), idp.PropClientSecret, "s3cret", true),
 			mustProperty(s.T(), idp.PropRedirectURI, "https://app/cb", false),
@@ -88,10 +93,10 @@ func (s *DeclarativeResourceTestSuite) TestConnectionModelFromIDPDTORejectsUnreg
 }
 
 func (s *DeclarativeResourceTestSuite) TestConnectionModelFromSenderDTOUnmasksSecret() {
-	dto := ncommon.NotificationSenderDTO{
-		ID: "tw-1", Name: "My Twilio", Type: ncommon.NotificationSenderTypeMessage,
-		Provider: ncommon.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{
+	dto := tidnotificationsender.NotificationSenderDTO{
+		ID: "tw-1", Name: "My Twilio", Type: tidnotificationsender.NotificationSenderTypeMessage,
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{
 			mustProperty(s.T(), ncommon.TwilioPropKeyAccountSID, "AC00000000000000000000000000000000", false),
 			mustProperty(s.T(), ncommon.TwilioPropKeyAuthToken, "tok", true),
 			mustProperty(s.T(), ncommon.TwilioPropKeySenderID, "+15005550006", false),
@@ -104,10 +109,10 @@ func (s *DeclarativeResourceTestSuite) TestConnectionModelFromSenderDTOUnmasksSe
 }
 
 func (s *DeclarativeResourceTestSuite) TestConnectionModelFromSenderDTOSMSGateway() {
-	dto := ncommon.NotificationSenderDTO{
-		ID: "sg-1", Name: "Gateway", Type: ncommon.NotificationSenderTypeMessage,
-		Provider: ncommon.NotificationProviderTypeCustom,
-		Properties: []cmodels.Property{
+	dto := tidnotificationsender.NotificationSenderDTO{
+		ID: "sg-1", Name: "Gateway", Type: tidnotificationsender.NotificationSenderTypeMessage,
+		Provider: tidnotificationsender.NotificationProviderTypeCustom,
+		Properties: []providers.Property{
 			mustProperty(s.T(), ncommon.CustomPropKeyURL, "https://sms.example.com/send", false),
 		},
 	}
@@ -128,10 +133,10 @@ func (s *DeclarativeResourceTestSuite) TestConnectionModelFromSenderDTOLegacySMS
 	}
 	for _, tc := range cases {
 		s.Run(tc.name, func() {
-			dto := ncommon.NotificationSenderDTO{
-				ID: "sg-1", Name: "Legacy SMS", Type: ncommon.NotificationSenderTypeMessage,
-				Provider: ncommon.NotificationProviderTypeCustom,
-				Properties: []cmodels.Property{
+			dto := tidnotificationsender.NotificationSenderDTO{
+				ID: "sg-1", Name: "Legacy SMS", Type: tidnotificationsender.NotificationSenderTypeMessage,
+				Provider: tidnotificationsender.NotificationProviderTypeCustom,
+				Properties: []providers.Property{
 					mustProperty(s.T(), ncommon.CustomPropKeyURL, "https://sms.example.com/send", false),
 					mustProperty(s.T(), ncommon.CustomPropKeyHTTPHeaders, tc.value, tc.secret),
 				},
@@ -207,7 +212,7 @@ func (s *DeclarativeResourceTestSuite) TestConnectionModelToDTORoundTripsSMSVend
 	cases := []struct {
 		name         string
 		model        connectionExportModel
-		wantProvider ncommon.NotificationProviderType
+		wantProvider tidnotificationsender.NotificationProviderType
 	}{
 		{
 			"twilio",
@@ -215,19 +220,19 @@ func (s *DeclarativeResourceTestSuite) TestConnectionModelToDTORoundTripsSMSVend
 				ID: "s1", Type: "twilio", Name: "n", AccountSID: "AC00000000000000000000000000000000",
 				AuthToken: "t", SenderID: "+1",
 			},
-			ncommon.NotificationProviderTypeTwilio,
+			tidnotificationsender.NotificationProviderTypeTwilio,
 		},
 		{
 			"vonage",
 			connectionExportModel{
 				ID: "s2", Type: "vonage", Name: "n", APIKey: "k", APISecret: "s", SenderID: "ThunderID",
 			},
-			ncommon.NotificationProviderTypeVonage,
+			tidnotificationsender.NotificationProviderTypeVonage,
 		},
 		{
 			"sms-gateway",
 			connectionExportModel{ID: "s3", Type: smsGatewayVendorName, Name: "n", URL: "https://x/send"},
-			ncommon.NotificationProviderTypeCustom,
+			tidnotificationsender.NotificationProviderTypeCustom,
 		},
 	}
 	for _, tc := range cases {
@@ -266,7 +271,7 @@ subjectAttributeMappings:
 
 	dto, err := parseToConnectionDTOWrapper(doc)
 	s.Require().NoError(err)
-	pdp, ok := dto.(*authzenpdp.AuthZENPDPConnection)
+	pdp, ok := dto.(*tidauthzenpdp.AuthZENPDPConnection)
 	s.Require().True(ok)
 	s.Equal("pdp-1", pdp.ID)
 	s.Equal("http://localhost:3592/access/v1/evaluation", pdp.Endpoint)
@@ -290,7 +295,7 @@ subjectAttributeMappings:
 func (s *DeclarativeResourceTestSuite) TestAuthZENPDPDeclarativeImportRejectsMaskedCredential() {
 	_, err := connectionModelToAuthZENPDP(connectionExportModel{
 		Type: authZENPDPVendorName,
-		Authentication: &outboundauth.Authentication{
+		Authentication: &tidservices.Authentication{
 			Type: string(outboundauth.TypeBearer), Properties: map[string]string{"token": "******"},
 		},
 	})
@@ -345,7 +350,7 @@ tokenExchangeEnabled: true
 func (s *DeclarativeResourceTestSuite) TestTrustedIssuerIDJagEnabledRoundTripsThroughExport() {
 	dto := providers.IDPDTO{
 		ID: "trusted-1", Name: "IDJAG", Type: providers.IDPTypeOIDC, OUID: "ou-1",
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			mustProperty(s.T(), idp.PropIssuer, "https://issuer.example.com", false),
 			mustProperty(s.T(), idp.PropJwksEndpoint, "https://issuer.example.com/oauth2/jwks", false),
 			mustProperty(s.T(), idp.PropTokenExchangeEnabled, "false", false),
@@ -389,10 +394,10 @@ httpMethod: POST
 	s.Require().NoError(yaml.Unmarshal([]byte(doc), &node))
 	resource, err := ParseConnectionFromNode(node.Content[0])
 	s.Require().NoError(err)
-	senderDTO, ok := resource.(*ncommon.NotificationSenderDTO)
+	senderDTO, ok := resource.(*tidnotificationsender.NotificationSenderDTO)
 	s.Require().True(ok)
 	s.Equal("prod-sms", senderDTO.ID)
-	s.Equal(ncommon.NotificationProviderTypeCustom, senderDTO.Provider)
+	s.Equal(tidnotificationsender.NotificationProviderTypeCustom, senderDTO.Provider)
 }
 
 func (s *DeclarativeResourceTestSuite) TestParseToConnectionDTOWrapperIDPVendor() {
@@ -408,7 +413,7 @@ func (s *DeclarativeResourceTestSuite) TestParseToConnectionDTOWrapperSenderVend
 	doc := []byte("id: prod-sms\ntype: sms-gateway\nname: Prod SMS\nurl: https://sms.example.com/send\n")
 	dto, err := parseToConnectionDTOWrapper(doc)
 	s.Require().NoError(err)
-	senderDTO, ok := dto.(*ncommon.NotificationSenderDTO)
+	senderDTO, ok := dto.(*tidnotificationsender.NotificationSenderDTO)
 	s.Require().True(ok)
 	s.Equal("prod-sms", senderDTO.ID)
 }
@@ -425,7 +430,7 @@ func (s *DeclarativeResourceTestSuite) TestParseToConnectionDTOWrapperUnsupporte
 
 func (s *DeclarativeResourceTestSuite) TestConnectionResourceID() {
 	s.Equal("idp-1", connectionResourceID(&providers.IDPDTO{ID: "idp-1"}))
-	s.Equal("sender-1", connectionResourceID(&ncommon.NotificationSenderDTO{ID: "sender-1"}))
+	s.Equal("sender-1", connectionResourceID(&tidnotificationsender.NotificationSenderDTO{ID: "sender-1"}))
 	s.Equal("", connectionResourceID("not-a-dto"))
 }
 
@@ -435,25 +440,40 @@ func (s *DeclarativeResourceTestSuite) TestValidateConnectionDTOWrapper() {
 		"a name-only IdP DTO must fail full validation (missing type and required properties)")
 	s.NoError(validateConnectionDTOWrapper(&providers.IDPDTO{
 		ID: "idp-1", Name: "Google", Type: providers.IDPTypeGoogle, OUID: "ou-1",
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			mustProperty(s.T(), idp.PropClientID, "client-id", false),
 			mustProperty(s.T(), idp.PropClientSecret, "client-secret", true),
 			mustProperty(s.T(), idp.PropRedirectURI, "https://app/cb", false),
 		},
 	}, nil, nil, nil, nil))
-	s.Error(validateConnectionDTOWrapper(&ncommon.NotificationSenderDTO{ID: "s-1", Name: ""}, nil, nil, nil, nil))
-	s.NoError(validateConnectionDTOWrapper(&ncommon.NotificationSenderDTO{ID: "s-1", Name: "Twilio", OUID: "ou-1"},
-		nil, nil, nil, nil))
+	s.Error(
+		validateConnectionDTOWrapper(
+			&tidnotificationsender.NotificationSenderDTO{ID: "s-1", Name: ""},
+			nil,
+			nil,
+			nil,
+			nil,
+		),
+	)
+	s.NoError(
+		validateConnectionDTOWrapper(
+			&tidnotificationsender.NotificationSenderDTO{ID: "s-1", Name: "Twilio", OUID: "ou-1"},
+			nil,
+			nil,
+			nil,
+			nil,
+		),
+	)
 	s.NoError(validateConnectionDTOWrapper("not-a-dto", nil, nil, nil, nil))
 }
 
 // An email sender takes the API's validation path on load, so a provider that cannot deliver
 // fails here rather than on every send.
 func (s *DeclarativeResourceTestSuite) TestValidateConnectionDTOWrapperValidatesEmailSender() {
-	parse := func(doc string) *ncommon.NotificationSenderDTO {
+	parse := func(doc string) *tidnotificationsender.NotificationSenderDTO {
 		dto, err := parseToConnectionDTOWrapper([]byte(doc))
 		s.Require().NoError(err)
-		sender, ok := dto.(*ncommon.NotificationSenderDTO)
+		sender, ok := dto.(*tidnotificationsender.NotificationSenderDTO)
 		s.Require().True(ok)
 		return sender
 	}
@@ -501,7 +521,7 @@ func (s *DeclarativeResourceTestSuite) TestGetResourceByIDPropagatesSenderError(
 		Return((*providers.IDPDTO)(nil), &idp.ErrorIDPNotFound)
 	senderErr := &tidcommon.ServiceError{Type: tidcommon.ServerErrorType, Code: "MNS-5000"}
 	s.mockNotif.On("GetSender", mock.Anything, "tw-1").
-		Return((*ncommon.NotificationSenderDTO)(nil), senderErr)
+		Return((*tidnotificationsender.NotificationSenderDTO)(nil), senderErr)
 
 	resource, name, gotErr := s.exporter.GetResourceByID(context.Background(), "tw-1")
 	s.Nil(resource)
@@ -520,15 +540,15 @@ func (s *DeclarativeResourceTestSuite) TestGetResourceRulesForResourceSecretSele
 		{connectionExportModel{Type: "twilio"}, []string{"AuthToken"}},
 		{connectionExportModel{Type: "vonage"}, []string{"APISecret"}},
 		{connectionExportModel{Type: "authzen-pdp"}, nil},
-		{connectionExportModel{Type: "authzen-pdp", Authentication: &outboundauth.Authentication{
+		{connectionExportModel{Type: "authzen-pdp", Authentication: &tidservices.Authentication{
 			Type: string(outboundauth.TypeBearer), Properties: map[string]string{"token": "secret"},
 		}}, []string{"Authentication.Properties.token"}},
-		{connectionExportModel{Type: "authzen-pdp", Authentication: &outboundauth.Authentication{
+		{connectionExportModel{Type: "authzen-pdp", Authentication: &tidservices.Authentication{
 			Type: string(outboundauth.TypeAPIKey), Properties: map[string]string{"X-API-Key": "secret"},
 		}}, []string{"Authentication.Properties.X-API-Key"}},
 		{connectionExportModel{Type: smsGatewayVendorName}, nil},
 		{connectionExportModel{Type: smsGatewayVendorName,
-			Authentication: &outboundauth.Authentication{
+			Authentication: &tidservices.Authentication{
 				Type: string(outboundauth.TypeAPIKey), Properties: map[string]string{"X-API-Key": "secret"},
 			}}, []string{"Authentication.Properties.X-API-Key"}},
 	}
@@ -546,10 +566,10 @@ func (s *DeclarativeResourceTestSuite) TestGetResourceByIDFallsBackToSender() {
 	s.mockIDP.On("GetIdentityProvider", mock.Anything, "tw-1").
 		Return((*providers.IDPDTO)(nil), &idp.ErrorIDPNotFound)
 	s.mockNotif.On("GetSender", mock.Anything, "tw-1").
-		Return(&ncommon.NotificationSenderDTO{
-			ID: "tw-1", Name: "My Twilio", Type: ncommon.NotificationSenderTypeMessage,
-			Provider: ncommon.NotificationProviderTypeTwilio,
-			Properties: []cmodels.Property{
+		Return(&tidnotificationsender.NotificationSenderDTO{
+			ID: "tw-1", Name: "My Twilio", Type: tidnotificationsender.NotificationSenderTypeMessage,
+			Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+			Properties: []providers.Property{
 				mustProperty(s.T(), ncommon.TwilioPropKeyAccountSID, "AC00000000000000000000000000000000", false),
 			},
 		}, (*tidcommon.ServiceError)(nil))
@@ -563,13 +583,21 @@ func (s *DeclarativeResourceTestSuite) TestGetResourceByIDFallsBackToSender() {
 }
 
 func (s *DeclarativeResourceTestSuite) TestGetAllResourceIDsFiltersUnregisteredVendors() {
-	s.mockIDP.On("GetIdentityProviderList", mock.Anything).Return([]idp.BasicIDPDTO{
+	s.mockIDP.On("GetIdentityProviderList", mock.Anything).Return([]tididp.BasicIDPDTO{
 		{ID: "1", Type: providers.IDPTypeGoogle},
 		{ID: "2", Type: providers.IDPType("SAML")}, // unregistered -> excluded
 	}, (*tidcommon.ServiceError)(nil))
-	s.mockNotif.On("ListSenders", mock.Anything).Return([]ncommon.NotificationSenderDTO{
-		{ID: "s1", Type: ncommon.NotificationSenderTypeMessage, Provider: ncommon.NotificationProviderTypeTwilio},
-		{ID: "s2", Type: ncommon.NotificationSenderTypeEmail, Provider: ncommon.NotificationProviderType("mailer")},
+	s.mockNotif.On("ListSenders", mock.Anything).Return([]tidnotificationsender.NotificationSenderDTO{
+		{
+			ID:       "s1",
+			Type:     tidnotificationsender.NotificationSenderTypeMessage,
+			Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+		},
+		{
+			ID:       "s2",
+			Type:     tidnotificationsender.NotificationSenderTypeEmail,
+			Provider: tidnotificationsender.NotificationProviderType("mailer"),
+		},
 	}, (*tidcommon.ServiceError)(nil))
 
 	ids, svcErr := s.exporter.GetAllResourceIDs(context.Background())
@@ -579,11 +607,11 @@ func (s *DeclarativeResourceTestSuite) TestGetAllResourceIDsFiltersUnregisteredV
 
 func (s *DeclarativeResourceTestSuite) TestGetAllResourceIDsExcludesDeclarativeAuthZENPDPConnections() {
 	s.mockIDP.On("GetIdentityProviderList", mock.Anything).
-		Return([]idp.BasicIDPDTO{}, (*tidcommon.ServiceError)(nil))
+		Return([]tididp.BasicIDPDTO{}, (*tidcommon.ServiceError)(nil))
 	s.mockNotif.On("ListSenders", mock.Anything).
-		Return([]ncommon.NotificationSenderDTO{}, (*tidcommon.ServiceError)(nil))
+		Return([]tidnotificationsender.NotificationSenderDTO{}, (*tidcommon.ServiceError)(nil))
 	pdpService := authzenpdpmock.NewAuthZENPDPServiceInterfaceMock(s.T())
-	pdpService.On("ListAuthZENPDPs", mock.Anything).Return([]authzenpdp.AuthZENPDPConnection{
+	pdpService.On("ListAuthZENPDPs", mock.Anything).Return([]tidauthzenpdp.AuthZENPDPConnection{
 		{ID: "mutable", Name: "Mutable PDP"},
 		{ID: "declarative", Name: "Declarative PDP", IsReadOnly: true},
 	}, (*tidcommon.ServiceError)(nil))
@@ -622,7 +650,10 @@ func (s *DeclarativeResourceTestSuite) TestConnectionDeclarativeStoreDispatchesB
 	s.Require().NoError(err)
 	s.Equal(idpDTO, got)
 
-	senderDTO := &ncommon.NotificationSenderDTO{ID: "sender-1", Provider: ncommon.NotificationProviderTypeTwilio}
+	senderDTO := &tidnotificationsender.NotificationSenderDTO{
+		ID:       "sender-1",
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+	}
 	s.Require().NoError(store.Create("sender-1", senderDTO))
 	got, err = store.senderStore.Get("sender-1")
 	s.Require().NoError(err)
@@ -642,7 +673,7 @@ func (s *DeclarativeResourceTestSuite) TestConnectionDeclarativeStoreStoresAuthZ
 		authZENPDPStore: declarativeresource.NewGenericFileBasedStoreForTest(entity.KeyTypeAuthZENPDP),
 	}
 
-	dto := &authzenpdp.AuthZENPDPConnection{
+	dto := &tidauthzenpdp.AuthZENPDPConnection{
 		Name:          "PDP",
 		Endpoint:      "https://pdp.example.com/access/v1/evaluation",
 		BatchEndpoint: "https://pdp.example.com/access/v1/evaluations",
@@ -651,7 +682,7 @@ func (s *DeclarativeResourceTestSuite) TestConnectionDeclarativeStoreStoresAuthZ
 	s.Require().NoError(declarativeStore.Create("pdp-1", dto))
 	got, err := declarativeStore.authZENPDPStore.Get("pdp-1")
 	s.Require().NoError(err)
-	s.Equal("pdp-1", got.(*authzenpdp.AuthZENPDPConnection).ID)
+	s.Equal("pdp-1", got.(*tidauthzenpdp.AuthZENPDPConnection).ID)
 	s.Equal(dto, got)
 }
 
@@ -665,7 +696,7 @@ func (s *DeclarativeResourceTestSuite) TestConnectionDeclarativeStoreSkipsAuthZE
 	declarativeStore := &connectionDeclarativeStore{
 		authZENPDPStore: declarativeresource.NewGenericFileBasedStoreForTest(entity.KeyTypeAuthZENPDP),
 	}
-	dto := &authzenpdp.AuthZENPDPConnection{
+	dto := &tidauthzenpdp.AuthZENPDPConnection{
 		Name:          "PDP",
 		Endpoint:      "https://pdp.example.com/access/v1/evaluation",
 		BatchEndpoint: "https://pdp.example.com/access/v1/evaluations",
@@ -687,7 +718,7 @@ func (s *DeclarativeResourceTestSuite) TestConnectionDeclarativeStoreSkipsAuthZE
 	store := &connectionDeclarativeStore{
 		authZENPDPStore: declarativeresource.NewGenericFileBasedStoreForTest(entity.KeyTypeAuthZENPDP),
 	}
-	s.Require().NoError(store.Create("pdp-1", &authzenpdp.AuthZENPDPConnection{Name: "PDP"}))
+	s.Require().NoError(store.Create("pdp-1", &tidauthzenpdp.AuthZENPDPConnection{Name: "PDP"}))
 	_, err := store.authZENPDPStore.Get("pdp-1")
 	s.Error(err)
 }
@@ -702,10 +733,10 @@ func (s *DeclarativeResourceTestSuite) TestConnectionDeclarativeStoreLoadsAuthZE
 	store := &connectionDeclarativeStore{
 		authZENPDPStore: declarativeresource.NewGenericFileBasedStoreForTest(entity.KeyTypeAuthZENPDP),
 	}
-	s.Require().NoError(store.Create("pdp-1", &authzenpdp.AuthZENPDPConnection{Name: "PDP"}))
+	s.Require().NoError(store.Create("pdp-1", &tidauthzenpdp.AuthZENPDPConnection{Name: "PDP"}))
 	got, err := store.authZENPDPStore.Get("pdp-1")
 	s.Require().NoError(err)
-	s.Equal("pdp-1", got.(*authzenpdp.AuthZENPDPConnection).ID)
+	s.Equal("pdp-1", got.(*tidauthzenpdp.AuthZENPDPConnection).ID)
 }
 
 // TestConnectionDeclarativeStoreSkipsIDPWhenIDPStoreModeIsMutable verifies that IdP-typed
@@ -729,7 +760,10 @@ func (s *DeclarativeResourceTestSuite) TestConnectionDeclarativeStoreSkipsIDPWhe
 	_, err := store.idpStore.Get("idp-1")
 	s.Error(err, "IDP declarative resource should not be stored when idp store mode is mutable")
 
-	senderDTO := &ncommon.NotificationSenderDTO{ID: "sender-1", Provider: ncommon.NotificationProviderTypeTwilio}
+	senderDTO := &tidnotificationsender.NotificationSenderDTO{
+		ID:       "sender-1",
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+	}
 	s.Require().NoError(store.Create("sender-1", senderDTO))
 	got, err := store.senderStore.Get("sender-1")
 	s.Require().NoError(err)
@@ -737,10 +771,10 @@ func (s *DeclarativeResourceTestSuite) TestConnectionDeclarativeStoreSkipsIDPWhe
 }
 
 func (s *DeclarativeResourceTestSuite) TestConnectionModelFromSenderDTOSMTP() {
-	dto := ncommon.NotificationSenderDTO{
-		ID: "sm-1", Name: "Corp SMTP", Type: ncommon.NotificationSenderTypeEmail,
-		Provider: ncommon.NotificationProviderTypeSMTP,
-		Properties: []cmodels.Property{
+	dto := tidnotificationsender.NotificationSenderDTO{
+		ID: "sm-1", Name: "Corp SMTP", Type: tidnotificationsender.NotificationSenderTypeEmail,
+		Provider: tidnotificationsender.NotificationProviderTypeSMTP,
+		Properties: []providers.Property{
 			mustProperty(s.T(), ncommon.SMTPPropKeyHost, "smtp.example.com", false),
 			mustProperty(s.T(), ncommon.SMTPPropKeyPort, "587", false),
 			mustProperty(s.T(), "authentication_type", string(outboundauth.TypeBasic), false),
@@ -772,7 +806,7 @@ func (s *DeclarativeResourceTestSuite) TestConnectionModelToDTORoundTripsSMTP() 
 	model := connectionExportModel{
 		ID: "sm-1", Type: emailSMTPVendorName, Name: "Corp SMTP", Host: "smtp.example.com", Port: 587,
 		FromAddress: "noreply@example.com", FromName: "Acme Support", TLS: string(ncommon.TLSModeSTARTTLS),
-		Authentication: &outboundauth.Authentication{
+		Authentication: &tidservices.Authentication{
 			Type: string(outboundauth.TypeBasic),
 			Properties: map[string]string{
 				outboundauth.FieldBasicUsername: "mailer",
@@ -786,8 +820,8 @@ func (s *DeclarativeResourceTestSuite) TestConnectionModelToDTORoundTripsSMTP() 
 	s.Nil(idpDTO)
 	s.Require().NotNil(senderDTO)
 	s.Equal("sm-1", senderDTO.ID)
-	s.Equal(ncommon.NotificationSenderTypeEmail, senderDTO.Type)
-	s.Equal(ncommon.NotificationProviderTypeSMTP, senderDTO.Provider)
+	s.Equal(tidnotificationsender.NotificationSenderTypeEmail, senderDTO.Type)
+	s.Equal(tidnotificationsender.NotificationProviderTypeSMTP, senderDTO.Provider)
 
 	roundTripped, err := connectionModelFromSenderDTO(*senderDTO)
 	s.Require().NoError(err)
@@ -820,11 +854,11 @@ authentication:
 	s.Require().NoError(yaml.Unmarshal([]byte(doc), &node))
 	resource, err := ParseConnectionFromNode(node.Content[0])
 	s.Require().NoError(err)
-	senderDTO, ok := resource.(*ncommon.NotificationSenderDTO)
+	senderDTO, ok := resource.(*tidnotificationsender.NotificationSenderDTO)
 	s.Require().True(ok)
 	s.Equal("prod-smtp", senderDTO.ID)
-	s.Equal(ncommon.NotificationSenderTypeEmail, senderDTO.Type)
-	s.Equal(ncommon.NotificationProviderTypeSMTP, senderDTO.Provider)
+	s.Equal(tidnotificationsender.NotificationSenderTypeEmail, senderDTO.Type)
+	s.Equal(tidnotificationsender.NotificationProviderTypeSMTP, senderDTO.Provider)
 }
 
 // A credential field of the configured authentication method is the secret an exported
@@ -833,8 +867,8 @@ authentication:
 func (s *DeclarativeResourceTestSuite) TestGetResourceRulesExternalizesAuthenticationSecrets() {
 	exporter := newConnectionExporter(s.mockIDP, s.mockNotif, nil, nil)
 
-	basicAuth := func(properties map[string]string) *outboundauth.Authentication {
-		return &outboundauth.Authentication{
+	basicAuth := func(properties map[string]string) *tidservices.Authentication {
+		return &tidservices.Authentication{
 			Type: string(outboundauth.TypeBasic), Properties: properties,
 		}
 	}
@@ -901,11 +935,11 @@ func (s *DeclarativeResourceTestSuite) TestSecretFieldsCoverEveryVendorsSecrets(
 		{Type: "google", ClientSecret: "s"},
 		{Type: "twilio", AuthToken: "t"},
 		{Type: "vonage", APISecret: "a"},
-		{Type: smsGatewayVendorName, Authentication: &outboundauth.Authentication{
+		{Type: smsGatewayVendorName, Authentication: &tidservices.Authentication{
 			Type:       string(outboundauth.TypeAPIKey),
 			Properties: map[string]string{"X-Api-Key": "k"},
 		}},
-		{Type: emailSMTPVendorName, Authentication: &outboundauth.Authentication{
+		{Type: emailSMTPVendorName, Authentication: &tidservices.Authentication{
 			Type: string(outboundauth.TypeBasic),
 			Properties: map[string]string{
 				outboundauth.FieldBasicUsername: "mailer", outboundauth.FieldBasicPassword: "p",
@@ -964,9 +998,9 @@ func (s *DeclarativeResourceTestSuite) TestConnectionModelCarriesOU() {
 		{
 			name: "notification sender",
 			export: func() (connectionExportModel, error) {
-				return connectionModelFromSenderDTO(ncommon.NotificationSenderDTO{
-					ID: "s-1", Name: "Twilio", Type: ncommon.NotificationSenderTypeMessage,
-					Provider: ncommon.NotificationProviderTypeTwilio, OUID: "ou-1",
+				return connectionModelFromSenderDTO(tidnotificationsender.NotificationSenderDTO{
+					ID: "s-1", Name: "Twilio", Type: tidnotificationsender.NotificationSenderTypeMessage,
+					Provider: tidnotificationsender.NotificationProviderTypeTwilio, OUID: "ou-1",
 				})
 			},
 			restore: func(model connectionExportModel) (string, string, error) {
@@ -978,7 +1012,7 @@ func (s *DeclarativeResourceTestSuite) TestConnectionModelCarriesOU() {
 		{
 			name: "AuthZEN PDP",
 			export: func() (connectionExportModel, error) {
-				return connectionModelFromAuthZENPDP(authzenpdp.AuthZENPDPConnection{
+				return connectionModelFromAuthZENPDP(tidauthzenpdp.AuthZENPDPConnection{
 					ID: "pdp-1", Name: "PDP", OUID: "ou-1", Endpoint: "https://pdp.example.com/evaluation",
 				})
 			},
@@ -990,7 +1024,7 @@ func (s *DeclarativeResourceTestSuite) TestConnectionModelCarriesOU() {
 		{
 			name: "HTTP",
 			export: func() (connectionExportModel, error) {
-				return connectionModelFromHTTP(httpconnection.HTTPConnection{
+				return connectionModelFromHTTP(tidhttpconnection.HTTPConnection{
 					ID: "http-1", Name: "Risk", OUID: "ou-1", URL: "https://risk.example.com/evaluate",
 				})
 			},
@@ -1018,11 +1052,11 @@ func (s *DeclarativeResourceTestSuite) TestConnectionModelCarriesOU() {
 }
 
 // httpConnectionWithBasicAuth builds an HTTP connection through httpToDTO, so its password is encrypted.
-func (s *DeclarativeResourceTestSuite) httpConnectionWithBasicAuth() httpconnection.HTTPConnection {
+func (s *DeclarativeResourceTestSuite) httpConnectionWithBasicAuth() tidhttpconnection.HTTPConnection {
 	dto, err := httpToDTO(httpConnectionRequest{
 		Name: "Risk Engine", Description: "Risk", URL: "https://risk.example.com/evaluate", TimeoutMS: 5000,
-		Headers: []httpconnection.Header{{Name: "X-Tenant", Value: "acme"}},
-		Authentication: &outboundauth.Authentication{Type: string(outboundauth.TypeBasic),
+		Headers: []tidhttpconnection.Header{{Name: "X-Tenant", Value: "acme"}},
+		Authentication: &tidservices.Authentication{Type: string(outboundauth.TypeBasic),
 			Properties: map[string]string{
 				outboundauth.FieldBasicUsername: "svc-user",
 				outboundauth.FieldBasicPassword: "s3cret",
@@ -1043,8 +1077,8 @@ func (s *DeclarativeResourceTestSuite) TestConnectionModelFromHTTPUnmasksSecret(
 	s.Equal(connectionExportModel{
 		ID: "http-1", Type: httpVendorName, Name: "Risk Engine", Description: "Risk",
 		URL: "https://risk.example.com/evaluate", TimeoutMS: 5000,
-		Headers: []httpconnection.Header{{Name: "X-Tenant", Value: "acme"}},
-		Authentication: &outboundauth.Authentication{Type: string(outboundauth.TypeBasic),
+		Headers: []tidhttpconnection.Header{{Name: "X-Tenant", Value: "acme"}},
+		Authentication: &tidservices.Authentication{Type: string(outboundauth.TypeBasic),
 			Properties: map[string]string{
 				outboundauth.FieldBasicUsername: "svc-user",
 				outboundauth.FieldBasicPassword: "s3cret",
@@ -1072,12 +1106,12 @@ authentication:
 `
 	parsed, err := parseToConnectionDTOWrapper([]byte(doc))
 	s.Require().NoError(err)
-	connection, ok := parsed.(*httpconnection.HTTPConnection)
+	connection, ok := parsed.(*tidhttpconnection.HTTPConnection)
 	s.Require().True(ok)
 	s.Equal("http-1", connectionResourceID(connection))
 	s.Equal("https://risk.example.com/evaluate", connection.URL)
 	s.Equal(5000, connection.TimeoutMS)
-	s.Equal([]httpconnection.Header{{Name: "X-Tenant", Value: "acme"}}, connection.Headers)
+	s.Equal([]tidhttpconnection.Header{{Name: "X-Tenant", Value: "acme"}}, connection.Headers)
 	s.NotContains(fmt.Sprint(connection.AuthProperties), "s3cret")
 	authConfig, err := outboundauth.FromProperties(connection.AuthProperties)
 	s.Require().NoError(err)
@@ -1087,7 +1121,7 @@ authentication:
 	s.Require().NoError(yaml.Unmarshal([]byte(doc), &node))
 	fromNode, err := ParseConnectionFromNode(node.Content[0])
 	s.Require().NoError(err)
-	nodeConnection, ok := fromNode.(*httpconnection.HTTPConnection)
+	nodeConnection, ok := fromNode.(*tidhttpconnection.HTTPConnection)
 	s.Require().True(ok)
 	s.Equal("http-1", nodeConnection.ID)
 
@@ -1100,11 +1134,11 @@ authentication:
 
 func (s *DeclarativeResourceTestSuite) TestGetAllResourceIDsListsMutableHTTPConnections() {
 	s.mockIDP.On("GetIdentityProviderList", mock.Anything).
-		Return([]idp.BasicIDPDTO{{ID: "idp-1", Type: providers.IDPTypeGoogle}}, (*tidcommon.ServiceError)(nil))
+		Return([]tididp.BasicIDPDTO{{ID: "idp-1", Type: providers.IDPTypeGoogle}}, (*tidcommon.ServiceError)(nil))
 	s.mockNotif.On("ListSenders", mock.Anything).
-		Return([]ncommon.NotificationSenderDTO{}, (*tidcommon.ServiceError)(nil))
+		Return([]tidnotificationsender.NotificationSenderDTO{}, (*tidcommon.ServiceError)(nil))
 	httpService := httpconnectionmock.NewHTTPConnectionServiceInterfaceMock(s.T())
-	httpService.On("ListHTTPConnections", mock.Anything).Return([]httpconnection.HTTPConnection{
+	httpService.On("ListHTTPConnections", mock.Anything).Return([]tidhttpconnection.HTTPConnection{
 		{ID: "mutable", Name: "Mutable", OUID: "ou-1"},
 		{ID: "declarative", Name: "Declarative", OUID: "ou-1", IsReadOnly: true},
 	}, (*tidcommon.ServiceError)(nil))
@@ -1140,9 +1174,9 @@ func (s *DeclarativeResourceTestSuite) TestGetResourceByIDFallsBackToHTTP() {
 
 func (s *DeclarativeResourceTestSuite) TestGetAllResourceIDsReportsAnHTTPListFailure() {
 	s.mockIDP.On("GetIdentityProviderList", mock.Anything).
-		Return([]idp.BasicIDPDTO{}, (*tidcommon.ServiceError)(nil))
+		Return([]tididp.BasicIDPDTO{}, (*tidcommon.ServiceError)(nil))
 	s.mockNotif.On("ListSenders", mock.Anything).
-		Return([]ncommon.NotificationSenderDTO{}, (*tidcommon.ServiceError)(nil))
+		Return([]tidnotificationsender.NotificationSenderDTO{}, (*tidcommon.ServiceError)(nil))
 	httpService := httpconnectionmock.NewHTTPConnectionServiceInterfaceMock(s.T())
 	httpService.On("ListHTTPConnections", mock.Anything).
 		Return(nil, &httpconnection.ErrorResultLimitExceededInCompositeMode)
@@ -1160,7 +1194,7 @@ func (s *DeclarativeResourceTestSuite) TestGetResourceByIDReportsHTTPFailures() 
 		Return(nil, &idp.ErrorIDPNotFound)
 	s.mockNotif.On("GetSender", mock.Anything, mock.Anything).
 		Return(nil, &notification.ErrorSenderNotFound)
-	undecryptable, err := cmodels.DeserializePropertiesFromJSON(
+	undecryptable, err := providers.DeserializePropertiesFromJSON(
 		`[{"name":"authentication_type","value":"basic"},` +
 			`{"name":"authentication_password","value":"not-a-ciphertext","isSecret":true}]`)
 	s.Require().NoError(err)
@@ -1168,7 +1202,7 @@ func (s *DeclarativeResourceTestSuite) TestGetResourceByIDReportsHTTPFailures() 
 	httpService.On("GetHTTPConnection", mock.Anything, "unreadable").
 		Return(nil, &tidcommon.InternalServerError)
 	httpService.On("GetHTTPConnection", mock.Anything, "undecryptable").
-		Return(&httpconnection.HTTPConnection{ID: "undecryptable", Name: "U", AuthProperties: undecryptable},
+		Return(&tidhttpconnection.HTTPConnection{ID: "undecryptable", Name: "U", AuthProperties: undecryptable},
 			(*tidcommon.ServiceError)(nil))
 	exporter := newConnectionExporter(s.mockIDP, s.mockNotif, nil, httpService)
 
@@ -1181,12 +1215,12 @@ func (s *DeclarativeResourceTestSuite) TestGetResourceByIDReportsHTTPFailures() 
 }
 
 func (s *DeclarativeResourceTestSuite) TestValidateConnectionDTOWrapperValidatesHTTPConnections() {
-	valid := &httpconnection.HTTPConnection{ID: "h", Name: "H", URL: "https://h.example.com/x", OUHandle: "acme"}
-	invalid := &httpconnection.HTTPConnection{ID: "i", Name: "I", URL: "http://h.example.com/x", OUID: "ou-1"}
-	unowned := &httpconnection.HTTPConnection{ID: "u", Name: "U", URL: "https://h.example.com/x",
+	valid := &tidhttpconnection.HTTPConnection{ID: "h", Name: "H", URL: "https://h.example.com/x", OUHandle: "acme"}
+	invalid := &tidhttpconnection.HTTPConnection{ID: "i", Name: "I", URL: "http://h.example.com/x", OUID: "ou-1"}
+	unowned := &tidhttpconnection.HTTPConnection{ID: "u", Name: "U", URL: "https://h.example.com/x",
 		OUHandle: "missing"}
 	httpService := httpconnectionmock.NewHTTPConnectionServiceInterfaceMock(s.T())
-	for _, connection := range []*httpconnection.HTTPConnection{valid, unowned} {
+	for _, connection := range []*tidhttpconnection.HTTPConnection{valid, unowned} {
 		httpService.On("ValidateHTTPConnection", mock.Anything, connection).Return((*tidcommon.ServiceError)(nil))
 	}
 	httpService.On("ValidateHTTPConnection", mock.Anything, invalid).Return(&httpconnection.ErrorInvalidURL)
@@ -1215,7 +1249,7 @@ func (s *DeclarativeResourceTestSuite) TestConnectionDeclarativeStoreLoadsHTTPBy
 				httpConnectionStore: declarativeresource.NewGenericFileBasedStoreForTest(entity.KeyTypeHTTPConnection),
 			}
 
-			s.Require().NoError(store.Create("http-1", &httpconnection.HTTPConnection{Name: "H"}))
+			s.Require().NoError(store.Create("http-1", &tidhttpconnection.HTTPConnection{Name: "H"}))
 
 			got, err := store.httpConnectionStore.Get("http-1")
 			if !loads {
@@ -1223,7 +1257,7 @@ func (s *DeclarativeResourceTestSuite) TestConnectionDeclarativeStoreLoadsHTTPBy
 				return
 			}
 			s.Require().NoError(err)
-			s.Equal("http-1", got.(*httpconnection.HTTPConnection).ID)
+			s.Equal("http-1", got.(*tidhttpconnection.HTTPConnection).ID)
 		})
 	}
 }
@@ -1250,17 +1284,17 @@ func (s *DeclarativeResourceTestSuite) TestConnectionDocumentOUHandle() {
 
 func (s *DeclarativeResourceTestSuite) TestValidateConnectionDTOOwner() {
 	const resolvedOUID = "ou-acme"
-	newSender := func(ouID, ouHandle string) *ncommon.NotificationSenderDTO {
-		return &ncommon.NotificationSenderDTO{ID: "s-1", Name: "Twilio", OUID: ouID, OUHandle: ouHandle}
+	newSender := func(ouID, ouHandle string) *tidnotificationsender.NotificationSenderDTO {
+		return &tidnotificationsender.NotificationSenderDTO{ID: "s-1", Name: "Twilio", OUID: ouID, OUHandle: ouHandle}
 	}
-	newPDP := func(ouID, ouHandle string) *authzenpdp.AuthZENPDPConnection {
-		return &authzenpdp.AuthZENPDPConnection{ID: "pdp-1", Name: "PDP", Endpoint: "https://pdp.example.com/e",
+	newPDP := func(ouID, ouHandle string) *tidauthzenpdp.AuthZENPDPConnection {
+		return &tidauthzenpdp.AuthZENPDPConnection{ID: "pdp-1", Name: "PDP", Endpoint: "https://pdp.example.com/e",
 			OUID: ouID, OUHandle: ouHandle}
 	}
 
 	newIDP := func(ouID, ouHandle string) *providers.IDPDTO {
 		return &providers.IDPDTO{ID: "idp-1", Name: "Google", Type: providers.IDPTypeGoogle, OUID: ouID,
-			OUHandle: ouHandle, Properties: []cmodels.Property{
+			OUHandle: ouHandle, Properties: []providers.Property{
 				mustProperty(s.T(), idp.PropClientID, "client-id", false),
 				mustProperty(s.T(), idp.PropClientSecret, "client-secret", true),
 				mustProperty(s.T(), idp.PropRedirectURI, "https://app/cb", false),
@@ -1370,24 +1404,24 @@ func (s *DeclarativeResourceTestSuite) apiKeyConnectionExporter(vendor string,
 	httpService := httpconnectionmock.NewHTTPConnectionServiceInterfaceMock(s.T())
 	switch vendor {
 	case smsGatewayVendorName:
-		s.mockNotif.On("GetSender", mock.Anything, "c-1").Return(&ncommon.NotificationSenderDTO{
-			ID: "c-1", Name: "Risk Engine", Type: ncommon.NotificationSenderTypeMessage,
-			Provider: ncommon.NotificationProviderTypeCustom,
-			Properties: append([]cmodels.Property{
+		s.mockNotif.On("GetSender", mock.Anything, "c-1").Return(&tidnotificationsender.NotificationSenderDTO{
+			ID: "c-1", Name: "Risk Engine", Type: tidnotificationsender.NotificationSenderTypeMessage,
+			Provider: tidnotificationsender.NotificationProviderTypeCustom,
+			Properties: append([]providers.Property{
 				mustProperty(s.T(), ncommon.CustomPropKeyURL, "https://sms.example.com/send", false),
 			}, authProps...),
 		}, (*tidcommon.ServiceError)(nil))
 	case authZENPDPVendorName:
 		s.mockNotif.On("GetSender", mock.Anything, "c-1").Return(nil, &notification.ErrorSenderNotFound)
 		pdpMock := authzenpdpmock.NewAuthZENPDPServiceInterfaceMock(s.T())
-		pdpMock.On("GetAuthZENPDP", mock.Anything, "c-1").Return(&authzenpdp.AuthZENPDPConnection{
+		pdpMock.On("GetAuthZENPDP", mock.Anything, "c-1").Return(&tidauthzenpdp.AuthZENPDPConnection{
 			ID: "c-1", Name: "Risk Engine", Endpoint: "https://pdp.example.com/access/v1/evaluation",
 			AuthenticationProperties: authProps,
 		}, (*tidcommon.ServiceError)(nil))
 		pdpService = pdpMock
 	default:
 		s.mockNotif.On("GetSender", mock.Anything, "c-1").Return(nil, &notification.ErrorSenderNotFound)
-		httpService.On("GetHTTPConnection", mock.Anything, "c-1").Return(&httpconnection.HTTPConnection{
+		httpService.On("GetHTTPConnection", mock.Anything, "c-1").Return(&tidhttpconnection.HTTPConnection{
 			ID: "c-1", Name: "Risk Engine", URL: "https://risk.example.com/evaluate", AuthProperties: authProps,
 		}, (*tidcommon.ServiceError)(nil)).Maybe()
 	}
@@ -1395,13 +1429,13 @@ func (s *DeclarativeResourceTestSuite) apiKeyConnectionExporter(vendor string,
 }
 
 // exportConnection exports c-1 through the template-style export, as the export API writes it.
-func exportConnection(t *testing.T, exporter *connectionExporter) (*export.ExportResponse,
+func exportConnection(t *testing.T, exporter *connectionExporter) (*tidexport.ExportResponse,
 	*tidcommon.ServiceError) {
 	exportService, err := export.Initialize(http.NewServeMux(), []declarativeresource.ResourceExporter{exporter},
 		export.TemplatePlaceholders, eventbusmock.NewEventBusInterfaceMock(t))
 	require.NoError(t, err)
-	return exportService.ReadResources(context.Background(), &export.ExportRequest{
-		Connections: []string{"c-1"}, Options: &export.ExportOptions{Format: "yaml"},
+	return exportService.ReadResources(context.Background(), &tidexport.ExportRequest{
+		Connections: []string{"c-1"}, Options: &tidexport.ExportOptions{Format: "yaml"},
 	})
 }
 

@@ -9,6 +9,7 @@ import (
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 )
 
 // compositeCredentialStore combines a file-based (immutable) and a database
@@ -26,7 +27,7 @@ func newCompositeCredentialStore(fileStore, dbStore credentialStoreInterface) *c
 
 // Create creates a new credential configuration in the database store only.
 func (c *compositeCredentialStore) CreateCredentialConfiguration(
-	ctx context.Context, dto CredentialConfigurationDTO,
+	ctx context.Context, dto tidcredential.CredentialConfigurationDTO,
 ) error {
 	return c.dbStore.CreateCredentialConfiguration(ctx, dto)
 }
@@ -34,10 +35,12 @@ func (c *compositeCredentialStore) CreateCredentialConfiguration(
 // GetByID retrieves a credential configuration, checking the database then the file store.
 func (c *compositeCredentialStore) GetCredentialConfigurationByID(
 	ctx context.Context, id string,
-) (*CredentialConfigurationDTO, error) {
+) (*tidcredential.CredentialConfigurationDTO, error) {
 	return declarativeresource.CompositeGetHelper(
-		func() (*CredentialConfigurationDTO, error) { return c.dbStore.GetCredentialConfigurationByID(ctx, id) },
-		func() (*CredentialConfigurationDTO, error) {
+		func() (*tidcredential.CredentialConfigurationDTO, error) {
+			return c.dbStore.GetCredentialConfigurationByID(ctx, id)
+		},
+		func() (*tidcredential.CredentialConfigurationDTO, error) {
 			return c.fileStore.GetCredentialConfigurationByID(ctx, id)
 		},
 		ErrNotFound,
@@ -47,12 +50,12 @@ func (c *compositeCredentialStore) GetCredentialConfigurationByID(
 // GetByHandle retrieves a credential configuration, checking the database then the file store.
 func (c *compositeCredentialStore) GetCredentialConfigurationByHandle(
 	ctx context.Context, handle string,
-) (*CredentialConfigurationDTO, error) {
+) (*tidcredential.CredentialConfigurationDTO, error) {
 	return declarativeresource.CompositeGetHelper(
-		func() (*CredentialConfigurationDTO, error) {
+		func() (*tidcredential.CredentialConfigurationDTO, error) {
 			return c.dbStore.GetCredentialConfigurationByHandle(ctx, handle)
 		},
-		func() (*CredentialConfigurationDTO, error) {
+		func() (*tidcredential.CredentialConfigurationDTO, error) {
 			return c.fileStore.GetCredentialConfigurationByHandle(ctx, handle)
 		},
 		ErrNotFound,
@@ -62,7 +65,7 @@ func (c *compositeCredentialStore) GetCredentialConfigurationByHandle(
 // ListSummaries retrieves minimal listing data from both stores and merges the results.
 func (c *compositeCredentialStore) ListCredentialConfigurationSummaries(
 	ctx context.Context,
-) ([]CredentialConfigurationList, error) {
+) ([]tidcredential.CredentialConfigurationList, error) {
 	dbSummaries, err := c.dbStore.ListCredentialConfigurationSummaries(ctx)
 	if err != nil {
 		return nil, err
@@ -78,7 +81,7 @@ func (c *compositeCredentialStore) ListCredentialConfigurationSummaries(
 // organization unit owns from both stores and merges the results.
 func (c *compositeCredentialStore) ListCredentialConfigurationSummariesByOUID(
 	ctx context.Context, ouID string,
-) ([]CredentialConfigurationList, error) {
+) ([]tidcredential.CredentialConfigurationList, error) {
 	dbSummaries, err := c.dbStore.ListCredentialConfigurationSummariesByOUID(ctx, ouID)
 	if err != nil {
 		return nil, err
@@ -94,7 +97,7 @@ func (c *compositeCredentialStore) ListCredentialConfigurationSummariesByOUID(
 // of a project from both stores and merges the results.
 func (c *compositeCredentialStore) ListCredentialConfigurationSummariesByProject(
 	ctx context.Context, projectID string,
-) ([]CredentialConfigurationList, error) {
+) ([]tidcredential.CredentialConfigurationList, error) {
 	dbSummaries, err := c.dbStore.ListCredentialConfigurationSummariesByProject(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -120,7 +123,7 @@ func (c *compositeCredentialStore) CountCredentialConfigurationsByProject(
 // List retrieves credential configurations from both stores and merges the results.
 func (c *compositeCredentialStore) ListCredentialConfigurations(
 	ctx context.Context,
-) ([]CredentialConfigurationDTO, error) {
+) ([]tidcredential.CredentialConfigurationDTO, error) {
 	dbConfigs, err := c.dbStore.ListCredentialConfigurations(ctx)
 	if err != nil {
 		return nil, err
@@ -133,8 +136,8 @@ func (c *compositeCredentialStore) ListCredentialConfigurations(
 	configs, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		func() (int, error) { return len(dbConfigs), nil },
 		func() (int, error) { return len(fileConfigs), nil },
-		func(int) ([]CredentialConfigurationDTO, error) { return dbConfigs, nil },
-		func(int) ([]CredentialConfigurationDTO, error) { return fileConfigs, nil },
+		func(int) ([]tidcredential.CredentialConfigurationDTO, error) { return dbConfigs, nil },
+		func(int) ([]tidcredential.CredentialConfigurationDTO, error) { return fileConfigs, nil },
 		mergeAndDeduplicate,
 		len(dbConfigs)+len(fileConfigs),
 		0,
@@ -152,13 +155,15 @@ func (c *compositeCredentialStore) ListCredentialConfigurations(
 // Update updates a credential configuration in the database store only, returning
 // ErrConfigurationIsImmutable when the configuration is declarative (file-based).
 func (c *compositeCredentialStore) UpdateCredentialConfiguration(
-	ctx context.Context, dto CredentialConfigurationDTO,
+	ctx context.Context, dto tidcredential.CredentialConfigurationDTO,
 ) error {
 	return declarativeresource.CompositeUpdateHelper(
 		dto,
-		func(d CredentialConfigurationDTO) string { return d.ID },
+		func(d tidcredential.CredentialConfigurationDTO) string { return d.ID },
 		func(id string) (bool, error) { return c.existsInFileStore(ctx, id) },
-		func(d CredentialConfigurationDTO) error { return c.dbStore.UpdateCredentialConfiguration(ctx, d) },
+		func(d tidcredential.CredentialConfigurationDTO) error {
+			return c.dbStore.UpdateCredentialConfiguration(ctx, d)
+		},
 		ErrConfigurationIsImmutable,
 	)
 }
@@ -195,9 +200,11 @@ func (c *compositeCredentialStore) existsInFileStore(ctx context.Context, id str
 
 // mergeSummaries merges database and file summaries, deduplicated by ID with the database entry
 // winning, and rejects a merged list over the composite cap.
-func mergeSummaries(dbSummaries, fileSummaries []CredentialConfigurationList) ([]CredentialConfigurationList, error) {
+func mergeSummaries(
+	dbSummaries, fileSummaries []tidcredential.CredentialConfigurationList,
+) ([]tidcredential.CredentialConfigurationList, error) {
 	seen := make(map[string]bool, len(dbSummaries))
-	result := make([]CredentialConfigurationList, 0, len(dbSummaries)+len(fileSummaries))
+	result := make([]tidcredential.CredentialConfigurationList, 0, len(dbSummaries)+len(fileSummaries))
 	for _, s := range dbSummaries {
 		if !seen[s.ID] {
 			seen[s.ID] = true
@@ -218,9 +225,11 @@ func mergeSummaries(dbSummaries, fileSummaries []CredentialConfigurationList) ([
 
 // mergeAndDeduplicate merges configurations from both stores, removing duplicate IDs
 // with database entries taking precedence.
-func mergeAndDeduplicate(dbConfigs, fileConfigs []CredentialConfigurationDTO) []CredentialConfigurationDTO {
+func mergeAndDeduplicate(
+	dbConfigs, fileConfigs []tidcredential.CredentialConfigurationDTO,
+) []tidcredential.CredentialConfigurationDTO {
 	seen := make(map[string]bool, len(dbConfigs))
-	result := make([]CredentialConfigurationDTO, 0, len(dbConfigs)+len(fileConfigs))
+	result := make([]tidcredential.CredentialConfigurationDTO, 0, len(dbConfigs)+len(fileConfigs))
 	for i := range dbConfigs {
 		if !seen[dbConfigs[i].ID] {
 			seen[dbConfigs[i].ID] = true

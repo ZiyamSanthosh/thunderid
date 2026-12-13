@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/agent"
-	"github.com/thunder-id/thunderid/internal/agent/model"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/agentmock"
@@ -62,7 +62,7 @@ func (suite *DefaultAgentMgtProviderTestSuite) captureCreatedAgent() **providers
 		Run(func(args mock.Arguments) {
 			*captured = args.Get(1).(*providers.Agent)
 		}).
-		Return(&model.AgentCompleteResponse{ID: testAgentID}, nil).Once()
+		Return(&tidagent.AgentCompleteResponse{ID: testAgentID}, nil).Once()
 	return captured
 }
 
@@ -244,7 +244,7 @@ func (suite *DefaultAgentMgtProviderTestSuite) TestCreateAgentPassesTheCallerCon
 		Run(func(args mock.Arguments) {
 			observed = args.Get(0).(context.Context)
 		}).
-		Return(&model.AgentCompleteResponse{ID: testAgentID}, nil).Once()
+		Return(&tidagent.AgentCompleteResponse{ID: testAgentID}, nil).Once()
 
 	_, svcErr := suite.provider.CreateAgent(callerCtx, newTestAgent())
 
@@ -257,7 +257,7 @@ func (suite *DefaultAgentMgtProviderTestSuite) TestCreateAgentPassesTheCallerCon
 // crosses toProviderAgent, so this guards against the mapper dropping it.
 func (suite *DefaultAgentMgtProviderTestSuite) TestCreateAgentReturnsGeneratedClientCredentials() {
 	suite.mockService.On("CreateAgent", mock.Anything, mock.Anything).
-		Return(&model.AgentCompleteResponse{
+		Return(&tidagent.AgentCompleteResponse{
 			ID: testAgentID,
 			InboundAuthConfig: []providers.InboundAuthConfigWithSecret{{
 				Type: providers.OAuthInboundAuthType,
@@ -297,7 +297,7 @@ func (suite *DefaultAgentMgtProviderTestSuite) TestCreateAgentMapsEveryResponseF
 	loginConsent := &providers.LoginConsentConfig{ValidityPeriod: 3600}
 	attestation := &providers.AttestationConfig{}
 
-	full := &model.AgentCompleteResponse{
+	full := &tidagent.AgentCompleteResponse{
 		ID:          testAgentID,
 		OUID:        "ou-id-abc",
 		OUHandle:    "engineering",

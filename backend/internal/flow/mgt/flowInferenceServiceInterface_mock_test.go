@@ -8,6 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 )
 
 // newFlowInferenceServiceInterfaceMock creates a new instance of flowInferenceServiceInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -47,26 +48,26 @@ func (_m *flowInferenceServiceInterfaceMock) EXPECT() *flowInferenceServiceInter
 }
 
 // InferRegistrationFlow provides a mock function for the type flowInferenceServiceInterfaceMock
-func (_mock *flowInferenceServiceInterfaceMock) InferRegistrationFlow(ctx context.Context, authFlow *FlowDefinition) (*FlowDefinition, error) {
+func (_mock *flowInferenceServiceInterfaceMock) InferRegistrationFlow(ctx context.Context, authFlow *flow.FlowDefinition) (*flow.FlowDefinition, error) {
 	ret := _mock.Called(ctx, authFlow)
 
 	if len(ret) == 0 {
 		panic("no return value specified for InferRegistrationFlow")
 	}
 
-	var r0 *FlowDefinition
+	var r0 *flow.FlowDefinition
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *FlowDefinition) (*FlowDefinition, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *flow.FlowDefinition) (*flow.FlowDefinition, error)); ok {
 		return returnFunc(ctx, authFlow)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *FlowDefinition) *FlowDefinition); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *flow.FlowDefinition) *flow.FlowDefinition); ok {
 		r0 = returnFunc(ctx, authFlow)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*FlowDefinition)
+			r0 = ret.Get(0).(*flow.FlowDefinition)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *FlowDefinition) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *flow.FlowDefinition) error); ok {
 		r1 = returnFunc(ctx, authFlow)
 	} else {
 		r1 = ret.Error(1)
@@ -81,20 +82,20 @@ type flowInferenceServiceInterfaceMock_InferRegistrationFlow_Call struct {
 
 // InferRegistrationFlow is a helper method to define mock.On call
 //   - ctx context.Context
-//   - authFlow *FlowDefinition
+//   - authFlow *flow.FlowDefinition
 func (_e *flowInferenceServiceInterfaceMock_Expecter) InferRegistrationFlow(ctx any, authFlow any) *flowInferenceServiceInterfaceMock_InferRegistrationFlow_Call {
 	return &flowInferenceServiceInterfaceMock_InferRegistrationFlow_Call{Call: _e.mock.On("InferRegistrationFlow", ctx, authFlow)}
 }
 
-func (_c *flowInferenceServiceInterfaceMock_InferRegistrationFlow_Call) Run(run func(ctx context.Context, authFlow *FlowDefinition)) *flowInferenceServiceInterfaceMock_InferRegistrationFlow_Call {
+func (_c *flowInferenceServiceInterfaceMock_InferRegistrationFlow_Call) Run(run func(ctx context.Context, authFlow *flow.FlowDefinition)) *flowInferenceServiceInterfaceMock_InferRegistrationFlow_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *FlowDefinition
+		var arg1 *flow.FlowDefinition
 		if args[1] != nil {
-			arg1 = args[1].(*FlowDefinition)
+			arg1 = args[1].(*flow.FlowDefinition)
 		}
 		run(
 			arg0,
@@ -104,12 +105,12 @@ func (_c *flowInferenceServiceInterfaceMock_InferRegistrationFlow_Call) Run(run 
 	return _c
 }
 
-func (_c *flowInferenceServiceInterfaceMock_InferRegistrationFlow_Call) Return(flowDefinition *FlowDefinition, err error) *flowInferenceServiceInterfaceMock_InferRegistrationFlow_Call {
+func (_c *flowInferenceServiceInterfaceMock_InferRegistrationFlow_Call) Return(flowDefinition *flow.FlowDefinition, err error) *flowInferenceServiceInterfaceMock_InferRegistrationFlow_Call {
 	_c.Call.Return(flowDefinition, err)
 	return _c
 }
 
-func (_c *flowInferenceServiceInterfaceMock_InferRegistrationFlow_Call) RunAndReturn(run func(ctx context.Context, authFlow *FlowDefinition) (*FlowDefinition, error)) *flowInferenceServiceInterfaceMock_InferRegistrationFlow_Call {
+func (_c *flowInferenceServiceInterfaceMock_InferRegistrationFlow_Call) RunAndReturn(run func(ctx context.Context, authFlow *flow.FlowDefinition) (*flow.FlowDefinition, error)) *flowInferenceServiceInterfaceMock_InferRegistrationFlow_Call {
 	_c.Call.Return(run)
 	return _c
 }

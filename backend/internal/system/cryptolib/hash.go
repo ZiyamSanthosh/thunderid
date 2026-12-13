@@ -15,6 +15,8 @@ import (
 	"hash"
 
 	"golang.org/x/crypto/argon2"
+
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 )
 
 const (
@@ -22,32 +24,11 @@ const (
 	maxUint32 = int(^uint32(0))
 )
 
-// CredAlgorithm represents the supported credential hashing algorithms.
-type CredAlgorithm string
-
-const (
-	// SHA256 represents the SHA-256 hashing algorithm.
-	SHA256 CredAlgorithm = "SHA256"
-	// PBKDF2 represents the PBKDF2 key derivation function.
-	PBKDF2 CredAlgorithm = "PBKDF2"
-	// ARGON2ID represents the Argon2id key derivation function.
-	ARGON2ID CredAlgorithm = "ARGON2ID"
-)
-
-// CredParameters holds the parameters for credential hashing algorithms.
-type CredParameters struct {
-	Iterations  int
-	Parallelism int
-	Memory      int
-	KeySize     int
-	Salt        string
-}
-
 // Credential represents the output of a credential hash operation.
 type Credential struct {
 	Hash       string
-	Parameters CredParameters
-	Algorithm  CredAlgorithm
+	Parameters tidservices.CredParameters
+	Algorithm  tidservices.CredAlgorithm
 }
 
 // HashAlgorithm represents the supported generic hash algorithms.
@@ -66,7 +47,7 @@ const (
 // All configuration is provided by the caller (typically the key management layer);
 // no config system is read from within this package.
 type HashConfig struct {
-	Algorithm   CredAlgorithm
+	Algorithm   tidservices.CredAlgorithm
 	Parallelism int
 	Memory      int
 	SaltSize    int
@@ -89,20 +70,20 @@ func Initialize(cfg HashConfig) (HashServiceInterface, error) {
 // hashService generates credentials with the configured algorithm and verifies each credential
 // with the algorithm and parameters it was stored with.
 type hashService struct {
-	algorithm  CredAlgorithm
+	algorithm  tidservices.CredAlgorithm
 	saltSize   int
-	parameters CredParameters
+	parameters tidservices.CredParameters
 }
 
 // newHashService validates cfg and returns a hash service that generates credentials with it.
 func newHashService(cfg HashConfig) (HashServiceInterface, error) {
-	var parameters CredParameters
+	var parameters tidservices.CredParameters
 	switch cfg.Algorithm {
-	case SHA256:
-	case PBKDF2:
-		parameters = CredParameters{Iterations: cfg.Iterations, KeySize: cfg.KeySize}
-	case ARGON2ID:
-		parameters = CredParameters{
+	case tidservices.SHA256:
+	case tidservices.PBKDF2:
+		parameters = tidservices.CredParameters{Iterations: cfg.Iterations, KeySize: cfg.KeySize}
+	case tidservices.ARGON2ID:
+		parameters = tidservices.CredParameters{
 			Memory:      cfg.Memory,
 			Iterations:  cfg.Iterations,
 			Parallelism: cfg.Parallelism,
@@ -161,16 +142,16 @@ func (s *hashService) Verify(credentialValueToVerify []byte, referenceCredential
 }
 
 // validateParameters checks that the parameters the algorithm uses are within supported bounds.
-func validateParameters(algorithm CredAlgorithm, parameters CredParameters) error {
+func validateParameters(algorithm tidservices.CredAlgorithm, parameters tidservices.CredParameters) error {
 	switch algorithm {
-	case SHA256:
+	case tidservices.SHA256:
 		return nil
-	case PBKDF2:
+	case tidservices.PBKDF2:
 		if err := validatePositiveInt(parameters.Iterations, "iterations"); err != nil {
 			return err
 		}
 		return validatePositiveInt(parameters.KeySize, "key size")
-	case ARGON2ID:
+	case tidservices.ARGON2ID:
 		if err := validatePositiveIntWithMax(parameters.Memory, maxUint32, "memory"); err != nil {
 			return err
 		}
@@ -187,17 +168,17 @@ func validateParameters(algorithm CredAlgorithm, parameters CredParameters) erro
 }
 
 // deriveKey hashes the credential value with the salt using the given algorithm and validated parameters.
-func deriveKey(credentialValue []byte, algorithm CredAlgorithm, parameters CredParameters,
+func deriveKey(credentialValue []byte, algorithm tidservices.CredAlgorithm, parameters tidservices.CredParameters,
 	salt []byte) ([]byte, error) {
 	switch algorithm {
-	case SHA256:
+	case tidservices.SHA256:
 		credentialWithSalt := append([]byte(nil), credentialValue...)
 		credentialWithSalt = append(credentialWithSalt, salt...)
 		h := sha256.Sum256(credentialWithSalt)
 		return h[:], nil
-	case PBKDF2:
+	case tidservices.PBKDF2:
 		return pbkdf2.Key(sha256.New, string(credentialValue), salt, parameters.Iterations, parameters.KeySize)
-	case ARGON2ID:
+	case tidservices.ARGON2ID:
 		//nolint:gosec // G115 - Conversion is safe
 		return argon2.IDKey(
 			credentialValue,

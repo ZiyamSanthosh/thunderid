@@ -14,6 +14,7 @@ import (
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/mcp/tool"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 )
 
 // TestRegisteredToolsRequireDesignPermissions verifies that every theme MCP tool is mapped to a design
@@ -52,8 +53,8 @@ func TestThemeToolsWithProject(t *testing.T) {
 	tools := &themeTools{themeMgtService: svc}
 	ctx := context.Background()
 
-	svc.EXPECT().GetThemeListByProject(ctx, "project-1", serverconst.MaxPageSize, 0).Return(&ThemeList{
-		TotalResults: 1, Count: 1, Themes: []Theme{{ID: "theme-1", ProjectID: "project-1"}},
+	svc.EXPECT().GetThemeListByProject(ctx, "project-1", serverconst.MaxPageSize, 0).Return(&tidtheme.ThemeList{
+		TotalResults: 1, Count: 1, Themes: []tidtheme.Theme{{ID: "theme-1", ProjectID: "project-1"}},
 	}, nil)
 	_, listed, err := tools.listThemes(ctx, nil, themeListMCPInput{ProjectID: "project-1"})
 	require.NoError(t, err)
@@ -61,14 +62,14 @@ func TestThemeToolsWithProject(t *testing.T) {
 	require.Len(t, listed.Themes, 1)
 	assert.Equal(t, "project-1", listed.Themes[0].ProjectID)
 
-	svc.EXPECT().GetThemeList(ctx, serverconst.MaxPageSize, 0).Return(&ThemeList{
-		TotalResults: 2, Count: 2, Themes: []Theme{{ID: "theme-1", ProjectID: "project-1"}, {ID: "theme-2"}},
+	svc.EXPECT().GetThemeList(ctx, serverconst.MaxPageSize, 0).Return(&tidtheme.ThemeList{
+		TotalResults: 2, Count: 2, Themes: []tidtheme.Theme{{ID: "theme-1", ProjectID: "project-1"}, {ID: "theme-2"}},
 	}, nil)
 	_, all, err := tools.listThemes(ctx, nil, themeListMCPInput{})
 	require.NoError(t, err)
 	assert.Equal(t, 2, all.TotalResults)
 
-	svc.EXPECT().GetTheme(ctx, "theme-1").Return(&Theme{ID: "theme-1", ProjectID: "project-1"}, nil)
+	svc.EXPECT().GetTheme(ctx, "theme-1").Return(&tidtheme.Theme{ID: "theme-1", ProjectID: "project-1"}, nil)
 	_, detail, err := tools.getThemeByID(ctx, nil, tool.IDInput{ID: "theme-1"})
 	require.NoError(t, err)
 	assert.Equal(t, "project-1", detail.ProjectID)

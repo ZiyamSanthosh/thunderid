@@ -9,6 +9,8 @@ import (
 
 	mock "github.com/stretchr/testify/mock"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -49,26 +51,26 @@ func (_m *GroupServiceInterfaceMock) EXPECT() *GroupServiceInterfaceMock_Expecte
 }
 
 // AddGroupMembers provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) AddGroupMembers(ctx context.Context, groupID string, members []Member) (*Group, *common.ServiceError) {
+func (_mock *GroupServiceInterfaceMock) AddGroupMembers(ctx context.Context, groupID string, members []group.Member) (*group.Group, *common.ServiceError) {
 	ret := _mock.Called(ctx, groupID, members)
 
 	if len(ret) == 0 {
 		panic("no return value specified for AddGroupMembers")
 	}
 
-	var r0 *Group
+	var r0 *group.Group
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []Member) (*Group, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []group.Member) (*group.Group, *common.ServiceError)); ok {
 		return returnFunc(ctx, groupID, members)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []Member) *Group); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []group.Member) *group.Group); ok {
 		r0 = returnFunc(ctx, groupID, members)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Group)
+			r0 = ret.Get(0).(*group.Group)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []Member) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []group.Member) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, groupID, members)
 	} else {
 		if ret.Get(1) != nil {
@@ -86,12 +88,12 @@ type GroupServiceInterfaceMock_AddGroupMembers_Call struct {
 // AddGroupMembers is a helper method to define mock.On call
 //   - ctx context.Context
 //   - groupID string
-//   - members []Member
+//   - members []group.Member
 func (_e *GroupServiceInterfaceMock_Expecter) AddGroupMembers(ctx any, groupID any, members any) *GroupServiceInterfaceMock_AddGroupMembers_Call {
 	return &GroupServiceInterfaceMock_AddGroupMembers_Call{Call: _e.mock.On("AddGroupMembers", ctx, groupID, members)}
 }
 
-func (_c *GroupServiceInterfaceMock_AddGroupMembers_Call) Run(run func(ctx context.Context, groupID string, members []Member)) *GroupServiceInterfaceMock_AddGroupMembers_Call {
+func (_c *GroupServiceInterfaceMock_AddGroupMembers_Call) Run(run func(ctx context.Context, groupID string, members []group.Member)) *GroupServiceInterfaceMock_AddGroupMembers_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -101,9 +103,9 @@ func (_c *GroupServiceInterfaceMock_AddGroupMembers_Call) Run(run func(ctx conte
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 []Member
+		var arg2 []group.Member
 		if args[2] != nil {
-			arg2 = args[2].([]Member)
+			arg2 = args[2].([]group.Member)
 		}
 		run(
 			arg0,
@@ -114,18 +116,18 @@ func (_c *GroupServiceInterfaceMock_AddGroupMembers_Call) Run(run func(ctx conte
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_AddGroupMembers_Call) Return(group *Group, serviceError *common.ServiceError) *GroupServiceInterfaceMock_AddGroupMembers_Call {
-	_c.Call.Return(group, serviceError)
+func (_c *GroupServiceInterfaceMock_AddGroupMembers_Call) Return(group1 *group.Group, serviceError *common.ServiceError) *GroupServiceInterfaceMock_AddGroupMembers_Call {
+	_c.Call.Return(group1, serviceError)
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_AddGroupMembers_Call) RunAndReturn(run func(ctx context.Context, groupID string, members []Member) (*Group, *common.ServiceError)) *GroupServiceInterfaceMock_AddGroupMembers_Call {
+func (_c *GroupServiceInterfaceMock_AddGroupMembers_Call) RunAndReturn(run func(ctx context.Context, groupID string, members []group.Member) (*group.Group, *common.ServiceError)) *GroupServiceInterfaceMock_AddGroupMembers_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // AddMemberToExistingGroups provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) AddMemberToExistingGroups(ctx context.Context, member Member, groupIDs []string) *common.ServiceError {
+func (_mock *GroupServiceInterfaceMock) AddMemberToExistingGroups(ctx context.Context, member group.Member, groupIDs []string) *common.ServiceError {
 	ret := _mock.Called(ctx, member, groupIDs)
 
 	if len(ret) == 0 {
@@ -133,7 +135,7 @@ func (_mock *GroupServiceInterfaceMock) AddMemberToExistingGroups(ctx context.Co
 	}
 
 	var r0 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, Member, []string) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, group.Member, []string) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, member, groupIDs)
 	} else {
 		if ret.Get(0) != nil {
@@ -150,21 +152,21 @@ type GroupServiceInterfaceMock_AddMemberToExistingGroups_Call struct {
 
 // AddMemberToExistingGroups is a helper method to define mock.On call
 //   - ctx context.Context
-//   - member Member
+//   - member group.Member
 //   - groupIDs []string
 func (_e *GroupServiceInterfaceMock_Expecter) AddMemberToExistingGroups(ctx any, member any, groupIDs any) *GroupServiceInterfaceMock_AddMemberToExistingGroups_Call {
 	return &GroupServiceInterfaceMock_AddMemberToExistingGroups_Call{Call: _e.mock.On("AddMemberToExistingGroups", ctx, member, groupIDs)}
 }
 
-func (_c *GroupServiceInterfaceMock_AddMemberToExistingGroups_Call) Run(run func(ctx context.Context, member Member, groupIDs []string)) *GroupServiceInterfaceMock_AddMemberToExistingGroups_Call {
+func (_c *GroupServiceInterfaceMock_AddMemberToExistingGroups_Call) Run(run func(ctx context.Context, member group.Member, groupIDs []string)) *GroupServiceInterfaceMock_AddMemberToExistingGroups_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 Member
+		var arg1 group.Member
 		if args[1] != nil {
-			arg1 = args[1].(Member)
+			arg1 = args[1].(group.Member)
 		}
 		var arg2 []string
 		if args[2] != nil {
@@ -184,13 +186,13 @@ func (_c *GroupServiceInterfaceMock_AddMemberToExistingGroups_Call) Return(servi
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_AddMemberToExistingGroups_Call) RunAndReturn(run func(ctx context.Context, member Member, groupIDs []string) *common.ServiceError) *GroupServiceInterfaceMock_AddMemberToExistingGroups_Call {
+func (_c *GroupServiceInterfaceMock_AddMemberToExistingGroups_Call) RunAndReturn(run func(ctx context.Context, member group.Member, groupIDs []string) *common.ServiceError) *GroupServiceInterfaceMock_AddMemberToExistingGroups_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // AddMembersToGroups provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) AddMembersToGroups(ctx context.Context, members []Member, groupIDs []string) *common.ServiceError {
+func (_mock *GroupServiceInterfaceMock) AddMembersToGroups(ctx context.Context, members []group.Member, groupIDs []string) *common.ServiceError {
 	ret := _mock.Called(ctx, members, groupIDs)
 
 	if len(ret) == 0 {
@@ -198,7 +200,7 @@ func (_mock *GroupServiceInterfaceMock) AddMembersToGroups(ctx context.Context, 
 	}
 
 	var r0 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []Member, []string) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []group.Member, []string) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, members, groupIDs)
 	} else {
 		if ret.Get(0) != nil {
@@ -215,21 +217,21 @@ type GroupServiceInterfaceMock_AddMembersToGroups_Call struct {
 
 // AddMembersToGroups is a helper method to define mock.On call
 //   - ctx context.Context
-//   - members []Member
+//   - members []group.Member
 //   - groupIDs []string
 func (_e *GroupServiceInterfaceMock_Expecter) AddMembersToGroups(ctx any, members any, groupIDs any) *GroupServiceInterfaceMock_AddMembersToGroups_Call {
 	return &GroupServiceInterfaceMock_AddMembersToGroups_Call{Call: _e.mock.On("AddMembersToGroups", ctx, members, groupIDs)}
 }
 
-func (_c *GroupServiceInterfaceMock_AddMembersToGroups_Call) Run(run func(ctx context.Context, members []Member, groupIDs []string)) *GroupServiceInterfaceMock_AddMembersToGroups_Call {
+func (_c *GroupServiceInterfaceMock_AddMembersToGroups_Call) Run(run func(ctx context.Context, members []group.Member, groupIDs []string)) *GroupServiceInterfaceMock_AddMembersToGroups_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 []Member
+		var arg1 []group.Member
 		if args[1] != nil {
-			arg1 = args[1].([]Member)
+			arg1 = args[1].([]group.Member)
 		}
 		var arg2 []string
 		if args[2] != nil {
@@ -249,7 +251,7 @@ func (_c *GroupServiceInterfaceMock_AddMembersToGroups_Call) Return(serviceError
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_AddMembersToGroups_Call) RunAndReturn(run func(ctx context.Context, members []Member, groupIDs []string) *common.ServiceError) *GroupServiceInterfaceMock_AddMembersToGroups_Call {
+func (_c *GroupServiceInterfaceMock_AddMembersToGroups_Call) RunAndReturn(run func(ctx context.Context, members []group.Member, groupIDs []string) *common.ServiceError) *GroupServiceInterfaceMock_AddMembersToGroups_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -327,26 +329,26 @@ func (_c *GroupServiceInterfaceMock_CascadeDeleteDependencies_Call) RunAndReturn
 }
 
 // CreateGroup provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) CreateGroup(ctx context.Context, request CreateGroupRequest) (*Group, *common.ServiceError) {
+func (_mock *GroupServiceInterfaceMock) CreateGroup(ctx context.Context, request group.CreateGroupRequest) (*group.Group, *common.ServiceError) {
 	ret := _mock.Called(ctx, request)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateGroup")
 	}
 
-	var r0 *Group
+	var r0 *group.Group
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, CreateGroupRequest) (*Group, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, group.CreateGroupRequest) (*group.Group, *common.ServiceError)); ok {
 		return returnFunc(ctx, request)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, CreateGroupRequest) *Group); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, group.CreateGroupRequest) *group.Group); ok {
 		r0 = returnFunc(ctx, request)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Group)
+			r0 = ret.Get(0).(*group.Group)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, CreateGroupRequest) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, group.CreateGroupRequest) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, request)
 	} else {
 		if ret.Get(1) != nil {
@@ -363,20 +365,20 @@ type GroupServiceInterfaceMock_CreateGroup_Call struct {
 
 // CreateGroup is a helper method to define mock.On call
 //   - ctx context.Context
-//   - request CreateGroupRequest
+//   - request group.CreateGroupRequest
 func (_e *GroupServiceInterfaceMock_Expecter) CreateGroup(ctx any, request any) *GroupServiceInterfaceMock_CreateGroup_Call {
 	return &GroupServiceInterfaceMock_CreateGroup_Call{Call: _e.mock.On("CreateGroup", ctx, request)}
 }
 
-func (_c *GroupServiceInterfaceMock_CreateGroup_Call) Run(run func(ctx context.Context, request CreateGroupRequest)) *GroupServiceInterfaceMock_CreateGroup_Call {
+func (_c *GroupServiceInterfaceMock_CreateGroup_Call) Run(run func(ctx context.Context, request group.CreateGroupRequest)) *GroupServiceInterfaceMock_CreateGroup_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 CreateGroupRequest
+		var arg1 group.CreateGroupRequest
 		if args[1] != nil {
-			arg1 = args[1].(CreateGroupRequest)
+			arg1 = args[1].(group.CreateGroupRequest)
 		}
 		run(
 			arg0,
@@ -386,37 +388,37 @@ func (_c *GroupServiceInterfaceMock_CreateGroup_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_CreateGroup_Call) Return(group *Group, serviceError *common.ServiceError) *GroupServiceInterfaceMock_CreateGroup_Call {
-	_c.Call.Return(group, serviceError)
+func (_c *GroupServiceInterfaceMock_CreateGroup_Call) Return(group1 *group.Group, serviceError *common.ServiceError) *GroupServiceInterfaceMock_CreateGroup_Call {
+	_c.Call.Return(group1, serviceError)
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_CreateGroup_Call) RunAndReturn(run func(ctx context.Context, request CreateGroupRequest) (*Group, *common.ServiceError)) *GroupServiceInterfaceMock_CreateGroup_Call {
+func (_c *GroupServiceInterfaceMock_CreateGroup_Call) RunAndReturn(run func(ctx context.Context, request group.CreateGroupRequest) (*group.Group, *common.ServiceError)) *GroupServiceInterfaceMock_CreateGroup_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // CreateGroupByPath provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) CreateGroupByPath(ctx context.Context, handlePath string, request CreateGroupByPathRequest) (*Group, *common.ServiceError) {
+func (_mock *GroupServiceInterfaceMock) CreateGroupByPath(ctx context.Context, handlePath string, request group.CreateGroupByPathRequest) (*group.Group, *common.ServiceError) {
 	ret := _mock.Called(ctx, handlePath, request)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateGroupByPath")
 	}
 
-	var r0 *Group
+	var r0 *group.Group
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, CreateGroupByPathRequest) (*Group, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, group.CreateGroupByPathRequest) (*group.Group, *common.ServiceError)); ok {
 		return returnFunc(ctx, handlePath, request)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, CreateGroupByPathRequest) *Group); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, group.CreateGroupByPathRequest) *group.Group); ok {
 		r0 = returnFunc(ctx, handlePath, request)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Group)
+			r0 = ret.Get(0).(*group.Group)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, CreateGroupByPathRequest) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, group.CreateGroupByPathRequest) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, handlePath, request)
 	} else {
 		if ret.Get(1) != nil {
@@ -434,12 +436,12 @@ type GroupServiceInterfaceMock_CreateGroupByPath_Call struct {
 // CreateGroupByPath is a helper method to define mock.On call
 //   - ctx context.Context
 //   - handlePath string
-//   - request CreateGroupByPathRequest
+//   - request group.CreateGroupByPathRequest
 func (_e *GroupServiceInterfaceMock_Expecter) CreateGroupByPath(ctx any, handlePath any, request any) *GroupServiceInterfaceMock_CreateGroupByPath_Call {
 	return &GroupServiceInterfaceMock_CreateGroupByPath_Call{Call: _e.mock.On("CreateGroupByPath", ctx, handlePath, request)}
 }
 
-func (_c *GroupServiceInterfaceMock_CreateGroupByPath_Call) Run(run func(ctx context.Context, handlePath string, request CreateGroupByPathRequest)) *GroupServiceInterfaceMock_CreateGroupByPath_Call {
+func (_c *GroupServiceInterfaceMock_CreateGroupByPath_Call) Run(run func(ctx context.Context, handlePath string, request group.CreateGroupByPathRequest)) *GroupServiceInterfaceMock_CreateGroupByPath_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -449,9 +451,9 @@ func (_c *GroupServiceInterfaceMock_CreateGroupByPath_Call) Run(run func(ctx con
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 CreateGroupByPathRequest
+		var arg2 group.CreateGroupByPathRequest
 		if args[2] != nil {
-			arg2 = args[2].(CreateGroupByPathRequest)
+			arg2 = args[2].(group.CreateGroupByPathRequest)
 		}
 		run(
 			arg0,
@@ -462,12 +464,12 @@ func (_c *GroupServiceInterfaceMock_CreateGroupByPath_Call) Run(run func(ctx con
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_CreateGroupByPath_Call) Return(group *Group, serviceError *common.ServiceError) *GroupServiceInterfaceMock_CreateGroupByPath_Call {
-	_c.Call.Return(group, serviceError)
+func (_c *GroupServiceInterfaceMock_CreateGroupByPath_Call) Return(group1 *group.Group, serviceError *common.ServiceError) *GroupServiceInterfaceMock_CreateGroupByPath_Call {
+	_c.Call.Return(group1, serviceError)
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_CreateGroupByPath_Call) RunAndReturn(run func(ctx context.Context, handlePath string, request CreateGroupByPathRequest) (*Group, *common.ServiceError)) *GroupServiceInterfaceMock_CreateGroupByPath_Call {
+func (_c *GroupServiceInterfaceMock_CreateGroupByPath_Call) RunAndReturn(run func(ctx context.Context, handlePath string, request group.CreateGroupByPathRequest) (*group.Group, *common.ServiceError)) *GroupServiceInterfaceMock_CreateGroupByPath_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -532,23 +534,23 @@ func (_c *GroupServiceInterfaceMock_DeleteGroup_Call) RunAndReturn(run func(ctx 
 }
 
 // GetDirectGroupMember provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) GetDirectGroupMember(ctx context.Context, groupID string, memberID string) (*Member, *common.ServiceError) {
+func (_mock *GroupServiceInterfaceMock) GetDirectGroupMember(ctx context.Context, groupID string, memberID string) (*group.Member, *common.ServiceError) {
 	ret := _mock.Called(ctx, groupID, memberID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetDirectGroupMember")
 	}
 
-	var r0 *Member
+	var r0 *group.Member
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*Member, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*group.Member, *common.ServiceError)); ok {
 		return returnFunc(ctx, groupID, memberID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *Member); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *group.Member); ok {
 		r0 = returnFunc(ctx, groupID, memberID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Member)
+			r0 = ret.Get(0).(*group.Member)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) *common.ServiceError); ok {
@@ -597,34 +599,34 @@ func (_c *GroupServiceInterfaceMock_GetDirectGroupMember_Call) Run(run func(ctx 
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetDirectGroupMember_Call) Return(member *Member, serviceError *common.ServiceError) *GroupServiceInterfaceMock_GetDirectGroupMember_Call {
+func (_c *GroupServiceInterfaceMock_GetDirectGroupMember_Call) Return(member *group.Member, serviceError *common.ServiceError) *GroupServiceInterfaceMock_GetDirectGroupMember_Call {
 	_c.Call.Return(member, serviceError)
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetDirectGroupMember_Call) RunAndReturn(run func(ctx context.Context, groupID string, memberID string) (*Member, *common.ServiceError)) *GroupServiceInterfaceMock_GetDirectGroupMember_Call {
+func (_c *GroupServiceInterfaceMock_GetDirectGroupMember_Call) RunAndReturn(run func(ctx context.Context, groupID string, memberID string) (*group.Member, *common.ServiceError)) *GroupServiceInterfaceMock_GetDirectGroupMember_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetGroup provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) GetGroup(ctx context.Context, groupID string, includeDisplay bool) (*Group, *common.ServiceError) {
+func (_mock *GroupServiceInterfaceMock) GetGroup(ctx context.Context, groupID string, includeDisplay bool) (*group.Group, *common.ServiceError) {
 	ret := _mock.Called(ctx, groupID, includeDisplay)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroup")
 	}
 
-	var r0 *Group
+	var r0 *group.Group
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) (*Group, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) (*group.Group, *common.ServiceError)); ok {
 		return returnFunc(ctx, groupID, includeDisplay)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) *Group); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) *group.Group); ok {
 		r0 = returnFunc(ctx, groupID, includeDisplay)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Group)
+			r0 = ret.Get(0).(*group.Group)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, bool) *common.ServiceError); ok {
@@ -673,34 +675,34 @@ func (_c *GroupServiceInterfaceMock_GetGroup_Call) Run(run func(ctx context.Cont
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetGroup_Call) Return(group *Group, serviceError *common.ServiceError) *GroupServiceInterfaceMock_GetGroup_Call {
-	_c.Call.Return(group, serviceError)
+func (_c *GroupServiceInterfaceMock_GetGroup_Call) Return(group1 *group.Group, serviceError *common.ServiceError) *GroupServiceInterfaceMock_GetGroup_Call {
+	_c.Call.Return(group1, serviceError)
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetGroup_Call) RunAndReturn(run func(ctx context.Context, groupID string, includeDisplay bool) (*Group, *common.ServiceError)) *GroupServiceInterfaceMock_GetGroup_Call {
+func (_c *GroupServiceInterfaceMock_GetGroup_Call) RunAndReturn(run func(ctx context.Context, groupID string, includeDisplay bool) (*group.Group, *common.ServiceError)) *GroupServiceInterfaceMock_GetGroup_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetGroupList provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) GetGroupList(ctx context.Context, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*GroupListResponse, *common.ServiceError) {
+func (_mock *GroupServiceInterfaceMock) GetGroupList(ctx context.Context, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*group.GroupListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, limit, offset, filters, includeDisplay)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroupList")
 	}
 
-	var r0 *GroupListResponse
+	var r0 *group.GroupListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, map[string]interface{}, bool) (*GroupListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, map[string]interface{}, bool) (*group.GroupListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, limit, offset, filters, includeDisplay)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, map[string]interface{}, bool) *GroupListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, map[string]interface{}, bool) *group.GroupListResponse); ok {
 		r0 = returnFunc(ctx, limit, offset, filters, includeDisplay)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*GroupListResponse)
+			r0 = ret.Get(0).(*group.GroupListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, int, int, map[string]interface{}, bool) *common.ServiceError); ok {
@@ -761,34 +763,34 @@ func (_c *GroupServiceInterfaceMock_GetGroupList_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetGroupList_Call) Return(groupListResponse *GroupListResponse, serviceError *common.ServiceError) *GroupServiceInterfaceMock_GetGroupList_Call {
+func (_c *GroupServiceInterfaceMock_GetGroupList_Call) Return(groupListResponse *group.GroupListResponse, serviceError *common.ServiceError) *GroupServiceInterfaceMock_GetGroupList_Call {
 	_c.Call.Return(groupListResponse, serviceError)
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetGroupList_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*GroupListResponse, *common.ServiceError)) *GroupServiceInterfaceMock_GetGroupList_Call {
+func (_c *GroupServiceInterfaceMock_GetGroupList_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*group.GroupListResponse, *common.ServiceError)) *GroupServiceInterfaceMock_GetGroupList_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetGroupListByProject provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) GetGroupListByProject(ctx context.Context, projectID string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*GroupListResponse, *common.ServiceError) {
+func (_mock *GroupServiceInterfaceMock) GetGroupListByProject(ctx context.Context, projectID string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*group.GroupListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, projectID, limit, offset, filters, includeDisplay)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroupListByProject")
 	}
 
-	var r0 *GroupListResponse
+	var r0 *group.GroupListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) (*GroupListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) (*group.GroupListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, projectID, limit, offset, filters, includeDisplay)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) *GroupListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) *group.GroupListResponse); ok {
 		r0 = returnFunc(ctx, projectID, limit, offset, filters, includeDisplay)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*GroupListResponse)
+			r0 = ret.Get(0).(*group.GroupListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int, map[string]interface{}, bool) *common.ServiceError); ok {
@@ -855,34 +857,34 @@ func (_c *GroupServiceInterfaceMock_GetGroupListByProject_Call) Run(run func(ctx
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetGroupListByProject_Call) Return(groupListResponse *GroupListResponse, serviceError *common.ServiceError) *GroupServiceInterfaceMock_GetGroupListByProject_Call {
+func (_c *GroupServiceInterfaceMock_GetGroupListByProject_Call) Return(groupListResponse *group.GroupListResponse, serviceError *common.ServiceError) *GroupServiceInterfaceMock_GetGroupListByProject_Call {
 	_c.Call.Return(groupListResponse, serviceError)
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetGroupListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*GroupListResponse, *common.ServiceError)) *GroupServiceInterfaceMock_GetGroupListByProject_Call {
+func (_c *GroupServiceInterfaceMock_GetGroupListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*group.GroupListResponse, *common.ServiceError)) *GroupServiceInterfaceMock_GetGroupListByProject_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetGroupMembers provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) GetGroupMembers(ctx context.Context, groupID string, limit int, offset int, includeDisplay bool) (*MemberListResponse, *common.ServiceError) {
+func (_mock *GroupServiceInterfaceMock) GetGroupMembers(ctx context.Context, groupID string, limit int, offset int, includeDisplay bool) (*group.MemberListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, groupID, limit, offset, includeDisplay)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroupMembers")
 	}
 
-	var r0 *MemberListResponse
+	var r0 *group.MemberListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, bool) (*MemberListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, bool) (*group.MemberListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, groupID, limit, offset, includeDisplay)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, bool) *MemberListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, bool) *group.MemberListResponse); ok {
 		r0 = returnFunc(ctx, groupID, limit, offset, includeDisplay)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*MemberListResponse)
+			r0 = ret.Get(0).(*group.MemberListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int, bool) *common.ServiceError); ok {
@@ -943,34 +945,34 @@ func (_c *GroupServiceInterfaceMock_GetGroupMembers_Call) Run(run func(ctx conte
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetGroupMembers_Call) Return(memberListResponse *MemberListResponse, serviceError *common.ServiceError) *GroupServiceInterfaceMock_GetGroupMembers_Call {
+func (_c *GroupServiceInterfaceMock_GetGroupMembers_Call) Return(memberListResponse *group.MemberListResponse, serviceError *common.ServiceError) *GroupServiceInterfaceMock_GetGroupMembers_Call {
 	_c.Call.Return(memberListResponse, serviceError)
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetGroupMembers_Call) RunAndReturn(run func(ctx context.Context, groupID string, limit int, offset int, includeDisplay bool) (*MemberListResponse, *common.ServiceError)) *GroupServiceInterfaceMock_GetGroupMembers_Call {
+func (_c *GroupServiceInterfaceMock_GetGroupMembers_Call) RunAndReturn(run func(ctx context.Context, groupID string, limit int, offset int, includeDisplay bool) (*group.MemberListResponse, *common.ServiceError)) *GroupServiceInterfaceMock_GetGroupMembers_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetGroupsByIDs provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) GetGroupsByIDs(ctx context.Context, groupIDs []string) (map[string]*Group, *common.ServiceError) {
+func (_mock *GroupServiceInterfaceMock) GetGroupsByIDs(ctx context.Context, groupIDs []string) (map[string]*group.Group, *common.ServiceError) {
 	ret := _mock.Called(ctx, groupIDs)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroupsByIDs")
 	}
 
-	var r0 map[string]*Group
+	var r0 map[string]*group.Group
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) (map[string]*Group, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) (map[string]*group.Group, *common.ServiceError)); ok {
 		return returnFunc(ctx, groupIDs)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) map[string]*Group); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) map[string]*group.Group); ok {
 		r0 = returnFunc(ctx, groupIDs)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[string]*Group)
+			r0 = ret.Get(0).(map[string]*group.Group)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []string) *common.ServiceError); ok {
@@ -1013,34 +1015,34 @@ func (_c *GroupServiceInterfaceMock_GetGroupsByIDs_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetGroupsByIDs_Call) Return(stringToGroup map[string]*Group, serviceError *common.ServiceError) *GroupServiceInterfaceMock_GetGroupsByIDs_Call {
+func (_c *GroupServiceInterfaceMock_GetGroupsByIDs_Call) Return(stringToGroup map[string]*group.Group, serviceError *common.ServiceError) *GroupServiceInterfaceMock_GetGroupsByIDs_Call {
 	_c.Call.Return(stringToGroup, serviceError)
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetGroupsByIDs_Call) RunAndReturn(run func(ctx context.Context, groupIDs []string) (map[string]*Group, *common.ServiceError)) *GroupServiceInterfaceMock_GetGroupsByIDs_Call {
+func (_c *GroupServiceInterfaceMock_GetGroupsByIDs_Call) RunAndReturn(run func(ctx context.Context, groupIDs []string) (map[string]*group.Group, *common.ServiceError)) *GroupServiceInterfaceMock_GetGroupsByIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetGroupsByNames provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) GetGroupsByNames(ctx context.Context, names []string, ouID string) (map[string][]*Group, *common.ServiceError) {
+func (_mock *GroupServiceInterfaceMock) GetGroupsByNames(ctx context.Context, names []string, ouID string) (map[string][]*group.Group, *common.ServiceError) {
 	ret := _mock.Called(ctx, names, ouID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroupsByNames")
 	}
 
-	var r0 map[string][]*Group
+	var r0 map[string][]*group.Group
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, string) (map[string][]*Group, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, string) (map[string][]*group.Group, *common.ServiceError)); ok {
 		return returnFunc(ctx, names, ouID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, string) map[string][]*Group); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, string) map[string][]*group.Group); ok {
 		r0 = returnFunc(ctx, names, ouID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[string][]*Group)
+			r0 = ret.Get(0).(map[string][]*group.Group)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []string, string) *common.ServiceError); ok {
@@ -1089,34 +1091,34 @@ func (_c *GroupServiceInterfaceMock_GetGroupsByNames_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetGroupsByNames_Call) Return(stringToGroups map[string][]*Group, serviceError *common.ServiceError) *GroupServiceInterfaceMock_GetGroupsByNames_Call {
+func (_c *GroupServiceInterfaceMock_GetGroupsByNames_Call) Return(stringToGroups map[string][]*group.Group, serviceError *common.ServiceError) *GroupServiceInterfaceMock_GetGroupsByNames_Call {
 	_c.Call.Return(stringToGroups, serviceError)
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetGroupsByNames_Call) RunAndReturn(run func(ctx context.Context, names []string, ouID string) (map[string][]*Group, *common.ServiceError)) *GroupServiceInterfaceMock_GetGroupsByNames_Call {
+func (_c *GroupServiceInterfaceMock_GetGroupsByNames_Call) RunAndReturn(run func(ctx context.Context, names []string, ouID string) (map[string][]*group.Group, *common.ServiceError)) *GroupServiceInterfaceMock_GetGroupsByNames_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetGroupsByPath provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) GetGroupsByPath(ctx context.Context, handlePath string, limit int, offset int, includeDisplay bool) (*GroupListResponse, *common.ServiceError) {
+func (_mock *GroupServiceInterfaceMock) GetGroupsByPath(ctx context.Context, handlePath string, limit int, offset int, includeDisplay bool) (*group.GroupListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, handlePath, limit, offset, includeDisplay)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroupsByPath")
 	}
 
-	var r0 *GroupListResponse
+	var r0 *group.GroupListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, bool) (*GroupListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, bool) (*group.GroupListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, handlePath, limit, offset, includeDisplay)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, bool) *GroupListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, bool) *group.GroupListResponse); ok {
 		r0 = returnFunc(ctx, handlePath, limit, offset, includeDisplay)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*GroupListResponse)
+			r0 = ret.Get(0).(*group.GroupListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int, bool) *common.ServiceError); ok {
@@ -1177,18 +1179,18 @@ func (_c *GroupServiceInterfaceMock_GetGroupsByPath_Call) Run(run func(ctx conte
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetGroupsByPath_Call) Return(groupListResponse *GroupListResponse, serviceError *common.ServiceError) *GroupServiceInterfaceMock_GetGroupsByPath_Call {
+func (_c *GroupServiceInterfaceMock_GetGroupsByPath_Call) Return(groupListResponse *group.GroupListResponse, serviceError *common.ServiceError) *GroupServiceInterfaceMock_GetGroupsByPath_Call {
 	_c.Call.Return(groupListResponse, serviceError)
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetGroupsByPath_Call) RunAndReturn(run func(ctx context.Context, handlePath string, limit int, offset int, includeDisplay bool) (*GroupListResponse, *common.ServiceError)) *GroupServiceInterfaceMock_GetGroupsByPath_Call {
+func (_c *GroupServiceInterfaceMock_GetGroupsByPath_Call) RunAndReturn(run func(ctx context.Context, handlePath string, limit int, offset int, includeDisplay bool) (*group.GroupListResponse, *common.ServiceError)) *GroupServiceInterfaceMock_GetGroupsByPath_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetMemberGroupIDs provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) GetMemberGroupIDs(ctx context.Context, member Member) ([]string, *common.ServiceError) {
+func (_mock *GroupServiceInterfaceMock) GetMemberGroupIDs(ctx context.Context, member group.Member) ([]string, *common.ServiceError) {
 	ret := _mock.Called(ctx, member)
 
 	if len(ret) == 0 {
@@ -1197,17 +1199,17 @@ func (_mock *GroupServiceInterfaceMock) GetMemberGroupIDs(ctx context.Context, m
 
 	var r0 []string
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, Member) ([]string, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, group.Member) ([]string, *common.ServiceError)); ok {
 		return returnFunc(ctx, member)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, Member) []string); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, group.Member) []string); ok {
 		r0 = returnFunc(ctx, member)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]string)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, Member) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, group.Member) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, member)
 	} else {
 		if ret.Get(1) != nil {
@@ -1224,20 +1226,20 @@ type GroupServiceInterfaceMock_GetMemberGroupIDs_Call struct {
 
 // GetMemberGroupIDs is a helper method to define mock.On call
 //   - ctx context.Context
-//   - member Member
+//   - member group.Member
 func (_e *GroupServiceInterfaceMock_Expecter) GetMemberGroupIDs(ctx any, member any) *GroupServiceInterfaceMock_GetMemberGroupIDs_Call {
 	return &GroupServiceInterfaceMock_GetMemberGroupIDs_Call{Call: _e.mock.On("GetMemberGroupIDs", ctx, member)}
 }
 
-func (_c *GroupServiceInterfaceMock_GetMemberGroupIDs_Call) Run(run func(ctx context.Context, member Member)) *GroupServiceInterfaceMock_GetMemberGroupIDs_Call {
+func (_c *GroupServiceInterfaceMock_GetMemberGroupIDs_Call) Run(run func(ctx context.Context, member group.Member)) *GroupServiceInterfaceMock_GetMemberGroupIDs_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 Member
+		var arg1 group.Member
 		if args[1] != nil {
-			arg1 = args[1].(Member)
+			arg1 = args[1].(group.Member)
 		}
 		run(
 			arg0,
@@ -1252,29 +1254,29 @@ func (_c *GroupServiceInterfaceMock_GetMemberGroupIDs_Call) Return(strings []str
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetMemberGroupIDs_Call) RunAndReturn(run func(ctx context.Context, member Member) ([]string, *common.ServiceError)) *GroupServiceInterfaceMock_GetMemberGroupIDs_Call {
+func (_c *GroupServiceInterfaceMock_GetMemberGroupIDs_Call) RunAndReturn(run func(ctx context.Context, member group.Member) ([]string, *common.ServiceError)) *GroupServiceInterfaceMock_GetMemberGroupIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetResourceDependencies provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error) {
+func (_mock *GroupServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error) {
 	ret := _mock.Called(ctx, resourceType, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetResourceDependencies")
 	}
 
-	var r0 []resourcedependency.ResourceDependency
+	var r0 []services.ResourceDependency
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]resourcedependency.ResourceDependency, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]services.ResourceDependency, error)); ok {
 		return returnFunc(ctx, resourceType, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []resourcedependency.ResourceDependency); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []services.ResourceDependency); ok {
 		r0 = returnFunc(ctx, resourceType, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]resourcedependency.ResourceDependency)
+			r0 = ret.Get(0).([]services.ResourceDependency)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
@@ -1321,12 +1323,12 @@ func (_c *GroupServiceInterfaceMock_GetResourceDependencies_Call) Run(run func(c
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []resourcedependency.ResourceDependency, err error) *GroupServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *GroupServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []services.ResourceDependency, err error) *GroupServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(resourceDependencys, err)
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error)) *GroupServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *GroupServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error)) *GroupServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1584,26 +1586,26 @@ func (_c *GroupServiceInterfaceMock_ProjectHasGroups_Call) RunAndReturn(run func
 }
 
 // RemoveGroupMembers provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) RemoveGroupMembers(ctx context.Context, groupID string, members []Member) (*Group, *common.ServiceError) {
+func (_mock *GroupServiceInterfaceMock) RemoveGroupMembers(ctx context.Context, groupID string, members []group.Member) (*group.Group, *common.ServiceError) {
 	ret := _mock.Called(ctx, groupID, members)
 
 	if len(ret) == 0 {
 		panic("no return value specified for RemoveGroupMembers")
 	}
 
-	var r0 *Group
+	var r0 *group.Group
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []Member) (*Group, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []group.Member) (*group.Group, *common.ServiceError)); ok {
 		return returnFunc(ctx, groupID, members)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []Member) *Group); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []group.Member) *group.Group); ok {
 		r0 = returnFunc(ctx, groupID, members)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Group)
+			r0 = ret.Get(0).(*group.Group)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []Member) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []group.Member) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, groupID, members)
 	} else {
 		if ret.Get(1) != nil {
@@ -1621,12 +1623,12 @@ type GroupServiceInterfaceMock_RemoveGroupMembers_Call struct {
 // RemoveGroupMembers is a helper method to define mock.On call
 //   - ctx context.Context
 //   - groupID string
-//   - members []Member
+//   - members []group.Member
 func (_e *GroupServiceInterfaceMock_Expecter) RemoveGroupMembers(ctx any, groupID any, members any) *GroupServiceInterfaceMock_RemoveGroupMembers_Call {
 	return &GroupServiceInterfaceMock_RemoveGroupMembers_Call{Call: _e.mock.On("RemoveGroupMembers", ctx, groupID, members)}
 }
 
-func (_c *GroupServiceInterfaceMock_RemoveGroupMembers_Call) Run(run func(ctx context.Context, groupID string, members []Member)) *GroupServiceInterfaceMock_RemoveGroupMembers_Call {
+func (_c *GroupServiceInterfaceMock_RemoveGroupMembers_Call) Run(run func(ctx context.Context, groupID string, members []group.Member)) *GroupServiceInterfaceMock_RemoveGroupMembers_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1636,9 +1638,9 @@ func (_c *GroupServiceInterfaceMock_RemoveGroupMembers_Call) Run(run func(ctx co
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 []Member
+		var arg2 []group.Member
 		if args[2] != nil {
-			arg2 = args[2].([]Member)
+			arg2 = args[2].([]group.Member)
 		}
 		run(
 			arg0,
@@ -1649,12 +1651,12 @@ func (_c *GroupServiceInterfaceMock_RemoveGroupMembers_Call) Run(run func(ctx co
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_RemoveGroupMembers_Call) Return(group *Group, serviceError *common.ServiceError) *GroupServiceInterfaceMock_RemoveGroupMembers_Call {
-	_c.Call.Return(group, serviceError)
+func (_c *GroupServiceInterfaceMock_RemoveGroupMembers_Call) Return(group1 *group.Group, serviceError *common.ServiceError) *GroupServiceInterfaceMock_RemoveGroupMembers_Call {
+	_c.Call.Return(group1, serviceError)
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_RemoveGroupMembers_Call) RunAndReturn(run func(ctx context.Context, groupID string, members []Member) (*Group, *common.ServiceError)) *GroupServiceInterfaceMock_RemoveGroupMembers_Call {
+func (_c *GroupServiceInterfaceMock_RemoveGroupMembers_Call) RunAndReturn(run func(ctx context.Context, groupID string, members []group.Member) (*group.Group, *common.ServiceError)) *GroupServiceInterfaceMock_RemoveGroupMembers_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1740,26 +1742,26 @@ func (_c *GroupServiceInterfaceMock_SetRoleAssignmentResolver_Call) RunAndReturn
 }
 
 // UpdateGroup provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) UpdateGroup(ctx context.Context, groupID string, request UpdateGroupRequest) (*Group, *common.ServiceError) {
+func (_mock *GroupServiceInterfaceMock) UpdateGroup(ctx context.Context, groupID string, request group.UpdateGroupRequest) (*group.Group, *common.ServiceError) {
 	ret := _mock.Called(ctx, groupID, request)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateGroup")
 	}
 
-	var r0 *Group
+	var r0 *group.Group
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, UpdateGroupRequest) (*Group, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, group.UpdateGroupRequest) (*group.Group, *common.ServiceError)); ok {
 		return returnFunc(ctx, groupID, request)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, UpdateGroupRequest) *Group); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, group.UpdateGroupRequest) *group.Group); ok {
 		r0 = returnFunc(ctx, groupID, request)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Group)
+			r0 = ret.Get(0).(*group.Group)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, UpdateGroupRequest) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, group.UpdateGroupRequest) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, groupID, request)
 	} else {
 		if ret.Get(1) != nil {
@@ -1777,12 +1779,12 @@ type GroupServiceInterfaceMock_UpdateGroup_Call struct {
 // UpdateGroup is a helper method to define mock.On call
 //   - ctx context.Context
 //   - groupID string
-//   - request UpdateGroupRequest
+//   - request group.UpdateGroupRequest
 func (_e *GroupServiceInterfaceMock_Expecter) UpdateGroup(ctx any, groupID any, request any) *GroupServiceInterfaceMock_UpdateGroup_Call {
 	return &GroupServiceInterfaceMock_UpdateGroup_Call{Call: _e.mock.On("UpdateGroup", ctx, groupID, request)}
 }
 
-func (_c *GroupServiceInterfaceMock_UpdateGroup_Call) Run(run func(ctx context.Context, groupID string, request UpdateGroupRequest)) *GroupServiceInterfaceMock_UpdateGroup_Call {
+func (_c *GroupServiceInterfaceMock_UpdateGroup_Call) Run(run func(ctx context.Context, groupID string, request group.UpdateGroupRequest)) *GroupServiceInterfaceMock_UpdateGroup_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1792,9 +1794,9 @@ func (_c *GroupServiceInterfaceMock_UpdateGroup_Call) Run(run func(ctx context.C
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 UpdateGroupRequest
+		var arg2 group.UpdateGroupRequest
 		if args[2] != nil {
-			arg2 = args[2].(UpdateGroupRequest)
+			arg2 = args[2].(group.UpdateGroupRequest)
 		}
 		run(
 			arg0,
@@ -1805,12 +1807,12 @@ func (_c *GroupServiceInterfaceMock_UpdateGroup_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_UpdateGroup_Call) Return(group *Group, serviceError *common.ServiceError) *GroupServiceInterfaceMock_UpdateGroup_Call {
-	_c.Call.Return(group, serviceError)
+func (_c *GroupServiceInterfaceMock_UpdateGroup_Call) Return(group1 *group.Group, serviceError *common.ServiceError) *GroupServiceInterfaceMock_UpdateGroup_Call {
+	_c.Call.Return(group1, serviceError)
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_UpdateGroup_Call) RunAndReturn(run func(ctx context.Context, groupID string, request UpdateGroupRequest) (*Group, *common.ServiceError)) *GroupServiceInterfaceMock_UpdateGroup_Call {
+func (_c *GroupServiceInterfaceMock_UpdateGroup_Call) RunAndReturn(run func(ctx context.Context, groupID string, request group.UpdateGroupRequest) (*group.Group, *common.ServiceError)) *GroupServiceInterfaceMock_UpdateGroup_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1934,7 +1936,7 @@ func (_c *GroupServiceInterfaceMock_ValidateGroupIDs_Call) RunAndReturn(run func
 }
 
 // ValidateRemoveGroupMembers provides a mock function for the type GroupServiceInterfaceMock
-func (_mock *GroupServiceInterfaceMock) ValidateRemoveGroupMembers(ctx context.Context, groupID string, members []Member) *common.ServiceError {
+func (_mock *GroupServiceInterfaceMock) ValidateRemoveGroupMembers(ctx context.Context, groupID string, members []group.Member) *common.ServiceError {
 	ret := _mock.Called(ctx, groupID, members)
 
 	if len(ret) == 0 {
@@ -1942,7 +1944,7 @@ func (_mock *GroupServiceInterfaceMock) ValidateRemoveGroupMembers(ctx context.C
 	}
 
 	var r0 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []Member) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []group.Member) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, groupID, members)
 	} else {
 		if ret.Get(0) != nil {
@@ -1960,12 +1962,12 @@ type GroupServiceInterfaceMock_ValidateRemoveGroupMembers_Call struct {
 // ValidateRemoveGroupMembers is a helper method to define mock.On call
 //   - ctx context.Context
 //   - groupID string
-//   - members []Member
+//   - members []group.Member
 func (_e *GroupServiceInterfaceMock_Expecter) ValidateRemoveGroupMembers(ctx any, groupID any, members any) *GroupServiceInterfaceMock_ValidateRemoveGroupMembers_Call {
 	return &GroupServiceInterfaceMock_ValidateRemoveGroupMembers_Call{Call: _e.mock.On("ValidateRemoveGroupMembers", ctx, groupID, members)}
 }
 
-func (_c *GroupServiceInterfaceMock_ValidateRemoveGroupMembers_Call) Run(run func(ctx context.Context, groupID string, members []Member)) *GroupServiceInterfaceMock_ValidateRemoveGroupMembers_Call {
+func (_c *GroupServiceInterfaceMock_ValidateRemoveGroupMembers_Call) Run(run func(ctx context.Context, groupID string, members []group.Member)) *GroupServiceInterfaceMock_ValidateRemoveGroupMembers_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1975,9 +1977,9 @@ func (_c *GroupServiceInterfaceMock_ValidateRemoveGroupMembers_Call) Run(run fun
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 []Member
+		var arg2 []group.Member
 		if args[2] != nil {
-			arg2 = args[2].([]Member)
+			arg2 = args[2].([]group.Member)
 		}
 		run(
 			arg0,
@@ -1993,7 +1995,7 @@ func (_c *GroupServiceInterfaceMock_ValidateRemoveGroupMembers_Call) Return(serv
 	return _c
 }
 
-func (_c *GroupServiceInterfaceMock_ValidateRemoveGroupMembers_Call) RunAndReturn(run func(ctx context.Context, groupID string, members []Member) *common.ServiceError) *GroupServiceInterfaceMock_ValidateRemoveGroupMembers_Call {
+func (_c *GroupServiceInterfaceMock_ValidateRemoveGroupMembers_Call) RunAndReturn(run func(ctx context.Context, groupID string, members []group.Member) *common.ServiceError) *GroupServiceInterfaceMock_ValidateRemoveGroupMembers_Call {
 	_c.Call.Return(run)
 	return _c
 }

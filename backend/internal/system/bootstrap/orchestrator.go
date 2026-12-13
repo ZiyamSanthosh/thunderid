@@ -21,6 +21,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
 )
 
 // Options configures a bootstrap run.
@@ -67,9 +68,9 @@ func Run(ctx context.Context, importSvc importer.ImportServiceInterface, opts Op
 
 	upsert := true
 	continueOnError := false
-	request := &importer.ImportRequest{
+	request := &tidimporter.ImportRequest{
 		Content: string(resolved),
-		Options: &importer.ImportOptions{
+		Options: &tidimporter.ImportOptions{
 			Upsert:          &upsert,
 			ContinueOnError: &continueOnError,
 			Target:          "runtime",
@@ -91,7 +92,7 @@ func Run(ctx context.Context, importSvc importer.ImportServiceInterface, opts Op
 }
 
 // checkImportOutcome returns an error if any resource document failed to import.
-func checkImportOutcome(ctx context.Context, logger *log.Logger, response *importer.ImportResponse) error {
+func checkImportOutcome(ctx context.Context, logger *log.Logger, response *tidimporter.ImportResponse) error {
 	if response == nil || response.Summary == nil {
 		return fmt.Errorf("bootstrap import returned no result")
 	}

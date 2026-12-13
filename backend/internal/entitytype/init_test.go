@@ -10,11 +10,12 @@ import (
 	"os"
 	"testing"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
-	"github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/cache"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
@@ -516,7 +517,7 @@ schema: |
 // TestRegisterRoutes_Standalone tests route registration without suite dependencies
 func TestRegisterRoutes_Standalone(t *testing.T) {
 	mux := http.NewServeMux()
-	mockHandler := &entityTypeHandler{category: TypeCategoryUser}
+	mockHandler := &entityTypeHandler{category: tidentitytype.TypeCategoryUser}
 
 	assert.NotPanics(t, func() {
 		registerUserTypeRoutes(mux, mockHandler)
@@ -732,7 +733,7 @@ func TestInitialize_StoreModes(t *testing.T) {
 			mockOUService := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 			// Mock OU service for potential declarative resource loading
 			mockOUService.On("GetOrganizationUnit", mock.Anything, mock.Anything).
-				Return(ou.OrganizationUnit{ID: "ou-1"}, nil).
+				Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).
 				Maybe()
 			service, exporter, _, err := Initialize(mux, nil, testCacheManager(), mockOUService, nil, discardingBus{})
 
@@ -748,7 +749,7 @@ func TestRegisterRoutes_AllEndpoints(t *testing.T) {
 	mux := http.NewServeMux()
 	// Create a mock service to avoid nil pointer issues
 	mockService := NewEntityTypeServiceInterfaceMock(t)
-	mockHandler := newEntityTypeHandler(mockService, TypeCategoryUser)
+	mockHandler := newEntityTypeHandler(mockService, tidentitytype.TypeCategoryUser)
 
 	registerUserTypeRoutes(mux, mockHandler)
 
@@ -811,13 +812,13 @@ schema: ""
 func TestValidateEntityTypeWithOUCheck(t *testing.T) {
 	testCases := []struct {
 		name          string
-		schema        EntityType
+		schema        tidentitytype.EntityType
 		shouldBeValid bool
 		errorContains string
 	}{
 		{
 			name: "Valid schema with valid OU ID",
-			schema: EntityType{
+			schema: tidentitytype.EntityType{
 				ID:          "valid-schema-001",
 				Handle:      "valid-schema",
 				DisplayName: "Valid Schema",
@@ -828,7 +829,7 @@ func TestValidateEntityTypeWithOUCheck(t *testing.T) {
 		},
 		{
 			name: "Invalid schema - empty display name",
-			schema: EntityType{
+			schema: tidentitytype.EntityType{
 				ID:          "invalid-001",
 				Handle:      "invalid-type",
 				DisplayName: "",
@@ -840,7 +841,7 @@ func TestValidateEntityTypeWithOUCheck(t *testing.T) {
 		},
 		{
 			name: "Invalid schema - empty OU ID",
-			schema: EntityType{
+			schema: tidentitytype.EntityType{
 				ID:          "invalid-002",
 				Handle:      "test-schema",
 				DisplayName: "Test Schema",
@@ -852,7 +853,7 @@ func TestValidateEntityTypeWithOUCheck(t *testing.T) {
 		},
 		{
 			name: "Valid schema - non-UUID OU ID",
-			schema: EntityType{
+			schema: tidentitytype.EntityType{
 				ID:          "invalid-003",
 				Handle:      "test-schema",
 				DisplayName: "Test Schema",
@@ -863,7 +864,7 @@ func TestValidateEntityTypeWithOUCheck(t *testing.T) {
 		},
 		{
 			name: "Invalid schema - empty schema definition",
-			schema: EntityType{
+			schema: tidentitytype.EntityType{
 				ID:          "invalid-004",
 				Handle:      "test-schema",
 				DisplayName: "Test Schema",
@@ -875,7 +876,7 @@ func TestValidateEntityTypeWithOUCheck(t *testing.T) {
 		},
 		{
 			name: "Invalid schema - malformed schema definition",
-			schema: EntityType{
+			schema: tidentitytype.EntityType{
 				ID:          "invalid-005",
 				Handle:      "test-schema",
 				DisplayName: "Test Schema",
@@ -889,7 +890,7 @@ func TestValidateEntityTypeWithOUCheck(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &tc.schema)
+			err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &tc.schema)
 
 			if tc.shouldBeValid {
 				assert.Nil(t, err, "Expected schema to be valid but got error: %v", err)
@@ -956,13 +957,13 @@ func TestOUServiceInteractionDuringValidation(t *testing.T) {
 			// Mock the GetOrganizationUnit call that happens in Initialize()
 			if tc.ouServiceError != nil {
 				mockOUService.On("GetOrganizationUnit", mock.Anything, tc.ouID).
-					Return(ou.OrganizationUnit{}, tc.ouServiceError).Once()
+					Return(tidou.OrganizationUnit{}, tc.ouServiceError).Once()
 			} else if tc.ouExists {
 				mockOUService.On("GetOrganizationUnit", mock.Anything, tc.ouID).
-					Return(ou.OrganizationUnit{ID: tc.ouID}, (*tidcommon.ServiceError)(nil)).Once()
+					Return(tidou.OrganizationUnit{ID: tc.ouID}, (*tidcommon.ServiceError)(nil)).Once()
 			} else {
 				mockOUService.On("GetOrganizationUnit", mock.Anything, tc.ouID).
-					Return(ou.OrganizationUnit{}, &tidcommon.ServiceError{
+					Return(tidou.OrganizationUnit{}, &tidcommon.ServiceError{
 						Code: "OUS-1002",
 						Type: tidcommon.ClientErrorType,
 						Error: tidcommon.I18nMessage{
@@ -1073,7 +1074,11 @@ this is not valid yaml:
 				assert.NotNil(t, schemaDTO)
 
 				// Step 2: Validate schema (as done in Initialize before OU check)
-				validationErr := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, schemaDTO)
+				validationErr := validateEntityTypeDefinition(
+					context.Background(),
+					tidentitytype.TypeCategoryUser,
+					schemaDTO,
+				)
 
 				if tc.expectValidOK {
 					assert.Nil(t, validationErr, "Expected validation to succeed")
@@ -1254,7 +1259,7 @@ schema: |
 
 	// Mock OU service to return not-found for the handle
 	mockOUService.On("GetOrganizationUnitByPath", mock.Anything, "nonexistent-handle").
-		Return(ou.OrganizationUnit{}, &tidcommon.ServiceError{
+		Return(tidou.OrganizationUnit{}, &tidcommon.ServiceError{
 			Code: "OUS-1002",
 			Type: tidcommon.ClientErrorType,
 			Error: tidcommon.I18nMessage{

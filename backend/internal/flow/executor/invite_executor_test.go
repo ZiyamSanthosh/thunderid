@@ -6,6 +6,7 @@ package executor
 import (
 	"testing"
 
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -495,7 +496,7 @@ func (suite *InviteExecutorTestSuite) TestExecute_PinnedContactRecordsOnlyAfterV
 	provider.On("PrepareAttributeVerification", mock.Anything, existingRequest(pin.Subject, pin.Attribute)).
 		Return(&pin, nil).Once()
 	provider.On("RecordAttributeVerification", mock.Anything, pin).Return(nil).Once()
-	renderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeEmail, "verify-email", mock.Anything).
+	renderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "verify-email", mock.Anything).
 		Return(&notificationtemplate.ResolvedContent{Subject: "Verify", Body: "link"}, nil).Once()
 	sender.On("SendEmail", mock.Anything, "", mock.MatchedBy(func(sent notifcm.EmailData) bool {
 		return len(sent.To) == 1 && sent.To[0] == pin.Value

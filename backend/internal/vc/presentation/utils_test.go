@@ -16,6 +16,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
+
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 )
 
 type UtilsTestSuite struct {
@@ -54,9 +56,9 @@ func validTestCertificatePEM(t *testing.T, commonName string) string {
 }
 
 // testCA returns the one trusted authority every definition needs, for tests that are not about issuer trust.
-func testCA(t *testing.T) []TrustedAuthority {
+func testCA(t *testing.T) []tidpresentation.TrustedAuthority {
 	t.Helper()
-	return []TrustedAuthority{{Name: "test-ca", Certificate: validTestCertificatePEM(t, "test-ca")}}
+	return []tidpresentation.TrustedAuthority{{Name: "test-ca", Certificate: validTestCertificatePEM(t, "test-ca")}}
 }
 
 func (s *UtilsTestSuite) TestParseTrustedAuthorityCertificate() {

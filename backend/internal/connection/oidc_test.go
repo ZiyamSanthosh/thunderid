@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/idp"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/idp/idpmock"
@@ -112,7 +111,7 @@ func (s *OIDCTestSuite) TestGetParsesTokenExchangeAndMasks() {
 			ID:   "o-1",
 			Name: "Okta",
 			Type: providers.IDPTypeOIDC,
-			Properties: []cmodels.Property{
+			Properties: []providers.Property{
 				mustProperty(s.T(), idp.PropClientSecret, "s3cret", true),
 				mustProperty(s.T(), idp.PropTokenExchangeEnabled, "true", false),
 				mustProperty(s.T(), idp.PropTrustedTokenAudience, "okta-client-id", false),
@@ -139,7 +138,7 @@ func (s *OIDCTestSuite) TestGetParsesIDJagEnabled() {
 			ID:   "o-2",
 			Name: "External",
 			Type: providers.IDPTypeOIDC,
-			Properties: []cmodels.Property{
+			Properties: []providers.Property{
 				mustProperty(s.T(), idp.PropIDJagEnabled, "true", false),
 			},
 		}, (*tidcommon.ServiceError)(nil))

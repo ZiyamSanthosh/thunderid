@@ -10,6 +10,11 @@ import (
 	"strings"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -23,8 +28,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	flowconfig "github.com/thunder-id/thunderid/internal/flow/config"
 	"github.com/thunder-id/thunderid/internal/flow/executor"
-	"github.com/thunder-id/thunderid/internal/notificationtemplate"
-	"github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
@@ -94,7 +97,7 @@ func inTransaction(ctx context.Context) bool {
 // The real registry never returns an error from GetDependencies, so a stub is required to
 // exercise the error branch of GetFlowUsages.
 type stubDependencyRegistry struct {
-	resp        *resourcedependency.DependenciesResponse
+	resp        *tidservices.DependenciesResponse
 	err         error
 	validateErr *tidcommon.ServiceError
 }
@@ -102,7 +105,7 @@ type stubDependencyRegistry struct {
 func (r *stubDependencyRegistry) RegisterProvider(resourcedependency.Provider) {}
 
 func (r *stubDependencyRegistry) GetDependencies(
-	context.Context, string, string) (*resourcedependency.DependenciesResponse, error) {
+	context.Context, string, string) (*tidservices.DependenciesResponse, error) {
 	return r.resp, r.err
 }
 
@@ -141,7 +144,7 @@ func (s *FlowMgtServiceTestSuite) SetupTest() {
 	// about. The tests of sharing replace the mock with their own.
 	s.mockSharing = sharingmock.NewSharingServiceInterfaceMock(s.T())
 	s.mockSharing.EXPECT().ListPolicies(mock.Anything, FlowSharingType, mock.Anything).
-		Return([]sharing.Policy{}, nil).Maybe()
+		Return([]tidsharing.Policy{}, nil).Maybe()
 	s.mockSharing.EXPECT().ListOverlayValues(mock.Anything, FlowSharingType, mock.Anything).
 		Return(map[string]map[string][]string{}, nil).Maybe()
 	s.mockSharing.EXPECT().DeletePoliciesForResource(mock.Anything, FlowSharingType, mock.Anything).
@@ -193,7 +196,7 @@ func authCapableNodes() []providers.NodeDefinition {
 // ListFlows tests
 
 func (s *FlowMgtServiceTestSuite) TestListFlows_Success() {
-	expectedFlows := []BasicFlowDefinition{
+	expectedFlows := []tidflow.BasicFlowDefinition{
 		{ID: "flow1", Handle: "test-handle", Name: "Flow 1", FlowType: providers.FlowTypeAuthentication},
 	}
 	s.mockStore.EXPECT().ListFlows(mock.Anything, 30, 0, "").Return(expectedFlows, 1, nil)
@@ -208,7 +211,9 @@ func (s *FlowMgtServiceTestSuite) TestListFlows_Success() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestListFlows_DefaultLimit() {
-	s.mockStore.EXPECT().ListFlows(mock.Anything, defaultPageSize, 0, "").Return([]BasicFlowDefinition{}, 0, nil)
+	s.mockStore.EXPECT().
+		ListFlows(mock.Anything, defaultPageSize, 0, "").
+		Return([]tidflow.BasicFlowDefinition{}, 0, nil)
 
 	result, err := s.service.ListFlows(context.Background(), 0, 0, "")
 
@@ -217,7 +222,7 @@ func (s *FlowMgtServiceTestSuite) TestListFlows_DefaultLimit() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestListFlows_MaxLimitExceeded() {
-	s.mockStore.EXPECT().ListFlows(mock.Anything, maxPageSize, 0, "").Return([]BasicFlowDefinition{}, 0, nil)
+	s.mockStore.EXPECT().ListFlows(mock.Anything, maxPageSize, 0, "").Return([]tidflow.BasicFlowDefinition{}, 0, nil)
 
 	result, err := s.service.ListFlows(context.Background(), 1000, 0, "")
 
@@ -226,7 +231,7 @@ func (s *FlowMgtServiceTestSuite) TestListFlows_MaxLimitExceeded() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestListFlows_NegativeOffset() {
-	s.mockStore.EXPECT().ListFlows(mock.Anything, 30, 0, "").Return([]BasicFlowDefinition{}, 0, nil)
+	s.mockStore.EXPECT().ListFlows(mock.Anything, 30, 0, "").Return([]tidflow.BasicFlowDefinition{}, 0, nil)
 
 	result, err := s.service.ListFlows(context.Background(), 30, -10, "")
 
@@ -236,7 +241,7 @@ func (s *FlowMgtServiceTestSuite) TestListFlows_NegativeOffset() {
 
 func (s *FlowMgtServiceTestSuite) TestListFlows_WithFlowType() {
 	s.mockStore.EXPECT().ListFlows(mock.Anything, 30, 0, string(providers.FlowTypeAuthentication)).
-		Return([]BasicFlowDefinition{}, 0, nil)
+		Return([]tidflow.BasicFlowDefinition{}, 0, nil)
 
 	result, err := s.service.ListFlows(context.Background(), 30, 0, providers.FlowTypeAuthentication)
 
@@ -261,7 +266,7 @@ func (s *FlowMgtServiceTestSuite) TestListFlows_StoreError() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestListFlows_PaginationLinks() {
-	s.mockStore.EXPECT().ListFlows(mock.Anything, 10, 20, "").Return([]BasicFlowDefinition{}, 100, nil)
+	s.mockStore.EXPECT().ListFlows(mock.Anything, 10, 20, "").Return([]tidflow.BasicFlowDefinition{}, 100, nil)
 
 	result, err := s.service.ListFlows(context.Background(), 10, 20, "")
 
@@ -272,7 +277,7 @@ func (s *FlowMgtServiceTestSuite) TestListFlows_PaginationLinks() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestListFlows_PaginationLinksFirstPage() {
-	s.mockStore.EXPECT().ListFlows(mock.Anything, 10, 0, "").Return([]BasicFlowDefinition{}, 100, nil)
+	s.mockStore.EXPECT().ListFlows(mock.Anything, 10, 0, "").Return([]tidflow.BasicFlowDefinition{}, 100, nil)
 
 	result, err := s.service.ListFlows(context.Background(), 10, 0, "")
 
@@ -283,7 +288,7 @@ func (s *FlowMgtServiceTestSuite) TestListFlows_PaginationLinksFirstPage() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestListFlows_PaginationLinksLastPage() {
-	s.mockStore.EXPECT().ListFlows(mock.Anything, 10, 90, "").Return([]BasicFlowDefinition{}, 100, nil)
+	s.mockStore.EXPECT().ListFlows(mock.Anything, 10, 90, "").Return([]tidflow.BasicFlowDefinition{}, 100, nil)
 
 	result, err := s.service.ListFlows(context.Background(), 10, 90, "")
 
@@ -296,7 +301,7 @@ func (s *FlowMgtServiceTestSuite) TestListFlows_PaginationLinksLastPage() {
 // CreateFlow tests
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_Success() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		OUID:     "ou-1",
 		Handle:   "test-handle",
 		Name:     "Test Flow",
@@ -322,7 +327,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_Success() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_ValidationError() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "",
 		Name:     "",
 		FlowType: providers.FlowTypeAuthentication,
@@ -338,7 +343,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_ValidationError() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_InvalidProvidedFlowID() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		ID:       "not-a-uuid",
 		Handle:   "test-handle",
 		Name:     "Test Flow",
@@ -356,7 +361,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_InvalidProvidedFlowID() {
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_DuplicateProvidedFlowID() {
 	flowID := "550e8400-e29b-41d4-a716-446655440000"
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		OUID:     "ou-1",
 		ID:       flowID,
 		Handle:   "test-handle",
@@ -375,7 +380,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_DuplicateProvidedFlowID() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_InvalidHandleFormat_Uppercase() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "Test-Handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -391,7 +396,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_InvalidHandleFormat_Uppercase()
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_InvalidHandleFormat_Spaces() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -407,7 +412,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_InvalidHandleFormat_Spaces() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_InvalidHandleFormat_SpecialChars() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test@handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -423,7 +428,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_InvalidHandleFormat_SpecialChar
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_InvalidHandleFormat_StartsWithDash() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "-test-handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -439,7 +444,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_InvalidHandleFormat_StartsWithD
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_InvalidHandleFormat_EndsWithUnderscore() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test_handle_",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -471,7 +476,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_ValidHandleFormats() {
 
 	for _, tc := range testCases {
 		s.Run(tc.name, func() {
-			flowDef := &FlowDefinition{
+			flowDef := &tidflow.FlowDefinition{
 				OUID:     "ou-1",
 				Handle:   tc.handle,
 				Name:     "Test",
@@ -504,7 +509,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_ValidHandleFormats() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_InvalidFlowType() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Test",
 		FlowType: "invalid",
@@ -520,7 +525,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_InvalidFlowType() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_InsufficientNodes() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -539,7 +544,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_InsufficientNodes() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_OnlyStartAndEnd() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -558,7 +563,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_OnlyStartAndEnd() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_StoreError() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		OUID:     "ou-1",
 		Handle:   "test-handle",
 		Name:     "Test",
@@ -579,7 +584,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_StoreError() {
 // Interceptor validation tests (CreateFlow)
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_WithInterceptors_Success() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		OUID:     "ou-1",
 		Handle:   "test-handle",
 		Name:     "Test",
@@ -614,7 +619,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_WithInterceptors_Success() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_InterceptorMissingName() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -636,7 +641,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_InterceptorMissingName() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_InterceptorInvalidMode() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -658,7 +663,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_InterceptorInvalidMode() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_InterceptorEmptyMode() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -680,7 +685,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_InterceptorEmptyMode() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_InterceptorInvalidScope() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -702,7 +707,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_InterceptorInvalidScope() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_InterceptorSelectedScopeEmptyApplyTo() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -729,7 +734,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_InterceptorSelectedScopeEmptyAp
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_InterceptorDefaultNotConfigurable() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -751,7 +756,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_InterceptorDefaultNotConfigurab
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_InterceptorNotRegistered() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -782,7 +787,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_WithInterceptors_Success() {
 		ActiveVersion: 1,
 		OUID:          "ou-1",
 	}
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Updated Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -827,7 +832,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_RemoveInterceptors() {
 			{Name: "OldInterceptor", Mode: providers.InterceptorModePreRequest},
 		},
 	}
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:       "test-handle",
 		Name:         "Updated Flow",
 		FlowType:     providers.FlowTypeAuthentication,
@@ -854,7 +859,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_RemoveInterceptors() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestUpdateFlow_InvalidInterceptorMode() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -887,7 +892,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_WithAutoInference() {
 	_ = config.InitializeServerRuntime("test", testConfig)
 
 	authNodes := authCapableNodes()
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		OUID:     "ou-1",
 		Handle:   "test-handle",
 		Name:     "Auth Flow",
@@ -900,7 +905,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_WithAutoInference() {
 		FlowType:      providers.FlowTypeAuthentication,
 		ActiveVersion: 1,
 	}
-	inferredRegFlow := &FlowDefinition{
+	inferredRegFlow := &tidflow.FlowDefinition{
 		Handle:   "test-handle-reg",
 		Name:     "Auth Flow - Registration",
 		FlowType: providers.FlowTypeRegistration,
@@ -932,7 +937,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_AutoInferenceFailure() {
 	_ = config.InitializeServerRuntime("test", testConfig)
 
 	authNodes := authCapableNodes()
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		OUID:     "ou-1",
 		Handle:   "test-handle",
 		Name:     "Auth Flow",
@@ -960,7 +965,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_AutoInferenceFailure() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_DuplicateHandle() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		OUID:     "ou-1",
 		Handle:   "existing-handle",
 		Name:     "Test Flow",
@@ -980,7 +985,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_DuplicateHandle() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestCreateFlow_DuplicateHandleCheckError() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		OUID:     "ou-1",
 		Handle:   "test-handle",
 		Name:     "Test Flow",
@@ -1093,11 +1098,11 @@ func (s *FlowMgtServiceTestSuite) TestGetFlowUsages_Success() {
 	s.mockStore.EXPECT().GetFlowByID(mock.Anything, testFlowIDService).
 		Return(&providers.CompleteFlowDefinition{ID: testFlowIDService}, nil)
 	total := 1
-	expected := &resourcedependency.DependenciesResponse{
+	expected := &tidservices.DependenciesResponse{
 		TotalResults: &total,
 		Count:        1,
 		Summary:      map[string]int{resourcedependency.ResourceTypeApplication: 1},
-		Usages: []resourcedependency.ResourceDependency{
+		Usages: []tidservices.ResourceDependency{
 			{ResourceType: resourcedependency.ResourceTypeApplication, ID: "app-1",
 				DisplayName: "App One", BehaviorOnDelete: resourcedependency.BehaviorFallback},
 		},
@@ -1200,7 +1205,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_Success() {
 		FlowType: providers.FlowTypeAuthentication,
 		OUID:     "ou-1",
 	}
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Updated",
 		FlowType: providers.FlowTypeAuthentication,
@@ -1230,7 +1235,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_DependencyRegistryRejectsUpdate
 		FlowType: providers.FlowTypeAuthentication,
 		OUID:     "ou-1",
 	}
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Updated",
 		FlowType: providers.FlowTypeAuthentication,
@@ -1263,7 +1268,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_DependencyRegistryServerErrorMa
 		FlowType: providers.FlowTypeAuthentication,
 		OUID:     "ou-1",
 	}
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Updated",
 		FlowType: providers.FlowTypeAuthentication,
@@ -1293,7 +1298,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_DependencyRegistryPasses() {
 		FlowType: providers.FlowTypeAuthentication,
 		OUID:     "ou-1",
 	}
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Updated",
 		FlowType: providers.FlowTypeAuthentication,
@@ -1315,7 +1320,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_DependencyRegistryPasses() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestUpdateFlow_EmptyID() {
-	flowDef := &FlowDefinition{Name: "Test", FlowType: providers.FlowTypeAuthentication}
+	flowDef := &tidflow.FlowDefinition{Name: "Test", FlowType: providers.FlowTypeAuthentication}
 
 	result, err := s.service.UpdateFlow(context.Background(), "", flowDef)
 
@@ -1324,7 +1329,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_EmptyID() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestUpdateFlow_ValidationError() {
-	flowDef := &FlowDefinition{Handle: "", Name: "", FlowType: providers.FlowTypeAuthentication}
+	flowDef := &tidflow.FlowDefinition{Handle: "", Name: "", FlowType: providers.FlowTypeAuthentication}
 
 	s.mockValidator.EXPECT().ValidateFlowDefinition(mock.Anything, mock.Anything).Return(&ErrorMissingFlowHandle)
 
@@ -1335,7 +1340,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_ValidationError() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestUpdateFlow_FlowNotFound() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -1356,7 +1361,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_CannotChangeFlowType() {
 		Handle:   "test-handle",
 		FlowType: providers.FlowTypeAuthentication,
 	}
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeRegistration,
@@ -1377,7 +1382,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_CannotChangeHandle() {
 		Handle:   "original-handle",
 		FlowType: providers.FlowTypeAuthentication,
 	}
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "new-handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -1399,7 +1404,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_StoreError() {
 		FlowType: providers.FlowTypeAuthentication,
 		OUID:     "ou-1",
 	}
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Test",
 		FlowType: providers.FlowTypeAuthentication,
@@ -1468,7 +1473,7 @@ func (s *FlowMgtServiceTestSuite) TestDeleteFlow_StoreError() {
 
 func (s *FlowMgtServiceTestSuite) TestListFlowVersions_Success() {
 	existingFlow := &providers.CompleteFlowDefinition{ID: testFlowIDService, Handle: "test-handle"}
-	versions := []BasicFlowVersion{{Version: 1}, {Version: 2}}
+	versions := []tidflow.BasicFlowVersion{{Version: 1}, {Version: 2}}
 	s.mockStore.EXPECT().GetFlowByID(mock.Anything, testFlowIDService).Return(existingFlow, nil)
 	s.mockStore.EXPECT().ListFlowVersions(mock.Anything, testFlowIDService).Return(versions, nil)
 
@@ -1512,7 +1517,7 @@ func (s *FlowMgtServiceTestSuite) TestListFlowVersions_StoreError() {
 func (s *FlowMgtServiceTestSuite) TestGetFlowVersion_Success() {
 	s.mockStore.EXPECT().GetFlowByID(mock.Anything, testFlowIDService).
 		Return(&providers.CompleteFlowDefinition{ID: testFlowIDService}, nil)
-	expectedVersion := &FlowVersion{Version: 1}
+	expectedVersion := &tidflow.FlowVersion{Version: 1}
 	s.mockStore.EXPECT().GetFlowVersion(mock.Anything, testFlowIDService, 1).Return(expectedVersion, nil)
 
 	result, err := s.service.GetFlowVersion(context.Background(), testFlowIDService, 1)
@@ -1569,7 +1574,7 @@ func (s *FlowMgtServiceTestSuite) TestGetFlowVersion_StoreError() {
 // RestoreFlowVersion tests
 
 func (s *FlowMgtServiceTestSuite) TestRestoreFlowVersion_Success() {
-	version := &FlowVersion{Version: 1}
+	version := &tidflow.FlowVersion{Version: 1}
 	restoredFlow := &providers.CompleteFlowDefinition{ActiveVersion: 2}
 	s.mockStore.EXPECT().GetFlowVersion(mock.Anything, testFlowIDService, 1).Return(version, nil)
 	s.mockStore.EXPECT().GetFlowByID(mock.Anything, testFlowIDService).
@@ -1618,7 +1623,7 @@ func (s *FlowMgtServiceTestSuite) TestRestoreFlowVersion_VersionNotFound() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestRestoreFlowVersion_StoreError() {
-	version := &FlowVersion{Version: 1}
+	version := &tidflow.FlowVersion{Version: 1}
 	s.mockStore.EXPECT().GetFlowVersion(mock.Anything, testFlowIDService, 1).Return(version, nil)
 	s.mockStore.EXPECT().GetFlowByID(mock.Anything, testFlowIDService).
 		Return(&providers.CompleteFlowDefinition{ID: testFlowIDService}, nil)
@@ -1741,7 +1746,7 @@ func (s *FlowMgtServiceTestSuite) TestTryInferRegistrationFlow_Success() {
 		mockExecutorRegistry, mockInterceptorRegistry, mockValidator,
 		nil, &stubTransactioner{}, nil, nil, nil, nil, s.mockSharing, nil, discardingBus{}, nil, allowAllAuthz(s.T()))
 
-	authFlowDef := &FlowDefinition{
+	authFlowDef := &tidflow.FlowDefinition{
 		Handle:   "auth-flow",
 		Name:     "Auth Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -1752,7 +1757,7 @@ func (s *FlowMgtServiceTestSuite) TestTryInferRegistrationFlow_Success() {
 		},
 	}
 
-	inferredRegFlow := &FlowDefinition{
+	inferredRegFlow := &tidflow.FlowDefinition{
 		Handle:   "auth-flow-registration",
 		Name:     "Auth Flow Registration",
 		FlowType: providers.FlowTypeRegistration,
@@ -1806,7 +1811,7 @@ func (s *FlowMgtServiceTestSuite) TestTryInferRegistrationFlow_SkipsNonAuthFlow(
 		mockExecutorRegistry, mockInterceptorRegistry, mockValidator,
 		nil, &stubTransactioner{}, nil, nil, nil, nil, s.mockSharing, nil, discardingBus{}, nil, allowAllAuthz(s.T()))
 
-	regFlowDef := &FlowDefinition{
+	regFlowDef := &tidflow.FlowDefinition{
 		Handle:   "reg-flow",
 		Name:     "Registration Flow",
 		FlowType: providers.FlowTypeRegistration,
@@ -1837,7 +1842,7 @@ func (s *FlowMgtServiceTestSuite) TestTryInferRegistrationFlow_HandlesInferenceE
 		mockExecutorRegistry, mockInterceptorRegistry, mockValidator,
 		nil, &stubTransactioner{}, nil, nil, nil, nil, s.mockSharing, nil, discardingBus{}, nil, allowAllAuthz(s.T()))
 
-	authFlowDef := &FlowDefinition{
+	authFlowDef := &tidflow.FlowDefinition{
 		Handle:   "auth-flow",
 		Name:     "Auth Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -1870,14 +1875,14 @@ func (s *FlowMgtServiceTestSuite) TestTryInferRegistrationFlow_HandlesStoreError
 		mockExecutorRegistry, mockInterceptorRegistry, mockValidator,
 		nil, &stubTransactioner{}, nil, nil, nil, nil, s.mockSharing, nil, discardingBus{}, nil, allowAllAuthz(s.T()))
 
-	authFlowDef := &FlowDefinition{
+	authFlowDef := &tidflow.FlowDefinition{
 		Handle:   "auth-flow",
 		Name:     "Auth Flow",
 		FlowType: providers.FlowTypeAuthentication,
 		Nodes:    []providers.NodeDefinition{},
 	}
 
-	inferredRegFlow := &FlowDefinition{
+	inferredRegFlow := &tidflow.FlowDefinition{
 		Handle:   "auth-flow-registration",
 		Name:     "Auth Flow Registration",
 		FlowType: providers.FlowTypeRegistration,
@@ -1913,7 +1918,7 @@ func (s *FlowMgtServiceTestSuite) TestTryInferRegistrationFlow_DisabledAutoInfer
 		mockExecutorRegistry, mockInterceptorRegistry, mockValidator,
 		nil, &stubTransactioner{}, nil, nil, nil, nil, s.mockSharing, nil, discardingBus{}, nil, allowAllAuthz(s.T()))
 
-	authFlowDef := &FlowDefinition{
+	authFlowDef := &tidflow.FlowDefinition{
 		Handle:   "auth-flow",
 		Name:     "Auth Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -1945,7 +1950,7 @@ func (s *FlowMgtServiceTestSuite) TestTryInferRegistrationFlow_SkipsPasskeyRegis
 		nil, &stubTransactioner{}, nil, nil, nil, nil, s.mockSharing, nil, discardingBus{}, nil, allowAllAuthz(s.T()))
 
 	// Auth flow with PasskeyAuthExecutor in register_start and register_finish modes
-	authFlowDef := &FlowDefinition{
+	authFlowDef := &tidflow.FlowDefinition{
 		Handle:   "auth-flow-passkey",
 		Name:     "Auth Flow With Passkey Registration",
 		FlowType: providers.FlowTypeAuthentication,
@@ -1996,7 +2001,7 @@ func (s *FlowMgtServiceTestSuite) TestTryInferRegistrationFlow_SkipsPasskeyRegis
 
 func (s *FlowMgtServiceTestSuite) TestUpdateFlow_CompositeDisabled_AllowsUpdate() {
 	flowID := "declarative-flow"
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-flow",
 		Name:     "Test Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -2061,7 +2066,7 @@ func (s *FlowMgtServiceTestSuite) TestDeleteFlow_CompositeDisabled_AllowsDelete(
 
 func (s *FlowMgtServiceTestSuite) TestUpdateFlow_MutableFlowAllowed() {
 	flowID := "mutable-flow"
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-flow",
 		Name:     "Updated Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -2090,7 +2095,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_MutableFlowAllowed() {
 
 	s.mockValidator.EXPECT().ValidateFlowDefinition(mock.Anything, mock.Anything).Return(nil)
 	s.mockStore.EXPECT().GetFlowByID(mock.Anything, flowID).Return(existingFlow, nil).Once()
-	s.mockStore.EXPECT().UpdateFlow(mock.Anything, flowID, mock.MatchedBy(func(fd *FlowDefinition) bool {
+	s.mockStore.EXPECT().UpdateFlow(mock.Anything, flowID, mock.MatchedBy(func(fd *tidflow.FlowDefinition) bool {
 		return fd.Name == "Updated Flow"
 	})).Return(updatedFlow, nil).Once()
 	s.mockGraphBuilder.EXPECT().InvalidateCache(mock.Anything, flowID).Once()
@@ -2185,17 +2190,17 @@ func connectionVariableFlow(id, defaultConnection string) *providers.CompleteFlo
 	}
 }
 
-func connectionPolicy(terms sharing.OverlayRule) sharing.Policy {
-	return sharing.Policy{
-		ID: "p1", InitiatingOUID: "ou-1", ChildUnits: &sharing.ChildUnits{Mode: sharing.ChildUnitsAll},
-		Rules: []sharing.StoredRule{{
-			FieldKey: sharingKey("social"), Grant: sharing.GrantRef{Section: sharing.SectionChildUnits},
+func connectionPolicy(terms tidsharing.OverlayRule) tidsharing.Policy {
+	return tidsharing.Policy{
+		ID: "p1", InitiatingOUID: "ou-1", ChildUnits: &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsAll},
+		Rules: []tidsharing.StoredRule{{
+			FieldKey: sharingKey("social"), Grant: tidsharing.GrantRef{Section: tidsharing.SectionChildUnits},
 			Requested: terms, Resolved: terms,
 		}},
 	}
 }
 
-func (s *FlowMgtServiceTestSuite) connectionUsages() []resourcedependency.ResourceDependency {
+func (s *FlowMgtServiceTestSuite) connectionUsages() []tidservices.ResourceDependency {
 	usages, err := s.service.GetResourceDependencies(
 		context.Background(), resourcedependency.ResourceTypeIDP, "idp-1")
 	s.Require().NoError(err)
@@ -2209,7 +2214,7 @@ func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_FlowVariableDefaul
 	}, nil)
 	sharingSvc := sharingmock.NewSharingServiceInterfaceMock(s.T())
 	s.withSharing(sharingSvc)
-	sharingSvc.EXPECT().ListPolicies(mock.Anything, FlowSharingType, "flow-2").Return([]sharing.Policy{}, nil)
+	sharingSvc.EXPECT().ListPolicies(mock.Anything, FlowSharingType, "flow-2").Return([]tidsharing.Policy{}, nil)
 	sharingSvc.EXPECT().ListOverlayValues(mock.Anything, FlowSharingType, "flow-2").
 		Return(map[string]map[string][]string{}, nil)
 
@@ -2225,14 +2230,14 @@ func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_FlowVariableDefaul
 // not.
 func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_PolicyValuesNameTheConnection() {
 	cases := map[string]struct {
-		terms sharing.OverlayRule
+		terms tidsharing.OverlayRule
 		used  bool
 	}{
-		"as the value":         {sharing.OverlayRule{Editable: false, Value: strs("idp-1")}, true},
-		"as an allowed value":  {sharing.OverlayRule{Editable: true, AllowedValues: strs("idp-2", "idp-1")}, true},
-		"as an excluded value": {sharing.OverlayRule{Editable: true, ExcludedValues: strs("idp-1")}, false},
-		"another connection":   {sharing.OverlayRule{Editable: true, Value: strs("idp-2")}, false},
-		"no value in the rule": {sharing.OverlayRule{Editable: true}, false},
+		"as the value":         {tidsharing.OverlayRule{Editable: false, Value: strs("idp-1")}, true},
+		"as an allowed value":  {tidsharing.OverlayRule{Editable: true, AllowedValues: strs("idp-2", "idp-1")}, true},
+		"as an excluded value": {tidsharing.OverlayRule{Editable: true, ExcludedValues: strs("idp-1")}, false},
+		"another connection":   {tidsharing.OverlayRule{Editable: true, Value: strs("idp-2")}, false},
+		"no value in the rule": {tidsharing.OverlayRule{Editable: true}, false},
 	}
 	for name, tc := range cases {
 		s.Run(name, func() {
@@ -2242,7 +2247,7 @@ func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_PolicyValuesNameTh
 			s.mockStore.EXPECT().ListActiveFlowsWithNodes(mock.Anything).
 				Return([]*providers.CompleteFlowDefinition{connectionVariableFlow("flow-1", "idp-9")}, nil)
 			sharingSvc.EXPECT().ListPolicies(mock.Anything, FlowSharingType, "flow-1").
-				Return([]sharing.Policy{connectionPolicy(tc.terms)}, nil)
+				Return([]tidsharing.Policy{connectionPolicy(tc.terms)}, nil)
 			sharingSvc.EXPECT().ListOverlayValues(mock.Anything, FlowSharingType, "flow-1").
 				Return(map[string]map[string][]string{}, nil).Maybe()
 
@@ -2258,7 +2263,7 @@ func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_SavedValueNamesThe
 	s.mockStore.EXPECT().ListActiveFlowsWithNodes(mock.Anything).
 		Return([]*providers.CompleteFlowDefinition{connectionVariableFlow("flow-1", "idp-9")}, nil)
 	sharingSvc.EXPECT().ListPolicies(mock.Anything, FlowSharingType, "flow-1").
-		Return([]sharing.Policy{connectionPolicy(sharing.OverlayRule{Editable: true})}, nil)
+		Return([]tidsharing.Policy{connectionPolicy(tidsharing.OverlayRule{Editable: true})}, nil)
 	sharingSvc.EXPECT().ListOverlayValues(mock.Anything, FlowSharingType, "flow-1").
 		Return(map[string]map[string][]string{
 			"ou-child": {sharingKey("social"): {"idp-1"}, sharingKey("other"): {"idp-1"}},
@@ -2285,7 +2290,7 @@ func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_FailsWhenWhatUnits
 	s.mockStore.EXPECT().ListActiveFlowsWithNodes(mock.Anything).
 		Return([]*providers.CompleteFlowDefinition{connectionVariableFlow("flow-1", "idp-9")}, nil)
 	sharingSvc.EXPECT().ListPolicies(mock.Anything, FlowSharingType, "flow-1").
-		Return([]sharing.Policy{}, nil)
+		Return([]tidsharing.Policy{}, nil)
 	sharingSvc.EXPECT().ListOverlayValues(mock.Anything, FlowSharingType, "flow-1").
 		Return(nil, &tidcommon.InternalServerError)
 
@@ -2371,7 +2376,7 @@ func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_AgentTypeResolverL
 		context.Background(), resourcedependency.ResourceTypeAgentType, "support-agents")
 
 	s.NoError(err)
-	s.Equal([]resourcedependency.ResourceDependency{{
+	s.Equal([]tidservices.ResourceDependency{{
 		ResourceType: resourcedependency.ResourceTypeFlow, ID: "flow1", DisplayName: "Onboarding",
 		BehaviorOnDelete: resourcedependency.BehaviorRestrict,
 	}}, usages)
@@ -2412,7 +2417,7 @@ func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_ExtensionStepRefer
 		context.Background(), resourcedependency.ResourceTypeHTTPConnection, connectionID)
 
 	s.NoError(err)
-	s.Equal([]resourcedependency.ResourceDependency{{
+	s.Equal([]tidservices.ResourceDependency{{
 		ResourceType: resourcedependency.ResourceTypeFlow, ID: "flow1", DisplayName: "Default sign-in",
 		BehaviorOnDelete: resourcedependency.BehaviorRestrict,
 	}}, usages)
@@ -2420,7 +2425,7 @@ func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_ExtensionStepRefer
 
 func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_FlowReferencesOU() {
 	ouID := "ou-parent"
-	s.mockStore.EXPECT().ListFlows(mock.Anything, maxPageSize, 0, "").Return([]BasicFlowDefinition{}, 0, nil)
+	s.mockStore.EXPECT().ListFlows(mock.Anything, maxPageSize, 0, "").Return([]tidflow.BasicFlowDefinition{}, 0, nil)
 	s.mockStore.EXPECT().ListActiveFlowsWithNodes(mock.Anything).Return([]*providers.CompleteFlowDefinition{
 		{
 			ID:   "flow1",
@@ -2450,7 +2455,7 @@ func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_FlowReferencesOU()
 
 func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_OUListsOwnedAndReferencingFlowsOnce() {
 	ouID := "ou-parent"
-	s.mockStore.EXPECT().ListFlows(mock.Anything, maxPageSize, 0, "").Return([]BasicFlowDefinition{
+	s.mockStore.EXPECT().ListFlows(mock.Anything, maxPageSize, 0, "").Return([]tidflow.BasicFlowDefinition{
 		{ID: "owned-only", Name: "Owned", OUID: ouID},
 		{ID: "both", Name: "Both", OUID: ouID},
 	}, 2, nil)
@@ -2473,7 +2478,7 @@ func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_OUListsOwnedAndRef
 }
 
 func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_OUReportsAFailureToScanReferences() {
-	s.mockStore.EXPECT().ListFlows(mock.Anything, maxPageSize, 0, "").Return([]BasicFlowDefinition{}, 0, nil)
+	s.mockStore.EXPECT().ListFlows(mock.Anything, maxPageSize, 0, "").Return([]tidflow.BasicFlowDefinition{}, 0, nil)
 	s.mockStore.EXPECT().ListActiveFlowsWithNodes(mock.Anything).Return(nil, errors.New("db down"))
 
 	usages, err := s.service.GetResourceDependencies(
@@ -2506,8 +2511,8 @@ func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_ListError() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_FlowReferencesEmailTemplate() {
-	s.mockResolver.EXPECT().GetTemplateByHandle(mock.Anything, notificationtemplate.ChannelTypeEmail, "user-invite").
-		Return(&notificationtemplate.Template{ID: "tmpl-1", Handle: "user-invite"}, nil)
+	s.mockResolver.EXPECT().GetTemplateByHandle(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "user-invite").
+		Return(&tidnotificationtemplate.Template{ID: "tmpl-1", Handle: "user-invite"}, nil)
 	s.mockStore.EXPECT().ListActiveFlowsWithNodes(mock.Anything).Return([]*providers.CompleteFlowDefinition{
 		{
 			ID:   "flow1",
@@ -2535,8 +2540,8 @@ func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_FlowReferencesEmai
 // distinct templates, disambiguated by the emailTemplate vs smsTemplate property.
 func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_TemplateChannelDisambiguation() {
 	// The flow node only carries smsTemplate, so only the SMS handle is resolved.
-	s.mockResolver.EXPECT().GetTemplateByHandle(mock.Anything, notificationtemplate.ChannelTypeSMS, "otp").
-		Return(&notificationtemplate.Template{ID: "sms-otp-id", Handle: "otp"}, nil)
+	s.mockResolver.EXPECT().GetTemplateByHandle(mock.Anything, tidnotificationtemplate.ChannelTypeSMS, "otp").
+		Return(&tidnotificationtemplate.Template{ID: "sms-otp-id", Handle: "otp"}, nil)
 	s.mockStore.EXPECT().ListActiveFlowsWithNodes(mock.Anything).Return([]*providers.CompleteFlowDefinition{
 		{
 			ID:   "flow1",
@@ -2598,7 +2603,7 @@ func (s *FlowMgtServiceTestSuite) TestGetReachableCallTargets_DirectRegistration
 
 	targets, err := s.service.GetReachableCallTargets(context.Background(), "auth")
 	s.Require().Nil(err)
-	s.Equal([]CallTarget{{FlowID: "reg", FlowType: providers.FlowTypeRegistration}}, targets)
+	s.Equal([]tidflow.CallTarget{{FlowID: "reg", FlowType: providers.FlowTypeRegistration}}, targets)
 }
 
 func (s *FlowMgtServiceTestSuite) TestGetReachableCallTargets_TransitiveRecovery() {
@@ -2631,7 +2636,7 @@ func (s *FlowMgtServiceTestSuite) TestGetReachableCallTargets_CycleSafe() {
 	targets, err := s.service.GetReachableCallTargets(context.Background(), "auth")
 	s.Require().Nil(err)
 	// Only reg is in the results (starting flow "auth" is excluded, and the cycle re-visit is skipped).
-	s.Equal([]CallTarget{{FlowID: "reg", FlowType: providers.FlowTypeRegistration}}, targets)
+	s.Equal([]tidflow.CallTarget{{FlowID: "reg", FlowType: providers.FlowTypeRegistration}}, targets)
 }
 
 func (s *FlowMgtServiceTestSuite) TestGetReachableCallTargets_MissingStart() {
@@ -2712,7 +2717,7 @@ func (s *FlowMgtServiceTestSuite) TestResolveEffectiveFlowID_OUFlowIDUsedWhenNoO
 		s.mockExecutorRegistry, s.mockInterceptorRegistry, s.mockValidator, nil, &stubTransactioner{},
 		nil, mockOU, nil, nil, s.mockSharing, nil, discardingBus{}, nil, allowAllAuthz(s.T()))
 
-	ou := ou.OrganizationUnit{AuthFlowID: "ou-auth-flow"}
+	ou := tidou.OrganizationUnit{AuthFlowID: "ou-auth-flow"}
 	mockOU.EXPECT().GetOrganizationUnit(mock.Anything, "ou-1").Return(ou, nil)
 
 	id, svcErr := svc.ResolveEffectiveFlowID(context.Background(), "", "ou-1", providers.FlowTypeAuthentication)
@@ -2728,7 +2733,7 @@ func (s *FlowMgtServiceTestSuite) TestResolveEffectiveFlowID_ServerDefaultUsedWh
 		s.mockExecutorRegistry, s.mockInterceptorRegistry, s.mockValidator, nil, &stubTransactioner{},
 		mockSC, mockOU, nil, nil, s.mockSharing, nil, discardingBus{}, nil, allowAllAuthz(s.T()))
 
-	mockOU.EXPECT().GetOrganizationUnit(mock.Anything, "ou-1").Return(ou.OrganizationUnit{}, nil)
+	mockOU.EXPECT().GetOrganizationUnit(mock.Anything, "ou-1").Return(tidou.OrganizationUnit{}, nil)
 
 	flowconfig := flowconfig.FlowSectionConfig{
 		AuthFlow: flowconfig.FlowTypeConfig{DefaultHandle: "default-auth"},
@@ -2770,7 +2775,7 @@ func (s *FlowMgtServiceTestSuite) TestResolveEffectiveFlowID_OULookupErrorFallsT
 		mockSC, mockOU, nil, nil, s.mockSharing, nil, discardingBus{}, nil, allowAllAuthz(s.T()))
 
 	mockOU.EXPECT().GetOrganizationUnit(mock.Anything, "ou-1").
-		Return(ou.OrganizationUnit{}, &tidcommon.InternalServerError)
+		Return(tidou.OrganizationUnit{}, &tidcommon.InternalServerError)
 	mockSC.EXPECT().GetMergedConfig(mock.Anything, "flow").Return(flowconfig.FlowSectionConfig{}, nil)
 
 	id, svcErr := svc.ResolveEffectiveFlowID(context.Background(), "", "ou-1", providers.FlowTypeAuthentication)
@@ -2782,7 +2787,7 @@ func (s *FlowMgtServiceTestSuite) TestResolveEffectiveFlowID_OULookupErrorFallsT
 // ----- ouFlowIDForType -----
 
 func (s *FlowMgtServiceTestSuite) TestOUFlowIDForType_AllTypes() {
-	ou := ou.OrganizationUnit{
+	ou := tidou.OrganizationUnit{
 		AuthFlowID:           "auth-id",
 		RegistrationFlowID:   "reg-id",
 		UserOnboardingFlowID: "onboard-id",
@@ -2837,8 +2842,8 @@ func (s *FlowMgtServiceTestSuite) TestResolveDefaultFlowHandle_AllFlowTypes() {
 
 const testOUHandle = "default"
 
-func (s *FlowMgtServiceTestSuite) newFlowDef(ouID string) *FlowDefinition {
-	return &FlowDefinition{
+func (s *FlowMgtServiceTestSuite) newFlowDef(ouID string) *tidflow.FlowDefinition {
+	return &tidflow.FlowDefinition{
 		Handle: "test-handle", Name: "Test Flow", FlowType: providers.FlowTypeAuthentication,
 		Nodes: validFlowNodes(), OUID: ouID,
 	}
@@ -2849,9 +2854,11 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_OwnedByTheOUItNames() {
 	s.mockValidator.EXPECT().ValidateFlowDefinition(mock.Anything, mock.Anything).Return(nil)
 	s.mockStore.EXPECT().IsFlowExistsByHandle(mock.Anything, "test-handle", providers.FlowTypeAuthentication).
 		Return(false, nil)
-	s.mockStore.EXPECT().CreateFlow(mock.Anything, mock.Anything, mock.MatchedBy(func(def *FlowDefinition) bool {
-		return def.OUID == "ou-named"
-	})).Return(&providers.CompleteFlowDefinition{OUID: "ou-named"}, nil)
+	s.mockStore.EXPECT().
+		CreateFlow(mock.Anything, mock.Anything, mock.MatchedBy(func(def *tidflow.FlowDefinition) bool {
+			return def.OUID == "ou-named"
+		})).
+		Return(&providers.CompleteFlowDefinition{OUID: "ou-named"}, nil)
 
 	result, err := s.service.CreateFlow(context.Background(), s.newFlowDef("ou-named"))
 
@@ -2866,9 +2873,11 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_ResolvesTheOUHandleToItsID() {
 	s.mockValidator.EXPECT().ValidateFlowDefinition(mock.Anything, mock.Anything).Return(nil)
 	s.mockStore.EXPECT().IsFlowExistsByHandle(mock.Anything, "test-handle", providers.FlowTypeAuthentication).
 		Return(false, nil)
-	s.mockStore.EXPECT().CreateFlow(mock.Anything, mock.Anything, mock.MatchedBy(func(def *FlowDefinition) bool {
-		return def.OUID == "ou-default" && def.OUHandle == ""
-	})).Return(&providers.CompleteFlowDefinition{OUID: "ou-default"}, nil)
+	s.mockStore.EXPECT().
+		CreateFlow(mock.Anything, mock.Anything, mock.MatchedBy(func(def *tidflow.FlowDefinition) bool {
+			return def.OUID == "ou-default" && def.OUHandle == ""
+		})).
+		Return(&providers.CompleteFlowDefinition{OUID: "ou-default"}, nil)
 
 	result, err := s.service.CreateFlow(context.Background(), flowDef)
 
@@ -2883,9 +2892,11 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_TheIDWinsOverTheHandle() {
 	s.mockValidator.EXPECT().ValidateFlowDefinition(mock.Anything, mock.Anything).Return(nil)
 	s.mockStore.EXPECT().IsFlowExistsByHandle(mock.Anything, "test-handle", providers.FlowTypeAuthentication).
 		Return(false, nil)
-	s.mockStore.EXPECT().CreateFlow(mock.Anything, mock.Anything, mock.MatchedBy(func(def *FlowDefinition) bool {
-		return def.OUID == "ou-named"
-	})).Return(&providers.CompleteFlowDefinition{OUID: "ou-named"}, nil)
+	s.mockStore.EXPECT().
+		CreateFlow(mock.Anything, mock.Anything, mock.MatchedBy(func(def *tidflow.FlowDefinition) bool {
+			return def.OUID == "ou-named"
+		})).
+		Return(&providers.CompleteFlowDefinition{OUID: "ou-named"}, nil)
 
 	result, err := s.service.CreateFlow(context.Background(), flowDef)
 
@@ -3046,7 +3057,7 @@ func (s *FlowMgtServiceTestSuite) TestResolveFlowOU_ReplacesTheHandleWithTheID()
 }
 
 func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_ListsTheFlowsAnOUOwns() {
-	s.mockStore.EXPECT().ListFlows(mock.Anything, maxPageSize, 0, "").Return([]BasicFlowDefinition{
+	s.mockStore.EXPECT().ListFlows(mock.Anything, maxPageSize, 0, "").Return([]tidflow.BasicFlowDefinition{
 		{ID: "flow-1", Name: "Owned", OUID: "ou-1"},
 		{ID: "flow-2", Name: "Other", OUID: "ou-2"},
 	}, 2, nil)
@@ -3055,20 +3066,20 @@ func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_ListsTheFlowsAnOUO
 	deps, err := s.service.GetResourceDependencies(context.Background(), resourcedependency.ResourceTypeOU, "ou-1")
 
 	s.NoError(err)
-	s.Equal([]resourcedependency.ResourceDependency{{
+	s.Equal([]tidservices.ResourceDependency{{
 		ResourceType: resourcedependency.ResourceTypeFlow, ID: "flow-1", DisplayName: "Owned",
 		BehaviorOnDelete: resourcedependency.BehaviorRestrict,
 	}}, deps)
 }
 
 func (s *FlowMgtServiceTestSuite) TestGetResourceDependencies_PagesThroughEveryFlowOfAnOU() {
-	first := make([]BasicFlowDefinition, maxPageSize)
+	first := make([]tidflow.BasicFlowDefinition, maxPageSize)
 	for i := range first {
-		first[i] = BasicFlowDefinition{ID: fmt.Sprintf("flow-%d", i), OUID: "ou-2"}
+		first[i] = tidflow.BasicFlowDefinition{ID: fmt.Sprintf("flow-%d", i), OUID: "ou-2"}
 	}
 	s.mockStore.EXPECT().ListFlows(mock.Anything, maxPageSize, 0, "").Return(first, maxPageSize+1, nil)
 	s.mockStore.EXPECT().ListFlows(mock.Anything, maxPageSize, maxPageSize, "").
-		Return([]BasicFlowDefinition{{ID: "flow-last", Name: "Last", OUID: "ou-1"}}, maxPageSize+1, nil)
+		Return([]tidflow.BasicFlowDefinition{{ID: "flow-last", Name: "Last", OUID: "ou-1"}}, maxPageSize+1, nil)
 	s.mockStore.EXPECT().ListActiveFlowsWithNodes(mock.Anything).Return(nil, nil)
 
 	deps, err := s.service.GetResourceDependencies(context.Background(), resourcedependency.ResourceTypeOU, "ou-1")
@@ -3140,12 +3151,12 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_AFlowSharedWithTheUnitInTheRequ
 }
 
 // brokenPolicy is a policy that names a variable no flow of these tests declares.
-func brokenPolicy() sharing.Policy {
-	return sharing.Policy{
-		ID: "p1", InitiatingOUID: "ou-1", ChildUnits: &sharing.ChildUnits{Mode: sharing.ChildUnitsAll},
-		Rules: []sharing.StoredRule{{
-			FieldKey: sharingKey("gone"), Grant: sharing.GrantRef{Section: sharing.SectionChildUnits},
-			Requested: sharing.OverlayRule{Editable: true},
+func brokenPolicy() tidsharing.Policy {
+	return tidsharing.Policy{
+		ID: "p1", InitiatingOUID: "ou-1", ChildUnits: &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsAll},
+		Rules: []tidsharing.StoredRule{{
+			FieldKey: sharingKey("gone"), Grant: tidsharing.GrantRef{Section: tidsharing.SectionChildUnits},
+			Requested: tidsharing.OverlayRule{Editable: true},
 		}},
 	}
 }
@@ -3154,7 +3165,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_RefusesAChangeThatBreaksASharin
 	sharingSvc := sharingmock.NewSharingServiceInterfaceMock(s.T())
 	s.withSharing(sharingSvc)
 	sharingSvc.EXPECT().ListPolicies(mock.Anything, FlowSharingType, testFlowIDService).
-		Return([]sharing.Policy{brokenPolicy()}, nil)
+		Return([]tidsharing.Policy{brokenPolicy()}, nil)
 	existing := &providers.CompleteFlowDefinition{
 		ID: testFlowIDService, Handle: "test-handle", FlowType: providers.FlowTypeAuthentication, OUID: "ou-1",
 	}
@@ -3180,13 +3191,13 @@ func localeNodes(options ...interface{}) []providers.NodeDefinition {
 }
 
 // pinningPolicy is a policy that gives the locale variable one value.
-func pinningPolicy(value string) sharing.Policy {
-	return sharing.Policy{
-		ID: "p-locale", InitiatingOUID: "ou-1", ChildUnits: &sharing.ChildUnits{Mode: sharing.ChildUnitsAll},
-		Rules: []sharing.StoredRule{{
-			FieldKey: sharingKey("locale"), Grant: sharing.GrantRef{Section: sharing.SectionChildUnits},
-			Requested: sharing.OverlayRule{Value: &[]string{value}},
-			Resolved:  sharing.OverlayRule{Value: &[]string{value}},
+func pinningPolicy(value string) tidsharing.Policy {
+	return tidsharing.Policy{
+		ID: "p-locale", InitiatingOUID: "ou-1", ChildUnits: &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsAll},
+		Rules: []tidsharing.StoredRule{{
+			FieldKey: sharingKey("locale"), Grant: tidsharing.GrantRef{Section: tidsharing.SectionChildUnits},
+			Requested: tidsharing.OverlayRule{Value: &[]string{value}},
+			Resolved:  tidsharing.OverlayRule{Value: &[]string{value}},
 		}},
 	}
 }
@@ -3197,7 +3208,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_RefusesAChangeThatInvalidatesAV
 	sharingSvc := sharingmock.NewSharingServiceInterfaceMock(s.T())
 	s.withSharing(sharingSvc)
 	sharingSvc.EXPECT().ListPolicies(mock.Anything, FlowSharingType, testFlowIDService).
-		Return([]sharing.Policy{pinningPolicy("fr")}, nil)
+		Return([]tidsharing.Policy{pinningPolicy("fr")}, nil)
 	existing := &providers.CompleteFlowDefinition{
 		ID: testFlowIDService, Handle: "test-handle", FlowType: providers.FlowTypeAuthentication, OUID: "ou-1",
 		Nodes: localeNodes("en", "fr"),
@@ -3221,7 +3232,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_AcceptsThatChangeOnceThePolicyI
 	sharingSvc := sharingmock.NewSharingServiceInterfaceMock(s.T())
 	s.withSharing(sharingSvc)
 	sharingSvc.EXPECT().ListPolicies(mock.Anything, FlowSharingType, testFlowIDService).
-		Return([]sharing.Policy{}, nil)
+		Return([]tidsharing.Policy{}, nil)
 	sharingSvc.EXPECT().ListOverlayValues(mock.Anything, FlowSharingType, testFlowIDService).
 		Return(map[string]map[string][]string{}, nil)
 	existing := &providers.CompleteFlowDefinition{
@@ -3242,9 +3253,9 @@ func (s *FlowMgtServiceTestSuite) TestRestoreFlowVersion_RefusesAVersionThatBrea
 	sharingSvc := sharingmock.NewSharingServiceInterfaceMock(s.T())
 	s.withSharing(sharingSvc)
 	sharingSvc.EXPECT().ListPolicies(mock.Anything, FlowSharingType, testFlowIDService).
-		Return([]sharing.Policy{brokenPolicy()}, nil)
+		Return([]tidsharing.Policy{brokenPolicy()}, nil)
 	s.mockStore.EXPECT().GetFlowVersion(mock.Anything, testFlowIDService, 1).
-		Return(&FlowVersion{Version: 1, Nodes: validFlowNodes()}, nil)
+		Return(&tidflow.FlowVersion{Version: 1, Nodes: validFlowNodes()}, nil)
 	s.mockStore.EXPECT().GetFlowByID(mock.Anything, testFlowIDService).
 		Return(&providers.CompleteFlowDefinition{ID: testFlowIDService}, nil)
 
@@ -3259,7 +3270,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_RefusesAChangeThatInvalidatesAV
 	sharingSvc := sharingmock.NewSharingServiceInterfaceMock(s.T())
 	s.withSharing(sharingSvc)
 	sharingSvc.EXPECT().ListPolicies(mock.Anything, FlowSharingType, testFlowIDService).
-		Return([]sharing.Policy{}, nil)
+		Return([]tidsharing.Policy{}, nil)
 	sharingSvc.EXPECT().ListOverlayValues(mock.Anything, FlowSharingType, testFlowIDService).
 		Return(map[string]map[string][]string{"ou-child": {sharingKey("gone"): {"x"}}}, nil)
 	existing := &providers.CompleteFlowDefinition{
@@ -3280,11 +3291,11 @@ func (s *FlowMgtServiceTestSuite) TestRestoreFlowVersion_RefusesAVersionThatInva
 	sharingSvc := sharingmock.NewSharingServiceInterfaceMock(s.T())
 	s.withSharing(sharingSvc)
 	sharingSvc.EXPECT().ListPolicies(mock.Anything, FlowSharingType, testFlowIDService).
-		Return([]sharing.Policy{}, nil)
+		Return([]tidsharing.Policy{}, nil)
 	sharingSvc.EXPECT().ListOverlayValues(mock.Anything, FlowSharingType, testFlowIDService).
 		Return(map[string]map[string][]string{"ou-child": {sharingKey("gone"): {"x"}}}, nil)
 	s.mockStore.EXPECT().GetFlowVersion(mock.Anything, testFlowIDService, 1).
-		Return(&FlowVersion{Version: 1, Nodes: validFlowNodes()}, nil)
+		Return(&tidflow.FlowVersion{Version: 1, Nodes: validFlowNodes()}, nil)
 	s.mockStore.EXPECT().GetFlowByID(mock.Anything, testFlowIDService).
 		Return(&providers.CompleteFlowDefinition{ID: testFlowIDService}, nil)
 
@@ -3341,7 +3352,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_DropsTheSharingOfAVariableItRem
 	sharingSvc.EXPECT().RemoveField(mock.Anything, FlowSharingType, testFlowIDService, sharingKey("brand")).
 		Return(nil).Once()
 	sharingSvc.EXPECT().ListPolicies(mock.Anything, FlowSharingType, testFlowIDService).
-		Return([]sharing.Policy{}, nil)
+		Return([]tidsharing.Policy{}, nil)
 	sharingSvc.EXPECT().ListOverlayValues(mock.Anything, FlowSharingType, testFlowIDService).
 		Return(map[string]map[string][]string{}, nil)
 	s.mockValidator.EXPECT().ValidateFlowDefinition(mock.Anything, mock.Anything).Return(nil)
@@ -3386,11 +3397,11 @@ func (s *FlowMgtServiceTestSuite) TestRestoreFlowVersion_DropsTheSharingOfAVaria
 	sharingSvc.EXPECT().RemoveField(mock.Anything, FlowSharingType, testFlowIDService, sharingKey("brand")).
 		Return(nil).Once()
 	sharingSvc.EXPECT().ListPolicies(mock.Anything, FlowSharingType, testFlowIDService).
-		Return([]sharing.Policy{}, nil)
+		Return([]tidsharing.Policy{}, nil)
 	sharingSvc.EXPECT().ListOverlayValues(mock.Anything, FlowSharingType, testFlowIDService).
 		Return(map[string]map[string][]string{}, nil)
 	s.mockStore.EXPECT().GetFlowVersion(mock.Anything, testFlowIDService, 1).
-		Return(&FlowVersion{Version: 1, Nodes: validFlowNodes()}, nil)
+		Return(&tidflow.FlowVersion{Version: 1, Nodes: validFlowNodes()}, nil)
 	s.mockStore.EXPECT().GetFlowByID(mock.Anything, testFlowIDService).Return(current, nil)
 	s.mockStore.EXPECT().RestoreFlowVersion(mock.Anything, testFlowIDService, 1).
 		Return(&providers.CompleteFlowDefinition{ActiveVersion: 3}, nil)
@@ -3402,15 +3413,15 @@ func (s *FlowMgtServiceTestSuite) TestRestoreFlowVersion_DropsTheSharingOfAVaria
 	s.NotNil(result)
 }
 
-func documentPolicy(variable string) sharing.PolicyRequest {
-	return sharing.PolicyRequest{ChildUnits: &sharing.ChildUnitsRequest{
-		Mode:         sharing.ChildUnitsAll,
-		OverlayRules: map[string]sharing.OverlayRule{sharingKey(variable): {Editable: true}},
+func documentPolicy(variable string) tidsharing.PolicyRequest {
+	return tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{
+		Mode:         tidsharing.ChildUnitsAll,
+		OverlayRules: map[string]tidsharing.OverlayRule{sharingKey(variable): {Editable: true}},
 	}}
 }
 
 func (s *FlowMgtServiceTestSuite) expectDocumentUpdate(
-	existing *providers.CompleteFlowDefinition, flowDef *FlowDefinition,
+	existing *providers.CompleteFlowDefinition, flowDef *tidflow.FlowDefinition,
 ) {
 	s.mockValidator.EXPECT().ValidateFlowDefinition(mock.Anything, mock.Anything).Return(nil)
 	s.mockStore.EXPECT().GetFlowByID(mock.Anything, testFlowIDService).Return(existing, nil)
@@ -3430,7 +3441,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlowWithSharing_ChecksTheDocumentAga
 	}
 	flowDef := s.newFlowDef("ou-1")
 	flowDef.Nodes = variableNodes("locale")
-	policies := []sharing.PolicyRequest{documentPolicy("locale")}
+	policies := []tidsharing.PolicyRequest{documentPolicy("locale")}
 	s.expectDocumentUpdate(existing, flowDef)
 	sharingSvc.EXPECT().RemoveField(mock.Anything, FlowSharingType, testFlowIDService, sharingKey("brand")).
 		Return(nil)
@@ -3438,7 +3449,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlowWithSharing_ChecksTheDocumentAga
 		Return(sharing.PolicyReplay{}, nil)
 	// Only what is left after the replace is checked, and it holds nothing that conflicts.
 	sharingSvc.EXPECT().ListPolicies(mock.Anything, FlowSharingType, testFlowIDService).
-		Return([]sharing.Policy{}, nil).Once()
+		Return([]tidsharing.Policy{}, nil).Once()
 	sharingSvc.EXPECT().ListOverlayValues(mock.Anything, FlowSharingType, testFlowIDService).
 		Return(map[string]map[string][]string{}, nil).Once()
 
@@ -3461,7 +3472,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlowWithSharing_RefusesAPolicyThatDo
 	s.expectDocumentUpdate(existing, flowDef)
 
 	result, err := s.service.UpdateFlowWithSharing(context.Background(), testFlowIDService, flowDef,
-		[]sharing.PolicyRequest{documentPolicy("gone")})
+		[]tidsharing.PolicyRequest{documentPolicy("gone")})
 
 	s.Nil(result)
 	s.Require().NotNil(err)
@@ -3478,7 +3489,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlowWithSharing_NamesThePolicyTheFra
 	}
 	flowDef := s.newFlowDef("ou-1")
 	flowDef.Nodes = variableNodes("locale")
-	policies := []sharing.PolicyRequest{documentPolicy("locale")}
+	policies := []tidsharing.PolicyRequest{documentPolicy("locale")}
 	s.expectDocumentUpdate(existing, flowDef)
 	sharingSvc.EXPECT().ReplacePoliciesForResource(mock.Anything, FlowSharingType, testFlowIDService, "ou-1", policies).
 		Return(sharing.PolicyReplay{}, &sharing.PolicyReplayError{
@@ -3502,12 +3513,12 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlowWithSharing_ChecksWhatIsLeftAfte
 	}
 	flowDef := s.newFlowDef("ou-1")
 	flowDef.Nodes = variableNodes("locale")
-	policies := []sharing.PolicyRequest{documentPolicy("locale")}
+	policies := []tidsharing.PolicyRequest{documentPolicy("locale")}
 	s.expectDocumentUpdate(existing, flowDef)
 	sharingSvc.EXPECT().ReplacePoliciesForResource(mock.Anything, FlowSharingType, testFlowIDService, "ou-1", policies).
 		Return(sharing.PolicyReplay{}, nil)
 	sharingSvc.EXPECT().ListPolicies(mock.Anything, FlowSharingType, testFlowIDService).
-		Return([]sharing.Policy{brokenPolicy()}, nil)
+		Return([]tidsharing.Policy{brokenPolicy()}, nil)
 
 	result, err := s.service.UpdateFlowWithSharing(context.Background(), testFlowIDService, flowDef, policies)
 
@@ -3589,7 +3600,7 @@ func ptr[T any](v T) *T { return &v }
 var assertAnError = errors.New("boom")
 
 // shareWith has the framework answer that the child holds the flow, with the given rules per variable.
-func (s *SharingVariablesTestSuite) shareWith(rules map[string]sharing.OverlayRule) {
+func (s *SharingVariablesTestSuite) shareWith(rules map[string]tidsharing.OverlayRule) {
 	s.sharing.EXPECT().IsVisible(mock.Anything, FlowSharingType, flowIDVar, childOU).Return(true, nil).Maybe()
 	byKey := map[string]sharing.FieldRule{}
 	for _, def := range declaredVariables(s.flow) {
@@ -3627,7 +3638,7 @@ func (s *SharingVariablesTestSuite) TestGetFlowForOUOwner() {
 }
 
 func (s *SharingVariablesTestSuite) TestGetFlowForOUSharedShowsOnlyWhatAppliesToTheUnit() {
-	s.shareWith(map[string]sharing.OverlayRule{
+	s.shareWith(map[string]tidsharing.OverlayRule{
 		sharingKey("supportEmail"): {Editable: true},
 		sharingKey("otp"):          {Editable: false, Value: strs("60")},
 		sharingKey("mfa"): {
@@ -3678,15 +3689,22 @@ func (s *SharingVariablesTestSuite) TestCheckFlowAccess() {
 }
 
 func (s *SharingVariablesTestSuite) TestListFlowsForOU() {
-	owned := BasicFlowDefinition{ID: "f-owned", Handle: "owned", Name: "Owned", OUID: childOU, ActiveVersion: 2,
+	owned := tidflow.BasicFlowDefinition{ID: "f-owned", Handle: "owned", Name: "Owned", OUID: childOU, ActiveVersion: 2,
 		CreatedAt: "t1", UpdatedAt: "t2"}
-	shared := BasicFlowDefinition{ID: flowIDVar, Handle: "acme-login", Name: "Acme", OUID: ownerOU, ActiveVersion: 3,
-		CreatedAt: "t1", UpdatedAt: "t2"}
+	shared := tidflow.BasicFlowDefinition{
+		ID:            flowIDVar,
+		Handle:        "acme-login",
+		Name:          "Acme",
+		OUID:          ownerOU,
+		ActiveVersion: 3,
+		CreatedAt:     "t1",
+		UpdatedAt:     "t2",
+	}
 	s.store.EXPECT().ListFlowsByOU(mock.Anything, childOU, defaultPageSize, 0, "").
-		Return([]BasicFlowDefinition{owned}, 1, nil)
+		Return([]tidflow.BasicFlowDefinition{owned}, 1, nil)
 	s.sharing.EXPECT().ListVisibleResourceIDs(mock.Anything, FlowSharingType, childOU).Return([]string{flowIDVar}, nil)
 	s.store.EXPECT().ListFlowsByIDs(mock.Anything, []string{flowIDVar}, "").
-		Return([]BasicFlowDefinition{shared}, nil)
+		Return([]tidflow.BasicFlowDefinition{shared}, nil)
 
 	list, svcErr := s.service.ListFlowsForOU(context.Background(), childOU, "", 0, 0)
 
@@ -3703,7 +3721,7 @@ func (s *SharingVariablesTestSuite) TestListFlowsForOU() {
 }
 
 func (s *SharingVariablesTestSuite) TestListFlowsForOUFiltersAndPages() {
-	s.store.EXPECT().ListFlowsByOU(mock.Anything, childOU, 2, 1, "AUTHENTICATION").Return([]BasicFlowDefinition{
+	s.store.EXPECT().ListFlowsByOU(mock.Anything, childOU, 2, 1, "AUTHENTICATION").Return([]tidflow.BasicFlowDefinition{
 		{ID: "b", OUID: childOU}, {ID: "c", OUID: childOU},
 	}, 3, nil)
 	s.sharing.EXPECT().ListVisibleResourceIDs(mock.Anything, FlowSharingType, childOU).Return([]string{}, nil)
@@ -3729,7 +3747,7 @@ func (s *SharingVariablesTestSuite) TestListFlowsForOUReportsAStoreFailure() {
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
 
 	s.store.EXPECT().ListFlowsByOU(mock.Anything, childOU, defaultPageSize, 0, "").
-		Return([]BasicFlowDefinition{}, 0, nil).Once()
+		Return([]tidflow.BasicFlowDefinition{}, 0, nil).Once()
 	s.sharing.EXPECT().ListVisibleResourceIDs(mock.Anything, FlowSharingType, childOU).
 		Return([]string{flowIDVar}, nil).Once()
 	s.store.EXPECT().ListFlowsByIDs(mock.Anything, []string{flowIDVar}, "").
@@ -3743,11 +3761,11 @@ func (s *SharingVariablesTestSuite) TestListFlowsForOUReadsOnlyThePageItNeeds() 
 	// A unit that owns more than a page lists no shared flow, and the shared ones are not read for a page they
 	// do not appear on.
 	s.store.EXPECT().ListFlowsByOU(mock.Anything, childOU, 2, 0, "").
-		Return([]BasicFlowDefinition{{ID: "a", OUID: childOU}, {ID: "b", OUID: childOU}}, 5, nil)
+		Return([]tidflow.BasicFlowDefinition{{ID: "a", OUID: childOU}, {ID: "b", OUID: childOU}}, 5, nil)
 	s.sharing.EXPECT().ListVisibleResourceIDs(mock.Anything, FlowSharingType, childOU).
 		Return([]string{flowIDVar}, nil)
 	s.store.EXPECT().ListFlowsByIDs(mock.Anything, []string{flowIDVar}, "").
-		Return([]BasicFlowDefinition{{ID: flowIDVar, OUID: ownerOU}}, nil)
+		Return([]tidflow.BasicFlowDefinition{{ID: flowIDVar, OUID: ownerOU}}, nil)
 
 	list, svcErr := s.service.ListFlowsForOU(context.Background(), childOU, "", 2, 0)
 
@@ -3771,11 +3789,11 @@ func (s *SharingVariablesTestSuite) TestListFlowsForOUValidatesItsInput() {
 func (s *SharingVariablesTestSuite) TestListFlowsForOUListsOwnedThenSharedAcrossPages() {
 	// The owned flows are two, so the page that starts at the second holds the second, then a shared one.
 	s.store.EXPECT().ListFlowsByOU(mock.Anything, childOU, 2, 1, "").
-		Return([]BasicFlowDefinition{{ID: "mine-2", OUID: childOU}}, 2, nil)
+		Return([]tidflow.BasicFlowDefinition{{ID: "mine-2", OUID: childOU}}, 2, nil)
 	s.sharing.EXPECT().ListVisibleResourceIDs(mock.Anything, FlowSharingType, childOU).
 		Return([]string{"gone", "shared-1", "shared-2"}, nil)
 	s.store.EXPECT().ListFlowsByIDs(mock.Anything, []string{"gone", "shared-1", "shared-2"}, "").
-		Return([]BasicFlowDefinition{{ID: "shared-2", OUID: ownerOU}, {ID: "shared-1", OUID: ownerOU}}, nil)
+		Return([]tidflow.BasicFlowDefinition{{ID: "shared-2", OUID: ownerOU}, {ID: "shared-1", OUID: ownerOU}}, nil)
 
 	list, svcErr := s.service.ListFlowsForOU(context.Background(), childOU, "", 2, 1)
 
@@ -3791,29 +3809,29 @@ func (s *SharingVariablesTestSuite) TestListFlowsForOUListsOwnedThenSharedAcross
 	s.Equal(childOU, list.Flows[1].OUID)
 }
 
-func (s *SharingVariablesTestSuite) policyWith(rules map[string]sharing.OverlayRule) {
-	policy := sharing.Policy{
+func (s *SharingVariablesTestSuite) policyWith(rules map[string]tidsharing.OverlayRule) {
+	policy := tidsharing.Policy{
 		ID: "policy-1", ResourceID: flowIDVar, InitiatingOUID: ownerOU,
-		ChildUnits: &sharing.ChildUnits{Mode: sharing.ChildUnitsAll},
+		ChildUnits: &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsAll},
 	}
 	for key, rule := range rules {
-		policy.Rules = append(policy.Rules, sharing.StoredRule{
-			FieldKey: key, Grant: sharing.GrantRef{Section: sharing.SectionChildUnits},
+		policy.Rules = append(policy.Rules, tidsharing.StoredRule{
+			FieldKey: key, Grant: tidsharing.GrantRef{Section: tidsharing.SectionChildUnits},
 			Requested: rule, Resolved: rule,
 		})
 	}
 	s.sharing.EXPECT().ListPolicies(mock.Anything, FlowSharingType, flowIDVar).
-		Return([]sharing.Policy{policy}, nil)
+		Return([]tidsharing.Policy{policy}, nil)
 }
 
 func (s *SharingVariablesTestSuite) TestAChangeToAFlowNoPolicyIsRecordedForIsNotChecked() {
-	s.sharing.EXPECT().ListPolicies(mock.Anything, FlowSharingType, flowIDVar).Return([]sharing.Policy{}, nil)
+	s.sharing.EXPECT().ListPolicies(mock.Anything, FlowSharingType, flowIDVar).Return([]tidsharing.Policy{}, nil)
 
 	s.Nil(s.service.checkSharingPolicies(context.Background(), flowIDVar, nil))
 }
 
 func (s *SharingVariablesTestSuite) TestAChangeThatStillSatisfiesTheirPoliciesIsAccepted() {
-	s.policyWith(map[string]sharing.OverlayRule{
+	s.policyWith(map[string]tidsharing.OverlayRule{
 		sharingKey("otp"): {Editable: true, Value: strs("60")},
 		sharingKey("mfa"): {Editable: true, AllowedValues: strs("SMS_OTP")},
 	})
@@ -3823,31 +3841,31 @@ func (s *SharingVariablesTestSuite) TestAChangeThatStillSatisfiesTheirPoliciesIs
 
 func (s *SharingVariablesTestSuite) TestAChangeThatBreaksAPolicyIsRefusedNamingIt() {
 	changes := map[string]struct {
-		rules  map[string]sharing.OverlayRule
+		rules  map[string]tidsharing.OverlayRule
 		edit   func(nodes []providers.NodeDefinition)
 		reason string
 	}{
 		"a variable it names is removed": {
-			map[string]sharing.OverlayRule{sharingKey("otp"): {Editable: true}},
+			map[string]tidsharing.OverlayRule{sharingKey("otp"): {Editable: true}},
 			func(nodes []providers.NodeDefinition) {
 				nodes[1].Inputs = append(nodes[1].Inputs[:1], nodes[1].Inputs[2:]...)
 			},
 			"does not name a variable the flow declares",
 		},
 		"an option it offers is removed": {
-			map[string]sharing.OverlayRule{sharingKey("mfa"): {Editable: true, AllowedValues: strs("SMS_OTP")}},
+			map[string]tidsharing.OverlayRule{sharingKey("mfa"): {Editable: true, AllowedValues: strs("SMS_OTP")}},
 			func(nodes []providers.NodeDefinition) {
 				nodes[1].Inputs[2].Options = []interface{}{"NONE", "EMAIL_OTP"}
 			},
 			"SMS_OTP",
 		},
 		"a limit it states is tightened": {
-			map[string]sharing.OverlayRule{sharingKey("otp"): {Editable: true, Value: strs("500")}},
+			map[string]tidsharing.OverlayRule{sharingKey("otp"): {Editable: true, Value: strs("500")}},
 			func(nodes []providers.NodeDefinition) { nodes[1].Inputs[1].Max = ptr(300.0) },
 			"500",
 		},
 		"a variable it names changes type": {
-			map[string]sharing.OverlayRule{sharingKey("otp"): {Editable: true, Value: strs("120")}},
+			map[string]tidsharing.OverlayRule{sharingKey("otp"): {Editable: true, Value: strs("120")}},
 			func(nodes []providers.NodeDefinition) { nodes[1].Inputs[1].Type = providers.InputTypeBoolean },
 			"120",
 		},
@@ -3998,9 +4016,9 @@ func (s *SharingVariablesTestSuite) TestAFailureToReadTheSavedValuesIsNotAConfli
 // ---- Sharing policies ----
 
 func (s *SharingVariablesTestSuite) TestCreateSharingPolicy() {
-	req := sharing.PolicyRequest{ChildUnits: &sharing.ChildUnitsRequest{
-		Mode: sharing.ChildUnitsAll,
-		OverlayRules: map[string]sharing.OverlayRule{
+	req := tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{
+		Mode: tidsharing.ChildUnitsAll,
+		OverlayRules: map[string]tidsharing.OverlayRule{
 			sharingKey("supportEmail"): {Editable: true},
 			sharingKey("otp"):          {Editable: true, AllowedValues: strs("60", "120")},
 			sharingKey("social"): {
@@ -4011,7 +4029,7 @@ func (s *SharingVariablesTestSuite) TestCreateSharingPolicy() {
 	s.idps.EXPECT().GetIdentityProvider(mock.Anything, "c-owner").
 		Return(&providers.IDPDTO{ID: "c-owner", Type: providers.IDPTypeGoogle, OUID: ownerOU}, nil)
 	s.sharing.EXPECT().CreatePolicy(mock.Anything, FlowSharingType, flowIDVar, ownerOU, req).
-		Return(sharing.Policy{ID: "p1"}, nil)
+		Return(tidsharing.Policy{ID: "p1"}, nil)
 
 	policy, svcErr := s.service.CreateSharingPolicy(context.Background(), flowIDVar, req)
 
@@ -4020,27 +4038,27 @@ func (s *SharingVariablesTestSuite) TestCreateSharingPolicy() {
 }
 
 func (s *SharingVariablesTestSuite) TestCreateSharingPolicyRefusesTermsThatDoNotFitTheFlow() {
-	rules := func(r map[string]sharing.OverlayRule) sharing.PolicyRequest {
-		return sharing.PolicyRequest{ChildUnits: &sharing.ChildUnitsRequest{
-			Mode: sharing.ChildUnitsSelected, Units: []sharing.ChildUnitRequest{
-				{OUID: childOU, Reach: sharing.ReachUnit, OverlayRules: r}},
+	rules := func(r map[string]tidsharing.OverlayRule) tidsharing.PolicyRequest {
+		return tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{
+			Mode: tidsharing.ChildUnitsSelected, Units: []tidsharing.ChildUnitRequest{
+				{OUID: childOU, Reach: tidsharing.ReachUnit, OverlayRules: r}},
 		}}
 	}
 	cases := map[string]struct {
-		rules  map[string]sharing.OverlayRule
+		rules  map[string]tidsharing.OverlayRule
 		reason string
 	}{
 		"a rule that is not a variable": {
-			map[string]sharing.OverlayRule{"nodes.start": {Editable: true}}, "does not name a variable"},
+			map[string]tidsharing.OverlayRule{"nodes.start": {Editable: true}}, "does not name a variable"},
 		"a variable the flow does not declare": {
-			map[string]sharing.OverlayRule{"variables.nope": {Editable: true}}, "does not name a variable"},
+			map[string]tidsharing.OverlayRule{"variables.nope": {Editable: true}}, "does not name a variable"},
 		"two values for one variable": {
-			map[string]sharing.OverlayRule{
+			map[string]tidsharing.OverlayRule{
 				sharingKey("mfa"): {Value: strs("SMS_OTP", "EMAIL_OTP")}}, "holds one value"},
 		"a value that is not valid": {
-			map[string]sharing.OverlayRule{sharingKey("otp"): {Value: strs("1000")}}, "above the maximum"},
+			map[string]tidsharing.OverlayRule{sharingKey("otp"): {Value: strs("1000")}}, "above the maximum"},
 		"an allowed value that is not valid": {
-			map[string]sharing.OverlayRule{
+			map[string]tidsharing.OverlayRule{
 				sharingKey("mfa"): {AllowedValues: strs("PHONE_CALL")}}, "not one of the options"},
 	}
 	for name, tc := range cases {
@@ -4055,11 +4073,11 @@ func (s *SharingVariablesTestSuite) TestCreateSharingPolicyRefusesTermsThatDoNot
 }
 
 func (s *SharingVariablesTestSuite) TestCreateSharingPolicyChecksTheKindAndExistenceOfAConnection() {
-	req := sharing.PolicyRequest{
+	req := tidsharing.PolicyRequest{
 		InitiatingOUID: childOU,
-		ChildUnits: &sharing.ChildUnitsRequest{
-			Mode: sharing.ChildUnitsAll,
-			OverlayRules: map[string]sharing.OverlayRule{
+		ChildUnits: &tidsharing.ChildUnitsRequest{
+			Mode: tidsharing.ChildUnitsAll,
+			OverlayRules: map[string]tidsharing.OverlayRule{
 				sharingKey("social"): {Editable: true, AllowedValues: strs("c-owner")},
 			},
 		},
@@ -4078,12 +4096,12 @@ func (s *SharingVariablesTestSuite) TestCreateSharingPolicyChecksTheKindAndExist
 // flow was shared with may still reshare it, and only the policies a file declares are protected.
 func (s *SharingVariablesTestSuite) TestAUnitMayReshareADeclarativeFlow() {
 	s.flow.IsReadOnly = true
-	req := sharing.PolicyRequest{
+	req := tidsharing.PolicyRequest{
 		InitiatingOUID: childOU,
-		ChildUnits:     &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll},
+		ChildUnits:     &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll},
 	}
 	s.sharing.EXPECT().CreatePolicy(mock.Anything, FlowSharingType, flowIDVar, ownerOU, req).
-		Return(sharing.Policy{ID: "p1"}, nil)
+		Return(tidsharing.Policy{ID: "p1"}, nil)
 
 	policy, svcErr := s.service.CreateSharingPolicy(context.Background(), flowIDVar, req)
 
@@ -4093,12 +4111,12 @@ func (s *SharingVariablesTestSuite) TestAUnitMayReshareADeclarativeFlow() {
 
 func (s *SharingVariablesTestSuite) TestAPolicyADeclarativeFlowDeclaresIsNotChangedThroughTheAPI() {
 	s.flow.IsReadOnly = true
-	declared := sharing.Policy{ID: "p1", ResourceType: FlowSharingType, ResourceID: flowIDVar, Declared: true}
+	declared := tidsharing.Policy{ID: "p1", ResourceType: FlowSharingType, ResourceID: flowIDVar, Declared: true}
 	s.sharing.EXPECT().GetPolicy(mock.Anything, "p1").Return(declared, nil).Twice()
 	s.sharing.EXPECT().UpdatePolicy(mock.Anything, "p1", mock.Anything).
-		Return(sharing.Policy{}, &sharing.ErrorPolicyDeclared)
+		Return(tidsharing.Policy{}, &sharing.ErrorPolicyDeclared)
 
-	_, svcErr := s.service.UpdateSharingPolicy(context.Background(), flowIDVar, "p1", sharing.PolicyRequest{})
+	_, svcErr := s.service.UpdateSharingPolicy(context.Background(), flowIDVar, "p1", tidsharing.PolicyRequest{})
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorSharingPolicyDeclared.Code, svcErr.Code)
 
@@ -4107,7 +4125,7 @@ func (s *SharingVariablesTestSuite) TestAPolicyADeclarativeFlowDeclaresIsNotChan
 	s.Equal(ErrorSharingPolicyDeclared.Code, svcErr.Code)
 }
 func (s *SharingVariablesTestSuite) TestTheFrameworksRefusalsKeepTheirMeaning() {
-	req := sharing.PolicyRequest{ChildUnits: &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll}}
+	req := tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll}}
 	for frameworkErr, expected := range map[string]tidcommon.ServiceError{
 		sharing.ErrorPolicyExists.Code:    ErrorSharingPolicyExists,
 		sharing.ErrorPolicyDeclared.Code:  ErrorSharingPolicyDeclared,
@@ -4117,7 +4135,7 @@ func (s *SharingVariablesTestSuite) TestTheFrameworksRefusalsKeepTheirMeaning() 
 		s.Run(frameworkErr, func() {
 			failure := tidcommon.ServiceError{Type: tidcommon.ClientErrorType, Code: frameworkErr}
 			s.sharing.EXPECT().CreatePolicy(mock.Anything, FlowSharingType, flowIDVar, ownerOU, req).
-				Return(sharing.Policy{}, &failure).Once()
+				Return(tidsharing.Policy{}, &failure).Once()
 
 			_, svcErr := s.service.CreateSharingPolicy(context.Background(), flowIDVar, req)
 
@@ -4127,7 +4145,7 @@ func (s *SharingVariablesTestSuite) TestTheFrameworksRefusalsKeepTheirMeaning() 
 	}
 
 	s.sharing.EXPECT().CreatePolicy(mock.Anything, FlowSharingType, flowIDVar, ownerOU, req).
-		Return(sharing.Policy{}, &tidcommon.InternalServerError).Once()
+		Return(tidsharing.Policy{}, &tidcommon.InternalServerError).Once()
 	_, svcErr := s.service.CreateSharingPolicy(context.Background(), flowIDVar, req)
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
@@ -4135,11 +4153,11 @@ func (s *SharingVariablesTestSuite) TestTheFrameworksRefusalsKeepTheirMeaning() 
 
 func (s *SharingVariablesTestSuite) TestPoliciesAreReachedThroughTheirFlowOnly() {
 	s.sharing.EXPECT().GetPolicy(mock.Anything, "p-other").
-		Return(sharing.Policy{ID: "p-other", ResourceType: FlowSharingType, ResourceID: "another-flow"}, nil)
+		Return(tidsharing.Policy{ID: "p-other", ResourceType: FlowSharingType, ResourceID: "another-flow"}, nil)
 	s.sharing.EXPECT().GetPolicy(mock.Anything, "p-app").
-		Return(sharing.Policy{ID: "p-app", ResourceType: "application", ResourceID: flowIDVar}, nil)
+		Return(tidsharing.Policy{ID: "p-app", ResourceType: "application", ResourceID: flowIDVar}, nil)
 	s.sharing.EXPECT().GetPolicy(mock.Anything, "p1").
-		Return(sharing.Policy{ID: "p1", ResourceType: FlowSharingType, ResourceID: flowIDVar}, nil)
+		Return(tidsharing.Policy{ID: "p1", ResourceType: FlowSharingType, ResourceID: flowIDVar}, nil)
 
 	_, svcErr := s.service.GetSharingPolicy(context.Background(), flowIDVar, "p-other")
 	s.Require().NotNil(svcErr)
@@ -4156,17 +4174,20 @@ func (s *SharingVariablesTestSuite) TestPoliciesAreReachedThroughTheirFlowOnly()
 
 func (s *SharingVariablesTestSuite) TestListUpdateAndDeleteSharingPolicies() {
 	s.sharing.EXPECT().GetPolicyList(mock.Anything, FlowSharingType, flowIDVar, 10, 0).
-		Return(sharing.PolicyList{TotalResults: 1, Count: 1}, nil)
+		Return(tidsharing.PolicyList{TotalResults: 1, Count: 1}, nil)
 	list, svcErr := s.service.ListSharingPolicies(context.Background(), flowIDVar, 10, 0)
 	s.Require().Nil(svcErr)
 	s.Equal(1, list.TotalResults)
 
-	stored := sharing.Policy{ID: "p1", ResourceType: FlowSharingType, ResourceID: flowIDVar, InitiatingOUID: ownerOU}
+	stored := tidsharing.Policy{ID: "p1", ResourceType: FlowSharingType, ResourceID: flowIDVar, InitiatingOUID: ownerOU}
 	s.sharing.EXPECT().GetPolicy(mock.Anything, "p1").Return(stored, nil)
-	edit := sharing.PolicyRequest{Version: 1, ChildUnits: &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll}}
+	edit := tidsharing.PolicyRequest{
+		Version:    1,
+		ChildUnits: &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll},
+	}
 	sent := edit
 	sent.InitiatingOUID = ownerOU
-	s.sharing.EXPECT().UpdatePolicy(mock.Anything, "p1", sent).Return(sharing.Policy{ID: "p1", Version: 2}, nil)
+	s.sharing.EXPECT().UpdatePolicy(mock.Anything, "p1", sent).Return(tidsharing.Policy{ID: "p1", Version: 2}, nil)
 	updated, svcErr := s.service.UpdateSharingPolicy(context.Background(), flowIDVar, "p1", edit)
 	s.Require().Nil(svcErr)
 	s.Equal(2, updated.Version)
@@ -4176,10 +4197,10 @@ func (s *SharingVariablesTestSuite) TestListUpdateAndDeleteSharingPolicies() {
 }
 
 func (s *SharingVariablesTestSuite) TestDeletingAPolicyThatIsGoneSucceedsAndADeclaredOneIsRefused() {
-	s.sharing.EXPECT().GetPolicy(mock.Anything, "gone").Return(sharing.Policy{}, &sharing.ErrorPolicyNotFound)
+	s.sharing.EXPECT().GetPolicy(mock.Anything, "gone").Return(tidsharing.Policy{}, &sharing.ErrorPolicyNotFound)
 	s.Nil(s.service.DeleteSharingPolicy(context.Background(), flowIDVar, "gone"))
 
-	s.sharing.EXPECT().GetPolicy(mock.Anything, "declared").Return(sharing.Policy{
+	s.sharing.EXPECT().GetPolicy(mock.Anything, "declared").Return(tidsharing.Policy{
 		ID: "declared", ResourceType: FlowSharingType, ResourceID: flowIDVar, Declared: true}, nil)
 	svcErr := s.service.DeleteSharingPolicy(context.Background(), flowIDVar, "declared")
 	s.Require().NotNil(svcErr)
@@ -4264,12 +4285,12 @@ func (s *SharingVariablesTestSuite) TestTheFlowDeclaresItsVariablesToTheFramewor
 // ---- Overlay rules and variables ----
 
 func (s *SharingVariablesTestSuite) TestGetFlowOverlayRules() {
-	s.shareWith(map[string]sharing.OverlayRule{
+	s.shareWith(map[string]tidsharing.OverlayRule{
 		sharingKey("supportEmail"): {Editable: true},
 		sharingKey("mfa"):          {Editable: false, Value: strs("SMS_OTP")},
 	})
 	s.sharing.EXPECT().ResolveOverlayRules(mock.Anything, FlowSharingType, flowIDVar, childOU).
-		Return(sharing.ResolvedOverlay{OUID: childOU, Visible: true, PolicyIDs: []string{"p1"}}, nil)
+		Return(tidsharing.ResolvedOverlay{OUID: childOU, Visible: true, PolicyIDs: []string{"p1"}}, nil)
 
 	overlay, svcErr := s.service.GetFlowOverlayRules(context.Background(), flowIDVar, childOU)
 
@@ -4282,7 +4303,7 @@ func (s *SharingVariablesTestSuite) TestGetFlowOverlayRules() {
 
 func (s *SharingVariablesTestSuite) TestGetFlowOverlayRulesOfTheOwnerNamesNothing() {
 	s.sharing.EXPECT().ResolveOverlayRules(mock.Anything, FlowSharingType, flowIDVar, ownerOU).
-		Return(sharing.ResolvedOverlay{OUID: ownerOU, Owned: true, Visible: true}, nil)
+		Return(tidsharing.ResolvedOverlay{OUID: ownerOU, Owned: true, Visible: true}, nil)
 	for _, def := range declaredVariables(s.flow) {
 		s.sharing.EXPECT().ResolveFieldRule(
 			mock.Anything, FlowSharingType, flowIDVar, ownerOU, sharingKey(def.Identifier)).
@@ -4314,7 +4335,7 @@ func (s *SharingVariablesTestSuite) heldValues(values map[string][]string) {
 }
 
 func (s *SharingVariablesTestSuite) TestGetVariablesReturnsTheUnitsOwnOverridesInTheirOwnType() {
-	s.shareWith(map[string]sharing.OverlayRule{sharingKey("otp"): {Editable: true}})
+	s.shareWith(map[string]tidsharing.OverlayRule{sharingKey("otp"): {Editable: true}})
 	s.sharing.EXPECT().ResolveOverlayValues(mock.Anything, FlowSharingType, flowIDVar, childOU).Return(
 		sharing.ResolvedValues{OUID: childOU, Visible: true, Values: map[string]sharing.ResolvedValue{
 			sharingKey("otp"):          {Value: []string{"90"}, Source: sharing.SourceOverlay, Editable: true},
@@ -4341,7 +4362,7 @@ func (s *SharingVariablesTestSuite) TestGetVariablesOfAUnitThatSetNothing() {
 }
 
 func (s *SharingVariablesTestSuite) TestSetVariablesStoresEachValueAndDropsTheOnesLeftOut() {
-	s.shareWith(map[string]sharing.OverlayRule{
+	s.shareWith(map[string]tidsharing.OverlayRule{
 		sharingKey("supportEmail"): {Editable: true},
 		sharingKey("otp"):          {Editable: true, AllowedValues: strs("60", "90", "120")},
 		sharingKey("mfa"):          {Editable: true},
@@ -4362,7 +4383,7 @@ func (s *SharingVariablesTestSuite) TestSetVariablesStoresEachValueAndDropsTheOn
 			sharingKey("otp"):          {"90"},
 		}).Return(nil)
 
-	resp, svcErr := s.service.SetVariables(context.Background(), flowIDVar, childOU, SetVariablesRequest{
+	resp, svcErr := s.service.SetVariables(context.Background(), flowIDVar, childOU, tidflow.SetVariablesRequest{
 		Values: map[string]interface{}{"supportEmail": "help@emea.example", "otp": 90.0},
 	})
 
@@ -4373,7 +4394,7 @@ func (s *SharingVariablesTestSuite) TestSetVariablesStoresEachValueAndDropsTheOn
 // The values are replaced in one call to the sharing store, so a refusal of any of them leaves the unit with what it
 // held, and the refusal names the variable.
 func (s *SharingVariablesTestSuite) TestSetVariablesReportsTheVariableTheFrameworkRefused() {
-	s.shareWith(map[string]sharing.OverlayRule{
+	s.shareWith(map[string]tidsharing.OverlayRule{
 		sharingKey("supportEmail"): {Editable: true},
 		sharingKey("otp"):          {Editable: true, AllowedValues: strs("60", "90", "120")},
 	})
@@ -4381,7 +4402,7 @@ func (s *SharingVariablesTestSuite) TestSetVariablesReportsTheVariableTheFramewo
 		mock.Anything).Return(&sharing.OverlayReplaceError{
 		FieldKey: sharingKey("otp"), Err: &sharing.ErrorFieldNotEditable})
 
-	resp, svcErr := s.service.SetVariables(context.Background(), flowIDVar, childOU, SetVariablesRequest{
+	resp, svcErr := s.service.SetVariables(context.Background(), flowIDVar, childOU, tidflow.SetVariablesRequest{
 		Values: map[string]interface{}{"supportEmail": "help@emea.example", "otp": 90.0},
 	})
 
@@ -4392,11 +4413,11 @@ func (s *SharingVariablesTestSuite) TestSetVariablesReportsTheVariableTheFramewo
 }
 
 func (s *SharingVariablesTestSuite) TestSetVariablesReportsAFailureOfTheStoreAsAServerError() {
-	s.shareWith(map[string]sharing.OverlayRule{sharingKey("supportEmail"): {Editable: true}})
+	s.shareWith(map[string]tidsharing.OverlayRule{sharingKey("supportEmail"): {Editable: true}})
 	s.sharing.EXPECT().ReplaceOverlayValues(mock.Anything, FlowSharingType, flowIDVar, childOU, mock.Anything,
 		mock.Anything).Return(&sharing.OverlayReplaceError{Err: &tidcommon.InternalServerError})
 
-	_, svcErr := s.service.SetVariables(context.Background(), flowIDVar, childOU, SetVariablesRequest{
+	_, svcErr := s.service.SetVariables(context.Background(), flowIDVar, childOU, tidflow.SetVariablesRequest{
 		Values: map[string]interface{}{"supportEmail": "help@emea.example"},
 	})
 
@@ -4405,7 +4426,7 @@ func (s *SharingVariablesTestSuite) TestSetVariablesReportsAFailureOfTheStoreAsA
 }
 
 func (s *SharingVariablesTestSuite) TestSetVariablesChecksEveryValueBeforeWritingAny() {
-	s.shareWith(map[string]sharing.OverlayRule{
+	s.shareWith(map[string]tidsharing.OverlayRule{
 		sharingKey("supportEmail"): {Editable: true},
 		sharingKey("otp"):          {Editable: true, AllowedValues: strs("60", "90")},
 		sharingKey("mfa"):          {Editable: false, Value: strs("SMS_OTP")},
@@ -4428,7 +4449,7 @@ func (s *SharingVariablesTestSuite) TestSetVariablesChecksEveryValueBeforeWritin
 	for _, tc := range cases {
 		s.Run(tc.name, func() {
 			_, svcErr := s.service.SetVariables(
-				context.Background(), flowIDVar, childOU, SetVariablesRequest{Values: tc.values})
+				context.Background(), flowIDVar, childOU, tidflow.SetVariablesRequest{Values: tc.values})
 
 			s.Require().NotNil(svcErr)
 			s.Equal(tc.code, svcErr.Code)
@@ -4439,7 +4460,7 @@ func (s *SharingVariablesTestSuite) TestSetVariablesChecksEveryValueBeforeWritin
 func (s *SharingVariablesTestSuite) TestSetVariablesRefusesAVariableNoPolicyNames() {
 	s.shareWith(nil)
 
-	_, svcErr := s.service.SetVariables(context.Background(), flowIDVar, childOU, SetVariablesRequest{
+	_, svcErr := s.service.SetVariables(context.Background(), flowIDVar, childOU, tidflow.SetVariablesRequest{
 		Values: map[string]interface{}{"supportEmail": "help@emea.example"}})
 
 	s.Require().NotNil(svcErr)
@@ -4447,7 +4468,7 @@ func (s *SharingVariablesTestSuite) TestSetVariablesRefusesAVariableNoPolicyName
 }
 
 func (s *SharingVariablesTestSuite) TestSetVariablesChecksTheKindAndExistenceOfAConnection() {
-	s.shareWith(map[string]sharing.OverlayRule{sharingKey("social"): {Editable: true}})
+	s.shareWith(map[string]tidsharing.OverlayRule{sharingKey("social"): {Editable: true}})
 	s.idps.EXPECT().GetIdentityProvider(mock.Anything, "c-github").
 		Return(&providers.IDPDTO{ID: "c-github", Type: providers.IDPTypeGitHub, OUID: childOU}, nil)
 	s.idps.EXPECT().GetIdentityProvider(mock.Anything, "c-gone").Return(nil, &ErrorFlowNotFound)
@@ -4455,7 +4476,7 @@ func (s *SharingVariablesTestSuite) TestSetVariablesChecksTheKindAndExistenceOfA
 	for id, reason := range map[string]string{
 		"c-github": "does not take", "c-gone": "not an existing connection"} {
 		_, svcErr := s.service.SetVariables(context.Background(), flowIDVar, childOU,
-			SetVariablesRequest{Values: map[string]interface{}{"social": id}})
+			tidflow.SetVariablesRequest{Values: map[string]interface{}{"social": id}})
 
 		s.Require().NotNil(svcErr, id)
 		s.Equal(ErrorInvalidVariableValue.Code, svcErr.Code)
@@ -4470,13 +4491,13 @@ func (s *SharingVariablesTestSuite) expectConnection(id string) {
 
 // A unit sets a connection variable to one it owns or was shared, not to any connection that exists.
 func (s *SharingVariablesTestSuite) TestSetVariablesRefusesAConnectionTheUnitCannotUse() {
-	s.shareWith(map[string]sharing.OverlayRule{sharingKey("social"): {Editable: true}})
+	s.shareWith(map[string]tidsharing.OverlayRule{sharingKey("social"): {Editable: true}})
 	s.expectConnection("c-other")
 	s.sharing.EXPECT().IsVisible(mock.Anything, connection.ConnectionSharingType, "c-other", childOU).
 		Return(false, nil)
 
 	_, svcErr := s.service.SetVariables(context.Background(), flowIDVar, childOU,
-		SetVariablesRequest{Values: map[string]interface{}{"social": "c-other"}})
+		tidflow.SetVariablesRequest{Values: map[string]interface{}{"social": "c-other"}})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorInvalidVariableValue.Code, svcErr.Code)
@@ -4484,7 +4505,7 @@ func (s *SharingVariablesTestSuite) TestSetVariablesRefusesAConnectionTheUnitCan
 }
 
 func (s *SharingVariablesTestSuite) TestSetVariablesAcceptsAConnectionTheUnitCanUse() {
-	s.shareWith(map[string]sharing.OverlayRule{sharingKey("social"): {Editable: true}})
+	s.shareWith(map[string]tidsharing.OverlayRule{sharingKey("social"): {Editable: true}})
 	s.expectConnection("c-shared")
 	s.sharing.EXPECT().IsVisible(mock.Anything, connection.ConnectionSharingType, "c-shared", childOU).
 		Return(true, nil)
@@ -4494,20 +4515,20 @@ func (s *SharingVariablesTestSuite) TestSetVariablesAcceptsAConnectionTheUnitCan
 		map[string][]string{sharingKey("social"): {"c-shared"}}).Return(nil)
 
 	resp, svcErr := s.service.SetVariables(context.Background(), flowIDVar, childOU,
-		SetVariablesRequest{Values: map[string]interface{}{"social": "c-shared"}})
+		tidflow.SetVariablesRequest{Values: map[string]interface{}{"social": "c-shared"}})
 
 	s.Require().Nil(svcErr)
 	s.NotNil(resp)
 }
 
 func (s *SharingVariablesTestSuite) TestSetVariablesReportsAFailureToCheckWhetherAConnectionIsVisible() {
-	s.shareWith(map[string]sharing.OverlayRule{sharingKey("social"): {Editable: true}})
+	s.shareWith(map[string]tidsharing.OverlayRule{sharingKey("social"): {Editable: true}})
 	s.expectConnection("c-shared")
 	s.sharing.EXPECT().IsVisible(mock.Anything, connection.ConnectionSharingType, "c-shared", childOU).
 		Return(false, &tidcommon.InternalServerError)
 
 	_, svcErr := s.service.SetVariables(context.Background(), flowIDVar, childOU,
-		SetVariablesRequest{Values: map[string]interface{}{"social": "c-shared"}})
+		tidflow.SetVariablesRequest{Values: map[string]interface{}{"social": "c-shared"}})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
@@ -4516,7 +4537,7 @@ func (s *SharingVariablesTestSuite) TestSetVariablesReportsAFailureToCheckWhethe
 func (s *SharingVariablesTestSuite) TestSetVariablesOfAUnitTheFlowWasNotSharedWith() {
 	s.sharing.EXPECT().IsVisible(mock.Anything, FlowSharingType, flowIDVar, otherOU).Return(false, nil)
 
-	_, svcErr := s.service.SetVariables(context.Background(), flowIDVar, otherOU, SetVariablesRequest{
+	_, svcErr := s.service.SetVariables(context.Background(), flowIDVar, otherOU, tidflow.SetVariablesRequest{
 		Values: map[string]interface{}{}})
 
 	s.Require().NotNil(svcErr)
@@ -4524,7 +4545,7 @@ func (s *SharingVariablesTestSuite) TestSetVariablesOfAUnitTheFlowWasNotSharedWi
 }
 
 func (s *SharingVariablesTestSuite) TestEffectiveVariableValuesAreWhatIsNotTheOwnersDefault() {
-	s.shareWith(map[string]sharing.OverlayRule{
+	s.shareWith(map[string]tidsharing.OverlayRule{
 		sharingKey("supportEmail"): {Editable: true},
 		sharingKey("otp"):          {Editable: true, Value: strs("60")},
 		sharingKey("mfa"):          {Editable: false, Value: strs("SMS_OTP")},
@@ -4553,7 +4574,7 @@ func ownApp(ouID string) providers.Application {
 // An application of another unit runs on the values of a unit it was shared with, which is how a user who signs in
 // under that unit gets its values.
 func (s *SharingVariablesTestSuite) TestEffectiveVariableValuesOfAUnitAnApplicationWasSharedWithAreItsOwn() {
-	s.shareWith(map[string]sharing.OverlayRule{sharingKey("otp"): {Editable: true, Value: strs("60")}})
+	s.shareWith(map[string]tidsharing.OverlayRule{sharingKey("otp"): {Editable: true, Value: strs("60")}})
 	s.sharing.EXPECT().IsVisible(mock.Anything, applicationSharingType, "app-1", childOU).Return(true, nil)
 	s.sharing.EXPECT().ResolveOverlayValues(mock.Anything, FlowSharingType, flowIDVar, childOU).
 		Return(sharing.ResolvedValues{OUID: childOU, Visible: true}, nil)
@@ -4604,7 +4625,7 @@ func (s *SharingVariablesTestSuite) TestEffectiveVariableValuesOfTheOwnerOrAStra
 }
 
 func (s *SharingVariablesTestSuite) TestEffectiveVariableValuesResolveTheRulesOfAllVariablesTogether() {
-	s.shareWith(map[string]sharing.OverlayRule{sharingKey("otp"): {Editable: true, Value: strs("60")}})
+	s.shareWith(map[string]tidsharing.OverlayRule{sharingKey("otp"): {Editable: true, Value: strs("60")}})
 	// The values the unit saved are read, as a policy names a variable. The rules are asked for once, for every
 	// variable, and never one by one.
 	s.sharing.EXPECT().ResolveOverlayValues(mock.Anything, FlowSharingType, flowIDVar, childOU).
@@ -4620,7 +4641,7 @@ func (s *SharingVariablesTestSuite) TestEffectiveVariableValuesResolveTheRulesOf
 }
 
 func (s *SharingVariablesTestSuite) TestEffectiveVariableValuesSkipTheSavedValuesWhenNoPolicyNamesAVariable() {
-	s.shareWith(map[string]sharing.OverlayRule{})
+	s.shareWith(map[string]tidsharing.OverlayRule{})
 
 	values, svcErr := s.service.GetEffectiveVariableValues(context.Background(), flowIDVar, ownApp(childOU), childOU)
 
@@ -4662,7 +4683,7 @@ func (s *SharingVariablesTestSuite) TestAFlowNoUnitCanSeeAnswersAsAMissingFlowDo
 			return svcErr
 		},
 		"SetVariables": func(flowID string) *tidcommon.ServiceError {
-			_, svcErr := s.service.SetVariables(ctx, flowID, otherOU, SetVariablesRequest{
+			_, svcErr := s.service.SetVariables(ctx, flowID, otherOU, tidflow.SetVariablesRequest{
 				Values: map[string]interface{}{}})
 			return svcErr
 		},
@@ -4692,7 +4713,7 @@ func (s *SharingVariablesTestSuite) TestAFlowNoUnitCanSeeAnswersAsAMissingFlowDo
 // A flow that is already gone has nothing left but its policies, and a delete that finds them removes them.
 func (s *SharingVariablesTestSuite) TestPurgeOrphanedSharingRemovesWhatIsLeft() {
 	s.sharing.EXPECT().ListPolicies(mock.Anything, FlowSharingType, "gone").
-		Return([]sharing.Policy{{ID: "p1"}}, nil)
+		Return([]tidsharing.Policy{{ID: "p1"}}, nil)
 	s.sharing.EXPECT().DeletePoliciesForResource(mock.Anything, FlowSharingType, "gone").Return(nil)
 
 	s.Nil(s.service.purgeOrphanedSharing(context.Background(), "gone"))
@@ -4769,7 +4790,7 @@ func (s *SharingVariablesTestSuite) TestDeleteFlowIsUndoneWhenTheFlowCannotBeRem
 func (s *SharingVariablesTestSuite) TestDeleteFlowThatIsAlreadyGoneFinishesTheCleanUp() {
 	s.store.EXPECT().GetFlowByID(mock.Anything, "gone").Return(nil, errFlowNotFound)
 	s.sharing.EXPECT().ListPolicies(mock.Anything, FlowSharingType, "gone").
-		Return([]sharing.Policy{{ID: "p1"}}, nil)
+		Return([]tidsharing.Policy{{ID: "p1"}}, nil)
 	s.sharing.EXPECT().DeletePoliciesForResource(mock.Anything, FlowSharingType, "gone").Return(nil)
 
 	s.Nil(s.service.DeleteFlow(context.Background(), "gone"))
@@ -4778,20 +4799,20 @@ func (s *SharingVariablesTestSuite) TestDeleteFlowThatIsAlreadyGoneFinishesTheCl
 // ---- Replaying policies from a document ----
 
 func (s *SharingVariablesTestSuite) TestValidateSharingPoliciesChecksTheTermsAgainstTheVariables() {
-	valid := sharing.PolicyRequest{ChildUnits: &sharing.ChildUnitsRequest{
-		Mode: sharing.ChildUnitsAll,
-		OverlayRules: map[string]sharing.OverlayRule{
+	valid := tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{
+		Mode: tidsharing.ChildUnitsAll,
+		OverlayRules: map[string]tidsharing.OverlayRule{
 			"variables.mfa": {Editable: true, AllowedValues: strs("NONE", "SMS_OTP")},
 		}}}
-	s.Nil(s.service.ValidateSharingPolicies(context.Background(), flowIDVar, []sharing.PolicyRequest{valid}))
+	s.Nil(s.service.ValidateSharingPolicies(context.Background(), flowIDVar, []tidsharing.PolicyRequest{valid}))
 
-	notAVariable := sharing.PolicyRequest{ChildUnits: &sharing.ChildUnitsRequest{
-		Mode: sharing.ChildUnitsAll,
-		OverlayRules: map[string]sharing.OverlayRule{
+	notAVariable := tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{
+		Mode: tidsharing.ChildUnitsAll,
+		OverlayRules: map[string]tidsharing.OverlayRule{
 			"variables.supportEmail.label": {Editable: true},
 		}}}
 	svcErr := s.service.ValidateSharingPolicies(context.Background(), flowIDVar,
-		[]sharing.PolicyRequest{valid, notAVariable})
+		[]tidsharing.PolicyRequest{valid, notAVariable})
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorInvalidSharingPolicy.Code, svcErr.Code)
 }
@@ -4937,7 +4958,7 @@ func (s *SharingVariablesTestSuite) TestTheSharingConfigNamesTheFlowsDirectory()
 func (s *SharingVariablesTestSuite) TestAnExportCarriesThePoliciesThatGovernTheFlow() {
 	flows := NewFlowMgtServiceInterfaceMock(s.T())
 	flows.EXPECT().GetFlow(mock.Anything, flowIDVar).Return(s.flow, nil)
-	request := sharing.PolicyRequest{ChildUnits: &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll}}
+	request := tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll}}
 	s.sharing.EXPECT().ExportPolicies(mock.Anything, FlowSharingType, flowIDVar).
 		Return([]sharing.ReplayablePolicy{{InitiatingOUID: ownerOU, Request: request}}, nil)
 	s.sharing.EXPECT().ListOverlayValues(mock.Anything, FlowSharingType, flowIDVar).
@@ -4946,7 +4967,7 @@ func (s *SharingVariablesTestSuite) TestAnExportCarriesThePoliciesThatGovernTheF
 			otherOU: {},
 		}, nil)
 	flows.EXPECT().GetVariables(mock.Anything, flowIDVar, childOU).
-		Return(&VariablesResponse{Values: map[string]interface{}{"supportEmail": "help@child.example"}}, nil)
+		Return(&tidflow.VariablesResponse{Values: map[string]interface{}{"supportEmail": "help@child.example"}}, nil)
 	exporter := newFlowGraphExporter(flows, s.sharing)
 
 	resource, name, svcErr := exporter.GetResourceByID(context.Background(), flowIDVar)
@@ -4955,7 +4976,7 @@ func (s *SharingVariablesTestSuite) TestAnExportCarriesThePoliciesThatGovernTheF
 	s.Equal("Acme Login", name)
 	exported, ok := resource.(*flowDeclarativeResource)
 	s.Require().True(ok)
-	s.Equal([]sharing.PolicyRequest{request}, exported.SharingPolicies)
+	s.Equal([]tidsharing.PolicyRequest{request}, exported.SharingPolicies)
 	s.Equal([]FlowUnitValues{{OUID: childOU, Values: map[string]interface{}{"supportEmail": "help@child.example"}}},
 		exported.VariableValues, "a unit holding nothing is left out")
 
@@ -4965,7 +4986,7 @@ func (s *SharingVariablesTestSuite) TestAnExportCarriesThePoliciesThatGovernTheF
 	s.Require().NoError(yaml.Unmarshal(document, &node))
 	policies, values, err := ParseFlowSharing(node.Content[0])
 	s.Require().NoError(err)
-	s.Equal([]sharing.PolicyRequest{request}, policies, "an export reads back as the document it was written as")
+	s.Equal([]tidsharing.PolicyRequest{request}, policies, "an export reads back as the document it was written as")
 	s.Equal(exported.VariableValues, values)
 }
 
@@ -5052,7 +5073,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_ProjectWithoutOU_PlacesInSystem
 	projects := newProjectOUValidatorMock(s.T())
 	projects.EXPECT().ValidateProjectOU(mock.Anything, testProjectID, testSystemOUID).Return(nil)
 	svc := s.serviceWithProjects(projects)
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		ProjectID: testProjectID,
 		Handle:    "test-handle",
 		Name:      "Test Flow",
@@ -5062,9 +5083,11 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_ProjectWithoutOU_PlacesInSystem
 	s.mockValidator.EXPECT().ValidateFlowDefinition(mock.Anything, mock.Anything).Return(nil)
 	s.mockStore.EXPECT().IsFlowExistsByHandle(mock.Anything, "test-handle",
 		providers.FlowTypeAuthentication).Return(false, nil)
-	s.mockStore.EXPECT().CreateFlow(mock.Anything, mock.Anything, mock.MatchedBy(func(def *FlowDefinition) bool {
-		return def.OUID == testSystemOUID && def.ProjectID == testProjectID
-	})).Return(&providers.CompleteFlowDefinition{OUID: testSystemOUID, ProjectID: testProjectID}, nil)
+	s.mockStore.EXPECT().
+		CreateFlow(mock.Anything, mock.Anything, mock.MatchedBy(func(def *tidflow.FlowDefinition) bool {
+			return def.OUID == testSystemOUID && def.ProjectID == testProjectID
+		})).
+		Return(&providers.CompleteFlowDefinition{OUID: testSystemOUID, ProjectID: testProjectID}, nil)
 
 	result, err := svc.CreateFlow(context.Background(), flowDef)
 
@@ -5078,7 +5101,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_ProjectSystemOUFailure() {
 	svc := s.serviceWithProjects(newProjectOUValidatorMock(s.T()))
 	s.mockValidator.EXPECT().ValidateFlowDefinition(mock.Anything, mock.Anything).Return(nil)
 
-	result, err := svc.CreateFlow(context.Background(), &FlowDefinition{
+	result, err := svc.CreateFlow(context.Background(), &tidflow.FlowDefinition{
 		ProjectID: testProjectID,
 		Handle:    "test-handle",
 		Name:      "Test Flow",
@@ -5096,7 +5119,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_WithoutProject_RefusedWhenRequi
 	s.True(svc.projectRequired)
 	s.mockValidator.EXPECT().ValidateFlowDefinition(mock.Anything, mock.Anything).Return(nil)
 
-	result, err := svc.CreateFlow(context.Background(), &FlowDefinition{
+	result, err := svc.CreateFlow(context.Background(), &tidflow.FlowDefinition{
 		OUID:     "ou-1",
 		Handle:   "test-handle",
 		Name:     "Test Flow",
@@ -5113,7 +5136,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_ProjectWithOU_ChecksOUInProject
 	projects := newProjectOUValidatorMock(s.T())
 	projects.EXPECT().ValidateProjectOU(mock.Anything, testProjectID, "ou-1").Return(nil)
 	svc := s.serviceWithProjects(projects)
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		OUID:      "ou-1",
 		ProjectID: testProjectID,
 		Handle:    "test-handle",
@@ -5156,7 +5179,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_ProjectResolutionErrors() {
 			svc := s.serviceWithProjects(projects)
 			svc.flowValidator = validator
 
-			result, err := svc.CreateFlow(context.Background(), &FlowDefinition{
+			result, err := svc.CreateFlow(context.Background(), &tidflow.FlowDefinition{
 				OUID:      "ou-1",
 				ProjectID: testProjectID,
 				Handle:    "test-handle",
@@ -5174,7 +5197,7 @@ func (s *FlowMgtServiceTestSuite) TestCreateFlow_ProjectResolutionErrors() {
 
 func (s *FlowMgtServiceTestSuite) TestResolveFlowOU_ProjectWithoutResolver_PlacesInSystemOU() {
 	s.mockOU.EXPECT().GetSystemOUID(mock.Anything).Return(testSystemOUID, nil)
-	flowDef := &FlowDefinition{ProjectID: testProjectID}
+	flowDef := &tidflow.FlowDefinition{ProjectID: testProjectID}
 
 	err := s.service.ResolveFlowOU(context.Background(), flowDef)
 
@@ -5184,7 +5207,7 @@ func (s *FlowMgtServiceTestSuite) TestResolveFlowOU_ProjectWithoutResolver_Place
 }
 
 func (s *FlowMgtServiceTestSuite) TestResolveFlowOU_ProjectWithOUWithoutResolver_KeepsOU() {
-	flowDef := &FlowDefinition{OUID: "ou-1", ProjectID: testProjectID}
+	flowDef := &tidflow.FlowDefinition{OUID: "ou-1", ProjectID: testProjectID}
 
 	err := s.service.ResolveFlowOU(context.Background(), flowDef)
 
@@ -5202,7 +5225,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_KeepsExistingProject() {
 		OUID:      "ou-1",
 		ProjectID: testProjectID,
 	}
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Updated",
 		FlowType: providers.FlowTypeAuthentication,
@@ -5210,9 +5233,11 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_KeepsExistingProject() {
 	}
 	s.mockValidator.EXPECT().ValidateFlowDefinition(mock.Anything, mock.Anything).Return(nil)
 	s.mockStore.EXPECT().GetFlowByID(mock.Anything, testFlowIDService).Return(existingFlow, nil)
-	s.mockStore.EXPECT().UpdateFlow(mock.Anything, testFlowIDService, mock.MatchedBy(func(def *FlowDefinition) bool {
-		return def.ProjectID == testProjectID && def.OUID == testOUID
-	})).Return(&providers.CompleteFlowDefinition{ProjectID: testProjectID}, nil)
+	s.mockStore.EXPECT().
+		UpdateFlow(mock.Anything, testFlowIDService, mock.MatchedBy(func(def *tidflow.FlowDefinition) bool {
+			return def.ProjectID == testProjectID && def.OUID == testOUID
+		})).
+		Return(&providers.CompleteFlowDefinition{ProjectID: testProjectID}, nil)
 	s.mockGraphBuilder.EXPECT().InvalidateCache(mock.Anything, testFlowIDService)
 
 	result, err := svc.UpdateFlow(context.Background(), testFlowIDService, flowDef)
@@ -5232,7 +5257,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_OUNotInProject() {
 		FlowType: providers.FlowTypeAuthentication,
 		OUID:     "ou-1",
 	}
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:    "test-handle",
 		Name:      "Updated",
 		FlowType:  providers.FlowTypeAuthentication,
@@ -5262,7 +5287,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_ProjectResolverServerError() {
 		OUID:     "ou-1",
 	}, nil)
 
-	result, err := svc.UpdateFlow(context.Background(), testFlowIDService, &FlowDefinition{
+	result, err := svc.UpdateFlow(context.Background(), testFlowIDService, &tidflow.FlowDefinition{
 		Handle:    "test-handle",
 		Name:      "Updated",
 		FlowType:  providers.FlowTypeAuthentication,
@@ -5277,7 +5302,7 @@ func (s *FlowMgtServiceTestSuite) TestUpdateFlow_ProjectResolverServerError() {
 
 func (s *FlowMgtServiceTestSuite) TestProjectHasFlows_WithFlows() {
 	s.mockStore.EXPECT().ListFlowsByProject(mock.Anything, testProjectID, "", 1, 0, "").
-		Return([]BasicFlowDefinition{{ID: "flow-1", ProjectID: testProjectID}}, 2, nil)
+		Return([]tidflow.BasicFlowDefinition{{ID: "flow-1", ProjectID: testProjectID}}, 2, nil)
 
 	hasFlows, err := s.service.ProjectHasFlows(context.Background(), testProjectID)
 
@@ -5287,7 +5312,7 @@ func (s *FlowMgtServiceTestSuite) TestProjectHasFlows_WithFlows() {
 
 func (s *FlowMgtServiceTestSuite) TestProjectHasFlows_WithoutFlows() {
 	s.mockStore.EXPECT().ListFlowsByProject(mock.Anything, testProjectID, "", 1, 0, "").
-		Return([]BasicFlowDefinition{}, 0, nil)
+		Return([]tidflow.BasicFlowDefinition{}, 0, nil)
 
 	hasFlows, err := s.service.ProjectHasFlows(context.Background(), testProjectID)
 
@@ -5306,7 +5331,7 @@ func (s *FlowMgtServiceTestSuite) TestProjectHasFlows_StoreError() {
 }
 
 func (s *FlowMgtServiceTestSuite) TestListFlowsByProject_Success() {
-	flows := []BasicFlowDefinition{{ID: "flow-1", OUID: "ou-1", ProjectID: testProjectID}}
+	flows := []tidflow.BasicFlowDefinition{{ID: "flow-1", OUID: "ou-1", ProjectID: testProjectID}}
 	s.mockStore.EXPECT().ListFlowsByProject(mock.Anything, testProjectID, "ou-1", 10, 0,
 		string(providers.FlowTypeAuthentication)).Return(flows, 1, nil)
 
@@ -5323,7 +5348,7 @@ func (s *FlowMgtServiceTestSuite) TestListFlowsByProject_Success() {
 
 func (s *FlowMgtServiceTestSuite) TestListFlowsByProject_ClampsPagination() {
 	s.mockStore.EXPECT().ListFlowsByProject(mock.Anything, testProjectID, "", maxPageSize, 0, "").
-		Return([]BasicFlowDefinition{}, 0, nil)
+		Return([]tidflow.BasicFlowDefinition{}, 0, nil)
 
 	result, err := s.service.ListFlowsByProject(context.Background(), testProjectID, "", "", maxPageSize+1, -1)
 

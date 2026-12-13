@@ -17,16 +17,19 @@ import (
 
 	authnprovidercm "github.com/thunder-id/thunderid/internal/authnprovider/common"
 	"github.com/thunder-id/thunderid/internal/entitytype"
-	flowcommon "github.com/thunder-id/thunderid/internal/flow/common"
-	"github.com/thunder-id/thunderid/internal/identitygovernance"
 	"github.com/thunder-id/thunderid/internal/ou"
-	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/cryptolib"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/managedresource"
 	"github.com/thunder-id/thunderid/internal/system/observability/event"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/crypto/hashmock"
@@ -66,7 +69,7 @@ func (s *ServiceTestSuite) SetupTest() {
 	s.hashService.On("Generate", mock.Anything).Return(cryptolib.Credential{
 		Algorithm: "PBKDF2",
 		Hash:      "testhash",
-		Parameters: cryptolib.CredParameters{
+		Parameters: tidservices.CredParameters{
 			Salt: "testsalt", Iterations: 1, KeySize: 32,
 		},
 	}, nil).Maybe()
@@ -504,9 +507,9 @@ func (s *ServiceTestSuite) TestGetGovernedEntity_RuntimeReadFails() {
 // Each governance write reaches the runtime store with its arguments and returns the store's answer.
 func (s *ServiceTestSuite) TestGovernanceWritesGoToTheRuntimeStore() {
 	now := time.Date(2026, 9, 8, 10, 0, 0, 0, time.UTC)
-	observed := identitygovernance.LockEntry{FailureCount: 5, Revision: 3}
-	episode := identitygovernance.LockEpisode{LockCount: 1, UnlockAt: "2026-09-08T10:05:00Z"}
-	hold := &identitygovernance.AccountHold{UnlockAt: testPermanentUnlockAt}
+	observed := tidgovernance.LockEntry{FailureCount: 5, Revision: 3}
+	episode := tidgovernance.LockEpisode{LockCount: 1, UnlockAt: "2026-09-08T10:05:00Z"}
+	hold := &tidgovernance.AccountHold{UnlockAt: testPermanentUnlockAt}
 	methods := []providers.AuthenticationMethod{providers.AuthenticationMethodCredential}
 	for name, tc := range map[string]struct {
 		expect func(runtime *entityRuntimeStoreInterfaceMock)
@@ -1015,10 +1018,10 @@ func (s *ServiceTestSuite) TestUpdateCredentials_RejectsValueFailingSchema() {
 	e.Type = testCredentialEntityType
 	creds := json.RawMessage(`{"password":"1"}`)
 	s.store.On("GetEntity", mock.Anything, e.ID).Return(*e, nil)
-	ets.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, testCredentialEntityType,
+	ets.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, testCredentialEntityType,
 		entitytype.AttributeFilter{AllowCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "password", Credential: true}}, nil)
-	ets.On("ValidateEntityValues", mock.Anything, entitytype.TypeCategoryUser, testCredentialEntityType, creds).
+	ets.On("ValidateEntityValues", mock.Anything, tidentitytype.TypeCategoryUser, testCredentialEntityType, creds).
 		Return(false, nil)
 
 	err := svc.UpdateCredentials(s.ctx, e.ID, creds)
@@ -1034,10 +1037,10 @@ func (s *ServiceTestSuite) TestUpdateCredentials_SchemaLookupFails() {
 	e.Type = testCredentialEntityType
 	creds := json.RawMessage(`{"password":"long-enough"}`)
 	s.store.On("GetEntity", mock.Anything, e.ID).Return(*e, nil)
-	ets.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, testCredentialEntityType,
+	ets.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, testCredentialEntityType,
 		entitytype.AttributeFilter{AllowCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "password", Credential: true}}, nil)
-	ets.On("ValidateEntityValues", mock.Anything, entitytype.TypeCategoryUser, testCredentialEntityType, creds).
+	ets.On("ValidateEntityValues", mock.Anything, tidentitytype.TypeCategoryUser, testCredentialEntityType, creds).
 		Return(false, &tidcommon.InternalServerError)
 
 	err := svc.UpdateCredentials(s.ctx, e.ID, creds)
@@ -1071,12 +1074,12 @@ func (s *ServiceTestSuite) TestValidateCredentials() {
 			creds := json.RawMessage(test.creds)
 			if test.reaches >= 1 {
 				s.store.On("GetEntity", mock.Anything, e.ID).Return(*e, nil).Once()
-				ets.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, testCredentialEntityType,
+				ets.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, testCredentialEntityType,
 					entitytype.AttributeFilter{AllowCredential: true}).
 					Return([]entitytype.AttributeInfo{{Attribute: "password", Credential: true}}, nil).Once()
 			}
 			if test.reaches >= 2 {
-				ets.On("ValidateEntityValues", mock.Anything, entitytype.TypeCategoryUser, testCredentialEntityType,
+				ets.On("ValidateEntityValues", mock.Anything, tidentitytype.TypeCategoryUser, testCredentialEntityType,
 					creds).Return(test.valid, nil).Once()
 			}
 
@@ -1100,7 +1103,7 @@ func (s *ServiceTestSuite) removalFixture(id, failing string) (*entityService, *
 	e := testEntity(id)
 	e.Type = testCredentialEntityType
 	s.store.On("GetEntity", mock.Anything, id).Return(*e, nil).Once()
-	ets.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, testCredentialEntityType,
+	ets.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, testCredentialEntityType,
 		entitytype.AttributeFilter{AllowCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "password"}}, nil).Once()
 	s.store.On("LockEntityWithCredentials", mock.Anything, id).Return(&entityWithCredentials{Entity: e,
@@ -1121,7 +1124,7 @@ func (s *ServiceTestSuite) TestRemoveCredential_RevokesAroundTheRemoval() {
 	s.Require().NoError(err)
 	s.NotEmpty(marker)
 	inputs := map[string]string{SystemFlowInputEntity: "e-remove-flows"}
-	s.Equal([]*flowcommon.SystemFlowContext{
+	s.Equal([]*tidflow.SystemFlowContext{
 		{Handle: systemFlowCredentialUpdatePre, Inputs: inputs},
 		{Handle: systemFlowCredentialUpdatePost, Inputs: inputs,
 			RuntimeData: map[string]string{"plan": systemFlowCredentialUpdatePre}},
@@ -1163,7 +1166,7 @@ func (s *ServiceTestSuite) TestRemoveCredential_RemovesOnlyThatCredentialAndStam
 	e.Type = testCredentialEntityType
 	e.SystemAttributes = json.RawMessage(`{"name":"kept"}`)
 	s.store.On("GetEntity", mock.Anything, e.ID).Return(*e, nil).Once()
-	ets.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, testCredentialEntityType,
+	ets.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, testCredentialEntityType,
 		entitytype.AttributeFilter{AllowCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "password"}, {Attribute: "pin"}}, nil).Once()
 	s.store.On("LockEntityWithCredentials", mock.Anything, e.ID).Return(&entityWithCredentials{Entity: e,
@@ -1195,7 +1198,7 @@ func (s *ServiceTestSuite) TestRemoveCredential_AnAbsentCredentialStillMovesTheM
 	e := testEntity("e-remove-absent")
 	e.Type = testCredentialEntityType
 	s.store.On("GetEntity", mock.Anything, e.ID).Return(*e, nil).Once()
-	ets.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, testCredentialEntityType,
+	ets.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, testCredentialEntityType,
 		entitytype.AttributeFilter{AllowCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "password"}}, nil).Once()
 	s.store.On("LockEntityWithCredentials", mock.Anything, e.ID).Return(&entityWithCredentials{Entity: e}, nil).Once()
@@ -1216,7 +1219,7 @@ func (s *ServiceTestSuite) TestRemoveCredential_TheMarkerIsLaterThanTheStoredOne
 	e.Type = testCredentialEntityType
 	e.SystemAttributes = json.RawMessage(`{"credentialUpdatedAt":"2999-01-01T00:00:00Z"}`)
 	s.store.On("GetEntity", mock.Anything, e.ID).Return(*e, nil).Once()
-	ets.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, testCredentialEntityType,
+	ets.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, testCredentialEntityType,
 		entitytype.AttributeFilter{AllowCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "password"}}, nil).Once()
 	s.store.On("LockEntityWithCredentials", mock.Anything, e.ID).Return(&entityWithCredentials{Entity: e}, nil).Once()
@@ -1266,7 +1269,7 @@ func (s *ServiceTestSuite) TestRemoveCredential_Failures() {
 				if test.fails > declared {
 					declares = []entitytype.AttributeInfo{{Attribute: "password"}}
 				}
-				ets.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, testCredentialEntityType,
+				ets.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, testCredentialEntityType,
 					entitytype.AttributeFilter{AllowCredential: true}).Return(declares, nil).Once()
 			}
 			if test.fails >= loaded {
@@ -1321,7 +1324,7 @@ func (s *ServiceTestSuite) TestValidateCredentialRemoval() {
 			e := testEntity("e-check-removal")
 			e.Type = testCredentialEntityType
 			s.store.On("GetEntity", mock.Anything, e.ID).Return(*e, nil).Once()
-			ets.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, testCredentialEntityType,
+			ets.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, testCredentialEntityType,
 				entitytype.AttributeFilter{AllowCredential: true}).
 				Return([]entitytype.AttributeInfo{{Attribute: "password"}}, nil).Once()
 
@@ -1494,7 +1497,7 @@ func (s *ServiceTestSuite) TestGetEntityListByOUIDs_Delegates() {
 }
 
 // testUserSharingType is the sharing resource type the page tests give users.
-const testUserSharingType sharing.ResourceType = "user"
+const testUserSharingType tidsharing.ResourceType = "user"
 
 // withUserSharing makes users shareable through a sharing service mock, which the caller sets up.
 func (s *ServiceTestSuite) withUserSharing() *sharingmock.SharingServiceInterfaceMock {
@@ -1533,7 +1536,15 @@ func (s *ServiceTestSuite) TestGetEntityPageInOU_PageSpansOwnedAndShared() {
 	s.store.On("GetEntitiesByIDs", mock.Anything, []string{"shared-1"}).
 		Return([]providers.Entity{*shared}, nil).Once()
 
-	page, err := s.svc.GetEntityPageInOU(s.ctx, providers.EntityCategoryUser, "ou1", OUEntityScopeAll, 2, 2, nil)
+	page, err := s.svc.GetEntityPageInOU(
+		s.ctx,
+		providers.EntityCategoryUser,
+		"ou1",
+		tidentity.OUEntityScopeAll,
+		2,
+		2,
+		nil,
+	)
 
 	s.Require().NoError(err)
 	s.Equal(5, page.TotalResults)
@@ -1552,7 +1563,15 @@ func (s *ServiceTestSuite) TestGetEntityPageInOU_PastOwned_ReadsOnlyShared() {
 	s.store.On("GetEntitiesByIDs", mock.Anything, []string{"shared-b", "shared-app", "shared-c"}).
 		Return([]providers.Entity{*testEntity("shared-c"), *app, *testEntity("shared-b")}, nil).Once()
 
-	page, err := s.svc.GetEntityPageInOU(s.ctx, providers.EntityCategoryUser, "ou1", OUEntityScopeAll, 3, 3, nil)
+	page, err := s.svc.GetEntityPageInOU(
+		s.ctx,
+		providers.EntityCategoryUser,
+		"ou1",
+		tidentity.OUEntityScopeAll,
+		3,
+		3,
+		nil,
+	)
 
 	s.Require().NoError(err)
 	s.Equal(6, page.TotalResults)
@@ -1570,7 +1589,15 @@ func (s *ServiceTestSuite) TestGetEntityPageInOU_OwnedScope_ListsNoShared() {
 	s.store.On("GetEntityListByOUIDs", mock.Anything, "user", []string{"ou1"}, 1, 0, mock.Anything).
 		Return([]providers.Entity{*testEntity("owned-1")}, nil).Once()
 
-	page, err := s.svc.GetEntityPageInOU(s.ctx, providers.EntityCategoryUser, "ou1", OUEntityScopeOwned, 10, 0, nil)
+	page, err := s.svc.GetEntityPageInOU(
+		s.ctx,
+		providers.EntityCategoryUser,
+		"ou1",
+		tidentity.OUEntityScopeOwned,
+		10,
+		0,
+		nil,
+	)
 
 	s.Require().NoError(err)
 	s.Equal(1, page.TotalResults)
@@ -1583,7 +1610,15 @@ func (s *ServiceTestSuite) TestGetEntityPageInOU_SharedScope_ListsNoOwned() {
 	s.store.On("GetEntitiesByIDs", mock.Anything, []string{"shared-1"}).
 		Return([]providers.Entity{*testEntity("shared-1")}, nil).Once()
 
-	page, err := s.svc.GetEntityPageInOU(s.ctx, providers.EntityCategoryUser, "ou1", OUEntityScopeShared, 10, 0, nil)
+	page, err := s.svc.GetEntityPageInOU(
+		s.ctx,
+		providers.EntityCategoryUser,
+		"ou1",
+		tidentity.OUEntityScopeShared,
+		10,
+		0,
+		nil,
+	)
 
 	s.Require().NoError(err)
 	s.Equal(1, page.TotalResults)
@@ -1599,7 +1634,15 @@ func (s *ServiceTestSuite) TestGetEntityPageInOU_UnsharedCategory_ListsOwned() {
 	s.store.On("GetEntityListCountByOUIDs", mock.Anything, "agent", []string{"ou1"}, mock.Anything).
 		Return(0, nil).Once()
 
-	page, err := s.svc.GetEntityPageInOU(s.ctx, providers.EntityCategoryAgent, "ou1", OUEntityScopeAll, 10, 0, nil)
+	page, err := s.svc.GetEntityPageInOU(
+		s.ctx,
+		providers.EntityCategoryAgent,
+		"ou1",
+		tidentity.OUEntityScopeAll,
+		10,
+		0,
+		nil,
+	)
 
 	s.Require().NoError(err)
 	s.Zero(page.TotalResults)
@@ -1612,7 +1655,15 @@ func (s *ServiceTestSuite) TestGetEntityPageInOU_UnknownOU_ListsNothing() {
 	s.store.On("GetEntityListCountByOUIDs", mock.Anything, "user", []string{"ou1"}, mock.Anything).
 		Return(0, nil).Once()
 
-	page, err := s.svc.GetEntityPageInOU(s.ctx, providers.EntityCategoryUser, "ou1", OUEntityScopeAll, 10, 0, nil)
+	page, err := s.svc.GetEntityPageInOU(
+		s.ctx,
+		providers.EntityCategoryUser,
+		"ou1",
+		tidentity.OUEntityScopeAll,
+		10,
+		0,
+		nil,
+	)
 
 	s.Require().NoError(err)
 	s.Zero(page.TotalResults)
@@ -1625,7 +1676,15 @@ func (s *ServiceTestSuite) TestGetEntityPageInOU_SharingFailure() {
 	s.store.On("GetEntityListCountByOUIDs", mock.Anything, "user", []string{"ou1"}, mock.Anything).
 		Return(0, nil).Once()
 
-	page, err := s.svc.GetEntityPageInOU(s.ctx, providers.EntityCategoryUser, "ou1", OUEntityScopeAll, 10, 0, nil)
+	page, err := s.svc.GetEntityPageInOU(
+		s.ctx,
+		providers.EntityCategoryUser,
+		"ou1",
+		tidentity.OUEntityScopeAll,
+		10,
+		0,
+		nil,
+	)
 
 	s.Error(err)
 	s.Nil(page)
@@ -1638,8 +1697,15 @@ func (s *ServiceTestSuite) TestGetEntityPageInOU_FiltersNarrowOwned() {
 	s.store.On("GetEntityListByOUIDs", mock.Anything, "user", []string{"ou1"}, 1, 0, filters).
 		Return([]providers.Entity{*testEntity("owned-1")}, nil).Once()
 
-	page, err := s.svc.GetEntityPageInOU(s.ctx, providers.EntityCategoryUser, "ou1", OUEntityScopeOwned, 10, 0,
-		filters)
+	page, err := s.svc.GetEntityPageInOU(
+		s.ctx,
+		providers.EntityCategoryUser,
+		"ou1",
+		tidentity.OUEntityScopeOwned,
+		10,
+		0,
+		filters,
+	)
 
 	s.Require().NoError(err)
 	s.Equal(1, page.TotalResults)
@@ -1652,7 +1718,7 @@ func (s *ServiceTestSuite) TestGetEntityPageInOU_FiltersNarrowOwned() {
 func (s *ServiceTestSuite) TestGetEntityPageInOU_FiltersRefusedWithShared() {
 	s.withUserSharing()
 	filters := map[string]interface{}{"username": "alice"}
-	for _, scope := range []OUEntityScope{OUEntityScopeAll, OUEntityScopeShared} {
+	for _, scope := range []tidentity.OUEntityScope{tidentity.OUEntityScopeAll, tidentity.OUEntityScopeShared} {
 		page, err := s.svc.GetEntityPageInOU(s.ctx, providers.EntityCategoryUser, "ou1", scope, 10, 0, filters)
 
 		s.ErrorIs(err, errSharedEntityFilterUnsupported)
@@ -1688,7 +1754,7 @@ func (s *ServiceTestSuite) TestGetEntityPageInOU_Errors() {
 			s.SetupTest()
 			tc.arrange()
 
-			page, err := s.svc.GetEntityPageInOU(s.ctx, providers.EntityCategoryUser, "ou1", OUEntityScopeAll,
+			page, err := s.svc.GetEntityPageInOU(s.ctx, providers.EntityCategoryUser, "ou1", tidentity.OUEntityScopeAll,
 				10, 0, nil)
 
 			s.ErrorIs(err, s.testErr)
@@ -1698,7 +1764,7 @@ func (s *ServiceTestSuite) TestGetEntityPageInOU_Errors() {
 }
 
 func (s *ServiceTestSuite) TestGetEntityListBySystemAttributes_Delegates() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 	e := testEntity("sys-e1")
 	s.store.On("GetEntityListCountBySystemAttributes", mock.Anything, "agent", sysQuery).Return(1, nil)
 	s.store.On("GetEntityListBySystemAttributes", mock.Anything, "agent", sysQuery, 10, 0).
@@ -1713,7 +1779,7 @@ func (s *ServiceTestSuite) TestGetEntityListBySystemAttributes_Delegates() {
 }
 
 func (s *ServiceTestSuite) TestGetEntityListBySystemAttributes_Errors() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 	s.store.On("GetEntityListBySystemAttributes", mock.Anything, "agent", sysQuery, 10, 0).
 		Return(nil, s.testErr).Once()
 	_, err := s.svc.GetEntityListBySystemAttributes(s.ctx, providers.EntityCategoryAgent, sysQuery, 10, 0)
@@ -1729,7 +1795,7 @@ func (s *ServiceTestSuite) TestGetEntityListBySystemAttributes_Errors() {
 }
 
 func (s *ServiceTestSuite) TestGetEntityListBySystemAttributesAndOUIDs_Delegates() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 	ouIDs := []string{"ou1"}
 	e := testEntity("sys-ou-e1")
 	s.store.On("GetEntityListCountBySystemAttributesAndOUIDs", mock.Anything, "agent", sysQuery, ouIDs).
@@ -1748,7 +1814,7 @@ func (s *ServiceTestSuite) TestGetEntityListBySystemAttributesAndOUIDs_Delegates
 }
 
 func (s *ServiceTestSuite) TestGetEntityListBySystemAttributesAndOUIDs_Errors() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 	ouIDs := []string{"ou1"}
 	s.store.On("GetEntityListBySystemAttributesAndOUIDs", mock.Anything, "agent", sysQuery, ouIDs, 10, 0).
 		Return(nil, s.testErr).Once()
@@ -1872,7 +1938,7 @@ func (s *ServiceTestSuite) TestSearchEntities_Error() {
 }
 
 // testAppSharingType is the sharing resource type the boundary tests give applications.
-const testAppSharingType sharing.ResourceType = "application"
+const testAppSharingType tidsharing.ResourceType = "application"
 
 // withBoundarySharing makes users and applications shareable through a sharing service mock, which the
 // caller sets up.
@@ -2173,10 +2239,10 @@ func (s *ServiceTestSuite) TestValidateEntityType_UniquenessIgnoresTheSignInBoun
 	svc, ets := s.newSvcWithEntityType()
 	attrs := json.RawMessage(`{"username":"alice"}`)
 	taken := "u-elsewhere"
-	ets.On("ValidateEntity", mock.Anything, entitytype.TypeCategoryUser, "employee", attrs, false).
+	ets.On("ValidateEntity", mock.Anything, tidentitytype.TypeCategoryUser, "employee", attrs, false).
 		Return(true, nil).Once()
-	ets.On("ValidateEntityUniqueness", mock.Anything, entitytype.TypeCategoryUser, "employee", attrs, mock.Anything).
-		Return(func(_ context.Context, _ entitytype.TypeCategory, _ string, _ json.RawMessage,
+	ets.On("ValidateEntityUniqueness", mock.Anything, tidentitytype.TypeCategoryUser, "employee", attrs, mock.Anything).
+		Return(func(_ context.Context, _ tidentitytype.TypeCategory, _ string, _ json.RawMessage,
 			exists func(map[string]interface{}) (bool, error)) (bool, *tidcommon.ServiceError) {
 			found, err := exists(aliceFilters)
 			s.NoError(err)
@@ -2212,10 +2278,10 @@ func (s *ServiceTestSuite) TestValidateEntityType_ServerErrorIsNotARejection() {
 		s.Run(tc.name, func() {
 			s.SetupTest()
 			svc, ets := s.newSvcWithEntityType()
-			ets.On("ValidateEntity", mock.Anything, entitytype.TypeCategoryUser, "employee", attrs, false).
+			ets.On("ValidateEntity", mock.Anything, tidentitytype.TypeCategoryUser, "employee", attrs, false).
 				Return(tc.schemaErr == nil, tc.schemaErr).Once()
 			if tc.schemaErr == nil {
-				ets.On("ValidateEntityUniqueness", mock.Anything, entitytype.TypeCategoryUser, "employee", attrs,
+				ets.On("ValidateEntityUniqueness", mock.Anything, tidentitytype.TypeCategoryUser, "employee", attrs,
 					mock.Anything).Return(false, tc.uniquenessErr).Once()
 			}
 
@@ -3326,7 +3392,7 @@ func (s *ServiceTestSuite) TestGetGovernedEntityWithNoAccessState() {
 
 		governed, err := s.svc.GetGovernedEntity(s.ctx, e.ID, true)
 		s.Require().NoError(err)
-		s.Equal(identitygovernance.AccessState{}, governed.AccessState)
+		s.Equal(tidgovernance.AccessState{}, governed.AccessState)
 	}
 }
 
@@ -3488,7 +3554,7 @@ func (s *ServiceTestSuite) TestUpdateSystemAttributes_ValuesAtLimitAccepted() {
 }
 
 // declaresCredentials sets the attributes an entity type declares as credentials.
-func declaresCredentials(ets *entitytypemock.EntityTypeServiceInterfaceMock, category entitytype.TypeCategory,
+func declaresCredentials(ets *entitytypemock.EntityTypeServiceInterfaceMock, category tidentitytype.TypeCategory,
 	entityType string, attributes ...string) {
 	infos := make([]entitytype.AttributeInfo, 0, len(attributes))
 	for _, attribute := range attributes {
@@ -3505,7 +3571,7 @@ func (s *ServiceTestSuite) TestGetHeldCredentialTypes_ReportsTheDeclaredCredenti
 	e := testEntity("e-held")
 	e.Category = providers.EntityCategoryAgent
 	e.Type = "default"
-	declaresCredentials(ets, entitytype.TypeCategoryAgent, "default", "pin", "password", "otp")
+	declaresCredentials(ets, tidentitytype.TypeCategoryAgent, "default", "pin", "password", "otp")
 	s.store.On("GetEntityWithCredentials", mock.Anything, e.ID).Return(&entityWithCredentials{
 		Entity:            e,
 		SchemaCredentials: json.RawMessage(`{"password":[{"value":"h1"}],"otp":[]}`),
@@ -3521,7 +3587,7 @@ func (s *ServiceTestSuite) TestGetHeldCredentialTypes_ReportsTheDeclaredCredenti
 func (s *ServiceTestSuite) TestGetHeldCredentialTypes_NoneDeclared() {
 	svc, ets := s.newSvcWithEntityType()
 	e := testEntity("e-none")
-	declaresCredentials(ets, entitytype.TypeCategoryUser, e.Type)
+	declaresCredentials(ets, tidentitytype.TypeCategoryUser, e.Type)
 	s.store.On("GetEntityWithCredentials", mock.Anything, e.ID).Return(&entityWithCredentials{
 		Entity: e, SchemaCredentials: json.RawMessage(`{"password":[{"value":"h1"}]}`),
 	}, nil)
@@ -3566,7 +3632,7 @@ func (s *ServiceTestSuite) TestGetHeldCredentialTypes_Failures() {
 			e := testEntity("e-type")
 			s.store.On("GetEntityWithCredentials", mock.Anything, e.ID).
 				Return(&entityWithCredentials{Entity: e}, nil).Once()
-			ets.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, e.Type,
+			ets.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, e.Type,
 				entitytype.AttributeFilter{AllowCredential: true}).
 				Return(nil, &tidcommon.ServiceError{Code: "ETS-5000", Type: tidcommon.ServerErrorType}).Once()
 			return e.ID
@@ -3576,7 +3642,7 @@ func (s *ServiceTestSuite) TestGetHeldCredentialTypes_Failures() {
 			e := testEntity("e-gone")
 			s.store.On("GetEntityWithCredentials", mock.Anything, e.ID).
 				Return(&entityWithCredentials{Entity: e}, nil).Once()
-			ets.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, e.Type,
+			ets.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, e.Type,
 				entitytype.AttributeFilter{AllowCredential: true}).
 				Return(nil, &tidcommon.ServiceError{Code: "USRS-1002", Type: tidcommon.ClientErrorType}).Once()
 			return e.ID
@@ -3584,7 +3650,7 @@ func (s *ServiceTestSuite) TestGetHeldCredentialTypes_Failures() {
 		{name: "malformed column", setup: func(
 			_ *entityService, ets *entitytypemock.EntityTypeServiceInterfaceMock) string {
 			e := testEntity("e-bad")
-			declaresCredentials(ets, entitytype.TypeCategoryUser, e.Type, "password")
+			declaresCredentials(ets, tidentitytype.TypeCategoryUser, e.Type, "password")
 			s.store.On("GetEntityWithCredentials", mock.Anything, e.ID).Return(&entityWithCredentials{
 				Entity: e, SchemaCredentials: json.RawMessage(`{"password":"not-a-list"}`),
 			}, nil).Once()
@@ -3611,7 +3677,7 @@ func (s *ServiceTestSuite) TestGetHeldCredentialTypes_Failures() {
 // left out.
 func (s *ServiceTestSuite) TestGetDeclaredCredentialValues_ReadsTheDeclaredCredentials() {
 	svc, ets := s.newSvcWithEntityType()
-	declaresCredentials(ets, entitytype.TypeCategoryAgent, "default", "password", "pin", "otp")
+	declaresCredentials(ets, tidentitytype.TypeCategoryAgent, "default", "password", "pin", "otp")
 
 	values, err := svc.GetDeclaredCredentialValues(s.ctx, providers.EntityCategoryAgent, "default",
 		json.RawMessage(`{"name":"bot","password":"s3cret","pin":"","otp":7,"secret":"not declared"}`))
@@ -3632,7 +3698,7 @@ func (s *ServiceTestSuite) TestGetDeclaredCredentialValues_NoAttributesAskNothin
 func (s *ServiceTestSuite) TestGetDeclaredCredentialValues_Failures() {
 	s.Run("type error", func() {
 		svc, ets := s.newSvcWithEntityType()
-		ets.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "employee",
+		ets.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "employee",
 			entitytype.AttributeFilter{AllowCredential: true}).
 			Return(nil, &tidcommon.ServiceError{Code: "ETS-1001"})
 
@@ -3643,7 +3709,7 @@ func (s *ServiceTestSuite) TestGetDeclaredCredentialValues_Failures() {
 	})
 	s.Run("malformed attributes", func() {
 		svc, ets := s.newSvcWithEntityType()
-		declaresCredentials(ets, entitytype.TypeCategoryUser, "employee", "password")
+		declaresCredentials(ets, tidentitytype.TypeCategoryUser, "employee", "password")
 
 		_, err := svc.GetDeclaredCredentialValues(s.ctx, providers.EntityCategoryUser, "employee",
 			json.RawMessage(`[1]`))
@@ -3796,9 +3862,12 @@ func verificationUser(attributes, systemAttributes string) providers.Entity {
 
 // recordWorkEmail records user-1's person workEmail at a@example.com.
 func recordWorkEmail(svc *entityService, at time.Time) (bool, error) {
-	return svc.RecordAttributeVerification(context.Background(), AttributeVerificationRecord{EntityID: "user-1",
-		EntityCategory: providers.EntityCategoryUser, EntityType: "person",
-		Attribute: "workEmail", Value: "a@example.com", VerifiedAt: at})
+	return svc.RecordAttributeVerification(
+		context.Background(),
+		tidentity.AttributeVerificationRecord{EntityID: "user-1",
+			EntityCategory: providers.EntityCategoryUser, EntityType: "person",
+			Attribute: "workEmail", Value: "a@example.com", VerifiedAt: at},
+	)
 }
 
 // txKey marks a context as inside a markingTransactioner transaction.
@@ -4033,7 +4102,7 @@ func (s *ServiceTestSuite) TestRecordRefusesAnAttributeThatIsNoLongerAContact() 
 func (s *ServiceTestSuite) TestRecordRefusesAnEmptyValue() {
 	svc := &entityService{logger: log.GetLogger()}
 
-	applied, err := svc.RecordAttributeVerification(context.Background(), AttributeVerificationRecord{
+	applied, err := svc.RecordAttributeVerification(context.Background(), tidentity.AttributeVerificationRecord{
 		EntityID: "user-1", EntityType: "person", Attribute: "workEmail", VerifiedAt: time.Now()})
 
 	s.NoError(err)
@@ -4118,7 +4187,7 @@ func (s *ServiceTestSuite) TestUpdateAttributesOfAnAgentLeavesVerificationAlone(
 		json.RawMessage(`{"workEmail":"new@example.com"}`))
 
 	s.NoError(err)
-	schema.AssertNotCalled(s.T(), "GetAttributes", mock.Anything, entitytype.TypeCategoryUser, mock.Anything,
+	schema.AssertNotCalled(s.T(), "GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything,
 		mock.Anything)
 	store.AssertNotCalled(s.T(), "UpdateSystemAttributes", mock.Anything, mock.Anything, mock.Anything)
 }
@@ -4170,7 +4239,7 @@ func (s *ServiceTestSuite) TestAFailedCommitPublishesNothing() {
 // schemaReadOutsideTransaction is contactTypeService read only outside a markingTransactioner transaction.
 func schemaReadOutsideTransaction(t *testing.T) *entitytypemock.EntityTypeServiceInterfaceMock {
 	schema := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	schema.On("GetAttributes", outsideTransaction(), entitytype.TypeCategoryUser, "person",
+	schema.On("GetAttributes", outsideTransaction(), tidentitytype.TypeCategoryUser, "person",
 		entitytype.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "workEmail", Type: "email"}}, nil).Once()
 	return schema
@@ -4581,21 +4650,21 @@ func (s *ServiceTestSuite) TestGetEntityListByType() {
 type flowRecorder struct {
 	flows   *systemFlowProviderMock
 	order   []string
-	runs    []*flowcommon.SystemFlowContext
+	runs    []*tidflow.SystemFlowContext
 	failing string
 }
 
 func (s *ServiceTestSuite) recordFlows(svc *entityService, failing string) *flowRecorder {
 	r := &flowRecorder{flows: newSystemFlowProviderMock(s.T()), failing: failing}
 	r.flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+		func(_ context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 			*tidcommon.ServiceError) {
 			r.runs = append(r.runs, sysCtx)
 			r.order = append(r.order, sysCtx.Handle)
 			if sysCtx.Handle == r.failing {
 				return nil, &tidcommon.InternalServerError
 			}
-			return &flowcommon.SystemFlowResult{RuntimeData: map[string]string{"plan": sysCtx.Handle}}, nil
+			return &tidflow.SystemFlowResult{RuntimeData: map[string]string{"plan": sysCtx.Handle}}, nil
 		}).Maybe()
 	svc.systemFlows = r.flows
 	return r
@@ -4612,7 +4681,7 @@ func (s *ServiceTestSuite) TestDeleteEntity_RevokesAroundTheDelete() {
 	s.Require().NoError(svc.DeleteEntity(s.ctx, "del-flows"))
 
 	inputs := map[string]string{SystemFlowInputEntity: "del-flows"}
-	s.Equal([]*flowcommon.SystemFlowContext{
+	s.Equal([]*tidflow.SystemFlowContext{
 		{Handle: systemFlowEntityDeletePre, Inputs: inputs},
 		{Handle: systemFlowRevocationPost, Inputs: inputs,
 			RuntimeData: map[string]string{"plan": systemFlowEntityDeletePre}},
@@ -4660,8 +4729,8 @@ func (s *ServiceTestSuite) credentialUpdateFixture(id string, stored json.RawMes
 	e.Category = providers.EntityCategoryAgent
 	e.Type = testCredentialEntityType
 	creds := json.RawMessage(`{"password":"long-enough"}`)
-	declaresCredentials(ets, entitytype.TypeCategoryAgent, testCredentialEntityType, "password")
-	ets.On("ValidateEntityValues", mock.Anything, entitytype.TypeCategoryAgent, testCredentialEntityType, creds).
+	declaresCredentials(ets, tidentitytype.TypeCategoryAgent, testCredentialEntityType, "password")
+	ets.On("ValidateEntityValues", mock.Anything, tidentitytype.TypeCategoryAgent, testCredentialEntityType, creds).
 		Return(true, (*tidcommon.ServiceError)(nil))
 	s.store.On("GetEntity", mock.Anything, e.ID).Return(*e, nil)
 	s.store.On("GetEntityWithCredentials", mock.Anything, e.ID).
@@ -4686,7 +4755,7 @@ func (s *ServiceTestSuite) TestUpdateCredentials_ReplacingAHeldCredentialRevokes
 	s.Require().NoError(svc.UpdateCredentials(s.ctx, "e-replace", creds))
 
 	inputs := map[string]string{SystemFlowInputEntity: "e-replace"}
-	s.Equal([]*flowcommon.SystemFlowContext{
+	s.Equal([]*tidflow.SystemFlowContext{
 		{Handle: systemFlowCredentialUpdatePre, Inputs: inputs},
 		{Handle: systemFlowCredentialUpdatePost, Inputs: inputs,
 			RuntimeData: map[string]string{"plan": systemFlowCredentialUpdatePre}},
@@ -4745,8 +4814,8 @@ func (s *ServiceTestSuite) TestUpdateCredentials_UnreadableHeldCredentialsWriteN
 	e.Category = providers.EntityCategoryAgent
 	e.Type = testCredentialEntityType
 	creds := json.RawMessage(`{"password":"long-enough"}`)
-	declaresCredentials(ets, entitytype.TypeCategoryAgent, testCredentialEntityType, "password")
-	ets.On("ValidateEntityValues", mock.Anything, entitytype.TypeCategoryAgent, testCredentialEntityType, creds).
+	declaresCredentials(ets, tidentitytype.TypeCategoryAgent, testCredentialEntityType, "password")
+	ets.On("ValidateEntityValues", mock.Anything, tidentitytype.TypeCategoryAgent, testCredentialEntityType, creds).
 		Return(true, (*tidcommon.ServiceError)(nil))
 	s.store.On("GetEntity", mock.Anything, e.ID).Return(*e, nil)
 	s.store.On("GetEntityWithCredentials", mock.Anything, e.ID).Return((*entityWithCredentials)(nil), s.testErr)

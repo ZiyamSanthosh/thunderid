@@ -20,6 +20,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/core"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/user"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -404,7 +405,7 @@ func (e *credentialSetter) setResetCredential(ctx *providers.NodeContext,
 
 // entityAttributes returns the entity's profile and the top-level attributes of its type, credentials included.
 func (e *credentialSetter) entityAttributes(ctx *providers.NodeContext,
-	entityID string) (*providers.Entity, []entitytypemodel.AttributeInfo, error) {
+	entityID string) (*providers.Entity, []tidentitytype.AttributeInfo, error) {
 	if e.entityTypeService == nil {
 		return nil, nil, errors.New("entity type service is not available")
 	}
@@ -412,7 +413,7 @@ func (e *credentialSetter) entityAttributes(ctx *providers.NodeContext,
 	if providerErr != nil {
 		return nil, nil, fmt.Errorf("failed to get entity profile: %w", providerErr)
 	}
-	attributes, svcErr := e.entityTypeService.GetAttributes(ctx.Context, entitytype.TypeCategory(entity.Category),
+	attributes, svcErr := e.entityTypeService.GetAttributes(ctx.Context, tidentitytype.TypeCategory(entity.Category),
 		entity.Type, entitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true})
 	if svcErr != nil {
 		return nil, nil, fmt.Errorf("failed to get entity type attributes: %s", svcErr.Code)
@@ -458,7 +459,7 @@ func (e *credentialSetter) withForwardedInputs(execResp *providers.ExecutorRespo
 
 // resetCredentialInput returns the masked input for the string credential of that name. The user service refuses
 // to remove any other kind, so a reset never reaches the set step for one.
-func (e *credentialSetter) resetCredentialInput(attributes []entitytypemodel.AttributeInfo,
+func (e *credentialSetter) resetCredentialInput(attributes []tidentitytype.AttributeInfo,
 	credential string) (providers.Input, bool) {
 	for _, attribute := range attributes {
 		if attribute.Attribute != credential || !attribute.Credential ||

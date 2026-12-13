@@ -15,6 +15,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/managedresource"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/managedresourcemock"
@@ -36,7 +37,7 @@ func TestAManagedGroupIsNotUpdatedOrDeleted(t *testing.T) {
 	f.store.On("IsGroupDeclarative", mock.Anything, "grp-001").Return(false, nil)
 	store.EXPECT().IsManaged(ctx, "grp-001", managedresource.TypeGroup).Return(true, nil)
 
-	_, svcErr := f.service.UpdateGroup(ctx, "grp-001", UpdateGroupRequest{Name: "Ops", OUID: testOUID1})
+	_, svcErr := f.service.UpdateGroup(ctx, "grp-001", tidgroup.UpdateGroupRequest{Name: "Ops", OUID: testOUID1})
 	require.NotNil(t, svcErr)
 	assert.Equal(t, ErrorManagedGroup.Code, svcErr.Code)
 
@@ -69,18 +70,26 @@ func TestAManagedMemberIsNotRemoved(t *testing.T) {
 	f.entities.On("GetEntitiesByIDs", mock.Anything, []string{"usr-001"}).
 		Return([]providers.Entity{{ID: "usr-001", Category: providers.EntityCategoryUser}}, nil)
 
-	_, svcErr := f.service.RemoveGroupMembers(ctx, "grp-001", []Member{{ID: "usr-001", Type: MemberTypeUser}})
+	_, svcErr := f.service.RemoveGroupMembers(
+		ctx,
+		"grp-001",
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
+	)
 	require.NotNil(t, svcErr)
 	assert.Equal(t, ErrorManagedGroupMember.Code, svcErr.Code)
 
-	svcErr = f.service.ValidateRemoveGroupMembers(ctx, "grp-001", []Member{{ID: "usr-001", Type: MemberTypeUser}})
+	svcErr = f.service.ValidateRemoveGroupMembers(
+		ctx,
+		"grp-001",
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
+	)
 	require.NotNil(t, svcErr)
 	assert.Equal(t, ErrorManagedGroupMember.Code, svcErr.Code)
 
 	assert.Nil(t, f.service.refuseManagedMembers(ctx, "grp-001",
-		[]Member{{ID: "usr-002", Type: MemberTypeUser}}, log.GetLogger()))
+		[]tidgroup.Member{{ID: "usr-002", Type: tidgroup.MemberTypeUser}}, log.GetLogger()))
 	assert.Nil(t, f.service.refuseManagedMembers(managedresource.WithManagedImport(ctx), "grp-001",
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}}, log.GetLogger()))
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}}, log.GetLogger()))
 }
 
 func TestAFailedReadOfTheDeployedMembersRefusesTheRemoval(t *testing.T) {
@@ -88,7 +97,7 @@ func TestAFailedReadOfTheDeployedMembersRefusesTheRemoval(t *testing.T) {
 	store.EXPECT().PartKeys(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil, errMarkers)
 
 	svcErr := f.service.refuseManagedMembers(context.Background(), "grp-001",
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}}, log.GetLogger())
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}}, log.GetLogger())
 	require.NotNil(t, svcErr)
 	assert.Equal(t, tidcommon.InternalServerError.Code, svcErr.Code)
 }
@@ -112,7 +121,7 @@ func TestADeployedGroupReadsAsReadOnly(t *testing.T) {
 	require.Nil(t, svcErr)
 	assert.False(t, group.IsReadOnly)
 
-	groups := []GroupBasic{{ID: "grp-001"}, {ID: "grp-002"}}
+	groups := []tidgroup.GroupBasic{{ID: "grp-001"}, {ID: "grp-002"}}
 	store.EXPECT().ManagedIDs(ctx, []string{"grp-001", "grp-002"}, managedresource.TypeGroup).
 		Return(map[string]bool{"grp-002": true}, nil).Once()
 	f.service.markManagedReadOnly(ctx, groups, log.GetLogger())
@@ -120,11 +129,11 @@ func TestADeployedGroupReadsAsReadOnly(t *testing.T) {
 	assert.True(t, groups[1].IsReadOnly)
 
 	store.EXPECT().ManagedIDs(ctx, mock.Anything, managedresource.TypeGroup).Return(nil, errMarkers).Once()
-	unflagged := []GroupBasic{{ID: "grp-001"}}
+	unflagged := []tidgroup.GroupBasic{{ID: "grp-001"}}
 	f.service.markManagedReadOnly(ctx, unflagged, log.GetLogger())
 	assert.False(t, unflagged[0].IsReadOnly)
 }
 
 func TestMemberKeyNamesAMemberByTypeAndID(t *testing.T) {
-	assert.Equal(t, "group/grp-002", MemberKey(Member{ID: "grp-002", Type: MemberTypeGroup}))
+	assert.Equal(t, "group/grp-002", MemberKey(tidgroup.Member{ID: "grp-002", Type: tidgroup.MemberTypeGroup}))
 }

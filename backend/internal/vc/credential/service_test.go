@@ -12,11 +12,13 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/projectscope"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/tests/mocks/oumock"
@@ -46,14 +48,14 @@ func TestConfigurationServiceTestSuite(t *testing.T) {
 func newStatefulCredentialStore(t *testing.T) *credentialStoreInterfaceMock {
 	t.Helper()
 	m := newCredentialStoreInterfaceMock(t)
-	byID := map[string]CredentialConfigurationDTO{}
+	byID := map[string]tidcredential.CredentialConfigurationDTO{}
 	m.EXPECT().CreateCredentialConfiguration(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, dto CredentialConfigurationDTO) error {
+		func(_ context.Context, dto tidcredential.CredentialConfigurationDTO) error {
 			byID[dto.ID] = dto
 			return nil
 		}).Maybe()
 	m.EXPECT().GetCredentialConfigurationByID(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, id string) (*CredentialConfigurationDTO, error) {
+		func(_ context.Context, id string) (*tidcredential.CredentialConfigurationDTO, error) {
 			dto, ok := byID[id]
 			if !ok {
 				return nil, ErrNotFound
@@ -61,7 +63,7 @@ func newStatefulCredentialStore(t *testing.T) *credentialStoreInterfaceMock {
 			return &dto, nil
 		}).Maybe()
 	m.EXPECT().GetCredentialConfigurationByHandle(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, handle string) (*CredentialConfigurationDTO, error) {
+		func(_ context.Context, handle string) (*tidcredential.CredentialConfigurationDTO, error) {
 			for _, dto := range byID {
 				if dto.Handle == handle {
 					d := dto
@@ -71,24 +73,24 @@ func newStatefulCredentialStore(t *testing.T) *credentialStoreInterfaceMock {
 			return nil, ErrNotFound
 		}).Maybe()
 	m.EXPECT().ListCredentialConfigurations(mock.Anything).RunAndReturn(
-		func(_ context.Context) ([]CredentialConfigurationDTO, error) {
-			out := make([]CredentialConfigurationDTO, 0, len(byID))
+		func(_ context.Context) ([]tidcredential.CredentialConfigurationDTO, error) {
+			out := make([]tidcredential.CredentialConfigurationDTO, 0, len(byID))
 			for _, dto := range byID {
 				out = append(out, dto)
 			}
 			return out, nil
 		}).Maybe()
 	m.EXPECT().ListCredentialConfigurationSummaries(mock.Anything).RunAndReturn(
-		func(_ context.Context) ([]CredentialConfigurationList, error) {
-			out := make([]CredentialConfigurationList, 0, len(byID))
+		func(_ context.Context) ([]tidcredential.CredentialConfigurationList, error) {
+			out := make([]tidcredential.CredentialConfigurationList, 0, len(byID))
 			for _, dto := range byID {
 				out = append(out, toConfigSummary(dto))
 			}
 			return out, nil
 		}).Maybe()
 	m.EXPECT().ListCredentialConfigurationSummariesByOUID(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, ouID string) ([]CredentialConfigurationList, error) {
-			out := make([]CredentialConfigurationList, 0, len(byID))
+		func(_ context.Context, ouID string) ([]tidcredential.CredentialConfigurationList, error) {
+			out := make([]tidcredential.CredentialConfigurationList, 0, len(byID))
 			for _, dto := range byID {
 				if dto.OUID == ouID {
 					out = append(out, toConfigSummary(dto))
@@ -97,8 +99,8 @@ func newStatefulCredentialStore(t *testing.T) *credentialStoreInterfaceMock {
 			return out, nil
 		}).Maybe()
 	m.EXPECT().ListCredentialConfigurationSummariesByProject(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, projectID string) ([]CredentialConfigurationList, error) {
-			out := make([]CredentialConfigurationList, 0, len(byID))
+		func(_ context.Context, projectID string) ([]tidcredential.CredentialConfigurationList, error) {
+			out := make([]tidcredential.CredentialConfigurationList, 0, len(byID))
 			for _, dto := range byID {
 				if dto.ProjectID == projectID {
 					out = append(out, toConfigSummary(dto))
@@ -117,7 +119,7 @@ func newStatefulCredentialStore(t *testing.T) *credentialStoreInterfaceMock {
 			return count, nil
 		}).Maybe()
 	m.EXPECT().UpdateCredentialConfiguration(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, dto CredentialConfigurationDTO) error {
+		func(_ context.Context, dto tidcredential.CredentialConfigurationDTO) error {
 			byID[dto.ID] = dto
 			return nil
 		}).Maybe()
@@ -149,12 +151,12 @@ func newOUServiceMock(
 			return exists[id], nil
 		}).Maybe()
 	m.EXPECT().GetOrganizationUnitByPath(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, handlePath string) (ou.OrganizationUnit, *tidcommon.ServiceError) {
+		func(_ context.Context, handlePath string) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 			id, ok := byPath[handlePath]
 			if !ok {
-				return ou.OrganizationUnit{}, &tidcommon.InternalServerError
+				return tidou.OrganizationUnit{}, &tidcommon.InternalServerError
 			}
-			return ou.OrganizationUnit{ID: id}, nil
+			return tidou.OrganizationUnit{ID: id}, nil
 		}).Maybe()
 	m.EXPECT().GetOrganizationUnitHandlesByIDs(mock.Anything, mock.Anything).RunAndReturn(
 		func(_ context.Context, ids []string) (map[string]string, *tidcommon.ServiceError) {
@@ -169,11 +171,11 @@ func newOUServiceMock(
 	return m
 }
 
-func (s *ConfigurationServiceTestSuite) validDTO() *CredentialConfigurationDTO {
-	return &CredentialConfigurationDTO{
+func (s *ConfigurationServiceTestSuite) validDTO() *tidcredential.CredentialConfigurationDTO {
+	return &tidcredential.CredentialConfigurationDTO{
 		Handle: "eudi-pid",
 		VCT:    "urn:eudi:pid:de:1",
-		Claims: []ClaimMapping{{Name: "given_name", DisplayName: "Given Name"}},
+		Claims: []tidcredential.ClaimMapping{{Name: "given_name", DisplayName: "Given Name"}},
 	}
 }
 
@@ -187,7 +189,10 @@ func (s *ConfigurationServiceTestSuite) TestCreateDefaultsFormatAndAssignsID() {
 
 func (s *ConfigurationServiceTestSuite) TestCreateRejectsMissingFields() {
 	svc := s.newService()
-	_, err := svc.CreateCredentialConfiguration(context.Background(), &CredentialConfigurationDTO{Handle: "x"})
+	_, err := svc.CreateCredentialConfiguration(
+		context.Background(),
+		&tidcredential.CredentialConfigurationDTO{Handle: "x"},
+	)
 	s.NotNil(err)
 	s.Equal(ErrorConfigurationInvalidRequest.Code, err.Code)
 }
@@ -367,16 +372,16 @@ func (s *ConfigurationServiceTestSuite) TestDeleteImmutableMapsToImmutableError(
 // update/delete with ErrConfigurationIsImmutable.
 func (s *ConfigurationServiceTestSuite) newImmutableStore() *credentialStoreInterfaceMock {
 	m := newCredentialStoreInterfaceMock(s.T())
-	existing := CredentialConfigurationDTO{
+	existing := tidcredential.CredentialConfigurationDTO{
 		ID: "cfg-1", Handle: "eudi-pid", VCT: "urn:eudi:pid:de:1", Format: DefaultCredentialFormat,
 	}
 	m.EXPECT().GetCredentialConfigurationByID(mock.Anything, "cfg-1").RunAndReturn(
-		func(_ context.Context, _ string) (*CredentialConfigurationDTO, error) {
+		func(_ context.Context, _ string) (*tidcredential.CredentialConfigurationDTO, error) {
 			d := existing
 			return &d, nil
 		}).Maybe()
 	m.EXPECT().GetCredentialConfigurationByHandle(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, _ string) (*CredentialConfigurationDTO, error) {
+		func(_ context.Context, _ string) (*tidcredential.CredentialConfigurationDTO, error) {
 			return nil, ErrNotFound
 		}).Maybe()
 	m.EXPECT().UpdateCredentialConfiguration(mock.Anything, mock.Anything).
@@ -518,11 +523,11 @@ func (s *ConfigurationServiceTestSuite) TestUpdateLoadStoreError() {
 
 func (s *ConfigurationServiceTestSuite) TestUpdateHandleClashCheckStoreError() {
 	m := newCredentialStoreInterfaceMock(s.T())
-	existing := CredentialConfigurationDTO{
+	existing := tidcredential.CredentialConfigurationDTO{
 		ID: "cfg-1", Handle: "old-handle", VCT: "v", Format: DefaultCredentialFormat,
 	}
 	m.EXPECT().GetCredentialConfigurationByID(mock.Anything, "cfg-1").RunAndReturn(
-		func(_ context.Context, _ string) (*CredentialConfigurationDTO, error) {
+		func(_ context.Context, _ string) (*tidcredential.CredentialConfigurationDTO, error) {
 			d := existing
 			return &d, nil
 		}).Maybe()
@@ -536,11 +541,11 @@ func (s *ConfigurationServiceTestSuite) TestUpdateHandleClashCheckStoreError() {
 
 func (s *ConfigurationServiceTestSuite) TestUpdateStoreError() {
 	m := newCredentialStoreInterfaceMock(s.T())
-	existing := CredentialConfigurationDTO{
+	existing := tidcredential.CredentialConfigurationDTO{
 		ID: "cfg-1", Handle: "eudi-pid", VCT: "v", Format: DefaultCredentialFormat,
 	}
 	m.EXPECT().GetCredentialConfigurationByID(mock.Anything, "cfg-1").RunAndReturn(
-		func(_ context.Context, _ string) (*CredentialConfigurationDTO, error) {
+		func(_ context.Context, _ string) (*tidcredential.CredentialConfigurationDTO, error) {
 			d := existing
 			return &d, nil
 		}).Maybe()
@@ -555,7 +560,7 @@ func (s *ConfigurationServiceTestSuite) TestUpdateStoreError() {
 func (s *ConfigurationServiceTestSuite) TestUpdateInvalidConfig() {
 	svc := s.newService()
 	_, err := svc.UpdateCredentialConfiguration(
-		context.Background(), "cfg-1", &CredentialConfigurationDTO{Handle: "x"})
+		context.Background(), "cfg-1", &tidcredential.CredentialConfigurationDTO{Handle: "x"})
 	s.Require().NotNil(err)
 	s.Equal(ErrorConfigurationInvalidRequest.Code, err.Code)
 }
@@ -579,9 +584,14 @@ func (s *ConfigurationServiceTestSuite) TestDeleteLoadStoreError() {
 
 func (s *ConfigurationServiceTestSuite) TestDeleteStoreError() {
 	m := newCredentialStoreInterfaceMock(s.T())
-	existing := CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v", Format: DefaultCredentialFormat}
+	existing := tidcredential.CredentialConfigurationDTO{
+		ID:     "cfg-1",
+		Handle: "h",
+		VCT:    "v",
+		Format: DefaultCredentialFormat,
+	}
 	m.EXPECT().GetCredentialConfigurationByID(mock.Anything, "cfg-1").RunAndReturn(
-		func(_ context.Context, _ string) (*CredentialConfigurationDTO, error) {
+		func(_ context.Context, _ string) (*tidcredential.CredentialConfigurationDTO, error) {
 			d := existing
 			return &d, nil
 		}).Maybe()
@@ -604,8 +614,8 @@ func (s *ConfigurationServiceTestSuite) TestPopulateOUHandleResolveError() {
 	resolver := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
 	resolver.EXPECT().IsOrganizationUnitExists(mock.Anything, mock.Anything).Return(true, nil).Maybe()
 	resolver.EXPECT().GetOrganizationUnitByPath(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, _ string) (ou.OrganizationUnit, *tidcommon.ServiceError) {
-			return ou.OrganizationUnit{ID: testOUID}, nil
+		func(_ context.Context, _ string) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
+			return tidou.OrganizationUnit{ID: testOUID}, nil
 		}).Maybe()
 	resolver.EXPECT().GetOrganizationUnitHandlesByIDs(mock.Anything, mock.Anything).
 		Return(nil, &tidcommon.InternalServerError).Maybe()
@@ -655,7 +665,7 @@ func (s *ConfigurationServiceTestSuite) TestCreateResolvesAndValidatesOU() {
 func (s *ConfigurationServiceTestSuite) TestCreateRejectsDuplicateClaimName() {
 	svc := s.newService()
 	dto := s.validDTO()
-	dto.Claims = []ClaimMapping{
+	dto.Claims = []tidcredential.ClaimMapping{
 		{Name: "full_name", DisplayName: "Full Name"},
 		{Name: "tier", DisplayName: "Tier"},
 		{Name: "full_name", DisplayName: "Full Name Again"},
@@ -676,7 +686,7 @@ func (s *ConfigurationServiceTestSuite) TestCreateRejectsReservedClaimName() {
 	for _, name := range reserved {
 		svc := s.newService()
 		dto := s.validDTO()
-		dto.Claims = []ClaimMapping{{Name: name, DisplayName: "Reserved"}}
+		dto.Claims = []tidcredential.ClaimMapping{{Name: name, DisplayName: "Reserved"}}
 
 		_, err := svc.CreateCredentialConfiguration(context.Background(), dto)
 		s.Require().NotNil(err, "claim %q must be rejected", name)
@@ -688,7 +698,7 @@ func (s *ConfigurationServiceTestSuite) TestCreateRejectsReservedClaimName() {
 func (s *ConfigurationServiceTestSuite) TestCreateRejectsEmptyClaimName() {
 	svc := s.newService()
 	dto := s.validDTO()
-	dto.Claims = []ClaimMapping{{Name: "   ", DisplayName: "Blank"}}
+	dto.Claims = []tidcredential.ClaimMapping{{Name: "   ", DisplayName: "Blank"}}
 
 	_, err := svc.CreateCredentialConfiguration(context.Background(), dto)
 	s.Require().NotNil(err)
@@ -698,7 +708,7 @@ func (s *ConfigurationServiceTestSuite) TestCreateRejectsEmptyClaimName() {
 func (s *ConfigurationServiceTestSuite) TestCreateAcceptsDistinctClaimNames() {
 	svc := s.newService()
 	dto := s.validDTO()
-	dto.Claims = []ClaimMapping{
+	dto.Claims = []tidcredential.ClaimMapping{
 		{Name: "full_name", DisplayName: "Full Name"},
 		{Name: "Full_Name", DisplayName: "Case Differs"},
 		{Name: "tier", DisplayName: "Tier"},
@@ -767,14 +777,17 @@ func (s *ConfigurationServiceTestSuite) TestListSummariesByOUIDErrors() {
 func (s *ConfigurationServiceTestSuite) TestGetResourceDependencies_OUReportsOwnedConfigurations() {
 	store := newCredentialStoreInterfaceMock(s.T())
 	store.EXPECT().ListCredentialConfigurationSummariesByOUID(mock.Anything, "ou-1").Return(
-		[]CredentialConfigurationList{{ID: "cc-1", Handle: "employee-badge"}, {ID: "cc-2", Handle: "membership"}},
+		[]tidcredential.CredentialConfigurationList{
+			{ID: "cc-1", Handle: "employee-badge"},
+			{ID: "cc-2", Handle: "membership"},
+		},
 		nil)
 	svc := newCredentialConfigurationService(store, nil, allowAllAuthz(s.T()), nil, false)
 
 	deps, err := svc.GetResourceDependencies(context.Background(), resourcedependency.ResourceTypeOU, "ou-1")
 
 	s.Require().NoError(err)
-	s.Equal([]resourcedependency.ResourceDependency{
+	s.Equal([]tidservices.ResourceDependency{
 		{
 			ResourceType:     resourcedependency.ResourceTypeVCIConfiguration,
 			ID:               "cc-1",
@@ -793,7 +806,7 @@ func (s *ConfigurationServiceTestSuite) TestGetResourceDependencies_OUReportsOwn
 func (s *ConfigurationServiceTestSuite) TestGetResourceDependencies_OUWithoutConfigurations() {
 	store := newCredentialStoreInterfaceMock(s.T())
 	store.EXPECT().ListCredentialConfigurationSummariesByOUID(mock.Anything, "ou-1").
-		Return([]CredentialConfigurationList{}, nil)
+		Return([]tidcredential.CredentialConfigurationList{}, nil)
 	svc := newCredentialConfigurationService(store, nil, allowAllAuthz(s.T()), nil, false)
 
 	deps, err := svc.GetResourceDependencies(context.Background(), resourcedependency.ResourceTypeOU, "ou-1")
@@ -841,7 +854,7 @@ func (s *ConfigurationServiceTestSuite) newProjectService(validator *projectOUVa
 }
 
 // inProject returns a valid configuration in the test project.
-func (s *ConfigurationServiceTestSuite) inProject(projectID string) *CredentialConfigurationDTO {
+func (s *ConfigurationServiceTestSuite) inProject(projectID string) *tidcredential.CredentialConfigurationDTO {
 	dto := s.validDTO()
 	dto.ProjectID = projectID
 	return dto
@@ -898,7 +911,10 @@ func (s *ConfigurationServiceTestSuite) TestCreateRequiresAProjectWhereProjectsA
 	s.Require().NotNil(err)
 	s.Equal(ErrorConfigurationProjectRequired.Code, err.Code)
 
-	err = svc.ResolveCredentialConfigurationOUHandle(context.Background(), &CredentialConfigurationDTO{OUID: testOUID})
+	err = svc.ResolveCredentialConfigurationOUHandle(
+		context.Background(),
+		&tidcredential.CredentialConfigurationDTO{OUID: testOUID},
+	)
 	s.Require().NotNil(err)
 	s.Equal(ErrorConfigurationProjectRequired.Code, err.Code)
 }

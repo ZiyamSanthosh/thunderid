@@ -12,6 +12,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 )
 
 type entityTypeTools struct {
@@ -21,14 +22,14 @@ type entityTypeTools struct {
 // entityTypeMCPItem is the MCP list-response item. HTTP pagination fields
 // (StartIndex, Count, Links) and the raw Schema blob are excluded.
 type entityTypeMCPItem struct {
-	ID                    string            `json:"id,omitempty"`
-	Handle                string            `json:"handle,omitempty"`
-	DisplayName           string            `json:"displayName,omitempty"`
-	OUID                  string            `json:"ouId"`
-	OUHandle              string            `json:"ouHandle,omitempty"`
-	AllowSelfRegistration bool              `json:"allowSelfRegistration"`
-	SystemAttributes      *SystemAttributes `json:"systemAttributes,omitempty"`
-	IsReadOnly            bool              `json:"isReadOnly"`
+	ID                    string                          `json:"id,omitempty"`
+	Handle                string                          `json:"handle,omitempty"`
+	DisplayName           string                          `json:"displayName,omitempty"`
+	OUID                  string                          `json:"ouId"`
+	OUHandle              string                          `json:"ouHandle,omitempty"`
+	AllowSelfRegistration bool                            `json:"allowSelfRegistration"`
+	SystemAttributes      *tidentitytype.SystemAttributes `json:"systemAttributes,omitempty"`
+	IsReadOnly            bool                            `json:"isReadOnly"`
 }
 
 // entityTypeListMCPResponse is the MCP list tool output.
@@ -94,7 +95,13 @@ func (t *entityTypeTools) listUserTypes(
 	_ *mcp.CallToolRequest,
 	_ any,
 ) (*mcp.CallToolResult, *entityTypeListMCPResponse, error) {
-	resp, svcErr := t.entityTypeService.GetEntityTypeList(ctx, TypeCategoryUser, serverconst.MaxPageSize, 0, false)
+	resp, svcErr := t.entityTypeService.GetEntityTypeList(
+		ctx,
+		tidentitytype.TypeCategoryUser,
+		serverconst.MaxPageSize,
+		0,
+		false,
+	)
 	if svcErr != nil {
 		return nil, nil, fmt.Errorf("failed to list user types: %s", svcErr.ErrorDescription)
 	}
@@ -126,14 +133,20 @@ func (t *entityTypeTools) listAgentTypes(
 	_ *mcp.CallToolRequest,
 	_ any,
 ) (*mcp.CallToolResult, *agentTypeListMCPResponse, error) {
-	resp, svcErr := t.entityTypeService.GetEntityTypeList(ctx, TypeCategoryAgent, serverconst.MaxPageSize, 0, false)
+	resp, svcErr := t.entityTypeService.GetEntityTypeList(
+		ctx,
+		tidentitytype.TypeCategoryAgent,
+		serverconst.MaxPageSize,
+		0,
+		false,
+	)
 	if svcErr != nil {
 		return nil, nil, fmt.Errorf("failed to list agent types: %s", svcErr.ErrorDescription)
 	}
 
 	items := make([]agentTypeMCPItem, 0, len(resp.Types))
 	for _, et := range resp.Types {
-		attributes, attrErr := t.entityTypeService.GetAttributes(ctx, TypeCategoryAgent, et.Handle,
+		attributes, attrErr := t.entityTypeService.GetAttributes(ctx, tidentitytype.TypeCategoryAgent, et.Handle,
 			AttributeFilter{AllowCredential: true, AllowNonCredential: true})
 		if attrErr != nil {
 			return nil, nil, fmt.Errorf("failed to list agent types: %s", attrErr.ErrorDescription)

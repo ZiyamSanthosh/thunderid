@@ -15,8 +15,8 @@ import (
 	authnprovidercm "github.com/thunder-id/thunderid/internal/authnprovider/common"
 	authnprovidermgr "github.com/thunder-id/thunderid/internal/authnprovider/manager"
 	"github.com/thunder-id/thunderid/internal/entityprovider"
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/flow/common"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/authnprovider/managermock"
@@ -75,7 +75,12 @@ func (suite *IdentifyingExecutorTestSuite) TestIdentifyEntity_Success() {
 	userID := testUserID
 	suite.mockEntityProvider.On("IdentifyEntity", mock.Anything, filters).Return(&userID, nil)
 
-	result, err := suite.executor.IdentifyEntity(context.Background(), filters, execResp, entitytype.TypeCategoryUser)
+	result, err := suite.executor.IdentifyEntity(
+		context.Background(),
+		filters,
+		execResp,
+		tidentitytype.TypeCategoryUser,
+	)
 
 	assert.NoError(suite.T(), err)
 	assert.NotNil(suite.T(), result)
@@ -92,7 +97,12 @@ func (suite *IdentifyingExecutorTestSuite) TestIdentifyEntity_UserNotFound() {
 	suite.mockEntityProvider.On("IdentifyEntity", mock.Anything, filters).Return(nil,
 		entityprovider.NewEntityProviderError(entityprovider.ErrorCodeEntityNotFound, "", ""))
 
-	result, err := suite.executor.IdentifyEntity(context.Background(), filters, execResp, entitytype.TypeCategoryUser)
+	result, err := suite.executor.IdentifyEntity(
+		context.Background(),
+		filters,
+		execResp,
+		tidentitytype.TypeCategoryUser,
+	)
 
 	assert.NoError(suite.T(), err)
 	assert.Nil(suite.T(), result)
@@ -103,12 +113,12 @@ func (suite *IdentifyingExecutorTestSuite) TestIdentifyEntity_UserNotFound() {
 
 func (suite *IdentifyingExecutorTestSuite) TestIdentifyEntity_ErrorNamesTheCategory() {
 	cases := []struct {
-		category                 entitytype.TypeCategory
+		category                 tidentitytype.TypeCategory
 		wantError, wantDescError string
 	}{
-		{entitytype.TypeCategoryUser, "The user could not be found",
+		{tidentitytype.TypeCategoryUser, "The user could not be found",
 			"The user could not be found in the system"},
-		{entitytype.TypeCategoryAgent, "The agent could not be found",
+		{tidentitytype.TypeCategoryAgent, "The agent could not be found",
 			"The agent could not be found in the system"},
 	}
 
@@ -141,7 +151,12 @@ func (suite *IdentifyingExecutorTestSuite) TestIdentifyEntity_ServiceError() {
 	suite.mockEntityProvider.On("IdentifyEntity", mock.Anything, filters).Return(nil,
 		entityprovider.NewEntityProviderError(entityprovider.ErrorCodeSystemError, "", ""))
 
-	result, err := suite.executor.IdentifyEntity(context.Background(), filters, execResp, entitytype.TypeCategoryUser)
+	result, err := suite.executor.IdentifyEntity(
+		context.Background(),
+		filters,
+		execResp,
+		tidentitytype.TypeCategoryUser,
+	)
 
 	assert.NoError(suite.T(), err)
 	assert.Nil(suite.T(), result)
@@ -159,7 +174,12 @@ func (suite *IdentifyingExecutorTestSuite) TestIdentifyEntity_EmptyUserID() {
 
 	suite.mockEntityProvider.On("IdentifyEntity", mock.Anything, filters).Return(&emptyID, nil)
 
-	result, err := suite.executor.IdentifyEntity(context.Background(), filters, execResp, entitytype.TypeCategoryUser)
+	result, err := suite.executor.IdentifyEntity(
+		context.Background(),
+		filters,
+		execResp,
+		tidentitytype.TypeCategoryUser,
+	)
 
 	assert.NoError(suite.T(), err)
 	assert.Nil(suite.T(), result)
@@ -186,7 +206,12 @@ func (suite *IdentifyingExecutorTestSuite) TestIdentifyEntity_FilterNonSearchabl
 		return &userID
 	}(), nil)
 
-	result, err := suite.executor.IdentifyEntity(context.Background(), filters, execResp, entitytype.TypeCategoryUser)
+	result, err := suite.executor.IdentifyEntity(
+		context.Background(),
+		filters,
+		execResp,
+		tidentitytype.TypeCategoryUser,
+	)
 
 	assert.NoError(suite.T(), err)
 	assert.NotNil(suite.T(), result)
@@ -203,7 +228,12 @@ func (suite *IdentifyingExecutorTestSuite) TestIdentifyEntity_WithEmail() {
 
 	suite.mockEntityProvider.On("IdentifyEntity", mock.Anything, filters).Return(&emailUserID, nil)
 
-	result, err := suite.executor.IdentifyEntity(context.Background(), filters, execResp, entitytype.TypeCategoryUser)
+	result, err := suite.executor.IdentifyEntity(
+		context.Background(),
+		filters,
+		execResp,
+		tidentitytype.TypeCategoryUser,
+	)
 
 	assert.NoError(suite.T(), err)
 	assert.NotNil(suite.T(), result)
@@ -220,7 +250,12 @@ func (suite *IdentifyingExecutorTestSuite) TestIdentifyEntity_Withmobile_number(
 
 	suite.mockEntityProvider.On("IdentifyEntity", mock.Anything, filters).Return(&mobileUserID, nil)
 
-	result, err := suite.executor.IdentifyEntity(context.Background(), filters, execResp, entitytype.TypeCategoryUser)
+	result, err := suite.executor.IdentifyEntity(
+		context.Background(),
+		filters,
+		execResp,
+		tidentitytype.TypeCategoryUser,
+	)
 
 	assert.NoError(suite.T(), err)
 	assert.NotNil(suite.T(), result)
@@ -1215,7 +1250,12 @@ func (suite *IdentifyingExecutorTestSuite) TestIdentifyEntity_WithEntityID_Succe
 	suite.mockEntityProvider.On("GetEntityProfile", mock.Anything, entityID).
 		Return(&providers.Entity{ID: entityID}, nil)
 
-	result, err := suite.executor.IdentifyEntity(context.Background(), filters, execResp, entitytype.TypeCategoryUser)
+	result, err := suite.executor.IdentifyEntity(
+		context.Background(),
+		filters,
+		execResp,
+		tidentitytype.TypeCategoryUser,
+	)
 
 	assert.NoError(suite.T(), err)
 	assert.NotNil(suite.T(), result)
@@ -1230,7 +1270,12 @@ func (suite *IdentifyingExecutorTestSuite) TestIdentifyEntity_WithEntityID_NotFo
 	suite.mockEntityProvider.On("GetEntityProfile", mock.Anything, "missing-id").
 		Return(nil, entityprovider.NewEntityProviderError(entityprovider.ErrorCodeEntityNotFound, "", ""))
 
-	result, err := suite.executor.IdentifyEntity(context.Background(), filters, execResp, entitytype.TypeCategoryUser)
+	result, err := suite.executor.IdentifyEntity(
+		context.Background(),
+		filters,
+		execResp,
+		tidentitytype.TypeCategoryUser,
+	)
 
 	assert.NoError(suite.T(), err)
 	assert.Nil(suite.T(), result)
@@ -1246,7 +1291,12 @@ func (suite *IdentifyingExecutorTestSuite) TestIdentifyEntity_WithEntityID_Syste
 	suite.mockEntityProvider.On("GetEntityProfile", mock.Anything, testUserID).
 		Return(nil, entityprovider.NewEntityProviderError(entityprovider.ErrorCodeSystemError, "", ""))
 
-	result, err := suite.executor.IdentifyEntity(context.Background(), filters, execResp, entitytype.TypeCategoryUser)
+	result, err := suite.executor.IdentifyEntity(
+		context.Background(),
+		filters,
+		execResp,
+		tidentitytype.TypeCategoryUser,
+	)
 
 	assert.NoError(suite.T(), err)
 	assert.Nil(suite.T(), result)
@@ -1263,7 +1313,12 @@ func (suite *IdentifyingExecutorTestSuite) TestIdentifyEntity_WithEntityID_Empty
 	suite.mockEntityProvider.On("IdentifyEntity", mock.Anything, map[string]interface{}{userAttributeUserID: ""}).
 		Return(&emptyID, nil)
 
-	result, err := suite.executor.IdentifyEntity(context.Background(), filters, execResp, entitytype.TypeCategoryUser)
+	result, err := suite.executor.IdentifyEntity(
+		context.Background(),
+		filters,
+		execResp,
+		tidentitytype.TypeCategoryUser,
+	)
 
 	assert.NoError(suite.T(), err)
 	assert.Nil(suite.T(), result)

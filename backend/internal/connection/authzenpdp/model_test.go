@@ -11,11 +11,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/kmprovider/defaultkm"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth/httpauth"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 func TestMain(m *testing.M) {
@@ -35,22 +37,22 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		panic(err)
 	}
-	cmodels.SetConfigCryptoProvider(cryptoProvider)
+	providers.SetConfigCryptoProvider(cryptoProvider)
 	os.Exit(m.Run())
 }
 
 func TestConnectionRequestJSONRoundTrip(t *testing.T) {
 	retries := 2
-	request := ConnectionRequest{
+	request := tidauthzenpdp.ConnectionRequest{
 		Name:          "AuthZEN PDP",
 		Description:   "Test connection",
 		Endpoint:      "https://pdp.example.com/access/v1/evaluation",
 		BatchEndpoint: "https://pdp.example.com/access/v1/evaluations",
 		TimeoutMS:     1000,
 		RetryCount:    &retries,
-		SubjectAttributeMappings: []SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "Customer",
-			Attributes: []SubjectAttributeRow{{Attribute: "email", PDPAttribute: "mail"}},
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{{Attribute: "email", PDPAttribute: "mail"}},
 		}},
 	}
 
@@ -59,20 +61,20 @@ func TestConnectionRequestJSONRoundTrip(t *testing.T) {
 	require.Contains(t, string(data), `"endpoint":"https://pdp.example.com/access/v1/evaluation"`)
 	require.Contains(t, string(data), `"batchEndpoint":"https://pdp.example.com/access/v1/evaluations"`)
 
-	var decoded ConnectionRequest
+	var decoded tidauthzenpdp.ConnectionRequest
 	require.NoError(t, json.Unmarshal(data, &decoded))
 	require.Equal(t, request, decoded)
 }
 
 func TestConnectionRequestUnmarshalRejectsInvalidEndpoint(t *testing.T) {
-	var request ConnectionRequest
+	var request tidauthzenpdp.ConnectionRequest
 
 	err := json.Unmarshal([]byte(`{"endpoint":42}`), &request)
 	require.Error(t, err)
 }
 
 func TestConnectionRequestUnmarshalAllowsNullEndpoint(t *testing.T) {
-	var request ConnectionRequest
+	var request tidauthzenpdp.ConnectionRequest
 
 	require.NoError(t, json.Unmarshal([]byte(`{"name":"PDP","endpoint":null}`), &request))
 	require.Equal(t, "PDP", request.Name)
@@ -145,12 +147,12 @@ func TestValidateConnectionRequiresHTTPSForRemoteAuthenticatedEndpoints(t *testi
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			typeProperty, err := cmodels.NewProperty(outboundauth.PropertyKeyType, strings.ToLower(tt.scheme), false)
+			typeProperty, err := providers.NewProperty(outboundauth.PropertyKeyType, strings.ToLower(tt.scheme), false)
 			require.NoError(t, err)
-			err = validateConnection(AuthZENPDPConnection{
+			err = validateConnection(tidauthzenpdp.AuthZENPDPConnection{
 				Endpoint:                 tt.endpoint,
 				BatchEndpoint:            tt.batch,
-				AuthenticationProperties: []cmodels.Property{*typeProperty},
+				AuthenticationProperties: []providers.Property{*typeProperty},
 			})
 			if tt.valid {
 				require.NoError(t, err)
@@ -163,13 +165,13 @@ func TestValidateConnectionRequiresHTTPSForRemoteAuthenticatedEndpoints(t *testi
 
 func TestFromRequestPreservesNativeSubjectMappings(t *testing.T) {
 	retries := 2
-	connection, err := ConnectionFromRequest(ConnectionRequest{
+	connection, err := ConnectionFromRequest(tidauthzenpdp.ConnectionRequest{
 		Name:          "PDP",
 		Endpoint:      "https://pdp.example.com",
 		BatchEndpoint: "https://pdp.example.com/batch",
-		SubjectAttributeMappings: []SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: " Customer ",
-			Attributes: []SubjectAttributeRow{
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{
 				{Attribute: " email ", PDPAttribute: " mail "},
 				{Attribute: ""},
 			},
@@ -184,14 +186,14 @@ func TestFromRequestPreservesNativeSubjectMappings(t *testing.T) {
 }
 
 func TestToResponseSerializesConnection(t *testing.T) {
-	response := ToResponse(AuthZENPDPConnection{
+	response := ToResponse(tidauthzenpdp.AuthZENPDPConnection{
 		ID:                       "pdp-1",
 		Name:                     "PDP",
 		Endpoint:                 "https://pdp.example.com/access/v1/evaluation",
 		BatchEndpoint:            "https://pdp.example.com/access/v1/evaluations",
 		TimeoutMS:                1000,
 		RetryCount:               2,
-		SubjectAttributeMappings: []SubjectAttributeMapping{{EntityType: "Customer"}},
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{EntityType: "Customer"}},
 	})
 
 	require.Equal(t, "pdp-1", response.ID)
@@ -214,7 +216,7 @@ func TestAuthenticationPropertiesRejectsInvalidAPIKeyHeaders(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := ConnectionFromRequest(ConnectionRequest{Authentication: &outboundauth.Authentication{
+			_, err := ConnectionFromRequest(tidauthzenpdp.ConnectionRequest{Authentication: &tidservices.Authentication{
 				Type: string(outboundauth.TypeAPIKey), Properties: map[string]string{test.header: test.value},
 			}}, config.AuthZENPDPConfig{})
 			require.Error(t, err)
@@ -225,26 +227,26 @@ func TestAuthenticationPropertiesRejectsInvalidAPIKeyHeaders(t *testing.T) {
 func TestAuthenticationPropertiesRequiresSelectedCredentials(t *testing.T) {
 	tests := []struct {
 		name    string
-		request outboundauth.Authentication
+		request tidservices.Authentication
 	}{
-		{name: "none with bearer", request: outboundauth.Authentication{
+		{name: "none with bearer", request: tidservices.Authentication{
 			Type: string(outboundauth.TypeNone), Properties: map[string]string{"token": "token"},
 		}},
-		{name: "bearer without bearer credentials", request: outboundauth.Authentication{
+		{name: "bearer without bearer credentials", request: tidservices.Authentication{
 			Type: string(outboundauth.TypeBearer),
 		}},
-		{name: "bearer with masked token", request: outboundauth.Authentication{
+		{name: "bearer with masked token", request: tidservices.Authentication{
 			Type: string(outboundauth.TypeBearer), Properties: map[string]string{"token": "******"},
 		}},
-		{name: "basic with masked password", request: outboundauth.Authentication{
+		{name: "basic with masked password", request: tidservices.Authentication{
 			Type: string(outboundauth.TypeBasic), Properties: map[string]string{
 				"username": "client", "password": "******",
 			},
 		}},
-		{name: "basic with API key credentials", request: outboundauth.Authentication{
+		{name: "basic with API key credentials", request: tidservices.Authentication{
 			Type: string(outboundauth.TypeBasic), Properties: map[string]string{"X-API-Key": "secret"},
 		}},
-		{name: "API key with invalid header", request: outboundauth.Authentication{
+		{name: "API key with invalid header", request: tidservices.Authentication{
 			Type:       string(outboundauth.TypeAPIKey),
 			Properties: map[string]string{"X-API-Key": "secret", "Bad Header": "token"},
 		}},
@@ -252,24 +254,27 @@ func TestAuthenticationPropertiesRequiresSelectedCredentials(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := ConnectionFromRequest(ConnectionRequest{Authentication: &test.request}, config.AuthZENPDPConfig{})
+			_, err := ConnectionFromRequest(
+				tidauthzenpdp.ConnectionRequest{Authentication: &test.request},
+				config.AuthZENPDPConfig{},
+			)
 			require.Error(t, err)
 		})
 	}
 }
 
 func TestUpdateAuthenticationRetainsOnlySubmittedMaskedHeaders(t *testing.T) {
-	current := AuthZENPDPConnection{
+	current := tidauthzenpdp.AuthZENPDPConnection{
 		Endpoint:      "https://pdp.example.com/evaluation",
 		BatchEndpoint: "https://pdp.example.com/evaluations",
 	}
-	current.AuthenticationProperties = testAuthProperties(t, outboundauth.Authentication{
+	current.AuthenticationProperties = testAuthProperties(t, tidservices.Authentication{
 		Type: string(outboundauth.TypeAPIKey),
 		Properties: map[string]string{
 			"X-First-Key": "first-secret", "X-Second-Key": "second-secret",
 		},
 	})
-	request := &outboundauth.Authentication{Type: string(outboundauth.TypeAPIKey),
+	request := &tidservices.Authentication{Type: string(outboundauth.TypeAPIKey),
 		Properties: map[string]string{"X-Second-Key": "******", "X-Third-Key": "third-secret"}}
 	merged, err := outboundauth.UpdateProperties(request, current.AuthenticationProperties,
 		[]string{current.Endpoint, current.BatchEndpoint}, []string{current.Endpoint, current.BatchEndpoint},
@@ -304,11 +309,11 @@ func TestUpdateAuthenticationRetainsMaskedBearerAndBasicCredentials(t *testing.T
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			current := AuthZENPDPConnection{Endpoint: "https://pdp.example.com/evaluation"}
-			current.AuthenticationProperties = testAuthProperties(t, outboundauth.Authentication{
+			current := tidauthzenpdp.AuthZENPDPConnection{Endpoint: "https://pdp.example.com/evaluation"}
+			current.AuthenticationProperties = testAuthProperties(t, tidservices.Authentication{
 				Type: string(test.authType), Properties: test.stored,
 			})
-			request := &outboundauth.Authentication{Type: string(test.authType), Properties: test.request}
+			request := &tidservices.Authentication{Type: string(test.authType), Properties: test.request}
 			merged, err := outboundauth.UpdateProperties(request, current.AuthenticationProperties,
 				[]string{current.Endpoint}, []string{current.Endpoint},
 				httpauth.SupportedTypes(), httpauth.CanonicalizeForUpdate, httpauth.Canonicalize)
@@ -326,15 +331,15 @@ func TestUpdateAuthenticationRetainsMaskedBearerAndBasicCredentials(t *testing.T
 }
 
 func TestRuntimeConfigPreservesSubjectAttributeMappings(t *testing.T) {
-	connection := AuthZENPDPConnection{
-		SubjectAttributeMappings: []SubjectAttributeMapping{
+	connection := tidauthzenpdp.AuthZENPDPConnection{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{
 			{
 				EntityType: "Agent",
-				Attributes: []SubjectAttributeRow{{Attribute: "status", PDPAttribute: "agent_status"}},
+				Attributes: []tidauthzenpdp.SubjectAttributeRow{{Attribute: "status", PDPAttribute: "agent_status"}},
 			},
 			{
 				EntityType: "Customer",
-				Attributes: []SubjectAttributeRow{{Attribute: "status", PDPAttribute: "customer_status"}},
+				Attributes: []tidauthzenpdp.SubjectAttributeRow{{Attribute: "status", PDPAttribute: "customer_status"}},
 			},
 		},
 	}
@@ -346,9 +351,9 @@ func TestRuntimeConfigPreservesSubjectAttributeMappings(t *testing.T) {
 	require.Equal(t, "customer_status", connection.SubjectAttributeMappings[1].Attributes[0].PDPAttribute)
 }
 
-func testAuthProperties(t *testing.T, authentication outboundauth.Authentication) []cmodels.Property {
+func testAuthProperties(t *testing.T, authentication tidservices.Authentication) []providers.Property {
 	t.Helper()
-	config, err := httpauth.Canonicalize(authentication.Config())
+	config, err := httpauth.Canonicalize(outboundauth.ConfigOf(&authentication))
 	require.NoError(t, err)
 	properties, err := outboundauth.ToProperties(config)
 	require.NoError(t, err)

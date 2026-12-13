@@ -12,6 +12,9 @@ import (
 	"slices"
 	"strings"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -101,7 +104,7 @@ type InboundClientServiceInterface interface {
 // SharedTypeResolver names the sharing resource type an entity category is shareable under. The entity
 // service implements it from the categories the owning packages register.
 type SharedTypeResolver interface {
-	GetSharedResourceType(category providers.EntityCategory) (sharing.ResourceType, bool)
+	GetSharedResourceType(category providers.EntityCategory) (tidsharing.ResourceType, bool)
 }
 
 type inboundClientService struct {
@@ -1697,7 +1700,7 @@ func (s *inboundClientService) validateLayoutID(ctx context.Context, layoutID st
 func (s *inboundClientService) validateAllowedUserTypes(
 	ctx context.Context, allowedUserTypes []string,
 ) error {
-	return s.validateAllowedEntityTypes(ctx, entitytype.TypeCategoryUser, allowedUserTypes,
+	return s.validateAllowedEntityTypes(ctx, tidentitytype.TypeCategoryUser, allowedUserTypes,
 		ErrFKInvalidUserType, ErrUserSchemaLookupFailed)
 }
 
@@ -1712,7 +1715,7 @@ func (s *inboundClientService) validateAllowedAgentTypes(
 	if slices.Contains(allowedAgentTypes, providers.AnyAgentType) {
 		return ErrFKAnyAgentTypeNotAlone
 	}
-	return s.validateAllowedEntityTypes(ctx, entitytype.TypeCategoryAgent, allowedAgentTypes,
+	return s.validateAllowedEntityTypes(ctx, tidentitytype.TypeCategoryAgent, allowedAgentTypes,
 		ErrFKInvalidAgentType, ErrAgentSchemaLookupFailed)
 }
 
@@ -1721,7 +1724,7 @@ func (s *inboundClientService) validateAllowedAgentTypes(
 // returned when the entity type service itself fails, so the caller can tell a client validation
 // failure from a server fault.
 func (s *inboundClientService) validateAllowedEntityTypes(
-	ctx context.Context, category entitytype.TypeCategory, allowedTypes []string,
+	ctx context.Context, category tidentitytype.TypeCategory, allowedTypes []string,
 	invalidErr, lookupErr error,
 ) error {
 	if len(allowedTypes) == 0 || s.entityType == nil {
@@ -1776,7 +1779,7 @@ func (s *inboundClientService) validateSubjectAttributeMapping(
 		// identifies a single user, required so every user of the type has it (a stable sub), and
 		// string-backed so it can be emitted as the string sub claim.
 		attrs, svcErr := s.entityType.GetAttributes(
-			security.WithRuntimeContext(ctx), entitytype.TypeCategoryUser, entityType,
+			security.WithRuntimeContext(ctx), tidentitytype.TypeCategoryUser, entityType,
 			entitytype.AttributeFilter{
 				AllowNonCredential: true,
 				RequiredOnly:       true,
@@ -1917,7 +1920,7 @@ func (s *inboundClientService) resolveValidUserAttributes(
 	validAttrs := make(map[string]bool)
 	for _, entityTypeName := range allowedEntityTypes {
 		attrInfos, svcErr := s.entityType.GetAttributes(
-			security.WithRuntimeContext(ctx), entitytype.TypeCategoryUser, entityTypeName,
+			security.WithRuntimeContext(ctx), tidentitytype.TypeCategoryUser, entityTypeName,
 			entitytype.AttributeFilter{AllowNonCredential: true})
 		if svcErr != nil {
 			if svcErr.Type == tidcommon.ServerErrorType {
@@ -2363,7 +2366,7 @@ func (s *inboundClientService) walkReferencedFlows(
 	return nil
 }
 
-func containsFlowType(targets []flowmgt.CallTarget, flowType providers.FlowType) bool {
+func containsFlowType(targets []tidflow.CallTarget, flowType providers.FlowType) bool {
 	for _, target := range targets {
 		if target.FlowType == flowType {
 			return true

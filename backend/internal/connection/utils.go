@@ -4,15 +4,15 @@
 package connection
 
 import (
-	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
 	"github.com/thunder-id/thunderid/internal/system/filter"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // smsVendorName returns the connection vendor name for a message provider, or false when the
 // provider has no registered vendor (such instances are not exposed by /connections).
-func smsVendorName(provider ncommon.NotificationProviderType) (string, bool) {
+func smsVendorName(provider tidnotificationsender.NotificationProviderType) (string, bool) {
 	for _, vendor := range smsBackedVendors {
 		if vendor.provider == provider {
 			return vendor.name, true
@@ -23,7 +23,7 @@ func smsVendorName(provider ncommon.NotificationProviderType) (string, bool) {
 
 // emailVendorName returns the connection vendor name for an email provider, or false when the
 // provider has no registered vendor (such instances are not exposed by /connections).
-func emailVendorName(provider ncommon.NotificationProviderType) (string, bool) {
+func emailVendorName(provider tidnotificationsender.NotificationProviderType) (string, bool) {
 	for _, vendor := range emailBackedVendors {
 		if vendor.provider == provider {
 			return vendor.name, true

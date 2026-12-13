@@ -21,6 +21,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
@@ -166,7 +167,7 @@ func (s *ExportServiceAuditTestSuite) TestExportResources_PublishesOneEventPerRe
 			}
 			bus, published := newRecordingBus(s.T())
 
-			response, _ := s.service(bus).ExportResources(adminContext(), &ExportRequest{
+			response, _ := s.service(bus).ExportResources(adminContext(), &tidexport.ExportRequest{
 				Applications: append(append([]string{}, tc.held...), tc.missing...),
 			})
 
@@ -209,7 +210,8 @@ func (s *ExportServiceAuditTestSuite) TestReadResources_PublishesNothing() {
 	s.holds("app-a")
 	bus := eventbusmock.NewEventBusInterfaceMock(s.T())
 
-	response, svcErr := s.service(bus).ReadResources(adminContext(), &ExportRequest{Applications: []string{"app-a"}})
+	response, svcErr := s.service(bus).
+		ReadResources(adminContext(), &tidexport.ExportRequest{Applications: []string{"app-a"}})
 
 	s.Require().Nil(svcErr)
 	s.Len(response.Files, 1)
@@ -222,7 +224,7 @@ func (s *ExportServiceAuditTestSuite) TestExportResources_SucceedsWhenTheBusRefu
 	failing.EXPECT().Publish(mock.Anything, mock.Anything).Return(errors.New("audit queue is full")).Once()
 
 	response, svcErr := s.service(failing).ExportResources(adminContext(),
-		&ExportRequest{Applications: []string{"app-a"}})
+		&tidexport.ExportRequest{Applications: []string{"app-a"}})
 
 	s.Require().Nil(svcErr)
 	s.Len(response.Files, 1)

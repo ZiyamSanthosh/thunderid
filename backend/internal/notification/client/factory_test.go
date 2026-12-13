@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -14,8 +15,8 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 type ClientFactoryTestSuite struct {
@@ -55,16 +56,16 @@ func (suite *ClientFactoryTestSuite) TestNewNotificationClientFactory() {
 func (suite *ClientFactoryTestSuite) TestGetClient() {
 	cases := []struct {
 		name     string
-		sender   common.NotificationSenderDTO
+		sender   tidnotificationsender.NotificationSenderDTO
 		expected string
 	}{
 		{
 			name: "twilio",
-			sender: common.NotificationSenderDTO{
+			sender: tidnotificationsender.NotificationSenderDTO{
 				Name:     "Test Twilio",
-				Type:     common.NotificationSenderTypeMessage,
-				Provider: common.NotificationProviderTypeTwilio,
-				Properties: []cmodels.Property{
+				Type:     tidnotificationsender.NotificationSenderTypeMessage,
+				Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+				Properties: []providers.Property{
 					createTestProperty("account_sid", "AC00112233445566778899aabbccddeeff", true),
 					createTestProperty("auth_token", "test-token", true),
 					createTestProperty("sender_id", "+15551234567", false),
@@ -74,11 +75,11 @@ func (suite *ClientFactoryTestSuite) TestGetClient() {
 		},
 		{
 			name: "vonage",
-			sender: common.NotificationSenderDTO{
+			sender: tidnotificationsender.NotificationSenderDTO{
 				Name:     "Test Vonage",
-				Type:     common.NotificationSenderTypeMessage,
-				Provider: common.NotificationProviderTypeVonage,
-				Properties: []cmodels.Property{
+				Type:     tidnotificationsender.NotificationSenderTypeMessage,
+				Provider: tidnotificationsender.NotificationProviderTypeVonage,
+				Properties: []providers.Property{
 					createTestProperty("api_key", "test-key", true),
 					createTestProperty("api_secret", "test-secret", true),
 					createTestProperty("sender_id", "TestSender", false),
@@ -88,11 +89,11 @@ func (suite *ClientFactoryTestSuite) TestGetClient() {
 		},
 		{
 			name: "custom",
-			sender: common.NotificationSenderDTO{
+			sender: tidnotificationsender.NotificationSenderDTO{
 				Name:     "Test Custom",
-				Type:     common.NotificationSenderTypeMessage,
-				Provider: common.NotificationProviderTypeCustom,
-				Properties: []cmodels.Property{
+				Type:     tidnotificationsender.NotificationSenderTypeMessage,
+				Provider: tidnotificationsender.NotificationProviderTypeCustom,
+				Properties: []providers.Property{
 					createTestProperty("url", "https://api.example.com/sms", false),
 					createTestProperty("http_method", "POST", false),
 					createTestProperty("content_type", "JSON", false),
@@ -102,11 +103,11 @@ func (suite *ClientFactoryTestSuite) TestGetClient() {
 		},
 		{
 			name: "smtp",
-			sender: common.NotificationSenderDTO{
+			sender: tidnotificationsender.NotificationSenderDTO{
 				Name:     "Test SMTP",
-				Type:     common.NotificationSenderTypeEmail,
-				Provider: common.NotificationProviderTypeSMTP,
-				Properties: []cmodels.Property{
+				Type:     tidnotificationsender.NotificationSenderTypeEmail,
+				Provider: tidnotificationsender.NotificationProviderTypeSMTP,
+				Properties: []providers.Property{
 					createTestProperty(common.SMTPPropKeyHost, "smtp.example.com", false),
 					createTestProperty(common.SMTPPropKeyPort, "587", false),
 					createTestProperty(common.SMTPPropKeyFromAddress, "noreply@example.com", false),
@@ -127,25 +128,25 @@ func (suite *ClientFactoryTestSuite) TestGetClient() {
 }
 
 func (suite *ClientFactoryTestSuite) TestGetClientWithError() {
-	makeInvalidSecretProps := func(propName string) []cmodels.Property {
+	makeInvalidSecretProps := func(propName string) []providers.Property {
 		jsonStr := `[{"name":"` + propName + `","value":"not-encrypted-value","isSecret":true}` + `]`
-		props, err := cmodels.DeserializePropertiesFromJSON(jsonStr)
+		props, err := providers.DeserializePropertiesFromJSON(jsonStr)
 		if err != nil {
-			return []cmodels.Property{}
+			return []providers.Property{}
 		}
 		return props
 	}
 
 	cases := []struct {
 		name   string
-		sender common.NotificationSenderDTO
+		sender tidnotificationsender.NotificationSenderDTO
 	}{
 		{
 			name: "twilio_decryption_error",
-			sender: common.NotificationSenderDTO{
+			sender: tidnotificationsender.NotificationSenderDTO{
 				Name:     "Bad Twilio",
-				Type:     common.NotificationSenderTypeMessage,
-				Provider: common.NotificationProviderTypeTwilio,
+				Type:     tidnotificationsender.NotificationSenderTypeMessage,
+				Provider: tidnotificationsender.NotificationProviderTypeTwilio,
 				// account_sid is required and marked secret but value will fail decryption
 				Properties: append(makeInvalidSecretProps("account_sid"),
 					createTestProperty("auth_token", "test-token", true)),
@@ -153,20 +154,20 @@ func (suite *ClientFactoryTestSuite) TestGetClientWithError() {
 		},
 		{
 			name: "vonage_decryption_error",
-			sender: common.NotificationSenderDTO{
+			sender: tidnotificationsender.NotificationSenderDTO{
 				Name:     "Bad Vonage",
-				Type:     common.NotificationSenderTypeMessage,
-				Provider: common.NotificationProviderTypeVonage,
+				Type:     tidnotificationsender.NotificationSenderTypeMessage,
+				Provider: tidnotificationsender.NotificationProviderTypeVonage,
 				Properties: append(makeInvalidSecretProps("api_key"),
 					createTestProperty("api_secret", "test-secret", true)),
 			},
 		},
 		{
 			name: "custom_decryption_error",
-			sender: common.NotificationSenderDTO{
+			sender: tidnotificationsender.NotificationSenderDTO{
 				Name:     "Bad Custom",
-				Type:     common.NotificationSenderTypeMessage,
-				Provider: common.NotificationProviderTypeCustom,
+				Type:     tidnotificationsender.NotificationSenderTypeMessage,
+				Provider: tidnotificationsender.NotificationProviderTypeCustom,
 				// url is secret here and invalid ciphertext
 				Properties: makeInvalidSecretProps("url"),
 			},
@@ -186,7 +187,7 @@ func (suite *ClientFactoryTestSuite) TestGetClientWithError() {
 }
 
 func (suite *ClientFactoryTestSuite) TestGetClient_InvalidProvider() {
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		Name:     "Test Sender",
 		Provider: "invalid-provider",
 	}
@@ -198,7 +199,7 @@ func (suite *ClientFactoryTestSuite) TestGetClient_InvalidProvider() {
 	suite.Equal(ErrorInvalidProvider.Code, err.Code)
 }
 
-func createTestProperty(name, value string, isSecret bool) cmodels.Property {
-	prop, _ := cmodels.NewProperty(name, value, isSecret)
+func createTestProperty(name, value string, isSecret bool) providers.Property {
+	prop, _ := providers.NewProperty(name, value, isSecret)
 	return *prop
 }

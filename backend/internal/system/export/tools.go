@@ -8,6 +8,8 @@ import (
 	"fmt"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
 )
 
 // RegisterMCPTools registers the export as an MCP tool that answers as POST /export does.
@@ -20,7 +22,7 @@ func RegisterMCPTools(server *mcp.Server, service ExportServiceInterface) {
 			`back to the user.`,
 		// It changes nothing, but it is not marked read-only: a client runs read-only tools without asking,
 		// and an export outside a control plane returns secret values.
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ExportRequest) (
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in tidexport.ExportRequest) (
 		*mcp.CallToolResult, *JSONExportResponse, error) {
 		exported, svcErr := service.ExportResources(ctx, &in)
 		if svcErr != nil {

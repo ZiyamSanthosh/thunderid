@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/system/config"
@@ -85,8 +86,8 @@ func (s *DeclarativeResourceTestSuite) TestLayoutExporter_ValidateResource_Inval
 func (s *DeclarativeResourceTestSuite) TestLayoutExporter_GetAllResourceIDs_Success() {
 	// Arrange
 	mockService := NewLayoutMgtServiceInterfaceMock(s.T())
-	layoutList := &LayoutList{
-		Layouts: []Layout{
+	layoutList := &tidlayout.LayoutList{
+		Layouts: []tidlayout.Layout{
 			{ID: "layout-001", DisplayName: "Layout 1"},
 			{ID: "layout-002", DisplayName: "Layout 2"},
 			{ID: "layout-003", DisplayName: "Layout 3"},
@@ -110,7 +111,7 @@ func (s *DeclarativeResourceTestSuite) TestLayoutExporter_GetAllResourceIDs_Serv
 	// Arrange
 	serviceErr := &tidcommon.ServiceError{Error: tidcommon.I18nMessage{DefaultValue: "Database error"}}
 	mockService := NewLayoutMgtServiceInterfaceMock(s.T())
-	mockService.EXPECT().GetLayoutList(mock.Anything, 100, 0).Return(&LayoutList{}, serviceErr).Once()
+	mockService.EXPECT().GetLayoutList(mock.Anything, 100, 0).Return(&tidlayout.LayoutList{}, serviceErr).Once()
 	exporter := &layoutExporter{service: mockService}
 
 	// Act
@@ -125,7 +126,10 @@ func (s *DeclarativeResourceTestSuite) TestLayoutExporter_GetAllResourceIDs_Serv
 func (s *DeclarativeResourceTestSuite) TestLayoutExporter_GetAllResourceIDs_EmptyList() {
 	// Arrange
 	mockService := NewLayoutMgtServiceInterfaceMock(s.T())
-	mockService.EXPECT().GetLayoutList(mock.Anything, 100, 0).Return(&LayoutList{Layouts: []Layout{}}, nil).Once()
+	mockService.EXPECT().
+		GetLayoutList(mock.Anything, 100, 0).
+		Return(&tidlayout.LayoutList{Layouts: []tidlayout.Layout{}}, nil).
+		Once()
 	exporter := &layoutExporter{service: mockService}
 
 	// Act
@@ -141,7 +145,7 @@ func (s *DeclarativeResourceTestSuite) TestLayoutExporter_GetResourceByID_Succes
 	layoutConfig := map[string]interface{}{"type": "centered"}
 	layoutJSON, _ := json.Marshal(layoutConfig)
 	mockService := NewLayoutMgtServiceInterfaceMock(s.T())
-	layout := &Layout{
+	layout := &tidlayout.Layout{
 		ID:          "layout-001",
 		DisplayName: "Centered Layout",
 		Description: "A centered layout",
@@ -158,7 +162,7 @@ func (s *DeclarativeResourceTestSuite) TestLayoutExporter_GetResourceByID_Succes
 	s.NotNil(resource)
 	s.Equal("Centered Layout", displayName)
 
-	retrievedLayout, ok := resource.(*Layout)
+	retrievedLayout, ok := resource.(*tidlayout.Layout)
 	s.True(ok)
 	s.Equal("layout-001", retrievedLayout.ID)
 	s.Equal("Centered Layout", retrievedLayout.DisplayName)
@@ -168,7 +172,7 @@ func (s *DeclarativeResourceTestSuite) TestLayoutExporter_GetResourceByID_NotFou
 	// Arrange
 	serviceErr := &tidcommon.ServiceError{Error: tidcommon.I18nMessage{DefaultValue: "Layout not found"}}
 	mockService := NewLayoutMgtServiceInterfaceMock(s.T())
-	mockService.EXPECT().GetLayout(mock.Anything, "non-existent").Return(&Layout{}, serviceErr).Once()
+	mockService.EXPECT().GetLayout(mock.Anything, "non-existent").Return(&tidlayout.Layout{}, serviceErr).Once()
 	exporter := &layoutExporter{service: mockService}
 
 	// Act
@@ -224,7 +228,7 @@ func (s *DeclarativeResourceTestSuite) TestValidateLayoutForDeclarativeResource_
 	layoutConfig := map[string]interface{}{"type": "centered"}
 	layoutJSON, _ := json.Marshal(layoutConfig)
 
-	layout := &Layout{
+	layout := &tidlayout.Layout{
 		ID:          "layout1",
 		DisplayName: "Test Layout",
 		Description: "A test layout",
@@ -237,7 +241,7 @@ func (s *DeclarativeResourceTestSuite) TestValidateLayoutForDeclarativeResource_
 }
 
 func (s *DeclarativeResourceTestSuite) TestValidateLayoutForDeclarativeResource_EmptyDisplayName() {
-	layout := &Layout{
+	layout := &tidlayout.Layout{
 		ID:          "layout1",
 		DisplayName: "   ",
 		Layout:      json.RawMessage(`{"type": "centered"}`),
@@ -250,7 +254,7 @@ func (s *DeclarativeResourceTestSuite) TestValidateLayoutForDeclarativeResource_
 }
 
 func (s *DeclarativeResourceTestSuite) TestValidateLayoutForDeclarativeResource_EmptyID() {
-	layout := &Layout{
+	layout := &tidlayout.Layout{
 		ID:          "",
 		DisplayName: "Layout",
 		Layout:      json.RawMessage(`{"type": "centered"}`),
@@ -263,7 +267,7 @@ func (s *DeclarativeResourceTestSuite) TestValidateLayoutForDeclarativeResource_
 }
 
 func (s *DeclarativeResourceTestSuite) TestValidateLayoutForDeclarativeResource_EmptyLayout() {
-	layout := &Layout{
+	layout := &tidlayout.Layout{
 		ID:          "layout1",
 		DisplayName: "Test",
 		Layout:      json.RawMessage{},
@@ -276,7 +280,7 @@ func (s *DeclarativeResourceTestSuite) TestValidateLayoutForDeclarativeResource_
 }
 
 func (s *DeclarativeResourceTestSuite) TestValidateLayoutForDeclarativeResource_InvalidJSON() {
-	layout := &Layout{
+	layout := &tidlayout.Layout{
 		ID:          "layout1",
 		DisplayName: "Test",
 		Layout:      json.RawMessage(`{invalid json}`),
@@ -329,7 +333,7 @@ func (s *DeclarativeResourceTestSuite) TestLayoutExporter_ValidateResource_Empty
 
 	exporter := &layoutExporter{}
 
-	layout := &Layout{
+	layout := &tidlayout.Layout{
 		ID:          "layout1",
 		DisplayName: "Layout Without Config",
 		Description: "This layout has no configuration",
@@ -359,13 +363,13 @@ layout:
 	s.NoError(err)
 	s.NotNil(result)
 
-	layout, ok := result.(*Layout)
+	layout, ok := result.(*tidlayout.Layout)
 	s.True(ok)
 	s.Equal("layout-wrapper-test", layout.ID)
 }
 
 func (s *DeclarativeResourceTestSuite) TestValidateLayoutWrapper() {
-	layout := &Layout{
+	layout := &tidlayout.Layout{
 		ID:          "layout1",
 		DisplayName: "Test",
 		Layout:      json.RawMessage(`{"type": "centered"}`),
@@ -376,7 +380,7 @@ func (s *DeclarativeResourceTestSuite) TestValidateLayoutWrapper() {
 }
 
 func (s *DeclarativeResourceTestSuite) TestValidateLayoutWrapper_DBStoreDuplicate() {
-	layout := &Layout{
+	layout := &tidlayout.Layout{
 		ID:          "layout1",
 		DisplayName: "Test",
 		Layout:      json.RawMessage(`{"type": "centered"}`),
@@ -391,7 +395,7 @@ func (s *DeclarativeResourceTestSuite) TestValidateLayoutWrapper_DBStoreDuplicat
 }
 
 func (s *DeclarativeResourceTestSuite) TestValidateLayoutWrapper_DBStoreError() {
-	layout := &Layout{
+	layout := &tidlayout.Layout{
 		ID:          "layout1",
 		DisplayName: "Test",
 		Layout:      json.RawMessage(`{"type": "centered"}`),
@@ -412,7 +416,7 @@ func (s *DeclarativeResourceTestSuite) TestValidateLayoutWrapper_InvalidType() {
 }
 
 func (s *DeclarativeResourceTestSuite) TestValidateLayoutWrapper_ProjectRequired() {
-	layout := &Layout{ID: "layout-1", DisplayName: "Layout", Layout: json.RawMessage(`{"a": 1}`)}
+	layout := &tidlayout.Layout{ID: "layout-1", DisplayName: "Layout", Layout: json.RawMessage(`{"a": 1}`)}
 
 	err := validateLayoutWrapper(layout, nil, true)
 	s.Error(err)

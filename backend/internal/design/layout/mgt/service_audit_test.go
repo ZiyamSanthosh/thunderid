@@ -19,6 +19,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
 )
 
@@ -147,13 +148,13 @@ func (suite *LayoutServiceAuditTestSuite) requireOnlyEvent(name string, action a
 }
 
 func (suite *LayoutServiceAuditTestSuite) TestCreateLayout_PublishesOneEventPerAttempt() {
-	request := func() CreateLayoutRequestWithID {
-		return CreateLayoutRequestWithID{ID: testAuditLayoutID, Handle: testAuditHandle,
+	request := func() tidlayout.CreateLayoutRequestWithID {
+		return tidlayout.CreateLayoutRequestWithID{ID: testAuditLayoutID, Handle: testAuditHandle,
 			DisplayName: testAuditDisplayName, Description: testAuditDescription, Layout: auditedLayoutContent()}
 	}
 	cases := []struct {
 		name    string
-		request func() CreateLayoutRequestWithID
+		request func() tidlayout.CreateLayoutRequestWithID
 		arrange func()
 		id      string
 		outcome audit.Outcome
@@ -170,7 +171,7 @@ func (suite *LayoutServiceAuditTestSuite) TestCreateLayout_PublishesOneEventPerA
 		},
 		{
 			name: "the request has no display name",
-			request: func() CreateLayoutRequestWithID {
+			request: func() tidlayout.CreateLayoutRequestWithID {
 				r := request()
 				r.DisplayName = ""
 				return r
@@ -213,15 +214,15 @@ func (suite *LayoutServiceAuditTestSuite) TestCreateLayout_PublishesOneEventPerA
 }
 
 func (suite *LayoutServiceAuditTestSuite) TestUpdateLayout_PublishesOneEventPerAttempt() {
-	stored := Layout{ID: testAuditLayoutID, Handle: testAuditHandle, DisplayName: testAuditDisplayName,
+	stored := tidlayout.Layout{ID: testAuditLayoutID, Handle: testAuditHandle, DisplayName: testAuditDisplayName,
 		Layout: auditedLayoutContent()}
-	request := func() UpdateLayoutRequest {
-		return UpdateLayoutRequest{DisplayName: testAuditDisplayName, Description: testAuditDescription,
+	request := func() tidlayout.UpdateLayoutRequest {
+		return tidlayout.UpdateLayoutRequest{DisplayName: testAuditDisplayName, Description: testAuditDescription,
 			Layout: auditedLayoutContent()}
 	}
 	cases := []struct {
 		name    string
-		request func() UpdateLayoutRequest
+		request func() tidlayout.UpdateLayoutRequest
 		arrange func()
 		outcome audit.Outcome
 	}{
@@ -240,7 +241,8 @@ func (suite *LayoutServiceAuditTestSuite) TestUpdateLayout_PublishesOneEventPerA
 			request: request,
 			arrange: func() {
 				suite.store.On("IsLayoutDeclarative", mock.Anything, testAuditLayoutID).Return(false)
-				suite.store.On("GetLayout", mock.Anything, testAuditLayoutID).Return(Layout{}, errLayoutNotFound)
+				suite.store.On("GetLayout", mock.Anything, testAuditLayoutID).
+					Return(tidlayout.Layout{}, errLayoutNotFound)
 			},
 			outcome: audit.OutcomeFailed("lay_1003"),
 		},
@@ -254,7 +256,7 @@ func (suite *LayoutServiceAuditTestSuite) TestUpdateLayout_PublishesOneEventPerA
 		},
 		{
 			name: "the request changes the handle",
-			request: func() UpdateLayoutRequest {
+			request: func() tidlayout.UpdateLayoutRequest {
 				r := request()
 				r.Handle = "another-handle"
 				return r
@@ -364,7 +366,7 @@ func (suite *LayoutServiceAuditTestSuite) TestCreateLayout_SucceedsWhenTheBusRef
 	suite.store.On("IsLayoutHandleConflict", mock.Anything, testAuditHandle, "").Return(false, nil)
 	suite.store.On("CreateLayout", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
-	created, svcErr := suite.service.CreateLayout(adminContext(), CreateLayoutRequestWithID{
+	created, svcErr := suite.service.CreateLayout(adminContext(), tidlayout.CreateLayoutRequestWithID{
 		Handle: testAuditHandle, DisplayName: testAuditDisplayName, Layout: auditedLayoutContent()})
 
 	suite.Nil(svcErr)

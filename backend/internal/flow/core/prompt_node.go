@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -71,7 +72,7 @@ func (n *promptNode) Execute(ctx *providers.NodeContext) (*common.NodeResponse, 
 	nodeResp := &common.NodeResponse{
 		Inputs:         make([]providers.Input, 0),
 		AdditionalData: make(map[string]string),
-		Actions:        make([]common.Action, 0),
+		Actions:        make([]tidflow.Action, 0),
 		RuntimeData:    make(map[string]string),
 	}
 
@@ -222,7 +223,7 @@ func (n *promptNode) applyValidationFailureRePrompt(ctx *providers.NodeContext, 
 	nodeResp.Inputs = rePromptInputs
 
 	if matchingAction != nil {
-		nodeResp.Actions = []common.Action{*matchingAction}
+		nodeResp.Actions = []tidflow.Action{*matchingAction}
 	} else {
 		nodeResp.Actions = n.getAllActions()
 	}
@@ -238,7 +239,7 @@ func (n *promptNode) applyValidationFailureRePrompt(ctx *providers.NodeContext, 
 }
 
 // findActionByRef returns a copy of the action with the given ref, or nil if no match exists.
-func (n *promptNode) findActionByRef(ref string) *common.Action {
+func (n *promptNode) findActionByRef(ref string) *tidflow.Action {
 	if ref == "" {
 		return nil
 	}
@@ -281,7 +282,7 @@ func (n *promptNode) executeLoginOptions(ctx *providers.NodeContext,
 
 	requestedAuthClasses := parseAuthClasses(ctx.RuntimeData[common.RuntimeKeyRequestedAuthClasses])
 	effectivePrompts := n.filterAndOrderPrompts(requestedAuthClasses, authClassToAction)
-	actions := make([]common.Action, 0)
+	actions := make([]tidflow.Action, 0)
 	for _, p := range effectivePrompts {
 		if p.Action != nil {
 			actions = append(actions, *p.Action)
@@ -452,7 +453,7 @@ func (n *promptNode) resolvePromptInputs(ctx *providers.NodeContext, nodeResp *c
 	if hasAllInputs && !hasAction && n.tryAutoSelectSingleAction(ctx) {
 		hasAction = true
 		// Clear actions from response since we auto-selected
-		nodeResp.Actions = make([]common.Action, 0)
+		nodeResp.Actions = make([]tidflow.Action, 0)
 		applyInputDefaults(ctx, n.getInputsForCurrentAction(ctx.CurrentAction))
 	}
 
@@ -675,8 +676,8 @@ func (n *promptNode) getAllInputs() []providers.Input {
 }
 
 // getAllActions returns all actions from prompts.
-func (n *promptNode) getAllActions() []common.Action {
-	actions := make([]common.Action, 0)
+func (n *promptNode) getAllActions() []tidflow.Action {
+	actions := make([]tidflow.Action, 0)
 	for _, prompt := range n.prompts {
 		if prompt.Action != nil {
 			actions = append(actions, *prompt.Action)
@@ -712,7 +713,7 @@ func (n *promptNode) getActionTypeForRef(actionRef string) string {
 // include components matching the given inputs and actions (plus structural components like TEXT
 // and BLOCK containers that are not themselves inputs or actions).
 func (n *promptNode) trimMetaToRequestedInputs(meta interface{}, inputs []providers.Input,
-	actions []common.Action) interface{} {
+	actions []tidflow.Action) interface{} {
 	metaMap, ok := meta.(map[string]interface{})
 	if !ok {
 		return meta

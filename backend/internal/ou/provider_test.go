@@ -14,7 +14,8 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	authnprovidercm "github.com/thunder-id/thunderid/internal/authnprovider/common"
-	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -42,9 +43,9 @@ func TestOUProviderTestSuite(t *testing.T) {
 
 // managementOU is a fully populated management organization unit. Only the runtime subset of its
 // fields may cross the provider contract.
-func managementOU() OrganizationUnit {
+func managementOU() tidou.OrganizationUnit {
 	parent := providerTestParentID
-	return OrganizationUnit{
+	return tidou.OrganizationUnit{
 		ID:                   providerTestOUID,
 		Handle:               "engineering",
 		Name:                 "Engineering",
@@ -90,7 +91,7 @@ func (suite *OUProviderTestSuite) TestGetOrganizationUnitMapsRuntimeFields() {
 // Service errors are returned unchanged alongside a zero organization unit.
 func (suite *OUProviderTestSuite) TestGetOrganizationUnitReturnsServiceError() {
 	suite.mockService.On("GetOrganizationUnit", mock.Anything, providerTestOUID).
-		Return(OrganizationUnit{}, &tidcommon.InternalServerError).Once()
+		Return(tidou.OrganizationUnit{}, &tidcommon.InternalServerError).Once()
 
 	got, svcErr := suite.provider.GetOrganizationUnit(suite.T().Context(), providerTestOUID)
 
@@ -101,7 +102,7 @@ func (suite *OUProviderTestSuite) TestGetOrganizationUnitReturnsServiceError() {
 // The runtime request reaches the service as the management request, and the response is mapped back.
 func (suite *OUProviderTestSuite) TestCreateOrganizationUnitMapsRequestAndResponse() {
 	parent := providerTestParentID
-	suite.mockService.On("CreateOrganizationUnit", mock.Anything, OrganizationUnitRequestWithID{
+	suite.mockService.On("CreateOrganizationUnit", mock.Anything, tidou.OrganizationUnitRequestWithID{
 		ID:          providerTestOUID,
 		Handle:      "engineering",
 		Name:        "Engineering",
@@ -126,7 +127,7 @@ func (suite *OUProviderTestSuite) TestCreateOrganizationUnitMapsRequestAndRespon
 // A conflict from the service is surfaced unchanged so the flow engine can branch on its code.
 func (suite *OUProviderTestSuite) TestCreateOrganizationUnitReturnsServiceError() {
 	suite.mockService.On("CreateOrganizationUnit", mock.Anything, mock.Anything).
-		Return(OrganizationUnit{}, &providers.ErrorOrganizationUnitHandleConflict).Once()
+		Return(tidou.OrganizationUnit{}, &providers.ErrorOrganizationUnitHandleConflict).Once()
 
 	got, svcErr := suite.provider.CreateOrganizationUnit(suite.T().Context(),
 		providers.OrganizationUnitRequestWithID{Handle: "engineering"})
@@ -159,15 +160,15 @@ func (suite *OUProviderTestSuite) TestIsOrganizationUnitExistsDelegates() {
 func (suite *OUProviderTestSuite) TestGetOrganizationUnitChildrenMapsPage() {
 	suite.mockService.On("GetOrganizationUnitChildren", mock.Anything, providerTestOUID, 10, 0,
 		(*tidcommon.FilterGroup)(nil)).
-		Return(&OrganizationUnitListResponse{
+		Return(&tidou.OrganizationUnitListResponse{
 			TotalResults: 2,
 			StartIndex:   1,
 			Count:        1,
-			OrganizationUnits: []OrganizationUnitBasic{{
+			OrganizationUnits: []tidou.OrganizationUnitBasic{{
 				ID: providerTestChildID, Handle: "child", Name: "Child", Description: "Child unit",
 				LogoURL: "https://example.com/child.png", IsReadOnly: true,
 			}},
-			Links: []utils.Link{{Href: "/organization-units?offset=1&limit=1", Rel: "next"}},
+			Links: []tidservices.Link{{Href: "/organization-units?offset=1&limit=1", Rel: "next"}},
 		}, (*tidcommon.ServiceError)(nil)).Once()
 
 	got, svcErr := suite.provider.GetOrganizationUnitChildren(

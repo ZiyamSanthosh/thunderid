@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -55,7 +56,7 @@ func (h *agentHandler) HandleAgentListRequest(w http.ResponseWriter, r *http.Req
 
 	includeDisplay := r.URL.Query().Get(sysutils.QueryParamInclude) == sysutils.IncludeValueDisplay
 
-	var resp *model.AgentListResponse
+	var resp *tidagent.AgentListResponse
 	if query := r.URL.Query(); query.Has(projectIDQueryParam) {
 		resp, svcErr = h.service.GetAgentListByProject(ctx, query.Get(projectIDQueryParam), limit, offset,
 			filters, includeDisplay)
@@ -160,7 +161,7 @@ func (h *agentHandler) HandleAgentPutRequest(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	req, err := sysutils.DecodeJSONBody[model.UpdateAgentRequest](r)
+	req, err := sysutils.DecodeJSONBody[tidagent.UpdateAgentRequest](r)
 	if err != nil {
 		var valErr *sysutils.ValidationError
 		if errors.As(err, &valErr) {
@@ -429,7 +430,7 @@ func (h *agentHandler) HandleOwnedAgentPutRequest(w http.ResponseWriter, r *http
 		writeServiceError(ctx, w, svcErr)
 		return
 	}
-	req, err := sysutils.DecodeJSONBodyStrict[model.UpdateOwnedAgentRequest](r)
+	req, err := sysutils.DecodeJSONBodyStrict[tidagent.UpdateOwnedAgentRequest](r)
 	if err != nil {
 		writeServiceError(ctx, w, &ErrorInvalidRequestFormat)
 		return

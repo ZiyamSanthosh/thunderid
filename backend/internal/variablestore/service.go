@@ -12,6 +12,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	kmprovider "github.com/thunder-id/thunderid/internal/system/kmprovider/common"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -19,13 +20,17 @@ import (
 //
 // A variable's value is returned as it stands, by a read of one and by a listing alike.
 type VariableServiceInterface interface {
-	CreateVariable(ctx context.Context, request VariableRequest) (*Variable, *common.ServiceError)
-	GetVariable(ctx context.Context, name string) (*Variable, *common.ServiceError)
-	ListVariables(ctx context.Context, q listQuery) (*VariableListResponse, *common.ServiceError)
+	CreateVariable(
+		ctx context.Context,
+		request tidvariable.VariableRequest,
+	) (*tidvariable.Variable, *common.ServiceError)
+	GetVariable(ctx context.Context, name string) (*tidvariable.Variable, *common.ServiceError)
+	ListVariables(ctx context.Context, q tidvariable.ListQuery) (
+		*tidvariable.VariableListResponse, *common.ServiceError)
 	// UpdateVariable creates the variable when the name is unused and replaces it when it is used,
 	// reporting which happened so the caller can answer 201 or 200.
-	UpdateVariable(ctx context.Context, name string, request VariableUpdateRequest) (
-		*Variable, bool, *common.ServiceError)
+	UpdateVariable(ctx context.Context, name string, request tidvariable.VariableUpdateRequest) (
+		*tidvariable.Variable, bool, *common.ServiceError)
 	DeleteVariable(ctx context.Context, name string) *common.ServiceError
 	// DeleteVariables removes the named variables, 1 to 100 of them, and returns those it removed. A
 	// name that held nothing is not an error, and is absent from the answer. A positive unchangedFor
@@ -42,7 +47,7 @@ type VariableServiceInterface interface {
 type SecretServiceInterface interface {
 	CreateSecret(ctx context.Context, request SecretRequest) (*Secret, *common.ServiceError)
 	GetSecret(ctx context.Context, name string) (*Secret, *common.ServiceError)
-	ListSecrets(ctx context.Context, q listQuery) (*SecretListResponse, *common.ServiceError)
+	ListSecrets(ctx context.Context, q tidvariable.ListQuery) (*SecretListResponse, *common.ServiceError)
 	// UpdateSecret stores the secret when the name is unused and rotates it when it is used,
 	// reporting which happened.
 	UpdateSecret(ctx context.Context, name string, request SecretUpdateRequest) (
@@ -90,8 +95,8 @@ func newService(store storeInterface, crypto kmprovider.ConfigCryptoProvider,
 }
 
 // CreateVariable creates a variable. Its audit event records the write, not the read that builds the response.
-func (s *service) CreateVariable(ctx context.Context, request VariableRequest) (
-	*Variable, *common.ServiceError) {
+func (s *service) CreateVariable(ctx context.Context, request tidvariable.VariableRequest) (
+	*tidvariable.Variable, *common.ServiceError) {
 	svcErr := s.createVariable(ctx, request)
 	s.publishEvent(ctx, variableCreate, request.Name, svcErr)
 	if svcErr != nil {
@@ -100,7 +105,7 @@ func (s *service) CreateVariable(ctx context.Context, request VariableRequest) (
 	return s.readVariable(ctx, request.Name)
 }
 
-func (s *service) GetVariable(ctx context.Context, name string) (*Variable, *common.ServiceError) {
+func (s *service) GetVariable(ctx context.Context, name string) (*tidvariable.Variable, *common.ServiceError) {
 	if svcErr := validateName(name); svcErr != nil {
 		return nil, svcErr
 	}
@@ -114,15 +119,18 @@ func (s *service) GetVariable(ctx context.Context, name string) (*Variable, *com
 	return variable, nil
 }
 
-func (s *service) ListVariables(ctx context.Context, q listQuery) (
-	*VariableListResponse, *common.ServiceError) {
+func (s *service) ListVariables(ctx context.Context, q tidvariable.ListQuery) (
+	*tidvariable.VariableListResponse, *common.ServiceError) {
+	if svcErr := validateListQuery(q); svcErr != nil {
+		return nil, svcErr
+	}
 	variables, total, err := s.store.ListVariables(ctx, q)
 	if err != nil {
 		return nil, s.unexpected(ctx, "failed to list variables", err)
 	}
-	return &VariableListResponse{
+	return &tidvariable.VariableListResponse{
 		TotalResults: total,
-		StartIndex:   q.offset + 1,
+		StartIndex:   q.Offset + 1,
 		Count:        len(variables),
 		Variables:    variables,
 		Links:        buildLinks(pathVariables, q, total),
@@ -134,8 +142,8 @@ func (s *service) ListVariables(ctx context.Context, q listQuery) (
 //
 // Its audit event is named for the update the caller attempted, whichever of the two happened, and
 // records the write, not the read that builds the response.
-func (s *service) UpdateVariable(ctx context.Context, name string, request VariableUpdateRequest) (
-	*Variable, bool, *common.ServiceError) {
+func (s *service) UpdateVariable(ctx context.Context, name string, request tidvariable.VariableUpdateRequest) (
+	*tidvariable.Variable, bool, *common.ServiceError) {
 	created, svcErr := s.updateVariable(ctx, name, request)
 	s.publishEvent(ctx, variableUpdate, name, svcErr)
 	if svcErr != nil {
@@ -195,15 +203,18 @@ func (s *service) GetSecret(ctx context.Context, name string) (*Secret, *common.
 	return secret, nil
 }
 
-func (s *service) ListSecrets(ctx context.Context, q listQuery) (
+func (s *service) ListSecrets(ctx context.Context, q tidvariable.ListQuery) (
 	*SecretListResponse, *common.ServiceError) {
+	if svcErr := validateListQuery(q); svcErr != nil {
+		return nil, svcErr
+	}
 	secrets, total, err := s.store.ListSecrets(ctx, q)
 	if err != nil {
 		return nil, s.unexpected(ctx, "failed to list secrets", err)
 	}
 	return &SecretListResponse{
 		TotalResults: total,
-		StartIndex:   q.offset + 1,
+		StartIndex:   q.Offset + 1,
 		Count:        len(secrets),
 		Secrets:      secrets,
 		Links:        buildLinks(pathSecrets, q, total),
@@ -276,7 +287,7 @@ func (s *service) ResolveSecret(ctx context.Context, name string) (string, bool,
 }
 
 // createVariable validates and inserts a variable.
-func (s *service) createVariable(ctx context.Context, request VariableRequest) *common.ServiceError {
+func (s *service) createVariable(ctx context.Context, request tidvariable.VariableRequest) *common.ServiceError {
 	if svcErr := validateName(request.Name); svcErr != nil {
 		return svcErr
 	}
@@ -298,7 +309,7 @@ func (s *service) createVariable(ctx context.Context, request VariableRequest) *
 	// The insert stores only when the name is free, so two creates arriving together cannot both be
 	// told they succeeded. The read above gives the common case its error without a write attempt;
 	// this is what makes the answer correct when two requests race.
-	variable := Variable{Name: request.Name, Value: request.Value, Description: request.Description}
+	variable := tidvariable.Variable{Name: request.Name, Value: request.Value, Description: request.Description}
 	inserted, err := s.store.InsertVariable(ctx, variable)
 	if err != nil {
 		return s.unexpected(ctx, "failed to create variable", err)
@@ -310,7 +321,7 @@ func (s *service) createVariable(ctx context.Context, request VariableRequest) *
 }
 
 // updateVariable validates and writes a variable, reporting whether the name was unused.
-func (s *service) updateVariable(ctx context.Context, name string, request VariableUpdateRequest) (
+func (s *service) updateVariable(ctx context.Context, name string, request tidvariable.VariableUpdateRequest) (
 	bool, *common.ServiceError) {
 	if svcErr := validateName(name); svcErr != nil {
 		return false, svcErr
@@ -322,7 +333,7 @@ func (s *service) updateVariable(ctx context.Context, name string, request Varia
 		return false, svcErr
 	}
 
-	created, err := s.store.UpsertVariable(ctx, Variable{
+	created, err := s.store.UpsertVariable(ctx, tidvariable.Variable{
 		Name: name, Value: request.Value, Description: request.Description})
 	if err != nil {
 		return false, s.unexpected(ctx, "failed to write variable", err)
@@ -483,7 +494,7 @@ func (s *service) encrypt(ctx context.Context, value string) (string, *common.Se
 
 // readVariable re-reads what was just written, so a response carries the timestamps the database set
 // rather than ones guessed here.
-func (s *service) readVariable(ctx context.Context, name string) (*Variable, *common.ServiceError) {
+func (s *service) readVariable(ctx context.Context, name string) (*tidvariable.Variable, *common.ServiceError) {
 	variable, err := s.store.GetVariable(ctx, name)
 	if err != nil {
 		return nil, s.unexpected(ctx, "failed to read variable", err)

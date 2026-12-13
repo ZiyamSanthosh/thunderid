@@ -18,6 +18,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/sysauthzmock"
 )
@@ -55,7 +57,7 @@ func (suite *ThemeServiceTestSuite) SetupTest() {
 
 // Test GetThemeList - Success
 func (suite *ThemeServiceTestSuite) TestGetThemeList_Success() {
-	themes := []Theme{
+	themes := []tidtheme.Theme{
 		{
 			ID:          "theme-1",
 			DisplayName: "Classic Theme",
@@ -123,7 +125,7 @@ func (suite *ThemeServiceTestSuite) TestGetThemeList_InvalidOffset() {
 
 // Test CreateTheme - Success
 func (suite *ThemeServiceTestSuite) TestCreateTheme_Success() {
-	themeRequest := CreateThemeRequestWithID{
+	themeRequest := tidtheme.CreateThemeRequestWithID{
 		Handle:      "new-theme",
 		DisplayName: "New Theme",
 		Description: "A new theme",
@@ -152,7 +154,7 @@ func (suite *ThemeServiceTestSuite) TestCreateTheme_Success() {
 
 // Test CreateTheme - Missing Display Name
 func (suite *ThemeServiceTestSuite) TestCreateTheme_MissingDisplayName() {
-	themeRequest := CreateThemeRequestWithID{
+	themeRequest := tidtheme.CreateThemeRequestWithID{
 		Handle:      "my-theme",
 		DisplayName: "",
 		Description: "A theme without name",
@@ -168,7 +170,7 @@ func (suite *ThemeServiceTestSuite) TestCreateTheme_MissingDisplayName() {
 
 // Test CreateTheme - Missing Handle
 func (suite *ThemeServiceTestSuite) TestCreateTheme_MissingHandle() {
-	themeRequest := CreateThemeRequestWithID{
+	themeRequest := tidtheme.CreateThemeRequestWithID{
 		Handle:      "",
 		DisplayName: "My Theme",
 		Description: "A theme without handle",
@@ -184,7 +186,7 @@ func (suite *ThemeServiceTestSuite) TestCreateTheme_MissingHandle() {
 
 // Test CreateTheme - Duplicate Handle
 func (suite *ThemeServiceTestSuite) TestCreateTheme_DuplicateHandle() {
-	themeRequest := CreateThemeRequestWithID{
+	themeRequest := tidtheme.CreateThemeRequestWithID{
 		Handle:      "existing-theme",
 		DisplayName: "My Theme",
 		Description: "A theme with duplicate handle",
@@ -205,7 +207,7 @@ func (suite *ThemeServiceTestSuite) TestCreateTheme_DeclarativeModeEnabled() {
 	runtime := config.GetServerRuntime()
 	runtime.Config.Theme.Store = "declarative"
 
-	themeRequest := CreateThemeRequestWithID{
+	themeRequest := tidtheme.CreateThemeRequestWithID{
 		Handle:      "declarative-theme",
 		DisplayName: "Declarative Theme",
 		Description: "Should be blocked",
@@ -221,7 +223,7 @@ func (suite *ThemeServiceTestSuite) TestCreateTheme_DeclarativeModeEnabled() {
 
 // Test CreateTheme - Invalid Theme JSON
 func (suite *ThemeServiceTestSuite) TestCreateTheme_InvalidJSON() {
-	themeRequest := CreateThemeRequestWithID{
+	themeRequest := tidtheme.CreateThemeRequestWithID{
 		Handle:      "my-theme",
 		DisplayName: "Theme",
 		Description: "Invalid JSON theme",
@@ -239,7 +241,7 @@ func (suite *ThemeServiceTestSuite) TestCreateTheme_InvalidJSON() {
 
 // Test CreateTheme - Store Error
 func (suite *ThemeServiceTestSuite) TestCreateTheme_StoreError() {
-	themeRequest := CreateThemeRequestWithID{
+	themeRequest := tidtheme.CreateThemeRequestWithID{
 		Handle:      "my-theme",
 		DisplayName: "Theme",
 		Description: "A theme",
@@ -265,7 +267,7 @@ func (suite *ThemeServiceTestSuite) TestCreateTheme_StoreError() {
 
 // Test GetTheme - Success
 func (suite *ThemeServiceTestSuite) TestGetTheme_Success() {
-	theme := Theme{
+	theme := tidtheme.Theme{
 		ID:          "theme-123",
 		DisplayName: "Test Theme",
 		Description: "A test theme",
@@ -293,7 +295,7 @@ func (suite *ThemeServiceTestSuite) TestGetTheme_InvalidID() {
 
 // Test GetTheme - Not Found
 func (suite *ThemeServiceTestSuite) TestGetTheme_NotFound() {
-	suite.mockStore.On("GetTheme", testCtx(), "non-existent").Return(Theme{}, errThemeNotFound)
+	suite.mockStore.On("GetTheme", testCtx(), "non-existent").Return(tidtheme.Theme{}, errThemeNotFound)
 
 	result, err := suite.service.GetTheme(testCtx(), "non-existent")
 
@@ -304,7 +306,7 @@ func (suite *ThemeServiceTestSuite) TestGetTheme_NotFound() {
 
 // Test GetTheme - Store Error
 func (suite *ThemeServiceTestSuite) TestGetTheme_StoreError() {
-	suite.mockStore.On("GetTheme", testCtx(), "theme-123").Return(Theme{}, errors.New("database error"))
+	suite.mockStore.On("GetTheme", testCtx(), "theme-123").Return(tidtheme.Theme{}, errors.New("database error"))
 
 	result, err := suite.service.GetTheme(testCtx(), "theme-123")
 
@@ -314,13 +316,13 @@ func (suite *ThemeServiceTestSuite) TestGetTheme_StoreError() {
 
 // Test UpdateTheme - Success
 func (suite *ThemeServiceTestSuite) TestUpdateTheme_Success() {
-	updateRequest := UpdateThemeRequest{
+	updateRequest := tidtheme.UpdateThemeRequest{
 		Handle:      "my-theme",
 		DisplayName: "Updated Theme",
 		Description: "An updated theme",
 		Theme:       json.RawMessage(`{"colors": {"primary": "#00ff00"}}`),
 	}
-	existingTheme := Theme{
+	existingTheme := tidtheme.Theme{
 		ID:     "theme-123",
 		Handle: "my-theme",
 	}
@@ -340,13 +342,13 @@ func (suite *ThemeServiceTestSuite) TestUpdateTheme_Success() {
 
 // Test UpdateTheme - Omitted Handle uses existing handle
 func (suite *ThemeServiceTestSuite) TestUpdateTheme_OmittedHandle_UsesExisting() {
-	updateRequest := UpdateThemeRequest{
+	updateRequest := tidtheme.UpdateThemeRequest{
 		Handle:      "",
 		DisplayName: "Updated Theme",
 		Description: "An updated theme",
 		Theme:       json.RawMessage(`{"colors": {"primary": "#00ff00"}}`),
 	}
-	existingTheme := Theme{
+	existingTheme := tidtheme.Theme{
 		ID:     "theme-123",
 		Handle: "existing-handle",
 	}
@@ -364,7 +366,7 @@ func (suite *ThemeServiceTestSuite) TestUpdateTheme_OmittedHandle_UsesExisting()
 
 // Test UpdateTheme - Invalid ID
 func (suite *ThemeServiceTestSuite) TestUpdateTheme_InvalidID() {
-	updateRequest := UpdateThemeRequest{
+	updateRequest := tidtheme.UpdateThemeRequest{
 		Handle:      "my-theme",
 		DisplayName: "Theme",
 		Description: "A theme",
@@ -380,7 +382,7 @@ func (suite *ThemeServiceTestSuite) TestUpdateTheme_InvalidID() {
 
 // Test UpdateTheme - Missing Display Name
 func (suite *ThemeServiceTestSuite) TestUpdateTheme_MissingDisplayName() {
-	updateRequest := UpdateThemeRequest{
+	updateRequest := tidtheme.UpdateThemeRequest{
 		Handle:      "my-theme",
 		DisplayName: "",
 		Description: "A theme",
@@ -396,13 +398,13 @@ func (suite *ThemeServiceTestSuite) TestUpdateTheme_MissingDisplayName() {
 
 // Test UpdateTheme - Immutable Handle
 func (suite *ThemeServiceTestSuite) TestUpdateTheme_ImmutableHandle() {
-	updateRequest := UpdateThemeRequest{
+	updateRequest := tidtheme.UpdateThemeRequest{
 		Handle:      "different-handle",
 		DisplayName: "Theme",
 		Description: "A theme",
 		Theme:       json.RawMessage(`{"colors": {}}`),
 	}
-	existingTheme := Theme{
+	existingTheme := tidtheme.Theme{
 		ID:     "theme-123",
 		Handle: "my-theme",
 	}
@@ -419,7 +421,7 @@ func (suite *ThemeServiceTestSuite) TestUpdateTheme_ImmutableHandle() {
 
 // Test UpdateTheme - Not Found
 func (suite *ThemeServiceTestSuite) TestUpdateTheme_NotFound() {
-	updateRequest := UpdateThemeRequest{
+	updateRequest := tidtheme.UpdateThemeRequest{
 		Handle:      "my-theme",
 		DisplayName: "Theme",
 		Description: "A theme",
@@ -427,7 +429,7 @@ func (suite *ThemeServiceTestSuite) TestUpdateTheme_NotFound() {
 	}
 
 	suite.mockStore.On("IsThemeDeclarative", testCtx(), "non-existent").Return(false)
-	suite.mockStore.On("GetTheme", testCtx(), "non-existent").Return(Theme{}, errThemeNotFound)
+	suite.mockStore.On("GetTheme", testCtx(), "non-existent").Return(tidtheme.Theme{}, errThemeNotFound)
 
 	result, err := suite.service.UpdateTheme(testCtx(), "non-existent", updateRequest)
 
@@ -438,13 +440,13 @@ func (suite *ThemeServiceTestSuite) TestUpdateTheme_NotFound() {
 
 // Test UpdateTheme - Invalid JSON
 func (suite *ThemeServiceTestSuite) TestUpdateTheme_InvalidJSON() {
-	updateRequest := UpdateThemeRequest{
+	updateRequest := tidtheme.UpdateThemeRequest{
 		Handle:      "my-theme",
 		DisplayName: "Theme",
 		Description: "A theme",
 		Theme:       json.RawMessage(`{invalid}`),
 	}
-	existingTheme := Theme{
+	existingTheme := tidtheme.Theme{
 		ID:     "theme-123",
 		Handle: "my-theme",
 	}
@@ -529,7 +531,7 @@ func (suite *ThemeServiceTestSuite) TestIsThemeExist_StoreError() {
 
 // Test CreateTheme - Handle conflict check error
 func (suite *ThemeServiceTestSuite) TestCreateTheme_HandleConflictError() {
-	themeRequest := CreateThemeRequestWithID{
+	themeRequest := tidtheme.CreateThemeRequestWithID{
 		Handle:      "my-theme",
 		DisplayName: "Theme",
 		Description: "A theme",
@@ -547,7 +549,7 @@ func (suite *ThemeServiceTestSuite) TestCreateTheme_HandleConflictError() {
 
 // Test UpdateTheme - GetTheme store error
 func (suite *ThemeServiceTestSuite) TestUpdateTheme_GetThemeError() {
-	updateRequest := UpdateThemeRequest{
+	updateRequest := tidtheme.UpdateThemeRequest{
 		Handle:      "my-theme",
 		DisplayName: "Theme",
 		Description: "A theme",
@@ -555,7 +557,7 @@ func (suite *ThemeServiceTestSuite) TestUpdateTheme_GetThemeError() {
 	}
 
 	suite.mockStore.On("IsThemeDeclarative", testCtx(), "theme-123").Return(false)
-	suite.mockStore.On("GetTheme", testCtx(), "theme-123").Return(Theme{}, errors.New("database error"))
+	suite.mockStore.On("GetTheme", testCtx(), "theme-123").Return(tidtheme.Theme{}, errors.New("database error"))
 
 	result, err := suite.service.UpdateTheme(testCtx(), "theme-123", updateRequest)
 
@@ -567,14 +569,14 @@ func (suite *ThemeServiceTestSuite) TestUpdateTheme_GetThemeError() {
 
 // stubUsageRegistry is a minimal resourcedependency.Registry for tests.
 type stubUsageRegistry struct {
-	resp *resourcedependency.DependenciesResponse
+	resp *tidservices.DependenciesResponse
 	err  error
 }
 
 func (s *stubUsageRegistry) RegisterProvider(resourcedependency.Provider) {}
 
 func (s *stubUsageRegistry) GetDependencies(
-	_ context.Context, _, _ string) (*resourcedependency.DependenciesResponse, error) {
+	_ context.Context, _, _ string) (*tidservices.DependenciesResponse, error) {
 	return s.resp, s.err
 }
 
@@ -643,11 +645,11 @@ func (suite *ThemeServiceTestSuite) TestGetThemeUsages_WithUsages() {
 	suite.mockStore.On("IsThemeExist", testCtx(), "theme-123").Return(true, nil)
 	total := 2
 	suite.service.SetDependencyRegistry(&stubUsageRegistry{
-		resp: &resourcedependency.DependenciesResponse{
+		resp: &tidservices.DependenciesResponse{
 			TotalResults: &total,
 			Count:        2,
 			Summary:      map[string]int{resourcedependency.ResourceTypeApplication: 2},
-			Usages: []resourcedependency.ResourceDependency{
+			Usages: []tidservices.ResourceDependency{
 				{ResourceType: resourcedependency.ResourceTypeApplication, ID: "app-1",
 					DisplayName: "App One", BehaviorOnDelete: resourcedependency.BehaviorFallback},
 				{ResourceType: resourcedependency.ResourceTypeApplication, ID: "app-2",
@@ -674,8 +676,8 @@ func (suite *ThemeServiceTestSuite) TestGetThemeUsages_NoUsages() {
 	suite.mockStore.On("IsThemeExist", testCtx(), "theme-123").Return(true, nil)
 	total := 0
 	suite.service.SetDependencyRegistry(&stubUsageRegistry{
-		resp: &resourcedependency.DependenciesResponse{
-			TotalResults: &total, Usages: []resourcedependency.ResourceDependency{},
+		resp: &tidservices.DependenciesResponse{
+			TotalResults: &total, Usages: []tidservices.ResourceDependency{},
 		},
 	})
 
@@ -711,8 +713,8 @@ func testCtx() context.Context {
 const testProjectID = "project-1"
 
 // projectThemeRequest returns a create request for a theme in testProjectID.
-func projectThemeRequest() CreateThemeRequestWithID {
-	return CreateThemeRequestWithID{
+func projectThemeRequest() tidtheme.CreateThemeRequestWithID {
+	return tidtheme.CreateThemeRequestWithID{
 		Handle:      "project-theme",
 		DisplayName: "Project Theme",
 		ProjectID:   testProjectID,
@@ -831,12 +833,12 @@ func (suite *ThemeServiceTestSuite) TestProjectHasThemes_StoreError() {
 func (suite *ThemeServiceTestSuite) expectThemeUpdate(existingProjectID string) {
 	suite.mockStore.On("IsThemeDeclarative", testCtx(), "theme-123").Return(false)
 	suite.mockStore.On("GetTheme", testCtx(), "theme-123").
-		Return(Theme{ID: "theme-123", Handle: "my-theme", ProjectID: existingProjectID}, nil)
+		Return(tidtheme.Theme{ID: "theme-123", Handle: "my-theme", ProjectID: existingProjectID}, nil)
 }
 
 // projectThemeUpdate returns an update request that names the given project.
-func projectThemeUpdate(projectID string) UpdateThemeRequest {
-	return UpdateThemeRequest{
+func projectThemeUpdate(projectID string) tidtheme.UpdateThemeRequest {
+	return tidtheme.UpdateThemeRequest{
 		DisplayName: "Updated Theme",
 		ProjectID:   projectID,
 		Theme:       json.RawMessage(`{"colors": {"primary": "#00ff00"}}`),
@@ -882,7 +884,7 @@ func (suite *ThemeServiceTestSuite) TestUpdateTheme_ProjectErrors() {
 }
 
 func (suite *ThemeServiceTestSuite) TestGetThemeListByProject_Success() {
-	themes := []Theme{{ID: "theme-1", ProjectID: testProjectID}}
+	themes := []tidtheme.Theme{{ID: "theme-1", ProjectID: testProjectID}}
 	suite.mockStore.On("GetThemeListCountByProject", testCtx(), testProjectID).Return(3, nil)
 	suite.mockStore.On("GetThemeListByProject", testCtx(), testProjectID, 1, 1).Return(themes, nil)
 
@@ -893,7 +895,7 @@ func (suite *ThemeServiceTestSuite) TestGetThemeListByProject_Success() {
 	suite.Equal(1, result.Count)
 	suite.Equal(2, result.StartIndex)
 	suite.Equal(themes, result.Themes)
-	suite.Equal([]Link{
+	suite.Equal([]tidtheme.Link{
 		{Href: "/design/themes?offset=0&limit=1&projectId=project-1", Rel: "first"},
 		{Href: "/design/themes?offset=0&limit=1&projectId=project-1", Rel: "prev"},
 		{Href: "/design/themes?offset=2&limit=1&projectId=project-1", Rel: "next"},
@@ -945,9 +947,9 @@ func (suite *ThemeServiceTestSuite) TestWritesRefusedWithoutWriteAccess() {
 			}
 			service := newThemeMgtService(newThemeMgtStoreInterfaceMock(suite.T()), discardingBus{}, nil, authz)
 
-			_, err := service.CreateTheme(testCtx(), CreateThemeRequestWithID{})
+			_, err := service.CreateTheme(testCtx(), tidtheme.CreateThemeRequestWithID{})
 			suite.Equal(tt.want, err)
-			_, err = service.UpdateTheme(testCtx(), "theme-1", UpdateThemeRequest{})
+			_, err = service.UpdateTheme(testCtx(), "theme-1", tidtheme.UpdateThemeRequest{})
 			suite.Equal(tt.want, err)
 			suite.Equal(tt.want, service.DeleteTheme(testCtx(), "theme-1"))
 		})

@@ -9,15 +9,16 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	sysContext "github.com/thunder-id/thunderid/internal/system/context"
 	syshttp "github.com/thunder-id/thunderid/internal/system/http"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 type VonageClientTestSuite struct {
@@ -42,11 +43,11 @@ func (suite *VonageClientTestSuite) SetupSuite() {
 	}
 }
 
-func (suite *VonageClientTestSuite) getValidVonageSender() common.NotificationSenderDTO {
-	return common.NotificationSenderDTO{
+func (suite *VonageClientTestSuite) getValidVonageSender() tidnotificationsender.NotificationSenderDTO {
+	return tidnotificationsender.NotificationSenderDTO{
 		Name:     "Test Vonage",
-		Provider: common.NotificationProviderTypeVonage,
-		Properties: []cmodels.Property{
+		Provider: tidnotificationsender.NotificationProviderTypeVonage,
+		Properties: []providers.Property{
 			createProperty("api_key", "test-api-key", true),
 			createProperty("api_secret", "test-api-secret", true),
 			createProperty("sender_id", "TestSender", false),
@@ -231,10 +232,10 @@ func (suite *VonageClientTestSuite) TestNewVonageClient_WithUnknownProperty() {
 // guardTestClient builds a Vonage client with clients, pointed at url.
 func (suite *VonageClientTestSuite) guardTestClient(clients syshttp.OutboundClientFactoryInterface,
 	url string) MessageClientInterface {
-	client, err := newVonageClient(context.Background(), common.NotificationSenderDTO{
+	client, err := newVonageClient(context.Background(), tidnotificationsender.NotificationSenderDTO{
 		Name:     "vonage",
-		Provider: common.NotificationProviderTypeVonage,
-		Properties: []cmodels.Property{
+		Provider: tidnotificationsender.NotificationProviderTypeVonage,
+		Properties: []providers.Property{
 			createProperty(common.VonagePropKeyAPIKey, "key", true),
 			createProperty(common.VonagePropKeyAPISecret, "secret", true),
 			createProperty(common.VonagePropKeySenderID, "ThunderID", false),

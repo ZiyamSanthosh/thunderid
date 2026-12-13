@@ -12,6 +12,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/flow/core"
 	"github.com/thunder-id/thunderid/internal/revocation"
+	tidrevocation "github.com/thunder-id/thunderid/pkg/thunderid/services/revocation"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/oauth/oauth2/revocationmock"
@@ -117,7 +118,7 @@ func holderCriterion(entityID string) revocation.Criterion {
 
 func roleDeletionPlanWithHolderScopes() revocationPlan {
 	plan := roleDeletionPlan()
-	plan.HolderScopes = []revocation.AudienceScope{{Audience: testCaliforniaAud, Scope: testLicenceScope}}
+	plan.HolderScopes = []tidrevocation.AudienceScope{{Audience: testCaliforniaAud, Scope: testLicenceScope}}
 	return plan
 }
 
@@ -282,14 +283,14 @@ func roleDeletionPlan() revocationPlan {
 func (s *CriteriaRevocationExecutorTestSuite) TestAdvanceCutoff_RevokesTheSubtreeOfALateHolder() {
 	revoker := revocationmock.NewCriteriaRevokerInterfaceMock(s.T())
 	recorded := recordBatch(revoker)
-	scope := revocation.AudienceScope{Audience: testCaliforniaAud, Scope: testLicenceScope, SubtreeDelimiter: ":"}
+	scope := tidrevocation.AudienceScope{Audience: testCaliforniaAud, Scope: testLicenceScope, SubtreeDelimiter: ":"}
 	subtree := func(entityID string) revocation.Criterion {
 		return revocation.Criterion{Type: revocation.CriterionTypeEntityScopeSubtree,
 			Value: revocation.EntityScopeSubtreeCriterionValue(entityID, testCaliforniaAud, testLicenceScope, ":")}
 	}
 	plan := roleDeletionPlan()
 	plan.Criteria = []revocation.Criterion{subtree(testAssigneeID)}
-	plan.HolderScopes = []revocation.AudienceScope{scope}
+	plan.HolderScopes = []tidrevocation.AudienceScope{scope}
 
 	resp, err := newCriteriaRevocationExecutor(s.factory, revoker).Execute(roleDeletionPostContext(s.T(),
 		plan, `["`+testAssigneeID+`","`+testMemberID+`"]`))
@@ -304,7 +305,7 @@ func (s *CriteriaRevocationExecutorTestSuite) TestAdvanceCutoff_RevokesTheSubtre
 func (s *CriteriaRevocationExecutorTestSuite) TestAdvanceCutoff_ALateHolderOfAnUnshareLosesTheScopesInTheUnitOnly() {
 	revoker := revocationmock.NewCriteriaRevokerInterfaceMock(s.T())
 	recorded := recordBatch(revoker)
-	scope := revocation.AudienceScope{Audience: testCaliforniaAud, Scope: testLicenceScope}
+	scope := tidrevocation.AudienceScope{Audience: testCaliforniaAud, Scope: testLicenceScope}
 	inUnit := func(entityID string) revocation.Criterion {
 		return revocation.Criterion{Type: revocation.CriterionTypeEntityScopeOU,
 			Value: revocation.EntityScopeOUCriterionValue(entityID, testCaliforniaAud, testLicenceScope,
@@ -313,7 +314,7 @@ func (s *CriteriaRevocationExecutorTestSuite) TestAdvanceCutoff_ALateHolderOfAnU
 	plan := roleDeletionPlan()
 	plan.Reason = revocation.ReasonResourceUnshared
 	plan.Criteria = []revocation.Criterion{inUnit(testAssigneeID)}
-	plan.HolderScopes = []revocation.AudienceScope{scope}
+	plan.HolderScopes = []tidrevocation.AudienceScope{scope}
 	plan.OUID = testUnsharedOUID
 
 	resp, err := newCriteriaRevocationExecutor(s.factory, revoker).Execute(roleDeletionPostContext(s.T(),

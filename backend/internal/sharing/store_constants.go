@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 )
 
 // hydrateBatchSize bounds how many policy IDs one hydration statement matches.
@@ -188,7 +189,7 @@ var (
 // beneath a chain member, or one naming a chain member. Coverage itself is decided in memory, so
 // this is a bounded fetch and no more.
 func buildRelevantPoliciesQuery(
-	resourceType ResourceType, resourceID string, chainOUIDs []string, deploymentID string,
+	resourceType tidsharing.ResourceType, resourceID string, chainOUIDs []string, deploymentID string,
 ) (dbmodel.DBQuery, []interface{}) {
 	args := []interface{}{string(resourceType)}
 	// An empty resourceID spans every resource of the type, which is what the reverse lookup needs.
@@ -239,10 +240,10 @@ func buildRelevantPoliciesQuery(
 		// for the two. The names and modes are rendered from the constants policies are stored
 		// with, so the two cannot drift apart and leave blanket policies unmatched.
 		reach := fmt.Sprintf("p.SECTIONS->'%s' IS NOT NULL OR p.SECTIONS->'%s'->>'mode' = '%s'",
-			SectionAllUnits, SectionOtherTreeRoots, OtherTreeRootsAll)
+			tidsharing.SectionAllUnits, tidsharing.SectionOtherTreeRoots, tidsharing.OtherTreeRootsAll)
 		if len(chainOUIDs) > 0 {
 			reach += fmt.Sprintf(" OR (p.SECTIONS->'%s'->>'mode' = '%s' AND p.INITIATING_OU_ID IN (%s))",
-				SectionChildUnits, ChildUnitsAll, takeChain())
+				tidsharing.SectionChildUnits, tidsharing.ChildUnitsAll, takeChain())
 			reach += fmt.Sprintf(` OR EXISTS (SELECT 1 FROM "RESOURCE_SHARING_POLICY_UNIT" u
 				WHERE u.POLICY_ID = p.ID AND u.DEPLOYMENT_ID = p.DEPLOYMENT_ID AND u.OU_ID IN (%s))`,
 				takeChain())

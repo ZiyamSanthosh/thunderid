@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 
+	tidresource "github.com/thunder-id/thunderid/pkg/thunderid/services/resource"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -52,7 +53,7 @@ func (h *resourceHandler) HandleResourceServerListRequest(w http.ResponseWriter,
 	// With a project, the list is of the project's resource servers, narrowed to the ones an organization
 	// unit owns when the filter names one. With only an organization unit filter, the list is of the resource
 	// servers it owns. Without either, it is of every resource server.
-	var result *ResourceServerList
+	var result *tidresource.ResourceServerList
 	if query := r.URL.Query(); query.Has(projectIDQueryParam) {
 		result, svcErr = h.resourceService.GetResourceServerListByProject(
 			ctx, sysutils.SanitizeString(query.Get(projectIDQueryParam)), ouID, limit, offset)
@@ -838,7 +839,7 @@ func toResourceServerResponse(rs *providers.ResourceServer) *ResourceServerRespo
 }
 
 // toResourceServerListResponse transforms a ResourceServerList to ResourceServerListResponse.
-func toResourceServerListResponse(list *ResourceServerList) *ResourceServerListResponse {
+func toResourceServerListResponse(list *tidresource.ResourceServerList) *ResourceServerListResponse {
 	resourceServers := make([]ResourceServerResponse, len(list.ResourceServers))
 	for i, rs := range list.ResourceServers {
 		resourceServers[i] = *toResourceServerResponse(&rs)
@@ -871,7 +872,7 @@ func toResourceResponse(res *providers.Resource) *ResourceResponse {
 }
 
 // toResourceListResponse transforms a ResourceList to ResourceListResponse.
-func toResourceListResponse(list *ResourceList) *ResourceListResponse {
+func toResourceListResponse(list *tidresource.ResourceList) *ResourceListResponse {
 	resources := make([]ResourceResponse, len(list.Resources))
 	for i, res := range list.Resources {
 		resources[i] = *toResourceResponse(&res)
@@ -904,7 +905,7 @@ func toActionResponse(action *providers.Action) *ActionResponse {
 }
 
 // toActionListResponse transforms an ActionList to ActionListResponse.
-func toActionListResponse(list *ActionList) *ActionListResponse {
+func toActionListResponse(list *tidresource.ActionList) *ActionListResponse {
 	actions := make([]ActionResponse, len(list.Actions))
 	for i, action := range list.Actions {
 		actions[i] = *toActionResponse(&action)

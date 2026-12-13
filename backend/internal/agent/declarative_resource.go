@@ -11,6 +11,9 @@ import (
 	"testing"
 	"time"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -122,7 +125,7 @@ func (e *agentExporter) GetResourceByID(
 	}
 	// An unbounded lifespan is written as its sentinel rather than left out, since an import reads an
 	// absent validUntil as leaving the target agent's lifespan unchanged.
-	if a.Lifespan != nil && a.Lifespan.Phase == model.LifespanPhaseUnbounded {
+	if a.Lifespan != nil && a.Lifespan.Phase == tidagent.LifespanPhaseUnbounded {
 		a.ValidUntil = authnprovidercm.UnboundedValidUntil
 	}
 	// A credential the agent has not set is left out rather than exported empty, since an import would
@@ -153,7 +156,7 @@ func (e *agentExporter) GetResourceByID(
 
 // GetResourceID returns the ID of an exported agent.
 func (e *agentExporter) GetResourceID(resource interface{}) string {
-	if a, ok := resource.(*model.AgentGetResponse); ok {
+	if a, ok := resource.(*tidagent.AgentGetResponse); ok {
 		return a.ID
 	}
 	return ""
@@ -162,8 +165,8 @@ func (e *agentExporter) GetResourceID(resource interface{}) string {
 // ValidateResource validates an agent resource prior to export.
 func (e *agentExporter) ValidateResource(ctx context.Context,
 	resource interface{}, id string, logger *log.Logger,
-) (string, *declarativeresource.ExportError) {
-	a, ok := resource.(*model.AgentGetResponse)
+) (string, *tidservices.ExportError) {
+	a, ok := resource.(*tidagent.AgentGetResponse)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(resourceTypeAgent, id)
 	}
@@ -181,7 +184,7 @@ func (e *agentExporter) ValidateResource(ctx context.Context,
 // the lifespan as a read does: the unbounded sentinel export writes is shown as an unbounded phase with
 // no date.
 func (e *agentExporter) ViewResource(_ context.Context, document *yaml.Node) (interface{}, error) {
-	return declarativeresource.DecodeView(document, func(a *model.AgentGetResponse) (interface{}, error) {
+	return declarativeresource.DecodeView(document, func(a *tidagent.AgentGetResponse) (interface{}, error) {
 		if a.ValidUntil != "" {
 			if end, svcErr := parseLifespanEnd(a.ValidUntil); svcErr == nil {
 				a.ValidUntil, a.Lifespan = lifespanView(&end, time.Now())
@@ -231,7 +234,7 @@ func (e *agentExporter) GetResourceRules() *declarativeresource.ResourceRules {
 // agent's, which is the user the agent acts for. A template export writes the owner as it is: a template
 // is filled in as text, which an owner's ID, being free text, could break.
 func (e *agentExporter) GetResourceRulesForResource(resource interface{}) *declarativeresource.ResourceRules {
-	a, ok := resource.(*model.AgentGetResponse)
+	a, ok := resource.(*tidagent.AgentGetResponse)
 	if !ok {
 		return e.GetResourceRules()
 	}
@@ -288,8 +291,8 @@ func makeAgentSharingConfig(agentSvc AgentServiceInterface) sharing.DeclarativeL
 
 // agentSharingDocument is the part of an agent document the sharing framework reads.
 type agentSharingDocument struct {
-	ID              string                  `yaml:"id"`
-	SharingPolicies []sharing.PolicyRequest `yaml:"sharingPolicies,omitempty"`
+	ID              string                     `yaml:"id"`
+	SharingPolicies []tidsharing.PolicyRequest `yaml:"sharingPolicies,omitempty"`
 }
 
 // makeAgentSharingParser returns a parser that reads the sharing half of one agent document. The policies

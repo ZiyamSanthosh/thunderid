@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	tidauthzdetail "github.com/thunder-id/thunderid/pkg/thunderid/services/authzdetail"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -85,7 +86,8 @@ func (s *HandlerTestSuite) TestPost_InAProject() {
 // The projectId query parameter lists a project's types, and the paging links keep it.
 func (s *HandlerTestSuite) TestList_ByProject() {
 	s.service.EXPECT().ListAuthorizationDetailTypesByProject(mock.Anything, testProjectID, 1, 0).
-		Return(&AuthorizationDetailTypePage{TotalResults: 2, Types: []providers.AuthorizationDetailType{flightType()}},
+		Return(&tidauthzdetail.AuthorizationDetailTypePage{TotalResults: 2,
+			Types: []providers.AuthorizationDetailType{flightType()}},
 			nil).
 		Once()
 	w := httptest.NewRecorder()
@@ -117,7 +119,8 @@ func (s *HandlerTestSuite) TestTypeFromRequest_ReuseDefaultsToFalse() {
 
 func (s *HandlerTestSuite) TestList() {
 	s.service.EXPECT().ListAuthorizationDetailTypes(mock.Anything, 1, 1).
-		Return(&AuthorizationDetailTypePage{TotalResults: 3, Types: []providers.AuthorizationDetailType{flightType()}},
+		Return(&tidauthzdetail.AuthorizationDetailTypePage{TotalResults: 3,
+			Types: []providers.AuthorizationDetailType{flightType()}},
 			nil).
 		Once()
 	w := httptest.NewRecorder()

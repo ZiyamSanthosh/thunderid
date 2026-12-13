@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"strings"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -141,7 +143,7 @@ func (e *userExporter) GetResourceByID(
 	if sharingErr != nil {
 		return nil, "", translateSharingError(sharingErr)
 	}
-	var policies []sharing.PolicyRequest
+	var policies []tidsharing.PolicyRequest
 	for _, r := range replayable {
 		policies = append(policies, r.Request)
 	}
@@ -195,7 +197,7 @@ func (e *userExporter) GetResourceID(resource interface{}) string {
 // or the user ID for a user whose type has no username.
 func (e *userExporter) ValidateResource(_ context.Context,
 	resource interface{}, id string, _ *log.Logger,
-) (string, *declarativeresource.ExportError) {
+) (string, *tidservices.ExportError) {
 	user, ok := resource.(*userDeclarativeResource)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(resourceTypeUser, id)
@@ -361,14 +363,14 @@ func makeUserValidator() func(e *providers.Entity, svc entity.EntityServiceInter
 // userDeclarativeResource is a user as a resource file states it, with the sharing policies that
 // govern it carried alongside.
 type userDeclarativeResource struct {
-	ID              string                  `yaml:"id"`
-	Type            string                  `yaml:"type"`
-	OUID            string                  `yaml:"ouId,omitempty"`
-	OUHandle        string                  `yaml:"ouHandle,omitempty"`
-	ProjectID       string                  `yaml:"projectId,omitempty"`
-	Attributes      map[string]interface{}  `yaml:"attributes"`
-	Credentials     map[string]interface{}  `yaml:"credentials,omitempty"` // Flexible format for YAML
-	SharingPolicies []sharing.PolicyRequest `yaml:"sharingPolicies,omitempty"`
+	ID              string                     `yaml:"id"`
+	Type            string                     `yaml:"type"`
+	OUID            string                     `yaml:"ouId,omitempty"`
+	OUHandle        string                     `yaml:"ouHandle,omitempty"`
+	ProjectID       string                     `yaml:"projectId,omitempty"`
+	Attributes      map[string]interface{}     `yaml:"attributes"`
+	Credentials     map[string]interface{}     `yaml:"credentials,omitempty"` // Flexible format for YAML
+	SharingPolicies []tidsharing.PolicyRequest `yaml:"sharingPolicies,omitempty"`
 }
 
 // parseToUser parses YAML data into a User and its Credentials. The ou_handle from YAML is
@@ -445,7 +447,7 @@ func parseCredentials(credentialsMap map[string]interface{}) (Credentials, error
 			credential := Credential{
 				StorageType: "hash",
 				StorageAlgo: hashedCred.Algorithm,
-				StorageAlgoParams: cryptolib.CredParameters{
+				StorageAlgoParams: tidservices.CredParameters{
 					Iterations:  hashedCred.Parameters.Iterations,
 					Memory:      hashedCred.Parameters.Memory,
 					Parallelism: hashedCred.Parameters.Parallelism,
@@ -514,7 +516,7 @@ func parseCredentialObject(
 		}
 		return Credential{
 			StorageType: storageType,
-			StorageAlgo: cryptolib.CredAlgorithm(storageAlgo),
+			StorageAlgo: tidservices.CredAlgorithm(storageAlgo),
 			Value:       value,
 		}, nil
 	}
@@ -529,7 +531,7 @@ func parseCredentialObject(
 		return Credential{
 			StorageType: "hash",
 			StorageAlgo: hashedCred.Algorithm,
-			StorageAlgoParams: cryptolib.CredParameters{
+			StorageAlgoParams: tidservices.CredParameters{
 				Iterations:  hashedCred.Parameters.Iterations,
 				Memory:      hashedCred.Parameters.Memory,
 				Parallelism: hashedCred.Parameters.Parallelism,
@@ -562,8 +564,8 @@ func parseCredentialObject(
 
 	return Credential{
 		StorageType: storageType,
-		StorageAlgo: cryptolib.CredAlgorithm(storageAlgo),
-		StorageAlgoParams: cryptolib.CredParameters{
+		StorageAlgo: tidservices.CredAlgorithm(storageAlgo),
+		StorageAlgoParams: tidservices.CredParameters{
 			Iterations:  iterations,
 			Parallelism: parallelism,
 			Memory:      memory,
@@ -577,14 +579,14 @@ func parseCredentialObject(
 // buildHashCfgForUser constructs a cryptolib.HashConfig from the server's password hashing config.
 func buildHashCfgForUser() (cryptolib.HashConfig, error) {
 	cfg := config.GetServerRuntime().Config.Crypto.PasswordHashing
-	alg := cryptolib.CredAlgorithm(strings.ToUpper(cfg.Algorithm))
+	alg := tidservices.CredAlgorithm(strings.ToUpper(cfg.Algorithm))
 	switch alg {
-	case "", cryptolib.SHA256:
-		return cryptolib.HashConfig{Algorithm: cryptolib.SHA256, SaltSize: cfg.SHA256.SaltSize}, nil
-	case cryptolib.PBKDF2:
+	case "", tidservices.SHA256:
+		return cryptolib.HashConfig{Algorithm: tidservices.SHA256, SaltSize: cfg.SHA256.SaltSize}, nil
+	case tidservices.PBKDF2:
 		return cryptolib.HashConfig{Algorithm: alg, SaltSize: cfg.PBKDF2.SaltSize,
 			Iterations: cfg.PBKDF2.Iterations, KeySize: cfg.PBKDF2.KeySize}, nil
-	case cryptolib.ARGON2ID:
+	case tidservices.ARGON2ID:
 		return cryptolib.HashConfig{Algorithm: alg, SaltSize: cfg.Argon2ID.SaltSize,
 			Iterations: cfg.Argon2ID.Iterations, Memory: cfg.Argon2ID.Memory,
 			Parallelism: cfg.Argon2ID.Parallelism, KeySize: cfg.Argon2ID.KeySize}, nil

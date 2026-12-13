@@ -12,6 +12,9 @@ import (
 	"strings"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/mock"
@@ -19,7 +22,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/entitytype/model"
-	"github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/log"
@@ -78,14 +80,14 @@ func TestCreateEntityTypeReturnsErrorWhenOrganizationUnitMissing(t *testing.T) {
 		transactioner:   &mockTransactioner{},
 	}
 
-	request := CreateEntityTypeRequestWithID{
+	request := tidentitytype.CreateEntityTypeRequestWithID{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUID:        ouID,
 		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
 	}
 
-	createdSchema, svcErr := service.CreateEntityType(context.Background(), TypeCategoryUser, request)
+	createdSchema, svcErr := service.CreateEntityType(context.Background(), tidentitytype.TypeCategoryUser, request)
 
 	require.Nil(t, createdSchema)
 	require.NotNil(t, svcErr)
@@ -121,14 +123,14 @@ func TestCreateEntityTypeReturnsInternalErrorWhenOUValidationFails(t *testing.T)
 		transactioner:   &mockTransactioner{},
 	}
 
-	request := CreateEntityTypeRequestWithID{
+	request := tidentitytype.CreateEntityTypeRequestWithID{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUID:        ouID,
 		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
 	}
 
-	createdSchema, svcErr := service.CreateEntityType(context.Background(), TypeCategoryUser, request)
+	createdSchema, svcErr := service.CreateEntityType(context.Background(), tidentitytype.TypeCategoryUser, request)
 
 	require.Nil(t, createdSchema)
 	require.NotNil(t, svcErr)
@@ -151,7 +153,7 @@ func TestUpdateEntityTypeReturnsErrorWhenOrganizationUnitMissing(t *testing.T) {
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 
 	ouID := testOUID3
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryUser, "schema-id").Return(false).Once()
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryUser, "schema-id").Return(false).Once()
 	ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, ouID).
 		Return(false, (*tidcommon.ServiceError)(nil)).
 		Once()
@@ -163,14 +165,19 @@ func TestUpdateEntityTypeReturnsErrorWhenOrganizationUnitMissing(t *testing.T) {
 		transactioner:   &mockTransactioner{},
 	}
 
-	request := UpdateEntityTypeRequest{
+	request := tidentitytype.UpdateEntityTypeRequest{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUID:        ouID,
 		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
 	}
 
-	updatedSchema, svcErr := service.UpdateEntityType(context.Background(), TypeCategoryUser, "schema-id", request)
+	updatedSchema, svcErr := service.UpdateEntityType(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		"schema-id",
+		request,
+	)
 
 	require.Nil(t, updatedSchema)
 	require.NotNil(t, svcErr)
@@ -189,11 +196,11 @@ func TestCreateEntityTypeResolvesOUHandleToID(t *testing.T) {
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 
 	ouServiceMock.On("GetOrganizationUnitByPath", mock.Anything, "default").
-		Return(ou.OrganizationUnit{ID: testOUID1}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(tidou.OrganizationUnit{ID: testOUID1}, (*tidcommon.ServiceError)(nil)).Once()
 	ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOUID1).
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
-	storeMock.On("GetEntityTypeByHandle", mock.Anything, TypeCategoryUser, "test-schema").
-		Return(EntityType{}, ErrEntityTypeNotFound).Once()
+	storeMock.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "test-schema").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
 	storeMock.On("CreateEntityType", mock.Anything, mock.Anything).Return(nil).Once()
 
 	service := &entityTypeService{
@@ -203,12 +210,16 @@ func TestCreateEntityTypeResolvesOUHandleToID(t *testing.T) {
 		transactioner:   &mockTransactioner{},
 	}
 
-	result, svcErr := service.CreateEntityType(context.Background(), TypeCategoryUser, CreateEntityTypeRequestWithID{
-		Handle:      "test-schema",
-		DisplayName: "test-schema",
-		OUHandle:    "default",
-		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
-	})
+	result, svcErr := service.CreateEntityType(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		tidentitytype.CreateEntityTypeRequestWithID{
+			Handle:      "test-schema",
+			DisplayName: "test-schema",
+			OUHandle:    "default",
+			Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
+		},
+	)
 
 	require.Nil(t, svcErr)
 	require.NotNil(t, result)
@@ -227,7 +238,7 @@ func TestCreateEntityTypeReturnsErrorWhenOUHandleNotFound(t *testing.T) {
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 
 	ouServiceMock.On("GetOrganizationUnitByPath", mock.Anything, "missing").
-		Return(ou.OrganizationUnit{}, &tidcommon.ServiceError{Code: "OUS-4004"}).Once()
+		Return(tidou.OrganizationUnit{}, &tidcommon.ServiceError{Code: "OUS-4004"}).Once()
 
 	service := &entityTypeService{
 		bus:             discardingBus{},
@@ -236,12 +247,16 @@ func TestCreateEntityTypeReturnsErrorWhenOUHandleNotFound(t *testing.T) {
 		transactioner:   &mockTransactioner{},
 	}
 
-	result, svcErr := service.CreateEntityType(context.Background(), TypeCategoryUser, CreateEntityTypeRequestWithID{
-		Handle:      "test-schema",
-		DisplayName: "test-schema",
-		OUHandle:    "missing",
-		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
-	})
+	result, svcErr := service.CreateEntityType(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		tidentitytype.CreateEntityTypeRequestWithID{
+			Handle:      "test-schema",
+			DisplayName: "test-schema",
+			OUHandle:    "missing",
+			Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
+		},
+	)
 
 	require.Nil(t, result)
 	require.NotNil(t, svcErr)
@@ -259,16 +274,18 @@ func TestUpdateEntityTypeResolvesOUHandleToID(t *testing.T) {
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryUser, "schema-id").Return(false).Once()
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryUser, "schema-id").Return(false).Once()
 	ouServiceMock.On("GetOrganizationUnitByPath", mock.Anything, "default").
-		Return(ou.OrganizationUnit{ID: testOUID1}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(tidou.OrganizationUnit{ID: testOUID1}, (*tidcommon.ServiceError)(nil)).Once()
 	ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOUID1).
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
-	storeMock.On("GetEntityTypeByID", mock.Anything, TypeCategoryUser, "schema-id").
-		Return(EntityType{
+	storeMock.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, "schema-id").
+		Return(tidentitytype.EntityType{
 			ID: "schema-id", Handle: "test-schema", DisplayName: "test-schema", OUID: testOUID1,
 		}, nil).Once()
-	storeMock.On("UpdateEntityTypeByID", mock.Anything, TypeCategoryUser, "schema-id", mock.Anything).Return(nil).Once()
+	storeMock.On("UpdateEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, "schema-id", mock.Anything).
+		Return(nil).
+		Once()
 
 	service := &entityTypeService{
 		bus:             discardingBus{},
@@ -277,13 +294,13 @@ func TestUpdateEntityTypeResolvesOUHandleToID(t *testing.T) {
 		transactioner:   &mockTransactioner{},
 	}
 
-	req := UpdateEntityTypeRequest{
+	req := tidentitytype.UpdateEntityTypeRequest{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUHandle:    "default",
 		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
 	}
-	result, svcErr := service.UpdateEntityType(context.Background(), TypeCategoryUser, "schema-id", req)
+	result, svcErr := service.UpdateEntityType(context.Background(), tidentitytype.TypeCategoryUser, "schema-id", req)
 
 	require.Nil(t, svcErr)
 	require.NotNil(t, result)
@@ -301,9 +318,9 @@ func TestUpdateEntityTypeReturnsErrorWhenOUHandleNotFound(t *testing.T) {
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryUser, "schema-id").Return(false).Once()
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryUser, "schema-id").Return(false).Once()
 	ouServiceMock.On("GetOrganizationUnitByPath", mock.Anything, "missing").
-		Return(ou.OrganizationUnit{}, &tidcommon.ServiceError{Code: "OUS-4004"}).Once()
+		Return(tidou.OrganizationUnit{}, &tidcommon.ServiceError{Code: "OUS-4004"}).Once()
 
 	service := &entityTypeService{
 		bus:             discardingBus{},
@@ -312,13 +329,13 @@ func TestUpdateEntityTypeReturnsErrorWhenOUHandleNotFound(t *testing.T) {
 		transactioner:   &mockTransactioner{},
 	}
 
-	req := UpdateEntityTypeRequest{
+	req := tidentitytype.UpdateEntityTypeRequest{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUHandle:    "missing",
 		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
 	}
-	result, svcErr := service.UpdateEntityType(context.Background(), TypeCategoryUser, "schema-id", req)
+	result, svcErr := service.UpdateEntityType(context.Background(), tidentitytype.TypeCategoryUser, "schema-id", req)
 
 	require.Nil(t, result)
 	require.NotNil(t, svcErr)
@@ -342,8 +359,8 @@ func TestCreateEntityTypeOUIDWinsWhenBothOUIDAndOUHandleProvided(t *testing.T) {
 
 	ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOUID1).
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
-	storeMock.On("GetEntityTypeByHandle", mock.Anything, TypeCategoryUser, "test-schema").
-		Return(EntityType{}, ErrEntityTypeNotFound).Once()
+	storeMock.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "test-schema").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
 	storeMock.On("CreateEntityType", mock.Anything, mock.Anything).Return(nil).Once()
 
 	service := &entityTypeService{
@@ -353,13 +370,17 @@ func TestCreateEntityTypeOUIDWinsWhenBothOUIDAndOUHandleProvided(t *testing.T) {
 		transactioner:   &mockTransactioner{},
 	}
 
-	result, svcErr := service.CreateEntityType(context.Background(), TypeCategoryUser, CreateEntityTypeRequestWithID{
-		Handle:      "test-schema",
-		DisplayName: "test-schema",
-		OUID:        testOUID1,
-		OUHandle:    "some-handle",
-		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
-	})
+	result, svcErr := service.CreateEntityType(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		tidentitytype.CreateEntityTypeRequestWithID{
+			Handle:      "test-schema",
+			DisplayName: "test-schema",
+			OUID:        testOUID1,
+			OUHandle:    "some-handle",
+			Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
+		},
+	)
 
 	require.Nil(t, svcErr)
 	require.NotNil(t, result)
@@ -381,14 +402,14 @@ func TestUpdateEntityTypeOUIDWinsWhenBothOUIDAndOUHandleProvided(t *testing.T) {
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryUser, "schema-id").Return(false).Once()
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryUser, "schema-id").Return(false).Once()
 	ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOUID1).
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
-	storeMock.On("GetEntityTypeByID", mock.Anything, TypeCategoryUser, "schema-id").
-		Return(EntityType{
+	storeMock.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, "schema-id").
+		Return(tidentitytype.EntityType{
 			ID: "schema-id", Handle: "test-schema", DisplayName: "test-schema", OUID: testOUID1,
 		}, nil).Once()
-	storeMock.On("UpdateEntityTypeByID", mock.Anything, TypeCategoryUser, "schema-id", mock.Anything).
+	storeMock.On("UpdateEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, "schema-id", mock.Anything).
 		Return(nil).Once()
 
 	service := &entityTypeService{
@@ -398,14 +419,14 @@ func TestUpdateEntityTypeOUIDWinsWhenBothOUIDAndOUHandleProvided(t *testing.T) {
 		transactioner:   &mockTransactioner{},
 	}
 
-	req := UpdateEntityTypeRequest{
+	req := tidentitytype.UpdateEntityTypeRequest{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUID:        testOUID1,
 		OUHandle:    "some-handle",
 		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
 	}
-	result, svcErr := service.UpdateEntityType(context.Background(), TypeCategoryUser, "schema-id", req)
+	result, svcErr := service.UpdateEntityType(context.Background(), tidentitytype.TypeCategoryUser, "schema-id", req)
 
 	require.Nil(t, svcErr)
 	require.NotNil(t, result)
@@ -415,10 +436,10 @@ func TestUpdateEntityTypeOUIDWinsWhenBothOUIDAndOUHandleProvided(t *testing.T) {
 func TestResolveEntityTypeHandles_OUHandleResolved(t *testing.T) {
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 	ouServiceMock.On("GetOrganizationUnitByPath", mock.Anything, "default").
-		Return(ou.OrganizationUnit{ID: testOUID1}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(tidou.OrganizationUnit{ID: testOUID1}, (*tidcommon.ServiceError)(nil)).Once()
 
 	svc := &entityTypeService{bus: discardingBus{}, ouService: ouServiceMock}
-	et := &EntityType{OUHandle: "default"}
+	et := &tidentitytype.EntityType{OUHandle: "default"}
 
 	svcErr := svc.ResolveEntityTypeHandles(context.Background(), et)
 
@@ -428,7 +449,7 @@ func TestResolveEntityTypeHandles_OUHandleResolved(t *testing.T) {
 
 func TestResolveEntityTypeHandles_OUIDAlreadySet(t *testing.T) {
 	svc := &entityTypeService{bus: discardingBus{}}
-	et := &EntityType{OUID: testOUID1}
+	et := &tidentitytype.EntityType{OUID: testOUID1}
 
 	svcErr := svc.ResolveEntityTypeHandles(context.Background(), et)
 
@@ -439,10 +460,10 @@ func TestResolveEntityTypeHandles_OUIDAlreadySet(t *testing.T) {
 func TestResolveEntityTypeHandles_OUHandleNotFound(t *testing.T) {
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 	ouServiceMock.On("GetOrganizationUnitByPath", mock.Anything, "bad").
-		Return(ou.OrganizationUnit{}, &tidcommon.ServiceError{Code: "OUS-4004"}).Once()
+		Return(tidou.OrganizationUnit{}, &tidcommon.ServiceError{Code: "OUS-4004"}).Once()
 
 	svc := &entityTypeService{bus: discardingBus{}, ouService: ouServiceMock}
-	et := &EntityType{OUHandle: "bad"}
+	et := &tidentitytype.EntityType{OUHandle: "bad"}
 
 	svcErr := svc.ResolveEntityTypeHandles(context.Background(), et)
 
@@ -452,7 +473,7 @@ func TestResolveEntityTypeHandles_OUHandleNotFound(t *testing.T) {
 
 func TestResolveEntityTypeHandles_NilOUService(t *testing.T) {
 	svc := &entityTypeService{bus: discardingBus{}, ouService: nil}
-	et := &EntityType{OUHandle: "default"}
+	et := &tidentitytype.EntityType{OUHandle: "default"}
 
 	svcErr := svc.ResolveEntityTypeHandles(context.Background(), et)
 
@@ -472,10 +493,10 @@ func TestResolveEntityTypeHandles_DeclarativeLoaderUsesRuntimeContext(t *testing
 		Run(func(args mock.Arguments) {
 			capturedCtx = args.Get(0).(context.Context)
 		}).
-		Return(ou.OrganizationUnit{ID: testOUID1}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(tidou.OrganizationUnit{ID: testOUID1}, (*tidcommon.ServiceError)(nil)).Once()
 
 	svc := &entityTypeService{bus: discardingBus{}, ouService: ouServiceMock}
-	et := &EntityType{OUHandle: "default"}
+	et := &tidentitytype.EntityType{OUHandle: "default"}
 
 	svcErr := svc.ResolveEntityTypeHandles(context.Background(), et)
 
@@ -506,11 +527,11 @@ func TestCreateEntityType_OUHandleLookupUsesCallerContext(t *testing.T) {
 		Run(func(args mock.Arguments) {
 			capturedCtx = args.Get(0).(context.Context)
 		}).
-		Return(ou.OrganizationUnit{ID: testOUID1}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(tidou.OrganizationUnit{ID: testOUID1}, (*tidcommon.ServiceError)(nil)).Once()
 	ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOUID1).
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
-	storeMock.On("GetEntityTypeByHandle", mock.Anything, TypeCategoryUser, "test-schema").
-		Return(EntityType{}, ErrEntityTypeNotFound).Once()
+	storeMock.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "test-schema").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
 	storeMock.On("CreateEntityType", mock.Anything, mock.Anything).Return(nil).Once()
 
 	service := &entityTypeService{
@@ -520,12 +541,16 @@ func TestCreateEntityType_OUHandleLookupUsesCallerContext(t *testing.T) {
 		transactioner:   &mockTransactioner{},
 	}
 
-	result, svcErr := service.CreateEntityType(context.Background(), TypeCategoryUser, CreateEntityTypeRequestWithID{
-		Handle:      "test-schema",
-		DisplayName: "test-schema",
-		OUHandle:    "default",
-		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
-	})
+	result, svcErr := service.CreateEntityType(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		tidentitytype.CreateEntityTypeRequestWithID{
+			Handle:      "test-schema",
+			DisplayName: "test-schema",
+			OUHandle:    "default",
+			Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
+		},
+	)
 
 	require.Nil(t, svcErr)
 	require.NotNil(t, result)
@@ -548,19 +573,19 @@ func TestUpdateEntityType_OUHandleLookupUsesCallerContext(t *testing.T) {
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 
 	var capturedCtx context.Context
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryUser, "schema-id").Return(false).Once()
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryUser, "schema-id").Return(false).Once()
 	ouServiceMock.On("GetOrganizationUnitByPath", mock.Anything, "default").
 		Run(func(args mock.Arguments) {
 			capturedCtx = args.Get(0).(context.Context)
 		}).
-		Return(ou.OrganizationUnit{ID: testOUID1}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(tidou.OrganizationUnit{ID: testOUID1}, (*tidcommon.ServiceError)(nil)).Once()
 	ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOUID1).
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
-	storeMock.On("GetEntityTypeByID", mock.Anything, TypeCategoryUser, "schema-id").
-		Return(EntityType{
+	storeMock.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, "schema-id").
+		Return(tidentitytype.EntityType{
 			ID: "schema-id", Handle: "test-schema", DisplayName: "test-schema", OUID: testOUID1,
 		}, nil).Once()
-	storeMock.On("UpdateEntityTypeByID", mock.Anything, TypeCategoryUser, "schema-id", mock.Anything).
+	storeMock.On("UpdateEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, "schema-id", mock.Anything).
 		Return(nil).Once()
 
 	service := &entityTypeService{
@@ -570,13 +595,13 @@ func TestUpdateEntityType_OUHandleLookupUsesCallerContext(t *testing.T) {
 		transactioner:   &mockTransactioner{},
 	}
 
-	req := UpdateEntityTypeRequest{
+	req := tidentitytype.UpdateEntityTypeRequest{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUHandle:    "default",
 		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
 	}
-	result, svcErr := service.UpdateEntityType(context.Background(), TypeCategoryUser, "schema-id", req)
+	result, svcErr := service.UpdateEntityType(context.Background(), tidentitytype.TypeCategoryUser, "schema-id", req)
 
 	require.Nil(t, svcErr)
 	require.NotNil(t, result)
@@ -588,14 +613,14 @@ func TestUpdateEntityType_OUHandleLookupUsesCallerContext(t *testing.T) {
 func TestGetResourceDependenciesReportsEntityTypesInOU(t *testing.T) {
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	storeMock.
-		On("GetEntityTypeListByOUIDs", context.Background(), TypeCategoryUser, []string{"ou-1"},
+		On("GetEntityTypeListByOUIDs", context.Background(), tidentitytype.TypeCategoryUser, []string{"ou-1"},
 			serverconst.MaxCompositeStoreRecords, 0).
-		Return([]EntityTypeListItem{{ID: "ut-1", DisplayName: "Employee"}}, nil).
+		Return([]tidentitytype.EntityTypeListItem{{ID: "ut-1", DisplayName: "Employee"}}, nil).
 		Once()
 	storeMock.
-		On("GetEntityTypeListByOUIDs", context.Background(), TypeCategoryAgent, []string{"ou-1"},
+		On("GetEntityTypeListByOUIDs", context.Background(), tidentitytype.TypeCategoryAgent, []string{"ou-1"},
 			serverconst.MaxCompositeStoreRecords, 0).
-		Return([]EntityTypeListItem{{ID: "at-1", DisplayName: "Default"}}, nil).
+		Return([]tidentitytype.EntityTypeListItem{{ID: "at-1", DisplayName: "Default"}}, nil).
 		Once()
 
 	service := &entityTypeService{bus: discardingBus{}, entityTypeStore: storeMock}
@@ -603,7 +628,7 @@ func TestGetResourceDependenciesReportsEntityTypesInOU(t *testing.T) {
 	deps, err := service.GetResourceDependencies(context.Background(), resourcedependency.ResourceTypeOU, "ou-1")
 
 	require.NoError(t, err)
-	require.Equal(t, []resourcedependency.ResourceDependency{
+	require.Equal(t, []tidservices.ResourceDependency{
 		{
 			ResourceType:     resourcedependency.ResourceTypeUserType,
 			ID:               "ut-1",
@@ -624,7 +649,7 @@ func TestGetResourceDependenciesReturnsEmptyWhenOUHasNoEntityTypes(t *testing.T)
 	storeMock.
 		On("GetEntityTypeListByOUIDs", context.Background(), mock.Anything, []string{"ou-1"},
 			serverconst.MaxCompositeStoreRecords, 0).
-		Return([]EntityTypeListItem{}, nil).
+		Return([]tidentitytype.EntityTypeListItem{}, nil).
 		Twice()
 
 	service := &entityTypeService{bus: discardingBus{}, entityTypeStore: storeMock}
@@ -650,7 +675,7 @@ func TestGetResourceDependenciesIgnoresNonOUResourceTypes(t *testing.T) {
 func TestGetResourceDependenciesReturnsStoreError(t *testing.T) {
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	storeMock.
-		On("GetEntityTypeListByOUIDs", context.Background(), TypeCategoryUser, []string{"ou-1"},
+		On("GetEntityTypeListByOUIDs", context.Background(), tidentitytype.TypeCategoryUser, []string{"ou-1"},
 			serverconst.MaxCompositeStoreRecords, 0).
 		Return(nil, errors.New("db failure")).
 		Once()
@@ -665,13 +690,13 @@ func TestGetResourceDependenciesReturnsStoreError(t *testing.T) {
 
 func TestGetEntityTypeByHandleReturnsSchema(t *testing.T) {
 	storeMock := newEntityTypeStoreInterfaceMock(t)
-	expectedSchema := EntityType{
+	expectedSchema := tidentitytype.EntityType{
 		ID:          "schema-id",
 		Handle:      "employee",
 		DisplayName: "employee",
 	}
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "employee").
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "employee").
 		Return(expectedSchema, nil).
 		Once()
 
@@ -682,7 +707,11 @@ func TestGetEntityTypeByHandleReturnsSchema(t *testing.T) {
 		authzService:    newAllowAllAuthz(t),
 	}
 
-	entityType, svcErr := service.GetEntityTypeByHandle(context.Background(), TypeCategoryUser, "employee")
+	entityType, svcErr := service.GetEntityTypeByHandle(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		"employee",
+	)
 
 	require.Nil(t, svcErr)
 	require.NotNil(t, entityType)
@@ -692,8 +721,8 @@ func TestGetEntityTypeByHandleReturnsSchema(t *testing.T) {
 func TestGetEntityTypeByHandleReturnsNotFound(t *testing.T) {
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "employee").
-		Return(EntityType{}, ErrEntityTypeNotFound).
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "employee").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).
 		Once()
 
 	service := &entityTypeService{
@@ -702,7 +731,11 @@ func TestGetEntityTypeByHandleReturnsNotFound(t *testing.T) {
 		transactioner:   &mockTransactioner{},
 	}
 
-	entityType, svcErr := service.GetEntityTypeByHandle(context.Background(), TypeCategoryUser, "employee")
+	entityType, svcErr := service.GetEntityTypeByHandle(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		"employee",
+	)
 
 	require.Nil(t, entityType)
 	require.NotNil(t, svcErr)
@@ -712,8 +745,8 @@ func TestGetEntityTypeByHandleReturnsNotFound(t *testing.T) {
 func TestGetEntityTypeByHandleReturnsInternalErrorOnStoreFailure(t *testing.T) {
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "employee").
-		Return(EntityType{}, errors.New("db failure")).
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "employee").
+		Return(tidentitytype.EntityType{}, errors.New("db failure")).
 		Once()
 
 	service := &entityTypeService{
@@ -722,7 +755,11 @@ func TestGetEntityTypeByHandleReturnsInternalErrorOnStoreFailure(t *testing.T) {
 		transactioner:   &mockTransactioner{},
 	}
 
-	entityType, svcErr := service.GetEntityTypeByHandle(context.Background(), TypeCategoryUser, "employee")
+	entityType, svcErr := service.GetEntityTypeByHandle(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		"employee",
+	)
 
 	require.Nil(t, entityType)
 	require.NotNil(t, svcErr)
@@ -738,7 +775,7 @@ func TestGetEntityTypeByHandleRequiresHandle(t *testing.T) {
 		transactioner:   &mockTransactioner{},
 	}
 
-	entityType, svcErr := service.GetEntityTypeByHandle(context.Background(), TypeCategoryUser, "")
+	entityType, svcErr := service.GetEntityTypeByHandle(context.Background(), tidentitytype.TypeCategoryUser, "")
 
 	require.Nil(t, entityType)
 	require.NotNil(t, svcErr)
@@ -748,8 +785,8 @@ func TestGetEntityTypeByHandleRequiresHandle(t *testing.T) {
 func TestValidateEntityReturnsTrueWhenValidationPasses(t *testing.T) {
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "employee").
-		Return(EntityType{
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "employee").
+		Return(tidentitytype.EntityType{
 			Handle:      "employee",
 			DisplayName: "employee",
 			Schema:      json.RawMessage(`{"email":{"type":"string","required":true}}`),
@@ -763,7 +800,7 @@ func TestValidateEntityReturnsTrueWhenValidationPasses(t *testing.T) {
 	}
 
 	ok, svcErr := service.ValidateEntity(
-		context.Background(), TypeCategoryUser,
+		context.Background(), tidentitytype.TypeCategoryUser,
 		"employee",
 		json.RawMessage(`{"email":"employee@example.com"}`),
 		false,
@@ -776,8 +813,8 @@ func TestValidateEntityReturnsTrueWhenValidationPasses(t *testing.T) {
 func TestValidateEntityReturnsInternalErrorWhenSchemaLoadFails(t *testing.T) {
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "employee").
-		Return(EntityType{}, errors.New("db failure")).
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "employee").
+		Return(tidentitytype.EntityType{}, errors.New("db failure")).
 		Once()
 
 	service := &entityTypeService{
@@ -787,7 +824,7 @@ func TestValidateEntityReturnsInternalErrorWhenSchemaLoadFails(t *testing.T) {
 	}
 
 	ok, svcErr := service.ValidateEntity(
-		context.Background(), TypeCategoryUser, "employee", json.RawMessage(`{}`), false)
+		context.Background(), tidentitytype.TypeCategoryUser, "employee", json.RawMessage(`{}`), false)
 
 	require.False(t, ok)
 	require.NotNil(t, svcErr)
@@ -797,8 +834,8 @@ func TestValidateEntityReturnsInternalErrorWhenSchemaLoadFails(t *testing.T) {
 func TestValidateEntityUniquenessReturnsTrueWhenNoConflicts(t *testing.T) {
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "employee").
-		Return(EntityType{
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "employee").
+		Return(tidentitytype.EntityType{
 			Handle:      "employee",
 			DisplayName: "employee",
 			Schema:      json.RawMessage(`{"email":{"type":"string","unique":true}}`),
@@ -812,7 +849,7 @@ func TestValidateEntityUniquenessReturnsTrueWhenNoConflicts(t *testing.T) {
 	}
 
 	ok, svcErr := service.ValidateEntityUniqueness(
-		context.Background(), TypeCategoryUser,
+		context.Background(), tidentitytype.TypeCategoryUser,
 		"employee",
 		json.RawMessage(`{"email":"unique@example.com"}`),
 		func(filters map[string]interface{}) (bool, error) {
@@ -828,8 +865,8 @@ func TestValidateEntityUniquenessReturnsTrueWhenNoConflicts(t *testing.T) {
 func TestValidateEntityReturnsSchemaNotFoundWhenSchemaMissing(t *testing.T) {
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "employee").
-		Return(EntityType{}, ErrEntityTypeNotFound).
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "employee").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).
 		Once()
 
 	service := &entityTypeService{
@@ -839,7 +876,7 @@ func TestValidateEntityReturnsSchemaNotFoundWhenSchemaMissing(t *testing.T) {
 	}
 
 	ok, svcErr := service.ValidateEntity(
-		context.Background(), TypeCategoryUser,
+		context.Background(), tidentitytype.TypeCategoryUser,
 		"employee",
 		json.RawMessage(`{"email":"employee@example.com"}`),
 		false,
@@ -853,8 +890,8 @@ func TestValidateEntityReturnsSchemaNotFoundWhenSchemaMissing(t *testing.T) {
 func TestValidateEntityUniquenessReturnsSchemaNotFoundWhenSchemaMissing(t *testing.T) {
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "employee").
-		Return(EntityType{}, ErrEntityTypeNotFound).
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "employee").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).
 		Once()
 
 	service := &entityTypeService{
@@ -864,7 +901,7 @@ func TestValidateEntityUniquenessReturnsSchemaNotFoundWhenSchemaMissing(t *testi
 	}
 
 	ok, svcErr := service.ValidateEntityUniqueness(
-		context.Background(), TypeCategoryUser,
+		context.Background(), tidentitytype.TypeCategoryUser,
 		"employee",
 		json.RawMessage(`{}`),
 		func(map[string]interface{}) (bool, error) { return false, nil },
@@ -878,8 +915,8 @@ func TestValidateEntityUniquenessReturnsSchemaNotFoundWhenSchemaMissing(t *testi
 func TestValidateEntityUniquenessReturnsInternalErrorWhenSchemaLoadFails(t *testing.T) {
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "employee").
-		Return(EntityType{}, errors.New("db failure")).
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "employee").
+		Return(tidentitytype.EntityType{}, errors.New("db failure")).
 		Once()
 
 	service := &entityTypeService{
@@ -889,7 +926,7 @@ func TestValidateEntityUniquenessReturnsInternalErrorWhenSchemaLoadFails(t *test
 	}
 
 	ok, svcErr := service.ValidateEntityUniqueness(
-		context.Background(), TypeCategoryUser,
+		context.Background(), tidentitytype.TypeCategoryUser,
 		"employee",
 		json.RawMessage(`{}`),
 		func(map[string]interface{}) (bool, error) { return false, nil },
@@ -904,14 +941,14 @@ func TestValidateEntityTypeDefinitionSuccess(t *testing.T) {
 	validOUID := testOUID1
 	validSchema := json.RawMessage(`{"email":{"type":"string","required":true}}`)
 
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUID:        validOUID,
 		Schema:      validSchema,
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.Nil(t, err)
 }
@@ -920,14 +957,14 @@ func TestValidateEntityTypeDefinitionReturnsErrorWhenDisplayNameIsEmpty(t *testi
 	validOUID := testOUID1
 	validSchema := json.RawMessage(`{"email":{"type":"string"}}`)
 
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:      "test-schema",
 		DisplayName: "",
 		OUID:        validOUID,
 		Schema:      validSchema,
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorInvalidEntityTypeRequest.Code, err.Code)
@@ -937,14 +974,14 @@ func TestValidateEntityTypeDefinitionReturnsErrorWhenDisplayNameIsEmpty(t *testi
 func TestValidateEntityTypeDefinitionReturnsErrorWhenOUIDIsEmpty(t *testing.T) {
 	validSchema := json.RawMessage(`{"email":{"type":"string"}}`)
 
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUID:        "",
 		Schema:      validSchema,
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorInvalidEntityTypeRequest.Code, err.Code)
@@ -954,14 +991,14 @@ func TestValidateEntityTypeDefinitionReturnsErrorWhenOUIDIsEmpty(t *testing.T) {
 func TestValidateEntityTypeDefinitionAllowsNonUUIDOUID(t *testing.T) {
 	validSchema := json.RawMessage(`{"email":{"type":"string"}}`)
 
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUID:        "not-a-uuid",
 		Schema:      validSchema,
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.Nil(t, err)
 }
@@ -969,14 +1006,14 @@ func TestValidateEntityTypeDefinitionAllowsNonUUIDOUID(t *testing.T) {
 func TestValidateEntityTypeDefinitionReturnsErrorWhenSchemaIsEmpty(t *testing.T) {
 	validOUID := testOUID1
 
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUID:        validOUID,
 		Schema:      json.RawMessage{},
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorInvalidEntityTypeRequest.Code, err.Code)
@@ -986,14 +1023,14 @@ func TestValidateEntityTypeDefinitionReturnsErrorWhenSchemaIsEmpty(t *testing.T)
 func TestValidateEntityTypeDefinitionReturnsErrorWhenSchemaIsNil(t *testing.T) {
 	validOUID := testOUID1
 
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUID:        validOUID,
 		Schema:      nil,
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorInvalidEntityTypeRequest.Code, err.Code)
@@ -1004,14 +1041,14 @@ func TestValidateEntityTypeDefinitionReturnsErrorWhenSchemaCompilationFails(t *t
 	validOUID := testOUID1
 	invalidSchema := json.RawMessage(`{"email":"invalid"}`)
 
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUID:        validOUID,
 		Schema:      invalidSchema,
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorInvalidEntityTypeRequest.Code, err.Code)
@@ -1022,14 +1059,14 @@ func TestValidateEntityTypeDefinitionReturnsErrorForInvalidJSON(t *testing.T) {
 	validOUID := testOUID1
 	invalidSchema := json.RawMessage(`{invalid json}`)
 
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUID:        validOUID,
 		Schema:      invalidSchema,
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorInvalidEntityTypeRequest.Code, err.Code)
@@ -1039,14 +1076,14 @@ func TestValidateEntityTypeDefinitionReturnsErrorForEmptySchemaObject(t *testing
 	validOUID := testOUID1
 	emptySchema := json.RawMessage(`{}`)
 
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUID:        validOUID,
 		Schema:      emptySchema,
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorInvalidEntityTypeRequest.Code, err.Code)
@@ -1083,14 +1120,14 @@ func TestValidateEntityTypeDefinitionWithComplexSchema(t *testing.T) {
 		}
 	}`)
 
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:      "complex-schema",
 		DisplayName: "complex-schema",
 		OUID:        validOUID,
 		Schema:      complexSchema,
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.Nil(t, err)
 }
@@ -1099,14 +1136,14 @@ func TestValidateEntityTypeDefinitionReturnsErrorForMissingTypeField(t *testing.
 	validOUID := testOUID1
 	schemaWithoutType := json.RawMessage(`{"email":{"required":true}}`)
 
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUID:        validOUID,
 		Schema:      schemaWithoutType,
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorInvalidEntityTypeRequest.Code, err.Code)
@@ -1117,14 +1154,14 @@ func TestValidateEntityTypeDefinitionReturnsErrorForInvalidType(t *testing.T) {
 	validOUID := testOUID1
 	schemaWithInvalidType := json.RawMessage(`{"email":{"type":"invalid-type"}}`)
 
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUID:        validOUID,
 		Schema:      schemaWithInvalidType,
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorInvalidEntityTypeRequest.Code, err.Code)
@@ -1133,12 +1170,12 @@ func TestValidateEntityTypeDefinitionReturnsErrorForInvalidType(t *testing.T) {
 func TestValidateEntityTypeDefinitionWithMultipleValidationErrors(t *testing.T) {
 	testCases := []struct {
 		name          string
-		schema        EntityType
+		schema        tidentitytype.EntityType
 		expectedError string
 	}{
 		{
 			name: "Empty display name and empty OU ID",
-			schema: EntityType{
+			schema: tidentitytype.EntityType{
 				Handle:      "test",
 				DisplayName: "",
 				OUID:        "",
@@ -1148,7 +1185,7 @@ func TestValidateEntityTypeDefinitionWithMultipleValidationErrors(t *testing.T) 
 		},
 		{
 			name: "Display name exceeds max length",
-			schema: EntityType{
+			schema: tidentitytype.EntityType{
 				Handle:      "test",
 				DisplayName: strings.Repeat("a", 101),
 				OUID:        "123",
@@ -1158,7 +1195,7 @@ func TestValidateEntityTypeDefinitionWithMultipleValidationErrors(t *testing.T) 
 		},
 		{
 			name: "Non-UUID OU ID still validates schema payload",
-			schema: EntityType{
+			schema: tidentitytype.EntityType{
 				Handle:      "test",
 				DisplayName: "test",
 				OUID:        "123",
@@ -1168,7 +1205,7 @@ func TestValidateEntityTypeDefinitionWithMultipleValidationErrors(t *testing.T) 
 		},
 		{
 			name: "Valid OU ID but empty schema",
-			schema: EntityType{
+			schema: tidentitytype.EntityType{
 				Handle:      "test",
 				DisplayName: "test",
 				OUID:        testOUID1,
@@ -1180,7 +1217,7 @@ func TestValidateEntityTypeDefinitionWithMultipleValidationErrors(t *testing.T) 
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &tc.schema)
+			err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &tc.schema)
 
 			require.NotNil(t, err)
 			require.Equal(t, ErrorInvalidEntityTypeRequest.Code, err.Code)
@@ -1190,86 +1227,86 @@ func TestValidateEntityTypeDefinitionWithMultipleValidationErrors(t *testing.T) 
 }
 
 func TestValidateEntityTypeDefinitionCountsDisplayNameCharacters(t *testing.T) {
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:      "test-schema",
 		DisplayName: strings.Repeat("é", 100),
 		OUID:        testOUID1,
 		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.Nil(t, err)
 }
 
 func TestValidateEntityTypeDefinitionWithValidDisplayAttribute(t *testing.T) {
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:           "test-schema",
 		DisplayName:      "test-schema",
 		OUID:             testOUID1,
-		SystemAttributes: &SystemAttributes{Display: "email"},
+		SystemAttributes: &tidentitytype.SystemAttributes{Display: "email"},
 		Schema:           json.RawMessage(`{"email":{"type":"string"}}`),
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.Nil(t, err)
 }
 
 func TestValidateEntityTypeDefinitionRejectsNonExistentDisplayAttribute(t *testing.T) {
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:           "test-schema",
 		DisplayName:      "test-schema",
 		OUID:             testOUID1,
-		SystemAttributes: &SystemAttributes{Display: "unknown"},
+		SystemAttributes: &tidentitytype.SystemAttributes{Display: "unknown"},
 		Schema:           json.RawMessage(`{"email":{"type":"string"}}`),
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorInvalidDisplayAttribute.Code, err.Code)
 }
 
 func TestValidateEntityTypeDefinitionRejectsNonDisplayableDisplayAttribute(t *testing.T) {
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:           "test-schema",
 		DisplayName:      "test-schema",
 		OUID:             testOUID1,
-		SystemAttributes: &SystemAttributes{Display: "active"},
+		SystemAttributes: &tidentitytype.SystemAttributes{Display: "active"},
 		Schema:           json.RawMessage(`{"active":{"type":"boolean"}}`),
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorNonDisplayableAttribute.Code, err.Code)
 }
 
 func TestValidateEntityTypeDefinitionRejectsCredentialDisplayAttribute(t *testing.T) {
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:           "test-schema",
 		DisplayName:      "test-schema",
 		OUID:             testOUID1,
-		SystemAttributes: &SystemAttributes{Display: "password"},
+		SystemAttributes: &tidentitytype.SystemAttributes{Display: "password"},
 		Schema:           json.RawMessage(`{"password":{"type":"string","credential":true}}`),
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorCredentialDisplayAttribute.Code, err.Code)
 }
 
 func TestValidateEntityTypeDefinitionWithNilSystemAttributes(t *testing.T) {
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		Handle:      "test-schema",
 		DisplayName: "test-schema",
 		OUID:        testOUID1,
 		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
 	}
 
-	err := validateEntityTypeDefinition(context.Background(), TypeCategoryUser, &schema)
+	err := validateEntityTypeDefinition(context.Background(), tidentitytype.TypeCategoryUser, &schema)
 
 	require.Nil(t, err)
 }
@@ -1285,8 +1322,8 @@ func TestEntityTypeServiceTestSuite(t *testing.T) {
 func (s *EntityTypeServiceTestSuite) TestGetAttributes_Credential_ReturnsCredentialFieldInfos() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "customer").
-		Return(EntityType{
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "customer").
+		Return(tidentitytype.EntityType{
 			Schema: json.RawMessage(
 				`{"password":{"type":"string","credential":true},` +
 					`"apiKey":{"type":"string","credential":true},` +
@@ -1302,7 +1339,7 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_Credential_ReturnsCredent
 	}
 
 	attrs, svcErr := service.GetAttributes(
-		context.Background(), TypeCategoryUser, "customer", AttributeFilter{AllowCredential: true},
+		context.Background(), tidentitytype.TypeCategoryUser, "customer", AttributeFilter{AllowCredential: true},
 	)
 
 	s.Require().Nil(svcErr)
@@ -1321,8 +1358,8 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_Credential_ReturnsCredent
 func (s *EntityTypeServiceTestSuite) TestGetAttributes_Credential_NoCredentials_ReturnsEmpty() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "customer").
-		Return(EntityType{
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "customer").
+		Return(tidentitytype.EntityType{
 			Schema: json.RawMessage(
 				`{"email":{"type":"string"},"age":{"type":"number"}}`,
 			),
@@ -1336,7 +1373,7 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_Credential_NoCredentials_
 	}
 
 	attrs, svcErr := service.GetAttributes(
-		context.Background(), TypeCategoryUser, "customer", AttributeFilter{AllowCredential: true},
+		context.Background(), tidentitytype.TypeCategoryUser, "customer", AttributeFilter{AllowCredential: true},
 	)
 
 	s.Require().Nil(svcErr)
@@ -1346,8 +1383,8 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_Credential_NoCredentials_
 func (s *EntityTypeServiceTestSuite) TestGetAttributes_SchemaNotFound_ReturnsError() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "unknown").
-		Return(EntityType{}, ErrEntityTypeNotFound).
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "unknown").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).
 		Once()
 
 	service := &entityTypeService{
@@ -1357,7 +1394,7 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_SchemaNotFound_ReturnsErr
 	}
 
 	attrs, svcErr := service.GetAttributes(
-		context.Background(), TypeCategoryUser, "unknown", AttributeFilter{AllowCredential: true},
+		context.Background(), tidentitytype.TypeCategoryUser, "unknown", AttributeFilter{AllowCredential: true},
 	)
 
 	s.Require().Nil(attrs)
@@ -1368,12 +1405,12 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_SchemaNotFound_ReturnsErr
 func (s *EntityTypeServiceTestSuite) TestGetAttributesForEntityType_ReturnsAttributesByCategory() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "employee").
-		Return(EntityType{Schema: json.RawMessage(`{"email":{"type":"string"}}`)}, nil).
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "employee").
+		Return(tidentitytype.EntityType{Schema: json.RawMessage(`{"email":{"type":"string"}}`)}, nil).
 		Once()
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryAgent, "employee").
-		Return(EntityType{Schema: json.RawMessage(`{"clientId":{"type":"string"}}`)}, nil).
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryAgent, "employee").
+		Return(tidentitytype.EntityType{Schema: json.RawMessage(`{"clientId":{"type":"string"}}`)}, nil).
 		Once()
 	service := &entityTypeService{bus: discardingBus{}, entityTypeStore: storeMock, transactioner: &mockTransactioner{}}
 
@@ -1382,8 +1419,9 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributesForEntityType_ReturnsAttri
 	)
 
 	s.Require().Nil(svcErr)
-	s.Require().Equal([]AttributeInfo{{Attribute: "email", Type: "string"}}, attributes[TypeCategoryUser])
-	s.Require().Equal([]AttributeInfo{{Attribute: "clientId", Type: "string"}}, attributes[TypeCategoryAgent])
+	s.Require().Equal([]AttributeInfo{{Attribute: "email", Type: "string"}}, attributes[tidentitytype.TypeCategoryUser])
+	s.Require().
+		Equal([]AttributeInfo{{Attribute: "clientId", Type: "string"}}, attributes[tidentitytype.TypeCategoryAgent])
 }
 
 func (s *EntityTypeServiceTestSuite) TestGetAttributes_EmptyEntityType_ReturnsError() {
@@ -1396,7 +1434,7 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_EmptyEntityType_ReturnsEr
 	}
 
 	attrs, svcErr := service.GetAttributes(
-		context.Background(), TypeCategoryUser, "", AttributeFilter{AllowCredential: true},
+		context.Background(), tidentitytype.TypeCategoryUser, "", AttributeFilter{AllowCredential: true},
 	)
 
 	s.Require().Nil(attrs)
@@ -1407,8 +1445,8 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_EmptyEntityType_ReturnsEr
 func (s *EntityTypeServiceTestSuite) TestGetAttributes_StoreError_ReturnsInternalError() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "customer").
-		Return(EntityType{}, errors.New("db failure")).
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "customer").
+		Return(tidentitytype.EntityType{}, errors.New("db failure")).
 		Once()
 
 	service := &entityTypeService{
@@ -1418,7 +1456,7 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_StoreError_ReturnsInterna
 	}
 
 	attrs, svcErr := service.GetAttributes(
-		context.Background(), TypeCategoryUser, "customer", AttributeFilter{AllowCredential: true},
+		context.Background(), tidentitytype.TypeCategoryUser, "customer", AttributeFilter{AllowCredential: true},
 	)
 
 	s.Require().Nil(attrs)
@@ -1429,8 +1467,8 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_StoreError_ReturnsInterna
 func (s *EntityTypeServiceTestSuite) TestGetAttributes_CredentialRequiredOnly_ReturnsOnlyRequiredCredential() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "customer").
-		Return(EntityType{
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "customer").
+		Return(tidentitytype.EntityType{
 			Schema: json.RawMessage(
 				`{"password":{"type":"string","required":true,"credential":true,"displayName":"Password"},` +
 					`"pin":{"type":"string","credential":true,"displayName":"PIN"},` +
@@ -1446,7 +1484,10 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_CredentialRequiredOnly_Re
 	}
 
 	attrs, svcErr := service.GetAttributes(
-		context.Background(), TypeCategoryUser, "customer", AttributeFilter{AllowCredential: true, RequiredOnly: true},
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		"customer",
+		AttributeFilter{AllowCredential: true, RequiredOnly: true},
 	)
 
 	s.Require().Nil(svcErr)
@@ -1459,8 +1500,8 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_CredentialRequiredOnly_Re
 func (s *EntityTypeServiceTestSuite) TestGetAttributes_CredentialAllAttrs_IncludesOptional() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "customer").
-		Return(EntityType{
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "customer").
+		Return(tidentitytype.EntityType{
 			Schema: json.RawMessage(
 				`{"password":{"type":"string","required":true,"credential":true,"displayName":"Password"},` +
 					`"pin":{"type":"string","credential":true,"displayName":"PIN"},` +
@@ -1476,7 +1517,7 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_CredentialAllAttrs_Includ
 	}
 
 	attrs, svcErr := service.GetAttributes(
-		context.Background(), TypeCategoryUser, "customer", AttributeFilter{AllowCredential: true},
+		context.Background(), tidentitytype.TypeCategoryUser, "customer", AttributeFilter{AllowCredential: true},
 	)
 
 	s.Require().Nil(svcErr)
@@ -1498,8 +1539,8 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_CredentialAllAttrs_Includ
 func (s *EntityTypeServiceTestSuite) TestGetUniqueAttributes_ReturnsUniqueFieldNames() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "customer").
-		Return(EntityType{
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "customer").
+		Return(tidentitytype.EntityType{
 			Schema: json.RawMessage(
 				`{"email":{"type":"string","unique":true},` +
 					`"username":{"type":"string","unique":true},` +
@@ -1514,7 +1555,7 @@ func (s *EntityTypeServiceTestSuite) TestGetUniqueAttributes_ReturnsUniqueFieldN
 		transactioner:   &mockTransactioner{},
 	}
 
-	fields, svcErr := service.GetUniqueAttributes(context.Background(), TypeCategoryUser, "customer")
+	fields, svcErr := service.GetUniqueAttributes(context.Background(), tidentitytype.TypeCategoryUser, "customer")
 
 	s.Require().Nil(svcErr)
 	sort.Strings(fields)
@@ -1524,8 +1565,8 @@ func (s *EntityTypeServiceTestSuite) TestGetUniqueAttributes_ReturnsUniqueFieldN
 func (s *EntityTypeServiceTestSuite) TestGetUniqueAttributes_TestNoUniqueAttributes_ReturnsEmpty() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "customer").
-		Return(EntityType{
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "customer").
+		Return(tidentitytype.EntityType{
 			Schema: json.RawMessage(`{"given_name":{"type":"string"},"age":{"type":"number"}}`),
 		}, nil).
 		Once()
@@ -1536,7 +1577,7 @@ func (s *EntityTypeServiceTestSuite) TestGetUniqueAttributes_TestNoUniqueAttribu
 		transactioner:   &mockTransactioner{},
 	}
 
-	fields, svcErr := service.GetUniqueAttributes(context.Background(), TypeCategoryUser, "customer")
+	fields, svcErr := service.GetUniqueAttributes(context.Background(), tidentitytype.TypeCategoryUser, "customer")
 
 	s.Require().Nil(svcErr)
 	s.Require().Empty(fields)
@@ -1545,8 +1586,8 @@ func (s *EntityTypeServiceTestSuite) TestGetUniqueAttributes_TestNoUniqueAttribu
 func (s *EntityTypeServiceTestSuite) TestGetUniqueAttributes_TestSchemaNotFound_ReturnsError() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "unknown").
-		Return(EntityType{}, ErrEntityTypeNotFound).
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "unknown").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).
 		Once()
 
 	service := &entityTypeService{
@@ -1555,7 +1596,7 @@ func (s *EntityTypeServiceTestSuite) TestGetUniqueAttributes_TestSchemaNotFound_
 		transactioner:   &mockTransactioner{},
 	}
 
-	fields, svcErr := service.GetUniqueAttributes(context.Background(), TypeCategoryUser, "unknown")
+	fields, svcErr := service.GetUniqueAttributes(context.Background(), tidentitytype.TypeCategoryUser, "unknown")
 
 	s.Require().Nil(fields)
 	s.Require().NotNil(svcErr)
@@ -1571,7 +1612,7 @@ func (s *EntityTypeServiceTestSuite) TestGetUniqueAttributes_TestEmptyUserType_R
 		transactioner:   &mockTransactioner{},
 	}
 
-	fields, svcErr := service.GetUniqueAttributes(context.Background(), TypeCategoryUser, "")
+	fields, svcErr := service.GetUniqueAttributes(context.Background(), tidentitytype.TypeCategoryUser, "")
 
 	s.Require().Nil(fields)
 	s.Require().NotNil(svcErr)
@@ -1594,12 +1635,12 @@ func TestDeleteEntityType(t *testing.T) {
 	defer config.ResetServerRuntime()
 
 	storeMock := newEntityTypeStoreInterfaceMock(t)
-	storeMock.On("GetEntityTypeByID", mock.Anything, mock.Anything, schemaID).Return(EntityType{
+	storeMock.On("GetEntityTypeByID", mock.Anything, mock.Anything, schemaID).Return(tidentitytype.EntityType{
 		ID:     schemaID,
 		OUID:   testOUID1,
 		Schema: json.RawMessage(`{"email":{"type":"string"}}`),
 	}, nil).Once()
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryUser, schemaID).Return(false).Once()
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryUser, schemaID).Return(false).Once()
 	storeMock.On("DeleteEntityTypeByID", mock.Anything, mock.Anything, schemaID).Return(nil).Once()
 
 	service := &entityTypeService{
@@ -1609,7 +1650,7 @@ func TestDeleteEntityType(t *testing.T) {
 		authzService:    newAllowAllAuthz(t),
 	}
 
-	svcErr := service.DeleteEntityType(context.Background(), TypeCategoryUser, schemaID)
+	svcErr := service.DeleteEntityType(context.Background(), tidentitytype.TypeCategoryUser, schemaID)
 
 	require.Nil(t, svcErr)
 	storeMock.AssertExpectations(t)
@@ -1635,8 +1676,8 @@ func (s *EntityTypeServiceTestSuite) newAgentTypeWriteService(
 }
 
 // newAgentTypeCreateRequest returns a valid agent type create request in testOUID1.
-func newAgentTypeCreateRequest(handle string) CreateEntityTypeRequestWithID {
-	return CreateEntityTypeRequestWithID{
+func newAgentTypeCreateRequest(handle string) tidentitytype.CreateEntityTypeRequestWithID {
+	return tidentitytype.CreateEntityTypeRequestWithID{
 		Handle:      handle,
 		DisplayName: "Tool Agent",
 		OUID:        testOUID1,
@@ -1645,8 +1686,8 @@ func newAgentTypeCreateRequest(handle string) CreateEntityTypeRequestWithID {
 }
 
 // newAgentTypeUpdateRequest returns a valid agent type update request into the given organization unit.
-func newAgentTypeUpdateRequest(ouID string) UpdateEntityTypeRequest {
-	return UpdateEntityTypeRequest{
+func newAgentTypeUpdateRequest(ouID string) tidentitytype.UpdateEntityTypeRequest {
+	return tidentitytype.UpdateEntityTypeRequest{
 		DisplayName: "Tool Agent",
 		OUID:        ouID,
 		Schema:      json.RawMessage(`{"name":{"type":"string"}}`),
@@ -1657,16 +1698,16 @@ func (s *EntityTypeServiceTestSuite) TestCreateEntityType_AgentTypeAcceptsAnyHan
 	initEntityTypeTestRuntime(s.T())
 
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
-	storeMock.On("GetEntityTypeByHandle", mock.Anything, TypeCategoryAgent, "tool-agent").
-		Return(EntityType{}, ErrEntityTypeNotFound).Once()
-	storeMock.On("GetEntityTypeListByOUIDs", mock.Anything, TypeCategoryAgent, []string{testOUID1},
-		1, 0).Return([]EntityTypeListItem{}, nil).Once()
-	storeMock.On("CreateEntityType", mock.Anything, mock.MatchedBy(func(e EntityType) bool {
-		return e.Category == TypeCategoryAgent && e.Handle == "tool-agent" && e.OUID == testOUID1
+	storeMock.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryAgent, "tool-agent").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
+	storeMock.On("GetEntityTypeListByOUIDs", mock.Anything, tidentitytype.TypeCategoryAgent, []string{testOUID1},
+		1, 0).Return([]tidentitytype.EntityTypeListItem{}, nil).Once()
+	storeMock.On("CreateEntityType", mock.Anything, mock.MatchedBy(func(e tidentitytype.EntityType) bool {
+		return e.Category == tidentitytype.TypeCategoryAgent && e.Handle == "tool-agent" && e.OUID == testOUID1
 	})).Return(nil).Once()
 	service := s.newAgentTypeWriteService(storeMock, testOUID1)
 
-	result, svcErr := service.CreateEntityType(context.Background(), TypeCategoryAgent,
+	result, svcErr := service.CreateEntityType(context.Background(), tidentitytype.TypeCategoryAgent,
 		newAgentTypeCreateRequest("tool-agent"))
 
 	s.Require().Nil(svcErr)
@@ -1677,13 +1718,13 @@ func (s *EntityTypeServiceTestSuite) TestCreateEntityType_AgentTypeRejectedWhenO
 	initEntityTypeTestRuntime(s.T())
 
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
-	storeMock.On("GetEntityTypeByHandle", mock.Anything, TypeCategoryAgent, "tool-agent").
-		Return(EntityType{}, ErrEntityTypeNotFound).Once()
-	storeMock.On("GetEntityTypeListByOUIDs", mock.Anything, TypeCategoryAgent, []string{testOUID1},
-		1, 0).Return([]EntityTypeListItem{{ID: "existing", Handle: "default"}}, nil).Once()
+	storeMock.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryAgent, "tool-agent").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
+	storeMock.On("GetEntityTypeListByOUIDs", mock.Anything, tidentitytype.TypeCategoryAgent, []string{testOUID1},
+		1, 0).Return([]tidentitytype.EntityTypeListItem{{ID: "existing", Handle: "default"}}, nil).Once()
 	service := s.newAgentTypeWriteService(storeMock, testOUID1)
 
-	result, svcErr := service.CreateEntityType(context.Background(), TypeCategoryAgent,
+	result, svcErr := service.CreateEntityType(context.Background(), tidentitytype.TypeCategoryAgent,
 		newAgentTypeCreateRequest("tool-agent"))
 
 	s.Nil(result)
@@ -1697,15 +1738,15 @@ func (s *EntityTypeServiceTestSuite) TestCreateEntityType_AgentTypeOUIndexViolat
 	initEntityTypeTestRuntime(s.T())
 
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
-	storeMock.On("GetEntityTypeByHandle", mock.Anything, TypeCategoryAgent, "tool-agent").
-		Return(EntityType{}, ErrEntityTypeNotFound).Once()
-	storeMock.On("GetEntityTypeListByOUIDs", mock.Anything, TypeCategoryAgent, []string{testOUID1},
-		1, 0).Return([]EntityTypeListItem{}, nil).Once()
+	storeMock.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryAgent, "tool-agent").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
+	storeMock.On("GetEntityTypeListByOUIDs", mock.Anything, tidentitytype.TypeCategoryAgent, []string{testOUID1},
+		1, 0).Return([]tidentitytype.EntityTypeListItem{}, nil).Once()
 	storeMock.On("CreateEntityType", mock.Anything, mock.Anything).
 		Return(fmt.Errorf("%w: unique violation", errAgentTypeExistsInOU)).Once()
 	service := s.newAgentTypeWriteService(storeMock, testOUID1)
 
-	_, svcErr := service.CreateEntityType(context.Background(), TypeCategoryAgent,
+	_, svcErr := service.CreateEntityType(context.Background(), tidentitytype.TypeCategoryAgent,
 		newAgentTypeCreateRequest("tool-agent"))
 
 	s.Require().NotNil(svcErr)
@@ -1716,13 +1757,13 @@ func (s *EntityTypeServiceTestSuite) TestCreateEntityType_AgentTypeOUCheckStoreE
 	initEntityTypeTestRuntime(s.T())
 
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
-	storeMock.On("GetEntityTypeByHandle", mock.Anything, TypeCategoryAgent, "tool-agent").
-		Return(EntityType{}, ErrEntityTypeNotFound).Once()
-	storeMock.On("GetEntityTypeListByOUIDs", mock.Anything, TypeCategoryAgent, []string{testOUID1},
+	storeMock.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryAgent, "tool-agent").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
+	storeMock.On("GetEntityTypeListByOUIDs", mock.Anything, tidentitytype.TypeCategoryAgent, []string{testOUID1},
 		1, 0).Return(nil, errors.New("db down")).Once()
 	service := s.newAgentTypeWriteService(storeMock, testOUID1)
 
-	_, svcErr := service.CreateEntityType(context.Background(), TypeCategoryAgent,
+	_, svcErr := service.CreateEntityType(context.Background(), tidentitytype.TypeCategoryAgent,
 		newAgentTypeCreateRequest("tool-agent"))
 
 	s.Require().NotNil(svcErr)
@@ -1734,12 +1775,12 @@ func (s *EntityTypeServiceTestSuite) TestCreateEntityType_UserTypeSkipsOUCheck()
 	initEntityTypeTestRuntime(s.T())
 
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
-	storeMock.On("GetEntityTypeByHandle", mock.Anything, TypeCategoryUser, "employee").
-		Return(EntityType{}, ErrEntityTypeNotFound).Once()
+	storeMock.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "employee").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
 	storeMock.On("CreateEntityType", mock.Anything, mock.Anything).Return(nil).Once()
 	service := s.newAgentTypeWriteService(storeMock, testOUID1)
 
-	_, svcErr := service.CreateEntityType(context.Background(), TypeCategoryUser,
+	_, svcErr := service.CreateEntityType(context.Background(), tidentitytype.TypeCategoryUser,
 		newAgentTypeCreateRequest("employee"))
 
 	s.Require().Nil(svcErr)
@@ -1751,14 +1792,14 @@ func (s *EntityTypeServiceTestSuite) TestUpdateEntityType_AgentTypeHandleChangeR
 	initEntityTypeTestRuntime(s.T())
 
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryAgent, "schema-1").Return(false).Once()
-	storeMock.On("GetEntityTypeByID", mock.Anything, TypeCategoryAgent, "schema-1").
-		Return(EntityType{ID: "schema-1", Handle: "tool-agent", OUID: testOUID1}, nil).Once()
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryAgent, "schema-1").Return(false).Once()
+	storeMock.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryAgent, "schema-1").
+		Return(tidentitytype.EntityType{ID: "schema-1", Handle: "tool-agent", OUID: testOUID1}, nil).Once()
 	service := s.newAgentTypeWriteService(storeMock, testOUID1)
 
 	req := newAgentTypeUpdateRequest(testOUID1)
 	req.Handle = "renamed-agent"
-	_, svcErr := service.UpdateEntityType(context.Background(), TypeCategoryAgent, "schema-1", req)
+	_, svcErr := service.UpdateEntityType(context.Background(), tidentitytype.TypeCategoryAgent, "schema-1", req)
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorEntityTypeHandleUpdateNotAllowed.Code, svcErr.Code)
@@ -1768,14 +1809,14 @@ func (s *EntityTypeServiceTestSuite) TestUpdateEntityType_AgentTypeMovedToOUWith
 	initEntityTypeTestRuntime(s.T())
 
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryAgent, "schema-1").Return(false).Once()
-	storeMock.On("GetEntityTypeByID", mock.Anything, TypeCategoryAgent, "schema-1").
-		Return(EntityType{ID: "schema-1", Handle: "tool-agent", OUID: testOUID1}, nil).Once()
-	storeMock.On("GetEntityTypeListByOUIDs", mock.Anything, TypeCategoryAgent, []string{testOUID2},
-		1, 0).Return([]EntityTypeListItem{{ID: "schema-2", Handle: "default"}}, nil).Once()
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryAgent, "schema-1").Return(false).Once()
+	storeMock.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryAgent, "schema-1").
+		Return(tidentitytype.EntityType{ID: "schema-1", Handle: "tool-agent", OUID: testOUID1}, nil).Once()
+	storeMock.On("GetEntityTypeListByOUIDs", mock.Anything, tidentitytype.TypeCategoryAgent, []string{testOUID2},
+		1, 0).Return([]tidentitytype.EntityTypeListItem{{ID: "schema-2", Handle: "default"}}, nil).Once()
 	service := s.newAgentTypeWriteService(storeMock, testOUID2)
 
-	_, svcErr := service.UpdateEntityType(context.Background(), TypeCategoryAgent, "schema-1",
+	_, svcErr := service.UpdateEntityType(context.Background(), tidentitytype.TypeCategoryAgent, "schema-1",
 		newAgentTypeUpdateRequest(testOUID2))
 
 	s.Require().NotNil(svcErr)
@@ -1788,16 +1829,16 @@ func (s *EntityTypeServiceTestSuite) TestUpdateEntityType_AgentTypeMovedToOUWith
 	initEntityTypeTestRuntime(s.T())
 
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryAgent, "schema-1").Return(false).Once()
-	storeMock.On("GetEntityTypeByID", mock.Anything, TypeCategoryAgent, "schema-1").
-		Return(EntityType{ID: "schema-1", Handle: "tool-agent", OUID: testOUID1}, nil).Once()
-	storeMock.On("GetEntityTypeListByOUIDs", mock.Anything, TypeCategoryAgent, []string{testOUID2},
-		1, 0).Return([]EntityTypeListItem{}, nil).Once()
-	storeMock.On("UpdateEntityTypeByID", mock.Anything, TypeCategoryAgent, "schema-1",
-		mock.MatchedBy(func(e EntityType) bool { return e.OUID == testOUID2 })).Return(nil).Once()
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryAgent, "schema-1").Return(false).Once()
+	storeMock.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryAgent, "schema-1").
+		Return(tidentitytype.EntityType{ID: "schema-1", Handle: "tool-agent", OUID: testOUID1}, nil).Once()
+	storeMock.On("GetEntityTypeListByOUIDs", mock.Anything, tidentitytype.TypeCategoryAgent, []string{testOUID2},
+		1, 0).Return([]tidentitytype.EntityTypeListItem{}, nil).Once()
+	storeMock.On("UpdateEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryAgent, "schema-1",
+		mock.MatchedBy(func(e tidentitytype.EntityType) bool { return e.OUID == testOUID2 })).Return(nil).Once()
 	service := s.newAgentTypeWriteService(storeMock, testOUID2)
 
-	result, svcErr := service.UpdateEntityType(context.Background(), TypeCategoryAgent, "schema-1",
+	result, svcErr := service.UpdateEntityType(context.Background(), tidentitytype.TypeCategoryAgent, "schema-1",
 		newAgentTypeUpdateRequest(testOUID2))
 
 	s.Require().Nil(svcErr)
@@ -1809,16 +1850,16 @@ func (s *EntityTypeServiceTestSuite) TestUpdateEntityType_AgentTypeOUIndexViolat
 	initEntityTypeTestRuntime(s.T())
 
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryAgent, "schema-1").Return(false).Once()
-	storeMock.On("GetEntityTypeByID", mock.Anything, TypeCategoryAgent, "schema-1").
-		Return(EntityType{ID: "schema-1", Handle: "tool-agent", OUID: testOUID1}, nil).Once()
-	storeMock.On("GetEntityTypeListByOUIDs", mock.Anything, TypeCategoryAgent, []string{testOUID2},
-		1, 0).Return([]EntityTypeListItem{}, nil).Once()
-	storeMock.On("UpdateEntityTypeByID", mock.Anything, TypeCategoryAgent, "schema-1", mock.Anything).
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryAgent, "schema-1").Return(false).Once()
+	storeMock.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryAgent, "schema-1").
+		Return(tidentitytype.EntityType{ID: "schema-1", Handle: "tool-agent", OUID: testOUID1}, nil).Once()
+	storeMock.On("GetEntityTypeListByOUIDs", mock.Anything, tidentitytype.TypeCategoryAgent, []string{testOUID2},
+		1, 0).Return([]tidentitytype.EntityTypeListItem{}, nil).Once()
+	storeMock.On("UpdateEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryAgent, "schema-1", mock.Anything).
 		Return(fmt.Errorf("%w: unique violation", errAgentTypeExistsInOU)).Once()
 	service := s.newAgentTypeWriteService(storeMock, testOUID2)
 
-	_, svcErr := service.UpdateEntityType(context.Background(), TypeCategoryAgent, "schema-1",
+	_, svcErr := service.UpdateEntityType(context.Background(), tidentitytype.TypeCategoryAgent, "schema-1",
 		newAgentTypeUpdateRequest(testOUID2))
 
 	s.Require().NotNil(svcErr)
@@ -1829,14 +1870,14 @@ func (s *EntityTypeServiceTestSuite) TestUpdateEntityType_AgentTypeInSameOUSkips
 	initEntityTypeTestRuntime(s.T())
 
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryAgent, "schema-1").Return(false).Once()
-	storeMock.On("GetEntityTypeByID", mock.Anything, TypeCategoryAgent, "schema-1").
-		Return(EntityType{ID: "schema-1", Handle: "tool-agent", OUID: testOUID1}, nil).Once()
-	storeMock.On("UpdateEntityTypeByID", mock.Anything, TypeCategoryAgent, "schema-1", mock.Anything).
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryAgent, "schema-1").Return(false).Once()
+	storeMock.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryAgent, "schema-1").
+		Return(tidentitytype.EntityType{ID: "schema-1", Handle: "tool-agent", OUID: testOUID1}, nil).Once()
+	storeMock.On("UpdateEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryAgent, "schema-1", mock.Anything).
 		Return(nil).Once()
 	service := s.newAgentTypeWriteService(storeMock, testOUID1)
 
-	_, svcErr := service.UpdateEntityType(context.Background(), TypeCategoryAgent, "schema-1",
+	_, svcErr := service.UpdateEntityType(context.Background(), tidentitytype.TypeCategoryAgent, "schema-1",
 		newAgentTypeUpdateRequest(testOUID1))
 
 	s.Require().Nil(svcErr)
@@ -1849,9 +1890,9 @@ func (s *EntityTypeServiceTestSuite) TestUpdateEntityType_AgentTypeInSameOUSkips
 func (s *EntityTypeServiceTestSuite) newAgentTypeDeleteService(
 	storeMock *entityTypeStoreInterfaceMock, registry resourcedependency.Registry,
 ) *entityTypeService {
-	storeMock.On("GetEntityTypeByID", mock.Anything, TypeCategoryAgent, "schema-1").
-		Return(EntityType{ID: "schema-1", Handle: "tool-agent", OUID: testOUID1}, nil).Once()
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryAgent, "schema-1").Return(false).Once()
+	storeMock.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryAgent, "schema-1").
+		Return(tidentitytype.EntityType{ID: "schema-1", Handle: "tool-agent", OUID: testOUID1}, nil).Once()
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryAgent, "schema-1").Return(false).Once()
 	service := &entityTypeService{
 		bus:             discardingBus{},
 		entityTypeStore: storeMock,
@@ -1863,9 +1904,9 @@ func (s *EntityTypeServiceTestSuite) newAgentTypeDeleteService(
 }
 
 // dependenciesResponse builds a registry response holding the given usages.
-func dependenciesResponse(usages ...resourcedependency.ResourceDependency) *resourcedependency.DependenciesResponse {
+func dependenciesResponse(usages ...tidservices.ResourceDependency) *tidservices.DependenciesResponse {
 	total := len(usages)
-	return &resourcedependency.DependenciesResponse{TotalResults: &total, Count: total, Usages: usages}
+	return &tidservices.DependenciesResponse{TotalResults: &total, Count: total, Usages: usages}
 }
 
 func (s *EntityTypeServiceTestSuite) TestDeleteEntityType_AgentTypeNotInUseDeleted() {
@@ -1875,10 +1916,10 @@ func (s *EntityTypeServiceTestSuite) TestDeleteEntityType_AgentTypeNotInUseDelet
 	registryMock := resourcedependencymock.NewRegistryMock(s.T())
 	registryMock.On("GetDependencies", mock.Anything, resourcedependency.ResourceTypeAgentType, "tool-agent").
 		Return(dependenciesResponse(), nil).Once()
-	storeMock.On("DeleteEntityTypeByID", mock.Anything, TypeCategoryAgent, "schema-1").Return(nil).Once()
+	storeMock.On("DeleteEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryAgent, "schema-1").Return(nil).Once()
 	service := s.newAgentTypeDeleteService(storeMock, registryMock)
 
-	svcErr := service.DeleteEntityType(context.Background(), TypeCategoryAgent, "schema-1")
+	svcErr := service.DeleteEntityType(context.Background(), tidentitytype.TypeCategoryAgent, "schema-1")
 
 	s.Nil(svcErr)
 }
@@ -1889,14 +1930,14 @@ func (s *EntityTypeServiceTestSuite) TestDeleteEntityType_AgentTypeInUseRejected
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	registryMock := resourcedependencymock.NewRegistryMock(s.T())
 	registryMock.On("GetDependencies", mock.Anything, resourcedependency.ResourceTypeAgentType, "tool-agent").
-		Return(dependenciesResponse(resourcedependency.ResourceDependency{
+		Return(dependenciesResponse(tidservices.ResourceDependency{
 			ResourceType:     resourcedependency.ResourceTypeAgent,
 			ID:               "agent-1",
 			BehaviorOnDelete: resourcedependency.BehaviorRestrict,
 		}), nil).Once()
 	service := s.newAgentTypeDeleteService(storeMock, registryMock)
 
-	svcErr := service.DeleteEntityType(context.Background(), TypeCategoryAgent, "schema-1")
+	svcErr := service.DeleteEntityType(context.Background(), tidentitytype.TypeCategoryAgent, "schema-1")
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorAgentTypeInUse.Code, svcErr.Code)
@@ -1910,15 +1951,15 @@ func (s *EntityTypeServiceTestSuite) TestDeleteEntityType_AgentTypeWithFallbackU
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	registryMock := resourcedependencymock.NewRegistryMock(s.T())
 	registryMock.On("GetDependencies", mock.Anything, resourcedependency.ResourceTypeAgentType, "tool-agent").
-		Return(dependenciesResponse(resourcedependency.ResourceDependency{
+		Return(dependenciesResponse(tidservices.ResourceDependency{
 			ResourceType:     resourcedependency.ResourceTypeApplication,
 			ID:               "app-1",
 			BehaviorOnDelete: resourcedependency.BehaviorFallback,
 		}), nil).Once()
-	storeMock.On("DeleteEntityTypeByID", mock.Anything, TypeCategoryAgent, "schema-1").Return(nil).Once()
+	storeMock.On("DeleteEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryAgent, "schema-1").Return(nil).Once()
 	service := s.newAgentTypeDeleteService(storeMock, registryMock)
 
-	svcErr := service.DeleteEntityType(context.Background(), TypeCategoryAgent, "schema-1")
+	svcErr := service.DeleteEntityType(context.Background(), tidentitytype.TypeCategoryAgent, "schema-1")
 
 	s.Nil(svcErr)
 }
@@ -1946,7 +1987,7 @@ func (s *EntityTypeServiceTestSuite) TestDeleteEntityType_AgentTypeDependencyChe
 			registry: func() resourcedependency.Registry {
 				registryMock := resourcedependencymock.NewRegistryMock(s.T())
 				registryMock.On("GetDependencies", mock.Anything, mock.Anything, mock.Anything).
-					Return(&resourcedependency.DependenciesResponse{}, nil).Once()
+					Return(&tidservices.DependenciesResponse{}, nil).Once()
 				return registryMock
 			},
 		},
@@ -1959,7 +2000,7 @@ func (s *EntityTypeServiceTestSuite) TestDeleteEntityType_AgentTypeDependencyChe
 			storeMock := newEntityTypeStoreInterfaceMock(s.T())
 			service := s.newAgentTypeDeleteService(storeMock, tc.registry())
 
-			svcErr := service.DeleteEntityType(context.Background(), TypeCategoryAgent, "schema-1")
+			svcErr := service.DeleteEntityType(context.Background(), tidentitytype.TypeCategoryAgent, "schema-1")
 
 			s.Require().NotNil(svcErr)
 			s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
@@ -1972,9 +2013,9 @@ func (s *EntityTypeServiceTestSuite) TestDeleteEntityType_DeclarativeAgentTypeRe
 	initEntityTypeTestRuntime(s.T())
 
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
-	storeMock.On("GetEntityTypeByID", mock.Anything, TypeCategoryAgent, "schema-1").
-		Return(EntityType{ID: "schema-1", Handle: "tool-agent", OUID: testOUID1}, nil).Once()
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryAgent, "schema-1").Return(true).Once()
+	storeMock.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryAgent, "schema-1").
+		Return(tidentitytype.EntityType{ID: "schema-1", Handle: "tool-agent", OUID: testOUID1}, nil).Once()
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryAgent, "schema-1").Return(true).Once()
 	registryMock := resourcedependencymock.NewRegistryMock(s.T())
 	service := &entityTypeService{
 		bus:                discardingBus{},
@@ -1984,7 +2025,7 @@ func (s *EntityTypeServiceTestSuite) TestDeleteEntityType_DeclarativeAgentTypeRe
 		dependencyRegistry: registryMock,
 	}
 
-	svcErr := service.DeleteEntityType(context.Background(), TypeCategoryAgent, "schema-1")
+	svcErr := service.DeleteEntityType(context.Background(), tidentitytype.TypeCategoryAgent, "schema-1")
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorCannotModifyDeclarativeResource.Code, svcErr.Code)
@@ -2103,15 +2144,15 @@ func TestCreateEntityTypeReturnsErrorForInvalidDisplayAttribute(t *testing.T) {
 		transactioner:   &mockTransactioner{},
 	}
 
-	request := CreateEntityTypeRequestWithID{
+	request := tidentitytype.CreateEntityTypeRequestWithID{
 		Handle:           "test-schema",
 		DisplayName:      "test-schema",
 		OUID:             testOUID1,
 		Schema:           json.RawMessage(`{"email":{"type":"string"}}`),
-		SystemAttributes: &SystemAttributes{Display: "nonexistent"},
+		SystemAttributes: &tidentitytype.SystemAttributes{Display: "nonexistent"},
 	}
 
-	createdSchema, svcErr := service.CreateEntityType(context.Background(), TypeCategoryUser, request)
+	createdSchema, svcErr := service.CreateEntityType(context.Background(), tidentitytype.TypeCategoryUser, request)
 
 	require.Nil(t, createdSchema)
 	require.NotNil(t, svcErr)
@@ -2130,7 +2171,7 @@ func TestUpdateEntityTypeReturnsErrorForInvalidDisplayAttribute(t *testing.T) {
 	defer config.ResetServerRuntime()
 
 	storeMock := newEntityTypeStoreInterfaceMock(t)
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryUser, "schema-id").Return(false).Once()
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryUser, "schema-id").Return(false).Once()
 
 	service := &entityTypeService{
 		bus:             discardingBus{},
@@ -2138,15 +2179,20 @@ func TestUpdateEntityTypeReturnsErrorForInvalidDisplayAttribute(t *testing.T) {
 		transactioner:   &mockTransactioner{},
 	}
 
-	request := UpdateEntityTypeRequest{
+	request := tidentitytype.UpdateEntityTypeRequest{
 		Handle:           "test-schema",
 		DisplayName:      "test-schema",
 		OUID:             testOUID1,
 		Schema:           json.RawMessage(`{"email":{"type":"string"}}`),
-		SystemAttributes: &SystemAttributes{Display: "nonexistent"},
+		SystemAttributes: &tidentitytype.SystemAttributes{Display: "nonexistent"},
 	}
 
-	updatedSchema, svcErr := service.UpdateEntityType(context.Background(), TypeCategoryUser, "schema-id", request)
+	updatedSchema, svcErr := service.UpdateEntityType(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		"schema-id",
+		request,
+	)
 
 	require.Nil(t, updatedSchema)
 	require.NotNil(t, svcErr)
@@ -2231,14 +2277,19 @@ func (s *EntityTypeServiceTestSuite) TestGetDisplayAttributesByHandles_ReturnsDi
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	expected := map[string]string{"SchemaA": "email", "SchemaB": "given_name"}
 	storeMock.
-		On("GetDisplayAttributesByHandles", mock.Anything, TypeCategoryUser, []string{"SchemaA", "SchemaB"}).
+		On(
+			"GetDisplayAttributesByHandles",
+			mock.Anything,
+			tidentitytype.TypeCategoryUser,
+			[]string{"SchemaA", "SchemaB"},
+		).
 		Return(expected, nil).
 		Once()
 
 	service := &entityTypeService{bus: discardingBus{}, entityTypeStore: storeMock}
 
 	result, svcErr := service.GetDisplayAttributesByHandles(
-		context.Background(), TypeCategoryUser, []string{"SchemaA", "SchemaB"})
+		context.Background(), tidentitytype.TypeCategoryUser, []string{"SchemaA", "SchemaB"})
 
 	s.Require().Nil(svcErr)
 	s.Require().Equal(expected, result)
@@ -2247,7 +2298,11 @@ func (s *EntityTypeServiceTestSuite) TestGetDisplayAttributesByHandles_ReturnsDi
 func (s *EntityTypeServiceTestSuite) TestGetDisplayAttributesByHandles_TestEmptyInput_ReturnsEmptyMap() {
 	service := &entityTypeService{bus: discardingBus{}}
 
-	result, svcErr := service.GetDisplayAttributesByHandles(context.Background(), TypeCategoryUser, []string{})
+	result, svcErr := service.GetDisplayAttributesByHandles(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		[]string{},
+	)
 
 	s.Require().Nil(svcErr)
 	s.Require().Empty(result)
@@ -2256,13 +2311,17 @@ func (s *EntityTypeServiceTestSuite) TestGetDisplayAttributesByHandles_TestEmpty
 func (s *EntityTypeServiceTestSuite) TestGetDisplayAttributesByHandles_TestStoreError_ReturnsServerError() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetDisplayAttributesByHandles", mock.Anything, TypeCategoryUser, []string{"SchemaA"}).
+		On("GetDisplayAttributesByHandles", mock.Anything, tidentitytype.TypeCategoryUser, []string{"SchemaA"}).
 		Return(map[string]string(nil), errors.New("db error")).
 		Once()
 
 	service := &entityTypeService{bus: discardingBus{}, entityTypeStore: storeMock}
 
-	_, svcErr := service.GetDisplayAttributesByHandles(context.Background(), TypeCategoryUser, []string{"SchemaA"})
+	_, svcErr := service.GetDisplayAttributesByHandles(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		[]string{"SchemaA"},
+	)
 
 	s.Require().NotNil(svcErr)
 	s.Require().Equal(tidcommon.InternalServerError, *svcErr)
@@ -2271,8 +2330,8 @@ func (s *EntityTypeServiceTestSuite) TestGetDisplayAttributesByHandles_TestStore
 func (s *EntityTypeServiceTestSuite) TestGetAttributes_NonCredentialRequiredOnly_ReturnsAttributes() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "internal").
-		Return(EntityType{
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "internal").
+		Return(tidentitytype.EntityType{
 			Schema: json.RawMessage(
 				`{"email":{"type":"string","required":true},` +
 					`"firstName":{"type":"string","required":true,"displayName":"First Name"},` +
@@ -2288,7 +2347,7 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_NonCredentialRequiredOnly
 		transactioner:   &mockTransactioner{},
 	}
 
-	attrs, svcErr := service.GetAttributes(context.Background(), TypeCategoryUser, "internal",
+	attrs, svcErr := service.GetAttributes(context.Background(), tidentitytype.TypeCategoryUser, "internal",
 		AttributeFilter{AllowNonCredential: true, RequiredOnly: true})
 
 	s.Require().Nil(svcErr)
@@ -2314,8 +2373,8 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_NonCredentialRequiredOnly
 func (s *EntityTypeServiceTestSuite) TestGetAttributes_NonCredential_UnknownEntityType_ReturnsError() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "unknown").
-		Return(EntityType{}, ErrEntityTypeNotFound).
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "unknown").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).
 		Once()
 
 	service := &entityTypeService{
@@ -2324,7 +2383,7 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_NonCredential_UnknownEnti
 		transactioner:   &mockTransactioner{},
 	}
 
-	attrs, svcErr := service.GetAttributes(context.Background(), TypeCategoryUser, "unknown",
+	attrs, svcErr := service.GetAttributes(context.Background(), tidentitytype.TypeCategoryUser, "unknown",
 		AttributeFilter{AllowNonCredential: true, RequiredOnly: true})
 
 	s.Require().NotNil(svcErr)
@@ -2339,7 +2398,7 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_NonCredential_EmptyEntity
 		transactioner:   &mockTransactioner{},
 	}
 
-	attrs, svcErr := service.GetAttributes(context.Background(), TypeCategoryUser, "",
+	attrs, svcErr := service.GetAttributes(context.Background(), tidentitytype.TypeCategoryUser, "",
 		AttributeFilter{AllowNonCredential: true, RequiredOnly: true})
 
 	s.Require().NotNil(svcErr)
@@ -2350,8 +2409,8 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_NonCredential_EmptyEntity
 func (s *EntityTypeServiceTestSuite) TestGetAttributes_NonCredential_AllCredentials_ReturnsEmpty() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "internal").
-		Return(EntityType{
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "internal").
+		Return(tidentitytype.EntityType{
 			Schema: json.RawMessage(
 				`{"password":{"type":"string","required":true,"credential":true}}`,
 			),
@@ -2364,7 +2423,7 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_NonCredential_AllCredenti
 		transactioner:   &mockTransactioner{},
 	}
 
-	attrs, svcErr := service.GetAttributes(context.Background(), TypeCategoryUser, "internal",
+	attrs, svcErr := service.GetAttributes(context.Background(), tidentitytype.TypeCategoryUser, "internal",
 		AttributeFilter{AllowNonCredential: true, RequiredOnly: true})
 
 	s.Require().Nil(svcErr)
@@ -2374,8 +2433,8 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_NonCredential_AllCredenti
 func (s *EntityTypeServiceTestSuite) TestGetAttributes_NonCredentialAllAttrs_IncludesOptional() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "internal").
-		Return(EntityType{
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "internal").
+		Return(tidentitytype.EntityType{
 			Schema: json.RawMessage(
 				`{"email":{"type":"string","required":true},` +
 					`"mobile_number":{"type":"string"},` +
@@ -2390,7 +2449,7 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_NonCredentialAllAttrs_Inc
 		transactioner:   &mockTransactioner{},
 	}
 
-	attrs, svcErr := service.GetAttributes(context.Background(), TypeCategoryUser, "internal",
+	attrs, svcErr := service.GetAttributes(context.Background(), tidentitytype.TypeCategoryUser, "internal",
 		AttributeFilter{AllowNonCredential: true})
 
 	s.Require().Nil(svcErr)
@@ -2409,8 +2468,8 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_NonCredentialAllAttrs_Inc
 func (s *EntityTypeServiceTestSuite) TestGetAttributes_NonCredential_StoreError_ReturnsServerError() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "internal").
-		Return(EntityType{}, errors.New("db failure")).
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "internal").
+		Return(tidentitytype.EntityType{}, errors.New("db failure")).
 		Once()
 
 	service := &entityTypeService{
@@ -2419,7 +2478,7 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_NonCredential_StoreError_
 		transactioner:   &mockTransactioner{},
 	}
 
-	attrs, svcErr := service.GetAttributes(context.Background(), TypeCategoryUser, "internal",
+	attrs, svcErr := service.GetAttributes(context.Background(), tidentitytype.TypeCategoryUser, "internal",
 		AttributeFilter{AllowNonCredential: true})
 
 	s.Require().NotNil(svcErr)
@@ -2430,13 +2489,15 @@ func (s *EntityTypeServiceTestSuite) TestGetAttributes_NonCredential_StoreError_
 func (s *EntityTypeServiceTestSuite) TestGetEntityTypeSchema_Success() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "employee").
-		Return(EntityType{Handle: "employee", DisplayName: "employee", Schema: json.RawMessage(`{}`)}, nil).
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "employee").
+		Return(tidentitytype.EntityType{
+			Handle: "employee", DisplayName: "employee", Schema: json.RawMessage(`{}`),
+		}, nil).
 		Once()
 
 	service := &entityTypeService{bus: discardingBus{}, entityTypeStore: storeMock}
 
-	entityType, svcErr := service.GetEntityTypeSchema(context.Background(), TypeCategoryUser, "employee")
+	entityType, svcErr := service.GetEntityTypeSchema(context.Background(), tidentitytype.TypeCategoryUser, "employee")
 	s.Require().Nil(svcErr)
 	s.Require().NotNil(entityType)
 	s.Require().Equal("employee", entityType.Handle)
@@ -2444,7 +2505,11 @@ func (s *EntityTypeServiceTestSuite) TestGetEntityTypeSchema_Success() {
 
 func (s *EntityTypeServiceTestSuite) TestGetEntityTypeSchema_InvalidCategory() {
 	service := &entityTypeService{bus: discardingBus{}}
-	entityType, svcErr := service.GetEntityTypeSchema(context.Background(), TypeCategory("invalid"), "employee")
+	entityType, svcErr := service.GetEntityTypeSchema(
+		context.Background(),
+		tidentitytype.TypeCategory("invalid"),
+		"employee",
+	)
 	s.Require().Nil(entityType)
 	s.Require().NotNil(svcErr)
 	s.Require().Equal(ErrorInvalidEntityTypeRequest.Code, svcErr.Code)
@@ -2452,7 +2517,7 @@ func (s *EntityTypeServiceTestSuite) TestGetEntityTypeSchema_InvalidCategory() {
 
 func (s *EntityTypeServiceTestSuite) TestGetEntityTypeSchema_EmptyHandle() {
 	service := &entityTypeService{bus: discardingBus{}}
-	entityType, svcErr := service.GetEntityTypeSchema(context.Background(), TypeCategoryUser, "")
+	entityType, svcErr := service.GetEntityTypeSchema(context.Background(), tidentitytype.TypeCategoryUser, "")
 	s.Require().Nil(entityType)
 	s.Require().NotNil(svcErr)
 	s.Require().Equal(ErrorInvalidEntityTypeRequest.Code, svcErr.Code)
@@ -2461,13 +2526,13 @@ func (s *EntityTypeServiceTestSuite) TestGetEntityTypeSchema_EmptyHandle() {
 func (s *EntityTypeServiceTestSuite) TestGetEntityTypeSchema_NotFound() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "employee").
-		Return(EntityType{}, ErrEntityTypeNotFound).
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "employee").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).
 		Once()
 
 	service := &entityTypeService{bus: discardingBus{}, entityTypeStore: storeMock}
 
-	entityType, svcErr := service.GetEntityTypeSchema(context.Background(), TypeCategoryUser, "employee")
+	entityType, svcErr := service.GetEntityTypeSchema(context.Background(), tidentitytype.TypeCategoryUser, "employee")
 	s.Require().Nil(entityType)
 	s.Require().NotNil(svcErr)
 	s.Require().Equal(ErrorEntityTypeNotFound.Code, svcErr.Code)
@@ -2476,13 +2541,13 @@ func (s *EntityTypeServiceTestSuite) TestGetEntityTypeSchema_NotFound() {
 func (s *EntityTypeServiceTestSuite) TestGetEntityTypeSchema_StoreError() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "employee").
-		Return(EntityType{}, errors.New("db error")).
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "employee").
+		Return(tidentitytype.EntityType{}, errors.New("db error")).
 		Once()
 
 	service := &entityTypeService{bus: discardingBus{}, entityTypeStore: storeMock}
 
-	entityType, svcErr := service.GetEntityTypeSchema(context.Background(), TypeCategoryUser, "employee")
+	entityType, svcErr := service.GetEntityTypeSchema(context.Background(), tidentitytype.TypeCategoryUser, "employee")
 	s.Require().Nil(entityType)
 	s.Require().NotNil(svcErr)
 	s.Require().Equal(tidcommon.InternalServerError, *svcErr)
@@ -2493,8 +2558,8 @@ func (s *EntityTypeServiceTestSuite) TestGetEntityTypeSchema_StoreError() {
 func TestGetCompiledSchemaForEntityType_CompileError(t *testing.T) {
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "employee").
-		Return(EntityType{
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "employee").
+		Return(tidentitytype.EntityType{
 			Handle:      "employee",
 			DisplayName: "employee",
 			Schema:      json.RawMessage(`{"email":{"type":"banana"}}`),
@@ -2508,7 +2573,7 @@ func TestGetCompiledSchemaForEntityType_CompileError(t *testing.T) {
 	}
 
 	ok, svcErr := service.ValidateEntity(
-		context.Background(), TypeCategoryUser, "employee", json.RawMessage(`{}`), false)
+		context.Background(), tidentitytype.TypeCategoryUser, "employee", json.RawMessage(`{}`), false)
 
 	require.False(t, ok)
 	require.NotNil(t, svcErr)
@@ -2521,7 +2586,7 @@ func TestEnsureOrganizationUnitExists_NilOUService(t *testing.T) {
 	service := &entityTypeService{bus: discardingBus{}, ouService: nil}
 
 	svcErr := service.ensureOrganizationUnitExists(
-		context.Background(), testOUID1, TypeCategoryUser, log.GetLogger())
+		context.Background(), testOUID1, tidentitytype.TypeCategoryUser, log.GetLogger())
 
 	require.NotNil(t, svcErr)
 	require.Equal(t, tidcommon.InternalServerError.Code, svcErr.Code)
@@ -2535,7 +2600,9 @@ func TestPopulateEntityTypeOUHandles_HandleResolutionError(t *testing.T) {
 		Return(map[string]string(nil), &tidcommon.InternalServerError).Once()
 
 	service := &entityTypeService{bus: discardingBus{}, ouService: ouServiceMock}
-	schemas := []EntityTypeListItem{{ID: "s1", Handle: "schema1", DisplayName: "Schema1", OUID: testOUID1}}
+	schemas := []tidentitytype.EntityTypeListItem{
+		{ID: "s1", Handle: "schema1", DisplayName: "Schema1", OUID: testOUID1},
+	}
 
 	service.populateEntityTypeOUHandles(context.Background(), schemas, log.GetLogger())
 	require.Empty(t, schemas[0].OUHandle)
@@ -2592,13 +2659,13 @@ func TestCreateEntityType_HandleValidation(t *testing.T) {
 			if tc.isValid {
 				ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOUID1).
 					Return(true, (*tidcommon.ServiceError)(nil)).Once()
-				storeMock.On("GetEntityTypeByHandle", mock.Anything, TypeCategoryUser, tc.handle).
-					Return(EntityType{}, ErrEntityTypeNotFound).Once()
+				storeMock.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, tc.handle).
+					Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
 				storeMock.On("CreateEntityType", mock.Anything, mock.Anything).Return(nil).Once()
 			}
 
-			result, svcErr := service.CreateEntityType(context.Background(), TypeCategoryUser,
-				CreateEntityTypeRequestWithID{
+			result, svcErr := service.CreateEntityType(context.Background(), tidentitytype.TypeCategoryUser,
+				tidentitytype.CreateEntityTypeRequestWithID{
 					Handle:      tc.handle,
 					DisplayName: "Employee",
 					OUID:        testOUID1,
@@ -2632,8 +2699,8 @@ func TestCreateEntityType_RejectsEmptyDisplayName(t *testing.T) {
 				authzService:    newAllowAllAuthz(t),
 			}
 
-			result, svcErr := service.CreateEntityType(context.Background(), TypeCategoryUser,
-				CreateEntityTypeRequestWithID{
+			result, svcErr := service.CreateEntityType(context.Background(), tidentitytype.TypeCategoryUser,
+				tidentitytype.CreateEntityTypeRequestWithID{
 					Handle:      "employee",
 					DisplayName: displayName,
 					OUID:        testOUID1,
@@ -2649,7 +2716,8 @@ func TestCreateEntityType_RejectsEmptyDisplayName(t *testing.T) {
 }
 
 func TestCreateEntityType_HandleConflictWithinCategory(t *testing.T) {
-	for _, category := range []TypeCategory{TypeCategoryUser, TypeCategoryAgent} {
+	for _, category := range []tidentitytype.TypeCategory{tidentitytype.TypeCategoryUser,
+		tidentitytype.TypeCategoryAgent} {
 		t.Run(string(category), func(t *testing.T) {
 			initEntityTypeTestRuntime(t)
 
@@ -2658,7 +2726,7 @@ func TestCreateEntityType_HandleConflictWithinCategory(t *testing.T) {
 			ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOUID1).
 				Return(true, (*tidcommon.ServiceError)(nil)).Once()
 			storeMock.On("GetEntityTypeByHandle", mock.Anything, category, "default").
-				Return(EntityType{ID: "existing-id", Handle: "default", OUID: testOUID1}, nil).Once()
+				Return(tidentitytype.EntityType{ID: "existing-id", Handle: "default", OUID: testOUID1}, nil).Once()
 
 			service := &entityTypeService{
 				bus:             discardingBus{},
@@ -2669,7 +2737,7 @@ func TestCreateEntityType_HandleConflictWithinCategory(t *testing.T) {
 			}
 
 			result, svcErr := service.CreateEntityType(context.Background(), category,
-				CreateEntityTypeRequestWithID{
+				tidentitytype.CreateEntityTypeRequestWithID{
 					Handle:      "default",
 					DisplayName: "Default",
 					OUID:        testOUID1,
@@ -2691,8 +2759,8 @@ func TestCreateEntityType_SameHandleInOtherCategoryAllowed(t *testing.T) {
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 	ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOUID1).
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
-	storeMock.On("GetEntityTypeByHandle", mock.Anything, TypeCategoryUser, "default").
-		Return(EntityType{}, ErrEntityTypeNotFound).Once()
+	storeMock.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "default").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
 	storeMock.On("CreateEntityType", mock.Anything, mock.Anything).Return(nil).Once()
 
 	service := &entityTypeService{
@@ -2703,8 +2771,8 @@ func TestCreateEntityType_SameHandleInOtherCategoryAllowed(t *testing.T) {
 		authzService:    newAllowAllAuthz(t),
 	}
 
-	result, svcErr := service.CreateEntityType(context.Background(), TypeCategoryUser,
-		CreateEntityTypeRequestWithID{
+	result, svcErr := service.CreateEntityType(context.Background(), tidentitytype.TypeCategoryUser,
+		tidentitytype.CreateEntityTypeRequestWithID{
 			Handle:      "default",
 			DisplayName: "Default",
 			OUID:        testOUID1,
@@ -2713,7 +2781,7 @@ func TestCreateEntityType_SameHandleInOtherCategoryAllowed(t *testing.T) {
 
 	require.Nil(t, svcErr)
 	require.Equal(t, "default", result.Handle)
-	storeMock.AssertNotCalled(t, "GetEntityTypeByHandle", mock.Anything, TypeCategoryAgent, mock.Anything)
+	storeMock.AssertNotCalled(t, "GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything)
 }
 
 func TestCreateEntityType_HandleLookupStoreError(t *testing.T) {
@@ -2723,8 +2791,8 @@ func TestCreateEntityType_HandleLookupStoreError(t *testing.T) {
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 	ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOUID1).
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
-	storeMock.On("GetEntityTypeByHandle", mock.Anything, TypeCategoryUser, "employee").
-		Return(EntityType{}, errors.New("db failure")).Once()
+	storeMock.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "employee").
+		Return(tidentitytype.EntityType{}, errors.New("db failure")).Once()
 
 	service := &entityTypeService{
 		bus:             discardingBus{},
@@ -2734,8 +2802,8 @@ func TestCreateEntityType_HandleLookupStoreError(t *testing.T) {
 		authzService:    newAllowAllAuthz(t),
 	}
 
-	result, svcErr := service.CreateEntityType(context.Background(), TypeCategoryUser,
-		CreateEntityTypeRequestWithID{
+	result, svcErr := service.CreateEntityType(context.Background(), tidentitytype.TypeCategoryUser,
+		tidentitytype.CreateEntityTypeRequestWithID{
 			Handle:      "employee",
 			DisplayName: "Employee",
 			OUID:        testOUID1,
@@ -2752,11 +2820,13 @@ func TestUpdateEntityType_HandleChangeRejected(t *testing.T) {
 
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryUser, "schema-id").Return(false).Once()
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryUser, "schema-id").Return(false).Once()
 	ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOUID1).
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
-	storeMock.On("GetEntityTypeByID", mock.Anything, TypeCategoryUser, "schema-id").
-		Return(EntityType{ID: "schema-id", Handle: "employee", DisplayName: "Employee", OUID: testOUID1}, nil).Once()
+	storeMock.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, "schema-id").
+		Return(tidentitytype.EntityType{ID: "schema-id", Handle: "employee", DisplayName: "Employee", OUID: testOUID1},
+			nil).
+		Once()
 
 	service := &entityTypeService{
 		bus:             discardingBus{},
@@ -2766,8 +2836,8 @@ func TestUpdateEntityType_HandleChangeRejected(t *testing.T) {
 		authzService:    newAllowAllAuthz(t),
 	}
 
-	result, svcErr := service.UpdateEntityType(context.Background(), TypeCategoryUser, "schema-id",
-		UpdateEntityTypeRequest{
+	result, svcErr := service.UpdateEntityType(context.Background(), tidentitytype.TypeCategoryUser, "schema-id",
+		tidentitytype.UpdateEntityTypeRequest{
 			Handle:      "staff",
 			DisplayName: "Employee",
 			OUID:        testOUID1,
@@ -2786,13 +2856,15 @@ func TestUpdateEntityType_OmittedHandleKeepsExisting(t *testing.T) {
 
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryUser, "schema-id").Return(false).Once()
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryUser, "schema-id").Return(false).Once()
 	ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOUID1).
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
-	storeMock.On("GetEntityTypeByID", mock.Anything, TypeCategoryUser, "schema-id").
-		Return(EntityType{ID: "schema-id", Handle: "employee", DisplayName: "Employee", OUID: testOUID1}, nil).Once()
-	storeMock.On("UpdateEntityTypeByID", mock.Anything, TypeCategoryUser, "schema-id",
-		mock.MatchedBy(func(e EntityType) bool {
+	storeMock.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, "schema-id").
+		Return(tidentitytype.EntityType{ID: "schema-id", Handle: "employee", DisplayName: "Employee", OUID: testOUID1},
+			nil).
+		Once()
+	storeMock.On("UpdateEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, "schema-id",
+		mock.MatchedBy(func(e tidentitytype.EntityType) bool {
 			return e.Handle == "employee" && e.DisplayName == "Staff"
 		})).Return(nil).Once()
 
@@ -2804,8 +2876,8 @@ func TestUpdateEntityType_OmittedHandleKeepsExisting(t *testing.T) {
 		authzService:    newAllowAllAuthz(t),
 	}
 
-	result, svcErr := service.UpdateEntityType(context.Background(), TypeCategoryUser, "schema-id",
-		UpdateEntityTypeRequest{
+	result, svcErr := service.UpdateEntityType(context.Background(), tidentitytype.TypeCategoryUser, "schema-id",
+		tidentitytype.UpdateEntityTypeRequest{
 			DisplayName: "Staff",
 			OUID:        testOUID1,
 			Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
@@ -2819,7 +2891,7 @@ func TestUpdateEntityType_RejectsEmptyDisplayName(t *testing.T) {
 	initEntityTypeTestRuntime(t)
 
 	storeMock := newEntityTypeStoreInterfaceMock(t)
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryUser, "schema-id").Return(false).Once()
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryUser, "schema-id").Return(false).Once()
 
 	service := &entityTypeService{
 		bus:             discardingBus{},
@@ -2828,8 +2900,8 @@ func TestUpdateEntityType_RejectsEmptyDisplayName(t *testing.T) {
 		authzService:    newAllowAllAuthz(t),
 	}
 
-	result, svcErr := service.UpdateEntityType(context.Background(), TypeCategoryUser, "schema-id",
-		UpdateEntityTypeRequest{
+	result, svcErr := service.UpdateEntityType(context.Background(), tidentitytype.TypeCategoryUser, "schema-id",
+		tidentitytype.UpdateEntityTypeRequest{
 			Handle:      "employee",
 			DisplayName: "",
 			OUID:        testOUID1,
@@ -2847,14 +2919,17 @@ func TestUpdateEntityType_DisplayNameChangeSkipsHandleLookup(t *testing.T) {
 
 	storeMock := newEntityTypeStoreInterfaceMock(t)
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
-	storeMock.On("IsEntityTypeDeclarative", TypeCategoryUser, "schema-id").Return(false).Once()
+	storeMock.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryUser, "schema-id").Return(false).Once()
 	ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOUID1).
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
-	storeMock.On("GetEntityTypeByID", mock.Anything, TypeCategoryUser, "schema-id").
-		Return(EntityType{ID: "schema-id", Handle: "employee", DisplayName: "Employee", OUID: testOUID1}, nil).Once()
-	storeMock.On("UpdateEntityTypeByID", mock.Anything, TypeCategoryUser, "schema-id",
-		mock.MatchedBy(func(e EntityType) bool {
-			return e.Handle == "employee" && e.DisplayName == "Staff Member" && e.Category == TypeCategoryUser
+	storeMock.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, "schema-id").
+		Return(tidentitytype.EntityType{ID: "schema-id", Handle: "employee", DisplayName: "Employee", OUID: testOUID1},
+			nil).
+		Once()
+	storeMock.On("UpdateEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, "schema-id",
+		mock.MatchedBy(func(e tidentitytype.EntityType) bool {
+			return e.Handle == "employee" && e.DisplayName == "Staff Member" &&
+				e.Category == tidentitytype.TypeCategoryUser
 		})).Return(nil).Once()
 
 	service := &entityTypeService{
@@ -2865,8 +2940,8 @@ func TestUpdateEntityType_DisplayNameChangeSkipsHandleLookup(t *testing.T) {
 		authzService:    newAllowAllAuthz(t),
 	}
 
-	result, svcErr := service.UpdateEntityType(context.Background(), TypeCategoryUser, "schema-id",
-		UpdateEntityTypeRequest{
+	result, svcErr := service.UpdateEntityType(context.Background(), tidentitytype.TypeCategoryUser, "schema-id",
+		tidentitytype.UpdateEntityTypeRequest{
 			Handle:      "employee",
 			DisplayName: "Staff Member",
 			OUID:        testOUID1,
@@ -2890,12 +2965,16 @@ func TestCreateEntityType_InvalidHandleRejected(t *testing.T) {
 		authzService:    newAllowAllAuthz(t),
 	}
 
-	_, svcErr := service.CreateEntityType(context.Background(), TypeCategoryUser, CreateEntityTypeRequestWithID{
-		Handle:      "Bad Handle",
-		DisplayName: "Employee",
-		OUID:        testOUID1,
-		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
-	})
+	_, svcErr := service.CreateEntityType(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		tidentitytype.CreateEntityTypeRequestWithID{
+			Handle:      "Bad Handle",
+			DisplayName: "Employee",
+			OUID:        testOUID1,
+			Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
+		},
+	)
 
 	require.NotNil(t, svcErr)
 	require.Equal(t, ErrorInvalidEntityTypeHandle.Code, svcErr.Code)
@@ -2905,9 +2984,9 @@ const primaryContactTestSchema = `{"work":{"type":"email"},"phone":{"type":"mobi
 
 // validateContactDefinition validates an entity type with the given schema and system attributes.
 func (s *EntityTypeServiceTestSuite) validateContactDefinition(
-	category TypeCategory, schema string, attrs *SystemAttributes,
-) (*SystemAttributes, *tidcommon.ServiceError) {
-	entityType := EntityType{
+	category tidentitytype.TypeCategory, schema string, attrs *tidentitytype.SystemAttributes,
+) (*tidentitytype.SystemAttributes, *tidcommon.ServiceError) {
+	entityType := tidentitytype.EntityType{
 		DisplayName: "Contact", OUID: testOUID1, Schema: json.RawMessage(schema), SystemAttributes: attrs,
 	}
 	svcErr := validateEntityTypeDefinition(context.Background(), category, &entityType)
@@ -2915,17 +2994,17 @@ func (s *EntityTypeServiceTestSuite) validateContactDefinition(
 }
 
 func (s *EntityTypeServiceTestSuite) TestValidateEntityTypeDefinition_PrimaryContactsValid() {
-	attrs := &SystemAttributes{Display: "work", PrimaryEmail: "work", PrimaryMobile: "phone"}
+	attrs := &tidentitytype.SystemAttributes{Display: "work", PrimaryEmail: "work", PrimaryMobile: "phone"}
 
-	resolved, svcErr := s.validateContactDefinition(TypeCategoryUser, primaryContactTestSchema, attrs)
+	resolved, svcErr := s.validateContactDefinition(tidentitytype.TypeCategoryUser, primaryContactTestSchema, attrs)
 
 	s.Require().Nil(svcErr)
 	s.Equal(attrs, resolved)
 }
 
 func (s *EntityTypeServiceTestSuite) TestValidateEntityTypeDefinition_PrimaryContactsDefaultToSoleAttribute() {
-	for _, attrs := range []*SystemAttributes{nil, {Display: "name"}} {
-		resolved, svcErr := s.validateContactDefinition(TypeCategoryUser, primaryContactTestSchema, attrs)
+	for _, attrs := range []*tidentitytype.SystemAttributes{nil, {Display: "name"}} {
+		resolved, svcErr := s.validateContactDefinition(tidentitytype.TypeCategoryUser, primaryContactTestSchema, attrs)
 
 		s.Require().Nil(svcErr)
 		s.Require().NotNil(resolved)
@@ -2938,7 +3017,7 @@ func (s *EntityTypeServiceTestSuite) TestValidateEntityTypeDefinition_PrimaryCon
 	schema := `{"work":{"type":"email"},"recovery":{"type":"email"}}`
 
 	resolved, svcErr := s.validateContactDefinition(
-		TypeCategoryUser, schema, &SystemAttributes{PrimaryEmail: "recovery"})
+		tidentitytype.TypeCategoryUser, schema, &tidentitytype.SystemAttributes{PrimaryEmail: "recovery"})
 
 	s.Require().Nil(svcErr)
 	s.Equal("recovery", resolved.PrimaryEmail)
@@ -2947,17 +3026,21 @@ func (s *EntityTypeServiceTestSuite) TestValidateEntityTypeDefinition_PrimaryCon
 func (s *EntityTypeServiceTestSuite) TestValidateEntityTypeDefinition_PrimaryContactUnsetForMultiple() {
 	schema := `{"work":{"type":"email"},"recovery":{"type":"email"},"phone":{"type":"mobile"}}`
 
-	resolved, svcErr := s.validateContactDefinition(TypeCategoryUser, schema, nil)
+	resolved, svcErr := s.validateContactDefinition(tidentitytype.TypeCategoryUser, schema, nil)
 
 	s.Require().Nil(svcErr)
-	s.Equal(&SystemAttributes{PrimaryMobile: "phone"}, resolved)
+	s.Equal(&tidentitytype.SystemAttributes{PrimaryMobile: "phone"}, resolved)
 }
 
 func (s *EntityTypeServiceTestSuite) TestValidateEntityTypeDefinition_PrimaryContactNotFound() {
 	schema := `{"work":{"type":"email"},"nested":{"type":"object","properties":{"email":{"type":"email"}}}}`
 
 	for _, name := range []string{"missing", "nested.email"} {
-		_, svcErr := s.validateContactDefinition(TypeCategoryUser, schema, &SystemAttributes{PrimaryEmail: name})
+		_, svcErr := s.validateContactDefinition(
+			tidentitytype.TypeCategoryUser,
+			schema,
+			&tidentitytype.SystemAttributes{PrimaryEmail: name},
+		)
 
 		s.Require().NotNil(svcErr, name)
 		s.Equal(ErrorInvalidPrimaryContactAttribute.Code, svcErr.Code, name)
@@ -2965,11 +3048,11 @@ func (s *EntityTypeServiceTestSuite) TestValidateEntityTypeDefinition_PrimaryCon
 }
 
 func (s *EntityTypeServiceTestSuite) TestValidateEntityTypeDefinition_PrimaryContactTypeMismatch() {
-	for _, attrs := range []*SystemAttributes{
+	for _, attrs := range []*tidentitytype.SystemAttributes{
 		{PrimaryEmail: "phone", PrimaryMobile: "work"},
 		{PrimaryEmail: "name"},
 	} {
-		_, svcErr := s.validateContactDefinition(TypeCategoryUser, primaryContactTestSchema, attrs)
+		_, svcErr := s.validateContactDefinition(tidentitytype.TypeCategoryUser, primaryContactTestSchema, attrs)
 
 		s.Require().NotNil(svcErr)
 		s.Equal(ErrorPrimaryContactTypeMismatch.Code, svcErr.Code)
@@ -2981,7 +3064,7 @@ func (s *EntityTypeServiceTestSuite) TestValidateEntityTypeDefinition_NoTopLevel
 		`{"name":{"type":"string"}}`,
 		`{"nested":{"type":"object","properties":{"email":{"type":"email"}}}}`,
 	} {
-		resolved, svcErr := s.validateContactDefinition(TypeCategoryUser, schema, nil)
+		resolved, svcErr := s.validateContactDefinition(tidentitytype.TypeCategoryUser, schema, nil)
 
 		s.Require().Nil(svcErr)
 		s.Nil(resolved)
@@ -2989,7 +3072,7 @@ func (s *EntityTypeServiceTestSuite) TestValidateEntityTypeDefinition_NoTopLevel
 }
 
 func (s *EntityTypeServiceTestSuite) TestValidateEntityTypeDefinition_AgentContactsWithoutPrimary() {
-	resolved, svcErr := s.validateContactDefinition(TypeCategoryAgent, primaryContactTestSchema, nil)
+	resolved, svcErr := s.validateContactDefinition(tidentitytype.TypeCategoryAgent, primaryContactTestSchema, nil)
 
 	s.Require().Nil(svcErr)
 	s.Nil(resolved)
@@ -2997,7 +3080,10 @@ func (s *EntityTypeServiceTestSuite) TestValidateEntityTypeDefinition_AgentConta
 
 func (s *EntityTypeServiceTestSuite) TestValidateEntityTypeDefinition_PrimaryContactNotSupportedForAgents() {
 	_, svcErr := s.validateContactDefinition(
-		TypeCategoryAgent, primaryContactTestSchema, &SystemAttributes{PrimaryEmail: "work"})
+		tidentitytype.TypeCategoryAgent,
+		primaryContactTestSchema,
+		&tidentitytype.SystemAttributes{PrimaryEmail: "work"},
+	)
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorPrimaryContactNotSupported.Code, svcErr.Code)
@@ -3010,9 +3096,9 @@ func (s *EntityTypeServiceTestSuite) TestCreateEntityType_StoresDefaultPrimaryCo
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
 	ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOUID1).
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
-	storeMock.On("GetEntityTypeByHandle", mock.Anything, TypeCategoryUser, "contacts").
-		Return(EntityType{}, ErrEntityTypeNotFound).Once()
-	storeMock.On("CreateEntityType", mock.Anything, mock.MatchedBy(func(e EntityType) bool {
+	storeMock.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "contacts").
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
+	storeMock.On("CreateEntityType", mock.Anything, mock.MatchedBy(func(e tidentitytype.EntityType) bool {
 		return e.SystemAttributes != nil &&
 			e.SystemAttributes.PrimaryEmail == "work" && e.SystemAttributes.PrimaryMobile == "phone"
 	})).Return(nil).Once()
@@ -3025,8 +3111,8 @@ func (s *EntityTypeServiceTestSuite) TestCreateEntityType_StoresDefaultPrimaryCo
 		authzService:    newAllowAllAuthz(s.T()),
 	}
 
-	result, svcErr := service.CreateEntityType(context.Background(), TypeCategoryUser,
-		CreateEntityTypeRequestWithID{
+	result, svcErr := service.CreateEntityType(context.Background(), tidentitytype.TypeCategoryUser,
+		tidentitytype.CreateEntityTypeRequestWithID{
 			Handle:      "contacts",
 			DisplayName: "Contacts",
 			OUID:        testOUID1,
@@ -3034,14 +3120,14 @@ func (s *EntityTypeServiceTestSuite) TestCreateEntityType_StoresDefaultPrimaryCo
 		})
 
 	s.Require().Nil(svcErr)
-	s.Equal(&SystemAttributes{PrimaryEmail: "work", PrimaryMobile: "phone"}, result.SystemAttributes)
+	s.Equal(&tidentitytype.SystemAttributes{PrimaryEmail: "work", PrimaryMobile: "phone"}, result.SystemAttributes)
 }
 
 func (s *EntityTypeServiceTestSuite) TestValidateEntityValues_ChecksOnlyGivenAttributes() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.
-		On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "employee").
-		Return(EntityType{
+		On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "employee").
+		Return(tidentitytype.EntityType{
 			Handle:      "employee",
 			DisplayName: "employee",
 			Schema: json.RawMessage(`{"email":{"type":"string","required":true},` +
@@ -3055,12 +3141,12 @@ func (s *EntityTypeServiceTestSuite) TestValidateEntityValues_ChecksOnlyGivenAtt
 	}
 
 	ok, svcErr := service.ValidateEntityValues(
-		context.Background(), TypeCategoryUser, "employee", json.RawMessage(`{"password":"longenough"}`))
+		context.Background(), tidentitytype.TypeCategoryUser, "employee", json.RawMessage(`{"password":"longenough"}`))
 	s.Require().True(ok)
 	s.Require().Nil(svcErr)
 
 	ok, svcErr = service.ValidateEntityValues(
-		context.Background(), TypeCategoryUser, "employee", json.RawMessage(`{"password":"short"}`))
+		context.Background(), tidentitytype.TypeCategoryUser, "employee", json.RawMessage(`{"password":"short"}`))
 	s.Require().False(ok)
 	s.Require().Nil(svcErr)
 }
@@ -3078,8 +3164,8 @@ func (s *EntityTypeServiceTestSuite) TestValidateEntityValues_ReturnsErrors() {
 		s.Run(tc.name, func() {
 			storeMock := newEntityTypeStoreInterfaceMock(s.T())
 			storeMock.
-				On("GetEntityTypeByHandle", context.Background(), TypeCategoryUser, "employee").
-				Return(EntityType{}, tc.storeErr).
+				On("GetEntityTypeByHandle", context.Background(), tidentitytype.TypeCategoryUser, "employee").
+				Return(tidentitytype.EntityType{}, tc.storeErr).
 				Once()
 
 			service := &entityTypeService{
@@ -3089,7 +3175,7 @@ func (s *EntityTypeServiceTestSuite) TestValidateEntityValues_ReturnsErrors() {
 			}
 
 			ok, svcErr := service.ValidateEntityValues(
-				context.Background(), TypeCategoryUser, "employee", json.RawMessage(`{"password":"x"}`))
+				context.Background(), tidentitytype.TypeCategoryUser, "employee", json.RawMessage(`{"password":"x"}`))
 			s.Require().False(ok)
 			s.Require().NotNil(svcErr)
 			s.Require().Equal(tc.wantCode, svcErr.Code)

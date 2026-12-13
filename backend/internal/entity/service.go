@@ -26,6 +26,10 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/observability/event"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -39,7 +43,7 @@ type EntityServiceInterface interface {
 	// GetEntityProfile reads an entity without its runtime state. State is empty.
 	GetEntityProfile(ctx context.Context, entityID string) (*providers.Entity, error)
 	GetCredentialsByType(ctx context.Context, entityID string,
-		credType string) ([]StoredCredential, error)
+		credType string) ([]tidentity.StoredCredential, error)
 	// GetHeldCredentialTypes returns the credentials the entity's type declares that the entity holds a
 	// value for.
 	GetHeldCredentialTypes(ctx context.Context, entityID string) ([]string, error)
@@ -102,15 +106,16 @@ type EntityServiceInterface interface {
 	// GetEntityPageInOU lists the entities of a category an organization unit owns, in the store's list
 	// order, then the ones shared into it.
 	GetEntityPageInOU(ctx context.Context, category providers.EntityCategory, ouID string,
-		scope OUEntityScope, limit, offset int, filters map[string]interface{}) (*OUEntityPage, error)
+		scope tidentity.OUEntityScope, limit, offset int, filters map[string]interface{},
+	) (*tidentity.OUEntityPage, error)
 	GetEntityListCountBySystemAttributes(ctx context.Context, category providers.EntityCategory,
-		sysQuery SystemAttributeQuery) (int, error)
+		sysQuery tidentity.SystemAttributeQuery) (int, error)
 	GetEntityListBySystemAttributes(ctx context.Context, category providers.EntityCategory,
-		sysQuery SystemAttributeQuery, limit, offset int) ([]providers.Entity, error)
+		sysQuery tidentity.SystemAttributeQuery, limit, offset int) ([]providers.Entity, error)
 	GetEntityListCountBySystemAttributesAndOUIDs(ctx context.Context, category providers.EntityCategory,
-		sysQuery SystemAttributeQuery, ouIDs []string) (int, error)
+		sysQuery tidentity.SystemAttributeQuery, ouIDs []string) (int, error)
 	GetEntityListBySystemAttributesAndOUIDs(ctx context.Context, category providers.EntityCategory,
-		sysQuery SystemAttributeQuery, ouIDs []string, limit, offset int) ([]providers.Entity, error)
+		sysQuery tidentity.SystemAttributeQuery, ouIDs []string, limit, offset int) ([]providers.Entity, error)
 	GetEntityListByType(ctx context.Context, category providers.EntityCategory, entityType string,
 		limit int) ([]providers.Entity, error)
 
@@ -128,9 +133,9 @@ type EntityServiceInterface interface {
 
 	// Authentication
 	AuthenticateEntity(ctx context.Context, identifiers map[string]interface{},
-		credentials map[string]interface{}) (*AuthenticateResult, string, error)
+		credentials map[string]interface{}) (*tidentity.AuthenticateResult, string, error)
 	AuthenticateEntityByID(ctx context.Context, entityID string,
-		credentials map[string]interface{}) (*AuthenticateResult, string, error)
+		credentials map[string]interface{}) (*tidentity.AuthenticateResult, string, error)
 
 	// Declarative
 	IsEntityDeclarative(ctx context.Context, entityID string) (bool, error)
@@ -145,10 +150,10 @@ type EntityServiceInterface interface {
 	// Sharing registration
 	// RegisterSharedCategory makes entities of a category shareable under the given sharing resource
 	// type, so an organization unit's entity pages list the ones shared into it.
-	RegisterSharedCategory(category providers.EntityCategory, resourceType sharing.ResourceType)
+	RegisterSharedCategory(category providers.EntityCategory, resourceType tidsharing.ResourceType)
 	// GetSharedResourceType returns the sharing resource type a category is shareable under, and
 	// false when the category cannot be shared.
-	GetSharedResourceType(category providers.EntityCategory) (sharing.ResourceType, bool)
+	GetSharedResourceType(category providers.EntityCategory) (tidsharing.ResourceType, bool)
 
 	// Client secrets
 	// RegisterClientSecretHolder names the service that decides whether the client secret of an entity of
@@ -157,7 +162,7 @@ type EntityServiceInterface interface {
 	// RegenerateClientSecret replaces the entity's client secret with a generated one, revoking what the
 	// old one issued, and returns it.
 	RegenerateClientSecret(ctx context.Context, category providers.EntityCategory, entityID string) (
-		*ClientSecretRegeneration, *tidcommon.ServiceError)
+		*tidentity.ClientSecretRegeneration, *tidcommon.ServiceError)
 	// RotateClientSecret runs write, which replaces the entity's client secret, between the flows that revoke
 	// what the entity's OAuth client issued before it. A failure of the flow after the write is returned as
 	// revocationErr, since the secret is stored by then.
@@ -166,11 +171,11 @@ type EntityServiceInterface interface {
 
 	// Runtime state, used by the governance service.
 	GetGovernedEntity(ctx context.Context, entityID string,
-		seedMissing bool) (*identitygovernance.GovernedEntity, error)
+		seedMissing bool) (*tidgovernance.GovernedEntity, error)
 	IncrementFailure(ctx context.Context, entityID string, method providers.AuthenticationMethod,
-		now, windowStart time.Time) (identitygovernance.LockEntry, bool, error)
+		now, windowStart time.Time) (tidgovernance.LockEntry, bool, error)
 	FormLock(ctx context.Context, entityID string, method providers.AuthenticationMethod,
-		observed identitygovernance.LockEntry, episode identitygovernance.LockEpisode, now time.Time) (bool, error)
+		observed tidgovernance.LockEntry, episode tidgovernance.LockEpisode, now time.Time) (bool, error)
 	ClearAccessState(ctx context.Context, entityID string, methods []providers.AuthenticationMethod) error
 	ClearAccessStateIfUnchanged(ctx context.Context, entityID string, method providers.AuthenticationMethod,
 		revision int64) (bool, error)
@@ -180,13 +185,13 @@ type EntityServiceInterface interface {
 	ClearOwnerSuspension(ctx context.Context, entityID string) (bool, error)
 	SetCascadeSuspension(ctx context.Context, entityID string, at time.Time) (bool, error)
 	ClearCascadeSuspension(ctx context.Context, entityID string) (bool, error)
-	ClearSuspension(ctx context.Context, entityID string, hold *identitygovernance.AccountHold,
+	ClearSuspension(ctx context.Context, entityID string, hold *tidgovernance.AccountHold,
 		suspendedAt string) (bool, error)
 
 	// Attribute verification
 	// RecordAttributeVerification records the attribute as verified while the entity has the record's type
 	// and the attribute's canonical value is the record's value.
-	RecordAttributeVerification(ctx context.Context, record AttributeVerificationRecord) (bool, error)
+	RecordAttributeVerification(ctx context.Context, record tidentity.AttributeVerificationRecord) (bool, error)
 }
 
 // GroupMembershipProvider resolves group memberships for entities. Implemented by the group
@@ -206,7 +211,7 @@ type entityService struct {
 	entityTypeService       entitytype.EntityTypeServiceInterface
 	ouService               ou.OrganizationUnitServiceInterface
 	sharingService          sharing.SharingServiceInterface
-	sharedTypes             map[providers.EntityCategory]sharing.ResourceType
+	sharedTypes             map[providers.EntityCategory]tidsharing.ResourceType
 	transactioner           providers.Transactioner
 	observability           providers.ObservabilityProvider
 	logger                  *log.Logger
@@ -241,7 +246,7 @@ func newEntityService(
 		entityTypeService: entityTypeService,
 		ouService:         ouService,
 		sharingService:    sharingService,
-		sharedTypes:       map[providers.EntityCategory]sharing.ResourceType{},
+		sharedTypes:       map[providers.EntityCategory]tidsharing.ResourceType{},
 		secretHolders:     map[providers.EntityCategory]ClientSecretHolderInterface{},
 		transactioner:     transactioner,
 		observability:     observabilitySvc,
@@ -369,7 +374,7 @@ func (s *entityService) GetEntityProfile(ctx context.Context, entityID string) (
 // GetCredentialsByType retrieves the slice of credentials matching the given credential type.
 func (s *entityService) GetCredentialsByType(
 	ctx context.Context, entityID string, credType string,
-) ([]StoredCredential, error) {
+) ([]tidentity.StoredCredential, error) {
 	result, err := s.store.GetEntityWithCredentials(ctx, entityID)
 	if err != nil {
 		return nil, err
@@ -379,10 +384,10 @@ func (s *entityService) GetCredentialsByType(
 
 // credentialsOfType returns the stored credentials of credType in a read entity. A system credential of the
 // type replaces a schema one.
-func credentialsOfType(result *entityWithCredentials, credType string) ([]StoredCredential, error) {
-	var creds []StoredCredential
+func credentialsOfType(result *entityWithCredentials, credType string) ([]tidentity.StoredCredential, error) {
+	var creds []tidentity.StoredCredential
 	if len(result.SchemaCredentials) > 0 {
-		var schemaMap map[string][]StoredCredential
+		var schemaMap map[string][]tidentity.StoredCredential
 		if err := json.Unmarshal(result.SchemaCredentials, &schemaMap); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal schema credentials: %w", err)
 		}
@@ -391,7 +396,7 @@ func credentialsOfType(result *entityWithCredentials, credType string) ([]Stored
 		}
 	}
 	if len(result.SystemCredentials) > 0 {
-		var systemMap map[string][]StoredCredential
+		var systemMap map[string][]tidentity.StoredCredential
 		if err := json.Unmarshal(result.SystemCredentials, &systemMap); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal system credentials: %w", err)
 		}
@@ -428,7 +433,7 @@ func (s *entityService) heldCredentialTypes(ctx context.Context, result *entityW
 		if len(stored) == 0 {
 			continue
 		}
-		var byType map[string][]StoredCredential
+		var byType map[string][]tidentity.StoredCredential
 		if err = json.Unmarshal(stored, &byType); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal stored credentials: %w", err)
 		}
@@ -978,15 +983,15 @@ func (s *entityService) ProjectHasEntities(ctx context.Context, projectID string
 // GetEntityPageInOU retrieves one page of the entities of a category an organization unit owns,
 // followed by the ones shared into it, as the scope selects. Only the page's entities are read.
 func (s *entityService) GetEntityPageInOU(ctx context.Context, category providers.EntityCategory, ouID string,
-	scope OUEntityScope, limit, offset int, filters map[string]interface{}) (*OUEntityPage, error) {
+	scope tidentity.OUEntityScope, limit, offset int, filters map[string]interface{}) (*tidentity.OUEntityPage, error) {
 	// A shared entity is matched on its own values and the sharee's overlays, which no filter reads
 	// yet. Refusing keeps a page from listing shared entities a filter would have left out.
-	if len(filters) > 0 && scope != OUEntityScopeOwned {
+	if len(filters) > 0 && scope != tidentity.OUEntityScopeOwned {
 		return nil, errSharedEntityFilterUnsupported
 	}
 	ouIDs := []string{ouID}
 	ownedCount := 0
-	if scope != OUEntityScopeShared {
+	if scope != tidentity.OUEntityScopeShared {
 		count, err := s.store.GetEntityListCountByOUIDs(ctx, string(category), ouIDs, filters)
 		if err != nil {
 			return nil, err
@@ -995,7 +1000,7 @@ func (s *entityService) GetEntityPageInOU(ctx context.Context, category provider
 	}
 
 	var sharedIDs []string
-	if scope != OUEntityScopeOwned {
+	if scope != tidentity.OUEntityScopeOwned {
 		ids, err := s.sharedEntityIDs(ctx, category, ouID)
 		if err != nil {
 			return nil, err
@@ -1029,7 +1034,7 @@ func (s *entityService) GetEntityPageInOU(ctx context.Context, category provider
 	if err := s.populateRuntime(ctx, page); err != nil {
 		return nil, err
 	}
-	return &OUEntityPage{
+	return &tidentity.OUEntityPage{
 		Owned:        page[:len(owned)],
 		Shared:       page[len(owned):],
 		TotalResults: ownedCount + len(sharedIDs),
@@ -1058,13 +1063,13 @@ func (s *entityService) sharedEntityIDs(
 
 // GetEntityListCountBySystemAttributes retrieves the number of entities a system attribute query selects.
 func (s *entityService) GetEntityListCountBySystemAttributes(ctx context.Context,
-	category providers.EntityCategory, sysQuery SystemAttributeQuery) (int, error) {
+	category providers.EntityCategory, sysQuery tidentity.SystemAttributeQuery) (int, error) {
 	return s.store.GetEntityListCountBySystemAttributes(ctx, string(category), sysQuery)
 }
 
 // GetEntityListBySystemAttributes retrieves the entities a system attribute query selects.
 func (s *entityService) GetEntityListBySystemAttributes(ctx context.Context,
-	category providers.EntityCategory, sysQuery SystemAttributeQuery, limit, offset int) (
+	category providers.EntityCategory, sysQuery tidentity.SystemAttributeQuery, limit, offset int) (
 	[]providers.Entity, error) {
 	entities, err := s.store.GetEntityListBySystemAttributes(ctx, string(category), sysQuery, limit, offset)
 	if err != nil {
@@ -1079,14 +1084,14 @@ func (s *entityService) GetEntityListBySystemAttributes(ctx context.Context,
 // GetEntityListCountBySystemAttributesAndOUIDs retrieves the number of entities a system attribute query
 // selects within the given organization units.
 func (s *entityService) GetEntityListCountBySystemAttributesAndOUIDs(ctx context.Context,
-	category providers.EntityCategory, sysQuery SystemAttributeQuery, ouIDs []string) (int, error) {
+	category providers.EntityCategory, sysQuery tidentity.SystemAttributeQuery, ouIDs []string) (int, error) {
 	return s.store.GetEntityListCountBySystemAttributesAndOUIDs(ctx, string(category), sysQuery, ouIDs)
 }
 
 // GetEntityListBySystemAttributesAndOUIDs retrieves the entities a system attribute query selects within
 // the given organization units.
 func (s *entityService) GetEntityListBySystemAttributesAndOUIDs(ctx context.Context,
-	category providers.EntityCategory, sysQuery SystemAttributeQuery, ouIDs []string, limit, offset int) (
+	category providers.EntityCategory, sysQuery tidentity.SystemAttributeQuery, ouIDs []string, limit, offset int) (
 	[]providers.Entity, error) {
 	entities, err := s.store.GetEntityListBySystemAttributesAndOUIDs(
 		ctx, string(category), sysQuery, ouIDs, limit, offset)
@@ -1153,12 +1158,15 @@ func (s *entityService) SetGroupMembershipProvider(provider GroupMembershipProvi
 
 // RegisterSharedCategory makes entities of a category shareable under the given sharing resource type.
 // It is called while the server starts, before any page is read.
-func (s *entityService) RegisterSharedCategory(category providers.EntityCategory, resourceType sharing.ResourceType) {
+func (s *entityService) RegisterSharedCategory(
+	category providers.EntityCategory,
+	resourceType tidsharing.ResourceType,
+) {
 	s.sharedTypes[category] = resourceType
 }
 
 // GetSharedResourceType returns the sharing resource type a category is shareable under.
-func (s *entityService) GetSharedResourceType(category providers.EntityCategory) (sharing.ResourceType, bool) {
+func (s *entityService) GetSharedResourceType(category providers.EntityCategory) (tidsharing.ResourceType, bool) {
 	resourceType, ok := s.sharedTypes[category]
 	return resourceType, ok
 }
@@ -1202,7 +1210,7 @@ func (s *entityService) AuthenticateEntity(
 	ctx context.Context,
 	identifiers map[string]interface{},
 	credentials map[string]interface{},
-) (*AuthenticateResult, string, error) {
+) (*tidentity.AuthenticateResult, string, error) {
 	if len(identifiers) == 0 {
 		return nil, "", ErrEntityNotFound
 	}
@@ -1226,7 +1234,7 @@ func (s *entityService) AuthenticateEntityByID(
 	ctx context.Context,
 	entityID string,
 	credentials map[string]interface{},
-) (*AuthenticateResult, string, error) {
+) (*tidentity.AuthenticateResult, string, error) {
 	if entityID == "" {
 		return nil, "", ErrEntityNotFound
 	}
@@ -1247,7 +1255,7 @@ func (s *entityService) AuthenticateEntityByID(
 		return nil, result.Entity.ID, err
 	}
 
-	return &AuthenticateResult{
+	return &tidentity.AuthenticateResult{
 		EntityID:       result.Entity.ID,
 		EntityCategory: result.Entity.Category,
 		EntityType:     result.Entity.Type,
@@ -1260,9 +1268,9 @@ func (s *entityService) AuthenticateEntityByID(
 func (s *entityService) verifyCredentials(ctx context.Context, credentials map[string]interface{},
 	schemaCredsJSON, systemCredsJSON json.RawMessage) (bool, error) {
 	// Merge both credential columns for verification.
-	storedCreds := make(map[string][]StoredCredential)
+	storedCreds := make(map[string][]tidentity.StoredCredential)
 	if len(schemaCredsJSON) > 0 {
-		var schemaCreds map[string][]StoredCredential
+		var schemaCreds map[string][]tidentity.StoredCredential
 		if err := json.Unmarshal(schemaCredsJSON, &schemaCreds); err != nil {
 			return false, fmt.Errorf("failed to unmarshal schema credentials: %w", err)
 		}
@@ -1271,7 +1279,7 @@ func (s *entityService) verifyCredentials(ctx context.Context, credentials map[s
 		}
 	}
 	if len(systemCredsJSON) > 0 {
-		var sysCreds map[string][]StoredCredential
+		var sysCreds map[string][]tidentity.StoredCredential
 		if err := json.Unmarshal(systemCredsJSON, &sysCreds); err != nil {
 			return false, fmt.Errorf("failed to unmarshal system credentials: %w", err)
 		}
@@ -1326,7 +1334,7 @@ func (s *entityService) verifyCredentials(ctx context.Context, credentials map[s
 // verifyOneCredential compares one supplied value against every stored candidate of its type. It
 // reports whether one matched, and whether any candidate could not be evaluated.
 func (s *entityService) verifyOneCredential(ctx context.Context, credType, credValue string,
-	credList []StoredCredential) (bool, bool) {
+	credList []tidentity.StoredCredential) (bool, bool) {
 	indeterminate := false
 	for _, stored := range credList {
 		ref := cryptolib.Credential{
@@ -1686,7 +1694,7 @@ func (s *entityService) validateCredentialValues(
 		return nil
 	}
 
-	isValid, svcErr := s.entityTypeService.ValidateEntityValues(ctx, entitytype.TypeCategory(category),
+	isValid, svcErr := s.entityTypeService.ValidateEntityValues(ctx, tidentitytype.TypeCategory(category),
 		entityType, credentials)
 	if svcErr != nil {
 		if svcErr.Type == tidcommon.ServerErrorType {
@@ -1711,7 +1719,7 @@ func (s *entityService) stripUndeclaredAttributes(
 	}
 
 	attrInfos, svcErr := s.entityTypeService.GetAttributes(ctx,
-		entitytype.TypeCategory(category), entityType,
+		tidentitytype.TypeCategory(category), entityType,
 		entitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true})
 	if svcErr != nil {
 		return nil, fmt.Errorf("failed to get schema attributes: %s", svcErr.ErrorDescription)
@@ -1971,7 +1979,7 @@ func (s *entityService) validateEntityType(
 		return nil
 	}
 
-	schemaCategory := entitytype.TypeCategory(category)
+	schemaCategory := tidentitytype.TypeCategory(category)
 
 	// Validate attributes against schema (required fields, regex patterns, types).
 	isValid, svcErr := s.entityTypeService.ValidateEntity(ctx, schemaCategory, entityType, attributes,
@@ -2224,7 +2232,7 @@ func (s *entityService) declaredCredentialTypes(
 		return nil, nil
 	}
 	credentialInfos, svcErr := s.entityTypeService.GetAttributes(ctx,
-		entitytype.TypeCategory(category), entityType, entitytype.AttributeFilter{AllowCredential: true})
+		tidentitytype.TypeCategory(category), entityType, entitytype.AttributeFilter{AllowCredential: true})
 	if svcErr != nil {
 		if svcErr.Type == tidcommon.ClientErrorType {
 			return nil, fmt.Errorf("%w: %s", ErrSchemaValidationFailed, svcErr.ErrorDescription)
@@ -2278,7 +2286,7 @@ func (s *entityService) hashPlaintextCredentials(creds json.RawMessage) (json.Ra
 			if err != nil {
 				return nil, fmt.Errorf("failed to hash credential %q: %w", credType, err)
 			}
-			result[credType] = []StoredCredential{
+			result[credType] = []tidentity.StoredCredential{
 				{
 					StorageAlgo:       credHash.Algorithm,
 					StorageAlgoParams: credHash.Parameters,
@@ -2315,7 +2323,7 @@ func (s *entityService) LoadIndexedAttributes(attributes []string) error {
 // when no entity has the ID. A document that cannot be parsed fails the read. seedMissing creates a
 // missing row; without it the read writes nothing.
 func (s *entityService) GetGovernedEntity(ctx context.Context,
-	entityID string, seedMissing bool) (*identitygovernance.GovernedEntity, error) {
+	entityID string, seedMissing bool) (*tidgovernance.GovernedEntity, error) {
 	entity, err := s.store.GetEntity(ctx, entityID)
 	if errors.Is(err, ErrEntityNotFound) {
 		return nil, nil
@@ -2343,14 +2351,14 @@ func (s *entityService) GetGovernedEntity(ctx context.Context,
 // IncrementFailure records one failed attempt against a method. The second return is false when
 // nothing was written: the entity has no runtime row or a lock is live.
 func (s *entityService) IncrementFailure(ctx context.Context, entityID string, method providers.AuthenticationMethod,
-	now, windowStart time.Time) (identitygovernance.LockEntry, bool, error) {
+	now, windowStart time.Time) (tidgovernance.LockEntry, bool, error) {
 	return s.runtimeStore.IncrementAccessFailure(ctx, entityID, method, now, windowStart)
 }
 
 // FormLock opens a lock episode, guarded on the counters the increment observed. It returns false
 // when the row changed since then.
 func (s *entityService) FormLock(ctx context.Context, entityID string, method providers.AuthenticationMethod,
-	observed identitygovernance.LockEntry, episode identitygovernance.LockEpisode, now time.Time) (bool, error) {
+	observed tidgovernance.LockEntry, episode tidgovernance.LockEpisode, now time.Time) (bool, error) {
 	return s.runtimeStore.FormAccessLock(ctx, entityID, method, observed, episode, now)
 }
 
@@ -2404,7 +2412,7 @@ func (s *entityService) ClearCascadeSuspension(ctx context.Context, entityID str
 // ClearSuspension removes the suspension placed at suspendedAt, optionally replacing it with an
 // account-wide hold in the same write. It reports false when that suspension is no longer there.
 func (s *entityService) ClearSuspension(ctx context.Context, entityID string,
-	hold *identitygovernance.AccountHold, suspendedAt string) (bool, error) {
+	hold *tidgovernance.AccountHold, suspendedAt string) (bool, error) {
 	return s.runtimeStore.ClearAccessSuspension(ctx, entityID, hold, suspendedAt)
 }
 
@@ -2413,7 +2421,7 @@ func (s *entityService) ClearSuspension(ctx context.Context, entityID string,
 // the record's value, compared as invalidation compares it. It returns false when either changed, the
 // attribute is no longer verifiable or the entity is gone.
 func (s *entityService) RecordAttributeVerification(ctx context.Context,
-	record AttributeVerificationRecord) (bool, error) {
+	record tidentity.AttributeVerificationRecord) (bool, error) {
 	if record.Value == "" {
 		return false, nil
 	}
@@ -2555,7 +2563,7 @@ func (s *entityService) verifiableAttributesOf(ctx context.Context, category pro
 		return verifiableAttributes, nil
 	}
 
-	attributes, svcErr := s.entityTypeService.GetAttributes(ctx, entitytype.TypeCategoryUser, entityType,
+	attributes, svcErr := s.entityTypeService.GetAttributes(ctx, tidentitytype.TypeCategoryUser, entityType,
 		entitytype.AttributeFilter{AllowNonCredential: true})
 	if svcErr != nil {
 		return nil, fmt.Errorf("failed to read contact schema: %s", svcErr.Code)
@@ -2733,7 +2741,7 @@ func (s *entityService) verificationValue(raw json.RawMessage, attributeType str
 }
 
 // governedEntityOf narrows a hydrated entity to the part governance needs.
-func governedEntityOf(entity providers.Entity) (*identitygovernance.GovernedEntity, error) {
+func governedEntityOf(entity providers.Entity) (*tidgovernance.GovernedEntity, error) {
 	var stored identitygovernance.RuntimeAttributes
 	if len(entity.RuntimeAttributes) > 0 {
 		if err := json.Unmarshal(entity.RuntimeAttributes, &stored); err != nil {
@@ -2749,7 +2757,7 @@ func governedEntityOf(entity providers.Entity) (*identitygovernance.GovernedEnti
 		storedValidUntil = validUntil.Format(time.RFC3339)
 	}
 
-	return &identitygovernance.GovernedEntity{
+	return &tidgovernance.GovernedEntity{
 		ID:            entity.ID,
 		Category:      entity.Category,
 		Type:          entity.Type,

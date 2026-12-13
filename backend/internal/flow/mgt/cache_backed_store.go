@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/thunder-id/thunderid/internal/system/cache"
@@ -44,25 +45,25 @@ func newCacheBackedFlowStore(
 // ListFlows retrieves a paginated list of flow definitions.
 // Note: List operations are not cached as they can vary by parameters and change frequently.
 func (s *cacheBackedFlowStore) ListFlows(ctx context.Context, limit, offset int, flowType string) (
-	[]BasicFlowDefinition, int, error) {
+	[]tidflow.BasicFlowDefinition, int, error) {
 	return s.store.ListFlows(ctx, limit, offset, flowType)
 }
 
 // ListFlowsByOU lists one page of the flows an organization unit owns. Like ListFlows, it is not cached.
 func (s *cacheBackedFlowStore) ListFlowsByOU(ctx context.Context, ouID string, limit, offset int, flowType string) (
-	[]BasicFlowDefinition, int, error) {
+	[]tidflow.BasicFlowDefinition, int, error) {
 	return s.store.ListFlowsByOU(ctx, ouID, limit, offset, flowType)
 }
 
 // ListFlowsByProject lists one page of the flows of a project. Like ListFlows, it is not cached.
 func (s *cacheBackedFlowStore) ListFlowsByProject(ctx context.Context, projectID, ouID string, limit, offset int,
-	flowType string) ([]BasicFlowDefinition, int, error) {
+	flowType string) ([]tidflow.BasicFlowDefinition, int, error) {
 	return s.store.ListFlowsByProject(ctx, projectID, ouID, limit, offset, flowType)
 }
 
 // ListFlowsByIDs reads the flows with the given IDs. Like ListFlows, it is not cached.
 func (s *cacheBackedFlowStore) ListFlowsByIDs(ctx context.Context, ids []string, flowType string) (
-	[]BasicFlowDefinition, error) {
+	[]tidflow.BasicFlowDefinition, error) {
 	return s.store.ListFlowsByIDs(ctx, ids, flowType)
 }
 
@@ -74,7 +75,7 @@ func (s *cacheBackedFlowStore) ListActiveFlowsWithNodes(ctx context.Context) (
 }
 
 // CreateFlow creates a new flow definition and caches it.
-func (s *cacheBackedFlowStore) CreateFlow(ctx context.Context, flowID string, flow *FlowDefinition) (
+func (s *cacheBackedFlowStore) CreateFlow(ctx context.Context, flowID string, flow *tidflow.FlowDefinition) (
 	*providers.CompleteFlowDefinition, error) {
 	createdFlow, err := s.store.CreateFlow(ctx, flowID, flow)
 	if err != nil {
@@ -129,7 +130,7 @@ func (s *cacheBackedFlowStore) GetFlowByHandle(ctx context.Context, handle strin
 // UpdateFlow updates an existing flow definition and invalidates any cached copies.
 // It invalidates rather than repopulates the cache because the underlying store write may still
 // be inside an outer transaction that has not yet committed.
-func (s *cacheBackedFlowStore) UpdateFlow(ctx context.Context, flowID string, flow *FlowDefinition) (
+func (s *cacheBackedFlowStore) UpdateFlow(ctx context.Context, flowID string, flow *tidflow.FlowDefinition) (
 	*providers.CompleteFlowDefinition, error) {
 	updatedFlow, err := s.store.UpdateFlow(ctx, flowID, flow)
 	if err != nil {
@@ -197,13 +198,20 @@ func (s *cacheBackedFlowStore) IsFlowExistsByHandle(ctx context.Context, handle 
 
 // ListFlowVersions retrieves all versions of a flow.
 // Note: Version operations are not cached as they are less frequently accessed.
-func (s *cacheBackedFlowStore) ListFlowVersions(ctx context.Context, flowID string) ([]BasicFlowVersion, error) {
+func (s *cacheBackedFlowStore) ListFlowVersions(
+	ctx context.Context,
+	flowID string,
+) ([]tidflow.BasicFlowVersion, error) {
 	return s.store.ListFlowVersions(ctx, flowID)
 }
 
 // GetFlowVersion retrieves a specific version of a flow.
 // Note: Version operations are not cached as they are less frequently accessed.
-func (s *cacheBackedFlowStore) GetFlowVersion(ctx context.Context, flowID string, version int) (*FlowVersion, error) {
+func (s *cacheBackedFlowStore) GetFlowVersion(
+	ctx context.Context,
+	flowID string,
+	version int,
+) (*tidflow.FlowVersion, error) {
 	return s.store.GetFlowVersion(ctx, flowID, version)
 }
 

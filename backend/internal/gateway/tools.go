@@ -12,6 +12,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/thunder-id/thunderid/internal/variablestore"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -374,7 +375,7 @@ func (t *gatewayTools) listVariables(ctx context.Context, _ *mcp.CallToolRequest
 func (t *gatewayTools) setVariable(ctx context.Context, _ *mcp.CallToolRequest, in setValueInput,
 ) (*mcp.CallToolResult, restBody, error) {
 	set, svcErr := t.stores.SetVariable(ctx, in.GatewayID, in.Name,
-		variablestore.VariableUpdateRequest{Value: in.Value, Description: in.Description})
+		tidvariable.VariableUpdateRequest{Value: in.Value, Description: in.Description})
 	return storeAnswer("set the variable", set, svcErr)
 }
 

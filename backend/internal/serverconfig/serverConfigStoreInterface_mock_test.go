@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 )
 
 // newServerConfigStoreInterfaceMock creates a new instance of serverConfigStoreInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -48,7 +49,7 @@ func (_m *serverConfigStoreInterfaceMock) EXPECT() *serverConfigStoreInterfaceMo
 }
 
 // GetServerConfig provides a mock function for the type serverConfigStoreInterfaceMock
-func (_mock *serverConfigStoreInterfaceMock) GetServerConfig(ctx context.Context, name ConfigName) (storeLayers, error) {
+func (_mock *serverConfigStoreInterfaceMock) GetServerConfig(ctx context.Context, name serverconfig.ConfigName) (storeLayers, error) {
 	ret := _mock.Called(ctx, name)
 
 	if len(ret) == 0 {
@@ -57,15 +58,15 @@ func (_mock *serverConfigStoreInterfaceMock) GetServerConfig(ctx context.Context
 
 	var r0 storeLayers
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ConfigName) (storeLayers, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, serverconfig.ConfigName) (storeLayers, error)); ok {
 		return returnFunc(ctx, name)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ConfigName) storeLayers); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, serverconfig.ConfigName) storeLayers); ok {
 		r0 = returnFunc(ctx, name)
 	} else {
 		r0 = ret.Get(0).(storeLayers)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ConfigName) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, serverconfig.ConfigName) error); ok {
 		r1 = returnFunc(ctx, name)
 	} else {
 		r1 = ret.Error(1)
@@ -80,20 +81,20 @@ type serverConfigStoreInterfaceMock_GetServerConfig_Call struct {
 
 // GetServerConfig is a helper method to define mock.On call
 //   - ctx context.Context
-//   - name ConfigName
+//   - name serverconfig.ConfigName
 func (_e *serverConfigStoreInterfaceMock_Expecter) GetServerConfig(ctx any, name any) *serverConfigStoreInterfaceMock_GetServerConfig_Call {
 	return &serverConfigStoreInterfaceMock_GetServerConfig_Call{Call: _e.mock.On("GetServerConfig", ctx, name)}
 }
 
-func (_c *serverConfigStoreInterfaceMock_GetServerConfig_Call) Run(run func(ctx context.Context, name ConfigName)) *serverConfigStoreInterfaceMock_GetServerConfig_Call {
+func (_c *serverConfigStoreInterfaceMock_GetServerConfig_Call) Run(run func(ctx context.Context, name serverconfig.ConfigName)) *serverConfigStoreInterfaceMock_GetServerConfig_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ConfigName
+		var arg1 serverconfig.ConfigName
 		if args[1] != nil {
-			arg1 = args[1].(ConfigName)
+			arg1 = args[1].(serverconfig.ConfigName)
 		}
 		run(
 			arg0,
@@ -108,7 +109,7 @@ func (_c *serverConfigStoreInterfaceMock_GetServerConfig_Call) Return(storeLayer
 	return _c
 }
 
-func (_c *serverConfigStoreInterfaceMock_GetServerConfig_Call) RunAndReturn(run func(ctx context.Context, name ConfigName) (storeLayers, error)) *serverConfigStoreInterfaceMock_GetServerConfig_Call {
+func (_c *serverConfigStoreInterfaceMock_GetServerConfig_Call) RunAndReturn(run func(ctx context.Context, name serverconfig.ConfigName) (storeLayers, error)) *serverConfigStoreInterfaceMock_GetServerConfig_Call {
 	_c.Call.Return(run)
 	return _c
 }

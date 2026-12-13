@@ -11,6 +11,9 @@ import (
 	"strings"
 	"time"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
+
 	"github.com/thunder-id/thunderid/internal/system/filter"
 	"github.com/thunder-id/thunderid/internal/system/valueref"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -112,53 +115,53 @@ var listQueryParams = map[string]bool{
 // wrong way to fail: the caller reads a successful response and cannot tell their narrowing was
 // never applied. That applies equally to a misspelled parameter, a parameter given twice with
 // different values, and one supplied with nothing after the equals sign.
-func parseListQuery(query url.Values) (listQuery, *common.ServiceError) {
+func parseListQuery(query url.Values) (tidvariable.ListQuery, *common.ServiceError) {
 	for name, values := range query {
 		if !listQueryParams[name] {
-			return listQuery{}, &ErrorUnknownParameter
+			return tidvariable.ListQuery{}, &ErrorUnknownParameter
 		}
 		if len(values) != 1 {
-			return listQuery{}, &ErrorUnknownParameter
+			return tidvariable.ListQuery{}, &ErrorUnknownParameter
 		}
 		if strings.TrimSpace(values[0]) == "" {
-			return listQuery{}, &ErrorUnknownParameter
+			return tidvariable.ListQuery{}, &ErrorUnknownParameter
 		}
 	}
 
-	parsed := listQuery{limit: defaultLimit}
+	parsed := tidvariable.ListQuery{Limit: defaultLimit}
 
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil || limit < 1 || limit > maxLimit {
-			return listQuery{}, &ErrorInvalidPagination
+			return tidvariable.ListQuery{}, &ErrorInvalidPagination
 		}
-		parsed.limit = limit
+		parsed.Limit = limit
 	}
 	if raw := query.Get("offset"); raw != "" {
 		offset, err := strconv.Atoi(raw)
 		if err != nil || offset < 0 {
-			return listQuery{}, &ErrorInvalidPagination
+			return tidvariable.ListQuery{}, &ErrorInvalidPagination
 		}
-		parsed.offset = offset
+		parsed.Offset = offset
 	}
 
 	if raw := query.Get("names"); raw != "" {
 		names := strings.Split(raw, ",")
 		if len(names) > maxNamesPerQuery {
-			return listQuery{}, &ErrorTooManyNames
+			return tidvariable.ListQuery{}, &ErrorTooManyNames
 		}
 		for _, name := range names {
 			trimmed := strings.TrimSpace(name)
 			if svcErr := validateName(trimmed); svcErr != nil {
-				return listQuery{}, svcErr
+				return tidvariable.ListQuery{}, svcErr
 			}
-			parsed.names = append(parsed.names, trimmed)
+			parsed.Names = append(parsed.Names, trimmed)
 		}
 	}
 
 	if raw := query.Get("filter"); raw != "" {
 		if svcErr := applyFilter(&parsed, raw); svcErr != nil {
-			return listQuery{}, svcErr
+			return tidvariable.ListQuery{}, svcErr
 		}
 	}
 
@@ -241,7 +244,32 @@ func validateNames(names []string) *common.ServiceError {
 // one attribute a name collection has, with the two operators that are meaningful for names.
 // Anything else is refused rather than partly honored, because a filter that is silently widened
 // returns more than the caller asked for and the caller cannot tell from a successful response.
-func applyFilter(parsed *listQuery, expression string) *common.ServiceError {
+// validateListQuery checks a list query wherever it came from: the handler parses one from a query
+// string, and a host builds one in Go, so the service cannot rely on the parser's checks.
+func validateListQuery(q tidvariable.ListQuery) *common.ServiceError {
+	if q.Limit < 1 || q.Limit > maxLimit || q.Offset < 0 {
+		return &ErrorInvalidPagination
+	}
+	if len(q.Names) > maxNamesPerQuery {
+		return &ErrorTooManyNames
+	}
+	for _, name := range q.Names {
+		if svcErr := validateName(name); svcErr != nil {
+			return svcErr
+		}
+	}
+	if q.NamePrefix != "" && q.NameEquals != "" {
+		return &ErrorInvalidFilter
+	}
+	for _, operand := range []string{q.NamePrefix, q.NameEquals} {
+		if operand != "" && validateName(operand) != nil {
+			return &ErrorInvalidFilter
+		}
+	}
+	return nil
+}
+
+func applyFilter(parsed *tidvariable.ListQuery, expression string) *common.ServiceError {
 	group, err := filter.ParseFilterGroup(strings.TrimSpace(expression))
 	if err != nil || group == nil || len(group.Clauses) != 1 {
 		return &ErrorInvalidFilter
@@ -266,9 +294,9 @@ func applyFilter(parsed *listQuery, expression string) *common.ServiceError {
 
 	switch expr.Operator {
 	case common.OperatorEq:
-		parsed.nameEquals = operand
+		parsed.NameEquals = operand
 	case common.OperatorSw:
-		parsed.namePrefix = operand
+		parsed.NamePrefix = operand
 	default:
 		return &ErrorInvalidFilter
 	}
@@ -276,34 +304,34 @@ func applyFilter(parsed *listQuery, expression string) *common.ServiceError {
 }
 
 // buildLinks describes the neighboring pages, and omits a link that would lead nowhere.
-func buildLinks(path string, q listQuery, total int) []Link {
-	links := make([]Link, 0, 2)
-	if q.offset+q.limit < total {
-		links = append(links, Link{Href: pageHref(path, q, q.offset+q.limit), Rel: "next"})
+func buildLinks(path string, q tidvariable.ListQuery, total int) []tidservices.Link {
+	links := make([]tidservices.Link, 0, 2)
+	if q.Offset+q.Limit < total {
+		links = append(links, tidservices.Link{Href: pageHref(path, q, q.Offset+q.Limit), Rel: "next"})
 	}
-	if q.offset > 0 {
-		previous := q.offset - q.limit
+	if q.Offset > 0 {
+		previous := q.Offset - q.Limit
 		if previous < 0 {
 			previous = 0
 		}
-		links = append(links, Link{Href: pageHref(path, q, previous), Rel: "previous"})
+		links = append(links, tidservices.Link{Href: pageHref(path, q, previous), Rel: "previous"})
 	}
 	return links
 }
 
 // pageHref keeps the query's narrowing on the link, so following a page does not widen the result.
-func pageHref(path string, q listQuery, offset int) string {
+func pageHref(path string, q tidvariable.ListQuery, offset int) string {
 	values := url.Values{}
 	values.Set("offset", strconv.Itoa(offset))
-	values.Set("limit", strconv.Itoa(q.limit))
-	if len(q.names) > 0 {
-		values.Set("names", strings.Join(q.names, ","))
+	values.Set("limit", strconv.Itoa(q.Limit))
+	if len(q.Names) > 0 {
+		values.Set("names", strings.Join(q.Names, ","))
 	}
 	switch {
-	case q.nameEquals != "":
-		values.Set("filter", fmt.Sprintf("name eq %q", q.nameEquals))
-	case q.namePrefix != "":
-		values.Set("filter", fmt.Sprintf("name sw %q", q.namePrefix))
+	case q.NameEquals != "":
+		values.Set("filter", fmt.Sprintf("name eq %q", q.NameEquals))
+	case q.NamePrefix != "":
+		values.Set("filter", fmt.Sprintf("name sw %q", q.NamePrefix))
 	}
 	return path + "?" + values.Encode()
 }

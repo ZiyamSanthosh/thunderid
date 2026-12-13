@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 )
 
 // mutatedValue is written to a returned DTO to prove the store hands out a copy.
@@ -35,7 +37,7 @@ func (s *DefinitionFileBasedStoreTestSuite) SetupTest() {
 }
 
 func (s *DefinitionFileBasedStoreTestSuite) seed(id, handle, vct string) {
-	err := s.storer.Create(id, &PresentationDefinitionDTO{
+	err := s.storer.Create(id, &tidpresentation.PresentationDefinitionDTO{
 		ID:     id,
 		Handle: handle,
 		VCT:    vct,
@@ -54,7 +56,7 @@ func (s *DefinitionFileBasedStoreTestSuite) TestStorerCreateAndGetByID() {
 }
 
 func (s *DefinitionFileBasedStoreTestSuite) TestStorerCreateBackfillsID() {
-	err := s.storer.Create("def-backfill", &PresentationDefinitionDTO{Handle: "h", VCT: "v"})
+	err := s.storer.Create("def-backfill", &tidpresentation.PresentationDefinitionDTO{Handle: "h", VCT: "v"})
 	s.Require().NoError(err)
 
 	got, err := s.store.GetPresentationDefinitionByID(s.ctx, "def-backfill")
@@ -93,7 +95,7 @@ func (s *DefinitionFileBasedStoreTestSuite) TestList() {
 }
 
 func (s *DefinitionFileBasedStoreTestSuite) TestCreatePresentationDefinition() {
-	err := s.store.CreatePresentationDefinition(s.ctx, PresentationDefinitionDTO{
+	err := s.store.CreatePresentationDefinition(s.ctx, tidpresentation.PresentationDefinitionDTO{
 		ID: "def-1", Handle: "eudi-pid", VCT: "v", Format: DefaultCredentialFormat,
 	})
 	s.Require().NoError(err)
@@ -129,7 +131,10 @@ func (s *DefinitionFileBasedStoreTestSuite) TestIsDeclarative() {
 
 func (s *DefinitionFileBasedStoreTestSuite) TestUpdateNotSupported() {
 	s.seed("def-1", "h1", "v1")
-	err := s.store.UpdatePresentationDefinition(s.ctx, PresentationDefinitionDTO{ID: "def-1", Handle: "h1", VCT: "v2"})
+	err := s.store.UpdatePresentationDefinition(
+		s.ctx,
+		tidpresentation.PresentationDefinitionDTO{ID: "def-1", Handle: "h1", VCT: "v2"},
+	)
 	s.Error(err)
 }
 
@@ -168,7 +173,7 @@ func (s *DefinitionFileBasedStoreTestSuite) TestGetByHandleReturnsIsolatedCopy()
 }
 
 func (s *DefinitionFileBasedStoreTestSuite) TestListSummariesByOUID() {
-	for _, dto := range []PresentationDefinitionDTO{
+	for _, dto := range []tidpresentation.PresentationDefinitionDTO{
 		{ID: "id-1", Handle: "h1", VCT: "v1", OUID: "ou-1"},
 		{ID: "id-2", Handle: "h2", VCT: "v2", OUID: "ou-2"},
 	} {
@@ -186,7 +191,7 @@ func (s *DefinitionFileBasedStoreTestSuite) TestListSummariesByOUID() {
 }
 
 func (s *DefinitionFileBasedStoreTestSuite) TestListSummariesByProject() {
-	for _, dto := range []PresentationDefinitionDTO{
+	for _, dto := range []tidpresentation.PresentationDefinitionDTO{
 		{ID: "id-1", Handle: "h1", VCT: "v1", OUID: "ou-1", ProjectID: "proj-1"},
 		{ID: "id-2", Handle: "h2", VCT: "v2", OUID: "ou-1"},
 	} {
@@ -200,7 +205,7 @@ func (s *DefinitionFileBasedStoreTestSuite) TestListSummariesByProject() {
 }
 
 func (s *DefinitionFileBasedStoreTestSuite) TestCountByProject() {
-	for _, dto := range []PresentationDefinitionDTO{
+	for _, dto := range []tidpresentation.PresentationDefinitionDTO{
 		{ID: "id-1", Handle: "h1", VCT: "v1", OUID: "ou-1", ProjectID: "proj-1"},
 		{ID: "id-2", Handle: "h2", VCT: "v2", OUID: "ou-1"},
 	} {

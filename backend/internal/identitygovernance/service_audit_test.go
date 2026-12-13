@@ -21,6 +21,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
@@ -73,28 +74,32 @@ func (s *ServiceAuditTestSuite) at(offset time.Duration) string {
 }
 
 // activeEntity is an ordinary user with no lock state.
-func (s *ServiceAuditTestSuite) activeEntity() GovernedEntity {
-	return GovernedEntity{ID: "e1", Category: providers.EntityCategoryUser, Type: "person",
+func (s *ServiceAuditTestSuite) activeEntity() tidgovernance.GovernedEntity {
+	return tidgovernance.GovernedEntity{ID: "e1", Category: providers.EntityCategoryUser, Type: "person",
 		State: providers.EntityStateActive}
 }
 
 // suspendedEntity is a user the organization suspended an hour ago.
-func (s *ServiceAuditTestSuite) suspendedEntity() GovernedEntity {
+func (s *ServiceAuditTestSuite) suspendedEntity() tidgovernance.GovernedEntity {
 	entity := s.activeEntity()
 	entity.State = providers.EntityStateSuspended
-	entity.AccessState.Suspend = &SuspendState{SuspendedAt: s.at(-time.Hour)}
+	entity.AccessState.Suspend = &tidgovernance.SuspendState{SuspendedAt: s.at(-time.Hour)}
 	return entity
 }
 
-func (s *ServiceAuditTestSuite) expectRead(entity GovernedEntity) {
+func (s *ServiceAuditTestSuite) expectRead(entity tidgovernance.GovernedEntity) {
 	s.port.On("GetGovernedEntity", mock.Anything, entity.ID, true).Return(&entity, nil).Maybe()
 }
 
 // expectDependent reads one dependent agent, held by a cascaded suspension when held is true.
 func (s *ServiceAuditTestSuite) expectDependent(id string, held bool) {
-	dependent := GovernedEntity{ID: id, Category: providers.EntityCategoryAgent, State: providers.EntityStateActive}
+	dependent := tidgovernance.GovernedEntity{
+		ID:       id,
+		Category: providers.EntityCategoryAgent,
+		State:    providers.EntityStateActive,
+	}
 	if held {
-		dependent.AccessState.CascadeSuspend = &CascadeSuspendState{SuspendedAt: s.at(-time.Hour)}
+		dependent.AccessState.CascadeSuspend = &tidgovernance.CascadeSuspendState{SuspendedAt: s.at(-time.Hour)}
 	}
 	s.port.On("GetGovernedEntity", mock.Anything, id, true).Return(&dependent, nil).Once()
 }
@@ -177,7 +182,7 @@ func (s *ServiceAuditTestSuite) TestLifecycleOperationsPublishTheirAuditEvents()
 		name    string
 		event   string
 		action  audit.Action
-		entity  GovernedEntity
+		entity  tidgovernance.GovernedEntity
 		expect  func()
 		call    func(*identityGovernanceService) *tidcommon.ServiceError
 		details map[string]string
@@ -440,9 +445,9 @@ func (s *ServiceAuditTestSuite) TestALockFormationIsPublishedWithItsMethod() {
 	s.expectRead(entity)
 	s.source.EXPECT().Current(mock.Anything).Return(methodGranularityConfig()).Maybe()
 	s.port.On("IncrementFailure", mock.Anything, entity.ID, testMethod, s.now, mock.Anything).
-		Return(LockEntry{FailureCount: 4}, true, nil).Once()
+		Return(tidgovernance.LockEntry{FailureCount: 4}, true, nil).Once()
 	s.port.On("IncrementFailure", mock.Anything, entity.ID, testMethod, s.now, mock.Anything).
-		Return(LockEntry{FailureCount: 5}, true, nil).Once()
+		Return(tidgovernance.LockEntry{FailureCount: 5}, true, nil).Once()
 	s.port.On("FormLock", mock.Anything, entity.ID, testMethod, mock.Anything, mock.Anything, s.now).
 		Return(true, nil).Once()
 

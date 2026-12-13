@@ -8,8 +8,8 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/notification/common"
-	common0 "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
 // newSenderAdapterMock creates a new instance of senderAdapterMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -49,30 +49,30 @@ func (_m *senderAdapterMock) EXPECT() *senderAdapterMock_Expecter {
 }
 
 // CreateSender provides a mock function for the type senderAdapterMock
-func (_mock *senderAdapterMock) CreateSender(ctx context.Context, sender common.NotificationSenderDTO) (*common.NotificationSenderDTO, *common0.ServiceError) {
+func (_mock *senderAdapterMock) CreateSender(ctx context.Context, sender notificationsender.NotificationSenderDTO) (*notificationsender.NotificationSenderDTO, *common.ServiceError) {
 	ret := _mock.Called(ctx, sender)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateSender")
 	}
 
-	var r0 *common.NotificationSenderDTO
-	var r1 *common0.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, common.NotificationSenderDTO) (*common.NotificationSenderDTO, *common0.ServiceError)); ok {
+	var r0 *notificationsender.NotificationSenderDTO
+	var r1 *common.ServiceError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationsender.NotificationSenderDTO) (*notificationsender.NotificationSenderDTO, *common.ServiceError)); ok {
 		return returnFunc(ctx, sender)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, common.NotificationSenderDTO) *common.NotificationSenderDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationsender.NotificationSenderDTO) *notificationsender.NotificationSenderDTO); ok {
 		r0 = returnFunc(ctx, sender)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*common.NotificationSenderDTO)
+			r0 = ret.Get(0).(*notificationsender.NotificationSenderDTO)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, common.NotificationSenderDTO) *common0.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, notificationsender.NotificationSenderDTO) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, sender)
 	} else {
 		if ret.Get(1) != nil {
-			r1 = ret.Get(1).(*common0.ServiceError)
+			r1 = ret.Get(1).(*common.ServiceError)
 		}
 	}
 	return r0, r1
@@ -85,20 +85,20 @@ type senderAdapterMock_CreateSender_Call struct {
 
 // CreateSender is a helper method to define mock.On call
 //   - ctx context.Context
-//   - sender common.NotificationSenderDTO
+//   - sender notificationsender.NotificationSenderDTO
 func (_e *senderAdapterMock_Expecter) CreateSender(ctx any, sender any) *senderAdapterMock_CreateSender_Call {
 	return &senderAdapterMock_CreateSender_Call{Call: _e.mock.On("CreateSender", ctx, sender)}
 }
 
-func (_c *senderAdapterMock_CreateSender_Call) Run(run func(ctx context.Context, sender common.NotificationSenderDTO)) *senderAdapterMock_CreateSender_Call {
+func (_c *senderAdapterMock_CreateSender_Call) Run(run func(ctx context.Context, sender notificationsender.NotificationSenderDTO)) *senderAdapterMock_CreateSender_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 common.NotificationSenderDTO
+		var arg1 notificationsender.NotificationSenderDTO
 		if args[1] != nil {
-			arg1 = args[1].(common.NotificationSenderDTO)
+			arg1 = args[1].(notificationsender.NotificationSenderDTO)
 		}
 		run(
 			arg0,
@@ -108,30 +108,30 @@ func (_c *senderAdapterMock_CreateSender_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *senderAdapterMock_CreateSender_Call) Return(notificationSenderDTO *common.NotificationSenderDTO, serviceError *common0.ServiceError) *senderAdapterMock_CreateSender_Call {
+func (_c *senderAdapterMock_CreateSender_Call) Return(notificationSenderDTO *notificationsender.NotificationSenderDTO, serviceError *common.ServiceError) *senderAdapterMock_CreateSender_Call {
 	_c.Call.Return(notificationSenderDTO, serviceError)
 	return _c
 }
 
-func (_c *senderAdapterMock_CreateSender_Call) RunAndReturn(run func(ctx context.Context, sender common.NotificationSenderDTO) (*common.NotificationSenderDTO, *common0.ServiceError)) *senderAdapterMock_CreateSender_Call {
+func (_c *senderAdapterMock_CreateSender_Call) RunAndReturn(run func(ctx context.Context, sender notificationsender.NotificationSenderDTO) (*notificationsender.NotificationSenderDTO, *common.ServiceError)) *senderAdapterMock_CreateSender_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // DeleteSender provides a mock function for the type senderAdapterMock
-func (_mock *senderAdapterMock) DeleteSender(ctx context.Context, id string) *common0.ServiceError {
+func (_mock *senderAdapterMock) DeleteSender(ctx context.Context, id string) *common.ServiceError {
 	ret := _mock.Called(ctx, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for DeleteSender")
 	}
 
-	var r0 *common0.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *common0.ServiceError); ok {
+	var r0 *common.ServiceError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*common0.ServiceError)
+			r0 = ret.Get(0).(*common.ServiceError)
 		}
 	}
 	return r0
@@ -167,41 +167,41 @@ func (_c *senderAdapterMock_DeleteSender_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *senderAdapterMock_DeleteSender_Call) Return(serviceError *common0.ServiceError) *senderAdapterMock_DeleteSender_Call {
+func (_c *senderAdapterMock_DeleteSender_Call) Return(serviceError *common.ServiceError) *senderAdapterMock_DeleteSender_Call {
 	_c.Call.Return(serviceError)
 	return _c
 }
 
-func (_c *senderAdapterMock_DeleteSender_Call) RunAndReturn(run func(ctx context.Context, id string) *common0.ServiceError) *senderAdapterMock_DeleteSender_Call {
+func (_c *senderAdapterMock_DeleteSender_Call) RunAndReturn(run func(ctx context.Context, id string) *common.ServiceError) *senderAdapterMock_DeleteSender_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetSender provides a mock function for the type senderAdapterMock
-func (_mock *senderAdapterMock) GetSender(ctx context.Context, id string) (*common.NotificationSenderDTO, *common0.ServiceError) {
+func (_mock *senderAdapterMock) GetSender(ctx context.Context, id string) (*notificationsender.NotificationSenderDTO, *common.ServiceError) {
 	ret := _mock.Called(ctx, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetSender")
 	}
 
-	var r0 *common.NotificationSenderDTO
-	var r1 *common0.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*common.NotificationSenderDTO, *common0.ServiceError)); ok {
+	var r0 *notificationsender.NotificationSenderDTO
+	var r1 *common.ServiceError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*notificationsender.NotificationSenderDTO, *common.ServiceError)); ok {
 		return returnFunc(ctx, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *common.NotificationSenderDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *notificationsender.NotificationSenderDTO); ok {
 		r0 = returnFunc(ctx, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*common.NotificationSenderDTO)
+			r0 = ret.Get(0).(*notificationsender.NotificationSenderDTO)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string) *common0.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, id)
 	} else {
 		if ret.Get(1) != nil {
-			r1 = ret.Get(1).(*common0.ServiceError)
+			r1 = ret.Get(1).(*common.ServiceError)
 		}
 	}
 	return r0, r1
@@ -237,30 +237,30 @@ func (_c *senderAdapterMock_GetSender_Call) Run(run func(ctx context.Context, id
 	return _c
 }
 
-func (_c *senderAdapterMock_GetSender_Call) Return(notificationSenderDTO *common.NotificationSenderDTO, serviceError *common0.ServiceError) *senderAdapterMock_GetSender_Call {
+func (_c *senderAdapterMock_GetSender_Call) Return(notificationSenderDTO *notificationsender.NotificationSenderDTO, serviceError *common.ServiceError) *senderAdapterMock_GetSender_Call {
 	_c.Call.Return(notificationSenderDTO, serviceError)
 	return _c
 }
 
-func (_c *senderAdapterMock_GetSender_Call) RunAndReturn(run func(ctx context.Context, id string) (*common.NotificationSenderDTO, *common0.ServiceError)) *senderAdapterMock_GetSender_Call {
+func (_c *senderAdapterMock_GetSender_Call) RunAndReturn(run func(ctx context.Context, id string) (*notificationsender.NotificationSenderDTO, *common.ServiceError)) *senderAdapterMock_GetSender_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ResolveSenderOU provides a mock function for the type senderAdapterMock
-func (_mock *senderAdapterMock) ResolveSenderOU(ctx context.Context, sender *common.NotificationSenderDTO) *common0.ServiceError {
+func (_mock *senderAdapterMock) ResolveSenderOU(ctx context.Context, sender *notificationsender.NotificationSenderDTO) *common.ServiceError {
 	ret := _mock.Called(ctx, sender)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ResolveSenderOU")
 	}
 
-	var r0 *common0.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *common.NotificationSenderDTO) *common0.ServiceError); ok {
+	var r0 *common.ServiceError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *notificationsender.NotificationSenderDTO) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, sender)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*common0.ServiceError)
+			r0 = ret.Get(0).(*common.ServiceError)
 		}
 	}
 	return r0
@@ -273,20 +273,20 @@ type senderAdapterMock_ResolveSenderOU_Call struct {
 
 // ResolveSenderOU is a helper method to define mock.On call
 //   - ctx context.Context
-//   - sender *common.NotificationSenderDTO
+//   - sender *notificationsender.NotificationSenderDTO
 func (_e *senderAdapterMock_Expecter) ResolveSenderOU(ctx any, sender any) *senderAdapterMock_ResolveSenderOU_Call {
 	return &senderAdapterMock_ResolveSenderOU_Call{Call: _e.mock.On("ResolveSenderOU", ctx, sender)}
 }
 
-func (_c *senderAdapterMock_ResolveSenderOU_Call) Run(run func(ctx context.Context, sender *common.NotificationSenderDTO)) *senderAdapterMock_ResolveSenderOU_Call {
+func (_c *senderAdapterMock_ResolveSenderOU_Call) Run(run func(ctx context.Context, sender *notificationsender.NotificationSenderDTO)) *senderAdapterMock_ResolveSenderOU_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *common.NotificationSenderDTO
+		var arg1 *notificationsender.NotificationSenderDTO
 		if args[1] != nil {
-			arg1 = args[1].(*common.NotificationSenderDTO)
+			arg1 = args[1].(*notificationsender.NotificationSenderDTO)
 		}
 		run(
 			arg0,
@@ -296,41 +296,41 @@ func (_c *senderAdapterMock_ResolveSenderOU_Call) Run(run func(ctx context.Conte
 	return _c
 }
 
-func (_c *senderAdapterMock_ResolveSenderOU_Call) Return(serviceError *common0.ServiceError) *senderAdapterMock_ResolveSenderOU_Call {
+func (_c *senderAdapterMock_ResolveSenderOU_Call) Return(serviceError *common.ServiceError) *senderAdapterMock_ResolveSenderOU_Call {
 	_c.Call.Return(serviceError)
 	return _c
 }
 
-func (_c *senderAdapterMock_ResolveSenderOU_Call) RunAndReturn(run func(ctx context.Context, sender *common.NotificationSenderDTO) *common0.ServiceError) *senderAdapterMock_ResolveSenderOU_Call {
+func (_c *senderAdapterMock_ResolveSenderOU_Call) RunAndReturn(run func(ctx context.Context, sender *notificationsender.NotificationSenderDTO) *common.ServiceError) *senderAdapterMock_ResolveSenderOU_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UpdateSender provides a mock function for the type senderAdapterMock
-func (_mock *senderAdapterMock) UpdateSender(ctx context.Context, id string, sender common.NotificationSenderDTO) (*common.NotificationSenderDTO, *common0.ServiceError) {
+func (_mock *senderAdapterMock) UpdateSender(ctx context.Context, id string, sender notificationsender.NotificationSenderDTO) (*notificationsender.NotificationSenderDTO, *common.ServiceError) {
 	ret := _mock.Called(ctx, id, sender)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateSender")
 	}
 
-	var r0 *common.NotificationSenderDTO
-	var r1 *common0.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, common.NotificationSenderDTO) (*common.NotificationSenderDTO, *common0.ServiceError)); ok {
+	var r0 *notificationsender.NotificationSenderDTO
+	var r1 *common.ServiceError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, notificationsender.NotificationSenderDTO) (*notificationsender.NotificationSenderDTO, *common.ServiceError)); ok {
 		return returnFunc(ctx, id, sender)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, common.NotificationSenderDTO) *common.NotificationSenderDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, notificationsender.NotificationSenderDTO) *notificationsender.NotificationSenderDTO); ok {
 		r0 = returnFunc(ctx, id, sender)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*common.NotificationSenderDTO)
+			r0 = ret.Get(0).(*notificationsender.NotificationSenderDTO)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, common.NotificationSenderDTO) *common0.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, notificationsender.NotificationSenderDTO) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, id, sender)
 	} else {
 		if ret.Get(1) != nil {
-			r1 = ret.Get(1).(*common0.ServiceError)
+			r1 = ret.Get(1).(*common.ServiceError)
 		}
 	}
 	return r0, r1
@@ -344,12 +344,12 @@ type senderAdapterMock_UpdateSender_Call struct {
 // UpdateSender is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id string
-//   - sender common.NotificationSenderDTO
+//   - sender notificationsender.NotificationSenderDTO
 func (_e *senderAdapterMock_Expecter) UpdateSender(ctx any, id any, sender any) *senderAdapterMock_UpdateSender_Call {
 	return &senderAdapterMock_UpdateSender_Call{Call: _e.mock.On("UpdateSender", ctx, id, sender)}
 }
 
-func (_c *senderAdapterMock_UpdateSender_Call) Run(run func(ctx context.Context, id string, sender common.NotificationSenderDTO)) *senderAdapterMock_UpdateSender_Call {
+func (_c *senderAdapterMock_UpdateSender_Call) Run(run func(ctx context.Context, id string, sender notificationsender.NotificationSenderDTO)) *senderAdapterMock_UpdateSender_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -359,9 +359,9 @@ func (_c *senderAdapterMock_UpdateSender_Call) Run(run func(ctx context.Context,
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 common.NotificationSenderDTO
+		var arg2 notificationsender.NotificationSenderDTO
 		if args[2] != nil {
-			arg2 = args[2].(common.NotificationSenderDTO)
+			arg2 = args[2].(notificationsender.NotificationSenderDTO)
 		}
 		run(
 			arg0,
@@ -372,12 +372,12 @@ func (_c *senderAdapterMock_UpdateSender_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *senderAdapterMock_UpdateSender_Call) Return(notificationSenderDTO *common.NotificationSenderDTO, serviceError *common0.ServiceError) *senderAdapterMock_UpdateSender_Call {
+func (_c *senderAdapterMock_UpdateSender_Call) Return(notificationSenderDTO *notificationsender.NotificationSenderDTO, serviceError *common.ServiceError) *senderAdapterMock_UpdateSender_Call {
 	_c.Call.Return(notificationSenderDTO, serviceError)
 	return _c
 }
 
-func (_c *senderAdapterMock_UpdateSender_Call) RunAndReturn(run func(ctx context.Context, id string, sender common.NotificationSenderDTO) (*common.NotificationSenderDTO, *common0.ServiceError)) *senderAdapterMock_UpdateSender_Call {
+func (_c *senderAdapterMock_UpdateSender_Call) RunAndReturn(run func(ctx context.Context, id string, sender notificationsender.NotificationSenderDTO) (*notificationsender.NotificationSenderDTO, *common.ServiceError)) *senderAdapterMock_UpdateSender_Call {
 	_c.Call.Return(run)
 	return _c
 }

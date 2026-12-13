@@ -12,6 +12,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/config"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
 
 	"github.com/stretchr/testify/suite"
 )
@@ -204,7 +205,7 @@ func (suite *LayoutFileBasedStoreTestSuite) TestUpdateLayout_NotSupported() {
 	layoutReq := suite.createTestLayout("Update Test")
 
 	// Act
-	err := suite.store.UpdateLayout(context.Background(), "layout-009", UpdateLayoutRequest{
+	err := suite.store.UpdateLayout(context.Background(), "layout-009", tidlayout.UpdateLayoutRequest{
 		DisplayName: "Updated Name",
 		Description: "Updated description",
 		Layout:      layoutReq.Layout,
@@ -230,7 +231,7 @@ func (suite *LayoutFileBasedStoreTestSuite) TestCreate_StorerInterface() {
 		"type": "fullscreen",
 	}
 	layoutJSON, _ := json.Marshal(layoutConfig)
-	layout := &Layout{
+	layout := &tidlayout.Layout{
 		ID:          "layout-010",
 		DisplayName: "Fullscreen Layout",
 		Description: "Test",

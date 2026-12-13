@@ -10,8 +10,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/revocation"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidrevocation "github.com/thunder-id/thunderid/pkg/thunderid/services/revocation"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/resourcemock"
@@ -40,11 +41,11 @@ func (s *RevokedPermissionsTestSuite) TestExactServerRevokesOnlyWhatWasDropped()
 	s.stubExact(californiaRSID)
 
 	revoked, svcErr := revokedPermissions(context.Background(), s.resources,
-		[]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license", "permits"}}},
-		[]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"permits"}}})
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license", "permits"}}},
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"permits"}}})
 
 	s.Require().Nil(svcErr)
-	s.Equal([]revocation.AudienceScope{
+	s.Equal([]tidrevocation.AudienceScope{
 		{Audience: californiaAud, Scope: "license"},
 	}, revoked)
 }
@@ -54,7 +55,7 @@ func (s *RevokedPermissionsTestSuite) TestResourceServerLookupFailureStopsRevoca
 		Return((*providers.ResourceServer)(nil), &tidcommon.InternalServerError).Once()
 
 	revoked, svcErr := revokedPermissions(context.Background(), s.resources,
-		[]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}}, nil)
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}}, nil)
 
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
@@ -67,7 +68,7 @@ func (s *RevokedPermissionsTestSuite) TestMissingResourceServerStopsRevocation()
 		Return((*providers.ResourceServer)(nil), nil).Once()
 
 	revoked, svcErr := revokedPermissions(context.Background(), s.resources,
-		[]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}}, nil)
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}}, nil)
 
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
@@ -80,7 +81,7 @@ func (s *RevokedPermissionsTestSuite) TestLookupFailureDoesNotReturnPartialRevoc
 		Return((*providers.ResourceServer)(nil), &tidcommon.InternalServerError).Once()
 
 	revoked, svcErr := revokedPermissions(context.Background(), s.resources,
-		[]ResourcePermissions{
+		[]tidrole.ResourcePermissions{
 			{ResourceServerID: californiaRSID, Permissions: []string{"license"}},
 			{ResourceServerID: ohioRSID, Permissions: []string{"license"}},
 		}, nil)
@@ -94,8 +95,8 @@ func (s *RevokedPermissionsTestSuite) TestNothingDroppedRevokesNothing() {
 	s.stubExact(californiaRSID)
 
 	revoked, svcErr := revokedPermissions(context.Background(), s.resources,
-		[]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}},
-		[]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license", "permits"}}})
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}},
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license", "permits"}}})
 
 	s.Require().Nil(svcErr)
 	s.Empty(revoked)
@@ -107,7 +108,7 @@ func (s *RevokedPermissionsTestSuite) TestDroppedParentRevokesItsSubtree() {
 			ID: californiaRSID, Identifier: californiaAud, Delimiter: ":", HierarchicalPermissions: true,
 		}, nil)
 	revoked, svcErr := revokedPermissions(context.Background(), s.resources,
-		[]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}}, nil)
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}}, nil)
 	s.Require().Nil(svcErr)
 	s.Require().Len(revoked, 1)
 	s.Equal("license", revoked[0].Scope)
@@ -124,9 +125,14 @@ func (s *RevokedPermissionsTestSuite) TestDroppedChildCoveredByKeptParentRevokes
 			ID: californiaRSID, Identifier: californiaAud, Delimiter: ":", HierarchicalPermissions: true,
 		}, nil)
 
-	revoked, svcErr := revokedPermissions(context.Background(), s.resources,
-		[]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license", "license:create"}}},
-		[]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
+	revoked, svcErr := revokedPermissions(
+		context.Background(),
+		s.resources,
+		[]tidrole.ResourcePermissions{
+			{ResourceServerID: californiaRSID, Permissions: []string{"license", "license:create"}},
+		},
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}},
+	)
 
 	s.Require().Nil(svcErr)
 	s.Empty(revoked)
@@ -138,10 +144,10 @@ func (s *RevokedPermissionsTestSuite) TestSubtreeRevocationIncludesRetainedBranc
 			ID: californiaRSID, Identifier: californiaAud, Delimiter: ":", HierarchicalPermissions: true,
 		}, nil)
 	revoked, svcErr := revokedPermissions(context.Background(), s.resources,
-		[]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}},
-		[]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license:view"}}})
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}},
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license:view"}}})
 	s.Require().Nil(svcErr)
-	s.Equal([]revocation.AudienceScope{{Audience: californiaAud, Scope: "license", SubtreeDelimiter: ":"}}, revoked)
+	s.Equal([]tidrevocation.AudienceScope{{Audience: californiaAud, Scope: "license", SubtreeDelimiter: ":"}}, revoked)
 	s.resources.AssertNotCalled(s.T(), "GetAllResourceList", mock.Anything, mock.Anything)
 }
 
@@ -152,12 +158,12 @@ func (s *RevokedPermissionsTestSuite) TestPlannerResolvesEachAudienceOnce() {
 	} {
 		s.resources.On("GetResourceServer", mock.Anything, server.ID).Return(&server, nil).Once()
 	}
-	scopes, svcErr := revokedPermissions(context.Background(), s.resources, []ResourcePermissions{
+	scopes, svcErr := revokedPermissions(context.Background(), s.resources, []tidrole.ResourcePermissions{
 		{ResourceServerID: californiaRSID, Permissions: []string{"license", "license:view"}},
 		{ResourceServerID: ohioRSID, Permissions: []string{"license", "license:view"}},
 	}, nil)
 	s.Require().Nil(svcErr)
-	s.ElementsMatch([]revocation.AudienceScope{
+	s.ElementsMatch([]tidrevocation.AudienceScope{
 		{Audience: californiaAud, Scope: "license", SubtreeDelimiter: ":"},
 		{Audience: ohioAud, Scope: "license"},
 		{Audience: ohioAud, Scope: "license:view"},
@@ -168,7 +174,7 @@ func (s *RevokedPermissionsTestSuite) TestServerWithoutAudienceProducesNoRules()
 	s.resources.On("GetResourceServer", mock.Anything, californiaRSID).
 		Return(&providers.ResourceServer{ID: californiaRSID, Delimiter: ":"}, nil).Once()
 	scopes, svcErr := revokedPermissions(context.Background(), s.resources,
-		[]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}}, nil)
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}}, nil)
 	s.Nil(svcErr)
 	s.Empty(scopes)
 }

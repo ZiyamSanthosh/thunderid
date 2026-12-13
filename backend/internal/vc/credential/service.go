@@ -17,6 +17,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
 	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -29,29 +31,34 @@ type CredentialConfigurationServiceInterface interface {
 	// GetResourceDependencies reports the credential configurations an organization unit owns, which block its
 	// deletion.
 	GetResourceDependencies(
-		ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error)
-	CreateCredentialConfiguration(ctx context.Context, dto *CredentialConfigurationDTO) (
-		*CredentialConfigurationDTO, *tidcommon.ServiceError)
-	GetCredentialConfiguration(ctx context.Context, id string) (*CredentialConfigurationDTO, *tidcommon.ServiceError)
+		ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error)
+	CreateCredentialConfiguration(ctx context.Context, dto *tidcredential.CredentialConfigurationDTO) (
+		*tidcredential.CredentialConfigurationDTO, *tidcommon.ServiceError)
+	GetCredentialConfiguration(
+		ctx context.Context,
+		id string,
+	) (*tidcredential.CredentialConfigurationDTO, *tidcommon.ServiceError)
 	GetCredentialConfigurationByHandle(
 		ctx context.Context, handle string,
-	) (*CredentialConfigurationDTO, *tidcommon.ServiceError)
-	ListCredentialConfigurations(ctx context.Context) ([]CredentialConfigurationDTO, *tidcommon.ServiceError)
+	) (*tidcredential.CredentialConfigurationDTO, *tidcommon.ServiceError)
+	ListCredentialConfigurations(
+		ctx context.Context,
+	) ([]tidcredential.CredentialConfigurationDTO, *tidcommon.ServiceError)
 	ListCredentialConfigurationSummaries(
 		ctx context.Context,
-	) ([]CredentialConfigurationList, *tidcommon.ServiceError)
+	) ([]tidcredential.CredentialConfigurationList, *tidcommon.ServiceError)
 	ListCredentialConfigurationSummariesByOUID(
 		ctx context.Context, ouID string,
-	) ([]CredentialConfigurationList, *tidcommon.ServiceError)
+	) ([]tidcredential.CredentialConfigurationList, *tidcommon.ServiceError)
 	// ListCredentialConfigurationSummariesByProject returns summaries of the credential configurations of a
 	// project. A project that does not exist has none.
 	ListCredentialConfigurationSummariesByProject(
 		ctx context.Context, projectID string,
-	) ([]CredentialConfigurationList, *tidcommon.ServiceError)
+	) ([]tidcredential.CredentialConfigurationList, *tidcommon.ServiceError)
 	// ProjectHasCredentialConfigurations reports whether a credential configuration belongs to the project.
 	ProjectHasCredentialConfigurations(ctx context.Context, projectID string) (bool, *tidcommon.ServiceError)
-	UpdateCredentialConfiguration(ctx context.Context, id string, dto *CredentialConfigurationDTO) (
-		*CredentialConfigurationDTO, *tidcommon.ServiceError)
+	UpdateCredentialConfiguration(ctx context.Context, id string, dto *tidcredential.CredentialConfigurationDTO) (
+		*tidcredential.CredentialConfigurationDTO, *tidcommon.ServiceError)
 	DeleteCredentialConfiguration(ctx context.Context, id string) *tidcommon.ServiceError
 	IsCredentialConfigurationDeclarative(ctx context.Context, id string) (bool, *tidcommon.ServiceError)
 }
@@ -60,7 +67,7 @@ type CredentialConfigurationServiceInterface interface {
 // while loading declarative credential configurations.
 type credentialConfigurationDeclarativeService interface {
 	ResolveCredentialConfigurationOUHandle(
-		ctx context.Context, dto *CredentialConfigurationDTO,
+		ctx context.Context, dto *tidcredential.CredentialConfigurationDTO,
 	) *tidcommon.ServiceError
 }
 
@@ -108,7 +115,7 @@ func newCredentialConfigurationService(
 // needs a project where one is required, and one in a project without an organization unit is placed in the
 // system organization unit.
 func (s *configurationService) ResolveCredentialConfigurationOUHandle(
-	ctx context.Context, dto *CredentialConfigurationDTO,
+	ctx context.Context, dto *tidcredential.CredentialConfigurationDTO,
 ) *tidcommon.ServiceError {
 	if strings.TrimSpace(dto.ProjectID) == "" && s.projectRequired {
 		return &ErrorConfigurationProjectRequired
@@ -135,7 +142,7 @@ func (s *configurationService) ResolveCredentialConfigurationOUHandle(
 
 // resolveOU verifies the requested organization unit exists.
 func (s *configurationService) resolveOU(
-	ctx context.Context, dto *CredentialConfigurationDTO,
+	ctx context.Context, dto *tidcredential.CredentialConfigurationDTO,
 ) *tidcommon.ServiceError {
 	if s.ouService == nil {
 		return nil
@@ -155,7 +162,10 @@ func (s *configurationService) resolveOU(
 }
 
 // populateOUHandle sets each DTO's owning OU handle for display.
-func (s *configurationService) populateOUHandle(ctx context.Context, dtos ...*CredentialConfigurationDTO) {
+func (s *configurationService) populateOUHandle(
+	ctx context.Context,
+	dtos ...*tidcredential.CredentialConfigurationDTO,
+) {
 	if s.ouService == nil {
 		return
 	}
@@ -184,8 +194,8 @@ func (s *configurationService) populateOUHandle(ctx context.Context, dtos ...*Cr
 
 // CreateCredentialConfiguration validates, resolves the OU for, and persists a new credential configuration.
 func (s *configurationService) CreateCredentialConfiguration(
-	ctx context.Context, dto *CredentialConfigurationDTO,
-) (*CredentialConfigurationDTO, *tidcommon.ServiceError) {
+	ctx context.Context, dto *tidcredential.CredentialConfigurationDTO,
+) (*tidcredential.CredentialConfigurationDTO, *tidcommon.ServiceError) {
 	if isDeclarativeModeEnabled() {
 		return nil, &ErrorConfigurationDeclarativeModeCreateNotAllowed
 	}
@@ -238,7 +248,7 @@ func (s *configurationService) CreateCredentialConfiguration(
 // GetCredentialConfiguration retrieves a credential configuration by ID and resolves its OU handle.
 func (s *configurationService) GetCredentialConfiguration(
 	ctx context.Context, id string,
-) (*CredentialConfigurationDTO, *tidcommon.ServiceError) {
+) (*tidcredential.CredentialConfigurationDTO, *tidcommon.ServiceError) {
 	if strings.TrimSpace(id) == "" {
 		return nil, &ErrorConfigurationInvalidRequest
 	}
@@ -260,7 +270,7 @@ func (s *configurationService) GetCredentialConfiguration(
 // GetCredentialConfigurationByHandle retrieves a credential configuration by its handle.
 func (s *configurationService) GetCredentialConfigurationByHandle(
 	ctx context.Context, handle string,
-) (*CredentialConfigurationDTO, *tidcommon.ServiceError) {
+) (*tidcredential.CredentialConfigurationDTO, *tidcommon.ServiceError) {
 	dto, err := s.store.GetCredentialConfigurationByHandle(ctx, handle)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
@@ -278,7 +288,7 @@ func (s *configurationService) GetCredentialConfigurationByHandle(
 // ListCredentialConfigurations returns all credential configurations with resolved OU handles.
 func (s *configurationService) ListCredentialConfigurations(
 	ctx context.Context,
-) ([]CredentialConfigurationDTO, *tidcommon.ServiceError) {
+) ([]tidcredential.CredentialConfigurationDTO, *tidcommon.ServiceError) {
 	configs, err := s.store.ListCredentialConfigurations(ctx)
 	if err != nil {
 		if errors.Is(err, ErrResultLimitExceededInCompositeMode) {
@@ -292,8 +302,8 @@ func (s *configurationService) ListCredentialConfigurations(
 		return nil, svcErr
 	}
 	configs = sysauthz.FilterByListOUs(configs, ouIDs, all,
-		func(d CredentialConfigurationDTO) string { return d.OUID })
-	ptrs := make([]*CredentialConfigurationDTO, len(configs))
+		func(d tidcredential.CredentialConfigurationDTO) string { return d.OUID })
+	ptrs := make([]*tidcredential.CredentialConfigurationDTO, len(configs))
 	for i := range configs {
 		ptrs[i] = &configs[i]
 	}
@@ -304,15 +314,15 @@ func (s *configurationService) ListCredentialConfigurations(
 // ListCredentialConfigurationSummaries returns summary views of all credential configurations with resolved OU handles.
 func (s *configurationService) ListCredentialConfigurationSummaries(
 	ctx context.Context,
-) ([]CredentialConfigurationList, *tidcommon.ServiceError) {
+) ([]tidcredential.CredentialConfigurationList, *tidcommon.ServiceError) {
 	ouIDs, all, svcErr := sysauthz.ResolveListOUs(ctx, s.authzSvc, s.logger, security.ActionListVCs, "")
 	if svcErr != nil {
 		return nil, svcErr
 	}
 	if !all && len(ouIDs) == 0 {
-		return []CredentialConfigurationList{}, nil
+		return []tidcredential.CredentialConfigurationList{}, nil
 	}
-	var summaries []CredentialConfigurationList
+	var summaries []tidcredential.CredentialConfigurationList
 	var err error
 	if len(ouIDs) == 1 {
 		summaries, err = s.store.ListCredentialConfigurationSummariesByOUID(ctx, ouIDs[0])
@@ -327,7 +337,7 @@ func (s *configurationService) ListCredentialConfigurationSummaries(
 		return nil, &tidcommon.InternalServerError
 	}
 	summaries = sysauthz.FilterByListOUs(summaries, ouIDs, all,
-		func(d CredentialConfigurationList) string { return d.OUID })
+		func(d tidcredential.CredentialConfigurationList) string { return d.OUID })
 	s.populateSummaryOUHandles(ctx, summaries)
 	return summaries, nil
 }
@@ -336,7 +346,7 @@ func (s *configurationService) ListCredentialConfigurationSummaries(
 // unit owns, with resolved OU handles.
 func (s *configurationService) ListCredentialConfigurationSummariesByOUID(
 	ctx context.Context, ouID string,
-) ([]CredentialConfigurationList, *tidcommon.ServiceError) {
+) ([]tidcredential.CredentialConfigurationList, *tidcommon.ServiceError) {
 	if ouID == "" {
 		return nil, &ErrorConfigurationInvalidRequest
 	}
@@ -354,14 +364,14 @@ func (s *configurationService) ListCredentialConfigurationSummariesByOUID(
 		return nil, svcErr
 	}
 	summaries = sysauthz.FilterByListOUs(summaries, ouIDs, all,
-		func(d CredentialConfigurationList) string { return d.OUID })
+		func(d tidcredential.CredentialConfigurationList) string { return d.OUID })
 	s.populateSummaryOUHandles(ctx, summaries)
 	return summaries, nil
 }
 
 // populateSummaryOUHandles resolves each summary's owning OU handle for display.
 func (s *configurationService) populateSummaryOUHandles(
-	ctx context.Context, summaries []CredentialConfigurationList,
+	ctx context.Context, summaries []tidcredential.CredentialConfigurationList,
 ) {
 	if s.ouService == nil {
 		return
@@ -395,9 +405,9 @@ func (s *configurationService) populateSummaryOUHandles(
 // configuration.
 func (s *configurationService) ListCredentialConfigurationSummariesByProject(
 	ctx context.Context, projectID string,
-) ([]CredentialConfigurationList, *tidcommon.ServiceError) {
+) ([]tidcredential.CredentialConfigurationList, *tidcommon.ServiceError) {
 	if projectID == "" {
-		return []CredentialConfigurationList{}, nil
+		return []tidcredential.CredentialConfigurationList{}, nil
 	}
 	summaries, err := s.store.ListCredentialConfigurationSummariesByProject(ctx, projectID)
 	if err != nil {
@@ -430,7 +440,7 @@ func (s *configurationService) ProjectHasCredentialConfigurations(
 // leave the organization unit out to be placed in the system organization unit, and one it names has to belong
 // to the project.
 func (s *configurationService) resolvePlacement(
-	ctx context.Context, dto *CredentialConfigurationDTO,
+	ctx context.Context, dto *tidcredential.CredentialConfigurationDTO,
 ) *tidcommon.ServiceError {
 	if dto.ProjectID == "" {
 		if s.projectRequired {
@@ -451,7 +461,7 @@ func (s *configurationService) resolvePlacement(
 // placeInSystemOU places a credential configuration in the system organization unit. Without an OU service,
 // as in tests, the organization unit is left as given.
 func (s *configurationService) placeInSystemOU(
-	ctx context.Context, dto *CredentialConfigurationDTO,
+	ctx context.Context, dto *tidcredential.CredentialConfigurationDTO,
 ) *tidcommon.ServiceError {
 	if s.ouService == nil {
 		return nil
@@ -497,8 +507,8 @@ func (s *configurationService) validateProjectOU(
 
 // UpdateCredentialConfiguration validates and persists changes to an existing credential configuration.
 func (s *configurationService) UpdateCredentialConfiguration(
-	ctx context.Context, id string, dto *CredentialConfigurationDTO,
-) (*CredentialConfigurationDTO, *tidcommon.ServiceError) {
+	ctx context.Context, id string, dto *tidcredential.CredentialConfigurationDTO,
+) (*tidcredential.CredentialConfigurationDTO, *tidcommon.ServiceError) {
 	if strings.TrimSpace(id) == "" {
 		return nil, &ErrorConfigurationInvalidRequest
 	}
@@ -612,7 +622,7 @@ func (s *configurationService) IsCredentialConfigurationDeclarative(
 }
 
 // validateConfiguration enforces the required fields of a credential configuration.
-func validateConfiguration(dto *CredentialConfigurationDTO) *tidcommon.ServiceError {
+func validateConfiguration(dto *tidcredential.CredentialConfigurationDTO) *tidcommon.ServiceError {
 	if dto == nil || strings.TrimSpace(dto.Handle) == "" || strings.TrimSpace(dto.VCT) == "" {
 		return &ErrorConfigurationInvalidRequest
 	}
@@ -637,7 +647,7 @@ var reservedClaimNames = map[string]bool{
 
 // validateClaims enforces non-empty, unique and non-reserved claim names. Claim names are compared
 // case-sensitively because they become JSON object keys in the issued credential.
-func validateClaims(claims []ClaimMapping) *tidcommon.ServiceError {
+func validateClaims(claims []tidcredential.ClaimMapping) *tidcommon.ServiceError {
 	seen := make(map[string]bool, len(claims))
 	for _, claim := range claims {
 		name := strings.TrimSpace(claim.Name)
@@ -696,17 +706,17 @@ func setManagedStore(service any, managed managedresource.StoreInterface) {
 // GetResourceDependencies implements resourcedependency.Provider. It reports the credential configurations an
 // organization unit owns, which block its deletion. Other resource types have no dependencies here.
 func (s *configurationService) GetResourceDependencies(
-	ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error) {
 	if resourceType != resourcedependency.ResourceTypeOU {
-		return []resourcedependency.ResourceDependency{}, nil
+		return []tidservices.ResourceDependency{}, nil
 	}
 	summaries, err := s.store.ListCredentialConfigurationSummariesByOUID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	deps := make([]resourcedependency.ResourceDependency, 0, len(summaries))
+	deps := make([]tidservices.ResourceDependency, 0, len(summaries))
 	for _, c := range summaries {
-		deps = append(deps, resourcedependency.ResourceDependency{
+		deps = append(deps, tidservices.ResourceDependency{
 			ResourceType:     resourcedependency.ResourceTypeVCIConfiguration,
 			ID:               c.ID,
 			DisplayName:      c.Handle,

@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
+
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 )
 
 func viewDocument(t *testing.T, content string) *yaml.Node {
@@ -24,7 +26,7 @@ func viewDocument(t *testing.T, content string) *yaml.Node {
 func TestViewResourceShowsAnExportedOrganizationUnitAsItsRead(t *testing.T) {
 	parent := "ou-root"
 	createdAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	exported, err := yaml.Marshal(&OrganizationUnit{
+	exported, err := yaml.Marshal(&tidou.OrganizationUnit{
 		ID: "ou-1", Handle: "sales", Name: "Sales", Parent: &parent,
 		LogoURL: "var:ORGANIZATION_UNIT_SALES_LOGO_URL", IsRegistrationFlowEnabled: true,
 		CreatedAt: createdAt,
@@ -35,7 +37,7 @@ func TestViewResourceShowsAnExportedOrganizationUnitAsItsRead(t *testing.T) {
 		viewDocument(t, "resource_type: organization_unit\n"+string(exported)))
 
 	require.NoError(t, err)
-	ou, ok := view.(OrganizationUnit)
+	ou, ok := view.(tidou.OrganizationUnit)
 	require.True(t, ok)
 	assert.Equal(t, "ou-1", ou.ID)
 	assert.Equal(t, "sales", ou.Handle)

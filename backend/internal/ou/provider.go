@@ -9,6 +9,7 @@ import (
 
 	authnprovidercm "github.com/thunder-id/thunderid/internal/authnprovider/common"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -213,7 +214,7 @@ func (p *organizationUnitProvider) checkEligibilityResolvers(ctx context.Context
 }
 
 // toProviderOU maps the management organization unit onto the runtime view.
-func toProviderOU(orgUnit OrganizationUnit) providers.OrganizationUnit {
+func toProviderOU(orgUnit tidou.OrganizationUnit) providers.OrganizationUnit {
 	parent := ""
 	if orgUnit.Parent != nil {
 		parent = *orgUnit.Parent
@@ -232,8 +233,8 @@ func toProviderOU(orgUnit OrganizationUnit) providers.OrganizationUnit {
 }
 
 // toServiceRequest maps a runtime provisioning request onto the management request.
-func toServiceRequest(request providers.OrganizationUnitRequestWithID) OrganizationUnitRequestWithID {
-	return OrganizationUnitRequestWithID{
+func toServiceRequest(request providers.OrganizationUnitRequestWithID) tidou.OrganizationUnitRequestWithID {
+	return tidou.OrganizationUnitRequestWithID{
 		ID:          request.ID,
 		Handle:      request.Handle,
 		Name:        request.Name,
@@ -244,7 +245,7 @@ func toServiceRequest(request providers.OrganizationUnitRequestWithID) Organizat
 
 // toProviderList maps a management list response onto the runtime view. Pagination links are a
 // management API concern and are not carried across.
-func toProviderList(list *OrganizationUnitListResponse) *providers.OrganizationUnitListResponse {
+func toProviderList(list *tidou.OrganizationUnitListResponse) *providers.OrganizationUnitListResponse {
 	if list == nil {
 		return nil
 	}

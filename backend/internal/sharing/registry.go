@@ -9,20 +9,21 @@ import (
 	"sync"
 
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 )
 
 // registry holds the declaration of every resource type onboarded onto the framework. Optional
 // capabilities are discovered by type assertion rather than a separate registration call.
 type registry struct {
 	mu     sync.RWMutex
-	decls  map[ResourceType]ResourceOverlayFieldDeclaration
+	decls  map[tidsharing.ResourceType]ResourceOverlayFieldDeclaration
 	logger *log.Logger
 }
 
 // newRegistry creates an empty resource-type registry.
 func newRegistry() *registry {
 	return &registry{
-		decls:  make(map[ResourceType]ResourceOverlayFieldDeclaration),
+		decls:  make(map[tidsharing.ResourceType]ResourceOverlayFieldDeclaration),
 		logger: log.GetLogger().With(log.String(log.LoggerKeyComponentName, "SharingRegistry")),
 	}
 }
@@ -52,7 +53,7 @@ func (r *registry) register(decl ResourceOverlayFieldDeclaration) {
 }
 
 // get returns the declaration registered for resourceType, if any.
-func (r *registry) get(resourceType ResourceType) (ResourceOverlayFieldDeclaration, bool) {
+func (r *registry) get(resourceType tidsharing.ResourceType) (ResourceOverlayFieldDeclaration, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	decl, ok := r.decls[resourceType]
@@ -63,7 +64,7 @@ func (r *registry) get(resourceType ResourceType) (ResourceOverlayFieldDeclarati
 //
 // A dynamic key such as "nodes.mfa-step" resolves to its declared prefix, which is what lets a
 // resource type declare a map field once instead of enumerating every member id.
-func (r *registry) field(resourceType ResourceType, fieldKey string) (FieldDeclaration, bool) {
+func (r *registry) field(resourceType tidsharing.ResourceType, fieldKey string) (FieldDeclaration, bool) {
 	decl, ok := r.get(resourceType)
 	if !ok {
 		return FieldDeclaration{}, false
@@ -82,16 +83,16 @@ func (r *registry) field(resourceType ResourceType, fieldKey string) (FieldDecla
 }
 
 // defaultRule returns the rule that applies when no policy names a field.
-func (r *registry) defaultRule(resourceType ResourceType, fieldKey string) (OverlayRule, bool) {
+func (r *registry) defaultRule(resourceType tidsharing.ResourceType, fieldKey string) (tidsharing.OverlayRule, bool) {
 	f, ok := r.field(resourceType, fieldKey)
 	if !ok || f.Default == nil {
-		return OverlayRule{}, false
+		return tidsharing.OverlayRule{}, false
 	}
 	return *f.Default, true
 }
 
 // fallbackKey returns the coarser field consulted when no rule names fieldKey itself.
-func (r *registry) fallbackKey(resourceType ResourceType, fieldKey string) (string, bool) {
+func (r *registry) fallbackKey(resourceType tidsharing.ResourceType, fieldKey string) (string, bool) {
 	f, ok := r.field(resourceType, fieldKey)
 	if !ok {
 		return "", false

@@ -15,6 +15,7 @@ import (
 	"golang.org/x/crypto/argon2"
 
 	"github.com/thunder-id/thunderid/internal/system/config"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 )
 
 const (
@@ -83,7 +84,7 @@ func (suite *HashServiceTestSuite) TestGenerateSha256() {
 	testConfig := &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(SHA256),
+				Algorithm: string(tidservices.SHA256),
 				SHA256: config.SHA256Config{
 					SaltSize: defaultSaltSize,
 				},
@@ -94,7 +95,7 @@ func (suite *HashServiceTestSuite) TestGenerateSha256() {
 	_ = config.InitializeServerRuntime("/test/thunderid/home", testConfig)
 
 	hashService, err := Initialize(HashConfig{
-		Algorithm: SHA256,
+		Algorithm: tidservices.SHA256,
 		SaltSize:  defaultSaltSize,
 	})
 	require.NoError(suite.T(), err)
@@ -102,7 +103,7 @@ func (suite *HashServiceTestSuite) TestGenerateSha256() {
 	cred, err := hashService.Generate(suite.input)
 
 	assert.NoError(suite.T(), err, "Error should be nil when generating hash")
-	assert.Equal(suite.T(), SHA256, cred.Algorithm, "Algorithm should be SHA256")
+	assert.Equal(suite.T(), tidservices.SHA256, cred.Algorithm, "Algorithm should be SHA256")
 	assert.NotEmpty(suite.T(), cred.Hash, "Hash should not be empty")
 }
 
@@ -112,7 +113,7 @@ func (suite *HashServiceTestSuite) TestSHA256HashWithCustomSaltSize() {
 	testConfig := &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(SHA256),
+				Algorithm: string(tidservices.SHA256),
 				SHA256: config.SHA256Config{
 					SaltSize: customSaltSize,
 				},
@@ -123,14 +124,14 @@ func (suite *HashServiceTestSuite) TestSHA256HashWithCustomSaltSize() {
 	_ = config.InitializeServerRuntime("/test/thunderid/home", testConfig)
 
 	hashService, err := Initialize(HashConfig{
-		Algorithm: SHA256,
+		Algorithm: tidservices.SHA256,
 		SaltSize:  customSaltSize,
 	})
 	require.NoError(suite.T(), err)
 
 	cred, err := hashService.Generate(suite.input)
 	assert.NoError(suite.T(), err, "Error should be nil when generating hash")
-	assert.Equal(suite.T(), SHA256, cred.Algorithm, "Algorithm should be SHA256")
+	assert.Equal(suite.T(), tidservices.SHA256, cred.Algorithm, "Algorithm should be SHA256")
 	assert.NotEmpty(suite.T(), cred.Hash, "Hash should not be empty")
 	assert.NotEmpty(suite.T(), cred.Parameters.Salt, "Salt should not be empty")
 
@@ -164,7 +165,7 @@ func (suite *HashServiceTestSuite) TestVerifySha256() {
 	testConfig := &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(SHA256),
+				Algorithm: string(tidservices.SHA256),
 				SHA256: config.SHA256Config{
 					SaltSize: defaultSaltSize,
 				},
@@ -175,7 +176,7 @@ func (suite *HashServiceTestSuite) TestVerifySha256() {
 	_ = config.InitializeServerRuntime("/test/thunderid/home", testConfig)
 
 	hashService, err := Initialize(HashConfig{
-		Algorithm: SHA256,
+		Algorithm: tidservices.SHA256,
 		SaltSize:  defaultSaltSize,
 	})
 	require.NoError(suite.T(), err)
@@ -183,9 +184,9 @@ func (suite *HashServiceTestSuite) TestVerifySha256() {
 	for _, tc := range testCases {
 		suite.T().Run(tc.name, func(t *testing.T) {
 			expected := Credential{
-				Algorithm: SHA256,
+				Algorithm: tidservices.SHA256,
 				Hash:      sha256Hex(tc.input, tc.saltHex),
-				Parameters: CredParameters{
+				Parameters: tidservices.CredParameters{
 					Salt: tc.saltHex,
 				},
 			}
@@ -207,9 +208,9 @@ func (suite *HashServiceTestSuite) TestVerifySha256_Failure() {
 			name:  "IncorrectHash",
 			input: "password",
 			expected: Credential{
-				Algorithm: SHA256,
+				Algorithm: tidservices.SHA256,
 				Hash:      "0000000000000000000000000000000000000000000000000000000000000000",
-				Parameters: CredParameters{
+				Parameters: tidservices.CredParameters{
 					Salt: "12f4576d7432bd8020db7202b6492a37",
 				},
 			},
@@ -219,9 +220,9 @@ func (suite *HashServiceTestSuite) TestVerifySha256_Failure() {
 			name:  "IncorrectSalt",
 			input: "password",
 			expected: Credential{
-				Algorithm: SHA256,
+				Algorithm: tidservices.SHA256,
 				Hash:      sha256Hex("password", "12f4576d7432bd8020db7202b6492a37"),
-				Parameters: CredParameters{
+				Parameters: tidservices.CredParameters{
 					Salt: "incorrectsalt",
 				},
 			},
@@ -231,9 +232,9 @@ func (suite *HashServiceTestSuite) TestVerifySha256_Failure() {
 			name:  "MissingSalt",
 			input: "password",
 			expected: Credential{
-				Algorithm: SHA256,
+				Algorithm: tidservices.SHA256,
 				Hash:      sha256Hex("password", "12f4576d7432bd8020db7202b6492a37"),
-				Parameters: CredParameters{
+				Parameters: tidservices.CredParameters{
 					Salt: "",
 				},
 			},
@@ -244,7 +245,7 @@ func (suite *HashServiceTestSuite) TestVerifySha256_Failure() {
 	testConfig := &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(SHA256),
+				Algorithm: string(tidservices.SHA256),
 				SHA256: config.SHA256Config{
 					SaltSize: defaultSaltSize,
 				},
@@ -255,7 +256,7 @@ func (suite *HashServiceTestSuite) TestVerifySha256_Failure() {
 	_ = config.InitializeServerRuntime("/test/thunderid/home", testConfig)
 
 	hashService, err := Initialize(HashConfig{
-		Algorithm: SHA256,
+		Algorithm: tidservices.SHA256,
 		SaltSize:  defaultSaltSize,
 	})
 	require.NoError(suite.T(), err)
@@ -278,7 +279,7 @@ func (suite *HashServiceTestSuite) TestSha256HashAndVerify() {
 	testConfig := &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(SHA256),
+				Algorithm: string(tidservices.SHA256),
 				SHA256: config.SHA256Config{
 					SaltSize: 16,
 				},
@@ -289,7 +290,7 @@ func (suite *HashServiceTestSuite) TestSha256HashAndVerify() {
 	_ = config.InitializeServerRuntime("/test/thunderid/home", testConfig)
 
 	hashService, err := Initialize(HashConfig{
-		Algorithm: SHA256,
+		Algorithm: tidservices.SHA256,
 		SaltSize:  16,
 	})
 	require.NoError(suite.T(), err)
@@ -307,7 +308,7 @@ func (suite *HashServiceTestSuite) TestGeneratePBKDF2() {
 	testConfig := &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(PBKDF2),
+				Algorithm: string(tidservices.PBKDF2),
 				PBKDF2: config.PBKDF2Config{
 					SaltSize:   defaultSaltSize,
 					Iterations: defaultPBKDF2Iterations,
@@ -320,7 +321,7 @@ func (suite *HashServiceTestSuite) TestGeneratePBKDF2() {
 	_ = config.InitializeServerRuntime("/test/thunderid/home", testConfig)
 
 	hashService, err := Initialize(HashConfig{
-		Algorithm:  PBKDF2,
+		Algorithm:  tidservices.PBKDF2,
 		SaltSize:   defaultSaltSize,
 		Iterations: defaultPBKDF2Iterations,
 		KeySize:    defaultPBKDF2KeySize,
@@ -329,7 +330,7 @@ func (suite *HashServiceTestSuite) TestGeneratePBKDF2() {
 
 	cred, err := hashService.Generate(suite.input)
 	assert.NoError(suite.T(), err, "Error should be nil when generating hash")
-	assert.Equal(suite.T(), PBKDF2, cred.Algorithm, "Algorithm should be PBKDF2")
+	assert.Equal(suite.T(), tidservices.PBKDF2, cred.Algorithm, "Algorithm should be PBKDF2")
 	assert.NotEmpty(suite.T(), cred.Hash, "Hash should not be empty")
 }
 
@@ -341,7 +342,7 @@ func (suite *HashServiceTestSuite) TestPBKDF2HashWithCustomParameters() {
 	testConfig := &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(PBKDF2),
+				Algorithm: string(tidservices.PBKDF2),
 				PBKDF2: config.PBKDF2Config{
 					SaltSize:   customSaltSize,
 					Iterations: customIterations,
@@ -354,7 +355,7 @@ func (suite *HashServiceTestSuite) TestPBKDF2HashWithCustomParameters() {
 	_ = config.InitializeServerRuntime("/test/thunderid/home", testConfig)
 
 	hashService, err := Initialize(HashConfig{
-		Algorithm:  PBKDF2,
+		Algorithm:  tidservices.PBKDF2,
 		SaltSize:   customSaltSize,
 		Iterations: customIterations,
 		KeySize:    customKeySize,
@@ -363,7 +364,7 @@ func (suite *HashServiceTestSuite) TestPBKDF2HashWithCustomParameters() {
 
 	cred, err := hashService.Generate(suite.input)
 	assert.NoError(suite.T(), err, "Error should be nil when generating hash")
-	assert.Equal(suite.T(), PBKDF2, cred.Algorithm, "Algorithm should be PBKDF2")
+	assert.Equal(suite.T(), tidservices.PBKDF2, cred.Algorithm, "Algorithm should be PBKDF2")
 	assert.NotEmpty(suite.T(), cred.Hash, "Hash should not be empty")
 	assert.NotEmpty(suite.T(), cred.Parameters.Salt, "Salt should not be empty")
 	assert.Equal(suite.T(), customIterations, cred.Parameters.Iterations,
@@ -389,7 +390,7 @@ func (suite *HashServiceTestSuite) TestGeneratePBKDF2_Failure() {
 	testConfig := &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(PBKDF2),
+				Algorithm: string(tidservices.PBKDF2),
 				PBKDF2: config.PBKDF2Config{
 					SaltSize:   defaultSaltSize,
 					Iterations: defaultPBKDF2Iterations,
@@ -402,7 +403,7 @@ func (suite *HashServiceTestSuite) TestGeneratePBKDF2_Failure() {
 	_ = config.InitializeServerRuntime("/test/thunderid/home", testConfig)
 
 	_, err := Initialize(HashConfig{
-		Algorithm:  PBKDF2,
+		Algorithm:  tidservices.PBKDF2,
 		SaltSize:   defaultSaltSize,
 		Iterations: defaultPBKDF2Iterations,
 		KeySize:    -1,
@@ -437,7 +438,7 @@ func (suite *HashServiceTestSuite) TestVerifyBKDF2() {
 	testConfig := &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(PBKDF2),
+				Algorithm: string(tidservices.PBKDF2),
 				PBKDF2: config.PBKDF2Config{
 					SaltSize:   defaultSaltSize,
 					Iterations: defaultPBKDF2Iterations,
@@ -450,7 +451,7 @@ func (suite *HashServiceTestSuite) TestVerifyBKDF2() {
 	_ = config.InitializeServerRuntime("/test/thunderid/home", testConfig)
 
 	hashService, err := Initialize(HashConfig{
-		Algorithm:  PBKDF2,
+		Algorithm:  tidservices.PBKDF2,
 		SaltSize:   defaultSaltSize,
 		Iterations: defaultPBKDF2Iterations,
 		KeySize:    defaultPBKDF2KeySize,
@@ -460,9 +461,9 @@ func (suite *HashServiceTestSuite) TestVerifyBKDF2() {
 	for _, tc := range testCases {
 		suite.T().Run(tc.name, func(t *testing.T) {
 			expected := Credential{
-				Algorithm: PBKDF2,
+				Algorithm: tidservices.PBKDF2,
 				Hash:      pbkdf2Hex(tc.input, tc.saltHex, tc.iter, tc.keySize),
-				Parameters: CredParameters{
+				Parameters: tidservices.CredParameters{
 					Salt:       tc.saltHex,
 					Iterations: tc.iter,
 					KeySize:    tc.keySize,
@@ -486,9 +487,9 @@ func (suite *HashServiceTestSuite) TestVerifyPBKDF2_Failure() {
 			name:  "IncorrectHash",
 			input: "password",
 			expected: Credential{
-				Algorithm: PBKDF2,
+				Algorithm: tidservices.PBKDF2,
 				Hash:      "0000000000000000000000000000000000000000000000000000000000000000",
-				Parameters: CredParameters{
+				Parameters: tidservices.CredParameters{
 					Salt:       "36d2dde7dfbafe8e04ea49450f659b1c",
 					Iterations: defaultPBKDF2Iterations,
 					KeySize:    defaultPBKDF2KeySize,
@@ -500,14 +501,14 @@ func (suite *HashServiceTestSuite) TestVerifyPBKDF2_Failure() {
 			name:  "IncorrectSalt",
 			input: "password",
 			expected: Credential{
-				Algorithm: PBKDF2,
+				Algorithm: tidservices.PBKDF2,
 				Hash: pbkdf2Hex(
 					"password",
 					"36d2dde7dfbafe8e04ea49450f659b1c",
 					defaultPBKDF2Iterations,
 					defaultPBKDF2KeySize,
 				),
-				Parameters: CredParameters{
+				Parameters: tidservices.CredParameters{
 					Salt:       "incorrectsalt",
 					Iterations: defaultPBKDF2Iterations,
 					KeySize:    defaultPBKDF2KeySize,
@@ -519,14 +520,14 @@ func (suite *HashServiceTestSuite) TestVerifyPBKDF2_Failure() {
 			name:  "IncorrectParameters",
 			input: "password",
 			expected: Credential{
-				Algorithm: PBKDF2,
+				Algorithm: tidservices.PBKDF2,
 				Hash: pbkdf2Hex(
 					"password",
 					"36d2dde7dfbafe8e04ea49450f659b1c",
 					defaultPBKDF2Iterations,
 					defaultPBKDF2KeySize,
 				),
-				Parameters: CredParameters{
+				Parameters: tidservices.CredParameters{
 					Salt:       "36d2dde7dfbafe8e04ea49450f659b1c",
 					Iterations: -1,
 					KeySize:    defaultPBKDF2KeySize,
@@ -538,14 +539,14 @@ func (suite *HashServiceTestSuite) TestVerifyPBKDF2_Failure() {
 			name:  "MissingSalt",
 			input: "password",
 			expected: Credential{
-				Algorithm: PBKDF2,
+				Algorithm: tidservices.PBKDF2,
 				Hash: pbkdf2Hex(
 					"password",
 					"36d2dde7dfbafe8e04ea49450f659b1c",
 					defaultPBKDF2Iterations,
 					defaultPBKDF2KeySize,
 				),
-				Parameters: CredParameters{
+				Parameters: tidservices.CredParameters{
 					Salt:       "",
 					Iterations: defaultPBKDF2Iterations,
 					KeySize:    defaultPBKDF2KeySize,
@@ -558,7 +559,7 @@ func (suite *HashServiceTestSuite) TestVerifyPBKDF2_Failure() {
 	testConfig := &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(PBKDF2),
+				Algorithm: string(tidservices.PBKDF2),
 				PBKDF2: config.PBKDF2Config{
 					SaltSize:   defaultSaltSize,
 					Iterations: defaultPBKDF2Iterations,
@@ -571,7 +572,7 @@ func (suite *HashServiceTestSuite) TestVerifyPBKDF2_Failure() {
 	_ = config.InitializeServerRuntime("/test/thunderid/home", testConfig)
 
 	hashService, err := Initialize(HashConfig{
-		Algorithm:  PBKDF2,
+		Algorithm:  tidservices.PBKDF2,
 		SaltSize:   defaultSaltSize,
 		Iterations: defaultPBKDF2Iterations,
 		KeySize:    defaultPBKDF2KeySize,
@@ -596,7 +597,7 @@ func (suite *HashServiceTestSuite) TestPBKDF2HashWithAndVerify() {
 	testConfig := &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(PBKDF2),
+				Algorithm: string(tidservices.PBKDF2),
 				PBKDF2: config.PBKDF2Config{
 					SaltSize:   defaultSaltSize,
 					Iterations: defaultPBKDF2Iterations,
@@ -609,7 +610,7 @@ func (suite *HashServiceTestSuite) TestPBKDF2HashWithAndVerify() {
 	_ = config.InitializeServerRuntime("/test/thunderid/home", testConfig)
 
 	hashService, err := Initialize(HashConfig{
-		Algorithm:  PBKDF2,
+		Algorithm:  tidservices.PBKDF2,
 		SaltSize:   defaultSaltSize,
 		Iterations: defaultPBKDF2Iterations,
 		KeySize:    defaultPBKDF2KeySize,
@@ -735,7 +736,7 @@ func (suite *HashServiceTestSuite) TestGenerateArgon2id() {
 	testConfig := &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(ARGON2ID),
+				Algorithm: string(tidservices.ARGON2ID),
 				Argon2ID: config.Argon2IDConfig{
 					SaltSize:    defaultSaltSize,
 					Memory:      defaultArgon2idMemory,
@@ -750,7 +751,7 @@ func (suite *HashServiceTestSuite) TestGenerateArgon2id() {
 	_ = config.InitializeServerRuntime("/test/thunderid/home", testConfig)
 
 	hashService, err := Initialize(HashConfig{
-		Algorithm:   ARGON2ID,
+		Algorithm:   tidservices.ARGON2ID,
 		SaltSize:    defaultSaltSize,
 		Memory:      defaultArgon2idMemory,
 		Iterations:  defaultArgon2idIterations,
@@ -761,7 +762,7 @@ func (suite *HashServiceTestSuite) TestGenerateArgon2id() {
 
 	cred, err := hashService.Generate(suite.input)
 	assert.NoError(suite.T(), err, "Error should be nil when generating hash")
-	assert.Equal(suite.T(), ARGON2ID, cred.Algorithm, "Algorithm should be Argon2id")
+	assert.Equal(suite.T(), tidservices.ARGON2ID, cred.Algorithm, "Algorithm should be Argon2id")
 	assert.NotEmpty(suite.T(), cred.Hash, "Hash should not be empty")
 }
 
@@ -769,7 +770,7 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id() {
 	testConfig := &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(ARGON2ID),
+				Algorithm: string(tidservices.ARGON2ID),
 				Argon2ID: config.Argon2IDConfig{
 					SaltSize:    defaultSaltSize,
 					Memory:      defaultArgon2idMemory,
@@ -784,7 +785,7 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id() {
 	_ = config.InitializeServerRuntime("/test/thunderid/home", testConfig)
 
 	hashService, err := Initialize(HashConfig{
-		Algorithm:   ARGON2ID,
+		Algorithm:   tidservices.ARGON2ID,
 		SaltSize:    defaultSaltSize,
 		Memory:      defaultArgon2idMemory,
 		Iterations:  defaultArgon2idIterations,
@@ -794,7 +795,7 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id() {
 	require.NoError(suite.T(), err)
 
 	expected := Credential{
-		Algorithm: ARGON2ID,
+		Algorithm: tidservices.ARGON2ID,
 		Hash: argon2idHex(
 			"password",
 			"36d2dde7dfbafe8e04ea49450f659b1c",
@@ -803,7 +804,7 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id() {
 			defaultArgon2idParallelism,
 			defaultArgon2idKeySize,
 		),
-		Parameters: CredParameters{
+		Parameters: tidservices.CredParameters{
 			Salt:        "36d2dde7dfbafe8e04ea49450f659b1c",
 			Iterations:  defaultArgon2idIterations,
 			Memory:      defaultArgon2idMemory,
@@ -821,7 +822,7 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id_Failure() {
 	testConfig := &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(ARGON2ID),
+				Algorithm: string(tidservices.ARGON2ID),
 				Argon2ID: config.Argon2IDConfig{
 					SaltSize:    defaultSaltSize,
 					Memory:      defaultArgon2idMemory,
@@ -836,7 +837,7 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id_Failure() {
 	_ = config.InitializeServerRuntime("/test/thunderid/home", testConfig)
 
 	hashService, err := Initialize(HashConfig{
-		Algorithm:   ARGON2ID,
+		Algorithm:   tidservices.ARGON2ID,
 		SaltSize:    defaultSaltSize,
 		Memory:      defaultArgon2idMemory,
 		Iterations:  defaultArgon2idIterations,
@@ -855,9 +856,9 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id_Failure() {
 			name:  "IncorrectHash",
 			input: "password",
 			expected: Credential{
-				Algorithm: ARGON2ID,
+				Algorithm: tidservices.ARGON2ID,
 				Hash:      "0000000000000000000000000000000000000000000000000000000000000000",
-				Parameters: CredParameters{
+				Parameters: tidservices.CredParameters{
 					Salt:        "36d2dde7dfbafe8e04ea49450f659b1c",
 					Iterations:  defaultArgon2idIterations,
 					Memory:      defaultArgon2idMemory,
@@ -871,7 +872,7 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id_Failure() {
 			name:  "IncorrectSalt",
 			input: "password",
 			expected: Credential{
-				Algorithm: ARGON2ID,
+				Algorithm: tidservices.ARGON2ID,
 				Hash: argon2idHex(
 					"password",
 					"36d2dde7dfbafe8e04ea49450f659b1c",
@@ -880,7 +881,7 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id_Failure() {
 					defaultArgon2idParallelism,
 					defaultArgon2idKeySize,
 				),
-				Parameters: CredParameters{
+				Parameters: tidservices.CredParameters{
 					Salt:        "incorrectsalt",
 					Iterations:  defaultArgon2idIterations,
 					Memory:      defaultArgon2idMemory,
@@ -894,7 +895,7 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id_Failure() {
 			name:  "IncorrectParameters",
 			input: "password",
 			expected: Credential{
-				Algorithm: ARGON2ID,
+				Algorithm: tidservices.ARGON2ID,
 				Hash: argon2idHex(
 					"password",
 					"36d2dde7dfbafe8e04ea49450f659b1c",
@@ -903,7 +904,7 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id_Failure() {
 					defaultArgon2idParallelism,
 					defaultArgon2idKeySize,
 				),
-				Parameters: CredParameters{
+				Parameters: tidservices.CredParameters{
 					Salt:        "36d2dde7dfbafe8e04ea49450f659b1c",
 					Iterations:  -1,
 					Memory:      defaultArgon2idMemory,
@@ -917,7 +918,7 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id_Failure() {
 			name:  "MissingSalt",
 			input: "password",
 			expected: Credential{
-				Algorithm: ARGON2ID,
+				Algorithm: tidservices.ARGON2ID,
 				Hash: argon2idHex(
 					"password",
 					"36d2dde7dfbafe8e04ea49450f659b1c",
@@ -926,7 +927,7 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id_Failure() {
 					defaultArgon2idParallelism,
 					defaultArgon2idKeySize,
 				),
-				Parameters: CredParameters{
+				Parameters: tidservices.CredParameters{
 					Salt:        "",
 					Iterations:  defaultArgon2idIterations,
 					Memory:      defaultArgon2idMemory,
@@ -955,7 +956,7 @@ func (suite *HashServiceTestSuite) TestGenerateArgon2id_Failure() {
 	testConfig := &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(ARGON2ID),
+				Algorithm: string(tidservices.ARGON2ID),
 				Argon2ID: config.Argon2IDConfig{
 					SaltSize:    defaultSaltSize,
 					Memory:      -1,
@@ -970,7 +971,7 @@ func (suite *HashServiceTestSuite) TestGenerateArgon2id_Failure() {
 	_ = config.InitializeServerRuntime("/test/thunderid/home", testConfig)
 
 	_, err := Initialize(HashConfig{
-		Algorithm:   ARGON2ID,
+		Algorithm:   tidservices.ARGON2ID,
 		SaltSize:    defaultSaltSize,
 		Memory:      -1,
 		Iterations:  defaultArgon2idIterations,
@@ -1003,7 +1004,7 @@ func (suite *HashServiceTestSuite) TestGenerateSaltUniqueness() {
 }
 
 func (suite *HashServiceTestSuite) TestInitialize() {
-	hashService, err := Initialize(HashConfig{Algorithm: SHA256, SaltSize: defaultSaltSize})
+	hashService, err := Initialize(HashConfig{Algorithm: tidservices.SHA256, SaltSize: defaultSaltSize})
 	assert.NoError(suite.T(), err, "Error should be nil when initializing hash service")
 	assert.NotNil(suite.T(), hashService, "Hash service should not be nil")
 }
@@ -1015,7 +1016,7 @@ func (suite *HashServiceTestSuite) TestInitialize_Failure() {
 
 func (suite *HashServiceTestSuite) TestVerifyPBKDF2_InvalidKeySize() {
 	hashService, err := newHashService(HashConfig{
-		Algorithm:  PBKDF2,
+		Algorithm:  tidservices.PBKDF2,
 		SaltSize:   defaultSaltSize,
 		Iterations: defaultPBKDF2Iterations,
 		KeySize:    defaultPBKDF2KeySize,
@@ -1023,14 +1024,14 @@ func (suite *HashServiceTestSuite) TestVerifyPBKDF2_InvalidKeySize() {
 	require.NoError(suite.T(), err)
 
 	credential := Credential{
-		Algorithm: PBKDF2,
+		Algorithm: tidservices.PBKDF2,
 		Hash: pbkdf2Hex(
 			"password",
 			"36d2dde7dfbafe8e04ea49450f659b1c",
 			defaultPBKDF2Iterations,
 			defaultPBKDF2KeySize,
 		),
-		Parameters: CredParameters{
+		Parameters: tidservices.CredParameters{
 			Salt:       "36d2dde7dfbafe8e04ea49450f659b1c",
 			Iterations: defaultPBKDF2Iterations,
 			KeySize:    -1,
@@ -1052,30 +1053,36 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id_InvalidMemory() {
 		},
 		{
 			name: "SHA256InvalidSaltSize",
-			cfg:  HashConfig{Algorithm: SHA256, SaltSize: -1},
+			cfg:  HashConfig{Algorithm: tidservices.SHA256, SaltSize: -1},
 		},
 		{
 			name: "PBKDF2InvalidSaltSize",
 			cfg: HashConfig{
-				Algorithm: PBKDF2, SaltSize: -1, Iterations: defaultPBKDF2Iterations, KeySize: defaultPBKDF2KeySize,
+				Algorithm:  tidservices.PBKDF2,
+				SaltSize:   -1,
+				Iterations: defaultPBKDF2Iterations,
+				KeySize:    defaultPBKDF2KeySize,
 			},
 		},
 		{
 			name: "PBKDF2InvalidIterations",
 			cfg: HashConfig{
-				Algorithm: PBKDF2, SaltSize: defaultSaltSize, Iterations: -1, KeySize: defaultPBKDF2KeySize,
+				Algorithm: tidservices.PBKDF2, SaltSize: defaultSaltSize, Iterations: -1, KeySize: defaultPBKDF2KeySize,
 			},
 		},
 		{
 			name: "PBKDF2InvalidKeySize",
 			cfg: HashConfig{
-				Algorithm: PBKDF2, SaltSize: defaultSaltSize, Iterations: defaultPBKDF2Iterations, KeySize: -1,
+				Algorithm:  tidservices.PBKDF2,
+				SaltSize:   defaultSaltSize,
+				Iterations: defaultPBKDF2Iterations,
+				KeySize:    -1,
 			},
 		},
 		{
 			name: "Argon2idInvalidSaltSize",
 			cfg: HashConfig{
-				Algorithm: ARGON2ID, SaltSize: -1, Memory: defaultArgon2idMemory,
+				Algorithm: tidservices.ARGON2ID, SaltSize: -1, Memory: defaultArgon2idMemory,
 				Iterations: defaultArgon2idIterations, Parallelism: defaultArgon2idParallelism,
 				KeySize: defaultArgon2idKeySize,
 			},
@@ -1083,7 +1090,7 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id_InvalidMemory() {
 		{
 			name: "Argon2idInvalidMemory",
 			cfg: HashConfig{
-				Algorithm: ARGON2ID, SaltSize: defaultSaltSize, Memory: -1,
+				Algorithm: tidservices.ARGON2ID, SaltSize: defaultSaltSize, Memory: -1,
 				Iterations: defaultArgon2idIterations, Parallelism: defaultArgon2idParallelism,
 				KeySize: defaultArgon2idKeySize,
 			},
@@ -1091,14 +1098,14 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id_InvalidMemory() {
 		{
 			name: "Argon2idInvalidParallelism",
 			cfg: HashConfig{
-				Algorithm: ARGON2ID, SaltSize: defaultSaltSize, Memory: defaultArgon2idMemory,
+				Algorithm: tidservices.ARGON2ID, SaltSize: defaultSaltSize, Memory: defaultArgon2idMemory,
 				Iterations: defaultArgon2idIterations, Parallelism: -1, KeySize: defaultArgon2idKeySize,
 			},
 		},
 		{
 			name: "Argon2idInvalidKeySize",
 			cfg: HashConfig{
-				Algorithm: ARGON2ID, SaltSize: defaultSaltSize, Memory: defaultArgon2idMemory,
+				Algorithm: tidservices.ARGON2ID, SaltSize: defaultSaltSize, Memory: defaultArgon2idMemory,
 				Iterations: defaultArgon2idIterations, Parallelism: defaultArgon2idParallelism,
 				KeySize: -1,
 			},
@@ -1115,7 +1122,7 @@ func (suite *HashServiceTestSuite) TestVerifyArgon2id_InvalidMemory() {
 
 func (suite *HashServiceTestSuite) TestUnsupportedAlgorithmVerify_Failure() {
 	hashService, err := Initialize(HashConfig{
-		Algorithm:  PBKDF2,
+		Algorithm:  tidservices.PBKDF2,
 		SaltSize:   defaultSaltSize,
 		Iterations: defaultPBKDF2Iterations,
 		KeySize:    defaultPBKDF2KeySize,
@@ -1125,7 +1132,7 @@ func (suite *HashServiceTestSuite) TestUnsupportedAlgorithmVerify_Failure() {
 	badCred := Credential{
 		Algorithm: "UNSUPPORTED",
 		Hash:      "0000000000000000000000000000000000000000000000000000000000000000",
-		Parameters: CredParameters{
+		Parameters: tidservices.CredParameters{
 			Salt:       "36d2dde7dfbafe8e04ea49450f659b1c",
 			Iterations: defaultPBKDF2Iterations,
 			KeySize:    defaultPBKDF2KeySize,
@@ -1138,14 +1145,14 @@ func (suite *HashServiceTestSuite) TestUnsupportedAlgorithmVerify_Failure() {
 }
 
 func (suite *HashServiceTestSuite) TestVerifyAfterAlgorithmChange() {
-	configs := map[CredAlgorithm]HashConfig{
-		SHA256: {Algorithm: SHA256, SaltSize: defaultSaltSize},
-		PBKDF2: {
-			Algorithm: PBKDF2, SaltSize: defaultSaltSize,
+	configs := map[tidservices.CredAlgorithm]HashConfig{
+		tidservices.SHA256: {Algorithm: tidservices.SHA256, SaltSize: defaultSaltSize},
+		tidservices.PBKDF2: {
+			Algorithm: tidservices.PBKDF2, SaltSize: defaultSaltSize,
 			Iterations: defaultPBKDF2Iterations, KeySize: defaultPBKDF2KeySize,
 		},
-		ARGON2ID: {
-			Algorithm: ARGON2ID, SaltSize: defaultSaltSize, Memory: defaultArgon2idMemory,
+		tidservices.ARGON2ID: {
+			Algorithm: tidservices.ARGON2ID, SaltSize: defaultSaltSize, Memory: defaultArgon2idMemory,
 			Iterations: defaultArgon2idIterations, Parallelism: defaultArgon2idParallelism,
 			KeySize: defaultArgon2idKeySize,
 		},
@@ -1191,7 +1198,7 @@ func (suite *InitTestSuite) TestInitialize() {
 	testConfig := &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(SHA256),
+				Algorithm: string(tidservices.SHA256),
 				SHA256: config.SHA256Config{
 					SaltSize: 32,
 				},
@@ -1202,7 +1209,7 @@ func (suite *InitTestSuite) TestInitialize() {
 	_ = config.InitializeServerRuntime("/test/thunderid/home", testConfig)
 
 	service, err := Initialize(HashConfig{
-		Algorithm: SHA256,
+		Algorithm: tidservices.SHA256,
 		SaltSize:  32,
 	})
 

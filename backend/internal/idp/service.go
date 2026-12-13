@@ -11,6 +11,10 @@ import (
 	"slices"
 	"strings"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tididp "github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/entitytype"
@@ -33,7 +37,7 @@ import (
 // IDPServiceInterface defines the interface for the IdP service.
 type IDPServiceInterface interface {
 	CreateIdentityProvider(ctx context.Context, idp *providers.IDPDTO) (*providers.IDPDTO, *tidcommon.ServiceError)
-	GetIdentityProviderList(ctx context.Context) ([]BasicIDPDTO, *tidcommon.ServiceError)
+	GetIdentityProviderList(ctx context.Context) ([]tididp.BasicIDPDTO, *tidcommon.ServiceError)
 	GetIdentityProvider(ctx context.Context, idpID string) (*providers.IDPDTO, *tidcommon.ServiceError)
 	GetIdentityProviderByName(ctx context.Context, idpName string) (*providers.IDPDTO, *tidcommon.ServiceError)
 	GetIdentityProvidersByProperty(ctx context.Context, propertyKey,
@@ -44,7 +48,7 @@ type IDPServiceInterface interface {
 		idp *providers.IDPDTO,
 	) (*providers.IDPDTO, *tidcommon.ServiceError)
 	DeleteIdentityProvider(ctx context.Context, idpID string) *tidcommon.ServiceError
-	GetIDPUsages(ctx context.Context, idpID string) (*resourcedependency.DependenciesResponse, *tidcommon.ServiceError)
+	GetIDPUsages(ctx context.Context, idpID string) (*tidservices.DependenciesResponse, *tidcommon.ServiceError)
 	SetDependencyRegistry(r resourcedependency.Registry)
 	ApplySchemaAwareDefaults(ctx context.Context, idp *providers.IDPDTO)
 	ResolveIdentityProviderOU(ctx context.Context, idp *providers.IDPDTO) *tidcommon.ServiceError
@@ -55,7 +59,7 @@ type IDPServiceInterface interface {
 }
 
 // ownerErrors are the errors given when the organization unit of an identity provider is refused.
-var ownerErrors = ou.OwnerErrors{
+var ownerErrors = tidou.OwnerErrors{
 	Required: ErrorIDPOURequired,
 	NotFound: ErrorInvalidIDPOU,
 	Changed:  ErrorIDPOUUpdateNotAllowed,
@@ -211,7 +215,7 @@ func (is *idpService) ResolveIdentityProviderOU(
 }
 
 // GetIdentityProviderList retrieves the list of all Identity Providers.
-func (is *idpService) GetIdentityProviderList(ctx context.Context) ([]BasicIDPDTO, *tidcommon.ServiceError) {
+func (is *idpService) GetIdentityProviderList(ctx context.Context) ([]tididp.BasicIDPDTO, *tidcommon.ServiceError) {
 	logger := is.logger
 	idps, err := is.idpStore.GetIdentityProviderList(ctx)
 	if err != nil {
@@ -511,7 +515,7 @@ func (is *idpService) ApplySchemaAwareDefaults(ctx context.Context, idp *provide
 // linking attribute that another type allows duplicates of.
 func (is *idpService) loadCandidateUserTypes(ctx context.Context) []userTypeAttributes {
 	response, svcErr := is.entityTypeService.GetEntityTypeList(
-		ctx, entitytype.TypeCategoryUser, serverconst.MaxPageSize, 0, false)
+		ctx, tidentitytype.TypeCategoryUser, serverconst.MaxPageSize, 0, false)
 	if svcErr != nil || response == nil {
 		is.logger.Warn(ctx, "Could not list user types, skipping connection default seeding")
 		return nil
@@ -520,7 +524,7 @@ func (is *idpService) loadCandidateUserTypes(ctx context.Context) []userTypeAttr
 	candidates := make([]userTypeAttributes, 0, len(response.Types))
 	for _, userType := range response.Types {
 		attributes, attrErr := is.entityTypeService.GetAttributes(
-			ctx, entitytype.TypeCategoryUser, userType.Handle,
+			ctx, tidentitytype.TypeCategoryUser, userType.Handle,
 			entitytype.AttributeFilter{AllowNonCredential: true})
 		if attrErr != nil {
 			is.logger.Warn(ctx, "Could not read user type attributes, skipping connection default seeding",
@@ -648,7 +652,7 @@ func (is *idpService) SetDependencyRegistry(r resourcedependency.Registry) {
 // on the server (deletion is gated separately by ensureNoBlockingDependencies).
 func (is *idpService) GetIDPUsages(
 	ctx context.Context, idpID string,
-) (*resourcedependency.DependenciesResponse, *tidcommon.ServiceError) {
+) (*tidservices.DependenciesResponse, *tidcommon.ServiceError) {
 	if strings.TrimSpace(idpID) == "" {
 		return nil, &ErrorInvalidIDPID
 	}
@@ -665,11 +669,11 @@ func (is *idpService) GetIDPUsages(
 	if is.dependencyRegistry == nil {
 		is.logger.Warn(ctx, "Dependency registry not set; returning unknown dependencies",
 			log.String(log.LoggerKeyIDPID, idpID))
-		return &resourcedependency.DependenciesResponse{
+		return &tidservices.DependenciesResponse{
 			TotalResults: nil,
 			Count:        0,
 			Summary:      nil,
-			Usages:       []resourcedependency.ResourceDependency{},
+			Usages:       []tidservices.ResourceDependency{},
 		}, nil
 	}
 
@@ -785,7 +789,7 @@ func (is *idpService) validateAttributeConfiguration(
 
 		// Local targets must be non-credential attributes defined in the user type's schema.
 		attributes, svcErr := is.entityTypeService.GetAttributes(
-			ctx, entitytype.TypeCategoryUser, entry.UserType, entitytype.AttributeFilter{AllowNonCredential: true})
+			ctx, tidentitytype.TypeCategoryUser, entry.UserType, entitytype.AttributeFilter{AllowNonCredential: true})
 		if svcErr != nil {
 			return tidcommon.CustomServiceError(ErrorInvalidAttributeConfiguration, tidcommon.I18nMessage{
 				Key: "error.idpservice.attribute_configuration_user_type_invalid_description",
@@ -852,7 +856,7 @@ func (is *idpService) validateUserTypeResolution(
 			})
 		}
 		if _, svcErr := is.entityTypeService.GetAttributes(
-			ctx, entitytype.TypeCategoryUser, trimmedUserType,
+			ctx, tidentitytype.TypeCategoryUser, trimmedUserType,
 			entitytype.AttributeFilter{AllowNonCredential: true}); svcErr != nil {
 			return tidcommon.CustomServiceError(ErrorInvalidAttributeConfiguration, tidcommon.I18nMessage{
 				Key: "error.idpservice.attribute_configuration_resolution_target_invalid_description",

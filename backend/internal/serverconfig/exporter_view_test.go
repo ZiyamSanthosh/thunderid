@@ -13,6 +13,8 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
+
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 )
 
 func viewServerConfigDocument(t *testing.T, content string) *yaml.Node {
@@ -36,12 +38,15 @@ func TestServerConfigExporter_ViewResourceShowsTheDocumentAsItsRead(t *testing.T
 		Return([]string{"https://app.example"}, nil)
 	handler.EXPECT().Merge([]string{}, []string{"https://app.example"}).Return([]string{"https://app.example"})
 	handler.EXPECT().Default().Return(nil)
-	exporter := newServerConfigExporter(nil, map[ConfigName]ServerConfigHandlerInterface{ConfigNameCORS: handler})
+	exporter := newServerConfigExporter(
+		nil,
+		map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{tidserverconfig.ConfigNameCORS: handler},
+	)
 
 	view, err := exporter.ViewResource(context.Background(), viewServerConfigDocument(t, string(exported)))
 
 	require.NoError(t, err)
-	assert.Equal(t, ServerConfigLayers{
+	assert.Equal(t, tidserverconfig.ServerConfigLayers{
 		ReadOnly: []string{},
 		Writable: []string{"https://app.example"},
 		Merged:   []string{"https://app.example"},
@@ -54,7 +59,10 @@ func TestServerConfigExporter_ViewResourceRefusesAnUnreadableDocument(t *testing
 	handler := NewServerConfigHandlerInterfaceMock(t)
 	handler.EXPECT().Decode(json.RawMessage(nil)).Return(nil, nil)
 	handler.EXPECT().Decode(mock.Anything).Return(nil, errors.New("bad value"))
-	exporter := newServerConfigExporter(nil, map[ConfigName]ServerConfigHandlerInterface{ConfigNameCORS: handler})
+	exporter := newServerConfigExporter(
+		nil,
+		map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{tidserverconfig.ConfigNameCORS: handler},
+	)
 
 	_, err := exporter.ViewResource(context.Background(), viewServerConfigDocument(t, "name: [not, a, name]"))
 	assert.Error(t, err)

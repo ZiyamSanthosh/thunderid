@@ -7,9 +7,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tididp "github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/stretchr/testify/suite"
@@ -33,9 +33,9 @@ func TestFileBasedStoreTestSuite(t *testing.T) {
 
 func (suite *FileBasedStoreTestSuite) TestCreateIdentityProvider() {
 	// Create a test IDP
-	prop1, err := cmodels.NewProperty("client_id", "test_client_id", false)
+	prop1, err := providers.NewProperty("client_id", "test_client_id", false)
 	suite.NoError(err)
-	prop2, err := cmodels.NewProperty("client_secret", "test_secret", false)
+	prop2, err := providers.NewProperty("client_secret", "test_secret", false)
 	suite.NoError(err)
 
 	idp := providers.IDPDTO{
@@ -43,7 +43,7 @@ func (suite *FileBasedStoreTestSuite) TestCreateIdentityProvider() {
 		Name:        "Test IDP",
 		Description: "Test Identity Provider",
 		Type:        providers.IDPTypeGoogle,
-		Properties:  []cmodels.Property{*prop1, *prop2},
+		Properties:  []providers.Property{*prop1, *prop2},
 	}
 
 	// Test creation
@@ -61,7 +61,7 @@ func (suite *FileBasedStoreTestSuite) TestCreateIdentityProvider() {
 
 func (suite *FileBasedStoreTestSuite) TestGetIdentityProviderByID() {
 	// Create and store an IDP
-	prop, err := cmodels.NewProperty("client_id", "test_client_id", false)
+	prop, err := providers.NewProperty("client_id", "test_client_id", false)
 	suite.NoError(err)
 
 	idp := providers.IDPDTO{
@@ -69,7 +69,7 @@ func (suite *FileBasedStoreTestSuite) TestGetIdentityProviderByID() {
 		Name:        "Test IDP 2",
 		Description: "Test Identity Provider 2",
 		Type:        providers.IDPTypeGitHub,
-		Properties:  []cmodels.Property{*prop},
+		Properties:  []providers.Property{*prop},
 	}
 
 	err = suite.store.CreateIdentityProvider(context.Background(), idp)
@@ -94,7 +94,7 @@ func (suite *FileBasedStoreTestSuite) TestGetIdentityProviderByID_NotFound() {
 
 func (suite *FileBasedStoreTestSuite) TestGetIdentityProviderByName() {
 	// Create and store an IDP
-	prop, err := cmodels.NewProperty("client_id", "test_client_id", false)
+	prop, err := providers.NewProperty("client_id", "test_client_id", false)
 	suite.NoError(err)
 
 	idp := providers.IDPDTO{
@@ -102,7 +102,7 @@ func (suite *FileBasedStoreTestSuite) TestGetIdentityProviderByName() {
 		Name:        "Test IDP By Name",
 		Description: "Test Identity Provider 3",
 		Type:        providers.IDPTypeOIDC,
-		Properties:  []cmodels.Property{*prop},
+		Properties:  []providers.Property{*prop},
 	}
 
 	err = suite.store.CreateIdentityProvider(context.Background(), idp)
@@ -126,15 +126,15 @@ func (suite *FileBasedStoreTestSuite) TestGetIdentityProviderByName_NotFound() {
 
 func (suite *FileBasedStoreTestSuite) TestGetIdentityProviderList() {
 	// Create and store multiple IDPs
-	prop1, _ := cmodels.NewProperty("client_id", "client1", false)
-	prop2, _ := cmodels.NewProperty("client_id", "client2", false)
+	prop1, _ := providers.NewProperty("client_id", "client1", false)
+	prop2, _ := providers.NewProperty("client_id", "client2", false)
 
 	idp1 := providers.IDPDTO{
 		ID:          "test-idp-4",
 		Name:        "Test IDP 4",
 		Description: "Test Identity Provider 4",
 		Type:        providers.IDPTypeGoogle,
-		Properties:  []cmodels.Property{*prop1},
+		Properties:  []providers.Property{*prop1},
 	}
 
 	idp2 := providers.IDPDTO{
@@ -142,7 +142,7 @@ func (suite *FileBasedStoreTestSuite) TestGetIdentityProviderList() {
 		Name:        "Test IDP 5",
 		Description: "Test Identity Provider 5",
 		Type:        providers.IDPTypeGitHub,
-		Properties:  []cmodels.Property{*prop2},
+		Properties:  []providers.Property{*prop2},
 	}
 
 	suite.NoError(suite.store.CreateIdentityProvider(context.Background(), idp1))
@@ -163,27 +163,27 @@ func (suite *FileBasedStoreTestSuite) TestGetIdentityProviderList() {
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetIdentityProviderList_IDJagEnabled() {
-	trustedProp, _ := cmodels.NewProperty(PropIDJagEnabled, "true", false)
-	disabledProp, _ := cmodels.NewProperty(PropIDJagEnabled, "false", false)
-	plainProp, _ := cmodels.NewProperty("client_id", "client1", false)
+	trustedProp, _ := providers.NewProperty(PropIDJagEnabled, "true", false)
+	disabledProp, _ := providers.NewProperty(PropIDJagEnabled, "false", false)
+	plainProp, _ := providers.NewProperty("client_id", "client1", false)
 
 	trusted := providers.IDPDTO{
 		ID:         "test-idp-trusted",
 		Name:       "Trusted Issuer",
 		Type:       providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*trustedProp},
+		Properties: []providers.Property{*trustedProp},
 	}
 	disabled := providers.IDPDTO{
 		ID:         "test-idp-disabled",
 		Name:       "Disabled Issuer",
 		Type:       providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*disabledProp},
+		Properties: []providers.Property{*disabledProp},
 	}
 	plain := providers.IDPDTO{
 		ID:         "test-idp-plain",
 		Name:       "Plain Federation",
 		Type:       providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*plainProp},
+		Properties: []providers.Property{*plainProp},
 	}
 
 	suite.NoError(suite.store.CreateIdentityProvider(context.Background(), trusted))
@@ -194,7 +194,7 @@ func (suite *FileBasedStoreTestSuite) TestGetIdentityProviderList_IDJagEnabled()
 	suite.NoError(err)
 	suite.Len(idpList, 3)
 
-	byID := make(map[string]BasicIDPDTO, len(idpList))
+	byID := make(map[string]tididp.BasicIDPDTO, len(idpList))
 	for _, basicIDP := range idpList {
 		byID[basicIDP.ID] = basicIDP
 	}
@@ -227,22 +227,22 @@ func (suite *FileBasedStoreTestSuite) TestDeleteIdentityProvider_NotSupported() 
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetIdentityProvidersByProperty_ReturnsMatchingIDPs() {
-	prop1, _ := cmodels.NewProperty("issuer", "https://example.com", false)
-	prop2, _ := cmodels.NewProperty("client_id", "client1", false)
+	prop1, _ := providers.NewProperty("issuer", "https://example.com", false)
+	prop2, _ := providers.NewProperty("client_id", "client1", false)
 
 	idp1 := providers.IDPDTO{
 		ID:         "test-idp-prop-1",
 		Name:       "IDP Prop 1",
 		Type:       providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*prop1, *prop2},
+		Properties: []providers.Property{*prop1, *prop2},
 	}
 
-	prop3, _ := cmodels.NewProperty("issuer", "https://other.com", false)
+	prop3, _ := providers.NewProperty("issuer", "https://other.com", false)
 	idp2 := providers.IDPDTO{
 		ID:         "test-idp-prop-2",
 		Name:       "IDP Prop 2",
 		Type:       providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*prop3},
+		Properties: []providers.Property{*prop3},
 	}
 
 	suite.NoError(suite.store.CreateIdentityProvider(context.Background(), idp1))
@@ -256,12 +256,12 @@ func (suite *FileBasedStoreTestSuite) TestGetIdentityProvidersByProperty_Returns
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetIdentityProvidersByProperty_NonMatchingValue() {
-	prop, _ := cmodels.NewProperty("issuer", "https://example.com", false)
+	prop, _ := providers.NewProperty("issuer", "https://example.com", false)
 	idp := providers.IDPDTO{
 		ID:         "test-idp-prop-3",
 		Name:       "IDP Prop 3",
 		Type:       providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*prop},
+		Properties: []providers.Property{*prop},
 	}
 
 	suite.NoError(suite.store.CreateIdentityProvider(context.Background(), idp))
@@ -273,20 +273,20 @@ func (suite *FileBasedStoreTestSuite) TestGetIdentityProvidersByProperty_NonMatc
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetIdentityProvidersByProperty_MultipleMatches() {
-	prop1, _ := cmodels.NewProperty("issuer", "https://shared.com", false)
+	prop1, _ := providers.NewProperty("issuer", "https://shared.com", false)
 	idp1 := providers.IDPDTO{
 		ID:         "test-idp-prop-4",
 		Name:       "IDP Prop 4",
 		Type:       providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*prop1},
+		Properties: []providers.Property{*prop1},
 	}
 
-	prop2, _ := cmodels.NewProperty("issuer", "https://shared.com", false)
+	prop2, _ := providers.NewProperty("issuer", "https://shared.com", false)
 	idp2 := providers.IDPDTO{
 		ID:         "test-idp-prop-5",
 		Name:       "IDP Prop 5",
 		Type:       providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*prop2},
+		Properties: []providers.Property{*prop2},
 	}
 
 	suite.NoError(suite.store.CreateIdentityProvider(context.Background(), idp1))
@@ -299,20 +299,20 @@ func (suite *FileBasedStoreTestSuite) TestGetIdentityProvidersByProperty_Multipl
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetIdentityProviderListCount() {
-	prop1, _ := cmodels.NewProperty("client_id", "client1", false)
-	prop2, _ := cmodels.NewProperty("client_id", "client2", false)
+	prop1, _ := providers.NewProperty("client_id", "client1", false)
+	prop2, _ := providers.NewProperty("client_id", "client2", false)
 
 	idp1 := providers.IDPDTO{
 		ID:         "test-idp-count-1",
 		Name:       "Count IDP 1",
 		Type:       providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*prop1},
+		Properties: []providers.Property{*prop1},
 	}
 	idp2 := providers.IDPDTO{
 		ID:         "test-idp-count-2",
 		Name:       "Count IDP 2",
 		Type:       providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*prop2},
+		Properties: []providers.Property{*prop2},
 	}
 
 	suite.NoError(suite.store.CreateIdentityProvider(context.Background(), idp1))

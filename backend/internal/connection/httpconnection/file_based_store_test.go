@@ -11,6 +11,7 @@ import (
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
 )
 
 type HTTPConnectionFileBasedStoreTestSuite struct {
@@ -32,8 +33,14 @@ func (s *HTTPConnectionFileBasedStoreTestSuite) SetupTest() {
 }
 
 func (s *HTTPConnectionFileBasedStoreTestSuite) TestReadsReturnReadOnlyConnections() {
-	connection := HTTPConnection{ID: "file-1", Name: "Risk", OUID: "ou-1", URL: testURL, TimeoutMS: defaultTimeoutMS,
-		AuthProperties: basicAuthProperties(s.T())}
+	connection := tidhttpconnection.HTTPConnection{
+		ID:             "file-1",
+		Name:           "Risk",
+		OUID:           "ou-1",
+		URL:            testURL,
+		TimeoutMS:      defaultTimeoutMS,
+		AuthProperties: basicAuthProperties(s.T()),
+	}
 	s.Require().NoError(s.store.Create(connection.ID, &connection))
 
 	got, err := s.store.GetHTTPConnection(s.ctx, "file-1")
@@ -44,7 +51,7 @@ func (s *HTTPConnectionFileBasedStoreTestSuite) TestReadsReturnReadOnlyConnectio
 
 	listed, err := s.store.ListHTTPConnections(s.ctx)
 	s.Require().NoError(err)
-	s.Equal([]HTTPConnection{want}, listed)
+	s.Equal([]tidhttpconnection.HTTPConnection{want}, listed)
 
 	count, err := s.store.CountHTTPConnections(s.ctx)
 	s.Require().NoError(err)
@@ -66,11 +73,16 @@ func (s *HTTPConnectionFileBasedStoreTestSuite) TestMissingConnectionIsNil() {
 }
 
 func (s *HTTPConnectionFileBasedStoreTestSuite) TestWritesAreRefused() {
-	s.ErrorIs(s.store.CreateHTTPConnection(s.ctx, HTTPConnection{ID: "file-2", Name: "Risk", URL: testURL}),
-		errHTTPConnectionIsImmutable)
+	s.ErrorIs(
+		s.store.CreateHTTPConnection(s.ctx, tidhttpconnection.HTTPConnection{ID: "file-2", Name: "Risk", URL: testURL}),
+		errHTTPConnectionIsImmutable,
+	)
 	got, err := s.store.GetHTTPConnection(s.ctx, "file-2")
 	s.Require().NoError(err)
 	s.Nil(got, "a refused create must not reach the file store")
-	s.ErrorIs(s.store.UpdateHTTPConnection(s.ctx, HTTPConnection{ID: "file-1"}), errHTTPConnectionIsImmutable)
+	s.ErrorIs(
+		s.store.UpdateHTTPConnection(s.ctx, tidhttpconnection.HTTPConnection{ID: "file-1"}),
+		errHTTPConnectionIsImmutable,
+	)
 	s.ErrorIs(s.store.DeleteHTTPConnection(s.ctx, "file-1"), errHTTPConnectionIsImmutable)
 }

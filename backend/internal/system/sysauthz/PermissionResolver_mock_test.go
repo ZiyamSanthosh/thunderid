@@ -8,7 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/system/security"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
 )
 
 // NewPermissionResolverMock creates a new instance of PermissionResolverMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -107,23 +107,23 @@ func (_c *PermissionResolverMock_ResolveDelimiters_Call) RunAndReturn(run func(c
 }
 
 // ResolveForEntity provides a mock function for the type PermissionResolverMock
-func (_mock *PermissionResolverMock) ResolveForEntity(ctx context.Context, entityID string) (security.PermissionSet, error) {
+func (_mock *PermissionResolverMock) ResolveForEntity(ctx context.Context, entityID string) (services.PermissionSet, error) {
 	ret := _mock.Called(ctx, entityID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ResolveForEntity")
 	}
 
-	var r0 security.PermissionSet
+	var r0 services.PermissionSet
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (security.PermissionSet, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (services.PermissionSet, error)); ok {
 		return returnFunc(ctx, entityID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) security.PermissionSet); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) services.PermissionSet); ok {
 		r0 = returnFunc(ctx, entityID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(security.PermissionSet)
+			r0 = ret.Get(0).(services.PermissionSet)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -164,34 +164,34 @@ func (_c *PermissionResolverMock_ResolveForEntity_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *PermissionResolverMock_ResolveForEntity_Call) Return(permissionSet security.PermissionSet, err error) *PermissionResolverMock_ResolveForEntity_Call {
+func (_c *PermissionResolverMock_ResolveForEntity_Call) Return(permissionSet services.PermissionSet, err error) *PermissionResolverMock_ResolveForEntity_Call {
 	_c.Call.Return(permissionSet, err)
 	return _c
 }
 
-func (_c *PermissionResolverMock_ResolveForEntity_Call) RunAndReturn(run func(ctx context.Context, entityID string) (security.PermissionSet, error)) *PermissionResolverMock_ResolveForEntity_Call {
+func (_c *PermissionResolverMock_ResolveForEntity_Call) RunAndReturn(run func(ctx context.Context, entityID string) (services.PermissionSet, error)) *PermissionResolverMock_ResolveForEntity_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ResolveForGroup provides a mock function for the type PermissionResolverMock
-func (_mock *PermissionResolverMock) ResolveForGroup(ctx context.Context, groupID string) (security.PermissionSet, error) {
+func (_mock *PermissionResolverMock) ResolveForGroup(ctx context.Context, groupID string) (services.PermissionSet, error) {
 	ret := _mock.Called(ctx, groupID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ResolveForGroup")
 	}
 
-	var r0 security.PermissionSet
+	var r0 services.PermissionSet
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (security.PermissionSet, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (services.PermissionSet, error)); ok {
 		return returnFunc(ctx, groupID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) security.PermissionSet); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) services.PermissionSet); ok {
 		r0 = returnFunc(ctx, groupID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(security.PermissionSet)
+			r0 = ret.Get(0).(services.PermissionSet)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -232,34 +232,34 @@ func (_c *PermissionResolverMock_ResolveForGroup_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *PermissionResolverMock_ResolveForGroup_Call) Return(permissionSet security.PermissionSet, err error) *PermissionResolverMock_ResolveForGroup_Call {
+func (_c *PermissionResolverMock_ResolveForGroup_Call) Return(permissionSet services.PermissionSet, err error) *PermissionResolverMock_ResolveForGroup_Call {
 	_c.Call.Return(permissionSet, err)
 	return _c
 }
 
-func (_c *PermissionResolverMock_ResolveForGroup_Call) RunAndReturn(run func(ctx context.Context, groupID string) (security.PermissionSet, error)) *PermissionResolverMock_ResolveForGroup_Call {
+func (_c *PermissionResolverMock_ResolveForGroup_Call) RunAndReturn(run func(ctx context.Context, groupID string) (services.PermissionSet, error)) *PermissionResolverMock_ResolveForGroup_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ResolveForRole provides a mock function for the type PermissionResolverMock
-func (_mock *PermissionResolverMock) ResolveForRole(ctx context.Context, roleID string) (security.PermissionSet, error) {
+func (_mock *PermissionResolverMock) ResolveForRole(ctx context.Context, roleID string) (services.PermissionSet, error) {
 	ret := _mock.Called(ctx, roleID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ResolveForRole")
 	}
 
-	var r0 security.PermissionSet
+	var r0 services.PermissionSet
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (security.PermissionSet, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (services.PermissionSet, error)); ok {
 		return returnFunc(ctx, roleID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) security.PermissionSet); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) services.PermissionSet); ok {
 		r0 = returnFunc(ctx, roleID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(security.PermissionSet)
+			r0 = ret.Get(0).(services.PermissionSet)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -300,34 +300,34 @@ func (_c *PermissionResolverMock_ResolveForRole_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *PermissionResolverMock_ResolveForRole_Call) Return(permissionSet security.PermissionSet, err error) *PermissionResolverMock_ResolveForRole_Call {
+func (_c *PermissionResolverMock_ResolveForRole_Call) Return(permissionSet services.PermissionSet, err error) *PermissionResolverMock_ResolveForRole_Call {
 	_c.Call.Return(permissionSet, err)
 	return _c
 }
 
-func (_c *PermissionResolverMock_ResolveForRole_Call) RunAndReturn(run func(ctx context.Context, roleID string) (security.PermissionSet, error)) *PermissionResolverMock_ResolveForRole_Call {
+func (_c *PermissionResolverMock_ResolveForRole_Call) RunAndReturn(run func(ctx context.Context, roleID string) (services.PermissionSet, error)) *PermissionResolverMock_ResolveForRole_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ResolveHeldByEntity provides a mock function for the type PermissionResolverMock
-func (_mock *PermissionResolverMock) ResolveHeldByEntity(ctx context.Context, entityID string) (security.PermissionSet, error) {
+func (_mock *PermissionResolverMock) ResolveHeldByEntity(ctx context.Context, entityID string) (services.PermissionSet, error) {
 	ret := _mock.Called(ctx, entityID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ResolveHeldByEntity")
 	}
 
-	var r0 security.PermissionSet
+	var r0 services.PermissionSet
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (security.PermissionSet, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (services.PermissionSet, error)); ok {
 		return returnFunc(ctx, entityID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) security.PermissionSet); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) services.PermissionSet); ok {
 		r0 = returnFunc(ctx, entityID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(security.PermissionSet)
+			r0 = ret.Get(0).(services.PermissionSet)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -368,12 +368,12 @@ func (_c *PermissionResolverMock_ResolveHeldByEntity_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *PermissionResolverMock_ResolveHeldByEntity_Call) Return(permissionSet security.PermissionSet, err error) *PermissionResolverMock_ResolveHeldByEntity_Call {
+func (_c *PermissionResolverMock_ResolveHeldByEntity_Call) Return(permissionSet services.PermissionSet, err error) *PermissionResolverMock_ResolveHeldByEntity_Call {
 	_c.Call.Return(permissionSet, err)
 	return _c
 }
 
-func (_c *PermissionResolverMock_ResolveHeldByEntity_Call) RunAndReturn(run func(ctx context.Context, entityID string) (security.PermissionSet, error)) *PermissionResolverMock_ResolveHeldByEntity_Call {
+func (_c *PermissionResolverMock_ResolveHeldByEntity_Call) RunAndReturn(run func(ctx context.Context, entityID string) (services.PermissionSet, error)) *PermissionResolverMock_ResolveHeldByEntity_Call {
 	_c.Call.Return(run)
 	return _c
 }

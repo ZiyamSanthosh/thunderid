@@ -9,9 +9,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitytypemock"
 	"github.com/thunder-id/thunderid/tests/mocks/flow/coremock"
@@ -63,22 +63,22 @@ func agentTypeNodeContext() *providers.NodeContext {
 	}
 }
 
-func (suite *AgentTypeResolverTestSuite) listReturns(types ...entitytype.EntityTypeListItem) {
-	suite.mockEntityTypeService.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryAgent,
+func (suite *AgentTypeResolverTestSuite) listReturns(types ...tidentitytype.EntityTypeListItem) {
+	suite.mockEntityTypeService.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryAgent,
 		entityTypeCandidateLimit, 0, false).
-		Return(&entitytype.EntityTypeListResponse{Types: types}, nil).Once()
+		Return(&tidentitytype.EntityTypeListResponse{Types: types}, nil).Once()
 }
 
 // One candidate is no choice, so it is taken without a prompt.
 func (suite *AgentTypeResolverTestSuite) TestSingleTypeResolvesWithoutPrompting() {
-	suite.listReturns(entitytype.EntityTypeListItem{Handle: "default", OUID: "ou-agents"})
+	suite.listReturns(tidentitytype.EntityTypeListItem{Handle: "default", OUID: "ou-agents"})
 
 	resp, err := suite.executor.Execute(agentTypeNodeContext())
 
 	suite.NoError(err)
 	suite.Equal(providers.ExecComplete, resp.Status)
 	suite.Equal("default", resp.RuntimeData[categoryTypeKey], "the shared runtime slot both categories use")
-	suite.Equal(string(entitytype.TypeCategoryAgent), resp.RuntimeData[categoryNameKey])
+	suite.Equal(string(tidentitytype.TypeCategoryAgent), resp.RuntimeData[categoryNameKey])
 	suite.Equal("ou-agents", resp.RuntimeData[defaultOUIDKey])
 	suite.Empty(resp.Inputs)
 }
@@ -86,8 +86,8 @@ func (suite *AgentTypeResolverTestSuite) TestSingleTypeResolvesWithoutPrompting(
 // Several candidates are offered rather than narrowed, so the count is not assumed anywhere.
 func (suite *AgentTypeResolverTestSuite) TestMultipleTypesArePrompted() {
 	suite.listReturns(
-		entitytype.EntityTypeListItem{Handle: "default", OUID: "ou-agents"},
-		entitytype.EntityTypeListItem{Handle: "worker", OUID: "ou-agents"},
+		tidentitytype.EntityTypeListItem{Handle: "default", OUID: "ou-agents"},
+		tidentitytype.EntityTypeListItem{Handle: "worker", OUID: "ou-agents"},
 	)
 
 	resp, err := suite.executor.Execute(agentTypeNodeContext())
@@ -103,8 +103,8 @@ func (suite *AgentTypeResolverTestSuite) TestMultipleTypesArePrompted() {
 // The prompt offers the type handles as options.
 func (suite *AgentTypeResolverTestSuite) TestPromptOffersHandles() {
 	suite.listReturns(
-		entitytype.EntityTypeListItem{Handle: "default", DisplayName: "Default Agent", OUID: "ou-agents"},
-		entitytype.EntityTypeListItem{Handle: "worker", DisplayName: "Worker", OUID: "ou-agents"},
+		tidentitytype.EntityTypeListItem{Handle: "default", DisplayName: "Default Agent", OUID: "ou-agents"},
+		tidentitytype.EntityTypeListItem{Handle: "worker", DisplayName: "Worker", OUID: "ou-agents"},
 	)
 
 	resp, err := suite.executor.Execute(agentTypeNodeContext())
@@ -119,15 +119,15 @@ func (suite *AgentTypeResolverTestSuite) TestPromptOffersHandles() {
 func (suite *AgentTypeResolverTestSuite) TestSubmittedHandleResolves() {
 	ctx := agentTypeNodeContext()
 	ctx.UserInputs = map[string]string{agentTypeKey: "worker"}
-	suite.mockEntityTypeService.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryAgent, "worker").
-		Return(&entitytype.EntityType{Handle: "worker", DisplayName: "Worker", OUID: "ou-agents"}, nil).Once()
+	suite.mockEntityTypeService.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryAgent, "worker").
+		Return(&tidentitytype.EntityType{Handle: "worker", DisplayName: "Worker", OUID: "ou-agents"}, nil).Once()
 
 	resp, err := suite.executor.Execute(ctx)
 
 	suite.NoError(err)
 	suite.Equal(providers.ExecComplete, resp.Status)
 	suite.Equal("worker", resp.RuntimeData[categoryTypeKey])
-	suite.Equal(string(entitytype.TypeCategoryAgent), resp.RuntimeData[categoryNameKey])
+	suite.Equal(string(tidentitytype.TypeCategoryAgent), resp.RuntimeData[categoryNameKey])
 	suite.Equal("ou-agents", resp.RuntimeData[defaultOUIDKey])
 }
 
@@ -138,8 +138,8 @@ func (suite *AgentTypeResolverTestSuite) TestAllowedAgentTypesNarrowsTheChoice()
 		common.NodePropertyAllowedAgentTypes: []interface{}{"default"},
 	}
 	suite.listReturns(
-		entitytype.EntityTypeListItem{Handle: "default", OUID: "ou-agents"},
-		entitytype.EntityTypeListItem{Handle: "worker", OUID: "ou-other"},
+		tidentitytype.EntityTypeListItem{Handle: "default", OUID: "ou-agents"},
+		tidentitytype.EntityTypeListItem{Handle: "worker", OUID: "ou-other"},
 	)
 
 	resp, err := suite.executor.Execute(ctx)
@@ -147,15 +147,15 @@ func (suite *AgentTypeResolverTestSuite) TestAllowedAgentTypesNarrowsTheChoice()
 	suite.NoError(err)
 	suite.Equal(providers.ExecComplete, resp.Status, "narrowing to one removes the prompt")
 	suite.Equal("default", resp.RuntimeData[categoryTypeKey])
-	suite.Equal(string(entitytype.TypeCategoryAgent), resp.RuntimeData[categoryNameKey])
+	suite.Equal(string(tidentitytype.TypeCategoryAgent), resp.RuntimeData[categoryNameKey])
 	suite.Equal("ou-agents", resp.RuntimeData[defaultOUIDKey])
 }
 
 // The errors are shared across categories, so the category has to reach the rendered message.
 func (suite *AgentTypeResolverTestSuite) TestErrorsNameTheAgentCategory() {
-	suite.mockEntityTypeService.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryAgent,
+	suite.mockEntityTypeService.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryAgent,
 		entityTypeCandidateLimit, 0, false).
-		Return(&entitytype.EntityTypeListResponse{Types: []entitytype.EntityTypeListItem{}}, nil).Once()
+		Return(&tidentitytype.EntityTypeListResponse{Types: []tidentitytype.EntityTypeListItem{}}, nil).Once()
 
 	resp, err := suite.executor.Execute(agentTypeNodeContext())
 
@@ -163,7 +163,7 @@ func (suite *AgentTypeResolverTestSuite) TestErrorsNameTheAgentCategory() {
 	suite.Equal(providers.ExecFailure, resp.Status)
 	suite.Require().NotNil(resp.Error)
 	suite.Equal(ErrNoUserTypesAvailable.Code, resp.Error.Code, "the code is shared across categories")
-	suite.Equal(string(entitytype.TypeCategoryAgent), resp.Error.Error.Params["entity"],
+	suite.Equal(string(tidentitytype.TypeCategoryAgent), resp.Error.Error.Params["entity"],
 		"the message renders as agent types, not user types")
 }
 
@@ -176,8 +176,8 @@ func (suite *AgentTypeResolverTestSuite) TestRegistrationFlowResolvesFromTheNode
 		common.NodePropertyAllowedAgentTypes: []interface{}{"default"},
 	}
 	suite.listReturns(
-		entitytype.EntityTypeListItem{Handle: "default", OUID: "ou-agents"},
-		entitytype.EntityTypeListItem{Handle: "worker", OUID: "ou-other"},
+		tidentitytype.EntityTypeListItem{Handle: "default", OUID: "ou-agents"},
+		tidentitytype.EntityTypeListItem{Handle: "worker", OUID: "ou-other"},
 	)
 
 	resp, err := suite.executor.Execute(ctx)
@@ -185,7 +185,7 @@ func (suite *AgentTypeResolverTestSuite) TestRegistrationFlowResolvesFromTheNode
 	suite.NoError(err)
 	suite.Equal(providers.ExecComplete, resp.Status)
 	suite.Equal("default", resp.RuntimeData[categoryTypeKey])
-	suite.Equal(string(entitytype.TypeCategoryAgent), resp.RuntimeData[categoryNameKey])
+	suite.Equal(string(tidentitytype.TypeCategoryAgent), resp.RuntimeData[categoryNameKey])
 	suite.Equal("ou-agents", resp.RuntimeData[defaultOUIDKey])
 }
 
@@ -270,9 +270,9 @@ func (suite *AgentTypeResolverTestSuite) TestAuthenticationAllowedWhenAgentTypes
 // server's authority.
 func (suite *AgentTypeResolverTestSuite) TestTypesAreReadWithServerAuthority() {
 	suite.mockEntityTypeService.On("GetEntityTypeList", mock.MatchedBy(security.IsRuntimeContext),
-		entitytype.TypeCategoryAgent, entityTypeCandidateLimit, 0, false).
-		Return(&entitytype.EntityTypeListResponse{
-			Types: []entitytype.EntityTypeListItem{{Handle: "default", OUID: "ou-agents"}},
+		tidentitytype.TypeCategoryAgent, entityTypeCandidateLimit, 0, false).
+		Return(&tidentitytype.EntityTypeListResponse{
+			Types: []tidentitytype.EntityTypeListItem{{Handle: "default", OUID: "ou-agents"}},
 		}, nil).Once()
 	ctx := agentTypeNodeContext()
 	ctx.Context = adminContext()

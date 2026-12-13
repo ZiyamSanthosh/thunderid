@@ -16,6 +16,7 @@ import (
 	authnprovidermgr "github.com/thunder-id/thunderid/internal/authnprovider/manager"
 	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/flow/common"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -344,7 +345,7 @@ func (suite *AccountLinkingExecutorTestSuite) TestExecute_UnreadableSchemaLabels
 	candidates.EntityTypes = []string{"customer"}
 	suite.mockAuthnProvider.On("ResolveLinkCandidates", mock.Anything, mock.Anything).
 		Return(candidates, (*tidcommon.ServiceError)(nil))
-	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "customer",
+	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "customer",
 		entitytype.AttributeFilter{AllowNonCredential: true}).
 		Return(nil, &tidcommon.InternalServerError)
 
@@ -359,7 +360,7 @@ func (suite *AccountLinkingExecutorTestSuite) TestExecute_UnreadableSchemaLabels
 // expectDisplayNames makes the user type entityType's schema hold attrs.
 func (suite *AccountLinkingExecutorTestSuite) expectDisplayNames(entityType string,
 	attrs ...entitytype.AttributeInfo) {
-	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, entityType,
+	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, entityType,
 		entitytype.AttributeFilter{AllowNonCredential: true}).
 		Return(attrs, (*tidcommon.ServiceError)(nil))
 }

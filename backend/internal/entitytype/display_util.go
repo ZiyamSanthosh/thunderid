@@ -8,6 +8,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -15,7 +16,10 @@ import (
 // attribute paths within the given category. Returns nil if there are no types to resolve or if the
 // lookup fails, so that callers fall back to the entity ID.
 func ResolveDisplayAttributePaths(
-	ctx context.Context, category TypeCategory, typeHandles []string, schemaService EntityTypeServiceInterface,
+	ctx context.Context,
+	category tidentitytype.TypeCategory,
+	typeHandles []string,
+	schemaService EntityTypeServiceInterface,
 	logger *log.Logger,
 ) map[string]string {
 	if schemaService == nil || len(typeHandles) == 0 {
@@ -45,14 +49,14 @@ func ResolveDisplayAttributePaths(
 func ResolveEntityDisplays(
 	ctx context.Context, entities []providers.Entity, schemaService EntityTypeServiceInterface, logger *log.Logger,
 ) map[string]string {
-	typeHandles := map[TypeCategory][]string{}
+	typeHandles := map[tidentitytype.TypeCategory][]string{}
 	for _, e := range entities {
 		if category, ok := typeCategoryOf(e.Category); ok {
 			typeHandles[category] = append(typeHandles[category], e.Type)
 		}
 	}
 
-	displayPaths := make(map[TypeCategory]map[string]string, len(typeHandles))
+	displayPaths := make(map[tidentitytype.TypeCategory]map[string]string, len(typeHandles))
 	for category, handles := range typeHandles {
 		displayPaths[category] = ResolveDisplayAttributePaths(ctx, category, handles, schemaService, logger)
 	}
@@ -67,12 +71,12 @@ func ResolveEntityDisplays(
 	return displays
 }
 
-func typeCategoryOf(category providers.EntityCategory) (TypeCategory, bool) {
+func typeCategoryOf(category providers.EntityCategory) (tidentitytype.TypeCategory, bool) {
 	switch category {
 	case providers.EntityCategoryUser:
-		return TypeCategoryUser, true
+		return tidentitytype.TypeCategoryUser, true
 	case providers.EntityCategoryAgent:
-		return TypeCategoryAgent, true
+		return tidentitytype.TypeCategoryAgent, true
 	default:
 		return "", false
 	}

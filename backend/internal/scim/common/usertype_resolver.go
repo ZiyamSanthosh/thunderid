@@ -8,6 +8,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/entitytype"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -15,8 +16,8 @@ import (
 // extension URN. Returns the user type and nil on success, or nil and nil if no user type has it.
 func ResolveUserTypeForSchemaURN(
 	ctx context.Context, userTypeService entitytype.EntityTypeServiceInterface, userTypeHandle string,
-) (*entitytype.EntityType, *tidcommon.ServiceError) {
-	et, svcErr := userTypeService.GetEntityTypeByHandle(ctx, entitytype.TypeCategoryUser, userTypeHandle)
+) (*tidentitytype.EntityType, *tidcommon.ServiceError) {
+	et, svcErr := userTypeService.GetEntityTypeByHandle(ctx, tidentitytype.TypeCategoryUser, userTypeHandle)
 	if svcErr != nil {
 		if svcErr.Type == tidcommon.ServerErrorType {
 			return nil, &tidcommon.InternalServerError
@@ -45,7 +46,7 @@ func ResolveCoreUserType(
 	if coreUserTypeID == "" {
 		return ResolveDefaultUserTypeHandle(ctx, userTypeService)
 	}
-	et, svcErr := userTypeService.GetEntityType(ctx, entitytype.TypeCategoryUser, coreUserTypeID, false)
+	et, svcErr := userTypeService.GetEntityType(ctx, tidentitytype.TypeCategoryUser, coreUserTypeID, false)
 	if svcErr != nil {
 		return "", BuildUserTypeErrorToSCIM(svcErr)
 	}
@@ -60,7 +61,7 @@ func ResolveDefaultUserTypeHandle(
 	ctx context.Context, userTypeService entitytype.EntityTypeServiceInterface,
 ) (string, *tidcommon.ServiceError) {
 	page, svcErr := userTypeService.GetEntityTypeList(
-		ctx, entitytype.TypeCategoryUser, serverconst.MaxPageSize, 0, false)
+		ctx, tidentitytype.TypeCategoryUser, serverconst.MaxPageSize, 0, false)
 	if svcErr != nil {
 		if svcErr.Type == tidcommon.ServerErrorType {
 			return "", &tidcommon.InternalServerError

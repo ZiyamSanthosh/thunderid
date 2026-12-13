@@ -12,6 +12,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
 	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -20,18 +21,22 @@ var getDBProvider = provider.GetDBProvider
 // sharingPolicyStoreInterface is the only place SQL lives. Every method is scoped to one deployment.
 type sharingPolicyStoreInterface interface {
 	// CreatePolicy inserts a policy with its sections, named units and rules.
-	CreatePolicy(ctx context.Context, p Policy) error
+	CreatePolicy(ctx context.Context, p tidsharing.Policy) error
 	// GetPolicy returns one policy by id, fully hydrated.
-	GetPolicy(ctx context.Context, id string) (Policy, error)
+	GetPolicy(ctx context.Context, id string) (tidsharing.Policy, error)
 	// GetPolicyByInitiator returns the one policy an organization unit holds for a resource.
-	GetPolicyByInitiator(ctx context.Context, rt ResourceType, resourceID, initiatingOUID string) (Policy, error)
+	GetPolicyByInitiator(
+		ctx context.Context,
+		rt tidsharing.ResourceType,
+		resourceID, initiatingOUID string,
+	) (tidsharing.Policy, error)
 	// ListPoliciesForResource returns one page of the policies recorded for one resource, for a
 	// management API to serve.
 	ListPoliciesForResource(
-		ctx context.Context, rt ResourceType, resourceID string, limit, offset int,
-	) ([]Policy, error)
+		ctx context.Context, rt tidsharing.ResourceType, resourceID string, limit, offset int,
+	) ([]tidsharing.Policy, error)
 	// CountPoliciesForResource returns how many policies one resource has, for that listing's total.
-	CountPoliciesForResource(ctx context.Context, rt ResourceType, resourceID string) (int, error)
+	CountPoliciesForResource(ctx context.Context, rt tidsharing.ResourceType, resourceID string) (int, error)
 	// ListAllPoliciesForResource returns every policy recorded for one resource, with no bound.
 	//
 	// Policy evaluation reads through here, and every question it asks is about the set as a whole:
@@ -39,37 +44,50 @@ type sharingPolicyStoreInterface interface {
 	// and after an edit. A policy left out is not a shorter answer but a different one, quietly
 	// narrowing who can see a resource, so this read takes neither a page nor the composite store's
 	// record cap.
-	ListAllPoliciesForResource(ctx context.Context, rt ResourceType, resourceID string) ([]Policy, error)
+	ListAllPoliciesForResource(
+		ctx context.Context,
+		rt tidsharing.ResourceType,
+		resourceID string,
+	) ([]tidsharing.Policy, error)
 	// ListPoliciesRelevantToChain returns the policies that could cover any organization unit in
 	// the chain. Coverage itself is decided in memory. An empty resourceID spans every resource of
 	// the type, which is what the reverse lookup needs.
 	ListPoliciesRelevantToChain(
-		ctx context.Context, rt ResourceType, resourceID string, chainOUIDs []string,
-	) ([]Policy, error)
+		ctx context.Context, rt tidsharing.ResourceType, resourceID string, chainOUIDs []string,
+	) ([]tidsharing.Policy, error)
 	// ListPoliciesIssuedBy returns every policy one organization unit issued, for any resource.
-	ListPoliciesIssuedBy(ctx context.Context, ouID string) ([]Policy, error)
+	ListPoliciesIssuedBy(ctx context.Context, ouID string) ([]tidsharing.Policy, error)
 	// ReplacePolicyContents rewrites a policy's sections, named units and rules, bumping its version
 	// only when expectedVersion still matches.
-	ReplacePolicyContents(ctx context.Context, p Policy, expectedVersion int) error
+	ReplacePolicyContents(ctx context.Context, p tidsharing.Policy, expectedVersion int) error
 	// DeletePolicy removes a policy and everything hanging off it.
 	DeletePolicy(ctx context.Context, id string) error
 
 	// GetOverlayValues returns one organization unit's own values for a resource, by field.
-	GetOverlayValues(ctx context.Context, rt ResourceType, resourceID, ouID string) (map[string][]string, error)
+	GetOverlayValues(
+		ctx context.Context,
+		rt tidsharing.ResourceType,
+		resourceID, ouID string,
+	) (map[string][]string, error)
 	// ListOverlayValuesForResource returns the values every organization unit holds for a resource, by unit and then
 	// by field.
 	ListOverlayValuesForResource(
-		ctx context.Context, rt ResourceType, resourceID string,
+		ctx context.Context, rt tidsharing.ResourceType, resourceID string,
 	) (map[string]map[string][]string, error)
 	// SetOverlayValue records one organization unit's value for one field.
-	SetOverlayValue(ctx context.Context, rt ResourceType, resourceID, ouID, fieldKey string, value []string) error
+	SetOverlayValue(
+		ctx context.Context,
+		rt tidsharing.ResourceType,
+		resourceID, ouID, fieldKey string,
+		value []string,
+	) error
 	// DeleteOverlayValue removes one organization unit's value for one field.
-	DeleteOverlayValue(ctx context.Context, rt ResourceType, resourceID, ouID, fieldKey string) error
+	DeleteOverlayValue(ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID, fieldKey string) error
 	// DeleteOverlayValuesForOU removes every value one organization unit holds for a resource.
-	DeleteOverlayValuesForOU(ctx context.Context, rt ResourceType, resourceID, ouID string) error
+	DeleteOverlayValuesForOU(ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string) error
 	// DeleteField removes what is held for one field of a resource: the rule each policy states for it and the value
 	// every organization unit holds for it.
-	DeleteField(ctx context.Context, rt ResourceType, resourceID, fieldKey string) error
+	DeleteField(ctx context.Context, rt tidsharing.ResourceType, resourceID, fieldKey string) error
 }
 
 // sharingStore is the database-backed implementation of sharingPolicyStoreInterface.
@@ -106,7 +124,7 @@ func (s *sharingStore) client() (provider.DBClientInterface, error) {
 }
 
 // CreatePolicy inserts a policy with its sections, named units and rules.
-func (s *sharingStore) CreatePolicy(ctx context.Context, p Policy) error {
+func (s *sharingStore) CreatePolicy(ctx context.Context, p tidsharing.Policy) error {
 	dbClient, err := s.client()
 	if err != nil {
 		return err
@@ -139,21 +157,21 @@ type storedSection struct {
 // The units a section names are rows of their own, because lookups search by them. Everything else
 // about a section is this document on the policy row: it is loaded with the policy, so a new
 // section needs no column of its own.
-func encodeSections(p Policy) (string, error) {
-	document := make(map[Section]storedSection)
+func encodeSections(p tidsharing.Policy) (string, error) {
+	document := make(map[tidsharing.Section]storedSection)
 	if p.AllUnits != nil {
-		document[SectionAllUnits] = storedSection{
+		document[tidsharing.SectionAllUnits] = storedSection{
 			ExcludedOUIDs: utils.UniqueStrings(p.AllUnits.ExcludedOUIDs),
 		}
 	}
 	if p.ChildUnits != nil {
-		document[SectionChildUnits] = storedSection{
+		document[tidsharing.SectionChildUnits] = storedSection{
 			Mode:          string(p.ChildUnits.Mode),
 			ExcludedOUIDs: utils.UniqueStrings(p.ChildUnits.ExcludedOUIDs),
 		}
 	}
 	if p.OtherTreeRoots != nil {
-		document[SectionOtherTreeRoots] = storedSection{
+		document[tidsharing.SectionOtherTreeRoots] = storedSection{
 			Mode:          string(p.OtherTreeRoots.Mode),
 			ExcludedOUIDs: utils.UniqueStrings(p.OtherTreeRoots.ExcludedOUIDs),
 		}
@@ -167,27 +185,27 @@ func encodeSections(p Policy) (string, error) {
 
 // decodeSections reads the SECTIONS document back into the policy. An exclusion list on a section
 // whose mode carries none is left out: only a section reaching a whole group withholds anything.
-func decodeSections(p *Policy, column interface{}) error {
+func decodeSections(p *tidsharing.Policy, column interface{}) error {
 	raw := utils.ConvertInterfaceValueToString(column)
 	if raw == "" {
 		return nil
 	}
-	var document map[Section]storedSection
+	var document map[tidsharing.Section]storedSection
 	if err := json.Unmarshal([]byte(raw), &document); err != nil {
 		return fmt.Errorf("failed to decode sharing policy sections: %w", err)
 	}
-	if stored, stated := document[SectionAllUnits]; stated {
-		p.AllUnits = &AllUnits{ExcludedOUIDs: stored.ExcludedOUIDs}
+	if stored, stated := document[tidsharing.SectionAllUnits]; stated {
+		p.AllUnits = &tidsharing.AllUnits{ExcludedOUIDs: stored.ExcludedOUIDs}
 	}
-	if stored, stated := document[SectionChildUnits]; stated {
-		p.ChildUnits = &ChildUnits{Mode: ChildUnitsMode(stored.Mode)}
-		if p.ChildUnits.Mode == ChildUnitsAll {
+	if stored, stated := document[tidsharing.SectionChildUnits]; stated {
+		p.ChildUnits = &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsMode(stored.Mode)}
+		if p.ChildUnits.Mode == tidsharing.ChildUnitsAll {
 			p.ChildUnits.ExcludedOUIDs = stored.ExcludedOUIDs
 		}
 	}
-	if stored, stated := document[SectionOtherTreeRoots]; stated {
-		p.OtherTreeRoots = &OtherTreeRoots{Mode: OtherTreeRootsMode(stored.Mode)}
-		if p.OtherTreeRoots.Mode == OtherTreeRootsAll {
+	if stored, stated := document[tidsharing.SectionOtherTreeRoots]; stated {
+		p.OtherTreeRoots = &tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsMode(stored.Mode)}
+		if p.OtherTreeRoots.Mode == tidsharing.OtherTreeRootsAll {
 			p.OtherTreeRoots.ExcludedOUIDs = stored.ExcludedOUIDs
 		}
 	}
@@ -196,8 +214,12 @@ func decodeSections(p *Policy, column interface{}) error {
 
 // writeContents inserts the named units and rules belonging to a policy. Which sections the policy
 // states, in which mode, and what they exclude is on the policy row itself.
-func (s *sharingStore) writeContents(ctx context.Context, dbClient provider.DBClientInterface, p Policy) error {
-	writeUnit := func(section Section, ouID string, reach UnitReach) error {
+func (s *sharingStore) writeContents(
+	ctx context.Context,
+	dbClient provider.DBClientInterface,
+	p tidsharing.Policy,
+) error {
+	writeUnit := func(section tidsharing.Section, ouID string, reach tidsharing.UnitReach) error {
 		if _, err := dbClient.ExecuteContext(ctx, queryInsertUnit,
 			p.ID, string(section), ouID, string(reach), s.scope(ctx)); err != nil {
 			return fmt.Errorf("failed to create sharing policy unit: %w", err)
@@ -207,7 +229,7 @@ func (s *sharingStore) writeContents(ctx context.Context, dbClient provider.DBCl
 
 	if p.ChildUnits != nil {
 		for _, u := range p.ChildUnits.Units {
-			if err := writeUnit(SectionChildUnits, u.OUID, u.Reach); err != nil {
+			if err := writeUnit(tidsharing.SectionChildUnits, u.OUID, u.Reach); err != nil {
 				return err
 			}
 		}
@@ -215,7 +237,7 @@ func (s *sharingStore) writeContents(ctx context.Context, dbClient provider.DBCl
 	if p.OtherTreeRoots != nil {
 		// A tree is reached at its root and no deeper, which is the reach a row records.
 		for _, ouID := range p.OtherTreeRoots.Units {
-			if err := writeUnit(SectionOtherTreeRoots, ouID, ReachUnit); err != nil {
+			if err := writeUnit(tidsharing.SectionOtherTreeRoots, ouID, tidsharing.ReachUnit); err != nil {
 				return err
 			}
 		}
@@ -234,7 +256,7 @@ func (s *sharingStore) writeContents(ctx context.Context, dbClient provider.DBCl
 // only query is "give me this rule", and containment does every comparison in memory. A document
 // also keeps absent apart from empty on its own, null against [], and bounds no single member.
 func (s *sharingStore) writeRule(
-	ctx context.Context, dbClient provider.DBClientInterface, policyID string, r StoredRule,
+	ctx context.Context, dbClient provider.DBClientInterface, policyID string, r tidsharing.StoredRule,
 ) error {
 	resolved, err := json.Marshal(r.Resolved)
 	if err != nil {
@@ -257,44 +279,44 @@ func (s *sharingStore) writeRule(
 }
 
 // GetPolicy returns one policy by id, fully hydrated.
-func (s *sharingStore) GetPolicy(ctx context.Context, id string) (Policy, error) {
+func (s *sharingStore) GetPolicy(ctx context.Context, id string) (tidsharing.Policy, error) {
 	dbClient, err := s.client()
 	if err != nil {
-		return Policy{}, err
+		return tidsharing.Policy{}, err
 	}
 	rows, err := dbClient.QueryContext(ctx, queryGetPolicyByID, id, s.scope(ctx))
 	if err != nil {
-		return Policy{}, fmt.Errorf("failed to get sharing policy: %w", err)
+		return tidsharing.Policy{}, fmt.Errorf("failed to get sharing policy: %w", err)
 	}
 	if len(rows) == 0 {
-		return Policy{}, errPolicyNotFound
+		return tidsharing.Policy{}, errPolicyNotFound
 	}
 	return s.hydrate(ctx, dbClient, rows[0])
 }
 
 // GetPolicyByInitiator returns the one policy an organization unit holds for a resource.
 func (s *sharingStore) GetPolicyByInitiator(
-	ctx context.Context, rt ResourceType, resourceID, initiatingOUID string,
-) (Policy, error) {
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, initiatingOUID string,
+) (tidsharing.Policy, error) {
 	dbClient, err := s.client()
 	if err != nil {
-		return Policy{}, err
+		return tidsharing.Policy{}, err
 	}
 	rows, err := dbClient.QueryContext(ctx, queryGetPolicyByInitiator,
 		string(rt), resourceID, initiatingOUID, s.scope(ctx))
 	if err != nil {
-		return Policy{}, fmt.Errorf("failed to get sharing policy by initiator: %w", err)
+		return tidsharing.Policy{}, fmt.Errorf("failed to get sharing policy by initiator: %w", err)
 	}
 	if len(rows) == 0 {
-		return Policy{}, errPolicyNotFound
+		return tidsharing.Policy{}, errPolicyNotFound
 	}
 	return s.hydrate(ctx, dbClient, rows[0])
 }
 
 // ListPoliciesForResource returns one page of the policies recorded for one resource.
 func (s *sharingStore) ListPoliciesForResource(
-	ctx context.Context, rt ResourceType, resourceID string, limit, offset int,
-) ([]Policy, error) {
+	ctx context.Context, rt tidsharing.ResourceType, resourceID string, limit, offset int,
+) ([]tidsharing.Policy, error) {
 	dbClient, err := s.client()
 	if err != nil {
 		return nil, err
@@ -308,7 +330,7 @@ func (s *sharingStore) ListPoliciesForResource(
 }
 
 // ListPoliciesIssuedBy returns every policy one organization unit issued, for any resource.
-func (s *sharingStore) ListPoliciesIssuedBy(ctx context.Context, ouID string) ([]Policy, error) {
+func (s *sharingStore) ListPoliciesIssuedBy(ctx context.Context, ouID string) ([]tidsharing.Policy, error) {
 	dbClient, err := s.client()
 	if err != nil {
 		return nil, err
@@ -322,8 +344,8 @@ func (s *sharingStore) ListPoliciesIssuedBy(ctx context.Context, ouID string) ([
 
 // ListAllPoliciesForResource returns every policy recorded for one resource.
 func (s *sharingStore) ListAllPoliciesForResource(
-	ctx context.Context, rt ResourceType, resourceID string,
-) ([]Policy, error) {
+	ctx context.Context, rt tidsharing.ResourceType, resourceID string,
+) ([]tidsharing.Policy, error) {
 	dbClient, err := s.client()
 	if err != nil {
 		return nil, err
@@ -338,7 +360,7 @@ func (s *sharingStore) ListAllPoliciesForResource(
 
 // CountPoliciesForResource returns how many policies one resource has.
 func (s *sharingStore) CountPoliciesForResource(
-	ctx context.Context, rt ResourceType, resourceID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID string,
 ) (int, error) {
 	dbClient, err := s.client()
 	if err != nil {
@@ -364,8 +386,8 @@ func (s *sharingStore) CountPoliciesForResource(
 // ListPoliciesRelevantToChain returns the policies that could cover any organization unit in the
 // chain.
 func (s *sharingStore) ListPoliciesRelevantToChain(
-	ctx context.Context, rt ResourceType, resourceID string, chainOUIDs []string,
-) ([]Policy, error) {
+	ctx context.Context, rt tidsharing.ResourceType, resourceID string, chainOUIDs []string,
+) ([]tidsharing.Policy, error) {
 	dbClient, err := s.client()
 	if err != nil {
 		return nil, err
@@ -380,7 +402,7 @@ func (s *sharingStore) ListPoliciesRelevantToChain(
 
 // ReplacePolicyContents rewrites a policy's contents, bumping its version only when the caller's
 // expected version still matches.
-func (s *sharingStore) ReplacePolicyContents(ctx context.Context, p Policy, expectedVersion int) error {
+func (s *sharingStore) ReplacePolicyContents(ctx context.Context, p tidsharing.Policy, expectedVersion int) error {
 	dbClient, err := s.client()
 	if err != nil {
 		return err
@@ -421,7 +443,7 @@ func (s *sharingStore) DeletePolicy(ctx context.Context, id string) error {
 
 // GetOverlayValues returns one organization unit's own values for a resource, by field.
 func (s *sharingStore) GetOverlayValues(
-	ctx context.Context, rt ResourceType, resourceID, ouID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string,
 ) (map[string][]string, error) {
 	dbClient, err := s.client()
 	if err != nil {
@@ -446,7 +468,7 @@ func (s *sharingStore) GetOverlayValues(
 // ListOverlayValuesForResource returns the values every organization unit holds for a resource, by unit and then by
 // field.
 func (s *sharingStore) ListOverlayValuesForResource(
-	ctx context.Context, rt ResourceType, resourceID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID string,
 ) (map[string]map[string][]string, error) {
 	dbClient, err := s.client()
 	if err != nil {
@@ -474,7 +496,7 @@ func (s *sharingStore) ListOverlayValuesForResource(
 
 // SetOverlayValue records one organization unit's value for one field.
 func (s *sharingStore) SetOverlayValue(
-	ctx context.Context, rt ResourceType, resourceID, ouID, fieldKey string, value []string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID, fieldKey string, value []string,
 ) error {
 	dbClient, err := s.client()
 	if err != nil {
@@ -493,7 +515,7 @@ func (s *sharingStore) SetOverlayValue(
 
 // DeleteOverlayValue removes one organization unit's value for one field.
 func (s *sharingStore) DeleteOverlayValue(
-	ctx context.Context, rt ResourceType, resourceID, ouID, fieldKey string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID, fieldKey string,
 ) error {
 	dbClient, err := s.client()
 	if err != nil {
@@ -508,7 +530,7 @@ func (s *sharingStore) DeleteOverlayValue(
 
 // DeleteOverlayValuesForOU removes every value one organization unit holds for a resource.
 func (s *sharingStore) DeleteOverlayValuesForOU(
-	ctx context.Context, rt ResourceType, resourceID, ouID string,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, ouID string,
 ) error {
 	dbClient, err := s.client()
 	if err != nil {
@@ -523,7 +545,7 @@ func (s *sharingStore) DeleteOverlayValuesForOU(
 
 // DeleteField removes what is held for one field of a resource: the rule each policy states for it and the value every
 // organization unit holds for it.
-func (s *sharingStore) DeleteField(ctx context.Context, rt ResourceType, resourceID, fieldKey string) error {
+func (s *sharingStore) DeleteField(ctx context.Context, rt tidsharing.ResourceType, resourceID, fieldKey string) error {
 	dbClient, err := s.client()
 	if err != nil {
 		return err
@@ -544,8 +566,8 @@ func (s *sharingStore) DeleteField(ctx context.Context, rt ResourceType, resourc
 // one statement each per batch, rather than two per policy.
 func (s *sharingStore) hydrateAll(
 	ctx context.Context, dbClient provider.DBClientInterface, rows []map[string]interface{},
-) ([]Policy, error) {
-	out := make([]Policy, 0, len(rows))
+) ([]tidsharing.Policy, error) {
+	out := make([]tidsharing.Policy, 0, len(rows))
 	positions := make(map[string]int, len(rows))
 	for _, row := range rows {
 		p := policyFromRow(row)
@@ -595,15 +617,15 @@ func (s *sharingStore) hydrateAll(
 // hydrate builds one policy from its row and loads the named units and rules belonging to it.
 func (s *sharingStore) hydrate(
 	ctx context.Context, dbClient provider.DBClientInterface, row map[string]interface{},
-) (Policy, error) {
+) (tidsharing.Policy, error) {
 	p := policyFromRow(row)
 	if err := decodeSections(&p, row["sections"]); err != nil {
-		return Policy{}, err
+		return tidsharing.Policy{}, err
 	}
 
 	unitRows, err := dbClient.QueryContext(ctx, queryListUnits, p.ID, s.scope(ctx))
 	if err != nil {
-		return Policy{}, fmt.Errorf("failed to list sharing policy units: %w", err)
+		return tidsharing.Policy{}, fmt.Errorf("failed to list sharing policy units: %w", err)
 	}
 	for _, row := range unitRows {
 		addUnit(&p, row)
@@ -611,12 +633,12 @@ func (s *sharingStore) hydrate(
 
 	ruleRows, err := dbClient.QueryContext(ctx, queryListRules, p.ID, s.scope(ctx))
 	if err != nil {
-		return Policy{}, fmt.Errorf("failed to list overlay rules: %w", err)
+		return tidsharing.Policy{}, fmt.Errorf("failed to list overlay rules: %w", err)
 	}
 	for _, row := range ruleRows {
 		rule, err := hydrateRule(row)
 		if err != nil {
-			return Policy{}, err
+			return tidsharing.Policy{}, err
 		}
 		p.Rules = append(p.Rules, rule)
 	}
@@ -626,18 +648,18 @@ func (s *sharingStore) hydrate(
 // addUnit adds one named unit row to its policy. A unit row for a section the policy row does not
 // state, or for a mode that names none, is left out: the policy row is what says which decisions
 // were made.
-func addUnit(p *Policy, row map[string]interface{}) {
+func addUnit(p *tidsharing.Policy, row map[string]interface{}) {
 	ouID := utils.ConvertInterfaceValueToString(row["ou_id"])
-	switch Section(utils.ConvertInterfaceValueToString(row["section"])) {
-	case SectionChildUnits:
-		if p.ChildUnits != nil && p.ChildUnits.Mode == ChildUnitsSelected {
-			p.ChildUnits.Units = append(p.ChildUnits.Units, ChildUnit{
+	switch tidsharing.Section(utils.ConvertInterfaceValueToString(row["section"])) {
+	case tidsharing.SectionChildUnits:
+		if p.ChildUnits != nil && p.ChildUnits.Mode == tidsharing.ChildUnitsSelected {
+			p.ChildUnits.Units = append(p.ChildUnits.Units, tidsharing.ChildUnit{
 				OUID:  ouID,
-				Reach: UnitReach(utils.ConvertInterfaceValueToString(row["reach"])),
+				Reach: tidsharing.UnitReach(utils.ConvertInterfaceValueToString(row["reach"])),
 			})
 		}
-	case SectionOtherTreeRoots:
-		if p.OtherTreeRoots != nil && p.OtherTreeRoots.Mode == OtherTreeRootsSelected {
+	case tidsharing.SectionOtherTreeRoots:
+		if p.OtherTreeRoots != nil && p.OtherTreeRoots.Mode == tidsharing.OtherTreeRootsSelected {
 			p.OtherTreeRoots.Units = append(p.OtherTreeRoots.Units, ouID)
 		}
 	}
@@ -645,40 +667,40 @@ func addUnit(p *Policy, row map[string]interface{}) {
 
 // hydrateRule rebuilds one rule from its stored documents. Absent and empty come back as they went
 // in: an omitted list decodes to nil, an explicitly empty one to a list of no members.
-func hydrateRule(row map[string]interface{}) (StoredRule, error) {
-	out := StoredRule{
+func hydrateRule(row map[string]interface{}) (tidsharing.StoredRule, error) {
+	out := tidsharing.StoredRule{
 		FieldKey: utils.ConvertInterfaceValueToString(row["field_key"]),
-		Grant: GrantRef{
-			Section: Section(utils.ConvertInterfaceValueToString(row["section"])),
+		Grant: tidsharing.GrantRef{
+			Section: tidsharing.Section(utils.ConvertInterfaceValueToString(row["section"])),
 			OUID:    utils.ConvertInterfaceValueToString(row["ou_id"]),
 		},
 	}
 	resolved := utils.ConvertInterfaceValueToString(row["resolved"])
 	if err := json.Unmarshal([]byte(resolved), &out.Resolved); err != nil {
-		return StoredRule{}, fmt.Errorf("failed to decode overlay rule: %w", err)
+		return tidsharing.StoredRule{}, fmt.Errorf("failed to decode overlay rule: %w", err)
 	}
 	requested := utils.ConvertInterfaceValueToString(row["requested"])
 	if err := json.Unmarshal([]byte(requested), &out.Requested); err != nil {
-		return StoredRule{}, fmt.Errorf("failed to decode requested overlay rule: %w", err)
+		return tidsharing.StoredRule{}, fmt.Errorf("failed to decode requested overlay rule: %w", err)
 	}
 	return out, nil
 }
 
 // policyFromRow builds the policy from the plain columns of its row, leaving its sections to
 // hydrate.
-func policyFromRow(row map[string]interface{}) Policy {
+func policyFromRow(row map[string]interface{}) tidsharing.Policy {
 	// A driver hands a numeric column back as whatever width it decoded, so the version is read
 	// through the converter that accepts them all. An unreadable one is zero, which is what a row
 	// carrying no version means anyway.
 	version, _ := utils.ToInt64(row["version"])
 
-	return Policy{
+	return tidsharing.Policy{
 		ID:             utils.ConvertInterfaceValueToString(row["id"]),
-		ResourceType:   ResourceType(utils.ConvertInterfaceValueToString(row["resource_type"])),
+		ResourceType:   tidsharing.ResourceType(utils.ConvertInterfaceValueToString(row["resource_type"])),
 		ResourceID:     utils.ConvertInterfaceValueToString(row["resource_id"]),
 		OwningOUID:     utils.ConvertInterfaceValueToString(row["owning_ou_id"]),
 		InitiatingOUID: utils.ConvertInterfaceValueToString(row["initiating_ou_id"]),
-		Stage:          policyStage(utils.ConvertInterfaceValueToString(row["policy_stage"])),
+		Stage:          tidsharing.PolicyStage(utils.ConvertInterfaceValueToString(row["policy_stage"])),
 		ParentPolicyID: utils.ConvertInterfaceValueToString(row["parent_policy_id"]),
 		Version:        int(version),
 	}

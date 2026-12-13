@@ -15,6 +15,8 @@ import (
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -31,15 +33,15 @@ const (
 // declaredNotificationTemplate is a file-declared template (camelCase, see backend/AGENTS.md). The id
 // is taken verbatim from the file (any non-empty string; no UUID enforcement).
 type declaredNotificationTemplate struct {
-	ID          string          `yaml:"id"`
-	Channel     string          `yaml:"channel"`
-	Handle      string          `yaml:"handle"`
-	OUID        string          `yaml:"ouId"`
-	ProjectID   string          `yaml:"projectId,omitempty"`
-	DisplayName string          `yaml:"displayName"`
-	Description string          `yaml:"description"`
-	Content     TemplateContent `yaml:"content"`
-	Design      *TemplateDesign `yaml:"design"`
+	ID          string                                  `yaml:"id"`
+	Channel     string                                  `yaml:"channel"`
+	Handle      string                                  `yaml:"handle"`
+	OUID        string                                  `yaml:"ouId"`
+	ProjectID   string                                  `yaml:"projectId,omitempty"`
+	DisplayName string                                  `yaml:"displayName"`
+	Description string                                  `yaml:"description"`
+	Content     tidnotificationtemplate.TemplateContent `yaml:"content"`
+	Design      *tidnotificationtemplate.TemplateDesign `yaml:"design"`
 }
 
 // parseDeclaredTemplate unmarshals one declared template. The loader resolves environment references
@@ -65,7 +67,7 @@ func svcErrReason(svcErr *tidcommon.ServiceError) string {
 
 // declaredToDAO validates a declared template and builds the DAO to store.
 func declaredToDAO(declared *declaredNotificationTemplate) (templateDAO, error) {
-	channel := ChannelType(declared.Channel)
+	channel := tidnotificationtemplate.ChannelType(declared.Channel)
 	if strings.TrimSpace(declared.ID) == "" {
 		return templateDAO{}, fmt.Errorf("notification template declaration is missing the required id")
 	}
@@ -199,8 +201,8 @@ func loadDeclarativeTemplates(fileStore *templateFileBasedStore, dbStore notific
 
 // sortedChannels returns the registered channels in a fixed (name-sorted) order, so exports that sweep
 // channels are deterministic. Derived from channelRulesByChannel, so a new channel is picked up here.
-func sortedChannels() []ChannelType {
-	channels := make([]ChannelType, 0, len(channelRulesByChannel))
+func sortedChannels() []tidnotificationtemplate.ChannelType {
+	channels := make([]tidnotificationtemplate.ChannelType, 0, len(channelRulesByChannel))
 	for channel := range channelRulesByChannel {
 		channels = append(channels, channel)
 	}
@@ -210,7 +212,7 @@ func sortedChannels() []ChannelType {
 
 // exportName builds the export file name for a template. Handles are unique only within a channel
 // (e.g. "user-invite" exists for both email and SMS), so the channel is included to keep names unique.
-func exportName(channel ChannelType, handle string) string {
+func exportName(channel tidnotificationtemplate.ChannelType, handle string) string {
 	return fmt.Sprintf("%s-%s", channel, handle)
 }
 
@@ -291,15 +293,15 @@ func (e *notificationTemplateExporter) GetResourceByID(ctx context.Context, id s
 // ValidateResource checks the template carries the fields the loader requires and returns its export
 // name (channel-handle).
 func (e *notificationTemplateExporter) ValidateResource(ctx context.Context,
-	resource interface{}, id string, logger *log.Logger) (string, *declarativeresource.ExportError) {
+	resource interface{}, id string, logger *log.Logger) (string, *tidservices.ExportError) {
 	declared, ok := resource.(*declaredNotificationTemplate)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(e.GetResourceType(), id)
 	}
 	// The channel is a separate concern from the name: validate it against the channel registry, which
 	// rejects a missing or unknown channel.
-	if _, svcErr := rulesFor(ChannelType(declared.Channel)); svcErr != nil {
-		return "", &declarativeresource.ExportError{
+	if _, svcErr := rulesFor(tidnotificationtemplate.ChannelType(declared.Channel)); svcErr != nil {
+		return "", &tidservices.ExportError{
 			ResourceType: e.GetResourceType(),
 			ResourceID:   id,
 			Code:         "INVALID_NOTIFICATION_TEMPLATE",
@@ -312,7 +314,7 @@ func (e *notificationTemplateExporter) ValidateResource(ctx context.Context,
 		return "", err
 	}
 	// Handles are unique only within a channel, so the file name is composed to stay unique.
-	return exportName(ChannelType(declared.Channel), declared.Handle), nil
+	return exportName(tidnotificationtemplate.ChannelType(declared.Channel), declared.Handle), nil
 }
 
 // GetResourceRules returns nil: templates carry no parameterized fields. A nil ruleset keeps scalars
@@ -324,7 +326,10 @@ func (e *notificationTemplateExporter) GetResourceRules() *declarativeresource.R
 
 // templateToDeclared converts a service Template (plus its channel, which the Template does not carry)
 // to the file-declared shape so it round-trips through the loader when re-imported.
-func templateToDeclared(channel ChannelType, t *Template) *declaredNotificationTemplate {
+func templateToDeclared(
+	channel tidnotificationtemplate.ChannelType,
+	t *tidnotificationtemplate.Template,
+) *declaredNotificationTemplate {
 	return &declaredNotificationTemplate{
 		ID:          t.ID,
 		Channel:     string(channel),

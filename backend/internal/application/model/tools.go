@@ -3,10 +3,12 @@
 
 package model
 
+import tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+
 // ApplicationListOutput represents the output for list_applications tool.
 type ApplicationListOutput struct {
-	TotalCount   int                        `json:"total_count" jsonschema:"Total number of applications available."`
-	Applications []BasicApplicationResponse `json:"applications" jsonschema:"List of applications."`
+	TotalCount   int                                       `json:"total_count" jsonschema:"Total number of applications available."` //nolint:lll
+	Applications []tidapplication.BasicApplicationResponse `json:"applications" jsonschema:"List of applications."`
 }
 
 // ApplicationListInput represents the optional scope of the list_applications tool.

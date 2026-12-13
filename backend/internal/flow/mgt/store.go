@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"time"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/thunder-id/thunderid/internal/system/config"
@@ -38,29 +39,37 @@ var getDBProvider = provider.GetDBProvider
 
 // flowStoreInterface defines the interface for flow store operations.
 type flowStoreInterface interface {
-	ListFlows(ctx context.Context, limit, offset int, flowType string) ([]BasicFlowDefinition, int, error)
+	ListFlows(ctx context.Context, limit, offset int, flowType string) ([]tidflow.BasicFlowDefinition, int, error)
 	// ListFlowsByOU lists one page of the flows an organization unit owns, with how many it owns.
 	ListFlowsByOU(ctx context.Context, ouID string, limit, offset int, flowType string) (
-		[]BasicFlowDefinition, int, error)
+		[]tidflow.BasicFlowDefinition, int, error)
 	// ListFlowsByIDs reads the flows with the given IDs, leaving out the ones that do not exist.
-	ListFlowsByIDs(ctx context.Context, ids []string, flowType string) ([]BasicFlowDefinition, error)
+	ListFlowsByIDs(ctx context.Context, ids []string, flowType string) ([]tidflow.BasicFlowDefinition, error)
 	// ListFlowsByProject lists one page of the flows of a project, with how many it has, narrowed to the flows an
 	// organization unit owns when ouID is set.
 	ListFlowsByProject(ctx context.Context, projectID, ouID string, limit, offset int, flowType string) (
-		[]BasicFlowDefinition, int, error)
+		[]tidflow.BasicFlowDefinition, int, error)
 	ListActiveFlowsWithNodes(ctx context.Context) ([]*providers.CompleteFlowDefinition, error)
-	CreateFlow(ctx context.Context, flowID string, flow *FlowDefinition) (*providers.CompleteFlowDefinition, error)
+	CreateFlow(
+		ctx context.Context,
+		flowID string,
+		flow *tidflow.FlowDefinition,
+	) (*providers.CompleteFlowDefinition, error)
 	GetFlowByID(ctx context.Context, flowID string) (*providers.CompleteFlowDefinition, error)
 	GetFlowByHandle(
 		ctx context.Context,
 		handle string,
 		flowType providers.FlowType,
 	) (*providers.CompleteFlowDefinition, error)
-	UpdateFlow(ctx context.Context, flowID string, flow *FlowDefinition) (*providers.CompleteFlowDefinition, error)
+	UpdateFlow(
+		ctx context.Context,
+		flowID string,
+		flow *tidflow.FlowDefinition,
+	) (*providers.CompleteFlowDefinition, error)
 	InvalidateCache(ctx context.Context, flowID, handle string, flowType providers.FlowType)
 	DeleteFlow(ctx context.Context, flowID string) error
-	ListFlowVersions(ctx context.Context, flowID string) ([]BasicFlowVersion, error)
-	GetFlowVersion(ctx context.Context, flowID string, version int) (*FlowVersion, error)
+	ListFlowVersions(ctx context.Context, flowID string) ([]tidflow.BasicFlowVersion, error)
+	GetFlowVersion(ctx context.Context, flowID string, version int) (*tidflow.FlowVersion, error)
 	RestoreFlowVersion(ctx context.Context, flowID string, version int) (*providers.CompleteFlowDefinition, error)
 	IsFlowExistsByHandle(ctx context.Context, handle string, flowType providers.FlowType) (bool, error)
 }
@@ -96,8 +105,8 @@ func newFlowStore() (flowStoreInterface, providers.Transactioner, error) {
 
 // ListFlows retrieves a paginated list of flow definitions with optional filtering by flow type.
 func (s *flowStore) ListFlows(ctx context.Context, limit, offset int, flowType string) (
-	[]BasicFlowDefinition, int, error) {
-	var flows []BasicFlowDefinition
+	[]tidflow.BasicFlowDefinition, int, error) {
+	var flows []tidflow.BasicFlowDefinition
 	var totalCount int
 
 	err := s.withDBClientContext(ctx, func(dbClient provider.DBClientInterface) error {
@@ -133,7 +142,7 @@ func (s *flowStore) ListFlows(ctx context.Context, limit, offset int, flowType s
 			return err
 		}
 
-		flows = make([]BasicFlowDefinition, 0, len(results))
+		flows = make([]tidflow.BasicFlowDefinition, 0, len(results))
 		for _, row := range results {
 			flow, err := s.buildBasicFlowDefinitionFromRow(row)
 			if err != nil {
@@ -155,8 +164,8 @@ func (s *flowStore) ListFlows(ctx context.Context, limit, offset int, flowType s
 // ListFlowsByOU lists one page of the flows an organization unit owns, with how many it owns. An empty flow type
 // lists every type.
 func (s *flowStore) ListFlowsByOU(ctx context.Context, ouID string, limit, offset int, flowType string) (
-	[]BasicFlowDefinition, int, error) {
-	var flows []BasicFlowDefinition
+	[]tidflow.BasicFlowDefinition, int, error) {
+	var flows []tidflow.BasicFlowDefinition
 	var totalCount int
 
 	err := s.withDBClientContext(ctx, func(dbClient provider.DBClientInterface) error {
@@ -182,7 +191,7 @@ func (s *flowStore) ListFlowsByOU(ctx context.Context, ouID string, limit, offse
 		if err != nil {
 			return fmt.Errorf("failed to list the flows of an organization unit: %w", err)
 		}
-		flows = make([]BasicFlowDefinition, 0, len(results))
+		flows = make([]tidflow.BasicFlowDefinition, 0, len(results))
 		for _, row := range results {
 			flow, err := s.buildBasicFlowDefinitionFromRow(row)
 			if err != nil {
@@ -202,8 +211,8 @@ func (s *flowStore) ListFlowsByOU(ctx context.Context, ouID string, limit, offse
 // ListFlowsByProject lists one page of the flows of a project, with how many it has. A set ouID narrows the list to
 // the flows that organization unit owns, and an empty flow type lists every type.
 func (s *flowStore) ListFlowsByProject(ctx context.Context, projectID, ouID string, limit, offset int,
-	flowType string) ([]BasicFlowDefinition, int, error) {
-	var flows []BasicFlowDefinition
+	flowType string) ([]tidflow.BasicFlowDefinition, int, error) {
+	var flows []tidflow.BasicFlowDefinition
 	var totalCount int
 
 	err := s.withDBClientContext(ctx, func(dbClient provider.DBClientInterface) error {
@@ -223,7 +232,7 @@ func (s *flowStore) ListFlowsByProject(ctx context.Context, projectID, ouID stri
 		if err != nil {
 			return fmt.Errorf("failed to list the flows of a project: %w", err)
 		}
-		flows = make([]BasicFlowDefinition, 0, len(results))
+		flows = make([]tidflow.BasicFlowDefinition, 0, len(results))
 		for _, row := range results {
 			flow, err := s.buildBasicFlowDefinitionFromRow(row)
 			if err != nil {
@@ -246,8 +255,8 @@ const flowIDsPerQuery = 500
 // ListFlowsByIDs reads the flows with the given IDs, leaving out the ones that do not exist. An empty flow type reads
 // every type.
 func (s *flowStore) ListFlowsByIDs(ctx context.Context, ids []string, flowType string) (
-	[]BasicFlowDefinition, error) {
-	flows := make([]BasicFlowDefinition, 0, len(ids))
+	[]tidflow.BasicFlowDefinition, error) {
+	flows := make([]tidflow.BasicFlowDefinition, 0, len(ids))
 	err := s.withDBClientContext(ctx, func(dbClient provider.DBClientInterface) error {
 		for start := 0; start < len(ids); start += flowIDsPerQuery {
 			chunk := ids[start:min(start+flowIDsPerQuery, len(ids))]
@@ -304,7 +313,7 @@ func (s *flowStore) ListActiveFlowsWithNodes(ctx context.Context) ([]*providers.
 }
 
 // CreateFlow creates a new flow definition with version 1.
-func (s *flowStore) CreateFlow(ctx context.Context, flowID string, flow *FlowDefinition) (
+func (s *flowStore) CreateFlow(ctx context.Context, flowID string, flow *tidflow.FlowDefinition) (
 	*providers.CompleteFlowDefinition, error) {
 	nodesJSON, err := json.Marshal(flow.Nodes)
 	if err != nil {
@@ -382,7 +391,7 @@ func (s *flowStore) GetFlowByHandle(ctx context.Context, handle string, flowType
 
 // UpdateFlow updates a flow definition by creating a new version.
 // Automatically deletes oldest versions if the count exceeds max_version_history.
-func (s *flowStore) UpdateFlow(ctx context.Context, flowID string, flow *FlowDefinition) (
+func (s *flowStore) UpdateFlow(ctx context.Context, flowID string, flow *tidflow.FlowDefinition) (
 	*providers.CompleteFlowDefinition, error) {
 	nodesJSON, err := json.Marshal(flow.Nodes)
 	if err != nil {
@@ -469,8 +478,8 @@ func (s *flowStore) IsFlowExistsByHandle(
 }
 
 // ListFlowVersions retrieves all versions of a flow definition.
-func (s *flowStore) ListFlowVersions(ctx context.Context, flowID string) ([]BasicFlowVersion, error) {
-	var versions []BasicFlowVersion
+func (s *flowStore) ListFlowVersions(ctx context.Context, flowID string) ([]tidflow.BasicFlowVersion, error) {
+	var versions []tidflow.BasicFlowVersion
 
 	err := s.withDBClientContext(ctx, func(dbClient provider.DBClientInterface) error {
 		results, err := dbClient.QueryContext(ctx, queryListFlowVersions, flowID, s.scope(ctx))
@@ -478,7 +487,7 @@ func (s *flowStore) ListFlowVersions(ctx context.Context, flowID string) ([]Basi
 			return fmt.Errorf("failed to list flow versions: %w", err)
 		}
 
-		versions = make([]BasicFlowVersion, 0, len(results))
+		versions = make([]tidflow.BasicFlowVersion, 0, len(results))
 		for _, row := range results {
 			version, err := s.buildBasicFlowVersionFromRow(row)
 			if err != nil {
@@ -494,8 +503,8 @@ func (s *flowStore) ListFlowVersions(ctx context.Context, flowID string) ([]Basi
 }
 
 // GetFlowVersion retrieves a specific version of a flow definition.
-func (s *flowStore) GetFlowVersion(ctx context.Context, flowID string, version int) (*FlowVersion, error) {
-	var flowVersion *FlowVersion
+func (s *flowStore) GetFlowVersion(ctx context.Context, flowID string, version int) (*tidflow.FlowVersion, error) {
+	var flowVersion *tidflow.FlowVersion
 
 	err := s.withDBClientContext(ctx, func(dbClient provider.DBClientInterface) error {
 		results, err := dbClient.QueryContext(ctx, queryGetFlowVersionWithMetadata, flowID, version, s.scope(ctx))
@@ -701,48 +710,48 @@ func optionalString(value interface{}) string {
 
 // buildBasicFlowDefinitionFromRow builds a BasicFlowDefinition from a database row.
 func (s *flowStore) buildBasicFlowDefinitionFromRow(row map[string]interface{}) (
-	BasicFlowDefinition, error) {
+	tidflow.BasicFlowDefinition, error) {
 	flowID, err := s.getString(row, colFlowID)
 	if err != nil {
-		return BasicFlowDefinition{}, err
+		return tidflow.BasicFlowDefinition{}, err
 	}
 
 	handle, err := s.getString(row, colHandle)
 	if err != nil {
-		return BasicFlowDefinition{}, err
+		return tidflow.BasicFlowDefinition{}, err
 	}
 
 	name, err := s.getString(row, colName)
 	if err != nil {
-		return BasicFlowDefinition{}, err
+		return tidflow.BasicFlowDefinition{}, err
 	}
 
 	flowTypeStr, err := s.getString(row, colFlowType)
 	if err != nil {
-		return BasicFlowDefinition{}, err
+		return tidflow.BasicFlowDefinition{}, err
 	}
 
 	activeVersion, err := s.getInt64(row, colActiveVersion)
 	if err != nil {
-		return BasicFlowDefinition{}, err
+		return tidflow.BasicFlowDefinition{}, err
 	}
 
 	ouID, err := s.getString(row, colOUID)
 	if err != nil {
-		return BasicFlowDefinition{}, err
+		return tidflow.BasicFlowDefinition{}, err
 	}
 
 	createdAt, err := s.getTimestamp(row, colCreatedAt)
 	if err != nil {
-		return BasicFlowDefinition{}, err
+		return tidflow.BasicFlowDefinition{}, err
 	}
 
 	updatedAt, err := s.getTimestamp(row, colUpdatedAt)
 	if err != nil {
-		return BasicFlowDefinition{}, err
+		return tidflow.BasicFlowDefinition{}, err
 	}
 
-	return BasicFlowDefinition{
+	return tidflow.BasicFlowDefinition{
 		ID:            flowID,
 		Handle:        handle,
 		Name:          name,
@@ -830,23 +839,23 @@ func (s *flowStore) buildCompleteFlowDefinitionFromRow(row map[string]interface{
 }
 
 // buildBasicFlowVersionFromRow builds a BasicFlowVersion from a database row.
-func (s *flowStore) buildBasicFlowVersionFromRow(row map[string]interface{}) (BasicFlowVersion, error) {
+func (s *flowStore) buildBasicFlowVersionFromRow(row map[string]interface{}) (tidflow.BasicFlowVersion, error) {
 	version, err := s.getInt64(row, colVersion)
 	if err != nil {
-		return BasicFlowVersion{}, err
+		return tidflow.BasicFlowVersion{}, err
 	}
 
 	createdAt, err := s.getTimestamp(row, colCreatedAt)
 	if err != nil {
-		return BasicFlowVersion{}, err
+		return tidflow.BasicFlowVersion{}, err
 	}
 
 	activeVersion, err := s.getInt64(row, colActiveVersion)
 	if err != nil {
-		return BasicFlowVersion{}, err
+		return tidflow.BasicFlowVersion{}, err
 	}
 
-	return BasicFlowVersion{
+	return tidflow.BasicFlowVersion{
 		Version:   int(version),
 		CreatedAt: createdAt,
 		IsActive:  int(version) == int(activeVersion),
@@ -854,7 +863,7 @@ func (s *flowStore) buildBasicFlowVersionFromRow(row map[string]interface{}) (Ba
 }
 
 // buildFlowVersionFromRow builds a FlowVersion from a single joined database row.
-func (s *flowStore) buildFlowVersionFromRow(row map[string]interface{}) (*FlowVersion, error) {
+func (s *flowStore) buildFlowVersionFromRow(row map[string]interface{}) (*tidflow.FlowVersion, error) {
 	flowID, err := s.getString(row, colFlowID)
 	if err != nil {
 		return nil, err
@@ -895,7 +904,7 @@ func (s *flowStore) buildFlowVersionFromRow(row map[string]interface{}) (*FlowVe
 		return nil, err
 	}
 
-	flowVersion := &FlowVersion{
+	flowVersion := &tidflow.FlowVersion{
 		ID:        flowID,
 		Handle:    handle,
 		Name:      name,

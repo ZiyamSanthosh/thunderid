@@ -6,9 +6,7 @@ package authzdetailmgt
 import (
 	"encoding/json"
 
-	"github.com/thunder-id/thunderid/internal/system/outboundauth"
-	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
-	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 )
 
 // typeProperties is the JSON structure of the AUTHORIZATION_DETAIL_TYPE.PROPERTIES column.
@@ -26,14 +24,14 @@ type storedProcessor struct {
 
 // ProcessorRequest is the processor of a type in a management API request.
 type ProcessorRequest struct {
-	Endpoint       string                       `json:"endpoint"`
-	Authentication *outboundauth.Authentication `json:"authentication,omitempty"`
+	Endpoint       string                      `json:"endpoint"`
+	Authentication *tidservices.Authentication `json:"authentication,omitempty"`
 }
 
 // ProcessorResponse is the processor of a type in a management API response, with credentials masked.
 type ProcessorResponse struct {
-	Endpoint       string                      `json:"endpoint"`
-	Authentication outboundauth.Authentication `json:"authentication"`
+	Endpoint       string                     `json:"endpoint"`
+	Authentication tidservices.Authentication `json:"authentication"`
 }
 
 // AuthorizationDetailTypeRequest is the request body for creating or updating a type.
@@ -73,17 +71,11 @@ type AuthorizationDetailTypeResponse struct {
 	ProjectID       string             `json:"projectId,omitempty"`
 }
 
-// AuthorizationDetailTypePage is one page of the registered types.
-type AuthorizationDetailTypePage struct {
-	TotalResults int
-	Types        []providers.AuthorizationDetailType
-}
-
 // AuthorizationDetailTypeListResponse is the response body listing the registered types.
 type AuthorizationDetailTypeListResponse struct {
 	TotalResults int                               `json:"totalResults"`
 	StartIndex   int                               `json:"startIndex"`
 	Count        int                               `json:"count"`
 	Types        []AuthorizationDetailTypeResponse `json:"types"`
-	Links        []sysutils.Link                   `json:"links"`
+	Links        []tidservices.Link                `json:"links"`
 }

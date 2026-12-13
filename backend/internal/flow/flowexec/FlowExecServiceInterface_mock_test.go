@@ -8,7 +8,8 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	common0 "github.com/thunder-id/thunderid/internal/flow/common"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -49,26 +50,26 @@ func (_m *FlowExecServiceInterfaceMock) EXPECT() *FlowExecServiceInterfaceMock_E
 }
 
 // Execute provides a mock function for the type FlowExecServiceInterfaceMock
-func (_mock *FlowExecServiceInterfaceMock) Execute(ctx context.Context, appID string, executionID string, flowType string, handle string, verbose bool, action string, inputs map[string]string, challengeToken string, flowSecret string, attestationToken string, sessionData []SessionData) (*FlowStep, *common.ServiceError) {
+func (_mock *FlowExecServiceInterfaceMock) Execute(ctx context.Context, appID string, executionID string, flowType string, handle string, verbose bool, action string, inputs map[string]string, challengeToken string, flowSecret string, attestationToken string, sessionData []flowexec.SessionData) (*flowexec.FlowStep, *common.ServiceError) {
 	ret := _mock.Called(ctx, appID, executionID, flowType, handle, verbose, action, inputs, challengeToken, flowSecret, attestationToken, sessionData)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Execute")
 	}
 
-	var r0 *FlowStep
+	var r0 *flowexec.FlowStep
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, string, bool, string, map[string]string, string, string, string, []SessionData) (*FlowStep, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, string, bool, string, map[string]string, string, string, string, []flowexec.SessionData) (*flowexec.FlowStep, *common.ServiceError)); ok {
 		return returnFunc(ctx, appID, executionID, flowType, handle, verbose, action, inputs, challengeToken, flowSecret, attestationToken, sessionData)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, string, bool, string, map[string]string, string, string, string, []SessionData) *FlowStep); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, string, bool, string, map[string]string, string, string, string, []flowexec.SessionData) *flowexec.FlowStep); ok {
 		r0 = returnFunc(ctx, appID, executionID, flowType, handle, verbose, action, inputs, challengeToken, flowSecret, attestationToken, sessionData)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*FlowStep)
+			r0 = ret.Get(0).(*flowexec.FlowStep)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, string, string, bool, string, map[string]string, string, string, string, []SessionData) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, string, string, bool, string, map[string]string, string, string, string, []flowexec.SessionData) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, appID, executionID, flowType, handle, verbose, action, inputs, challengeToken, flowSecret, attestationToken, sessionData)
 	} else {
 		if ret.Get(1) != nil {
@@ -95,12 +96,12 @@ type FlowExecServiceInterfaceMock_Execute_Call struct {
 //   - challengeToken string
 //   - flowSecret string
 //   - attestationToken string
-//   - sessionData []SessionData
+//   - sessionData []flowexec.SessionData
 func (_e *FlowExecServiceInterfaceMock_Expecter) Execute(ctx any, appID any, executionID any, flowType any, handle any, verbose any, action any, inputs any, challengeToken any, flowSecret any, attestationToken any, sessionData any) *FlowExecServiceInterfaceMock_Execute_Call {
 	return &FlowExecServiceInterfaceMock_Execute_Call{Call: _e.mock.On("Execute", ctx, appID, executionID, flowType, handle, verbose, action, inputs, challengeToken, flowSecret, attestationToken, sessionData)}
 }
 
-func (_c *FlowExecServiceInterfaceMock_Execute_Call) Run(run func(ctx context.Context, appID string, executionID string, flowType string, handle string, verbose bool, action string, inputs map[string]string, challengeToken string, flowSecret string, attestationToken string, sessionData []SessionData)) *FlowExecServiceInterfaceMock_Execute_Call {
+func (_c *FlowExecServiceInterfaceMock_Execute_Call) Run(run func(ctx context.Context, appID string, executionID string, flowType string, handle string, verbose bool, action string, inputs map[string]string, challengeToken string, flowSecret string, attestationToken string, sessionData []flowexec.SessionData)) *FlowExecServiceInterfaceMock_Execute_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -146,9 +147,9 @@ func (_c *FlowExecServiceInterfaceMock_Execute_Call) Run(run func(ctx context.Co
 		if args[10] != nil {
 			arg10 = args[10].(string)
 		}
-		var arg11 []SessionData
+		var arg11 []flowexec.SessionData
 		if args[11] != nil {
-			arg11 = args[11].([]SessionData)
+			arg11 = args[11].([]flowexec.SessionData)
 		}
 		run(
 			arg0,
@@ -168,37 +169,37 @@ func (_c *FlowExecServiceInterfaceMock_Execute_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *FlowExecServiceInterfaceMock_Execute_Call) Return(flowStep *FlowStep, serviceError *common.ServiceError) *FlowExecServiceInterfaceMock_Execute_Call {
+func (_c *FlowExecServiceInterfaceMock_Execute_Call) Return(flowStep *flowexec.FlowStep, serviceError *common.ServiceError) *FlowExecServiceInterfaceMock_Execute_Call {
 	_c.Call.Return(flowStep, serviceError)
 	return _c
 }
 
-func (_c *FlowExecServiceInterfaceMock_Execute_Call) RunAndReturn(run func(ctx context.Context, appID string, executionID string, flowType string, handle string, verbose bool, action string, inputs map[string]string, challengeToken string, flowSecret string, attestationToken string, sessionData []SessionData) (*FlowStep, *common.ServiceError)) *FlowExecServiceInterfaceMock_Execute_Call {
+func (_c *FlowExecServiceInterfaceMock_Execute_Call) RunAndReturn(run func(ctx context.Context, appID string, executionID string, flowType string, handle string, verbose bool, action string, inputs map[string]string, challengeToken string, flowSecret string, attestationToken string, sessionData []flowexec.SessionData) (*flowexec.FlowStep, *common.ServiceError)) *FlowExecServiceInterfaceMock_Execute_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ExecuteByID provides a mock function for the type FlowExecServiceInterfaceMock
-func (_mock *FlowExecServiceInterfaceMock) ExecuteByID(ctx context.Context, flowID string, executionID string, verbose bool, action string, inputs map[string]string, challengeToken string, sessionData []SessionData) (*FlowStep, *common.ServiceError) {
+func (_mock *FlowExecServiceInterfaceMock) ExecuteByID(ctx context.Context, flowID string, executionID string, verbose bool, action string, inputs map[string]string, challengeToken string, sessionData []flowexec.SessionData) (*flowexec.FlowStep, *common.ServiceError) {
 	ret := _mock.Called(ctx, flowID, executionID, verbose, action, inputs, challengeToken, sessionData)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ExecuteByID")
 	}
 
-	var r0 *FlowStep
+	var r0 *flowexec.FlowStep
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, bool, string, map[string]string, string, []SessionData) (*FlowStep, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, bool, string, map[string]string, string, []flowexec.SessionData) (*flowexec.FlowStep, *common.ServiceError)); ok {
 		return returnFunc(ctx, flowID, executionID, verbose, action, inputs, challengeToken, sessionData)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, bool, string, map[string]string, string, []SessionData) *FlowStep); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, bool, string, map[string]string, string, []flowexec.SessionData) *flowexec.FlowStep); ok {
 		r0 = returnFunc(ctx, flowID, executionID, verbose, action, inputs, challengeToken, sessionData)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*FlowStep)
+			r0 = ret.Get(0).(*flowexec.FlowStep)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, bool, string, map[string]string, string, []SessionData) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, bool, string, map[string]string, string, []flowexec.SessionData) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, flowID, executionID, verbose, action, inputs, challengeToken, sessionData)
 	} else {
 		if ret.Get(1) != nil {
@@ -221,12 +222,12 @@ type FlowExecServiceInterfaceMock_ExecuteByID_Call struct {
 //   - action string
 //   - inputs map[string]string
 //   - challengeToken string
-//   - sessionData []SessionData
+//   - sessionData []flowexec.SessionData
 func (_e *FlowExecServiceInterfaceMock_Expecter) ExecuteByID(ctx any, flowID any, executionID any, verbose any, action any, inputs any, challengeToken any, sessionData any) *FlowExecServiceInterfaceMock_ExecuteByID_Call {
 	return &FlowExecServiceInterfaceMock_ExecuteByID_Call{Call: _e.mock.On("ExecuteByID", ctx, flowID, executionID, verbose, action, inputs, challengeToken, sessionData)}
 }
 
-func (_c *FlowExecServiceInterfaceMock_ExecuteByID_Call) Run(run func(ctx context.Context, flowID string, executionID string, verbose bool, action string, inputs map[string]string, challengeToken string, sessionData []SessionData)) *FlowExecServiceInterfaceMock_ExecuteByID_Call {
+func (_c *FlowExecServiceInterfaceMock_ExecuteByID_Call) Run(run func(ctx context.Context, flowID string, executionID string, verbose bool, action string, inputs map[string]string, challengeToken string, sessionData []flowexec.SessionData)) *FlowExecServiceInterfaceMock_ExecuteByID_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -256,9 +257,9 @@ func (_c *FlowExecServiceInterfaceMock_ExecuteByID_Call) Run(run func(ctx contex
 		if args[6] != nil {
 			arg6 = args[6].(string)
 		}
-		var arg7 []SessionData
+		var arg7 []flowexec.SessionData
 		if args[7] != nil {
-			arg7 = args[7].([]SessionData)
+			arg7 = args[7].([]flowexec.SessionData)
 		}
 		run(
 			arg0,
@@ -274,37 +275,37 @@ func (_c *FlowExecServiceInterfaceMock_ExecuteByID_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *FlowExecServiceInterfaceMock_ExecuteByID_Call) Return(flowStep *FlowStep, serviceError *common.ServiceError) *FlowExecServiceInterfaceMock_ExecuteByID_Call {
+func (_c *FlowExecServiceInterfaceMock_ExecuteByID_Call) Return(flowStep *flowexec.FlowStep, serviceError *common.ServiceError) *FlowExecServiceInterfaceMock_ExecuteByID_Call {
 	_c.Call.Return(flowStep, serviceError)
 	return _c
 }
 
-func (_c *FlowExecServiceInterfaceMock_ExecuteByID_Call) RunAndReturn(run func(ctx context.Context, flowID string, executionID string, verbose bool, action string, inputs map[string]string, challengeToken string, sessionData []SessionData) (*FlowStep, *common.ServiceError)) *FlowExecServiceInterfaceMock_ExecuteByID_Call {
+func (_c *FlowExecServiceInterfaceMock_ExecuteByID_Call) RunAndReturn(run func(ctx context.Context, flowID string, executionID string, verbose bool, action string, inputs map[string]string, challengeToken string, sessionData []flowexec.SessionData) (*flowexec.FlowStep, *common.ServiceError)) *FlowExecServiceInterfaceMock_ExecuteByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ExecuteSystemFlow provides a mock function for the type FlowExecServiceInterfaceMock
-func (_mock *FlowExecServiceInterfaceMock) ExecuteSystemFlow(ctx context.Context, sysCtx *common0.SystemFlowContext) (*common0.SystemFlowResult, *common.ServiceError) {
+func (_mock *FlowExecServiceInterfaceMock) ExecuteSystemFlow(ctx context.Context, sysCtx *flow.SystemFlowContext) (*flow.SystemFlowResult, *common.ServiceError) {
 	ret := _mock.Called(ctx, sysCtx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ExecuteSystemFlow")
 	}
 
-	var r0 *common0.SystemFlowResult
+	var r0 *flow.SystemFlowResult
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *common0.SystemFlowContext) (*common0.SystemFlowResult, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *flow.SystemFlowContext) (*flow.SystemFlowResult, *common.ServiceError)); ok {
 		return returnFunc(ctx, sysCtx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *common0.SystemFlowContext) *common0.SystemFlowResult); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *flow.SystemFlowContext) *flow.SystemFlowResult); ok {
 		r0 = returnFunc(ctx, sysCtx)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*common0.SystemFlowResult)
+			r0 = ret.Get(0).(*flow.SystemFlowResult)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *common0.SystemFlowContext) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *flow.SystemFlowContext) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, sysCtx)
 	} else {
 		if ret.Get(1) != nil {
@@ -321,20 +322,20 @@ type FlowExecServiceInterfaceMock_ExecuteSystemFlow_Call struct {
 
 // ExecuteSystemFlow is a helper method to define mock.On call
 //   - ctx context.Context
-//   - sysCtx *common0.SystemFlowContext
+//   - sysCtx *flow.SystemFlowContext
 func (_e *FlowExecServiceInterfaceMock_Expecter) ExecuteSystemFlow(ctx any, sysCtx any) *FlowExecServiceInterfaceMock_ExecuteSystemFlow_Call {
 	return &FlowExecServiceInterfaceMock_ExecuteSystemFlow_Call{Call: _e.mock.On("ExecuteSystemFlow", ctx, sysCtx)}
 }
 
-func (_c *FlowExecServiceInterfaceMock_ExecuteSystemFlow_Call) Run(run func(ctx context.Context, sysCtx *common0.SystemFlowContext)) *FlowExecServiceInterfaceMock_ExecuteSystemFlow_Call {
+func (_c *FlowExecServiceInterfaceMock_ExecuteSystemFlow_Call) Run(run func(ctx context.Context, sysCtx *flow.SystemFlowContext)) *FlowExecServiceInterfaceMock_ExecuteSystemFlow_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *common0.SystemFlowContext
+		var arg1 *flow.SystemFlowContext
 		if args[1] != nil {
-			arg1 = args[1].(*common0.SystemFlowContext)
+			arg1 = args[1].(*flow.SystemFlowContext)
 		}
 		run(
 			arg0,
@@ -344,12 +345,12 @@ func (_c *FlowExecServiceInterfaceMock_ExecuteSystemFlow_Call) Run(run func(ctx 
 	return _c
 }
 
-func (_c *FlowExecServiceInterfaceMock_ExecuteSystemFlow_Call) Return(systemFlowResult *common0.SystemFlowResult, serviceError *common.ServiceError) *FlowExecServiceInterfaceMock_ExecuteSystemFlow_Call {
+func (_c *FlowExecServiceInterfaceMock_ExecuteSystemFlow_Call) Return(systemFlowResult *flow.SystemFlowResult, serviceError *common.ServiceError) *FlowExecServiceInterfaceMock_ExecuteSystemFlow_Call {
 	_c.Call.Return(systemFlowResult, serviceError)
 	return _c
 }
 
-func (_c *FlowExecServiceInterfaceMock_ExecuteSystemFlow_Call) RunAndReturn(run func(ctx context.Context, sysCtx *common0.SystemFlowContext) (*common0.SystemFlowResult, *common.ServiceError)) *FlowExecServiceInterfaceMock_ExecuteSystemFlow_Call {
+func (_c *FlowExecServiceInterfaceMock_ExecuteSystemFlow_Call) RunAndReturn(run func(ctx context.Context, sysCtx *flow.SystemFlowContext) (*flow.SystemFlowResult, *common.ServiceError)) *FlowExecServiceInterfaceMock_ExecuteSystemFlow_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -429,26 +430,26 @@ func (_c *FlowExecServiceInterfaceMock_GetExecutionPosition_Call) RunAndReturn(r
 }
 
 // InitiateAndExecute provides a mock function for the type FlowExecServiceInterfaceMock
-func (_mock *FlowExecServiceInterfaceMock) InitiateAndExecute(ctx context.Context, initContext *FlowInitContext) (*FlowStep, *common.ServiceError) {
+func (_mock *FlowExecServiceInterfaceMock) InitiateAndExecute(ctx context.Context, initContext *flowexec.FlowInitContext) (*flowexec.FlowStep, *common.ServiceError) {
 	ret := _mock.Called(ctx, initContext)
 
 	if len(ret) == 0 {
 		panic("no return value specified for InitiateAndExecute")
 	}
 
-	var r0 *FlowStep
+	var r0 *flowexec.FlowStep
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *FlowInitContext) (*FlowStep, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *flowexec.FlowInitContext) (*flowexec.FlowStep, *common.ServiceError)); ok {
 		return returnFunc(ctx, initContext)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *FlowInitContext) *FlowStep); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *flowexec.FlowInitContext) *flowexec.FlowStep); ok {
 		r0 = returnFunc(ctx, initContext)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*FlowStep)
+			r0 = ret.Get(0).(*flowexec.FlowStep)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *FlowInitContext) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *flowexec.FlowInitContext) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, initContext)
 	} else {
 		if ret.Get(1) != nil {
@@ -465,20 +466,20 @@ type FlowExecServiceInterfaceMock_InitiateAndExecute_Call struct {
 
 // InitiateAndExecute is a helper method to define mock.On call
 //   - ctx context.Context
-//   - initContext *FlowInitContext
+//   - initContext *flowexec.FlowInitContext
 func (_e *FlowExecServiceInterfaceMock_Expecter) InitiateAndExecute(ctx any, initContext any) *FlowExecServiceInterfaceMock_InitiateAndExecute_Call {
 	return &FlowExecServiceInterfaceMock_InitiateAndExecute_Call{Call: _e.mock.On("InitiateAndExecute", ctx, initContext)}
 }
 
-func (_c *FlowExecServiceInterfaceMock_InitiateAndExecute_Call) Run(run func(ctx context.Context, initContext *FlowInitContext)) *FlowExecServiceInterfaceMock_InitiateAndExecute_Call {
+func (_c *FlowExecServiceInterfaceMock_InitiateAndExecute_Call) Run(run func(ctx context.Context, initContext *flowexec.FlowInitContext)) *FlowExecServiceInterfaceMock_InitiateAndExecute_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *FlowInitContext
+		var arg1 *flowexec.FlowInitContext
 		if args[1] != nil {
-			arg1 = args[1].(*FlowInitContext)
+			arg1 = args[1].(*flowexec.FlowInitContext)
 		}
 		run(
 			arg0,
@@ -488,18 +489,18 @@ func (_c *FlowExecServiceInterfaceMock_InitiateAndExecute_Call) Run(run func(ctx
 	return _c
 }
 
-func (_c *FlowExecServiceInterfaceMock_InitiateAndExecute_Call) Return(flowStep *FlowStep, serviceError *common.ServiceError) *FlowExecServiceInterfaceMock_InitiateAndExecute_Call {
+func (_c *FlowExecServiceInterfaceMock_InitiateAndExecute_Call) Return(flowStep *flowexec.FlowStep, serviceError *common.ServiceError) *FlowExecServiceInterfaceMock_InitiateAndExecute_Call {
 	_c.Call.Return(flowStep, serviceError)
 	return _c
 }
 
-func (_c *FlowExecServiceInterfaceMock_InitiateAndExecute_Call) RunAndReturn(run func(ctx context.Context, initContext *FlowInitContext) (*FlowStep, *common.ServiceError)) *FlowExecServiceInterfaceMock_InitiateAndExecute_Call {
+func (_c *FlowExecServiceInterfaceMock_InitiateAndExecute_Call) RunAndReturn(run func(ctx context.Context, initContext *flowexec.FlowInitContext) (*flowexec.FlowStep, *common.ServiceError)) *FlowExecServiceInterfaceMock_InitiateAndExecute_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // InitiateFlow provides a mock function for the type FlowExecServiceInterfaceMock
-func (_mock *FlowExecServiceInterfaceMock) InitiateFlow(ctx context.Context, initContext *FlowInitContext) (string, *common.ServiceError) {
+func (_mock *FlowExecServiceInterfaceMock) InitiateFlow(ctx context.Context, initContext *flowexec.FlowInitContext) (string, *common.ServiceError) {
 	ret := _mock.Called(ctx, initContext)
 
 	if len(ret) == 0 {
@@ -508,15 +509,15 @@ func (_mock *FlowExecServiceInterfaceMock) InitiateFlow(ctx context.Context, ini
 
 	var r0 string
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *FlowInitContext) (string, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *flowexec.FlowInitContext) (string, *common.ServiceError)); ok {
 		return returnFunc(ctx, initContext)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *FlowInitContext) string); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *flowexec.FlowInitContext) string); ok {
 		r0 = returnFunc(ctx, initContext)
 	} else {
 		r0 = ret.Get(0).(string)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *FlowInitContext) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *flowexec.FlowInitContext) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, initContext)
 	} else {
 		if ret.Get(1) != nil {
@@ -533,20 +534,20 @@ type FlowExecServiceInterfaceMock_InitiateFlow_Call struct {
 
 // InitiateFlow is a helper method to define mock.On call
 //   - ctx context.Context
-//   - initContext *FlowInitContext
+//   - initContext *flowexec.FlowInitContext
 func (_e *FlowExecServiceInterfaceMock_Expecter) InitiateFlow(ctx any, initContext any) *FlowExecServiceInterfaceMock_InitiateFlow_Call {
 	return &FlowExecServiceInterfaceMock_InitiateFlow_Call{Call: _e.mock.On("InitiateFlow", ctx, initContext)}
 }
 
-func (_c *FlowExecServiceInterfaceMock_InitiateFlow_Call) Run(run func(ctx context.Context, initContext *FlowInitContext)) *FlowExecServiceInterfaceMock_InitiateFlow_Call {
+func (_c *FlowExecServiceInterfaceMock_InitiateFlow_Call) Run(run func(ctx context.Context, initContext *flowexec.FlowInitContext)) *FlowExecServiceInterfaceMock_InitiateFlow_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *FlowInitContext
+		var arg1 *flowexec.FlowInitContext
 		if args[1] != nil {
-			arg1 = args[1].(*FlowInitContext)
+			arg1 = args[1].(*flowexec.FlowInitContext)
 		}
 		run(
 			arg0,
@@ -561,7 +562,7 @@ func (_c *FlowExecServiceInterfaceMock_InitiateFlow_Call) Return(s string, servi
 	return _c
 }
 
-func (_c *FlowExecServiceInterfaceMock_InitiateFlow_Call) RunAndReturn(run func(ctx context.Context, initContext *FlowInitContext) (string, *common.ServiceError)) *FlowExecServiceInterfaceMock_InitiateFlow_Call {
+func (_c *FlowExecServiceInterfaceMock_InitiateFlow_Call) RunAndReturn(run func(ctx context.Context, initContext *flowexec.FlowInitContext) (string, *common.ServiceError)) *FlowExecServiceInterfaceMock_InitiateFlow_Call {
 	_c.Call.Return(run)
 	return _c
 }

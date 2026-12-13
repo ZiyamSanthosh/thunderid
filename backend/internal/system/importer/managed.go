@@ -10,12 +10,15 @@ import (
 	"github.com/thunder-id/thunderid/internal/role"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/managedresource"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
 // withManagedImport marks the context of a managed import, whose writes may change what a control plane
 // deployed and which every service otherwise refuses.
-func withManagedImport(ctx context.Context, request *ImportRequest) context.Context {
+func withManagedImport(ctx context.Context, request *tidimporter.ImportRequest) context.Context {
 	if request.Managed {
 		return managedresource.WithManagedImport(ctx)
 	}
@@ -27,8 +30,8 @@ func withManagedImport(ctx context.Context, request *ImportRequest) context.Cont
 // an agent type alike as a user type. A resource the import wrote but could not mark is reported as failed:
 // left unmarked it would stay editable, and the control plane deploys it again.
 func (s *importService) markManaged(
-	ctx context.Context, request *ImportRequest, resourceType string, outcome ImportItemOutcome,
-) ImportItemOutcome {
+	ctx context.Context, request *tidimporter.ImportRequest, resourceType string, outcome tidimporter.ImportItemOutcome,
+) tidimporter.ImportItemOutcome {
 	if s.managed == nil || !request.Managed || request.DryRun || outcome.Status != statusSuccess {
 		return outcome
 	}
@@ -65,7 +68,7 @@ func (s *importService) refuseUnmarkedAdoption(
 }
 
 // managedID is what a resource is marked by: its id, or its name for a resource that has none.
-func managedID(outcome ImportItemOutcome) string {
+func managedID(outcome tidimporter.ImportItemOutcome) string {
 	if outcome.ResourceID != "" {
 		return outcome.ResourceID
 	}
@@ -74,18 +77,18 @@ func managedID(outcome ImportItemOutcome) string {
 
 // managedPartsOf reads a deletion of the members of a group, or the assignees of a role, as the resource
 // those entries are recorded under, the collection, and their keys. A deletion of anything else is not one.
-func managedPartsOf(deletion ResourceDeletion) (resourceType, part string, keys []string, ok bool) {
+func managedPartsOf(deletion tidimporter.ResourceDeletion) (resourceType, part string, keys []string, ok bool) {
 	switch deletion.ResourceType {
 	case removalTypeGroupMember:
 		resourceType, part = managedresource.TypeGroup, managedresource.PartMember
 		for _, member := range deletion.Members {
-			keys = append(keys, group.MemberKey(group.Member{ID: member.ID, Type: group.MemberType(member.Type)}))
+			keys = append(keys, group.MemberKey(tidgroup.Member{ID: member.ID, Type: tidgroup.MemberType(member.Type)}))
 		}
 	case removalTypeRoleAssignment:
 		resourceType, part = managedresource.TypeRole, managedresource.PartAssignment
 		for _, member := range deletion.Members {
 			keys = append(keys, role.AssignmentKey(
-				role.RoleAssignment{ID: member.ID, Type: role.AssigneeType(member.Type), OUID: member.OUID}))
+				tidrole.RoleAssignment{ID: member.ID, Type: tidrole.AssigneeType(member.Type), OUID: member.OUID}))
 		}
 	default:
 		return "", "", nil, false
@@ -96,7 +99,10 @@ func managedPartsOf(deletion ResourceDeletion) (resourceType, part string, keys 
 // unmarkManaged forgets a resource a managed import removed. Only a managed import gets this far with
 // a managed resource; any other import is refused it before the delete.
 func (s *importService) unmarkManaged(
-	ctx context.Context, deletion ResourceDeletion, outcome ImportItemOutcome) ImportItemOutcome {
+	ctx context.Context,
+	deletion tidimporter.ResourceDeletion,
+	outcome tidimporter.ImportItemOutcome,
+) tidimporter.ImportItemOutcome {
 	if s.managed == nil || !managedresource.IsManagedImport(ctx) {
 		return outcome
 	}
@@ -126,7 +132,7 @@ func (s *importService) unmarkManaged(
 // recorded as deployed. Members added on this deployment are left as they are. Outside a managed
 // import it does nothing.
 func (s *importService) reconcileManagedMembers(
-	ctx context.Context, groupID string, sent []group.Member) *tidcommon.ServiceError {
+	ctx context.Context, groupID string, sent []tidgroup.Member) *tidcommon.ServiceError {
 	if s.managed == nil || !managedresource.IsManagedImport(ctx) {
 		return nil
 	}
@@ -141,7 +147,7 @@ func (s *importService) reconcileManagedMembers(
 		sentKeys = append(sentKeys, group.MemberKey(member))
 	}
 	sentSet, previousSet := keySet(sentKeys), keySet(previous)
-	var stale []group.Member
+	var stale []tidgroup.Member
 	var staleKeys []string
 	for _, key := range previous {
 		if _, kept := sentSet[key]; kept {
@@ -157,7 +163,7 @@ func (s *importService) reconcileManagedMembers(
 	// One by one, so a member that no longer exists, as a user the same deploy removed does not, is
 	// taken as already gone rather than failing the rest.
 	for _, member := range stale {
-		_, svcErr := s.groupService.RemoveGroupMembers(ctx, groupID, []group.Member{member})
+		_, svcErr := s.groupService.RemoveGroupMembers(ctx, groupID, []tidgroup.Member{member})
 		if svcErr != nil && svcErr.Code != group.ErrorInvalidMemberID.Code &&
 			svcErr.Code != group.ErrorInvalidGroupMemberID.Code {
 			return svcErr
@@ -183,7 +189,7 @@ func (s *importService) reconcileManagedMembers(
 // and not sent any more is removed, and every one sent is recorded as deployed. Assignments made on this
 // deployment are left as they are. Outside a managed import it does nothing.
 func (s *importService) reconcileManagedAssignments(
-	ctx context.Context, roleID string, sent []role.RoleAssignment) *tidcommon.ServiceError {
+	ctx context.Context, roleID string, sent []tidrole.RoleAssignment) *tidcommon.ServiceError {
 	if s.managed == nil || !managedresource.IsManagedImport(ctx) {
 		return nil
 	}
@@ -211,7 +217,7 @@ func (s *importService) reconcileManagedAssignments(
 		// One by one, so an assignee that no longer exists, as one the same deploy removed does not, is
 		// taken as already unassigned rather than failing the rest.
 		svcErr := s.roleAssignmentService.RemoveAssignments(ctx, roleID, stale.OUID,
-			[]role.RoleAssignment{{ID: stale.ID, Type: stale.Type}})
+			[]tidrole.RoleAssignment{{ID: stale.ID, Type: stale.Type}})
 		if svcErr != nil && svcErr.Code != role.ErrorInvalidAssignmentID.Code &&
 			svcErr.Code != role.ErrorRoleAssignmentNotFound.Code {
 			return svcErr

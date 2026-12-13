@@ -6,16 +6,6 @@ package common
 
 import "time"
 
-// FlowStepType defines the type of a step in the flow execution.
-type FlowStepType string
-
-const (
-	// StepTypeView represents a step in the flow that requires user interaction.
-	StepTypeView FlowStepType = "VIEW"
-	// StepTypeRedirection represents a step in the flow that redirects the user to another URL.
-	StepTypeRedirection FlowStepType = "REDIRECTION"
-)
-
 // NodeType defines the node types in the flow execution.
 type NodeType string
 

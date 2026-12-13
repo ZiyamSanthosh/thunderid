@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+
+	tidconsent "github.com/thunder-id/thunderid/pkg/thunderid/services/consent"
 )
 
 type ConsentModelTestSuite struct {
@@ -19,11 +21,11 @@ func TestConsentModelTestSuite(t *testing.T) {
 
 func (s *ConsentModelTestSuite) TestConsentStatus_IsValid() {
 	cases := []struct {
-		status ConsentStatus
+		status tidconsent.ConsentStatus
 		valid  bool
 	}{
-		{ConsentStatusActive, true},
-		{ConsentStatusExpired, true},
+		{tidconsent.ConsentStatusActive, true},
+		{tidconsent.ConsentStatusExpired, true},
 		{"UNKNOWN", false},
 		{"", false},
 	}
@@ -34,11 +36,11 @@ func (s *ConsentModelTestSuite) TestConsentStatus_IsValid() {
 
 func (s *ConsentModelTestSuite) TestNamespace_IsValid() {
 	cases := []struct {
-		namespace Namespace
+		namespace tidconsent.Namespace
 		valid     bool
 	}{
-		{NamespaceAttribute, true},
-		{NamespacePermission, true},
+		{tidconsent.NamespaceAttribute, true},
+		{tidconsent.NamespacePermission, true},
 		{"other", false},
 		{"", false},
 	}
@@ -49,11 +51,11 @@ func (s *ConsentModelTestSuite) TestNamespace_IsValid() {
 
 func (s *ConsentModelTestSuite) TestConsentAuthorizationType_IsValid() {
 	cases := []struct {
-		authType ConsentAuthorizationType
+		authType tidconsent.ConsentAuthorizationType
 		valid    bool
 	}{
-		{AuthorizationTypeAuthorization, true},
-		{AuthorizationTypeReAuthorization, true},
+		{tidconsent.AuthorizationTypeAuthorization, true},
+		{tidconsent.AuthorizationTypeReAuthorization, true},
 		{"OTHER", false},
 		{"", false},
 	}
@@ -64,12 +66,12 @@ func (s *ConsentModelTestSuite) TestConsentAuthorizationType_IsValid() {
 
 func (s *ConsentModelTestSuite) TestConsentAuthorizationStatus_IsValid() {
 	cases := []struct {
-		status ConsentAuthorizationStatus
+		status tidconsent.ConsentAuthorizationStatus
 		valid  bool
 	}{
-		{AuthorizationStatusCreated, true},
-		{AuthorizationStatusApproved, true},
-		{AuthorizationStatusRejected, true},
+		{tidconsent.AuthorizationStatusCreated, true},
+		{tidconsent.AuthorizationStatusApproved, true},
+		{tidconsent.AuthorizationStatusRejected, true},
 		{"OTHER", false},
 		{"", false},
 	}

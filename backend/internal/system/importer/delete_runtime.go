@@ -9,12 +9,14 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/thunder-id/thunderid/internal/entitytype"
-	"github.com/thunder-id/thunderid/internal/group"
 	"github.com/thunder-id/thunderid/internal/idp"
-	"github.com/thunder-id/thunderid/internal/notificationtemplate"
 	"github.com/thunder-id/thunderid/internal/role"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -22,11 +24,11 @@ import (
 // in reverse dependency order (dependents before their dependencies) so that referential guards, such
 // as a flow still referencing a connection, do not reject an otherwise valid prune.
 func (s *importService) deleteResources(
-	ctx context.Context, deletions []ResourceDeletion, options *ImportOptions, dryRun bool,
-) ([]ImportItemOutcome, int, int) {
+	ctx context.Context, deletions []tidimporter.ResourceDeletion, options *tidimporter.ImportOptions, dryRun bool,
+) ([]tidimporter.ImportItemOutcome, int, int) {
 	ordered := orderDeletionsByDependencies(deletions)
 
-	outcomes := make([]ImportItemOutcome, 0, len(ordered))
+	outcomes := make([]tidimporter.ImportItemOutcome, 0, len(ordered))
 	deleted := 0
 	failed := 0
 	for _, deletion := range ordered {
@@ -56,7 +58,7 @@ func (s *importService) deleteResources(
 // the operator of the deployment, who has the logs and not the response: an import that reports two
 // failures out of forty is otherwise something they can see happened but not diagnose.
 func (s *importService) logDeletionFailure(
-	ctx context.Context, deletion ResourceDeletion, outcome ImportItemOutcome) {
+	ctx context.Context, deletion tidimporter.ResourceDeletion, outcome tidimporter.ImportItemOutcome) {
 	fields := []log.Field{
 		log.String("resourceType", deletion.ResourceType),
 		log.String("resourceID", deletion.ID),
@@ -70,7 +72,7 @@ func (s *importService) logDeletionFailure(
 
 // orderDeletionsByDependencies sorts deletions into the reverse of the import dependency order. A
 // role's assignees and a group's members are taken off first, while every one of them still exists.
-func orderDeletionsByDependencies(deletions []ResourceDeletion) []ResourceDeletion {
+func orderDeletionsByDependencies(deletions []tidimporter.ResourceDeletion) []tidimporter.ResourceDeletion {
 	priority := make(map[string]int, len(resourceDependencyOrder)+2)
 	for i, resourceType := range resourceDependencyOrder {
 		priority[resourceType] = i
@@ -78,7 +80,7 @@ func orderDeletionsByDependencies(deletions []ResourceDeletion) []ResourceDeleti
 	priority[removalTypeRoleAssignment] = len(resourceDependencyOrder)
 	priority[removalTypeGroupMember] = len(resourceDependencyOrder)
 
-	ordered := make([]ResourceDeletion, len(deletions))
+	ordered := make([]tidimporter.ResourceDeletion, len(deletions))
 	copy(ordered, deletions)
 
 	sort.SliceStable(ordered, func(i, j int) bool {
@@ -104,9 +106,9 @@ func orderDeletionsByDependencies(deletions []ResourceDeletion) []ResourceDeleti
 // what the caller counts, so the count is of deletions that completed rather than of resources
 // verified gone, which most services cannot tell it.
 func (s *importService) deleteRuntimeResource(
-	ctx context.Context, deletion ResourceDeletion, dryRun bool,
-) (ImportItemOutcome, bool) {
-	outcome := ImportItemOutcome{
+	ctx context.Context, deletion tidimporter.ResourceDeletion, dryRun bool,
+) (tidimporter.ImportItemOutcome, bool) {
+	outcome := tidimporter.ImportItemOutcome{
 		ResourceType: deletion.ResourceType,
 		ResourceID:   deletion.ID,
 		Operation:    operationDelete,
@@ -228,7 +230,7 @@ func (s *importService) deleterFor(resourceType string) deleteFunc {
 
 // namesEveryMember reports whether a removal of a role's assignees or a group's members names at least
 // one, each by its id and type, and each of a role's in the organization unit it was assigned in.
-func namesEveryMember(deletion ResourceDeletion) bool {
+func namesEveryMember(deletion tidimporter.ResourceDeletion) bool {
 	if len(deletion.Members) == 0 {
 		return false
 	}
@@ -243,7 +245,7 @@ func namesEveryMember(deletion ResourceDeletion) bool {
 
 // memberRemoverFor returns the removal of the assignees or members a deletion names from the role or
 // group it names, or nil when this deployment cannot make it.
-func (s *importService) memberRemoverFor(deletion ResourceDeletion) deleteFunc {
+func (s *importService) memberRemoverFor(deletion tidimporter.ResourceDeletion) deleteFunc {
 	switch deletion.ResourceType {
 	case removalTypeRoleAssignment:
 		if s.roleAssignmentService != nil {
@@ -287,8 +289,8 @@ func (s *importService) appearanceDeleterFor(resourceType string) deleteFunc {
 // as it was. One that no longer holds the role there directly is already off it and is skipped, such as
 // one deleted since or one in a unit the role is no longer shared with.
 func (s *importService) removeRoleAssignments(
-	ctx context.Context, roleID string, members []RemovedMember) *tidcommon.ServiceError {
-	gone := map[string][]role.RoleAssignment{}
+	ctx context.Context, roleID string, members []tidimporter.RemovedMember) *tidcommon.ServiceError {
+	gone := map[string][]tidrole.RoleAssignment{}
 	units := []string{}
 	for _, member := range members {
 		held, svcErr := s.roleAssignmentService.GetDirectAssignment(ctx, roleID, member.OUID, member.ID)
@@ -305,7 +307,7 @@ func (s *importService) removeRoleAssignments(
 		if _, listed := gone[member.OUID]; !listed {
 			units = append(units, member.OUID)
 		}
-		gone[member.OUID] = append(gone[member.OUID], role.RoleAssignment{ID: held.ID, Type: held.Type})
+		gone[member.OUID] = append(gone[member.OUID], tidrole.RoleAssignment{ID: held.ID, Type: held.Type})
 	}
 	for _, unit := range units {
 		for batch := range slices.Chunk(gone[unit], role.MaxRemovedAssignments) {
@@ -320,15 +322,15 @@ func (s *importService) removeRoleAssignments(
 // removeGroupMembers takes members off a group. One that is no longer a member, such as one deleted
 // since, is already off it and is skipped.
 func (s *importService) removeGroupMembers(
-	ctx context.Context, groupID string, members []RemovedMember) *tidcommon.ServiceError {
-	gone := make([]group.Member, 0, len(members))
+	ctx context.Context, groupID string, members []tidimporter.RemovedMember) *tidcommon.ServiceError {
+	gone := make([]tidgroup.Member, 0, len(members))
 	for _, member := range members {
 		held, svcErr := s.groupService.GetDirectGroupMember(ctx, groupID, member.ID)
 		if svcErr != nil {
 			return svcErr
 		}
 		if held != nil {
-			gone = append(gone, group.Member{ID: member.ID, Type: group.MemberType(member.Type)})
+			gone = append(gone, tidgroup.Member{ID: member.ID, Type: tidgroup.MemberType(member.Type)})
 		}
 	}
 	if len(gone) == 0 {
@@ -342,8 +344,8 @@ func (s *importService) removeGroupMembers(
 // channels and the delete treats an absent template as already deleted, so only its own channel
 // removes anything.
 func (s *importService) deleteNotificationTemplate(ctx context.Context, id string) *tidcommon.ServiceError {
-	for _, channel := range []notificationtemplate.ChannelType{
-		notificationtemplate.ChannelTypeEmail, notificationtemplate.ChannelTypeSMS,
+	for _, channel := range []tidnotificationtemplate.ChannelType{
+		tidnotificationtemplate.ChannelTypeEmail, tidnotificationtemplate.ChannelTypeSMS,
 	} {
 		if svcErr := s.notifTemplateService.DeleteTemplate(ctx, channel, id); svcErr != nil {
 			return svcErr
@@ -371,9 +373,9 @@ func (s *importService) verifiableCredentialDeleterFor(resourceType string) dele
 // entityTypeDeleter deletes an entity type within the category its resource type names, which is how
 // user_type and agent_type, imported as separate resource types, are removed as separate ones too.
 func (s *importService) entityTypeDeleter(resourceType string) deleteFunc {
-	category := entitytype.TypeCategoryUser
+	category := tidentitytype.TypeCategoryUser
 	if resourceType == resourceTypeAgentType {
-		category = entitytype.TypeCategoryAgent
+		category = tidentitytype.TypeCategoryAgent
 	}
 	return func(ctx context.Context, id string) *tidcommon.ServiceError {
 		return s.entityTypeService.DeleteEntityType(ctx, category, id)

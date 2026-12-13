@@ -12,15 +12,16 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/application/model"
 	"github.com/thunder-id/thunderid/internal/entity"
-	"github.com/thunder-id/thunderid/internal/identitygovernance"
 	inboundmodel "github.com/thunder-id/thunderid/internal/inboundclient/model"
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
-	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
@@ -77,7 +78,7 @@ func (s *ApplicationAuthzTestSuite) SetupTest() {
 	s.entities = entitymock.NewEntityServiceInterfaceMock(s.T())
 	s.sharing = sharingmock.NewSharingServiceInterfaceMock(s.T())
 	governance := identitygovernancemock.NewIdentityGovernanceServiceInterfaceMock(s.T())
-	governance.EXPECT().ReadEntityAccess(mock.Anything, mock.Anything).Return(identitygovernance.AccessRead{
+	governance.EXPECT().ReadEntityAccess(mock.Anything, mock.Anything).Return(tidgovernance.AccessRead{
 		Status: providers.AccessStatusReport{Value: providers.AccessStatusActive},
 	}).Maybe()
 	s.svc = &applicationService{
@@ -130,7 +131,7 @@ func (s *ApplicationAuthzTestSuite) TestCreateSharingPolicy_InitiatedByOtherOU()
 	s.storedApplication(authzOwnOU)
 
 	_, svcErr := s.svc.CreateSharingPolicy(context.Background(), authzAppID,
-		sharing.PolicyRequest{InitiatingOUID: authzOtherOU})
+		tidsharing.PolicyRequest{InitiatingOUID: authzOtherOU})
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
 	s.sharing.AssertNotCalled(s.T(), "CreatePolicy", mock.Anything, mock.Anything, mock.Anything,
@@ -140,7 +141,7 @@ func (s *ApplicationAuthzTestSuite) TestCreateSharingPolicy_InitiatedByOtherOU()
 func (s *ApplicationAuthzTestSuite) TestListSharingPolicies_OnlyOwnInitiated() {
 	expectOwnOUOnly(s.authz, security.ActionReadApplication)
 	s.storedApplication(authzOtherOU)
-	s.sharing.On("ListPolicies", mock.Anything, ApplicationSharingType, authzAppID).Return([]sharing.Policy{
+	s.sharing.On("ListPolicies", mock.Anything, ApplicationSharingType, authzAppID).Return([]tidsharing.Policy{
 		{ID: "p-other", InitiatingOUID: authzOtherOU},
 		{ID: "p-own", InitiatingOUID: authzOwnOU},
 	}, nil)
@@ -155,7 +156,7 @@ func (s *ApplicationAuthzTestSuite) TestListSharingPolicies_OnlyOwnInitiated() {
 func (s *ApplicationAuthzTestSuite) TestGetApplicationList_OwnOUOnly() {
 	expectOwnOUOnly(s.authz, security.ActionListApplications)
 	s.entities.On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryApp, authzOwnOU,
-		entity.OUEntityScopeAll, mock.Anything, 0, mock.Anything).Return(&entity.OUEntityPage{}, nil)
+		tidentity.OUEntityScopeAll, mock.Anything, 0, mock.Anything).Return(&tidentity.OUEntityPage{}, nil)
 
 	resp, svcErr := s.svc.GetApplicationList(context.Background(), nil)
 	s.Require().Nil(svcErr)
@@ -165,13 +166,13 @@ func (s *ApplicationAuthzTestSuite) TestGetApplicationList_OwnOUOnly() {
 }
 
 // updateRequest is an update of the stored application that names the given organization unit.
-func (s *ApplicationAuthzTestSuite) updateRequest(ouID string) *model.ApplicationDTO {
+func (s *ApplicationAuthzTestSuite) updateRequest(ouID string) *tidapplication.ApplicationDTO {
 	s.entities.On("IsEntityDeclarative", mock.Anything, authzAppID).Return(false, nil).Maybe()
 	s.entities.On("IdentifyEntity", mock.Anything, mock.Anything).Return((*string)(nil), entity.ErrEntityNotFound).
 		Maybe()
 	s.inbound.On("ResolveInboundAuthProfileHandles", mock.Anything, mock.Anything).Return(nil).Maybe()
 	s.ous.On("IsOrganizationUnitExists", mock.Anything, mock.Anything).Return(true, nil).Maybe()
-	return &model.ApplicationDTO{Name: "app", OUID: ouID}
+	return &tidapplication.ApplicationDTO{Name: "app", OUID: ouID}
 }
 
 func (s *ApplicationAuthzTestSuite) TestUpdateApplication_OtherOU() {

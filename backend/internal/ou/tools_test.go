@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -31,7 +32,7 @@ func (suite *OUToolsTestSuite) TestListOrganizationUnits_Success() {
 	tools := &ouTools{ouService: mockService}
 
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	expectedOUs := []OrganizationUnitBasic{
+	expectedOUs := []tidou.OrganizationUnitBasic{
 		{
 			ID:          "ou1",
 			Handle:      "engineering",
@@ -53,7 +54,7 @@ func (suite *OUToolsTestSuite) TestListOrganizationUnits_Success() {
 	}
 
 	mockService.On("GetOrganizationUnitList", mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-		Return(&OrganizationUnitListResponse{
+		Return(&tidou.OrganizationUnitListResponse{
 			TotalResults:      2,
 			OrganizationUnits: expectedOUs,
 		}, nil)
@@ -146,9 +147,9 @@ func (suite *OUToolsTestSuite) TestListOrganizationUnitsInProject() {
 	tools := &ouTools{ouService: mockService}
 	mockService.On("GetOrganizationUnitListByProject", mock.Anything, "project-1", mock.Anything, 0,
 		(*tidcommon.FilterGroup)(nil)).
-		Return(&OrganizationUnitListResponse{
+		Return(&tidou.OrganizationUnitListResponse{
 			TotalResults:      1,
-			OrganizationUnits: []OrganizationUnitBasic{{ID: "ou1", ProjectID: "project-1"}},
+			OrganizationUnits: []tidou.OrganizationUnitBasic{{ID: "ou1", ProjectID: "project-1"}},
 		}, nil).Once()
 
 	_, output, err := tools.listOrganizationUnits(context.Background(), &mcp.CallToolRequest{},

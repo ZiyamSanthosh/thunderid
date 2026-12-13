@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"gopkg.in/yaml.v3"
@@ -112,14 +113,14 @@ func (e *translationExporter) GetResourceByID(ctx context.Context, id string) (
 // ValidateResource validates a translation resource.
 func (e *translationExporter) ValidateResource(ctx context.Context,
 	resource interface{}, id string, logger *log.Logger,
-) (string, *declarativeresource.ExportError) {
+) (string, *tidservices.ExportError) {
 	trans, ok := resource.(*LanguageTranslations)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(e.GetResourceType(), id)
 	}
 
 	if trans.Language == "" || trans.Translations == nil {
-		return "", &declarativeresource.ExportError{
+		return "", &tidservices.ExportError{
 			ResourceType: e.GetResourceType(),
 			ResourceID:   id,
 			Code:         "INVALID_TRANSLATION",

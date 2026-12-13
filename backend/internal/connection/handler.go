@@ -11,15 +11,16 @@ import (
 	"strings"
 
 	"github.com/thunder-id/thunderid/internal/connection/authzenpdp"
-	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
 	"github.com/thunder-id/thunderid/internal/idp"
 	"github.com/thunder-id/thunderid/internal/notification"
-	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
 	"github.com/thunder-id/thunderid/internal/sharing"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/error/apierror"
 	"github.com/thunder-id/thunderid/internal/system/filter"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -272,7 +273,7 @@ func (h *handler) handleListConnections(w http.ResponseWriter, r *http.Request) 
 // createAuthZENPDPConnection creates an AuthZEN PDP connection.
 func (h *handler) createAuthZENPDPConnection(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	req, err := sysutils.DecodeJSONBody[authzenpdp.ConnectionRequest](r)
+	req, err := sysutils.DecodeJSONBody[tidauthzenpdp.ConnectionRequest](r)
 	if err != nil {
 		writeServiceError(ctx, w, &ErrorInvalidRequestFormat)
 		return
@@ -322,7 +323,7 @@ func (h *handler) updateAuthZENPDPConnection(w http.ResponseWriter, r *http.Requ
 		writeServiceError(ctx, w, &authzenpdp.ErrorNotFound)
 		return
 	}
-	req, err := sysutils.DecodeJSONBody[authzenpdp.ConnectionRequest](r)
+	req, err := sysutils.DecodeJSONBody[tidauthzenpdp.ConnectionRequest](r)
 	if err != nil {
 		writeServiceError(ctx, w, &ErrorInvalidRequestFormat)
 		return
@@ -459,7 +460,7 @@ func (h *handler) usagesHTTPConnection(w http.ResponseWriter, r *http.Request) {
 
 // writeHTTPConnection writes an HTTP connection with its secret masked.
 func writeHTTPConnection(ctx context.Context, w http.ResponseWriter, status int,
-	connection *httpconnection.HTTPConnection) {
+	connection *tidhttpconnection.HTTPConnection) {
 	resp, err := httpFromDTO(*connection)
 	if err != nil {
 		writeServiceError(ctx, w, &tidcommon.InternalServerError)
@@ -484,8 +485,8 @@ func (h *handler) handleGetConnectionMeta(w http.ResponseWriter, r *http.Request
 // createSenderConnection decodes a typed request, maps it to a notification-sender DTO via the
 // vendor's mapper, delegates creation, and writes the encoded response.
 func createSenderConnection[Req any, Resp any](h *handler, w http.ResponseWriter, r *http.Request,
-	toDTO func(Req) (*ncommon.NotificationSenderDTO, error),
-	fromDTO func(ncommon.NotificationSenderDTO) (Resp, error)) {
+	toDTO func(Req) (*tidnotificationsender.NotificationSenderDTO, error),
+	fromDTO func(tidnotificationsender.NotificationSenderDTO) (Resp, error)) {
 	ctx := r.Context()
 	req, err := sysutils.DecodeJSONBody[Req](r)
 	if err != nil {
@@ -513,8 +514,8 @@ func createSenderConnection[Req any, Resp any](h *handler, w http.ResponseWriter
 // getSenderConnection fetches a sender of the given type and provider and writes the encoded
 // response.
 func getSenderConnection[Resp any, PResp ownedByOUSetter[Resp]](h *handler, w http.ResponseWriter, r *http.Request,
-	senderType ncommon.NotificationSenderType, provider ncommon.NotificationProviderType,
-	fromDTO func(ncommon.NotificationSenderDTO) (Resp, error)) {
+	senderType tidnotificationsender.NotificationSenderType, provider tidnotificationsender.NotificationProviderType,
+	fromDTO func(tidnotificationsender.NotificationSenderDTO) (Resp, error)) {
 	ctx := r.Context()
 	id := r.PathValue("id")
 	if strings.TrimSpace(id) == "" {
@@ -538,9 +539,9 @@ func getSenderConnection[Resp any, PResp ownedByOUSetter[Resp]](h *handler, w ht
 // updateSenderConnection decodes a typed request, maps it, delegates the update (which preserves
 // any secret the request omits), and writes the encoded response.
 func updateSenderConnection[Req any, Resp any](h *handler, w http.ResponseWriter, r *http.Request,
-	senderType ncommon.NotificationSenderType, provider ncommon.NotificationProviderType,
-	toDTO func(Req) (*ncommon.NotificationSenderDTO, error),
-	fromDTO func(ncommon.NotificationSenderDTO) (Resp, error)) {
+	senderType tidnotificationsender.NotificationSenderType, provider tidnotificationsender.NotificationProviderType,
+	toDTO func(Req) (*tidnotificationsender.NotificationSenderDTO, error),
+	fromDTO func(tidnotificationsender.NotificationSenderDTO) (Resp, error)) {
 	ctx := r.Context()
 	id := r.PathValue("id")
 	if strings.TrimSpace(id) == "" {
@@ -573,35 +574,38 @@ func updateSenderConnection[Req any, Resp any](h *handler, w http.ResponseWriter
 // createSenderHandler binds a vendor's mappers to createSenderConnection, yielding a registerable
 // handler.
 func createSenderHandler[Req any, Resp any](h *handler,
-	toDTO func(Req) (*ncommon.NotificationSenderDTO, error),
-	fromDTO func(ncommon.NotificationSenderDTO) (Resp, error)) http.HandlerFunc {
+	toDTO func(Req) (*tidnotificationsender.NotificationSenderDTO, error),
+	fromDTO func(tidnotificationsender.NotificationSenderDTO) (Resp, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		createSenderConnection(h, w, r, toDTO, fromDTO)
 	}
 }
 
 // getSenderHandler binds a vendor's type, provider and mapper to getSenderConnection.
-func getSenderHandler[Resp any, PResp ownedByOUSetter[Resp]](h *handler, senderType ncommon.NotificationSenderType,
-	provider ncommon.NotificationProviderType,
-	fromDTO func(ncommon.NotificationSenderDTO) (Resp, error)) http.HandlerFunc {
+func getSenderHandler[Resp any, PResp ownedByOUSetter[Resp]](
+	h *handler,
+	senderType tidnotificationsender.NotificationSenderType,
+	provider tidnotificationsender.NotificationProviderType,
+	fromDTO func(tidnotificationsender.NotificationSenderDTO) (Resp, error),
+) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		getSenderConnection[Resp, PResp](h, w, r, senderType, provider, fromDTO)
 	}
 }
 
 // updateSenderHandler binds a vendor's type, provider and mappers to updateSenderConnection.
-func updateSenderHandler[Req any, Resp any](h *handler, senderType ncommon.NotificationSenderType,
-	provider ncommon.NotificationProviderType,
-	toDTO func(Req) (*ncommon.NotificationSenderDTO, error),
-	fromDTO func(ncommon.NotificationSenderDTO) (Resp, error)) http.HandlerFunc {
+func updateSenderHandler[Req any, Resp any](h *handler, senderType tidnotificationsender.NotificationSenderType,
+	provider tidnotificationsender.NotificationProviderType,
+	toDTO func(Req) (*tidnotificationsender.NotificationSenderDTO, error),
+	fromDTO func(tidnotificationsender.NotificationSenderDTO) (Resp, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		updateSenderConnection(h, w, r, senderType, provider, toDTO, fromDTO)
 	}
 }
 
 // listSenderInstances returns a handler that lists the configured senders of a provider.
-func (h *handler) listSenderInstances(senderType ncommon.NotificationSenderType,
-	provider ncommon.NotificationProviderType) http.HandlerFunc {
+func (h *handler) listSenderInstances(senderType tidnotificationsender.NotificationSenderType,
+	provider tidnotificationsender.NotificationProviderType) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		instances, svcErr := h.svc.listSendersByProvider(ctx, senderType, provider)
@@ -614,8 +618,8 @@ func (h *handler) listSenderInstances(senderType ncommon.NotificationSenderType,
 }
 
 // deleteSenderInstance returns a handler that deletes a sender of a provider.
-func (h *handler) deleteSenderInstance(senderType ncommon.NotificationSenderType,
-	provider ncommon.NotificationProviderType) http.HandlerFunc {
+func (h *handler) deleteSenderInstance(senderType tidnotificationsender.NotificationSenderType,
+	provider tidnotificationsender.NotificationProviderType) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		id := r.PathValue("id")
@@ -633,8 +637,8 @@ func (h *handler) deleteSenderInstance(senderType ncommon.NotificationSenderType
 
 // usagesSenderInstance returns a handler that lists the resources referencing a sender of a
 // provider. Drives the pre-delete confirmation dialog.
-func (h *handler) usagesSenderInstance(senderType ncommon.NotificationSenderType,
-	provider ncommon.NotificationProviderType) http.HandlerFunc {
+func (h *handler) usagesSenderInstance(senderType tidnotificationsender.NotificationSenderType,
+	provider tidnotificationsender.NotificationProviderType) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		id := r.PathValue("id")

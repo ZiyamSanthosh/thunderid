@@ -10,6 +10,13 @@ import (
 	"testing"
 	"time"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -23,14 +30,12 @@ import (
 	"github.com/thunder-id/thunderid/internal/cert"
 	"github.com/thunder-id/thunderid/internal/cimd"
 	"github.com/thunder-id/thunderid/internal/entity"
-	"github.com/thunder-id/thunderid/internal/identitygovernance"
 	"github.com/thunder-id/thunderid/internal/inboundclient"
 	inboundmodel "github.com/thunder-id/thunderid/internal/inboundclient/model"
 	oauthconfig "github.com/thunder-id/thunderid/internal/oauth/config"
 	"github.com/thunder-id/thunderid/internal/oauth/oauth2/tokenservice"
 	"github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/project"
-	"github.com/thunder-id/thunderid/internal/serverconfig"
 	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
@@ -173,7 +178,7 @@ func (suite *ServiceTestSuite) setupTestService() (
 	// No client secret so far: an update that supplies one sets it rather than rotating it. A test
 	// about rotation resets this and says what is stored.
 	mockEntityService.On("GetCredentialsByType", mock.Anything, mock.Anything, mock.Anything).
-		Maybe().Return([]entity.StoredCredential{}, noEPErr)
+		Maybe().Return([]tidentity.StoredCredential{}, noEPErr)
 	mockStore.On("Validate", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Maybe().Return(nil)
 	mockStore.On("ResolveInboundAuthProfileHandles", mock.Anything, mock.Anything).Maybe().Return(nil)
@@ -192,7 +197,7 @@ func (suite *ServiceTestSuite) setupTestService() (
 	governance := identitygovernancemock.NewIdentityGovernanceServiceInterfaceMock(suite.T())
 	governance.EXPECT().ReadAccess(mock.Anything, mock.Anything).RunAndReturn(activeReads).Maybe()
 	governance.EXPECT().ReadEntityAccess(mock.Anything, mock.Anything).
-		Return(identitygovernance.AccessRead{
+		Return(tidgovernance.AccessRead{
 			Status: providers.AccessStatusReport{Value: providers.AccessStatusActive},
 		}).Maybe()
 	service := &applicationService{
@@ -224,8 +229,8 @@ func allowAllAuthz(t interface {
 }
 
 // activeReads answers a governance read with ACTIVE for every entity.
-func activeReads(_ context.Context, entities []providers.Entity) []identitygovernance.AccessRead {
-	reads := make([]identitygovernance.AccessRead, len(entities))
+func activeReads(_ context.Context, entities []providers.Entity) []tidgovernance.AccessRead {
+	reads := make([]tidgovernance.AccessRead, len(entities))
 	for i := range reads {
 		reads[i].Status.Value = providers.AccessStatusActive
 	}
@@ -248,9 +253,9 @@ type noopDepRegistry struct{ cascadeErr error }
 func (noopDepRegistry) RegisterProvider(resourcedependency.Provider) {}
 
 func (noopDepRegistry) GetDependencies(
-	context.Context, string, string) (*resourcedependency.DependenciesResponse, error) {
+	context.Context, string, string) (*tidservices.DependenciesResponse, error) {
 	none := 0
-	return &resourcedependency.DependenciesResponse{TotalResults: &none}, nil
+	return &tidservices.DependenciesResponse{TotalResults: &none}, nil
 }
 
 func (r noopDepRegistry) CascadeDelete(context.Context, string, string) (int, error) {
@@ -277,9 +282,9 @@ type recordingDepRegistry struct{ cascadeCalls *int }
 func (recordingDepRegistry) RegisterProvider(resourcedependency.Provider) {}
 
 func (recordingDepRegistry) GetDependencies(
-	context.Context, string, string) (*resourcedependency.DependenciesResponse, error) {
+	context.Context, string, string) (*tidservices.DependenciesResponse, error) {
 	none := 0
-	return &resourcedependency.DependenciesResponse{TotalResults: &none}, nil
+	return &tidservices.DependenciesResponse{TotalResults: &none}, nil
 }
 
 func (r recordingDepRegistry) CascadeDelete(context.Context, string, string) (int, error) {
@@ -635,9 +640,9 @@ func (suite *ServiceTestSuite) TestGetApplicationList_InOrganizationUnit() {
 	service, mockStore := suite.setupTestService()
 
 	resetEntityServiceMethod(service, "GetEntityPageInOU").
-		On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryApp, "ou-1", entity.OUEntityScopeAll,
+		On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryApp, "ou-1", tidentity.OUEntityScopeAll,
 			serverconst.MaxCompositeStoreRecords, 0, map[string]interface{}(nil)).
-		Return(&entity.OUEntityPage{
+		Return(&tidentity.OUEntityPage{
 			Owned:        []providers.Entity{{ID: "owned-app", Category: providers.EntityCategoryApp}},
 			Shared:       []providers.Entity{{ID: "shared-app", Category: providers.EntityCategoryApp}},
 			TotalResults: 2,
@@ -665,9 +670,9 @@ func (suite *ServiceTestSuite) TestGetApplicationList_InOrganizationUnitWithNoAp
 	service, _ := suite.setupTestService()
 
 	resetEntityServiceMethod(service, "GetEntityPageInOU").
-		On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryApp, "ou-1", entity.OUEntityScopeAll,
+		On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryApp, "ou-1", tidentity.OUEntityScopeAll,
 			mock.Anything, 0, mock.Anything).
-		Return(&entity.OUEntityPage{}, nil)
+		Return(&tidentity.OUEntityPage{}, nil)
 
 	result, svcErr := service.GetApplicationList(context.Background(),
 		map[string]interface{}{"ouId": "ou-1"})
@@ -681,7 +686,7 @@ func (suite *ServiceTestSuite) TestGetApplicationList_InOrganizationUnitError() 
 	service, _ := suite.setupTestService()
 
 	resetEntityServiceMethod(service, "GetEntityPageInOU").
-		On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryApp, "ou-1", entity.OUEntityScopeAll,
+		On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryApp, "ou-1", tidentity.OUEntityScopeAll,
 			mock.Anything, 0, mock.Anything).
 		Return(nil, errors.New("db error"))
 
@@ -860,7 +865,7 @@ func (suite *ServiceTestSuite) TestValidateApplication_NilApp() {
 func (suite *ServiceTestSuite) TestValidateApplication_EmptyName() {
 	service, _ := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "",
 		OUID: testOUID,
 	}
@@ -875,7 +880,7 @@ func (suite *ServiceTestSuite) TestValidateApplication_EmptyName() {
 func (suite *ServiceTestSuite) TestValidateApplication_ExistingName() {
 	service, _ := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Existing App",
 		OUID: testOUID,
 	}
@@ -896,7 +901,7 @@ func (suite *ServiceTestSuite) TestValidateApplication_ExistingName() {
 func (suite *ServiceTestSuite) TestValidateApplicationForUpdate_EmptyAppID() {
 	service, _ := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 	}
@@ -923,7 +928,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationForUpdate_NilApp() {
 func (suite *ServiceTestSuite) TestValidateApplicationForUpdate_EmptyName() {
 	service, _ := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "",
 		OUID: testOUID,
 	}
@@ -949,7 +954,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationForUpdate_ApplicationNotFo
 
 	service, mockStore := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 	}
@@ -978,7 +983,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationForUpdate_ApplicationNilFr
 
 	service, mockStore := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 	}
@@ -1006,7 +1011,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationForUpdate_StoreError() {
 
 	service, mockStore := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 	}
@@ -1035,7 +1040,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationForUpdate_NameConflict() {
 
 	service, mockStore := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "New Name",
 		OUID: testOUID,
 	}
@@ -1085,7 +1090,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationForUpdate_NameCheckStoreEr
 		Name: "Old Name",
 	}
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "New Name",
 		OUID: testOUID,
 	}
@@ -1122,7 +1127,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationForUpdate_Success() {
 		Name: "Test App",
 	}
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name:    "Test App",
 		OUID:    testOUID,
 		URL:     "https://example.com",
@@ -1156,13 +1161,13 @@ func (suite *ServiceTestSuite) TestValidateApplicationForUpdate_TypeImmutable() 
 	existingApp := &model.ApplicationProcessedDTO{
 		ID:   testServiceAppID,
 		Name: "Test App",
-		Type: model.ApplicationTypeMobile,
+		Type: tidapplication.ApplicationTypeMobile,
 	}
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name:    "Test App",
 		OUID:    testOUID,
-		Type:    model.ApplicationTypeBrowser,
+		Type:    tidapplication.ApplicationTypeBrowser,
 		URL:     "https://example.com",
 		LogoURL: "https://example.com/logo.png",
 	}
@@ -1192,10 +1197,10 @@ func (suite *ServiceTestSuite) TestValidateApplicationForUpdate_TypeInheritedWhe
 	existingApp := &model.ApplicationProcessedDTO{
 		ID:   testServiceAppID,
 		Name: "Test App",
-		Type: model.ApplicationTypeMobile,
+		Type: tidapplication.ApplicationTypeMobile,
 	}
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name:    "Test App",
 		OUID:    testOUID,
 		URL:     "https://example.com",
@@ -1208,7 +1213,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationForUpdate_TypeInheritedWhe
 
 	require.Nil(suite.T(), svcErr)
 	assert.NotNil(suite.T(), result)
-	assert.Equal(suite.T(), model.ApplicationTypeMobile, app.Type)
+	assert.Equal(suite.T(), tidapplication.ApplicationTypeMobile, app.Type)
 }
 
 func (suite *ServiceTestSuite) TestDeleteApplication_EmptyAppID() {
@@ -1476,7 +1481,7 @@ func (suite *ServiceTestSuite) TestDeleteApplication_EntityLoadError() {
 }
 
 func (suite *ServiceTestSuite) TestValidateOAuthParamsForCreateAndUpdate_EmptyInboundAuth() {
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 	}
@@ -1488,7 +1493,7 @@ func (suite *ServiceTestSuite) TestValidateOAuthParamsForCreateAndUpdate_EmptyIn
 }
 
 func (suite *ServiceTestSuite) TestValidateOAuthParamsForCreateAndUpdate_InvalidType() {
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1505,7 +1510,7 @@ func (suite *ServiceTestSuite) TestValidateOAuthParamsForCreateAndUpdate_Invalid
 }
 
 func (suite *ServiceTestSuite) TestValidateOAuthParamsForCreateAndUpdate_NilOAuthConfig() {
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1527,7 +1532,7 @@ func (suite *ServiceTestSuite) TestValidateOAuthParamsForCreateAndUpdate_WithDef
 	require.NoError(suite.T(), config.InitializeServerRuntime("/tmp/test", &config.Config{}))
 	defer config.ResetServerRuntime()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1561,7 +1566,7 @@ func (suite *ServiceTestSuite) TestValidateOAuthParamsForCreateAndUpdate_WithRes
 	require.NoError(suite.T(), config.InitializeServerRuntime("/tmp/test", &config.Config{}))
 	defer config.ResetServerRuntime()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1590,7 +1595,7 @@ func (suite *ServiceTestSuite) TestValidateOAuthParamsForCreateAndUpdate_WithGra
 	require.NoError(suite.T(), config.InitializeServerRuntime("/tmp/test", &config.Config{}))
 	defer config.ResetServerRuntime()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1683,7 +1688,7 @@ func (suite *ServiceTestSuite) TestValidateOAuthParamsForCreateAndUpdate_PublicC
 	require.NoError(suite.T(), config.InitializeServerRuntime("/tmp/test", &config.Config{}))
 	defer config.ResetServerRuntime()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1709,7 +1714,7 @@ func (suite *ServiceTestSuite) TestValidateOAuthParamsForCreateAndUpdate_PublicC
 }
 
 func (suite *ServiceTestSuite) TestValidateOAuthParamsForCreateAndUpdate_PublicClientNativeFlowRejected() {
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1734,7 +1739,7 @@ func (suite *ServiceTestSuite) TestValidateOAuthParamsForCreateAndUpdate_PublicC
 func (suite *ServiceTestSuite) TestValidateApplication_StoreErrorNonNotFound() {
 	service, _ := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 	}
@@ -1763,7 +1768,7 @@ func (suite *ServiceTestSuite) TestValidateApplication_InvalidURL() {
 
 	service, _ := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 		URL:  "not-a-valid-uri",
@@ -1789,7 +1794,7 @@ func (suite *ServiceTestSuite) TestValidateApplication_AmbiguousAttestationConfi
 
 	service, _ := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 		InboundAuthProfile: providers.InboundAuthProfile{
@@ -1820,17 +1825,21 @@ func (suite *ServiceTestSuite) TestValidateApplication_InvalidURLs() {
 
 	cases := []struct {
 		name    string
-		apply   func(*model.ApplicationDTO)
+		apply   func(*tidapplication.ApplicationDTO)
 		wantErr *tidcommon.ServiceError
 	}{
-		{"InvalidLogoURL", func(a *model.ApplicationDTO) { a.LogoURL = "://invalid" }, &ErrorInvalidLogoURL},
-		{"InvalidTosURI", func(a *model.ApplicationDTO) { a.TosURI = "not-a-valid-uri" }, &ErrorInvalidTosURI},
-		{"InvalidPolicyURI", func(a *model.ApplicationDTO) { a.PolicyURI = "not-a-valid-uri" }, &ErrorInvalidPolicyURI},
+		{"InvalidLogoURL", func(a *tidapplication.ApplicationDTO) { a.LogoURL = "://invalid" }, &ErrorInvalidLogoURL},
+		{"InvalidTosURI", func(a *tidapplication.ApplicationDTO) { a.TosURI = "not-a-valid-uri" }, &ErrorInvalidTosURI},
+		{
+			"InvalidPolicyURI",
+			func(a *tidapplication.ApplicationDTO) { a.PolicyURI = "not-a-valid-uri" },
+			&ErrorInvalidPolicyURI,
+		},
 	}
 
 	for _, tc := range cases {
 		suite.Run(tc.name, func() {
-			app := &model.ApplicationDTO{
+			app := &tidapplication.ApplicationDTO{
 				Name: "Test App",
 				OUID: testOUID,
 				InboundAuthProfile: providers.InboundAuthProfile{
@@ -1870,8 +1879,8 @@ func (suite *ServiceTestSuite) runCreateApplicationStoreErrorTest() {
 
 	service, mockStore := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
-		Type: model.ApplicationTypeFullStack,
+	app := &tidapplication.ApplicationDTO{
+		Type: tidapplication.ApplicationTypeFullStack,
 		Name: "Test App",
 		OUID: testOUID,
 		InboundAuthProfile: providers.InboundAuthProfile{
@@ -1903,7 +1912,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_StoreErrorNonNotFound() {
 
 	service, mockStore := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Updated App",
 		OUID: testOUID,
 	}
@@ -1937,7 +1946,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_StoreErrorWhenCheckingName(
 		Name: "Old App",
 	}
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "New App",
 		OUID: testOUID,
 	}
@@ -1981,7 +1990,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_StoreErrorWhenCheckingClien
 		},
 	}
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -2030,7 +2039,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_StoreErrorWithRollback() {
 		Name: "Test App",
 	}
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		ID:   testServiceAppID,
 		Name: "Test App",
 		OUID: testOUID,
@@ -2078,8 +2087,8 @@ func (suite *ServiceTestSuite) TestCreateApplication_WithAttestation_EncryptsAnd
 			persistedClient, _ = args.Get(1).(*inboundmodel.InboundClient)
 		}).Return(nil)
 
-	app := &model.ApplicationDTO{
-		Type: model.ApplicationTypeMobile,
+	app := &tidapplication.ApplicationDTO{
+		Type: tidapplication.ApplicationTypeMobile,
 		Name: "Mobile App",
 		OUID: testOUID,
 		InboundAuthProfile: providers.InboundAuthProfile{
@@ -2211,7 +2220,7 @@ func (suite *ServiceTestSuite) TestCreateApplication_ValidateApplicationError() 
 
 	service, _ := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "", // Invalid name to trigger ValidateApplication error
 		OUID: testOUID,
 	}
@@ -2236,8 +2245,8 @@ func (suite *ServiceTestSuite) TestCreateApplication_WithOAuthCertificate_Succes
 
 	service, mockStore := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
-		Type: model.ApplicationTypeFullStack,
+	app := &tidapplication.ApplicationDTO{
+		Type: tidapplication.ApplicationTypeFullStack,
 		Name: "Test OAuth Cert App",
 		OUID: testOUID,
 		InboundAuthProfile: providers.InboundAuthProfile{
@@ -2287,8 +2296,8 @@ func (suite *ServiceTestSuite) TestCreateApplication_IssuesFlowSecretForEmbedded
 	service, mockStore := suite.setupTestService()
 
 	// An embedded server-side app: no OAuth config, so no OAuth profile.
-	app := &model.ApplicationDTO{
-		Type: model.ApplicationTypeFullStack,
+	app := &tidapplication.ApplicationDTO{
+		Type: tidapplication.ApplicationTypeFullStack,
 		Name: "Embedded App",
 		OUID: testOUID,
 		InboundAuthProfile: providers.InboundAuthProfile{
@@ -2324,19 +2333,19 @@ func (suite *ServiceTestSuite) TestCreateApplication_NoFlowSecretWithoutTokenExc
 	// sign-in flow themselves and get no Flow Secret. A caller-supplied FlowSecret is ignored.
 	cases := []struct {
 		name       string
-		appType    model.ApplicationType
+		appType    tidapplication.ApplicationType
 		grantTypes []providers.GrantType
 	}{
 		{
-			name: "CustomClientCredentialsOnly", appType: model.ApplicationTypeCustom,
+			name: "CustomClientCredentialsOnly", appType: tidapplication.ApplicationTypeCustom,
 			grantTypes: []providers.GrantType{providers.GrantTypeClientCredentials},
 		},
 		{
-			name: "MCPJWTBearerOnly", appType: model.ApplicationTypeMCP,
+			name: "MCPJWTBearerOnly", appType: tidapplication.ApplicationTypeMCP,
 			grantTypes: []providers.GrantType{providers.GrantTypeJWTBearer},
 		},
 		{
-			name: "FullStackCIBAOnly", appType: model.ApplicationTypeFullStack,
+			name: "FullStackCIBAOnly", appType: tidapplication.ApplicationTypeFullStack,
 			grantTypes: []providers.GrantType{providers.GrantTypeCIBA},
 		},
 	}
@@ -2350,7 +2359,7 @@ func (suite *ServiceTestSuite) TestCreateApplication_NoFlowSecretWithoutTokenExc
 
 			service, mockStore := suite.setupTestService()
 
-			app := &model.ApplicationDTO{
+			app := &tidapplication.ApplicationDTO{
 				Type:       tc.appType,
 				Name:       "No Token Exchange App",
 				OUID:       testOUID,
@@ -2404,8 +2413,8 @@ func (suite *ServiceTestSuite) TestCreateApplication_NoFlowSecretForRedirectClie
 	// A confidential full-stack app using the redirect-based authorization_code flow. It gets a
 	// client secret but no Flow Secret, since it cannot initiate flows directly. A caller-supplied
 	// FlowSecret must be ignored for such an ineligible app.
-	app := &model.ApplicationDTO{
-		Type:       model.ApplicationTypeFullStack,
+	app := &tidapplication.ApplicationDTO{
+		Type:       tidapplication.ApplicationTypeFullStack,
 		Name:       "Full-stack App",
 		OUID:       testOUID,
 		FlowSecret: "caller-supplied-secret",
@@ -2460,8 +2469,8 @@ func (suite *ServiceTestSuite) TestCreateApplication_NoFlowSecretForPublicClient
 	service, mockStore := suite.setupTestService()
 
 	// A browser SPA: public client, no client secret. A caller-supplied FlowSecret must be ignored.
-	app := &model.ApplicationDTO{
-		Type:       model.ApplicationTypeBrowser,
+	app := &tidapplication.ApplicationDTO{
+		Type:       tidapplication.ApplicationTypeBrowser,
 		Name:       "SPA App",
 		OUID:       testOUID,
 		FlowSecret: "caller-supplied-secret",
@@ -2533,8 +2542,8 @@ func (suite *ServiceTestSuite) TestCreateApplication_StoreErrorWithOAuthCertRoll
 
 	service, mockStore := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
-		Type: model.ApplicationTypeFullStack,
+	app := &tidapplication.ApplicationDTO{
+		Type: tidapplication.ApplicationTypeFullStack,
 		Name: "Test OAuth Cert App",
 		OUID: testOUID,
 		InboundAuthProfile: providers.InboundAuthProfile{
@@ -2583,7 +2592,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_NotFound() {
 
 	service, mockStore := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "New Name",
 		OUID: testOUID,
 	}
@@ -2616,7 +2625,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_NameConflict() {
 		Name: "Old Name",
 	}
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "New Name",
 		OUID: testOUID,
 	}
@@ -2660,7 +2669,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_MetadataUpdate() {
 		},
 	}
 
-	updatedApp := &model.ApplicationDTO{
+	updatedApp := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 		InboundAuthProfile: providers.InboundAuthProfile{
@@ -2704,7 +2713,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_AppCertificateUpdateError()
 		ID:   testServiceAppID,
 		Name: "Test App",
 	}
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 		InboundAuthProfile: providers.InboundAuthProfile{
@@ -2867,7 +2876,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_StoreFails_RollbackCertFail
 		ID:   "app123",
 		Name: "Test App",
 	}
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		ID:   "app123",
 		Name: "Test App",
 		OUID: testOUID,
@@ -2927,7 +2936,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_WithOAuthConfig_Success() {
 		},
 	}
 
-	updatedApp := &model.ApplicationDTO{
+	updatedApp := &tidapplication.ApplicationDTO{
 		ID:   testServiceAppID,
 		Name: "Test App Updated",
 		OUID: testOUID,
@@ -2993,7 +3002,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_AddOAuthConfig_Success() {
 		InboundAuthConfig: []inboundmodel.InboundAuthConfigProcessed{}, // No OAuth config initially
 	}
 
-	updatedApp := &model.ApplicationDTO{
+	updatedApp := &tidapplication.ApplicationDTO{
 		ID:   testServiceAppID,
 		Name: "Test App",
 		OUID: testOUID,
@@ -3067,7 +3076,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_UpdateOAuthClientID_Success
 		},
 	}
 
-	updatedApp := &model.ApplicationDTO{
+	updatedApp := &tidapplication.ApplicationDTO{
 		ID:   testServiceAppID,
 		Name: "Test App",
 		OUID: testOUID,
@@ -3140,7 +3149,7 @@ func (suite *ServiceTestSuite) runUpdateApplicationWithJWKSCert(jwksValue string
 		},
 	}
 
-	updatedApp := &model.ApplicationDTO{
+	updatedApp := &tidapplication.ApplicationDTO{
 		ID:   testServiceAppID,
 		Name: "Test App",
 		OUID: testOUID,
@@ -3226,7 +3235,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_OAuthClientIDConflict() {
 		},
 	}
 
-	updatedApp := &model.ApplicationDTO{
+	updatedApp := &tidapplication.ApplicationDTO{
 		ID:   testServiceAppID,
 		Name: "Test App",
 		OUID: testOUID,
@@ -3305,7 +3314,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_OAuthStoreErrorWithRollback
 		},
 	}
 
-	updatedApp := &model.ApplicationDTO{
+	updatedApp := &tidapplication.ApplicationDTO{
 		ID:   testServiceAppID,
 		Name: "Test App",
 		OUID: testOUID,
@@ -3383,7 +3392,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_OAuthTokenConfigUpdate() {
 		},
 	}
 
-	updatedApp := &model.ApplicationDTO{
+	updatedApp := &tidapplication.ApplicationDTO{
 		ID:   testServiceAppID,
 		Name: "Test App",
 		OUID: testOUID,
@@ -3467,8 +3476,8 @@ func (suite *ServiceTestSuite) TestCreateApplication_DeclarativeMode() {
 
 	service, _ := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
-		Type: model.ApplicationTypeFullStack,
+	app := &tidapplication.ApplicationDTO{
+		Type: tidapplication.ApplicationTypeFullStack,
 		Name: "Test App",
 		OUID: testOUID,
 	}
@@ -3485,7 +3494,7 @@ func (suite *ServiceTestSuite) TestCreateApplication_DeclarativeMode() {
 func (suite *ServiceTestSuite) TestValidateApplication_ErrorFromProcessInboundAuthConfig() {
 	service, _ := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -4200,9 +4209,9 @@ func (suite *ServiceTestSuite) TestValidateApplicationFields_OUHandleResolved() 
 
 	ouMock := service.ouService.(*oumock.OrganizationUnitServiceInterfaceMock)
 	ouMock.On("GetOrganizationUnitByPath", mock.Anything, "default").
-		Return(ou.OrganizationUnit{ID: testOUID}, nil).Once()
+		Return(tidou.OrganizationUnit{ID: testOUID}, nil).Once()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name:     "test-app",
 		OUHandle: "default",
 	}
@@ -4228,9 +4237,9 @@ func (suite *ServiceTestSuite) TestValidateApplicationFields_OUHandleNotFound() 
 
 	ouMock := service.ouService.(*oumock.OrganizationUnitServiceInterfaceMock)
 	ouMock.On("GetOrganizationUnitByPath", mock.Anything, "bad-handle").
-		Return(ou.OrganizationUnit{}, &tidcommon.ServiceError{Code: "OUS-4004"}).Once()
+		Return(tidou.OrganizationUnit{}, &tidcommon.ServiceError{Code: "OUS-4004"}).Once()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name:     "test-app",
 		OUHandle: "bad-handle",
 	}
@@ -4255,7 +4264,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationFields_OUIDWinsWhenBothPro
 
 	service, _ := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name:     "test-app",
 		OUID:     testOUID,
 		OUHandle: "some-handle",
@@ -4272,25 +4281,25 @@ func (suite *ServiceTestSuite) TestValidateApplicationFields_OUIDWinsWhenBothPro
 
 func (suite *ServiceTestSuite) TestValidateApplicationFields_ProjectResolved() {
 	for name, tc := range map[string]struct {
-		app      *model.ApplicationDTO
+		app      *tidapplication.ApplicationDTO
 		callerOU string
 		ouID     string
 	}{
 		"no organization unit": {
-			app:  &model.ApplicationDTO{Name: "test-app", ProjectID: testProjectID},
+			app:  &tidapplication.ApplicationDTO{Name: "test-app", ProjectID: testProjectID},
 			ouID: testSystemOU,
 		},
 		"no organization unit from a caller in one": {
-			app:      &model.ApplicationDTO{Name: "test-app", ProjectID: testProjectID},
+			app:      &tidapplication.ApplicationDTO{Name: "test-app", ProjectID: testProjectID},
 			callerOU: "caller-ou",
 			ouID:     testSystemOU,
 		},
 		"an organization unit ID": {
-			app:  &model.ApplicationDTO{Name: "test-app", ProjectID: testProjectID, OUID: "child-ou"},
+			app:  &tidapplication.ApplicationDTO{Name: "test-app", ProjectID: testProjectID, OUID: "child-ou"},
 			ouID: "child-ou",
 		},
 		"an organization unit handle": {
-			app:  &model.ApplicationDTO{Name: "test-app", ProjectID: testProjectID, OUHandle: "child"},
+			app:  &tidapplication.ApplicationDTO{Name: "test-app", ProjectID: testProjectID, OUHandle: "child"},
 			ouID: "child-ou",
 		},
 	} {
@@ -4301,7 +4310,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationFields_ProjectResolved() {
 			service.projectValidator = resolver
 			service.ouService.(*oumock.OrganizationUnitServiceInterfaceMock).
 				On("GetOrganizationUnitByPath", mock.Anything, "child").
-				Return(ou.OrganizationUnit{ID: "child-ou"}, nil).Maybe()
+				Return(tidou.OrganizationUnit{ID: "child-ou"}, nil).Maybe()
 
 			ctx := security.WithSecurityContextTest(context.Background(),
 				security.NewSecurityContextForTest("admin-1", tc.callerOU, "", nil, nil))
@@ -4323,7 +4332,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationFields_DefaultOU() {
 			service, _ := suite.setupTestService()
 			ctx := security.WithSecurityContextTest(context.Background(),
 				security.NewSecurityContextForTest("admin-1", callerOU, "", nil, nil))
-			app := &model.ApplicationDTO{Name: "test-app"}
+			app := &tidapplication.ApplicationDTO{Name: "test-app"}
 
 			svcErr := service.validateApplicationFields(ctx, app)
 
@@ -4358,7 +4367,7 @@ func (suite *ServiceTestSuite) TestCreateApplication_ProjectRequired() {
 	service.projectValidator = newProjectOUValidatorMock(suite.T())
 	service.projectRequired = true
 
-	_, svcErr := service.createApplication(context.Background(), &model.ApplicationDTO{Name: "test-app"})
+	_, svcErr := service.createApplication(context.Background(), &tidapplication.ApplicationDTO{Name: "test-app"})
 
 	assert.Equal(suite.T(), &ErrorProjectRequired, svcErr)
 }
@@ -4371,7 +4380,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationFields_NoSystemOU() {
 	ouService.On("GetSystemOUID", mock.Anything).Return("", &tidcommon.InternalServerError)
 	service.ouService = ouService
 
-	svcErr := service.validateApplicationFields(context.Background(), &model.ApplicationDTO{Name: "test-app"})
+	svcErr := service.validateApplicationFields(context.Background(), &tidapplication.ApplicationDTO{Name: "test-app"})
 
 	assert.Equal(suite.T(), &tidcommon.InternalServerError, svcErr)
 }
@@ -4406,7 +4415,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationForUpdate_KeepsOUWhenOmitt
 		OUID:      "child-ou",
 		ProjectID: testProjectID,
 	}
-	app := &model.ApplicationDTO{Name: "Test App", ProjectID: testProjectID}
+	app := &tidapplication.ApplicationDTO{Name: "Test App", ProjectID: testProjectID}
 
 	mockLoadFullApplication(mockStore, service, existingApp)
 
@@ -4427,7 +4436,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationFields_ProjectWithoutProje
 		suite.Run(name, func() {
 			service, _ := suite.setupTestService()
 			service.projectValidator = nil
-			app := &model.ApplicationDTO{Name: "test-app", ProjectID: testProjectID, OUID: tc.ouID}
+			app := &tidapplication.ApplicationDTO{Name: "test-app", ProjectID: testProjectID, OUID: tc.ouID}
 
 			svcErr := service.validateApplicationFields(context.Background(), app)
 
@@ -4459,7 +4468,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationFields_ProjectNotResolved(
 		suite.Run(name, func() {
 			service, _ := suite.setupTestService()
 			service.projectValidator = tc.resolver()
-			app := &model.ApplicationDTO{Name: "test-app", ProjectID: testProjectID, OUID: "child-ou"}
+			app := &tidapplication.ApplicationDTO{Name: "test-app", ProjectID: testProjectID, OUID: "child-ou"}
 
 			svcErr := service.validateApplicationFields(context.Background(), app)
 
@@ -4489,7 +4498,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationFields_FlowHandleResolutio
 	mockStore.On("ResolveInboundAuthProfileHandles", mock.Anything, mock.Anything).
 		Return(inboundclient.ErrFKInvalidAuthFlow).Once()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "test-app",
 		OUID: testOUID,
 	}
@@ -4681,7 +4690,7 @@ func (suite *ServiceTestSuite) TestGetResourceDependencies_OUReportsOwnedApplica
 	result, err := service.GetResourceDependencies(context.Background(), resourcedependency.ResourceTypeOU, "ou-1")
 
 	assert.NoError(suite.T(), err)
-	assert.Equal(suite.T(), []resourcedependency.ResourceDependency{
+	assert.Equal(suite.T(), []tidservices.ResourceDependency{
 		{
 			ResourceType:     resourcedependency.ResourceTypeApplication,
 			ID:               "app-1",
@@ -4761,8 +4770,8 @@ func (suite *ServiceTestSuite) TestCreateApplication_CreateInboundClientFailsAnd
 
 	service, mockStore := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
-		Type: model.ApplicationTypeFullStack,
+	app := &tidapplication.ApplicationDTO{
+		Type: tidapplication.ApplicationTypeFullStack,
 		Name: "Test App",
 		OUID: testOUID,
 		InboundAuthProfile: providers.InboundAuthProfile{
@@ -4787,7 +4796,7 @@ func (suite *ServiceTestSuite) TestCreateApplication_CreateInboundClientFailsAnd
 func (suite *ServiceTestSuite) TestValidateApplication_TypeRequired() {
 	service, _ := suite.setupTestService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
 	}
@@ -4812,10 +4821,10 @@ func (suite *ServiceTestSuite) TestValidateApplication_InboundClientValidateErro
 	mockStore.On("Validate", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(errors.New("validation failed"))
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		Name: "Test App",
 		OUID: testOUID,
-		Type: model.ApplicationTypeFullStack,
+		Type: tidapplication.ApplicationTypeFullStack,
 	}
 
 	processed, inboundAuthConfig, svcErr := service.ValidateApplication(context.Background(), app)
@@ -4865,7 +4874,7 @@ func (suite *ServiceTestSuite) TestGetApplicationList_EntityWithoutInboundClient
 func (suite *ServiceTestSuite) TestUpdateEntityDataForApplicationUpdate_UpdateSystemAttributesError() {
 	service, _ := suite.setupTestService()
 
-	app := &model.ApplicationDTO{Name: "Test App", OUID: testOUID}
+	app := &tidapplication.ApplicationDTO{Name: "Test App", OUID: testOUID}
 
 	ep := resetEntityServiceMethod(service, "UpdateSystemAttributes")
 	ep.On("UpdateSystemAttributes", mock.Anything, mock.Anything, mock.Anything).
@@ -4879,7 +4888,7 @@ func (suite *ServiceTestSuite) TestUpdateEntityDataForApplicationUpdate_UpdateSy
 func (suite *ServiceTestSuite) TestUpdateEntityDataForApplicationUpdate_FlowSecretUpdateError() {
 	service, _ := suite.setupTestService()
 
-	app := &model.ApplicationDTO{Name: "Test App", OUID: testOUID, FlowSecret: "new-app-secret"}
+	app := &tidapplication.ApplicationDTO{Name: "Test App", OUID: testOUID, FlowSecret: "new-app-secret"}
 
 	ep := resetEntityServiceMethod(service, "UpdateSystemCredentials")
 	ep.On("UpdateSystemCredentials", mock.Anything, mock.Anything, mock.Anything).
@@ -4895,7 +4904,7 @@ func (suite *ServiceTestSuite) TestUpdateEntityDataForApplicationUpdate_FlowSecr
 func (suite *ServiceTestSuite) TestUpdateEntityDataForApplicationUpdate_NoFlowSecretRotationForRedirectClient() {
 	service, _ := suite.setupTestService()
 
-	app := &model.ApplicationDTO{Name: "Test App", OUID: testOUID, FlowSecret: "new-app-secret"}
+	app := &tidapplication.ApplicationDTO{Name: "Test App", OUID: testOUID, FlowSecret: "new-app-secret"}
 	inboundAuthConfig := &providers.InboundAuthConfigWithSecret{
 		OAuthConfig: &providers.OAuthConfigWithSecret{
 			ClientID:                testClientID,
@@ -4917,7 +4926,7 @@ func (suite *ServiceTestSuite) TestUpdateEntityDataForApplicationUpdate_NoFlowSe
 func (suite *ServiceTestSuite) TestUpdateEntityDataForApplicationUpdate_UpdateCredentialsError() {
 	service, _ := suite.setupTestService()
 
-	app := &model.ApplicationDTO{Name: "Test App", OUID: testOUID}
+	app := &tidapplication.ApplicationDTO{Name: "Test App", OUID: testOUID}
 	inboundAuthConfig := &providers.InboundAuthConfigWithSecret{
 		OAuthConfig: &providers.OAuthConfigWithSecret{
 			ClientID:                testClientID,
@@ -5019,7 +5028,7 @@ func (suite *ServiceTestSuite) TestCleanupStaleI18nKeys_DeleteError() {
 		ID:   testServiceAppID,
 		Name: AppI18nRef(testServiceAppID, "name"),
 	}
-	updated := &model.ApplicationDTO{
+	updated := &tidapplication.ApplicationDTO{
 		Name: "Plain Name",
 	}
 
@@ -5085,7 +5094,7 @@ func (suite *ServiceTestSuite) TestSyncPasskeyOriginsToCORS_AddsNewOrigins() {
 	}
 
 	existing := cors.OriginConfig{}
-	mockCfgSvc.On("GetWritableConfig", mock.Anything, string(serverconfig.ConfigNameCORS)).
+	mockCfgSvc.On("GetWritableConfig", mock.Anything, string(tidserverconfig.ConfigNameCORS)).
 		Return(existing, (*tidcommon.ServiceError)(nil))
 
 	// The write runs as an internal operation, so a data plane does not refuse it, and keeps the caller
@@ -5093,7 +5102,7 @@ func (suite *ServiceTestSuite) TestSyncPasskeyOriginsToCORS_AddsNewOrigins() {
 	var capturedRaw json.RawMessage
 	mockCfgSvc.On("SetConfig", mock.MatchedBy(func(ctx context.Context) bool {
 		return security.IsRuntimeContext(ctx) && security.GetSubject(ctx) == "admin-1"
-	}), serverconfig.ConfigNameCORS, mock.MatchedBy(
+	}), tidserverconfig.ConfigNameCORS, mock.MatchedBy(
 		func(raw json.RawMessage) bool {
 			capturedRaw = raw
 			return true
@@ -5119,7 +5128,7 @@ func (suite *ServiceTestSuite) TestSyncPasskeyOriginsToCORS_SkipsDuplicates() {
 
 	existing := cors.OriginConfig{}
 	_ = json.Unmarshal([]byte(`{"allowedOrigins":["https://app.example.com"]}`), &existing)
-	mockCfgSvc.On("GetWritableConfig", mock.Anything, string(serverconfig.ConfigNameCORS)).
+	mockCfgSvc.On("GetWritableConfig", mock.Anything, string(tidserverconfig.ConfigNameCORS)).
 		Return(existing, (*tidcommon.ServiceError)(nil))
 	// SetConfig must NOT be called because nothing changed
 
@@ -5147,7 +5156,7 @@ func (suite *ServiceTestSuite) TestSyncPasskeyOriginsToCORS_SkipsInvalidOrigins(
 		"https://user:pass@host.com", // userinfo
 	}
 
-	mockCfgSvc.On("GetWritableConfig", mock.Anything, string(serverconfig.ConfigNameCORS)).
+	mockCfgSvc.On("GetWritableConfig", mock.Anything, string(tidserverconfig.ConfigNameCORS)).
 		Return(cors.OriginConfig{}, (*tidcommon.ServiceError)(nil))
 	// SetConfig must NOT be called because all origins are invalid
 
@@ -5202,13 +5211,13 @@ type blockingDepRegistry struct{}
 func (blockingDepRegistry) RegisterProvider(resourcedependency.Provider) {}
 
 func (blockingDepRegistry) GetDependencies(
-	context.Context, string, string) (*resourcedependency.DependenciesResponse, error) {
+	context.Context, string, string) (*tidservices.DependenciesResponse, error) {
 	one := 1
-	return &resourcedependency.DependenciesResponse{
+	return &tidservices.DependenciesResponse{
 		TotalResults: &one,
 		Count:        1,
 		Summary:      map[string]int{"agent": 1},
-		Usages: []resourcedependency.ResourceDependency{
+		Usages: []tidservices.ResourceDependency{
 			{ResourceType: "agent", ID: "agent-1", BehaviorOnDelete: resourcedependency.BehaviorRestrict},
 		},
 	}, nil
@@ -5237,8 +5246,8 @@ type unknownDepRegistry struct{}
 func (unknownDepRegistry) RegisterProvider(resourcedependency.Provider) {}
 
 func (unknownDepRegistry) GetDependencies(
-	context.Context, string, string) (*resourcedependency.DependenciesResponse, error) {
-	return &resourcedependency.DependenciesResponse{}, nil
+	context.Context, string, string) (*tidservices.DependenciesResponse, error) {
+	return &tidservices.DependenciesResponse{}, nil
 }
 
 func (unknownDepRegistry) CascadeDelete(context.Context, string, string) (int, error) {
@@ -5414,7 +5423,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_RefusesUncoveredApplication
 		Return(&sysauthz.ErrorGrantNotPermitted).Once()
 	service.authzService = authzMock
 
-	app, svcErr := service.UpdateApplication(context.Background(), testServiceAppID, &model.ApplicationDTO{
+	app, svcErr := service.UpdateApplication(context.Background(), testServiceAppID, &tidapplication.ApplicationDTO{
 		Name: "app",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{{
 			Type: providers.OAuthInboundAuthType,
@@ -5641,10 +5650,10 @@ func (suite *ServiceTestSuite) TestUpdateApplication_SharedApplicationCannotChan
 	resolver.EXPECT().ValidateProjectOU(mock.Anything, "project-2", "owner-ou").Return(nil).Once()
 	service.projectValidator = resolver
 	sharingMock.EXPECT().ListPolicies(mock.Anything, ApplicationSharingType, testServiceAppID).
-		Return([]sharing.Policy{{ID: "p1"}}, nil).Once()
+		Return([]tidsharing.Policy{{ID: "p1"}}, nil).Once()
 
 	result, svcErr := service.UpdateApplication(context.Background(), testServiceAppID,
-		&model.ApplicationDTO{Name: "Test App", OUID: "owner-ou", ProjectID: "project-2"})
+		&tidapplication.ApplicationDTO{Name: "Test App", OUID: "owner-ou", ProjectID: "project-2"})
 
 	suite.Nil(result)
 	suite.Require().NotNil(svcErr)
@@ -5672,7 +5681,7 @@ func (suite *ServiceTestSuite) TestValidateApplicationForUpdate_KeepsItsProject(
 			resolver.EXPECT().ValidateProjectOU(mock.Anything, testProjectID, "owner-ou").
 				Return(tc.resolveErr).Once()
 			service.projectValidator = resolver
-			app := &model.ApplicationDTO{Name: "Test App", OUID: "owner-ou"}
+			app := &tidapplication.ApplicationDTO{Name: "Test App", OUID: "owner-ou"}
 
 			_, _, svcErr := service.validateApplicationForUpdate(context.Background(), testServiceAppID, app)
 
@@ -5695,10 +5704,10 @@ func mockStore(service *applicationService) *inboundclientmock.InboundClientServ
 // is the application's own rather than anything the caller supplied.
 func (suite *ServiceTestSuite) TestCreateSharingPolicyPassesTheApplicationsOwner() {
 	service, sharingMock := suite.sharingTestService()
-	req := sharing.PolicyRequest{ChildUnits: &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll}}
+	req := tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll}}
 
 	sharingMock.EXPECT().CreatePolicy(mock.Anything, ApplicationSharingType, testServiceAppID,
-		"owner-ou", mock.Anything).Return(sharing.Policy{ID: "p1"}, nil)
+		"owner-ou", mock.Anything).Return(tidsharing.Policy{ID: "p1"}, nil)
 
 	policy, svcErr := service.CreateSharingPolicy(context.Background(), testServiceAppID, req)
 
@@ -5712,17 +5721,17 @@ func (suite *ServiceTestSuite) TestCreateSharingPolicyPassesTheApplicationsOwner
 func (suite *ServiceTestSuite) TestCreateSharingPolicyPassesTheRequestToThePublicCreate() {
 	service, sharingMock := suite.sharingTestService()
 
-	var seen sharing.PolicyRequest
+	var seen tidsharing.PolicyRequest
 	sharingMock.EXPECT().CreatePolicy(mock.Anything, mock.Anything, mock.Anything, mock.Anything,
-		mock.Anything).RunAndReturn(func(_ context.Context, _ sharing.ResourceType, _, _ string,
-		req sharing.PolicyRequest) (sharing.Policy, *tidcommon.ServiceError) {
+		mock.Anything).RunAndReturn(func(_ context.Context, _ tidsharing.ResourceType, _, _ string,
+		req tidsharing.PolicyRequest) (tidsharing.Policy, *tidcommon.ServiceError) {
 		seen = req
-		return sharing.Policy{ID: "minted"}, nil
+		return tidsharing.Policy{ID: "minted"}, nil
 	})
 
 	_, svcErr := service.CreateSharingPolicy(context.Background(), testServiceAppID,
-		sharing.PolicyRequest{ID: "caller-chosen", ChildUnits: &sharing.ChildUnitsRequest{
-			Mode: sharing.ChildUnitsAll}})
+		tidsharing.PolicyRequest{ID: "caller-chosen", ChildUnits: &tidsharing.ChildUnitsRequest{
+			Mode: tidsharing.ChildUnitsAll}})
 
 	suite.Require().Nil(svcErr)
 	suite.Equal("caller-chosen", seen.ID,
@@ -5734,11 +5743,11 @@ func (suite *ServiceTestSuite) TestCreateSharingPolicyPassesTheRequestToThePubli
 func (suite *ServiceTestSuite) TestSharingPolicyOfAnotherResourceIsNotFound() {
 	for _, tc := range []struct {
 		name   string
-		policy sharing.Policy
+		policy tidsharing.Policy
 	}{
-		{"another application's policy", sharing.Policy{
+		{"another application's policy", tidsharing.Policy{
 			ID: "p1", ResourceType: ApplicationSharingType, ResourceID: "some-other-app"}},
-		{"another resource type's policy", sharing.Policy{
+		{"another resource type's policy", tidsharing.Policy{
 			ID: "p1", ResourceType: "resource_server", ResourceID: testServiceAppID}},
 	} {
 		suite.Run(tc.name, func() {
@@ -5756,14 +5765,14 @@ func (suite *ServiceTestSuite) TestSharingPolicyOfAnotherResourceIsNotFound() {
 // An edit and a delete go through the same ownership check, so neither can be aimed at a policy
 // the application does not hold.
 func (suite *ServiceTestSuite) TestSharingPolicyEditAndDeleteCheckOwnership() {
-	foreign := sharing.Policy{ID: "p1", ResourceType: ApplicationSharingType, ResourceID: "other"}
+	foreign := tidsharing.Policy{ID: "p1", ResourceType: ApplicationSharingType, ResourceID: "other"}
 
 	suite.Run("update", func() {
 		service, sharingMock := suite.sharingTestService()
 		sharingMock.EXPECT().GetPolicy(mock.Anything, "p1").Return(foreign, nil)
 
 		_, svcErr := service.UpdateSharingPolicy(context.Background(), testServiceAppID, "p1",
-			sharing.PolicyRequest{})
+			tidsharing.PolicyRequest{})
 
 		suite.Require().NotNil(svcErr)
 		suite.Equal(ErrorSharingPolicyNotFound.Code, svcErr.Code)
@@ -5782,7 +5791,7 @@ func (suite *ServiceTestSuite) TestSharingPolicyEditAndDeleteCheckOwnership() {
 // A policy the application does hold passes through to the framework.
 func (suite *ServiceTestSuite) TestSharingPolicyOfThisApplicationIsReachable() {
 	service, sharingMock := suite.sharingTestService()
-	own := sharing.Policy{
+	own := tidsharing.Policy{
 		ID: "p1", ResourceType: ApplicationSharingType, ResourceID: testServiceAppID, Version: 3,
 	}
 	sharingMock.EXPECT().GetPolicy(mock.Anything, "p1").Return(own, nil)
@@ -5880,7 +5889,7 @@ func (suite *ServiceTestSuite) TestResolveSharingOverlayRefusesAnUnreachedUnit()
 	service, sharingMock := suite.sharingTestService()
 	sharingMock.EXPECT().ResolveOverlayRules(mock.Anything, ApplicationSharingType,
 		testServiceAppID, "stranger-ou").
-		Return(sharing.ResolvedOverlay{OUID: "stranger-ou", Visible: false}, nil)
+		Return(tidsharing.ResolvedOverlay{OUID: "stranger-ou", Visible: false}, nil)
 
 	_, svcErr := service.ResolveSharingOverlay(context.Background(), testServiceAppID, "stranger-ou")
 
@@ -5894,7 +5903,7 @@ func (suite *ServiceTestSuite) TestResolveSharingOverlayAnswersAReachedUnit() {
 	service, sharingMock := suite.sharingTestService()
 	sharingMock.EXPECT().ResolveOverlayRules(mock.Anything, ApplicationSharingType,
 		testServiceAppID, "child-a").
-		Return(sharing.ResolvedOverlay{OUID: "child-a", Visible: true, Owned: false}, nil)
+		Return(tidsharing.ResolvedOverlay{OUID: "child-a", Visible: true, Owned: false}, nil)
 
 	overlay, svcErr := service.ResolveSharingOverlay(context.Background(), testServiceAppID, "child-a")
 
@@ -5909,7 +5918,7 @@ func (suite *ServiceTestSuite) TestResolveSharingOverlayTreatsAnUnknownUnitAsUnr
 	service, sharingMock := suite.sharingTestService()
 	sharingMock.EXPECT().ResolveOverlayRules(mock.Anything, ApplicationSharingType,
 		testServiceAppID, "no-such-ou").
-		Return(sharing.ResolvedOverlay{}, &ou.ErrorOrganizationUnitNotFound)
+		Return(tidsharing.ResolvedOverlay{}, &ou.ErrorOrganizationUnitNotFound)
 
 	_, svcErr := service.ResolveSharingOverlay(context.Background(), testServiceAppID, "no-such-ou")
 
@@ -5922,17 +5931,17 @@ func (suite *ServiceTestSuite) TestResolveSharingOverlayTreatsAnUnknownUnitAsUnr
 func (suite *ServiceTestSuite) TestCreateSharingPolicyPassesTheVersionThrough() {
 	service, sharingMock := suite.sharingTestService()
 
-	var seen sharing.PolicyRequest
+	var seen tidsharing.PolicyRequest
 	sharingMock.EXPECT().CreatePolicy(mock.Anything, mock.Anything, mock.Anything, mock.Anything,
-		mock.Anything).RunAndReturn(func(_ context.Context, _ sharing.ResourceType, _, _ string,
-		req sharing.PolicyRequest) (sharing.Policy, *tidcommon.ServiceError) {
+		mock.Anything).RunAndReturn(func(_ context.Context, _ tidsharing.ResourceType, _, _ string,
+		req tidsharing.PolicyRequest) (tidsharing.Policy, *tidcommon.ServiceError) {
 		seen = req
-		return sharing.Policy{ID: "minted", Version: 1}, nil
+		return tidsharing.Policy{ID: "minted", Version: 1}, nil
 	})
 
 	_, svcErr := service.CreateSharingPolicy(context.Background(), testServiceAppID,
-		sharing.PolicyRequest{Version: 99, ChildUnits: &sharing.ChildUnitsRequest{
-			Mode: sharing.ChildUnitsAll}})
+		tidsharing.PolicyRequest{Version: 99, ChildUnits: &tidsharing.ChildUnitsRequest{
+			Mode: tidsharing.ChildUnitsAll}})
 
 	suite.Require().Nil(svcErr)
 	suite.Equal(99, seen.Version,
@@ -5983,7 +5992,7 @@ func (suite *ServiceTestSuite) TestDeleteApplicationAbortsWhenThePurgeFails() {
 func (suite *ServiceTestSuite) TestDeleteSharingPolicyIsIdempotent() {
 	service, sharingMock := suite.sharingTestService()
 	sharingMock.EXPECT().GetPolicy(mock.Anything, "never-existed").
-		Return(sharing.Policy{}, &sharing.ErrorPolicyNotFound)
+		Return(tidsharing.Policy{}, &sharing.ErrorPolicyNotFound)
 
 	suite.Nil(service.DeleteSharingPolicy(context.Background(), testServiceAppID, "never-existed"))
 }
@@ -6006,7 +6015,7 @@ func (suite *ServiceTestSuite) TestDeleteSharingPolicyOnAnUnknownApplicationIsNo
 // did not happen.
 func (suite *ServiceTestSuite) TestDeleteSharingPolicyStillRefusesADeclaredOne() {
 	service, sharingMock := suite.sharingTestService()
-	sharingMock.EXPECT().GetPolicy(mock.Anything, "declared").Return(sharing.Policy{
+	sharingMock.EXPECT().GetPolicy(mock.Anything, "declared").Return(tidsharing.Policy{
 		ID: "declared", ResourceType: ApplicationSharingType, ResourceID: testServiceAppID,
 		Declared: true,
 	}, nil)
@@ -6128,8 +6137,8 @@ func (suite *ServiceTestSuite) TestCreateApplicationRefusesTheIDOfADeclaredAppli
 	service, _ := suite.setupTestService()
 	markDeclarative(service, true, nil)
 
-	_, svcErr := service.CreateApplication(context.Background(), &model.ApplicationDTO{
-		ID: testServiceAppID, Name: "Shadow", OUID: testOUID, Type: model.ApplicationTypeFullStack,
+	_, svcErr := service.CreateApplication(context.Background(), &tidapplication.ApplicationDTO{
+		ID: testServiceAppID, Name: "Shadow", OUID: testOUID, Type: tidapplication.ApplicationTypeFullStack,
 	})
 
 	suite.Require().NotNil(svcErr)
@@ -6141,7 +6150,7 @@ func (suite *ServiceTestSuite) TestUpdateApplicationRefusesADeclaredApplication(
 	service, _ := suite.setupTestService()
 	markDeclarative(service, true, nil)
 
-	_, svcErr := service.UpdateApplication(context.Background(), testServiceAppID, &model.ApplicationDTO{
+	_, svcErr := service.UpdateApplication(context.Background(), testServiceAppID, &tidapplication.ApplicationDTO{
 		Name: "Renamed", OUID: testOUID,
 	})
 
@@ -6161,9 +6170,9 @@ func (suite *ServiceTestSuite) TestCreateSharingPolicyRefusesTheOwnerOfADeclared
 			markDeclarative(service, true, nil)
 
 			_, svcErr := service.CreateSharingPolicy(context.Background(), testServiceAppID,
-				sharing.PolicyRequest{
+				tidsharing.PolicyRequest{
 					InitiatingOUID: initiator,
-					ChildUnits:     &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll},
+					ChildUnits:     &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll},
 				})
 
 			suite.Require().NotNil(svcErr)
@@ -6179,12 +6188,12 @@ func (suite *ServiceTestSuite) TestCreateSharingPolicyRefusesTheOwnerOfADeclared
 func (suite *ServiceTestSuite) TestCreateSharingPolicyLetsADeclaredApplicationBeReshared() {
 	service, sharingMock := suite.sharingTestService()
 	markDeclarative(service, true, nil)
-	req := sharing.PolicyRequest{
+	req := tidsharing.PolicyRequest{
 		InitiatingOUID: "child-ou",
-		ChildUnits:     &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll},
+		ChildUnits:     &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll},
 	}
 	sharingMock.EXPECT().CreatePolicy(mock.Anything, ApplicationSharingType, testServiceAppID,
-		"owner-ou", req).Return(sharing.Policy{ID: "reshare"}, nil)
+		"owner-ou", req).Return(tidsharing.Policy{ID: "reshare"}, nil)
 
 	policy, svcErr := service.CreateSharingPolicy(context.Background(), testServiceAppID, req)
 
@@ -6205,11 +6214,11 @@ func declarativeApplicationMode(suite *ServiceTestSuite) {
 // Every write is refused before the framework is asked, while reads still answer.
 func (suite *ServiceTestSuite) TestSharingWritesAreRefusedInDeclarativeMode() {
 	ctx := context.Background()
-	reshare := sharing.PolicyRequest{
+	reshare := tidsharing.PolicyRequest{
 		InitiatingOUID: "child-ou",
-		ChildUnits:     &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll},
+		ChildUnits:     &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll},
 	}
-	stored := sharing.Policy{ID: "p1", ResourceType: ApplicationSharingType, ResourceID: testServiceAppID}
+	stored := tidsharing.Policy{ID: "p1", ResourceType: ApplicationSharingType, ResourceID: testServiceAppID}
 
 	for name, write := range map[string]func(*applicationService) *tidcommon.ServiceError{
 		"a reshare create": func(svc *applicationService) *tidcommon.ServiceError {
@@ -6269,7 +6278,7 @@ func (suite *ServiceTestSuite) TestGetApplication_ReportsTheGovernedStatus() {
 	governance := identitygovernancemock.NewIdentityGovernanceServiceInterfaceMock(suite.T())
 	governance.EXPECT().ReadEntityAccess(mock.Anything, mock.MatchedBy(func(entity providers.Entity) bool {
 		return entity.ID == testServiceAppID
-	})).Return(identitygovernance.AccessRead{Status: providers.AccessStatusReport{
+	})).Return(tidgovernance.AccessRead{Status: providers.AccessStatusReport{
 		Value:   providers.AccessStatusSuspended,
 		Details: &providers.AccessStatusDetails{OperatorNote: "Operator supplied free text"},
 	}}).Once()
@@ -6300,7 +6309,7 @@ func (suite *ServiceTestSuite) TestGetApplicationList_StatusesFollowTheListedApp
 	mockStore.On("GetInboundClientList", mock.Anything).
 		Return([]inboundmodel.InboundClient{{ID: "app1"}, {ID: "app3"}}, nil)
 	governance := identitygovernancemock.NewIdentityGovernanceServiceInterfaceMock(suite.T())
-	governance.EXPECT().ReadAccess(mock.Anything, entities).Return([]identitygovernance.AccessRead{
+	governance.EXPECT().ReadAccess(mock.Anything, entities).Return([]tidgovernance.AccessRead{
 		{Status: providers.AccessStatusReport{Value: providers.AccessStatusActive}},
 		{Status: providers.AccessStatusReport{Value: providers.AccessStatusActive}},
 		{Status: providers.AccessStatusReport{Value: providers.AccessStatusSuspended}},
@@ -6335,14 +6344,18 @@ func (suite *ServiceTestSuite) TestUpdateApplication_ReportsTheGovernedStatusVal
 			governance := identitygovernancemock.NewIdentityGovernanceServiceInterfaceMock(suite.T())
 			governance.EXPECT().ReadEntityAccess(mock.Anything, mock.MatchedBy(func(entity providers.Entity) bool {
 				return entity.ID == testServiceAppID
-			})).Return(identitygovernance.AccessRead{Status: providers.AccessStatusReport{Value: value,
+			})).Return(tidgovernance.AccessRead{Status: providers.AccessStatusReport{Value: value,
 				Details: &providers.AccessStatusDetails{OperatorNote: "Operator supplied free text"}}}).Once()
 			service.governance = governance
 
-			result, svcErr := service.UpdateApplication(context.Background(), testServiceAppID, &model.ApplicationDTO{
-				Name: "Test App", OUID: testOUID,
-				InboundAuthProfile: providers.InboundAuthProfile{AuthFlowID: "default-auth-flow"},
-			})
+			result, svcErr := service.UpdateApplication(
+				context.Background(),
+				testServiceAppID,
+				&tidapplication.ApplicationDTO{
+					Name: "Test App", OUID: testOUID,
+					InboundAuthProfile: providers.InboundAuthProfile{AuthFlowID: "default-auth-flow"},
+				},
+			)
 
 			suite.Require().Nil(svcErr)
 			suite.Require().NotNil(result.Status)
@@ -6365,8 +6378,8 @@ func (suite *ServiceTestSuite) TestCreateApplication_ReportsNoStatus() {
 	mockStore.On("CreateInboundClient", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	service.governance = identitygovernancemock.NewIdentityGovernanceServiceInterfaceMock(suite.T())
 
-	result, svcErr := service.CreateApplication(context.Background(), &model.ApplicationDTO{
-		Type: model.ApplicationTypeFullStack, Name: "Embedded App", OUID: testOUID,
+	result, svcErr := service.CreateApplication(context.Background(), &tidapplication.ApplicationDTO{
+		Type: tidapplication.ApplicationTypeFullStack, Name: "Embedded App", OUID: testOUID,
 		InboundAuthProfile: providers.InboundAuthProfile{AuthFlowID: "auth-flow-id"},
 	})
 
@@ -6378,10 +6391,10 @@ func (suite *ServiceTestSuite) TestCreateApplication_ReportsNoStatus() {
 func (suite *ServiceTestSuite) TestUpdateApplication_SharedApplicationCannotMove() {
 	service, sharingMock := suite.sharingTestService()
 	sharingMock.EXPECT().ListPolicies(mock.Anything, ApplicationSharingType, testServiceAppID).
-		Return([]sharing.Policy{{ID: "p1"}}, nil).Once()
+		Return([]tidsharing.Policy{{ID: "p1"}}, nil).Once()
 
 	result, svcErr := service.UpdateApplication(context.Background(), testServiceAppID,
-		&model.ApplicationDTO{Name: "Test App", OUID: "another-ou"})
+		&tidapplication.ApplicationDTO{Name: "Test App", OUID: "another-ou"})
 
 	suite.Nil(result)
 	suite.Require().NotNil(svcErr)
@@ -6396,7 +6409,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_SharingLookupFailureOnMove(
 		Return(nil, &tidcommon.InternalServerError).Once()
 
 	result, svcErr := service.UpdateApplication(context.Background(), testServiceAppID,
-		&model.ApplicationDTO{Name: "Test App", OUID: "another-ou"})
+		&tidapplication.ApplicationDTO{Name: "Test App", OUID: "another-ou"})
 
 	suite.Nil(result)
 	suite.Require().NotNil(svcErr)

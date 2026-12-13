@@ -12,12 +12,15 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/thunder-id/thunderid/internal/entitytype"
-	"github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitytypemock"
@@ -33,7 +36,7 @@ func newTestOUService(t *testing.T) *oumock.OrganizationUnitServiceInterfaceMock
 		Return("ou-1", nil).Maybe()
 	ouService.EXPECT().ResolveOwnerForUpdate(mock.Anything, "", "", mock.Anything, mock.Anything).
 		RunAndReturn(func(
-			_ context.Context, _, _, currentID string, _ ou.OwnerErrors,
+			_ context.Context, _, _, currentID string, _ tidou.OwnerErrors,
 		) (string, *tidcommon.ServiceError) {
 			return currentID, nil
 		}).Maybe()
@@ -50,8 +53,8 @@ func newTestAuthZENPDPService(
 }
 
 type serviceStoreStub struct {
-	connection  AuthZENPDPConnection
-	connections []AuthZENPDPConnection
+	connection  tidauthzenpdp.AuthZENPDPConnection
+	connections []tidauthzenpdp.AuthZENPDPConnection
 	id          string
 	createCalls int
 	updateCalls int
@@ -71,13 +74,13 @@ func (t *transactionerStub) Transact(ctx context.Context, operation func(context
 	return operation(ctx)
 }
 
-func (s *serviceStoreStub) CreateAuthZENPDP(_ context.Context, connection AuthZENPDPConnection) error {
+func (s *serviceStoreStub) CreateAuthZENPDP(_ context.Context, connection tidauthzenpdp.AuthZENPDPConnection) error {
 	s.createCalls++
 	s.connection = connection
 	return s.err
 }
 
-func (s *serviceStoreStub) ListAuthZENPDPs(context.Context) ([]AuthZENPDPConnection, error) {
+func (s *serviceStoreStub) ListAuthZENPDPs(context.Context) ([]tidauthzenpdp.AuthZENPDPConnection, error) {
 	return s.connections, s.err
 }
 
@@ -85,7 +88,7 @@ func (s *serviceStoreStub) CountAuthZENPDPs(context.Context) (int, error) {
 	return len(s.connections), s.err
 }
 
-func (s *serviceStoreStub) GetAuthZENPDP(_ context.Context, id string) (*AuthZENPDPConnection, error) {
+func (s *serviceStoreStub) GetAuthZENPDP(_ context.Context, id string) (*tidauthzenpdp.AuthZENPDPConnection, error) {
 	s.id = id
 	if s.err != nil {
 		return nil, s.err
@@ -98,7 +101,7 @@ func (s *serviceStoreStub) GetAuthZENPDP(_ context.Context, id string) (*AuthZEN
 
 func (s *serviceStoreStub) GetAuthZENPDPByName(
 	_ context.Context, name string,
-) (*AuthZENPDPConnection, error) {
+) (*tidauthzenpdp.AuthZENPDPConnection, error) {
 	if s.connection.Name == name {
 		return &s.connection, nil
 	}
@@ -106,7 +109,7 @@ func (s *serviceStoreStub) GetAuthZENPDPByName(
 }
 
 func (s *serviceStoreStub) UpdateAuthZENPDP(
-	_ context.Context, id string, connection AuthZENPDPConnection,
+	_ context.Context, id string, connection tidauthzenpdp.AuthZENPDPConnection,
 ) error {
 	s.updateCalls++
 	s.id = id
@@ -132,10 +135,10 @@ func (s *serviceStoreStub) DeleteAuthZENPDP(_ context.Context, id string) error 
 func TestServiceDelegatesStoreOperations(t *testing.T) {
 	ctx := context.Background()
 	store := &serviceStoreStub{
-		connections: []AuthZENPDPConnection{{ID: "pdp-1"}},
+		connections: []tidauthzenpdp.AuthZENPDPConnection{{ID: "pdp-1"}},
 	}
 	service := newTestAuthZENPDPService(t, store, config.AuthZENPDPConfig{})
-	request := ConnectionRequest{
+	request := tidauthzenpdp.ConnectionRequest{
 		OUID:          "ou-1",
 		Name:          "AuthZEN PDP",
 		Endpoint:      "https://pdp.example.com/evaluation",
@@ -188,12 +191,12 @@ func TestServiceDeleteConnectionMapsImmutableStore(t *testing.T) {
 func TestServiceAppliesDefaultsToWritesAndReads(t *testing.T) {
 	retries := 2
 	store := &serviceStoreStub{
-		connection:  AuthZENPDPConnection{ID: "pdp-1", Name: "Existing", TimeoutMS: -1, RetryCount: -1},
-		connections: []AuthZENPDPConnection{{ID: "pdp-2", TimeoutMS: -1, RetryCount: -1}},
+		connection:  tidauthzenpdp.AuthZENPDPConnection{ID: "pdp-1", Name: "Existing", TimeoutMS: -1, RetryCount: -1},
+		connections: []tidauthzenpdp.AuthZENPDPConnection{{ID: "pdp-2", TimeoutMS: -1, RetryCount: -1}},
 	}
 	service := newTestAuthZENPDPService(t, store, config.AuthZENPDPConfig{TimeoutMS: 1200, RetryCount: &retries})
 
-	created, svcErr := service.CreateAuthZENPDPConnection(context.Background(), ConnectionRequest{
+	created, svcErr := service.CreateAuthZENPDPConnection(context.Background(), tidauthzenpdp.ConnectionRequest{
 		OUID:          "ou-1",
 		Name:          "AuthZEN PDP",
 		Endpoint:      "https://pdp.example.com/evaluation",
@@ -220,7 +223,7 @@ func TestCreateConnectionReturnsAppliedDefaults(t *testing.T) {
 	store := &serviceStoreStub{}
 	service := newTestAuthZENPDPService(t, store, config.AuthZENPDPConfig{TimeoutMS: 1200, RetryCount: &retries})
 
-	created, svcErr := service.CreateAuthZENPDPConnection(context.Background(), ConnectionRequest{
+	created, svcErr := service.CreateAuthZENPDPConnection(context.Background(), tidauthzenpdp.ConnectionRequest{
 		OUID:          "ou-1",
 		ID:            "imported-pdp-id",
 		Name:          "AuthZEN PDP",
@@ -241,7 +244,7 @@ func TestCreateConnectionUsesTransaction(t *testing.T) {
 	service := newAuthZENPDPService(store, config.AuthZENPDPConfig{}, transactioner, nil, newTestOUService(t),
 		discardingBus{})
 
-	created, svcErr := service.CreateAuthZENPDPConnection(context.Background(), ConnectionRequest{
+	created, svcErr := service.CreateAuthZENPDPConnection(context.Background(), tidauthzenpdp.ConnectionRequest{
 		OUID:          "ou-1",
 		Name:          "AuthZEN PDP",
 		Endpoint:      "https://pdp.example.com/evaluation",
@@ -259,7 +262,7 @@ var _ providers.Transactioner = (*transactionerStub)(nil)
 func TestServiceRejectsInvalidConnectionBeforePersistence(t *testing.T) {
 	store := &serviceStoreStub{}
 	service := newTestAuthZENPDPService(t, store, config.AuthZENPDPConfig{})
-	request := ConnectionRequest{
+	request := tidauthzenpdp.ConnectionRequest{
 		OUID:          "ou-1",
 		Name:          "AuthZEN PDP",
 		Endpoint:      "https://pdp.example.com/evaluation",
@@ -277,11 +280,11 @@ func TestServiceRejectsInvalidConnectionBeforePersistence(t *testing.T) {
 func TestServiceRejectsMaskedAPIKeyHeaderBeforePersistence(t *testing.T) {
 	store := &serviceStoreStub{}
 	service := newTestAuthZENPDPService(t, store, config.AuthZENPDPConfig{})
-	request := ConnectionRequest{
+	request := tidauthzenpdp.ConnectionRequest{
 		OUID:     "ou-1",
 		Name:     "AuthZEN PDP",
 		Endpoint: "https://pdp.example.com/evaluation",
-		Authentication: &outboundauth.Authentication{
+		Authentication: &tidservices.Authentication{
 			Type:       string(outboundauth.TypeAPIKey),
 			Properties: map[string]string{"X-API-Key": "******"},
 		},
@@ -297,21 +300,21 @@ func TestServiceRejectsMaskedAPIKeyHeaderBeforePersistence(t *testing.T) {
 }
 
 func TestServiceUpdateRejectsRemoteHTTPForStoredAuthentication(t *testing.T) {
-	connection := AuthZENPDPConnection{
+	connection := tidauthzenpdp.AuthZENPDPConnection{
 		ID:       "pdp-1",
 		Name:     "AuthZEN PDP",
 		Endpoint: "https://pdp.example.com/evaluation",
 	}
-	connection.AuthenticationProperties = testAuthProperties(t, outboundauth.Authentication{
+	connection.AuthenticationProperties = testAuthProperties(t, tidservices.Authentication{
 		Type: string(outboundauth.TypeBearer), Properties: map[string]string{"token": "secret"},
 	})
 	store := &serviceStoreStub{connection: connection}
 	service := newTestAuthZENPDPService(t, store, config.AuthZENPDPConfig{})
 
-	_, svcErr := service.UpdateAuthZENPDPConnection(context.Background(), "pdp-1", ConnectionRequest{
+	_, svcErr := service.UpdateAuthZENPDPConnection(context.Background(), "pdp-1", tidauthzenpdp.ConnectionRequest{
 		Name:     "AuthZEN PDP",
 		Endpoint: "http://pdp.example.com/evaluation",
-		Authentication: &outboundauth.Authentication{
+		Authentication: &tidservices.Authentication{
 			Type: string(outboundauth.TypeBearer), Properties: map[string]string{"token": "secret"},
 		},
 	})
@@ -321,16 +324,16 @@ func TestServiceUpdateRejectsRemoteHTTPForStoredAuthentication(t *testing.T) {
 }
 
 func TestServiceUpdateKeepsOmittedAuthenticationOnlyForSameEndpoint(t *testing.T) {
-	connection := AuthZENPDPConnection{
+	connection := tidauthzenpdp.AuthZENPDPConnection{
 		ID: "pdp-1", Name: "AuthZEN PDP", Endpoint: "https://pdp.example.com/evaluation",
 	}
-	connection.AuthenticationProperties = testAuthProperties(t, outboundauth.Authentication{
+	connection.AuthenticationProperties = testAuthProperties(t, tidservices.Authentication{
 		Type: string(outboundauth.TypeBearer), Properties: map[string]string{"token": "secret"},
 	})
 	store := &serviceStoreStub{connection: connection}
 	service := newTestAuthZENPDPService(t, store, config.AuthZENPDPConfig{})
 
-	_, svcErr := service.UpdateAuthZENPDPConnection(context.Background(), "pdp-1", ConnectionRequest{
+	_, svcErr := service.UpdateAuthZENPDPConnection(context.Background(), "pdp-1", tidauthzenpdp.ConnectionRequest{
 		Name: "AuthZEN PDP", Endpoint: connection.Endpoint,
 	})
 	require.Nil(t, svcErr)
@@ -338,7 +341,7 @@ func TestServiceUpdateKeepsOmittedAuthenticationOnlyForSameEndpoint(t *testing.T
 	require.NoError(t, err)
 	require.Equal(t, "secret", config.Get("token"))
 
-	_, svcErr = service.UpdateAuthZENPDPConnection(context.Background(), "pdp-1", ConnectionRequest{
+	_, svcErr = service.UpdateAuthZENPDPConnection(context.Background(), "pdp-1", tidauthzenpdp.ConnectionRequest{
 		Name: "AuthZEN PDP", Endpoint: "https://other.example.com/evaluation",
 	})
 	require.NotNil(t, svcErr)
@@ -347,16 +350,16 @@ func TestServiceUpdateKeepsOmittedAuthenticationOnlyForSameEndpoint(t *testing.T
 }
 
 func TestServiceUpdateRequiresFreshAuthenticationForChangedBatchEndpoint(t *testing.T) {
-	connection := AuthZENPDPConnection{
+	connection := tidauthzenpdp.AuthZENPDPConnection{
 		ID: "pdp-1", Name: "AuthZEN PDP", Endpoint: "https://pdp.example.com/evaluation",
 		BatchEndpoint: "https://pdp.example.com/evaluations",
 	}
-	connection.AuthenticationProperties = testAuthProperties(t, outboundauth.Authentication{
+	connection.AuthenticationProperties = testAuthProperties(t, tidservices.Authentication{
 		Type: string(outboundauth.TypeBearer), Properties: map[string]string{"token": "old-token"},
 	})
 	store := &serviceStoreStub{connection: connection}
 	service := newTestAuthZENPDPService(t, store, config.AuthZENPDPConfig{})
-	request := ConnectionRequest{
+	request := tidauthzenpdp.ConnectionRequest{
 		Name: "AuthZEN PDP", Endpoint: connection.Endpoint,
 		BatchEndpoint: "https://other.example.com/evaluations",
 	}
@@ -366,7 +369,7 @@ func TestServiceUpdateRequiresFreshAuthenticationForChangedBatchEndpoint(t *test
 	require.Equal(t, "CON-1014", svcErr.Code)
 	require.Zero(t, store.updateCalls)
 
-	request.Authentication = &outboundauth.Authentication{
+	request.Authentication = &tidservices.Authentication{
 		Type: string(outboundauth.TypeBearer), Properties: map[string]string{"token": "******"},
 	}
 	_, svcErr = service.UpdateAuthZENPDPConnection(context.Background(), connection.ID, request)
@@ -388,7 +391,7 @@ func TestServiceRejectsEmptyConnectionName(t *testing.T) {
 		t.Run(fmt.Sprintf("name %q", name), func(t *testing.T) {
 			store := &serviceStoreStub{}
 			service := newTestAuthZENPDPService(t, store, config.AuthZENPDPConfig{})
-			request := ConnectionRequest{
+			request := tidauthzenpdp.ConnectionRequest{
 				OUID:     "ou-1",
 				Name:     name,
 				Endpoint: "https://pdp.example.com/evaluation",
@@ -411,7 +414,7 @@ func TestServiceAcceptsConnectionWithoutBatchEndpoint(t *testing.T) {
 	store := &serviceStoreStub{}
 	service := newTestAuthZENPDPService(t, store, config.AuthZENPDPConfig{})
 
-	created, svcErr := service.CreateAuthZENPDPConnection(context.Background(), ConnectionRequest{
+	created, svcErr := service.CreateAuthZENPDPConnection(context.Background(), tidauthzenpdp.ConnectionRequest{
 		OUID:     "ou-1",
 		Name:     "AuthZEN PDP",
 		Endpoint: "https://pdp.example.com/evaluation",
@@ -428,22 +431,22 @@ func TestCreateConnectionValidatesSubjectAttributeMappings(t *testing.T) {
 		mock.Anything,
 		"employee",
 		entitytype.AttributeFilter{AllowNonCredential: true},
-	).Return(map[entitytype.TypeCategory][]entitytype.AttributeInfo{
-		entitytype.TypeCategoryUser: {{Attribute: "email"}},
+	).Return(map[tidentitytype.TypeCategory][]entitytype.AttributeInfo{
+		tidentitytype.TypeCategoryUser: {{Attribute: "email"}},
 	}, nil)
 	store := &serviceStoreStub{}
 	service := newAuthZENPDPService(
 		store, config.AuthZENPDPConfig{}, transaction.NewNoOpTransactioner(), entityTypes, newTestOUService(t),
 		discardingBus{})
 
-	created, svcErr := service.CreateAuthZENPDPConnection(context.Background(), ConnectionRequest{
+	created, svcErr := service.CreateAuthZENPDPConnection(context.Background(), tidauthzenpdp.ConnectionRequest{
 		OUID:          "ou-1",
 		Name:          "AuthZEN PDP",
 		Endpoint:      "https://pdp.example.com/evaluation",
 		BatchEndpoint: "https://pdp.example.com/evaluations",
-		SubjectAttributeMappings: []SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "employee",
-			Attributes: []SubjectAttributeRow{
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{
 				{Attribute: "email", PDPAttribute: "mail"},
 				{Attribute: reservedSubjectGroupsAttribute},
 				{Attribute: reservedSubjectRolesAttribute, PDPAttribute: "roleNames"},
@@ -463,22 +466,22 @@ func TestCreateConnectionRejectsUnknownSubjectMappingAttribute(t *testing.T) {
 		mock.Anything,
 		"employee",
 		entitytype.AttributeFilter{AllowNonCredential: true},
-	).Return(map[entitytype.TypeCategory][]entitytype.AttributeInfo{
-		entitytype.TypeCategoryUser: {{Attribute: "email"}},
+	).Return(map[tidentitytype.TypeCategory][]entitytype.AttributeInfo{
+		tidentitytype.TypeCategoryUser: {{Attribute: "email"}},
 	}, nil)
 	store := &serviceStoreStub{}
 	service := newAuthZENPDPService(
 		store, config.AuthZENPDPConfig{}, transaction.NewNoOpTransactioner(), entityTypes, newTestOUService(t),
 		discardingBus{})
 
-	created, svcErr := service.CreateAuthZENPDPConnection(context.Background(), ConnectionRequest{
+	created, svcErr := service.CreateAuthZENPDPConnection(context.Background(), tidauthzenpdp.ConnectionRequest{
 		OUID:          "ou-1",
 		Name:          "AuthZEN PDP",
 		Endpoint:      "https://pdp.example.com/evaluation",
 		BatchEndpoint: "https://pdp.example.com/evaluations",
-		SubjectAttributeMappings: []SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "employee",
-			Attributes: []SubjectAttributeRow{{Attribute: "unknown"}},
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{{Attribute: "unknown"}},
 		}},
 	})
 
@@ -499,14 +502,14 @@ func TestCreateConnectionRejectsUnknownSubjectMappingType(t *testing.T) {
 		store, config.AuthZENPDPConfig{}, transaction.NewNoOpTransactioner(), entityTypes, newTestOUService(t),
 		discardingBus{})
 
-	created, svcErr := service.CreateAuthZENPDPConnection(context.Background(), ConnectionRequest{
+	created, svcErr := service.CreateAuthZENPDPConnection(context.Background(), tidauthzenpdp.ConnectionRequest{
 		OUID:          "ou-1",
 		Name:          "AuthZEN PDP",
 		Endpoint:      "https://pdp.example.com/evaluation",
 		BatchEndpoint: "https://pdp.example.com/evaluations",
-		SubjectAttributeMappings: []SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "unknown",
-			Attributes: []SubjectAttributeRow{{Attribute: "email"}},
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{{Attribute: "email"}},
 		}},
 	})
 
@@ -521,22 +524,22 @@ func TestCreateConnectionRejectsAmbiguousSubjectMappingType(t *testing.T) {
 		mock.Anything,
 		"employee",
 		entitytype.AttributeFilter{AllowNonCredential: true},
-	).Return(map[entitytype.TypeCategory][]entitytype.AttributeInfo{
-		entitytype.TypeCategoryUser:  {{Attribute: "email"}},
-		entitytype.TypeCategoryAgent: {{Attribute: "email"}},
+	).Return(map[tidentitytype.TypeCategory][]entitytype.AttributeInfo{
+		tidentitytype.TypeCategoryUser:  {{Attribute: "email"}},
+		tidentitytype.TypeCategoryAgent: {{Attribute: "email"}},
 	}, nil)
 	store := &serviceStoreStub{}
 	service := newAuthZENPDPService(
 		store, config.AuthZENPDPConfig{}, transaction.NewNoOpTransactioner(), entityTypes, newTestOUService(t),
 		discardingBus{})
 
-	created, svcErr := service.CreateAuthZENPDPConnection(context.Background(), ConnectionRequest{
+	created, svcErr := service.CreateAuthZENPDPConnection(context.Background(), tidauthzenpdp.ConnectionRequest{
 		OUID:     "ou-1",
 		Name:     "AuthZEN PDP",
 		Endpoint: "https://pdp.example.com/evaluation",
-		SubjectAttributeMappings: []SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "employee",
-			Attributes: []SubjectAttributeRow{{Attribute: "email"}},
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{{Attribute: "email"}},
 		}},
 	})
 
@@ -549,11 +552,15 @@ func TestUpdateConnectionRejectsMissingConnection(t *testing.T) {
 	store := &serviceStoreStub{missing: true}
 	service := newTestAuthZENPDPService(t, store, config.AuthZENPDPConfig{})
 
-	updated, svcErr := service.UpdateAuthZENPDPConnection(context.Background(), "pdp-1", ConnectionRequest{
-		Name:          "AuthZEN PDP",
-		Endpoint:      "https://pdp.example.com/evaluation",
-		BatchEndpoint: "https://pdp.example.com/evaluations",
-	})
+	updated, svcErr := service.UpdateAuthZENPDPConnection(
+		context.Background(),
+		"pdp-1",
+		tidauthzenpdp.ConnectionRequest{
+			Name:          "AuthZEN PDP",
+			Endpoint:      "https://pdp.example.com/evaluation",
+			BatchEndpoint: "https://pdp.example.com/evaluations",
+		},
+	)
 
 	require.Nil(t, updated)
 	require.Equal(t, ErrorNotFound.Code, svcErr.Code)
@@ -562,7 +569,7 @@ func TestUpdateConnectionRejectsMissingConnection(t *testing.T) {
 
 func TestUpdateConnectionRejectsImmutableConnection(t *testing.T) {
 	store := &serviceStoreStub{
-		connection: AuthZENPDPConnection{
+		connection: tidauthzenpdp.AuthZENPDPConnection{
 			ID: "pdp-1", Name: "AuthZEN PDP",
 			Endpoint: "https://pdp.example.com/evaluation", BatchEndpoint: "https://pdp.example.com/evaluations",
 		},
@@ -570,11 +577,15 @@ func TestUpdateConnectionRejectsImmutableConnection(t *testing.T) {
 	}
 	service := newTestAuthZENPDPService(t, store, config.AuthZENPDPConfig{})
 
-	updated, svcErr := service.UpdateAuthZENPDPConnection(context.Background(), "pdp-1", ConnectionRequest{
-		Name:          store.connection.Name,
-		Endpoint:      store.connection.Endpoint,
-		BatchEndpoint: store.connection.BatchEndpoint,
-	})
+	updated, svcErr := service.UpdateAuthZENPDPConnection(
+		context.Background(),
+		"pdp-1",
+		tidauthzenpdp.ConnectionRequest{
+			Name:          store.connection.Name,
+			Endpoint:      store.connection.Endpoint,
+			BatchEndpoint: store.connection.BatchEndpoint,
+		},
+	)
 
 	require.Nil(t, updated)
 	require.Equal(t, declarativeresource.ErrorDeclarativeResourceUpdateOperation.Code, svcErr.Code)
@@ -582,12 +593,12 @@ func TestUpdateConnectionRejectsImmutableConnection(t *testing.T) {
 
 func TestCompositeStorePrefersDatabaseAndFallsBackToFile(t *testing.T) {
 	ctx := context.Background()
-	connection := AuthZENPDPConnection{ID: "db-1", Name: "Database"}
-	db := &serviceStoreStub{connection: connection, connections: []AuthZENPDPConnection{connection}}
+	connection := tidauthzenpdp.AuthZENPDPConnection{ID: "db-1", Name: "Database"}
+	db := &serviceStoreStub{connection: connection, connections: []tidauthzenpdp.AuthZENPDPConnection{connection}}
 	file := &fileBasedStore{
 		GenericFileBasedStore: declarativeresource.NewGenericFileBasedStoreForTest(entity.KeyTypeAuthZENPDP),
 	}
-	require.NoError(t, file.CreateAuthZENPDP(ctx, AuthZENPDPConnection{ID: "file-1", Name: "File"}))
+	require.NoError(t, file.CreateAuthZENPDP(ctx, tidauthzenpdp.AuthZENPDPConnection{ID: "file-1", Name: "File"}))
 	store := newCompositeStore(file, db)
 
 	found, err := store.GetAuthZENPDP(ctx, "db-1")
@@ -625,7 +636,7 @@ func TestCompositeStorePrefersDatabaseAndFallsBackToFile(t *testing.T) {
 }
 
 func TestCompositeStoreListRejectsExcessRecords(t *testing.T) {
-	connections := make([]AuthZENPDPConnection, 1001)
+	connections := make([]tidauthzenpdp.AuthZENPDPConnection, 1001)
 	for i := range connections {
 		connections[i].ID = fmt.Sprintf("pdp-%d", i)
 	}
@@ -640,7 +651,7 @@ func TestCompositeStoreListRejectsExcessRecords(t *testing.T) {
 
 func TestFileBasedStoreRejectsMutableOperations(t *testing.T) {
 	store := newFileBasedStore()
-	connection := AuthZENPDPConnection{ID: "pdp-1", Name: "PDP"}
+	connection := tidauthzenpdp.AuthZENPDPConnection{ID: "pdp-1", Name: "PDP"}
 
 	require.NoError(t, store.CreateAuthZENPDP(context.Background(), connection))
 	listed, err := store.ListAuthZENPDPs(context.Background())
@@ -668,7 +679,7 @@ func TestServiceCreateResolvesConnectionOU(t *testing.T) {
 	store := &serviceStoreStub{}
 	service := newAuthZENPDPService(store, config.AuthZENPDPConfig{}, transaction.NewNoOpTransactioner(), nil,
 		ouService, discardingBus{})
-	base := ConnectionRequest{Name: "AuthZEN PDP", Endpoint: "https://pdp.example.com/evaluation"}
+	base := tidauthzenpdp.ConnectionRequest{Name: "AuthZEN PDP", Endpoint: "https://pdp.example.com/evaluation"}
 
 	byHandle := base
 	byHandle.OUHandle = "acme"
@@ -688,7 +699,7 @@ func TestServiceCreateResolvesConnectionOU(t *testing.T) {
 }
 
 func TestServiceUpdateKeepsConnectionOU(t *testing.T) {
-	connection := AuthZENPDPConnection{
+	connection := tidauthzenpdp.AuthZENPDPConnection{
 		ID: "pdp-1", Name: "AuthZEN PDP", OUID: "ou-1", Endpoint: "https://pdp.example.com/evaluation",
 		TimeoutMS: -1, RetryCount: -1,
 	}
@@ -712,9 +723,13 @@ func TestServiceUpdateKeepsConnectionOU(t *testing.T) {
 				store, config.AuthZENPDPConfig{}, transaction.NewNoOpTransactioner(), nil, ouService,
 				discardingBus{})
 
-			updated, svcErr := service.UpdateAuthZENPDPConnection(context.Background(), "pdp-1", ConnectionRequest{
-				OUID: test.requested, Name: "AuthZEN PDP", Endpoint: connection.Endpoint,
-			})
+			updated, svcErr := service.UpdateAuthZENPDPConnection(
+				context.Background(),
+				"pdp-1",
+				tidauthzenpdp.ConnectionRequest{
+					OUID: test.requested, Name: "AuthZEN PDP", Endpoint: connection.Endpoint,
+				},
+			)
 
 			if test.wantCode != "" {
 				require.NotNil(t, svcErr)

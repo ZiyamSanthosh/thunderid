@@ -18,7 +18,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/idp"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/tests/mocks/httpmock"
 )
@@ -32,16 +31,16 @@ func TestOAuthUtilsTestSuite(t *testing.T) {
 }
 
 func (suite *OAuthUtilsTestSuite) TestParseIDPConfig() {
-	clientIDProp, _ := cmodels.NewProperty("client_id", "test_client", false)
-	clientSecretProp, _ := cmodels.NewProperty("client_secret", "test_secret", false)
-	redirectURIProp, _ := cmodels.NewProperty("redirect_uri", "http://localhost:3000/callback", false)
-	scopesProp, _ := cmodels.NewProperty("scopes", "openid,profile,email", false)
-	authEndpointProp, _ := cmodels.NewProperty("authorization_endpoint", "https://localhost:8090/auth", false)
-	tokenEndpointProp, _ := cmodels.NewProperty("token_endpoint", "https://localhost:8090/token", false)
-	userInfoProp, _ := cmodels.NewProperty("userinfo_endpoint", "https://localhost:8090/userinfo", false)
+	clientIDProp, _ := providers.NewProperty("client_id", "test_client", false)
+	clientSecretProp, _ := providers.NewProperty("client_secret", "test_secret", false)
+	redirectURIProp, _ := providers.NewProperty("redirect_uri", "http://localhost:3000/callback", false)
+	scopesProp, _ := providers.NewProperty("scopes", "openid,profile,email", false)
+	authEndpointProp, _ := providers.NewProperty("authorization_endpoint", "https://localhost:8090/auth", false)
+	tokenEndpointProp, _ := providers.NewProperty("token_endpoint", "https://localhost:8090/token", false)
+	userInfoProp, _ := providers.NewProperty("userinfo_endpoint", "https://localhost:8090/userinfo", false)
 
 	idpDTO := &providers.IDPDTO{
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			*clientIDProp,
 			*clientSecretProp,
 			*redirectURIProp,
@@ -67,11 +66,11 @@ func (suite *OAuthUtilsTestSuite) TestParseIDPConfig() {
 }
 
 func (suite *OAuthUtilsTestSuite) TestParseIDPConfigWithSpaceSeparatedScopes() {
-	clientIDProp, _ := cmodels.NewProperty("client_id", "test_client", false)
-	scopesProp, _ := cmodels.NewProperty("scopes", "openid profile email", false)
+	clientIDProp, _ := providers.NewProperty("client_id", "test_client", false)
+	scopesProp, _ := providers.NewProperty("scopes", "openid profile email", false)
 
 	idpDTO := &providers.IDPDTO{
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			*clientIDProp,
 			*scopesProp,
 		},
@@ -88,11 +87,11 @@ func (suite *OAuthUtilsTestSuite) TestParseIDPConfigWithSpaceSeparatedScopes() {
 }
 
 func (suite *OAuthUtilsTestSuite) TestParseIDPConfigWithAdditionalParams() {
-	clientIDProp, _ := cmodels.NewProperty("client_id", "test_client", false)
-	customProp, _ := cmodels.NewProperty("custom_param", "custom_value", false)
+	clientIDProp, _ := providers.NewProperty("client_id", "test_client", false)
+	customProp, _ := providers.NewProperty("custom_param", "custom_value", false)
 
 	idpDTO := &providers.IDPDTO{
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			*clientIDProp,
 			*customProp,
 		},
@@ -105,13 +104,13 @@ func (suite *OAuthUtilsTestSuite) TestParseIDPConfigWithAdditionalParams() {
 }
 
 func (suite *OAuthUtilsTestSuite) TestParseIDPConfigExcludesInternalPropsFromAdditionalParams() {
-	clientIDProp, _ := cmodels.NewProperty("client_id", "test_client", false)
-	issuerProp, _ := cmodels.NewProperty(idp.PropIssuer, "https://idp.example.com/oauth2/token", false)
-	teProp, _ := cmodels.NewProperty(idp.PropTokenExchangeEnabled, "true", false)
-	customProp, _ := cmodels.NewProperty("custom_param", "custom_value", false)
+	clientIDProp, _ := providers.NewProperty("client_id", "test_client", false)
+	issuerProp, _ := providers.NewProperty(idp.PropIssuer, "https://idp.example.com/oauth2/token", false)
+	teProp, _ := providers.NewProperty(idp.PropTokenExchangeEnabled, "true", false)
+	customProp, _ := providers.NewProperty("custom_param", "custom_value", false)
 
 	idpDTO := &providers.IDPDTO{
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			*clientIDProp, *issuerProp, *teProp, *customProp,
 		},
 	}
@@ -127,11 +126,11 @@ func (suite *OAuthUtilsTestSuite) TestParseIDPConfigExcludesInternalPropsFromAdd
 }
 
 func (suite *OAuthUtilsTestSuite) TestParseIDPConfigWithEmptyValues() {
-	clientIDProp, _ := cmodels.NewProperty("client_id", "test_client", false)
-	emptyProp, _ := cmodels.NewProperty("custom_param", "", false)
+	clientIDProp, _ := providers.NewProperty("client_id", "test_client", false)
+	emptyProp, _ := providers.NewProperty("custom_param", "", false)
 
 	idpDTO := &providers.IDPDTO{
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			*clientIDProp,
 			*emptyProp,
 		},
@@ -552,12 +551,12 @@ func (suite *OAuthUtilsTestSuite) TestGetStringUserClaimValueWithMissingOrInvali
 }
 
 func (suite *OAuthUtilsTestSuite) TestParseIDPConfigWithJwks() {
-	clientIDProp, _ := cmodels.NewProperty("client_id", "test_client", false)
-	scopesProp, _ := cmodels.NewProperty("scopes", "openid,profile", false)
-	jwksProp, _ := cmodels.NewProperty("jwks_endpoint", "https://localhost:8090/jwks", false)
+	clientIDProp, _ := providers.NewProperty("client_id", "test_client", false)
+	scopesProp, _ := providers.NewProperty("scopes", "openid,profile", false)
+	jwksProp, _ := providers.NewProperty("jwks_endpoint", "https://localhost:8090/jwks", false)
 
 	idpDTO := &providers.IDPDTO{
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			*clientIDProp,
 			*scopesProp,
 			*jwksProp,

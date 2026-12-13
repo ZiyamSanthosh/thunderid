@@ -20,22 +20,26 @@ import (
 	authzdetailmgt "github.com/thunder-id/thunderid/internal/authzdetail/mgt"
 	"github.com/thunder-id/thunderid/tests/mocks/authzdetailmgtmock"
 
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tididp "github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/application"
-	appmodel "github.com/thunder-id/thunderid/internal/application/model"
 	"github.com/thunder-id/thunderid/internal/connection"
-	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
 	"github.com/thunder-id/thunderid/internal/entitytype"
 	flowmgt "github.com/thunder-id/thunderid/internal/flow/mgt"
 	"github.com/thunder-id/thunderid/internal/idp"
 	inboundmodel "github.com/thunder-id/thunderid/internal/inboundclient/model"
 	"github.com/thunder-id/thunderid/internal/notification"
 	"github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/tests/mocks/applicationmock"
@@ -107,7 +111,7 @@ func (suite *ExportServiceTestSuite) SetupTest() {
 		application.NewApplicationExporterForTest(suite.appServiceMock, entitiesWithNoFlowSecrets(suite.T()),
 			sharingWithNoPolicies(suite.T())),
 		connection.NewConnectionExporterForTest(suite.idpServiceMock, suite.mockNotificationService, nil, nil),
-		entitytype.NewEntityTypeExporterForTest(suite.mockEntityTypeService, entitytype.TypeCategoryUser),
+		entitytype.NewEntityTypeExporterForTest(suite.mockEntityTypeService, tidentitytype.TypeCategoryUser),
 		flowmgt.NewFlowGraphExporterForTest(suite.mockFlowService, sharingWithNoPolicies(suite.T())),
 	}
 
@@ -144,7 +148,7 @@ func (suite *ExportServiceTestSuite) TestExportResources_NilRequest() {
 
 // TestExportResources_EmptyRequest tests ExportResources with empty request.
 func (suite *ExportServiceTestSuite) TestExportResources_EmptyRequest() {
-	request := &ExportRequest{}
+	request := &tidexport.ExportRequest{}
 
 	result, err := suite.exportService.ExportResources(context.Background(), request)
 
@@ -157,7 +161,7 @@ func (suite *ExportServiceTestSuite) TestExportResources_EmptyRequest() {
 // TestExportResources_DefaultOptions tests ExportResources with default options.
 func (suite *ExportServiceTestSuite) TestExportResources_DefaultOptions() {
 	appID := testAppID
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{appID},
 	}
 
@@ -193,9 +197,9 @@ func (suite *ExportServiceTestSuite) TestAddResourceTypeField() {
 // TestExportResources_ApplicationNotFound tests ExportResources when application is not found.
 func (suite *ExportServiceTestSuite) TestExportResources_ApplicationNotFound() {
 	appID := "non-existent-app"
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{appID},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -217,11 +221,11 @@ func (suite *ExportServiceTestSuite) TestExportResources_ApplicationNotFound() {
 // TestExportResources_CompleteOAuthApplication tests exporting an application with OAuth config.
 func (suite *ExportServiceTestSuite) TestExportResources_CompleteOAuthApplication() {
 	appID := "oauth-app-id"
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{appID},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
-			FolderStructure: &FolderStructureOptions{
+			FolderStructure: &tidexport.FolderStructureOptions{
 				GroupByType:       true,
 				FileNamingPattern: "${name}_${id}",
 			},
@@ -305,7 +309,7 @@ func (suite *ExportServiceTestSuite) TestExportResources_CompleteOAuthApplicatio
 // A list the resource does not have is still a range in its document, so the .env gives it as an
 // empty list an import can range over rather than as no value.
 func (suite *ExportServiceTestSuite) TestGenerateEnvFile_AbsentListIsAnEmptyList() {
-	envFile := (&exportService{}).generateEnvFile([]ExportFile{{Content: "clientId: {{.APP_CLIENT_ID}}\n" +
+	envFile := (&exportService{}).generateEnvFile([]tidexport.ExportFile{{Content: "clientId: {{.APP_CLIENT_ID}}\n" +
 		"redirectUris:\n{{- range .APP_REDIRECT_URIS}}\n  - {{.}}\n{{- end}}\n" +
 		"scopes:\n{{- range .APP_SCOPES}}\n  - {{.}}\n{{- end}}\n"}},
 		map[string]string{"APP_SCOPES": `["openid"]`})
@@ -319,9 +323,9 @@ func (suite *ExportServiceTestSuite) TestGenerateEnvFile_AbsentListIsAnEmptyList
 // generated .env file.
 func (suite *ExportServiceTestSuite) TestExportResources_HyphenatedApplicationName() {
 	appID := "hyphen-app-id"
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{appID},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -363,9 +367,9 @@ func (suite *ExportServiceTestSuite) TestExportResources_HyphenatedApplicationNa
 // readable part still get distinct template variables and .env entries, because each carries its own
 // ID. The third name ends with a separator, which normalizes like the first two.
 func (suite *ExportServiceTestSuite) TestExportResources_CollidingNormalizedNames() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{testApp1ID, testApp2ID, testApp3ID},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -414,9 +418,9 @@ func (suite *ExportServiceTestSuite) TestExportResources_CollidingNormalizedName
 
 // TestExportResources_MultipleApplications tests exporting multiple applications.
 func (suite *ExportServiceTestSuite) TestExportResources_MultipleApplications() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{testApp1ID, testApp2ID},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -449,9 +453,9 @@ func (suite *ExportServiceTestSuite) TestExportResources_MultipleApplications() 
 func (suite *ExportServiceTestSuite) TestExportResources_PartialFailure() {
 	app1ID := "valid-app"
 	app2ID := "invalid-app"
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{app1ID, app2ID},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -482,18 +486,18 @@ func (suite *ExportServiceTestSuite) TestExportResources_PartialFailure() {
 
 // TestExportResources_WildcardApplications tests exporting all applications using wildcard.
 func (suite *ExportServiceTestSuite) TestExportResources_WildcardApplications() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{"*"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
 	// Mock GetApplicationList to return 3 applications
-	mockAppList := &appmodel.ApplicationListResponse{
+	mockAppList := &tidapplication.ApplicationListResponse{
 		TotalResults: 3,
 		Count:        3,
-		Applications: []appmodel.BasicApplicationResponse{
+		Applications: []tidapplication.BasicApplicationResponse{
 			{ID: testApp1ID, Name: "Application One"},
 			{ID: testApp2ID, Name: "Application Two"},
 			{ID: testApp3ID, Name: "Application Three"},
@@ -535,9 +539,9 @@ func (suite *ExportServiceTestSuite) TestExportResources_WildcardApplications() 
 
 // TestExportResources_WildcardApplications_ListFailure tests wildcard export when GetApplicationList fails.
 func (suite *ExportServiceTestSuite) TestExportResources_WildcardApplications_ListFailure() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{"*"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -558,18 +562,18 @@ func (suite *ExportServiceTestSuite) TestExportResources_WildcardApplications_Li
 
 // TestExportResources_WildcardApplications_EmptyList tests wildcard export with empty application list.
 func (suite *ExportServiceTestSuite) TestExportResources_WildcardApplications_EmptyList() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{"*"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
 	// Mock GetApplicationList to return empty list
-	mockAppList := &appmodel.ApplicationListResponse{
+	mockAppList := &tidapplication.ApplicationListResponse{
 		TotalResults: 0,
 		Count:        0,
-		Applications: []appmodel.BasicApplicationResponse{},
+		Applications: []tidapplication.BasicApplicationResponse{},
 	}
 
 	suite.appServiceMock.EXPECT().GetApplicationList(mock.Anything, mock.Anything).Return(mockAppList, nil)
@@ -583,18 +587,18 @@ func (suite *ExportServiceTestSuite) TestExportResources_WildcardApplications_Em
 
 // TestExportResources_WildcardApplications_PartialFailure tests wildcard export with partial failures.
 func (suite *ExportServiceTestSuite) TestExportResources_WildcardApplications_PartialFailure() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{"*"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
 	// Mock GetApplicationList to return 3 applications
-	mockAppList := &appmodel.ApplicationListResponse{
+	mockAppList := &tidapplication.ApplicationListResponse{
 		TotalResults: 3,
 		Count:        3,
-		Applications: []appmodel.BasicApplicationResponse{
+		Applications: []tidapplication.BasicApplicationResponse{
 			{ID: testApp1ID, Name: "Application One"},
 			{ID: testApp2ID, Name: "Application Two"},
 			{ID: testApp3ID, Name: "Application Three"},
@@ -638,21 +642,21 @@ func (suite *ExportServiceTestSuite) TestExportResources_WildcardApplications_Pa
 // TestExportResources_IdentityProvider_Success tests exporting a single IDP successfully.
 func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_Success() {
 	idpID := testIDPID
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{idpID},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	mockProperty, _ := cmodels.NewProperty("client_id", "test-client-id", false)
-	mockSecret, _ := cmodels.NewProperty(idp.PropClientSecret, "test-client-secret", true)
+	mockProperty, _ := providers.NewProperty("client_id", "test-client-id", false)
+	mockSecret, _ := providers.NewProperty(idp.PropClientSecret, "test-client-secret", true)
 	mockIDP := &providers.IDPDTO{
 		ID:          idpID,
 		Name:        "Test IDP",
 		Description: "Test Identity Provider",
 		Type:        providers.IDPTypeGoogle,
-		Properties:  []cmodels.Property{*mockProperty, *mockSecret},
+		Properties:  []providers.Property{*mockProperty, *mockSecret},
 	}
 
 	suite.idpServiceMock.EXPECT().GetIdentityProvider(mock.Anything, idpID).Return(mockIDP, nil)
@@ -673,28 +677,28 @@ func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_Succes
 // TestExportResources_IdentityProvider_Multiple tests exporting multiple IDPs.
 // nolint:dupl // Similar test pattern for different resource types
 func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_Multiple() {
-	mockProperty1, _ := cmodels.NewProperty("client_id", "client1", false)
+	mockProperty1, _ := providers.NewProperty("client_id", "client1", false)
 	mockIDP1 := &providers.IDPDTO{
 		ID:         "idp1",
 		Name:       "Google IDP",
 		Type:       providers.IDPTypeGoogle,
-		Properties: []cmodels.Property{*mockProperty1},
+		Properties: []providers.Property{*mockProperty1},
 	}
 
-	mockProperty2, _ := cmodels.NewProperty("client_id", "client2", false)
+	mockProperty2, _ := providers.NewProperty("client_id", "client2", false)
 	mockIDP2 := &providers.IDPDTO{
 		ID:         "idp2",
 		Name:       "GitHub IDP",
 		Type:       providers.IDPTypeGitHub,
-		Properties: []cmodels.Property{*mockProperty2},
+		Properties: []providers.Property{*mockProperty2},
 	}
 
 	suite.idpServiceMock.EXPECT().GetIdentityProvider(mock.Anything, "idp1").Return(mockIDP1, nil)
 	suite.idpServiceMock.EXPECT().GetIdentityProvider(mock.Anything, "idp2").Return(mockIDP2, nil)
 
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{"idp1", "idp2"},
-		Options:     &ExportOptions{Format: "yaml"},
+		Options:     &tidexport.ExportOptions{Format: "yaml"},
 	}
 	result, err := suite.exportService.ExportResources(context.Background(), request)
 
@@ -703,34 +707,34 @@ func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_Multip
 
 // TestExportResources_IdentityProvider_Wildcard tests exporting all IDPs using wildcard.
 func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_Wildcard() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{"*"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	mockIDPList := []idp.BasicIDPDTO{
+	mockIDPList := []tididp.BasicIDPDTO{
 		{ID: "idp1", Name: "Google IDP", Type: providers.IDPTypeGoogle},
 		{ID: "idp2", Name: "GitHub IDP", Type: providers.IDPTypeGitHub},
 	}
 
-	mockProperty1, _ := cmodels.NewProperty("client_id", "client1", false)
-	mockSecret1, _ := cmodels.NewProperty(idp.PropClientSecret, "secret1", true)
+	mockProperty1, _ := providers.NewProperty("client_id", "client1", false)
+	mockSecret1, _ := providers.NewProperty(idp.PropClientSecret, "secret1", true)
 	mockIDP1 := &providers.IDPDTO{
 		ID:         "idp1",
 		Name:       "Google IDP",
 		Type:       providers.IDPTypeGoogle,
-		Properties: []cmodels.Property{*mockProperty1, *mockSecret1},
+		Properties: []providers.Property{*mockProperty1, *mockSecret1},
 	}
 
-	mockProperty2, _ := cmodels.NewProperty("client_id", "client2", false)
-	mockSecret2, _ := cmodels.NewProperty(idp.PropClientSecret, "secret2", true)
+	mockProperty2, _ := providers.NewProperty("client_id", "client2", false)
+	mockSecret2, _ := providers.NewProperty(idp.PropClientSecret, "secret2", true)
 	mockIDP2 := &providers.IDPDTO{
 		ID:         "idp2",
 		Name:       "GitHub IDP",
 		Type:       providers.IDPTypeGitHub,
-		Properties: []cmodels.Property{*mockProperty2, *mockSecret2},
+		Properties: []providers.Property{*mockProperty2, *mockSecret2},
 	}
 
 	suite.idpServiceMock.EXPECT().GetIdentityProviderList(mock.Anything).Return(mockIDPList, nil)
@@ -749,10 +753,10 @@ func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_Wildca
 
 // TestExportResources_Mixed_ApplicationsAndIDPs tests exporting both applications and IDPs.
 func (suite *ExportServiceTestSuite) TestExportResources_Mixed_ApplicationsAndIDPs() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{testAppID},
 		Connections:  []string{testIDPID},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -763,13 +767,13 @@ func (suite *ExportServiceTestSuite) TestExportResources_Mixed_ApplicationsAndID
 		Description: "Test Description",
 	}
 
-	mockProperty, _ := cmodels.NewProperty("client_id", "test-client-id", false)
-	mockSecret, _ := cmodels.NewProperty(idp.PropClientSecret, "test-client-secret", true)
+	mockProperty, _ := providers.NewProperty("client_id", "test-client-id", false)
+	mockSecret, _ := providers.NewProperty(idp.PropClientSecret, "test-client-secret", true)
 	mockIDP := &providers.IDPDTO{
 		ID:         testIDPID,
 		Name:       "Test IDP",
 		Type:       providers.IDPTypeGoogle,
-		Properties: []cmodels.Property{*mockProperty, *mockSecret},
+		Properties: []providers.Property{*mockProperty, *mockSecret},
 	}
 
 	suite.appServiceMock.EXPECT().GetApplication(mock.Anything, testAppID).Return(mockApp, nil)
@@ -790,9 +794,9 @@ func (suite *ExportServiceTestSuite) TestExportResources_Mixed_ApplicationsAndID
 
 // TestExportResources_IdentityProvider_NotFound tests error handling when IDP not found.
 func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_NotFound() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{"non-existent-idp"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -814,35 +818,35 @@ func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_NotFou
 
 // TestExportResources_IdentityProvider_WildcardPartialFailure tests wildcard IDP export with partial failures.
 func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_WildcardPartialFailure() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{"*"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	mockIDPList := []idp.BasicIDPDTO{
+	mockIDPList := []tididp.BasicIDPDTO{
 		{ID: "idp1", Name: "Google IDP", Type: providers.IDPTypeGoogle},
 		{ID: "idp2", Name: "GitHub IDP", Type: providers.IDPTypeGitHub},
 		{ID: "idp3", Name: "OIDC IDP", Type: providers.IDPTypeOIDC},
 	}
 
-	mockProperty1, _ := cmodels.NewProperty("client_id", "client1", false)
-	mockSecret1, _ := cmodels.NewProperty(idp.PropClientSecret, "secret1", true)
+	mockProperty1, _ := providers.NewProperty("client_id", "client1", false)
+	mockSecret1, _ := providers.NewProperty(idp.PropClientSecret, "secret1", true)
 	mockIDP1 := &providers.IDPDTO{
 		ID:         "idp1",
 		Name:       "Google IDP",
 		Type:       providers.IDPTypeGoogle,
-		Properties: []cmodels.Property{*mockProperty1, *mockSecret1},
+		Properties: []providers.Property{*mockProperty1, *mockSecret1},
 	}
 
-	mockProperty3, _ := cmodels.NewProperty("client_id", "client3", false)
-	mockSecret3, _ := cmodels.NewProperty(idp.PropClientSecret, "secret3", true)
+	mockProperty3, _ := providers.NewProperty("client_id", "client3", false)
+	mockSecret3, _ := providers.NewProperty(idp.PropClientSecret, "secret3", true)
 	mockIDP3 := &providers.IDPDTO{
 		ID:         "idp3",
 		Name:       "OIDC IDP",
 		Type:       providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*mockProperty3, *mockSecret3},
+		Properties: []providers.Property{*mockProperty3, *mockSecret3},
 	}
 
 	idpError := &tidcommon.ServiceError{
@@ -869,7 +873,10 @@ func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_Wildca
 	assert.Equal(suite.T(), "idp2", result.Summary.Errors[0].ResourceID)
 }
 
-func (suite *ExportServiceTestSuite) assertExportNoProperties(request *ExportRequest, expectedContent string) {
+func (suite *ExportServiceTestSuite) assertExportNoProperties(
+	request *tidexport.ExportRequest,
+	expectedContent string,
+) {
 	result, err := suite.exportService.ExportResources(context.Background(), request)
 
 	// Should succeed even with no properties
@@ -882,9 +889,9 @@ func (suite *ExportServiceTestSuite) assertExportNoProperties(request *ExportReq
 
 // TestExportResources_IdentityProvider_NoProperties tests exporting IDP with no properties.
 func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_NoProperties() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{"idp-no-props"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -894,7 +901,7 @@ func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_NoProp
 		ID:         "idp-no-props",
 		Name:       "Empty IDP",
 		Type:       providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{}, // Empty properties
+		Properties: []providers.Property{}, // Empty properties
 	}
 
 	suite.idpServiceMock.EXPECT().GetIdentityProvider(mock.Anything, "idp-no-props").Return(mockIDP, nil)
@@ -904,19 +911,19 @@ func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_NoProp
 
 // TestExportResources_IdentityProvider_EmptyName tests validation for IDP with empty name.
 func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_EmptyName() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{"idp-no-name"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	mockProperty, _ := cmodels.NewProperty("key", "value", false)
+	mockProperty, _ := providers.NewProperty("key", "value", false)
 	mockIDP := &providers.IDPDTO{
 		ID:         "idp-no-name",
 		Name:       "", // Empty name
 		Type:       providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*mockProperty},
+		Properties: []providers.Property{*mockProperty},
 	}
 
 	suite.idpServiceMock.EXPECT().GetIdentityProvider(mock.Anything, "idp-no-name").Return(mockIDP, nil)
@@ -934,23 +941,23 @@ func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_EmptyN
 // non-secret typed fields are exported as plain values.
 func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_PropertyParameterization() {
 	idpID := "test-parameterization-idp"
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{idpID},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	clientIDProp, _ := cmodels.NewProperty(idp.PropClientID, "test-client-123", false)
-	clientSecretProp, _ := cmodels.NewProperty(idp.PropClientSecret, "super-secret", true)
-	redirectURIProp, _ := cmodels.NewProperty(idp.PropRedirectURI, "http://localhost:3000", false)
+	clientIDProp, _ := providers.NewProperty(idp.PropClientID, "test-client-123", false)
+	clientSecretProp, _ := providers.NewProperty(idp.PropClientSecret, "super-secret", true)
+	redirectURIProp, _ := providers.NewProperty(idp.PropRedirectURI, "http://localhost:3000", false)
 
 	mockIDP := &providers.IDPDTO{
 		ID:          idpID,
 		Name:        "Export Test IDP",
 		Description: "Test IDP for parameterization",
 		Type:        providers.IDPTypeGoogle,
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			*clientIDProp,
 			*clientSecretProp,
 			*redirectURIProp,
@@ -988,22 +995,22 @@ func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_Proper
 // only non-secret typed fields is exported without any parameterized variables.
 func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_PropertyStructure() {
 	idpID := "test-property-structure"
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{idpID},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	clientIDProp, _ := cmodels.NewProperty(idp.PropClientID, "test-client-123", false)
-	redirectURIProp, _ := cmodels.NewProperty(idp.PropRedirectURI, "https://example.com/callback", false)
+	clientIDProp, _ := providers.NewProperty(idp.PropClientID, "test-client-123", false)
+	redirectURIProp, _ := providers.NewProperty(idp.PropRedirectURI, "https://example.com/callback", false)
 
 	mockIDP := &providers.IDPDTO{
 		ID:          idpID,
 		Name:        "Property Structure Test",
 		Description: "Test IDP for property YAML structure validation",
 		Type:        providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{
+		Properties: []providers.Property{
 			*clientIDProp,
 			*redirectURIProp,
 		},
@@ -1037,9 +1044,9 @@ func (suite *ExportServiceTestSuite) TestExportResources_PartialFailure_Detailed
 	app1ID := "app1"
 	app2ID := "app2-not-found"
 
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{app1ID, app2ID},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -1080,29 +1087,29 @@ func (suite *ExportServiceTestSuite) TestExportResources_PartialFailure_Detailed
 
 // TestExportResources_IdentityProvider_PartialFailure_DetailedErrorValidation tests IDP partial failure.
 func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_PartialFailure_DetailedErrorValidation() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{"idp1", "idp2-not-found", "idp3"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	mockProperty1, _ := cmodels.NewProperty("client_id", "client1", false)
-	mockSecret1, _ := cmodels.NewProperty(idp.PropClientSecret, "secret1", true)
+	mockProperty1, _ := providers.NewProperty("client_id", "client1", false)
+	mockSecret1, _ := providers.NewProperty(idp.PropClientSecret, "secret1", true)
 	mockIDP1 := &providers.IDPDTO{
 		ID:         "idp1",
 		Name:       "Google IDP",
 		Type:       providers.IDPTypeGoogle,
-		Properties: []cmodels.Property{*mockProperty1, *mockSecret1},
+		Properties: []providers.Property{*mockProperty1, *mockSecret1},
 	}
 
-	mockProperty3, _ := cmodels.NewProperty("client_id", "client3", false)
-	mockSecret3, _ := cmodels.NewProperty(idp.PropClientSecret, "secret3", true)
+	mockProperty3, _ := providers.NewProperty("client_id", "client3", false)
+	mockSecret3, _ := providers.NewProperty(idp.PropClientSecret, "secret3", true)
 	mockIDP3 := &providers.IDPDTO{
 		ID:         "idp3",
 		Name:       "GitHub IDP",
 		Type:       providers.IDPTypeGitHub,
-		Properties: []cmodels.Property{*mockProperty3, *mockSecret3},
+		Properties: []providers.Property{*mockProperty3, *mockSecret3},
 	}
 
 	idpError := &tidcommon.ServiceError{
@@ -1140,10 +1147,10 @@ func (suite *ExportServiceTestSuite) TestExportResources_IdentityProvider_Partia
 
 // TestExportResources_MixedResources_WithErrors tests exporting both apps and IDPs with some failures.
 func (suite *ExportServiceTestSuite) TestExportResources_MixedResources_WithErrors() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{"app1", "app2-not-found"},
 		Connections:  []string{"idp1", "idp2-not-found"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -1161,13 +1168,13 @@ func (suite *ExportServiceTestSuite) TestExportResources_MixedResources_WithErro
 	}
 
 	// Setup successful IDP
-	mockProperty1, _ := cmodels.NewProperty("client_id", "client1", false)
-	mockSecret1, _ := cmodels.NewProperty(idp.PropClientSecret, "secret1", true)
+	mockProperty1, _ := providers.NewProperty("client_id", "client1", false)
+	mockSecret1, _ := providers.NewProperty(idp.PropClientSecret, "secret1", true)
 	mockIDP1 := &providers.IDPDTO{
 		ID:         "idp1",
 		Name:       "Google IDP",
 		Type:       providers.IDPTypeGoogle,
-		Properties: []cmodels.Property{*mockProperty1, *mockSecret1},
+		Properties: []providers.Property{*mockProperty1, *mockSecret1},
 	}
 
 	// Setup IDP error
@@ -1218,9 +1225,9 @@ func (suite *ExportServiceTestSuite) TestExportResources_MixedResources_WithErro
 
 // TestExportResources_FileSizeCalculation tests that file sizes are calculated correctly.
 func (suite *ExportServiceTestSuite) TestExportResources_FileSizeCalculation() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{testApp1ID, testApp2ID},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -1286,9 +1293,9 @@ func (m *MockParameterizer) PlaceholderValues(_ context.Context, _ interface{}, 
 
 // TestExportResources_TemplateGenerationError tests the error path in generateTemplateFromStruct.
 func (suite *ExportServiceTestSuite) TestExportResources_TemplateGenerationError() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{testApp1ID, testApp2ID},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -1317,7 +1324,7 @@ func (suite *ExportServiceTestSuite) TestExportResources_TemplateGenerationError
 		application.NewApplicationExporterForTest(suite.appServiceMock, entitiesWithNoFlowSecrets(suite.T()),
 			sharingWithNoPolicies(suite.T())),
 		connection.NewConnectionExporterForTest(suite.idpServiceMock, suite.mockNotificationService, nil, nil),
-		entitytype.NewEntityTypeExporterForTest(suite.mockEntityTypeService, entitytype.TypeCategoryUser),
+		entitytype.NewEntityTypeExporterForTest(suite.mockEntityTypeService, tidentitytype.TypeCategoryUser),
 	}
 
 	// Create a new export service with the mock parameterizer
@@ -1335,11 +1342,11 @@ func (suite *ExportServiceTestSuite) TestExportResources_TemplateGenerationError
 
 // TestExportResources_WithCustomFolderStructure tests the CustomStructure path in generateFolderPath.
 func (suite *ExportServiceTestSuite) TestExportResources_WithCustomFolderStructure() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{testApp1ID},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
-			FolderStructure: &FolderStructureOptions{
+			FolderStructure: &tidexport.FolderStructureOptions{
 				CustomStructure: map[string]string{
 					"application": "custom/apps/folder",
 				},
@@ -1366,12 +1373,12 @@ func (suite *ExportServiceTestSuite) TestExportResources_WithCustomFolderStructu
 
 // TestExportResources_WithGroupByTypeStructure tests the GroupByType path in generateFolderPath.
 func (suite *ExportServiceTestSuite) TestExportResources_WithGroupByTypeStructure() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{testApp1ID, testApp2ID},
 		Connections:  []string{"idp1"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
-			FolderStructure: &FolderStructureOptions{
+			FolderStructure: &tidexport.FolderStructureOptions{
 				GroupByType: true,
 			},
 		},
@@ -1387,12 +1394,12 @@ func (suite *ExportServiceTestSuite) TestExportResources_WithGroupByTypeStructur
 		Name: "Application Two",
 	}
 
-	mockProperty, _ := cmodels.NewProperty("client_id", "test-client", false)
+	mockProperty, _ := providers.NewProperty("client_id", "test-client", false)
 	mockIDP := &providers.IDPDTO{
 		ID:         "idp1",
 		Name:       "Test IDP",
 		Type:       providers.IDPTypeGoogle,
-		Properties: []cmodels.Property{*mockProperty},
+		Properties: []providers.Property{*mockProperty},
 	}
 
 	suite.appServiceMock.EXPECT().GetApplication(mock.Anything, testApp1ID).Return(mockApp1, nil)
@@ -1425,20 +1432,20 @@ func (suite *ExportServiceTestSuite) TestExportResources_WithGroupByTypeStructur
 
 // TestExportNotificationSenders_Success tests successful export of notification senders.
 func (suite *ExportServiceTestSuite) TestExportNotificationSenders_Success() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{"sender1"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	mockProperty, _ := cmodels.NewProperty("api_key", "test-api-key", true)
-	mockSender := &common.NotificationSenderDTO{
+	mockProperty, _ := providers.NewProperty("api_key", "test-api-key", true)
+	mockSender := &tidnotificationsender.NotificationSenderDTO{
 		ID:          "sender1",
 		Name:        "Test Sender",
 		Description: "Test notification sender",
-		Provider:    common.NotificationProviderTypeTwilio,
-		Properties:  []cmodels.Property{*mockProperty},
+		Provider:    tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties:  []providers.Property{*mockProperty},
 	}
 
 	suite.idpServiceMock.EXPECT().GetIdentityProvider(mock.Anything, "sender1").Return(nil, &idp.ErrorIDPNotFound)
@@ -1460,20 +1467,20 @@ func (suite *ExportServiceTestSuite) TestExportNotificationSenders_Success() {
 // TestExportNotificationSenders_Multiple tests exporting multiple notification senders.
 // nolint:dupl // Similar test pattern for different resource types
 func (suite *ExportServiceTestSuite) TestExportNotificationSenders_Multiple() {
-	mockProperty1, _ := cmodels.NewProperty("api_key", "key1", true)
-	mockSender1 := &common.NotificationSenderDTO{
+	mockProperty1, _ := providers.NewProperty("api_key", "key1", true)
+	mockSender1 := &tidnotificationsender.NotificationSenderDTO{
 		ID:         "sender1",
 		Name:       "Twilio Sender",
-		Provider:   common.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{*mockProperty1},
+		Provider:   tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{*mockProperty1},
 	}
 
-	mockProperty2, _ := cmodels.NewProperty("api_key", "key2", true)
-	mockSender2 := &common.NotificationSenderDTO{
+	mockProperty2, _ := providers.NewProperty("api_key", "key2", true)
+	mockSender2 := &tidnotificationsender.NotificationSenderDTO{
 		ID:         "sender2",
 		Name:       "Vonage Sender",
-		Provider:   common.NotificationProviderTypeVonage,
-		Properties: []cmodels.Property{*mockProperty2},
+		Provider:   tidnotificationsender.NotificationProviderTypeVonage,
+		Properties: []providers.Property{*mockProperty2},
 	}
 
 	suite.idpServiceMock.EXPECT().GetIdentityProvider(mock.Anything, "sender1").Return(nil, &idp.ErrorIDPNotFound)
@@ -1481,9 +1488,9 @@ func (suite *ExportServiceTestSuite) TestExportNotificationSenders_Multiple() {
 	suite.mockNotificationService.EXPECT().GetSender(mock.Anything, "sender1").Return(mockSender1, nil)
 	suite.mockNotificationService.EXPECT().GetSender(mock.Anything, "sender2").Return(mockSender2, nil)
 
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{"sender1", "sender2"},
-		Options:     &ExportOptions{Format: "yaml"},
+		Options:     &tidexport.ExportOptions{Format: "yaml"},
 	}
 	result, err := suite.exportService.ExportResources(context.Background(), request)
 
@@ -1492,32 +1499,32 @@ func (suite *ExportServiceTestSuite) TestExportNotificationSenders_Multiple() {
 
 // TestExportNotificationSenders_Wildcard tests exporting all notification senders using wildcard.
 func (suite *ExportServiceTestSuite) TestExportNotificationSenders_Wildcard() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{"*"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	mockProperty1, _ := cmodels.NewProperty("api_key", "key1", true)
-	mockSender1 := &common.NotificationSenderDTO{
+	mockProperty1, _ := providers.NewProperty("api_key", "key1", true)
+	mockSender1 := &tidnotificationsender.NotificationSenderDTO{
 		ID:         "sender1",
 		Name:       "Twilio Sender",
-		Type:       common.NotificationSenderTypeMessage,
-		Provider:   common.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{*mockProperty1},
+		Type:       tidnotificationsender.NotificationSenderTypeMessage,
+		Provider:   tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{*mockProperty1},
 	}
 
-	mockProperty2, _ := cmodels.NewProperty("api_key", "key2", true)
-	mockSender2 := &common.NotificationSenderDTO{
+	mockProperty2, _ := providers.NewProperty("api_key", "key2", true)
+	mockSender2 := &tidnotificationsender.NotificationSenderDTO{
 		ID:         "sender2",
 		Name:       "Vonage Sender",
-		Type:       common.NotificationSenderTypeMessage,
-		Provider:   common.NotificationProviderTypeVonage,
-		Properties: []cmodels.Property{*mockProperty2},
+		Type:       tidnotificationsender.NotificationSenderTypeMessage,
+		Provider:   tidnotificationsender.NotificationProviderTypeVonage,
+		Properties: []providers.Property{*mockProperty2},
 	}
 
-	mockSenderList := []common.NotificationSenderDTO{*mockSender1, *mockSender2}
+	mockSenderList := []tidnotificationsender.NotificationSenderDTO{*mockSender1, *mockSender2}
 
 	suite.idpServiceMock.EXPECT().GetIdentityProviderList(mock.Anything).Return(nil, nil)
 	suite.idpServiceMock.EXPECT().GetIdentityProvider(mock.Anything, "sender1").Return(nil, &idp.ErrorIDPNotFound)
@@ -1537,9 +1544,9 @@ func (suite *ExportServiceTestSuite) TestExportNotificationSenders_Wildcard() {
 
 // TestExportNotificationSenders_NotFound tests error handling when sender not found.
 func (suite *ExportServiceTestSuite) TestExportNotificationSenders_NotFound() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{"non-existent-sender"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -1562,19 +1569,19 @@ func (suite *ExportServiceTestSuite) TestExportNotificationSenders_NotFound() {
 
 // TestExportNotificationSenders_EmptyName tests validation for sender with empty name.
 func (suite *ExportServiceTestSuite) TestExportNotificationSenders_EmptyName() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{"sender-no-name"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	mockProperty, _ := cmodels.NewProperty("api_key", "test-key", true)
-	mockSender := &common.NotificationSenderDTO{
+	mockProperty, _ := providers.NewProperty("api_key", "test-key", true)
+	mockSender := &tidnotificationsender.NotificationSenderDTO{
 		ID:         "sender-no-name",
 		Name:       "", // Empty name
-		Provider:   common.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{*mockProperty},
+		Provider:   tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{*mockProperty},
 	}
 
 	suite.idpServiceMock.EXPECT().GetIdentityProvider(mock.Anything, "sender-no-name").
@@ -1590,18 +1597,18 @@ func (suite *ExportServiceTestSuite) TestExportNotificationSenders_EmptyName() {
 
 // TestExportNotificationSenders_NoProperties tests exporting sender with no properties.
 func (suite *ExportServiceTestSuite) TestExportNotificationSenders_NoProperties() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{"sender-no-props"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	mockSender := &common.NotificationSenderDTO{
+	mockSender := &tidnotificationsender.NotificationSenderDTO{
 		ID:         "sender-no-props",
 		Name:       "Empty Sender",
-		Provider:   common.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{}, // Empty properties
+		Provider:   tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{}, // Empty properties
 	}
 
 	suite.idpServiceMock.EXPECT().GetIdentityProvider(mock.Anything, "sender-no-props").
@@ -1621,40 +1628,40 @@ func (suite *ExportServiceTestSuite) TestExportNotificationSenders_NoProperties(
 
 // TestExportNotificationSenders_WildcardPartialFailure tests wildcard export with partial failures.
 func (suite *ExportServiceTestSuite) TestExportNotificationSenders_WildcardPartialFailure() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Connections: []string{"*"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	mockProperty1, _ := cmodels.NewProperty("api_key", "key1", true)
-	mockSender1 := &common.NotificationSenderDTO{
+	mockProperty1, _ := providers.NewProperty("api_key", "key1", true)
+	mockSender1 := &tidnotificationsender.NotificationSenderDTO{
 		ID:         "sender1",
 		Name:       "Twilio Sender",
-		Type:       common.NotificationSenderTypeMessage,
-		Provider:   common.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{*mockProperty1},
+		Type:       tidnotificationsender.NotificationSenderTypeMessage,
+		Provider:   tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{*mockProperty1},
 	}
 
-	mockSender2 := &common.NotificationSenderDTO{
+	mockSender2 := &tidnotificationsender.NotificationSenderDTO{
 		ID:       "sender2",
 		Name:     "Failing Sender",
-		Type:     common.NotificationSenderTypeMessage,
-		Provider: common.NotificationProviderTypeVonage,
+		Type:     tidnotificationsender.NotificationSenderTypeMessage,
+		Provider: tidnotificationsender.NotificationProviderTypeVonage,
 	}
 
-	mockProperty3, _ := cmodels.NewProperty("api_key", "key3", true)
-	mockSender3 := &common.NotificationSenderDTO{
+	mockProperty3, _ := providers.NewProperty("api_key", "key3", true)
+	mockSender3 := &tidnotificationsender.NotificationSenderDTO{
 		ID:         "sender3",
 		Name:       "Vonage Sender",
-		Type:       common.NotificationSenderTypeMessage,
-		Provider:   common.NotificationProviderTypeVonage,
-		Properties: []cmodels.Property{*mockProperty3},
+		Type:       tidnotificationsender.NotificationSenderTypeMessage,
+		Provider:   tidnotificationsender.NotificationProviderTypeVonage,
+		Properties: []providers.Property{*mockProperty3},
 	}
 
 	// Create list with 3 senders but sender2 will fail to retrieve
-	mockSenderList := []common.NotificationSenderDTO{*mockSender1, *mockSender2, *mockSender3}
+	mockSenderList := []tidnotificationsender.NotificationSenderDTO{*mockSender1, *mockSender2, *mockSender3}
 
 	suite.idpServiceMock.EXPECT().GetIdentityProviderList(mock.Anything).Return(nil, nil)
 	suite.idpServiceMock.EXPECT().GetIdentityProvider(mock.Anything, "sender1").Return(nil, &idp.ErrorIDPNotFound)
@@ -1681,14 +1688,14 @@ func (suite *ExportServiceTestSuite) TestExportNotificationSenders_WildcardParti
 
 // TestExportEntityTypes_Success tests successful export of entity types.
 func (suite *ExportServiceTestSuite) TestExportEntityTypes_Success() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		UserTypes: []string{"schema1"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	mockSchema := &entitytype.EntityType{
+	mockSchema := &tidentitytype.EntityType{
 		ID:                    "schema1",
 		Handle:                "test-schema",
 		DisplayName:           "Test Schema",
@@ -1716,14 +1723,14 @@ func (suite *ExportServiceTestSuite) TestExportEntityTypes_Success() {
 
 // TestExportEntityTypes_Multiple tests exporting multiple entity types.
 func (suite *ExportServiceTestSuite) TestExportEntityTypes_Multiple() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		UserTypes: []string{"schema1", "schema2"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	mockSchema1 := &entitytype.EntityType{
+	mockSchema1 := &tidentitytype.EntityType{
 		ID:                    "schema1",
 		Handle:                "customer-schema",
 		DisplayName:           "Customer Schema",
@@ -1732,7 +1739,7 @@ func (suite *ExportServiceTestSuite) TestExportEntityTypes_Multiple() {
 		Schema:                []byte(`{"type":"object","properties":{"email":{"type":"string"}}}`),
 	}
 
-	mockSchema2 := &entitytype.EntityType{
+	mockSchema2 := &tidentitytype.EntityType{
 		ID:                    "schema2",
 		Handle:                "employee-schema",
 		DisplayName:           "Employee Schema",
@@ -1759,14 +1766,14 @@ func (suite *ExportServiceTestSuite) TestExportEntityTypes_Multiple() {
 
 // TestExportEntityTypes_Wildcard tests exporting all entity types using wildcard.
 func (suite *ExportServiceTestSuite) TestExportEntityTypes_Wildcard() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		UserTypes: []string{"*"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	mockSchema1 := &entitytype.EntityType{
+	mockSchema1 := &tidentitytype.EntityType{
 		ID:                    "schema1",
 		Handle:                "customer-schema",
 		DisplayName:           "Customer Schema",
@@ -1775,7 +1782,7 @@ func (suite *ExportServiceTestSuite) TestExportEntityTypes_Wildcard() {
 		Schema:                []byte(`{"type":"object","properties":{"email":{"type":"string"}}}`),
 	}
 
-	mockSchema2 := &entitytype.EntityType{
+	mockSchema2 := &tidentitytype.EntityType{
 		ID:                    "schema2",
 		Handle:                "employee-schema",
 		DisplayName:           "Employee Schema",
@@ -1784,10 +1791,10 @@ func (suite *ExportServiceTestSuite) TestExportEntityTypes_Wildcard() {
 		Schema:                []byte(`{"type":"object","properties":{"empId":{"type":"string"}}}`),
 	}
 
-	mockSchemaList := &entitytype.EntityTypeListResponse{
+	mockSchemaList := &tidentitytype.EntityTypeListResponse{
 		TotalResults: 2,
 		Count:        2,
-		Types: []entitytype.EntityTypeListItem{
+		Types: []tidentitytype.EntityTypeListItem{
 			{ID: "schema1", Handle: "customer-schema", DisplayName: "Customer Schema", OUID: "ou1"},
 			{ID: "schema2", Handle: "employee-schema", DisplayName: "Employee Schema", OUID: "ou1"},
 		},
@@ -1797,7 +1804,7 @@ func (suite *ExportServiceTestSuite) TestExportEntityTypes_Wildcard() {
 		GetEntityTypeList(mock.Anything, mock.Anything, 100, 0, mock.Anything).Return(mockSchemaList, nil).Once()
 	suite.mockEntityTypeService.EXPECT().
 		GetEntityTypeList(mock.Anything, mock.Anything, 100, 2, mock.Anything).
-		Return(&entitytype.EntityTypeListResponse{Types: []entitytype.EntityTypeListItem{}}, nil).Once()
+		Return(&tidentitytype.EntityTypeListResponse{Types: []tidentitytype.EntityTypeListItem{}}, nil).Once()
 	suite.mockEntityTypeService.EXPECT().
 		GetEntityType(mock.Anything, mock.Anything, "schema1", mock.Anything).
 		Return(mockSchema1, nil)
@@ -1815,9 +1822,9 @@ func (suite *ExportServiceTestSuite) TestExportEntityTypes_Wildcard() {
 
 // TestExportEntityTypes_NotFound tests error handling when schema not found.
 func (suite *ExportServiceTestSuite) TestExportEntityTypes_NotFound() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		UserTypes: []string{"non-existent-schema"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -1841,14 +1848,14 @@ func (suite *ExportServiceTestSuite) TestExportEntityTypes_NotFound() {
 
 // TestExportEntityTypes_EmptyName tests validation for schema with empty name.
 func (suite *ExportServiceTestSuite) TestExportEntityTypes_EmptyName() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		UserTypes: []string{"schema-no-name"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	mockSchema := &entitytype.EntityType{
+	mockSchema := &tidentitytype.EntityType{
 		ID:                    "schema-no-name",
 		Handle:                "schema-no-name",
 		DisplayName:           "", // Empty name
@@ -1871,14 +1878,14 @@ func (suite *ExportServiceTestSuite) TestExportEntityTypes_EmptyName() {
 
 // TestExportEntityTypes_NoSchema tests exporting schema with no schema definition.
 func (suite *ExportServiceTestSuite) TestExportEntityTypes_NoSchema() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		UserTypes: []string{"schema-no-def"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	mockSchema := &entitytype.EntityType{
+	mockSchema := &tidentitytype.EntityType{
 		ID:                    "schema-no-def",
 		Handle:                "empty-schema",
 		DisplayName:           "Empty Schema",
@@ -1904,14 +1911,14 @@ func (suite *ExportServiceTestSuite) TestExportEntityTypes_NoSchema() {
 
 // TestExportEntityTypes_WildcardPartialFailure tests wildcard export with partial failures.
 func (suite *ExportServiceTestSuite) TestExportEntityTypes_WildcardPartialFailure() {
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		UserTypes: []string{"*"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
 
-	mockSchema1 := &entitytype.EntityType{
+	mockSchema1 := &tidentitytype.EntityType{
 		ID:                    "schema1",
 		Handle:                "customer-schema",
 		DisplayName:           "Customer Schema",
@@ -1920,7 +1927,7 @@ func (suite *ExportServiceTestSuite) TestExportEntityTypes_WildcardPartialFailur
 		Schema:                []byte(`{"type":"object"}`),
 	}
 
-	mockSchema3 := &entitytype.EntityType{
+	mockSchema3 := &tidentitytype.EntityType{
 		ID:                    "schema3",
 		Handle:                "partner-schema",
 		DisplayName:           "Partner Schema",
@@ -1929,10 +1936,10 @@ func (suite *ExportServiceTestSuite) TestExportEntityTypes_WildcardPartialFailur
 		Schema:                []byte(`{"type":"object"}`),
 	}
 
-	mockSchemaList := &entitytype.EntityTypeListResponse{
+	mockSchemaList := &tidentitytype.EntityTypeListResponse{
 		TotalResults: 3,
 		Count:        3,
-		Types: []entitytype.EntityTypeListItem{
+		Types: []tidentitytype.EntityTypeListItem{
 			{ID: "schema1", Handle: "customer-schema", DisplayName: "Customer Schema"},
 			{ID: "schema2", Handle: "employee-schema", DisplayName: "Employee Schema"},
 			{ID: "schema3", Handle: "partner-schema", DisplayName: "Partner Schema"},
@@ -1948,7 +1955,7 @@ func (suite *ExportServiceTestSuite) TestExportEntityTypes_WildcardPartialFailur
 		GetEntityTypeList(mock.Anything, mock.Anything, 100, 0, mock.Anything).Return(mockSchemaList, nil).Once()
 	suite.mockEntityTypeService.EXPECT().
 		GetEntityTypeList(mock.Anything, mock.Anything, 100, 3, mock.Anything).
-		Return(&entitytype.EntityTypeListResponse{Types: []entitytype.EntityTypeListItem{}}, nil).Once()
+		Return(&tidentitytype.EntityTypeListResponse{Types: []tidentitytype.EntityTypeListItem{}}, nil).Once()
 	suite.mockEntityTypeService.EXPECT().
 		GetEntityType(mock.Anything, mock.Anything, "schema1", mock.Anything).
 		Return(mockSchema1, nil)
@@ -1975,7 +1982,7 @@ func (suite *ExportServiceTestSuite) TestExportEntityTypes_WildcardPartialFailur
 
 // assertMultipleResourcesExport is a helper function to assert multiple resource export results.
 func (suite *ExportServiceTestSuite) assertMultipleResourcesExport(
-	result *ExportResponse, err *tidcommon.ServiceError, expectedCount int, resourceTypeKey string) {
+	result *tidexport.ExportResponse, err *tidcommon.ServiceError, expectedCount int, resourceTypeKey string) {
 	assert.Nil(suite.T(), err)
 	assert.NotNil(suite.T(), result)
 	assert.Len(suite.T(), result.Files, expectedCount)
@@ -2004,7 +2011,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_Success() {
 	exporter, exists := suite.exportService.(*exportService).registry.Get(resourceTypeApplication)
 	assert.True(suite.T(), exists, "Application exporter should be registered")
 
-	options := &ExportOptions{
+	options := &tidexport.ExportOptions{
 		Format: formatYAML,
 	}
 
@@ -2050,7 +2057,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_MultipleRes
 	suite.appServiceMock.EXPECT().GetApplication(mock.Anything, app3ID).Return(mockApp3, nil)
 
 	exporter, _ := suite.exportService.(*exportService).registry.Get(resourceTypeApplication)
-	options := &ExportOptions{Format: formatYAML}
+	options := &tidexport.ExportOptions{Format: formatYAML}
 
 	files, variables, errors, _ := suite.exportService.(*exportService).exportResourcesWithExporter(
 		context.Background(),
@@ -2075,7 +2082,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_ResourceNot
 	suite.appServiceMock.EXPECT().GetApplication(mock.Anything, appID).Return(nil, appError)
 
 	exporter, _ := suite.exportService.(*exportService).registry.Get(resourceTypeApplication)
-	options := &ExportOptions{Format: formatYAML}
+	options := &tidexport.ExportOptions{Format: formatYAML}
 
 	files, variables, errors, _ := suite.exportService.(*exportService).exportResourcesWithExporter(
 		context.Background(),
@@ -2110,7 +2117,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_PartialSucc
 	suite.appServiceMock.EXPECT().GetApplication(mock.Anything, invalidAppID).Return(nil, appError)
 
 	exporter, _ := suite.exportService.(*exportService).registry.Get(resourceTypeApplication)
-	options := &ExportOptions{Format: formatYAML}
+	options := &tidexport.ExportOptions{Format: formatYAML}
 
 	files, variables, errors, _ := suite.exportService.(*exportService).exportResourcesWithExporter(
 		context.Background(),
@@ -2126,10 +2133,10 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_PartialSucc
 
 // TestExportResourcesWithExporter_WildcardSuccess tests wildcard export.
 func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_WildcardSuccess() {
-	mockAppList := &appmodel.ApplicationListResponse{
+	mockAppList := &tidapplication.ApplicationListResponse{
 		TotalResults: 2,
 		Count:        2,
-		Applications: []appmodel.BasicApplicationResponse{
+		Applications: []tidapplication.BasicApplicationResponse{
 			{ID: testApp1ID, Name: "App One"},
 			{ID: testApp2ID, Name: "App Two"},
 		},
@@ -2152,7 +2159,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_WildcardSuc
 	suite.appServiceMock.EXPECT().GetApplication(mock.Anything, testApp2ID).Return(mockApp2, nil)
 
 	exporter, _ := suite.exportService.(*exportService).registry.Get(resourceTypeApplication)
-	options := &ExportOptions{Format: formatYAML}
+	options := &tidexport.ExportOptions{Format: formatYAML}
 
 	files, variables, errors, _ := suite.exportService.(*exportService).exportResourcesWithExporter(
 		context.Background(),
@@ -2175,7 +2182,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_WildcardFai
 	suite.appServiceMock.EXPECT().GetApplicationList(mock.Anything, mock.Anything).Return(nil, listError)
 
 	exporter, _ := suite.exportService.(*exportService).registry.Get(resourceTypeApplication)
-	options := &ExportOptions{Format: formatYAML}
+	options := &tidexport.ExportOptions{Format: formatYAML}
 
 	files, variables, errors, _ := suite.exportService.(*exportService).exportResourcesWithExporter(
 		context.Background(),
@@ -2188,16 +2195,16 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_WildcardFai
 
 // TestExportResourcesWithExporter_WildcardEmptyList tests wildcard with no resources.
 func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_WildcardEmptyList() {
-	mockAppList := &appmodel.ApplicationListResponse{
+	mockAppList := &tidapplication.ApplicationListResponse{
 		TotalResults: 0,
 		Count:        0,
-		Applications: []appmodel.BasicApplicationResponse{},
+		Applications: []tidapplication.BasicApplicationResponse{},
 	}
 
 	suite.appServiceMock.EXPECT().GetApplicationList(mock.Anything, mock.Anything).Return(mockAppList, nil)
 
 	exporter, _ := suite.exportService.(*exportService).registry.Get(resourceTypeApplication)
-	options := &ExportOptions{Format: formatYAML}
+	options := &tidexport.ExportOptions{Format: formatYAML}
 
 	files, variables, errors, _ := suite.exportService.(*exportService).exportResourcesWithExporter(
 		context.Background(),
@@ -2220,9 +2227,9 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_WithGroupBy
 	suite.appServiceMock.EXPECT().GetApplication(mock.Anything, appID).Return(mockApp, nil)
 
 	exporter, _ := suite.exportService.(*exportService).registry.Get(resourceTypeApplication)
-	options := &ExportOptions{
+	options := &tidexport.ExportOptions{
 		Format: formatYAML,
-		FolderStructure: &FolderStructureOptions{
+		FolderStructure: &tidexport.FolderStructureOptions{
 			GroupByType: true,
 		},
 	}
@@ -2249,9 +2256,9 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_WithCustomF
 	suite.appServiceMock.EXPECT().GetApplication(mock.Anything, appID).Return(mockApp, nil)
 
 	exporter, _ := suite.exportService.(*exportService).registry.Get(resourceTypeApplication)
-	options := &ExportOptions{
+	options := &tidexport.ExportOptions{
 		Format: formatYAML,
-		FolderStructure: &FolderStructureOptions{
+		FolderStructure: &tidexport.FolderStructureOptions{
 			FileNamingPattern: "${name}_${id}",
 		},
 	}
@@ -2281,7 +2288,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_IdentityPro
 	exporter, exists := suite.exportService.(*exportService).registry.Get(resourceTypeConnection)
 	assert.True(suite.T(), exists, "connection exporter should be registered")
 
-	options := &ExportOptions{Format: formatYAML}
+	options := &tidexport.ExportOptions{Format: formatYAML}
 
 	files, variables, errors, _ := suite.exportService.(*exportService).exportResourcesWithExporter(
 		context.Background(),
@@ -2298,12 +2305,12 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_IdentityPro
 // TestExportResourcesWithExporter_NotificationSender tests export with notification sender exporter.
 func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_NotificationSender() {
 	senderID := "sender-test-id"
-	mockProperty, _ := cmodels.NewProperty(common.TwilioPropKeyAuthToken, "key1", true)
-	mockSender := &common.NotificationSenderDTO{
+	mockProperty, _ := providers.NewProperty(common.TwilioPropKeyAuthToken, "key1", true)
+	mockSender := &tidnotificationsender.NotificationSenderDTO{
 		ID:         senderID,
 		Name:       "Test Sender",
-		Provider:   common.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{*mockProperty},
+		Provider:   tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{*mockProperty},
 	}
 
 	suite.idpServiceMock.EXPECT().GetIdentityProvider(mock.Anything, senderID).Return(nil, &idp.ErrorIDPNotFound)
@@ -2312,7 +2319,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_Notificatio
 	exporter, exists := suite.exportService.(*exportService).registry.Get(resourceTypeConnection)
 	assert.True(suite.T(), exists, "connection exporter should be registered")
 
-	options := &ExportOptions{Format: formatYAML}
+	options := &tidexport.ExportOptions{Format: formatYAML}
 
 	files, variables, errors, _ := suite.exportService.(*exportService).exportResourcesWithExporter(
 		context.Background(),
@@ -2330,7 +2337,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_Notificatio
 // TestExportResourcesWithExporter_EntityType tests export with entity type exporter.
 func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_EntityType() {
 	schemaID := "schema-test-id"
-	mockSchema := &entitytype.EntityType{
+	mockSchema := &tidentitytype.EntityType{
 		ID:                    schemaID,
 		Handle:                "test-schema",
 		DisplayName:           "Test Schema",
@@ -2346,7 +2353,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_EntityType(
 	exporter, exists := suite.exportService.(*exportService).registry.Get(resourceTypeUserType)
 	assert.True(suite.T(), exists, "Entity type exporter should be registered")
 
-	options := &ExportOptions{Format: formatYAML}
+	options := &tidexport.ExportOptions{Format: formatYAML}
 
 	files, variables, errors, _ := suite.exportService.(*exportService).exportResourcesWithExporter(
 		context.Background(),
@@ -2363,7 +2370,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_EntityType(
 // TestExportResourcesWithExporter_EmptyResourceIDs tests export with empty resource ID list.
 func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_EmptyResourceIDs() {
 	exporter, _ := suite.exportService.(*exportService).registry.Get(resourceTypeApplication)
-	options := &ExportOptions{Format: formatYAML}
+	options := &tidexport.ExportOptions{Format: formatYAML}
 
 	files, variables, errors, _ := suite.exportService.(*exportService).exportResourcesWithExporter(
 		context.Background(),
@@ -2386,7 +2393,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_JSONFormatF
 	suite.appServiceMock.EXPECT().GetApplication(mock.Anything, appID).Return(mockApp, nil)
 
 	exporter, _ := suite.exportService.(*exportService).registry.Get(resourceTypeApplication)
-	options := &ExportOptions{
+	options := &tidexport.ExportOptions{
 		Format: formatJSON, // JSON not yet implemented
 	}
 
@@ -2435,7 +2442,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_Flow() {
 	exporter, exists := suite.exportService.(*exportService).registry.Get("flow")
 	assert.True(suite.T(), exists, "Flow exporter should be registered")
 
-	options := &ExportOptions{Format: formatYAML}
+	options := &tidexport.ExportOptions{Format: formatYAML}
 
 	files, variables, errors, _ := suite.exportService.(*exportService).exportResourcesWithExporter(
 		context.Background(),
@@ -2531,7 +2538,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_FlowWithCom
 	exporter, exists := suite.exportService.(*exportService).registry.Get("flow")
 	assert.True(suite.T(), exists)
 
-	options := &ExportOptions{Format: formatYAML}
+	options := &tidexport.ExportOptions{Format: formatYAML}
 
 	files, variables, errors, _ := suite.exportService.(*exportService).exportResourcesWithExporter(
 		context.Background(),
@@ -2578,7 +2585,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_MultipleFlo
 	suite.mockFlowService.EXPECT().GetFlow(mock.Anything, testFlow2ID).Return(flow2, nil)
 
 	exporter, _ := suite.exportService.(*exportService).registry.Get("flow")
-	options := &ExportOptions{Format: formatYAML}
+	options := &tidexport.ExportOptions{Format: formatYAML}
 
 	files, variables, errors, _ := suite.exportService.(*exportService).exportResourcesWithExporter(
 		context.Background(),
@@ -2601,7 +2608,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_FlowNotFoun
 	suite.mockFlowService.EXPECT().GetFlow(mock.Anything, flowID).Return(nil, flowError)
 
 	exporter, _ := suite.exportService.(*exportService).registry.Get("flow")
-	options := &ExportOptions{Format: formatYAML}
+	options := &tidexport.ExportOptions{Format: formatYAML}
 
 	files, variables, errors, _ := suite.exportService.(*exportService).exportResourcesWithExporter(
 		context.Background(),
@@ -2617,11 +2624,11 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_FlowNotFoun
 
 // TestExportResourcesWithExporter_WildcardFlows tests wildcard export for flows.
 func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_WildcardFlows() {
-	flowList := &flowmgt.FlowListResponse{
+	flowList := &tidflow.FlowListResponse{
 		TotalResults: 2,
 		StartIndex:   0,
 		Count:        2,
-		Flows: []flowmgt.BasicFlowDefinition{
+		Flows: []tidflow.BasicFlowDefinition{
 			{
 				ID:            testFlow1ID,
 				Handle:        "flow-1",
@@ -2668,7 +2675,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_WildcardFlo
 	suite.mockFlowService.EXPECT().GetFlow(mock.Anything, testFlow2ID).Return(flow2Complete, nil)
 
 	exporter, _ := suite.exportService.(*exportService).registry.Get("flow")
-	options := &ExportOptions{Format: formatYAML}
+	options := &tidexport.ExportOptions{Format: formatYAML}
 
 	files, variables, errors, _ := suite.exportService.(*exportService).exportResourcesWithExporter(
 		context.Background(),
@@ -2688,7 +2695,7 @@ func (suite *ExportServiceTestSuite) TestExportResourcesWithExporter_WildcardFlo
 	suite.mockFlowService.EXPECT().ListFlows(mock.Anything, 10000, 0, providers.FlowType("")).Return(nil, dbError)
 
 	exporter, _ := suite.exportService.(*exportService).registry.Get("flow")
-	options := &ExportOptions{Format: formatYAML}
+	options := &tidexport.ExportOptions{Format: formatYAML}
 
 	files, variables, errors, _ := suite.exportService.(*exportService).exportResourcesWithExporter(
 		context.Background(),
@@ -2718,9 +2725,9 @@ func (suite *ExportServiceTestSuite) TestExportResources_FlowOnly() {
 
 	suite.mockFlowService.EXPECT().GetFlow(mock.Anything, flowID).Return(mockFlow, nil)
 
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Flows: []string{flowID},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -2762,10 +2769,10 @@ func (suite *ExportServiceTestSuite) TestExportResources_MixedWithFlows() {
 	suite.appServiceMock.EXPECT().GetApplication(mock.Anything, appID).Return(mockApp, nil)
 	suite.mockFlowService.EXPECT().GetFlow(mock.Anything, flowID).Return(mockFlow, nil)
 
-	request := &ExportRequest{
+	request := &tidexport.ExportRequest{
 		Applications: []string{appID},
 		Flows:        []string{flowID},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "yaml",
 		},
 	}
@@ -2917,7 +2924,7 @@ func TestExport_AuthorizationDetailTypeRoundTrips(t *testing.T) {
 	}, newParameterizer(templatingRules{}, TemplatePlaceholders), discardingBus{})
 
 	resp, svcErr := exportService.ExportResources(context.Background(),
-		&ExportRequest{AuthorizationDetailTypes: []string{"adt-1"}})
+		&tidexport.ExportRequest{AuthorizationDetailTypes: []string{"adt-1"}})
 	require.Nil(t, svcErr)
 	require.Len(t, resp.Files, 1)
 	assert.Equal(t, "authorization_detail_type", resp.Files[0].ResourceType)
@@ -2948,8 +2955,8 @@ func TestExport_AuthorizationDetailTypeProcessorCredentialIsAVariable(t *testing
 		}).Maybe()
 	crypto.EXPECT().Decrypt(mock.Anything, mock.Anything).RunAndReturn(
 		func(_ context.Context, content []byte) ([]byte, error) { return hex.DecodeString(string(content)) }).Maybe()
-	cmodels.SetConfigCryptoProvider(crypto)
-	t.Cleanup(func() { cmodels.SetConfigCryptoProvider(testConfigCrypto) })
+	providers.SetConfigCryptoProvider(crypto)
+	t.Cleanup(func() { providers.SetConfigCryptoProvider(testConfigCrypto) })
 	stored, err := outboundauth.ToProperties(outboundauth.Config{Type: outboundauth.TypeBearer,
 		Properties: map[string]string{outboundauth.FieldBearerToken: "processor-token"}})
 	require.NoError(t, err)
@@ -2966,7 +2973,7 @@ func TestExport_AuthorizationDetailTypeProcessorCredentialIsAVariable(t *testing
 	}, newParameterizer(templatingRules{}, TemplatePlaceholders), discardingBus{})
 
 	resp, svcErr := exportService.ExportResources(context.Background(),
-		&ExportRequest{AuthorizationDetailTypes: []string{"adt-1"}})
+		&tidexport.ExportRequest{AuthorizationDetailTypes: []string{"adt-1"}})
 
 	require.Nil(t, svcErr)
 	require.Len(t, resp.Files, 1)
@@ -2983,9 +2990,9 @@ func (suite *ExportServiceTestSuite) TestExportResources_HTTPConnectionPasswordI
 			outboundauth.FieldBasicPassword: "http-s3cret",
 		}})
 	suite.Require().NoError(err)
-	stored := &httpconnection.HTTPConnection{
+	stored := &tidhttpconnection.HTTPConnection{
 		ID: "http-1", Name: "Risk Engine", URL: "https://risk.example.com/evaluate", TimeoutMS: 5000,
-		Headers:        []httpconnection.Header{{Name: "X-Tenant", Value: "acme"}},
+		Headers:        []tidhttpconnection.Header{{Name: "X-Tenant", Value: "acme"}},
 		AuthProperties: authProps,
 	}
 	httpService := httpconnectionmock.NewHTTPConnectionServiceInterfaceMock(suite.T())
@@ -2999,8 +3006,8 @@ func (suite *ExportServiceTestSuite) TestExportResources_HTTPConnectionPasswordI
 			httpService),
 	}, newParameterizer(templatingRules{}, TemplatePlaceholders), discardingBus{})
 
-	result, svcErr := exportService.ExportResources(context.Background(), &ExportRequest{
-		Connections: []string{"http-1"}, Options: &ExportOptions{Format: "yaml"},
+	result, svcErr := exportService.ExportResources(context.Background(), &tidexport.ExportRequest{
+		Connections: []string{"http-1"}, Options: &tidexport.ExportOptions{Format: "yaml"},
 	})
 
 	suite.Require().Nil(svcErr)
@@ -3050,7 +3057,7 @@ func (suite *ExportServiceTestSuite) TestExportResources_HTTPConnectionBearerAnd
 			authProps, err := outboundauth.ToProperties(tc.config)
 			suite.Require().NoError(err)
 			httpService := httpconnectionmock.NewHTTPConnectionServiceInterfaceMock(suite.T())
-			httpService.EXPECT().GetHTTPConnection(mock.Anything, "http-1").Return(&httpconnection.HTTPConnection{
+			httpService.EXPECT().GetHTTPConnection(mock.Anything, "http-1").Return(&tidhttpconnection.HTTPConnection{
 				ID: "http-1", Name: "Risk Engine", URL: "https://risk.example.com/evaluate", TimeoutMS: 5000,
 				AuthProperties: authProps,
 			}, nil)
@@ -3063,8 +3070,8 @@ func (suite *ExportServiceTestSuite) TestExportResources_HTTPConnectionBearerAnd
 					httpService),
 			}, newParameterizer(templatingRules{}, TemplatePlaceholders), discardingBus{})
 
-			result, svcErr := exportService.ExportResources(context.Background(), &ExportRequest{
-				Connections: []string{"http-1"}, Options: &ExportOptions{Format: "yaml"},
+			result, svcErr := exportService.ExportResources(context.Background(), &tidexport.ExportRequest{
+				Connections: []string{"http-1"}, Options: &tidexport.ExportOptions{Format: "yaml"},
 			})
 
 			suite.Require().Nil(svcErr)

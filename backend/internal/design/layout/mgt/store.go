@@ -12,6 +12,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
 )
 
 var errLayoutNotFound = errors.New("layout not found")
@@ -19,13 +20,13 @@ var errLayoutNotFound = errors.New("layout not found")
 // layoutMgtStoreInterface defines the interface for layout management store operations.
 type layoutMgtStoreInterface interface {
 	GetLayoutListCount(ctx context.Context) (int, error)
-	GetLayoutList(ctx context.Context, limit, offset int) ([]Layout, error)
+	GetLayoutList(ctx context.Context, limit, offset int) ([]tidlayout.Layout, error)
 	GetLayoutListCountByProject(ctx context.Context, projectID string) (int, error)
-	GetLayoutListByProject(ctx context.Context, projectID string, limit, offset int) ([]Layout, error)
+	GetLayoutListByProject(ctx context.Context, projectID string, limit, offset int) ([]tidlayout.Layout, error)
 	CreateLayout(ctx context.Context, id string, layout CreateLayoutRequest) error
-	GetLayout(ctx context.Context, id string) (Layout, error)
+	GetLayout(ctx context.Context, id string) (tidlayout.Layout, error)
 	IsLayoutExist(ctx context.Context, id string) (bool, error)
-	UpdateLayout(ctx context.Context, id string, layout UpdateLayoutRequest) error
+	UpdateLayout(ctx context.Context, id string, layout tidlayout.UpdateLayoutRequest) error
 	DeleteLayout(ctx context.Context, id string) error
 	IsLayoutDeclarative(ctx context.Context, id string) bool
 	IsLayoutHandleConflict(ctx context.Context, handle string, excludeID string) (bool, error)
@@ -57,7 +58,7 @@ func (s *layoutMgtStore) GetLayoutListCount(ctx context.Context) (int, error) {
 		return 0, err
 	}
 
-	countResults, err := dbClient.Query(queryGetLayoutListCount, s.scope(ctx))
+	countResults, err := dbClient.QueryContext(ctx, queryGetLayoutListCount, s.scope(ctx))
 	if err != nil {
 		return 0, fmt.Errorf("failed to execute count query: %w", err)
 	}
@@ -66,13 +67,13 @@ func (s *layoutMgtStore) GetLayoutListCount(ctx context.Context) (int, error) {
 }
 
 // GetLayoutList retrieves layout configurations with pagination.
-func (s *layoutMgtStore) GetLayoutList(ctx context.Context, limit, offset int) ([]Layout, error) {
+func (s *layoutMgtStore) GetLayoutList(ctx context.Context, limit, offset int) ([]tidlayout.Layout, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return nil, err
 	}
 
-	results, err := dbClient.Query(queryGetLayoutList, limit, offset, s.scope(ctx))
+	results, err := dbClient.QueryContext(ctx, queryGetLayoutList, limit, offset, s.scope(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("failed to execute layout list query: %w", err)
 	}
@@ -87,7 +88,7 @@ func (s *layoutMgtStore) GetLayoutListCountByProject(ctx context.Context, projec
 		return 0, err
 	}
 
-	countResults, err := dbClient.Query(queryGetLayoutListCountByProject, projectID, s.scope(ctx))
+	countResults, err := dbClient.QueryContext(ctx, queryGetLayoutListCountByProject, projectID, s.scope(ctx))
 	if err != nil {
 		return 0, fmt.Errorf("failed to execute count query: %w", err)
 	}
@@ -97,13 +98,13 @@ func (s *layoutMgtStore) GetLayoutListCountByProject(ctx context.Context, projec
 
 // GetLayoutListByProject retrieves a page of the layouts of a project.
 func (s *layoutMgtStore) GetLayoutListByProject(ctx context.Context, projectID string, limit, offset int) (
-	[]Layout, error) {
+	[]tidlayout.Layout, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return nil, err
 	}
 
-	results, err := dbClient.Query(queryGetLayoutListByProject, projectID, limit, offset, s.scope(ctx))
+	results, err := dbClient.QueryContext(ctx, queryGetLayoutListByProject, projectID, limit, offset, s.scope(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("failed to execute layout list query: %w", err)
 	}
@@ -112,8 +113,8 @@ func (s *layoutMgtStore) GetLayoutListByProject(ctx context.Context, projectID s
 }
 
 // buildLayoutListFromResultRows builds the layouts of a list from its database result rows.
-func (s *layoutMgtStore) buildLayoutListFromResultRows(results []map[string]interface{}) ([]Layout, error) {
-	layouts := make([]Layout, 0, len(results))
+func (s *layoutMgtStore) buildLayoutListFromResultRows(results []map[string]interface{}) ([]tidlayout.Layout, error) {
+	layouts := make([]tidlayout.Layout, 0, len(results))
 	for _, row := range results {
 		layout, err := s.buildLayoutListItemFromResultRow(row)
 		if err != nil {
@@ -137,7 +138,7 @@ func (s *layoutMgtStore) CreateLayout(ctx context.Context, id string, layout Cre
 		return fmt.Errorf("failed to marshal layout: %w", err)
 	}
 
-	_, err = dbClient.Execute(queryCreateLayout, id, layout.Handle, layout.DisplayName, layout.Description,
+	_, err = dbClient.ExecuteContext(ctx, queryCreateLayout, id, layout.Handle, layout.DisplayName, layout.Description,
 		layoutJSON, nullableString(layout.ProjectID), s.scope(ctx))
 	if err != nil {
 		return fmt.Errorf("failed to execute query: %w", err)
@@ -147,23 +148,23 @@ func (s *layoutMgtStore) CreateLayout(ctx context.Context, id string, layout Cre
 }
 
 // GetLayout retrieves a layout configuration by its id.
-func (s *layoutMgtStore) GetLayout(ctx context.Context, id string) (Layout, error) {
+func (s *layoutMgtStore) GetLayout(ctx context.Context, id string) (tidlayout.Layout, error) {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
-		return Layout{}, err
+		return tidlayout.Layout{}, err
 	}
 
-	results, err := dbClient.Query(queryGetLayoutByID, id, s.scope(ctx))
+	results, err := dbClient.QueryContext(ctx, queryGetLayoutByID, id, s.scope(ctx))
 	if err != nil {
-		return Layout{}, fmt.Errorf("failed to execute query: %w", err)
+		return tidlayout.Layout{}, fmt.Errorf("failed to execute query: %w", err)
 	}
 
 	if len(results) == 0 {
-		return Layout{}, errLayoutNotFound
+		return tidlayout.Layout{}, errLayoutNotFound
 	}
 
 	if len(results) != 1 {
-		return Layout{}, fmt.Errorf("unexpected number of results: %d", len(results))
+		return tidlayout.Layout{}, fmt.Errorf("unexpected number of results: %d", len(results))
 	}
 
 	return s.buildLayoutFromResultRow(results[0])
@@ -176,7 +177,7 @@ func (s *layoutMgtStore) IsLayoutExist(ctx context.Context, id string) (bool, er
 		return false, err
 	}
 
-	results, err := dbClient.Query(queryCheckLayoutExists, id, s.scope(ctx))
+	results, err := dbClient.QueryContext(ctx, queryCheckLayoutExists, id, s.scope(ctx))
 	if err != nil {
 		return false, fmt.Errorf("failed to check layout existence: %w", err)
 	}
@@ -194,7 +195,7 @@ func (s *layoutMgtStore) IsLayoutExist(ctx context.Context, id string) (bool, er
 }
 
 // UpdateLayout updates a layout configuration.
-func (s *layoutMgtStore) UpdateLayout(ctx context.Context, id string, layout UpdateLayoutRequest) error {
+func (s *layoutMgtStore) UpdateLayout(ctx context.Context, id string, layout tidlayout.UpdateLayoutRequest) error {
 	dbClient, err := s.getConfigDBClient()
 	if err != nil {
 		return err
@@ -205,7 +206,7 @@ func (s *layoutMgtStore) UpdateLayout(ctx context.Context, id string, layout Upd
 		return fmt.Errorf("failed to marshal layout: %w", err)
 	}
 
-	_, err = dbClient.Execute(queryUpdateLayout, layout.DisplayName, layout.Description, layoutJSON,
+	_, err = dbClient.ExecuteContext(ctx, queryUpdateLayout, layout.DisplayName, layout.Description, layoutJSON,
 		nullableString(layout.ProjectID), id, s.scope(ctx))
 	if err != nil {
 		return fmt.Errorf("failed to execute query: %w", err)
@@ -221,7 +222,7 @@ func (s *layoutMgtStore) DeleteLayout(ctx context.Context, id string) error {
 		return err
 	}
 
-	_, err = dbClient.Execute(queryDeleteLayout, id, s.scope(ctx))
+	_, err = dbClient.ExecuteContext(ctx, queryDeleteLayout, id, s.scope(ctx))
 	if err != nil {
 		return fmt.Errorf("failed to execute query: %w", err)
 	}
@@ -282,10 +283,10 @@ func (s *layoutMgtStore) getTimestamp(row map[string]interface{}, key string) (s
 }
 
 // buildLayoutListItemFromResultRow builds a Layout from a database result row (list view).
-func (s *layoutMgtStore) buildLayoutListItemFromResultRow(row map[string]interface{}) (Layout, error) {
+func (s *layoutMgtStore) buildLayoutListItemFromResultRow(row map[string]interface{}) (tidlayout.Layout, error) {
 	id, ok := row["id"].(string)
 	if !ok {
-		return Layout{}, fmt.Errorf("id not found or invalid type")
+		return tidlayout.Layout{}, fmt.Errorf("id not found or invalid type")
 	}
 
 	handle := ""
@@ -295,7 +296,7 @@ func (s *layoutMgtStore) buildLayoutListItemFromResultRow(row map[string]interfa
 
 	displayName, ok := row["display_name"].(string)
 	if !ok {
-		return Layout{}, fmt.Errorf("display_name not found or invalid type")
+		return tidlayout.Layout{}, fmt.Errorf("display_name not found or invalid type")
 	}
 
 	description := ""
@@ -305,15 +306,15 @@ func (s *layoutMgtStore) buildLayoutListItemFromResultRow(row map[string]interfa
 
 	createdAt, err := s.getTimestamp(row, "created_at")
 	if err != nil {
-		return Layout{}, fmt.Errorf("failed to extract created_at: %w", err)
+		return tidlayout.Layout{}, fmt.Errorf("failed to extract created_at: %w", err)
 	}
 
 	updatedAt, err := s.getTimestamp(row, "updated_at")
 	if err != nil {
-		return Layout{}, fmt.Errorf("failed to extract updated_at: %w", err)
+		return tidlayout.Layout{}, fmt.Errorf("failed to extract updated_at: %w", err)
 	}
 
-	return Layout{
+	return tidlayout.Layout{
 		ID:          id,
 		Handle:      handle,
 		DisplayName: displayName,
@@ -325,10 +326,10 @@ func (s *layoutMgtStore) buildLayoutListItemFromResultRow(row map[string]interfa
 }
 
 // buildLayoutFromResultRow builds a Layout from a database result row (detail view).
-func (s *layoutMgtStore) buildLayoutFromResultRow(row map[string]interface{}) (Layout, error) {
+func (s *layoutMgtStore) buildLayoutFromResultRow(row map[string]interface{}) (tidlayout.Layout, error) {
 	id, ok := row["id"].(string)
 	if !ok {
-		return Layout{}, fmt.Errorf("id not found or invalid type")
+		return tidlayout.Layout{}, fmt.Errorf("id not found or invalid type")
 	}
 
 	handle := ""
@@ -338,7 +339,7 @@ func (s *layoutMgtStore) buildLayoutFromResultRow(row map[string]interface{}) (L
 
 	displayName, ok := row["display_name"].(string)
 	if !ok {
-		return Layout{}, fmt.Errorf("display_name not found or invalid type")
+		return tidlayout.Layout{}, fmt.Errorf("display_name not found or invalid type")
 	}
 
 	description := ""
@@ -348,7 +349,7 @@ func (s *layoutMgtStore) buildLayoutFromResultRow(row map[string]interface{}) (L
 
 	layoutInterface, ok := row["layout"]
 	if !ok {
-		return Layout{}, fmt.Errorf("layout not found")
+		return tidlayout.Layout{}, fmt.Errorf("layout not found")
 	}
 
 	var layout json.RawMessage
@@ -358,20 +359,20 @@ func (s *layoutMgtStore) buildLayoutFromResultRow(row map[string]interface{}) (L
 	case []byte:
 		layout = json.RawMessage(v)
 	default:
-		return Layout{}, fmt.Errorf("unexpected type for layout: %T", layoutInterface)
+		return tidlayout.Layout{}, fmt.Errorf("unexpected type for layout: %T", layoutInterface)
 	}
 
 	createdAt, err := s.getTimestamp(row, "created_at")
 	if err != nil {
-		return Layout{}, fmt.Errorf("failed to extract created_at: %w", err)
+		return tidlayout.Layout{}, fmt.Errorf("failed to extract created_at: %w", err)
 	}
 
 	updatedAt, err := s.getTimestamp(row, "updated_at")
 	if err != nil {
-		return Layout{}, fmt.Errorf("failed to extract updated_at: %w", err)
+		return tidlayout.Layout{}, fmt.Errorf("failed to extract updated_at: %w", err)
 	}
 
-	return Layout{
+	return tidlayout.Layout{
 		ID:          id,
 		Handle:      handle,
 		DisplayName: displayName,
@@ -404,7 +405,7 @@ func (s *layoutMgtStore) IsLayoutHandleConflict(ctx context.Context, handle stri
 		return false, err
 	}
 
-	results, err := dbClient.Query(queryCheckLayoutHandleConflict, handle, s.scope(ctx), excludeID)
+	results, err := dbClient.QueryContext(ctx, queryCheckLayoutHandleConflict, handle, s.scope(ctx), excludeID)
 	if err != nil {
 		return false, fmt.Errorf("failed to check layout handle conflict: %w", err)
 	}

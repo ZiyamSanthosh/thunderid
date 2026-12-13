@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -1080,7 +1081,7 @@ func (suite *CredentialSetterTestSuite) expectUserType() {
 // with no masked input, and two email attributes.
 func (suite *CredentialSetterTestSuite) expectAttributes() {
 	suite.expectUserType()
-	suite.mockEntityTypes.EXPECT().GetAttributes(mock.Anything, entitytype.TypeCategoryUser, "employee",
+	suite.mockEntityTypes.EXPECT().GetAttributes(mock.Anything, tidentitytype.TypeCategoryUser, "employee",
 		entitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
 		Return([]entitytype.AttributeInfo{
 			{Attribute: userAttributePassword, Type: entitytypemodel.TypeString, Credential: true},

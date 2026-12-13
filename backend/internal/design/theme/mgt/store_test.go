@@ -17,6 +17,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 )
 
@@ -52,7 +53,7 @@ func (suite *ThemeStoreTestSuite) TestGetThemeListCount_Success() {
 		{"total": int64(5)},
 	}
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", mock.Anything, "test-deployment").Return(results, nil)
+	suite.mockDBClient.On("QueryContext", mock.Anything, mock.Anything, "test-deployment").Return(results, nil)
 
 	count, err := suite.store.GetThemeListCount(context.Background())
 
@@ -73,7 +74,7 @@ func (suite *ThemeStoreTestSuite) TestGetThemeListCount_DBClientError() {
 // Test GetThemeListCount - Query error
 func (suite *ThemeStoreTestSuite) TestGetThemeListCount_QueryError() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", mock.Anything, "test-deployment").
+	suite.mockDBClient.On("QueryContext", mock.Anything, mock.Anything, "test-deployment").
 		Return(nil, errors.New("query error"))
 
 	count, err := suite.store.GetThemeListCount(context.Background())
@@ -107,7 +108,7 @@ func (suite *ThemeStoreTestSuite) TestGetThemeList_Success() {
 		},
 	}
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", mock.Anything, 10, 0, "test-deployment").Return(results, nil)
+	suite.mockDBClient.On("QueryContext", mock.Anything, mock.Anything, 10, 0, "test-deployment").Return(results, nil)
 
 	themes, err := suite.store.GetThemeList(context.Background(), 10, 0)
 
@@ -131,7 +132,7 @@ func (suite *ThemeStoreTestSuite) TestGetThemeList_DBClientError() {
 // Test CreateTheme - Success
 func (suite *ThemeStoreTestSuite) TestCreateTheme_Success() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Execute", mock.Anything, "theme-1", "classic", "Test", "Desc",
+	suite.mockDBClient.On("ExecuteContext", mock.Anything, mock.Anything, "theme-1", "classic", "Test", "Desc",
 		mock.Anything, nil, "test-deployment").Return(int64(1), nil)
 
 	err := suite.store.CreateTheme(context.Background(), "theme-1", CreateThemeRequest{
@@ -158,7 +159,8 @@ func (suite *ThemeStoreTestSuite) TestGetTheme_Success() {
 		},
 	}
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", mock.Anything, "theme-123", "test-deployment").Return(results, nil)
+	suite.mockDBClient.On("QueryContext", mock.Anything, mock.Anything, "theme-123", "test-deployment").
+		Return(results, nil)
 
 	theme, err := suite.store.GetTheme(context.Background(), "theme-123")
 
@@ -170,7 +172,7 @@ func (suite *ThemeStoreTestSuite) TestGetTheme_Success() {
 // Test GetTheme - Not found
 func (suite *ThemeStoreTestSuite) TestGetTheme_NotFound() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", mock.Anything, "non-existent", "test-deployment").
+	suite.mockDBClient.On("QueryContext", mock.Anything, mock.Anything, "non-existent", "test-deployment").
 		Return([]map[string]interface{}{}, nil)
 
 	_, err := suite.store.GetTheme(context.Background(), "non-existent")
@@ -186,7 +188,8 @@ func (suite *ThemeStoreTestSuite) TestGetTheme_MultipleResults() {
 		{"id": "2", "display_name": "B", "description": "Y", "theme": `{}`},
 	}
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", mock.Anything, "theme-123", "test-deployment").Return(results, nil)
+	suite.mockDBClient.On("QueryContext", mock.Anything, mock.Anything, "theme-123", "test-deployment").
+		Return(results, nil)
 
 	_, err := suite.store.GetTheme(context.Background(), "theme-123")
 
@@ -200,7 +203,8 @@ func (suite *ThemeStoreTestSuite) TestIsThemeExist_True() {
 		{"total": int64(1)},
 	}
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", mock.Anything, "theme-123", "test-deployment").Return(results, nil)
+	suite.mockDBClient.On("QueryContext", mock.Anything, mock.Anything, "theme-123", "test-deployment").
+		Return(results, nil)
 
 	exists, err := suite.store.IsThemeExist(context.Background(), "theme-123")
 
@@ -211,7 +215,7 @@ func (suite *ThemeStoreTestSuite) TestIsThemeExist_True() {
 // Test IsThemeExist - Not exists
 func (suite *ThemeStoreTestSuite) TestIsThemeExist_False() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", mock.Anything, "non-existent", "test-deployment").
+	suite.mockDBClient.On("QueryContext", mock.Anything, mock.Anything, "non-existent", "test-deployment").
 		Return([]map[string]interface{}{}, nil)
 
 	exists, err := suite.store.IsThemeExist(context.Background(), "non-existent")
@@ -223,7 +227,7 @@ func (suite *ThemeStoreTestSuite) TestIsThemeExist_False() {
 // Test DeleteTheme - Success
 func (suite *ThemeStoreTestSuite) TestDeleteTheme_Success() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Execute", mock.Anything, "theme-123", "test-deployment").
+	suite.mockDBClient.On("ExecuteContext", mock.Anything, mock.Anything, "theme-123", "test-deployment").
 		Return(int64(1), nil)
 
 	err := suite.store.DeleteTheme(context.Background(), "theme-123")
@@ -473,7 +477,8 @@ func (suite *ThemeStoreTestSuite) TestIsThemeHandleConflict_Conflict() {
 		{"total": int64(1)},
 	}
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", mock.Anything, "classic", "test-deployment", "").Return(results, nil)
+	suite.mockDBClient.On("QueryContext", mock.Anything, mock.Anything, "classic", "test-deployment", "").
+		Return(results, nil)
 
 	conflict, err := suite.store.IsThemeHandleConflict(context.Background(), "classic", "")
 
@@ -487,7 +492,8 @@ func (suite *ThemeStoreTestSuite) TestIsThemeHandleConflict_NoConflict() {
 		{"total": int64(0)},
 	}
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", mock.Anything, "unique-handle", "test-deployment", "theme-1").Return(results, nil)
+	suite.mockDBClient.On("QueryContext", mock.Anything, mock.Anything, "unique-handle", "test-deployment", "theme-1").
+		Return(results, nil)
 
 	conflict, err := suite.store.IsThemeHandleConflict(context.Background(), "unique-handle", "theme-1")
 
@@ -508,7 +514,7 @@ func (suite *ThemeStoreTestSuite) TestIsThemeHandleConflict_DBClientError() {
 // Test IsThemeHandleConflict - Query error
 func (suite *ThemeStoreTestSuite) TestIsThemeHandleConflict_QueryError() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", mock.Anything, "classic", "test-deployment", "").
+	suite.mockDBClient.On("QueryContext", mock.Anything, mock.Anything, "classic", "test-deployment", "").
 		Return(nil, errors.New("query error"))
 
 	conflict, err := suite.store.IsThemeHandleConflict(context.Background(), "classic", "")
@@ -521,7 +527,7 @@ func (suite *ThemeStoreTestSuite) TestIsThemeHandleConflict_QueryError() {
 func (suite *ThemeStoreTestSuite) TestUpdateTheme_DBClientError() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(nil, errors.New("connection error"))
 
-	err := suite.store.UpdateTheme(context.Background(), "theme-1", UpdateThemeRequest{
+	err := suite.store.UpdateTheme(context.Background(), "theme-1", tidtheme.UpdateThemeRequest{
 		DisplayName: "Updated",
 		Description: "Updated Desc",
 		Theme:       json.RawMessage(`{"colors": {}}`),
@@ -562,7 +568,7 @@ func (suite *ThemeStoreTestSuite) TestBuildThemeFromResultRow_OptionalDescriptio
 func (suite *ThemeStoreTestSuite) TestGetThemeListCount_ScopesByTheRequestDeployment() {
 	results := []map[string]interface{}{{"total": int64(5)}}
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", mock.Anything, "acme").Return(results, nil)
+	suite.mockDBClient.On("QueryContext", mock.Anything, mock.Anything, "acme").Return(results, nil)
 
 	count, err := suite.store.GetThemeListCount(deployment.WithID(context.Background(), "acme"))
 
@@ -573,7 +579,7 @@ func (suite *ThemeStoreTestSuite) TestGetThemeListCount_ScopesByTheRequestDeploy
 // A theme in a project is stored with its project ID.
 func (suite *ThemeStoreTestSuite) TestCreateTheme_InProject() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Execute", queryCreateTheme, "theme-1", "classic", "Test", "",
+	suite.mockDBClient.On("ExecuteContext", mock.Anything, queryCreateTheme, "theme-1", "classic", "Test", "",
 		mock.Anything, "project-1", "test-deployment").Return(int64(1), nil)
 
 	err := suite.store.CreateTheme(context.Background(), "theme-1", CreateThemeRequest{
@@ -589,15 +595,15 @@ func (suite *ThemeStoreTestSuite) TestCreateTheme_InProject() {
 // An update writes the project ID, and an empty one as NULL.
 func (suite *ThemeStoreTestSuite) TestUpdateTheme_ProjectID() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Execute", queryUpdateTheme, "Test", "", mock.Anything, "project-1",
+	suite.mockDBClient.On("ExecuteContext", mock.Anything, queryUpdateTheme, "Test", "", mock.Anything, "project-1",
 		"theme-1", "test-deployment").Return(int64(1), nil).Once()
-	suite.mockDBClient.On("Execute", queryUpdateTheme, "Test", "", mock.Anything, nil,
+	suite.mockDBClient.On("ExecuteContext", mock.Anything, queryUpdateTheme, "Test", "", mock.Anything, nil,
 		"theme-1", "test-deployment").Return(int64(1), nil).Once()
 
 	suite.NoError(suite.store.UpdateTheme(context.Background(), "theme-1",
-		UpdateThemeRequest{DisplayName: "Test", ProjectID: "project-1", Theme: json.RawMessage(`{}`)}))
+		tidtheme.UpdateThemeRequest{DisplayName: "Test", ProjectID: "project-1", Theme: json.RawMessage(`{}`)}))
 	suite.NoError(suite.store.UpdateTheme(context.Background(), "theme-1",
-		UpdateThemeRequest{DisplayName: "Test", Theme: json.RawMessage(`{}`)}))
+		tidtheme.UpdateThemeRequest{DisplayName: "Test", Theme: json.RawMessage(`{}`)}))
 }
 
 // A read returns the project ID, and none for a theme whose PROJECT_ID is NULL.
@@ -610,9 +616,9 @@ func (suite *ThemeStoreTestSuite) TestGetTheme_ProjectID() {
 		}}
 	}
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetThemeByID, "theme-1", "test-deployment").
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetThemeByID, "theme-1", "test-deployment").
 		Return(row("project-1"), nil).Once()
-	suite.mockDBClient.On("Query", queryGetThemeByID, "theme-1", "test-deployment").
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetThemeByID, "theme-1", "test-deployment").
 		Return(row(nil), nil).Once()
 
 	inProject, err := suite.store.GetTheme(context.Background(), "theme-1")
@@ -631,7 +637,8 @@ func (suite *ThemeStoreTestSuite) TestGetThemeListByProject_Success() {
 		"created_at": "2024-01-15T10:30:00Z", "updated_at": "2024-01-15T10:30:00Z",
 	}}
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetThemeListByProject, 10, 0, "project-1", "test-deployment").
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetThemeListByProject, 10, 0, "project-1",
+		"test-deployment").
 		Return(results, nil)
 
 	themes, err := suite.store.GetThemeListByProject(context.Background(), "project-1", 10, 0)
@@ -649,7 +656,8 @@ func (suite *ThemeStoreTestSuite) TestGetThemeListByProject_Errors() {
 	suite.Nil(themes)
 
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetThemeListByProject, 10, 0, "project-1", "test-deployment").
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetThemeListByProject, 10, 0, "project-1",
+		"test-deployment").
 		Return(nil, errors.New("query error"))
 	themes, err = suite.store.GetThemeListByProject(context.Background(), "project-1", 10, 0)
 	suite.Error(err)
@@ -662,14 +670,18 @@ func (suite *ThemeStoreTestSuite) TestGetThemeListCountByProject() {
 	suite.Error(err)
 
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
-	suite.mockDBClient.On("Query", queryGetThemeListCountByProject, "project-1", "test-deployment").
-		Return([]map[string]interface{}{{"total": int64(3)}}, nil).Once()
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetThemeListCountByProject, "project-1",
+		"test-deployment").
+		Return([]map[string]interface{}{{"total": int64(3)}}, nil).
+		Once()
 	count, err := suite.store.GetThemeListCountByProject(context.Background(), "project-1")
 	suite.NoError(err)
 	suite.Equal(3, count)
 
-	suite.mockDBClient.On("Query", queryGetThemeListCountByProject, "project-1", "test-deployment").
-		Return(nil, errors.New("query error")).Once()
+	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetThemeListCountByProject, "project-1",
+		"test-deployment").
+		Return(nil, errors.New("query error")).
+		Once()
 	_, err = suite.store.GetThemeListCountByProject(context.Background(), "project-1")
 	suite.Error(err)
 }

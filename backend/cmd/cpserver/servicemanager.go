@@ -61,7 +61,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/serverconfig"
 	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/cache"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/cors"
 	"github.com/thunder-id/thunderid/internal/system/cryptolib"
@@ -88,6 +87,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/user"
 	"github.com/thunder-id/thunderid/internal/vc/credential"
 	"github.com/thunder-id/thunderid/internal/vc/presentation"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -122,9 +123,9 @@ func registerServices(mux *http.ServeMux, cacheManager cache.CacheManagerInterfa
 
 	runtimeCryptoSvc, configCryptoSvc, err := kmprovider.Initialize(pkiService)
 	fatalOnError(ctx, logger, err, "Failed to initialize key manager provider")
-	// Inject the ConfigCryptoProvider into cmodels. This breaks the import cycle that would
-	// arise if cmodels were to directly import the kmprovider/defaultkm package.
-	cmodels.SetConfigCryptoProvider(configCryptoSvc)
+	// Inject the ConfigCryptoProvider into providers. This breaks the import cycle that would
+	// arise if providers were to directly import the kmprovider/defaultkm package.
+	providers.SetConfigCryptoProvider(configCryptoSvc)
 
 	runtime := config.GetServerRuntime()
 	joseCfg := joseconfig.Config{
@@ -248,15 +249,17 @@ func registerServices(mux *http.ServeMux, cacheManager cache.CacheManagerInterfa
 	// Server-wide configuration handlers. Every portable section is authored here and exported, the SSO
 	// session timeouts and the account access policy included, though this server runs neither.
 	flowConfig := flowconfig.FromServerRuntime()
-	serverConfigHandlers := map[serverconfig.ConfigName]serverconfig.ServerConfigHandlerInterface{
-		serverconfig.ConfigNameCORS:                  cors.OriginHandler{},
-		serverconfig.ConfigNameDefaultResourceServer: resource.NewDefaultResourceServerConfigHandler(resourceService),
-		serverconfig.ConfigNameSession:               flowsession.InitializeConfigHandler(flowConfig),
-		serverconfig.ConfigNameFlow:                  flowConfigHandler,
-		serverconfig.ConfigNameCSP:                   csp.PolicyHandler{},
-		serverconfig.ConfigNameAccountAccess:         identitygovernance.NewAccountAccessHandler(governanceCfg),
-		serverconfig.ConfigNameNotification:          notificationConfigHandler,
-		serverconfig.ConfigNameGateway:               gateway.NewSettingsConfigHandler(),
+	serverConfigHandlers := map[tidserverconfig.ConfigName]serverconfig.ServerConfigHandlerInterface{
+		tidserverconfig.ConfigNameCORS: cors.OriginHandler{},
+		tidserverconfig.ConfigNameDefaultResourceServer: resource.NewDefaultResourceServerConfigHandler(
+			resourceService,
+		),
+		tidserverconfig.ConfigNameSession:       flowsession.InitializeConfigHandler(flowConfig),
+		tidserverconfig.ConfigNameFlow:          flowConfigHandler,
+		tidserverconfig.ConfigNameCSP:           csp.PolicyHandler{},
+		tidserverconfig.ConfigNameAccountAccess: identitygovernance.NewAccountAccessHandler(governanceCfg),
+		tidserverconfig.ConfigNameNotification:  notificationConfigHandler,
+		tidserverconfig.ConfigNameGateway:       gateway.NewSettingsConfigHandler(),
 	}
 	serverConfigService, serverConfigExporter, err := serverconfig.Initialize(mux, cacheManager, serverConfigHandlers,
 		observabilitySvc, auditBus, ouAuthzService)
@@ -581,14 +584,14 @@ func fatalOnError(ctx context.Context, logger *log.Logger, err error, msg string
 // buildHashConfig constructs a cryptolib.HashConfig from the server configuration.
 func buildHashConfig() (cryptolib.HashConfig, error) {
 	cfg := config.GetServerRuntime().Config.Crypto.PasswordHashing
-	alg := cryptolib.CredAlgorithm(strings.ToUpper(cfg.Algorithm))
+	alg := tidservices.CredAlgorithm(strings.ToUpper(cfg.Algorithm))
 	switch alg {
-	case "", cryptolib.SHA256:
-		return cryptolib.HashConfig{Algorithm: cryptolib.SHA256, SaltSize: cfg.SHA256.SaltSize}, nil
-	case cryptolib.PBKDF2:
+	case "", tidservices.SHA256:
+		return cryptolib.HashConfig{Algorithm: tidservices.SHA256, SaltSize: cfg.SHA256.SaltSize}, nil
+	case tidservices.PBKDF2:
 		return cryptolib.HashConfig{Algorithm: alg, SaltSize: cfg.PBKDF2.SaltSize,
 			Iterations: cfg.PBKDF2.Iterations, KeySize: cfg.PBKDF2.KeySize}, nil
-	case cryptolib.ARGON2ID:
+	case tidservices.ARGON2ID:
 		return cryptolib.HashConfig{Algorithm: alg, SaltSize: cfg.Argon2ID.SaltSize,
 			Iterations: cfg.Argon2ID.Iterations, Memory: cfg.Argon2ID.Memory,
 			Parallelism: cfg.Argon2ID.Parallelism, KeySize: cfg.Argon2ID.KeySize}, nil

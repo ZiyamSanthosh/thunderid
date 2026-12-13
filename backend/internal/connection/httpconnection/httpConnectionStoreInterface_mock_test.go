@@ -8,6 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
 )
 
 // newHttpConnectionStoreInterfaceMock creates a new instance of httpConnectionStoreInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -107,7 +108,7 @@ func (_c *httpConnectionStoreInterfaceMock_CountHTTPConnections_Call) RunAndRetu
 }
 
 // CreateHTTPConnection provides a mock function for the type httpConnectionStoreInterfaceMock
-func (_mock *httpConnectionStoreInterfaceMock) CreateHTTPConnection(ctx context.Context, connection HTTPConnection) error {
+func (_mock *httpConnectionStoreInterfaceMock) CreateHTTPConnection(ctx context.Context, connection httpconnection.HTTPConnection) error {
 	ret := _mock.Called(ctx, connection)
 
 	if len(ret) == 0 {
@@ -115,7 +116,7 @@ func (_mock *httpConnectionStoreInterfaceMock) CreateHTTPConnection(ctx context.
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, HTTPConnection) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, httpconnection.HTTPConnection) error); ok {
 		r0 = returnFunc(ctx, connection)
 	} else {
 		r0 = ret.Error(0)
@@ -130,20 +131,20 @@ type httpConnectionStoreInterfaceMock_CreateHTTPConnection_Call struct {
 
 // CreateHTTPConnection is a helper method to define mock.On call
 //   - ctx context.Context
-//   - connection HTTPConnection
+//   - connection httpconnection.HTTPConnection
 func (_e *httpConnectionStoreInterfaceMock_Expecter) CreateHTTPConnection(ctx any, connection any) *httpConnectionStoreInterfaceMock_CreateHTTPConnection_Call {
 	return &httpConnectionStoreInterfaceMock_CreateHTTPConnection_Call{Call: _e.mock.On("CreateHTTPConnection", ctx, connection)}
 }
 
-func (_c *httpConnectionStoreInterfaceMock_CreateHTTPConnection_Call) Run(run func(ctx context.Context, connection HTTPConnection)) *httpConnectionStoreInterfaceMock_CreateHTTPConnection_Call {
+func (_c *httpConnectionStoreInterfaceMock_CreateHTTPConnection_Call) Run(run func(ctx context.Context, connection httpconnection.HTTPConnection)) *httpConnectionStoreInterfaceMock_CreateHTTPConnection_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 HTTPConnection
+		var arg1 httpconnection.HTTPConnection
 		if args[1] != nil {
-			arg1 = args[1].(HTTPConnection)
+			arg1 = args[1].(httpconnection.HTTPConnection)
 		}
 		run(
 			arg0,
@@ -158,7 +159,7 @@ func (_c *httpConnectionStoreInterfaceMock_CreateHTTPConnection_Call) Return(err
 	return _c
 }
 
-func (_c *httpConnectionStoreInterfaceMock_CreateHTTPConnection_Call) RunAndReturn(run func(ctx context.Context, connection HTTPConnection) error) *httpConnectionStoreInterfaceMock_CreateHTTPConnection_Call {
+func (_c *httpConnectionStoreInterfaceMock_CreateHTTPConnection_Call) RunAndReturn(run func(ctx context.Context, connection httpconnection.HTTPConnection) error) *httpConnectionStoreInterfaceMock_CreateHTTPConnection_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -221,23 +222,23 @@ func (_c *httpConnectionStoreInterfaceMock_DeleteHTTPConnection_Call) RunAndRetu
 }
 
 // GetHTTPConnection provides a mock function for the type httpConnectionStoreInterfaceMock
-func (_mock *httpConnectionStoreInterfaceMock) GetHTTPConnection(ctx context.Context, id string) (*HTTPConnection, error) {
+func (_mock *httpConnectionStoreInterfaceMock) GetHTTPConnection(ctx context.Context, id string) (*httpconnection.HTTPConnection, error) {
 	ret := _mock.Called(ctx, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetHTTPConnection")
 	}
 
-	var r0 *HTTPConnection
+	var r0 *httpconnection.HTTPConnection
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*HTTPConnection, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*httpconnection.HTTPConnection, error)); ok {
 		return returnFunc(ctx, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *HTTPConnection); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *httpconnection.HTTPConnection); ok {
 		r0 = returnFunc(ctx, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*HTTPConnection)
+			r0 = ret.Get(0).(*httpconnection.HTTPConnection)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -278,34 +279,34 @@ func (_c *httpConnectionStoreInterfaceMock_GetHTTPConnection_Call) Run(run func(
 	return _c
 }
 
-func (_c *httpConnectionStoreInterfaceMock_GetHTTPConnection_Call) Return(hTTPConnection *HTTPConnection, err error) *httpConnectionStoreInterfaceMock_GetHTTPConnection_Call {
+func (_c *httpConnectionStoreInterfaceMock_GetHTTPConnection_Call) Return(hTTPConnection *httpconnection.HTTPConnection, err error) *httpConnectionStoreInterfaceMock_GetHTTPConnection_Call {
 	_c.Call.Return(hTTPConnection, err)
 	return _c
 }
 
-func (_c *httpConnectionStoreInterfaceMock_GetHTTPConnection_Call) RunAndReturn(run func(ctx context.Context, id string) (*HTTPConnection, error)) *httpConnectionStoreInterfaceMock_GetHTTPConnection_Call {
+func (_c *httpConnectionStoreInterfaceMock_GetHTTPConnection_Call) RunAndReturn(run func(ctx context.Context, id string) (*httpconnection.HTTPConnection, error)) *httpConnectionStoreInterfaceMock_GetHTTPConnection_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetHTTPConnectionByName provides a mock function for the type httpConnectionStoreInterfaceMock
-func (_mock *httpConnectionStoreInterfaceMock) GetHTTPConnectionByName(ctx context.Context, name string) (*HTTPConnection, error) {
+func (_mock *httpConnectionStoreInterfaceMock) GetHTTPConnectionByName(ctx context.Context, name string) (*httpconnection.HTTPConnection, error) {
 	ret := _mock.Called(ctx, name)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetHTTPConnectionByName")
 	}
 
-	var r0 *HTTPConnection
+	var r0 *httpconnection.HTTPConnection
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*HTTPConnection, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*httpconnection.HTTPConnection, error)); ok {
 		return returnFunc(ctx, name)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *HTTPConnection); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *httpconnection.HTTPConnection); ok {
 		r0 = returnFunc(ctx, name)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*HTTPConnection)
+			r0 = ret.Get(0).(*httpconnection.HTTPConnection)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -346,34 +347,34 @@ func (_c *httpConnectionStoreInterfaceMock_GetHTTPConnectionByName_Call) Run(run
 	return _c
 }
 
-func (_c *httpConnectionStoreInterfaceMock_GetHTTPConnectionByName_Call) Return(hTTPConnection *HTTPConnection, err error) *httpConnectionStoreInterfaceMock_GetHTTPConnectionByName_Call {
+func (_c *httpConnectionStoreInterfaceMock_GetHTTPConnectionByName_Call) Return(hTTPConnection *httpconnection.HTTPConnection, err error) *httpConnectionStoreInterfaceMock_GetHTTPConnectionByName_Call {
 	_c.Call.Return(hTTPConnection, err)
 	return _c
 }
 
-func (_c *httpConnectionStoreInterfaceMock_GetHTTPConnectionByName_Call) RunAndReturn(run func(ctx context.Context, name string) (*HTTPConnection, error)) *httpConnectionStoreInterfaceMock_GetHTTPConnectionByName_Call {
+func (_c *httpConnectionStoreInterfaceMock_GetHTTPConnectionByName_Call) RunAndReturn(run func(ctx context.Context, name string) (*httpconnection.HTTPConnection, error)) *httpConnectionStoreInterfaceMock_GetHTTPConnectionByName_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListHTTPConnections provides a mock function for the type httpConnectionStoreInterfaceMock
-func (_mock *httpConnectionStoreInterfaceMock) ListHTTPConnections(ctx context.Context) ([]HTTPConnection, error) {
+func (_mock *httpConnectionStoreInterfaceMock) ListHTTPConnections(ctx context.Context) ([]httpconnection.HTTPConnection, error) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListHTTPConnections")
 	}
 
-	var r0 []HTTPConnection
+	var r0 []httpconnection.HTTPConnection
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]HTTPConnection, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]httpconnection.HTTPConnection, error)); ok {
 		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []HTTPConnection); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []httpconnection.HTTPConnection); ok {
 		r0 = returnFunc(ctx)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]HTTPConnection)
+			r0 = ret.Get(0).([]httpconnection.HTTPConnection)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
@@ -408,18 +409,18 @@ func (_c *httpConnectionStoreInterfaceMock_ListHTTPConnections_Call) Run(run fun
 	return _c
 }
 
-func (_c *httpConnectionStoreInterfaceMock_ListHTTPConnections_Call) Return(hTTPConnections []HTTPConnection, err error) *httpConnectionStoreInterfaceMock_ListHTTPConnections_Call {
+func (_c *httpConnectionStoreInterfaceMock_ListHTTPConnections_Call) Return(hTTPConnections []httpconnection.HTTPConnection, err error) *httpConnectionStoreInterfaceMock_ListHTTPConnections_Call {
 	_c.Call.Return(hTTPConnections, err)
 	return _c
 }
 
-func (_c *httpConnectionStoreInterfaceMock_ListHTTPConnections_Call) RunAndReturn(run func(ctx context.Context) ([]HTTPConnection, error)) *httpConnectionStoreInterfaceMock_ListHTTPConnections_Call {
+func (_c *httpConnectionStoreInterfaceMock_ListHTTPConnections_Call) RunAndReturn(run func(ctx context.Context) ([]httpconnection.HTTPConnection, error)) *httpConnectionStoreInterfaceMock_ListHTTPConnections_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UpdateHTTPConnection provides a mock function for the type httpConnectionStoreInterfaceMock
-func (_mock *httpConnectionStoreInterfaceMock) UpdateHTTPConnection(ctx context.Context, connection HTTPConnection) error {
+func (_mock *httpConnectionStoreInterfaceMock) UpdateHTTPConnection(ctx context.Context, connection httpconnection.HTTPConnection) error {
 	ret := _mock.Called(ctx, connection)
 
 	if len(ret) == 0 {
@@ -427,7 +428,7 @@ func (_mock *httpConnectionStoreInterfaceMock) UpdateHTTPConnection(ctx context.
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, HTTPConnection) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, httpconnection.HTTPConnection) error); ok {
 		r0 = returnFunc(ctx, connection)
 	} else {
 		r0 = ret.Error(0)
@@ -442,20 +443,20 @@ type httpConnectionStoreInterfaceMock_UpdateHTTPConnection_Call struct {
 
 // UpdateHTTPConnection is a helper method to define mock.On call
 //   - ctx context.Context
-//   - connection HTTPConnection
+//   - connection httpconnection.HTTPConnection
 func (_e *httpConnectionStoreInterfaceMock_Expecter) UpdateHTTPConnection(ctx any, connection any) *httpConnectionStoreInterfaceMock_UpdateHTTPConnection_Call {
 	return &httpConnectionStoreInterfaceMock_UpdateHTTPConnection_Call{Call: _e.mock.On("UpdateHTTPConnection", ctx, connection)}
 }
 
-func (_c *httpConnectionStoreInterfaceMock_UpdateHTTPConnection_Call) Run(run func(ctx context.Context, connection HTTPConnection)) *httpConnectionStoreInterfaceMock_UpdateHTTPConnection_Call {
+func (_c *httpConnectionStoreInterfaceMock_UpdateHTTPConnection_Call) Run(run func(ctx context.Context, connection httpconnection.HTTPConnection)) *httpConnectionStoreInterfaceMock_UpdateHTTPConnection_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 HTTPConnection
+		var arg1 httpconnection.HTTPConnection
 		if args[1] != nil {
-			arg1 = args[1].(HTTPConnection)
+			arg1 = args[1].(httpconnection.HTTPConnection)
 		}
 		run(
 			arg0,
@@ -470,7 +471,7 @@ func (_c *httpConnectionStoreInterfaceMock_UpdateHTTPConnection_Call) Return(err
 	return _c
 }
 
-func (_c *httpConnectionStoreInterfaceMock_UpdateHTTPConnection_Call) RunAndReturn(run func(ctx context.Context, connection HTTPConnection) error) *httpConnectionStoreInterfaceMock_UpdateHTTPConnection_Call {
+func (_c *httpConnectionStoreInterfaceMock_UpdateHTTPConnection_Call) RunAndReturn(run func(ctx context.Context, connection httpconnection.HTTPConnection) error) *httpConnectionStoreInterfaceMock_UpdateHTTPConnection_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -31,6 +31,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidsession "github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -41,7 +42,7 @@ import (
 type Service interface {
 	// Resolve returns the live session for the given flow, or nil when none applies: no or expired
 	// session, a session from a different flow, or one established at an incompatible flow version.
-	Resolve(ctx context.Context, handle, flowID string, flowVersion int, now time.Time) (*Session, error)
+	Resolve(ctx context.Context, handle, flowID string, flowVersion int, now time.Time) (*tidsession.Session, error)
 
 	// AbsoluteTimeout returns the longest a session started now lasts, read from the "session" section.
 	AbsoluteTimeout(ctx context.Context) time.Duration
@@ -50,7 +51,7 @@ type Service interface {
 	// the session holds none or the sign-in on the context cannot reuse it. Callers deciding only whether a
 	// checkpoint is available compare the result against nil; the SSO-Check node forwards it to the paired
 	// Session node so the load path does not fetch the same row again.
-	FindCheckpoint(ctx context.Context, sess *Session, checkpoint string) (*SessionContext, error)
+	FindCheckpoint(ctx context.Context, sess *tidsession.Session, checkpoint string) (*SessionContext, error)
 
 	// SaveCheckpoint attaches the checkpoint to this flow execution's session — the one already
 	// resolved (via HandleHint), one an earlier join minted, or a freshly established one — writing
@@ -95,7 +96,7 @@ type Service interface {
 	// SSO or hold live grants. When flowID is non-empty the handle must belong to that flow, guarding
 	// against ending a session grouped under a different flow. It is idempotent, returning (nil, nil)
 	// when no session matches the handle, and returns the deleted session on success.
-	Terminate(ctx context.Context, handle, flowID string) (*Session, error)
+	Terminate(ctx context.Context, handle, flowID string) (*tidsession.Session, error)
 	// TerminateBySubject ends every session belonging to the subject, SSO and direct, revoking the
 	// subject's grants first so no session is deleted while its tokens remain live. It notifies only for
 	// sessions that had not expired. It is idempotent, returning nil when the subject holds no sessions.
@@ -123,7 +124,7 @@ type LoadCheckpointInput struct {
 	// non-empty: a tfid with no persisted mapping would be unrevocable.
 	TokenFamilyID string
 	// Session is the session the SSO-Check node resolved, or nil to read it by Handle.
-	Session *Session
+	Session *tidsession.Session
 	// Context is the checkpoint context the SSO-Check node fetched, or nil to read it.
 	Context *SessionContext
 	// ClientInfo is the requesting client's metadata; its IP is recorded as the session's last-active
@@ -133,7 +134,7 @@ type LoadCheckpointInput struct {
 
 // LoadCheckpointResult is the outcome of a load.
 type LoadCheckpointResult struct {
-	Session *Session
+	Session *tidsession.Session
 	// Context is the checkpoint's context, to replay into the joining flow.
 	Context *SessionContext
 	// TokenFamilyID is the token family id the participant holds, which the grant carries.
@@ -236,7 +237,7 @@ func (s *service) AbsoluteTimeout(ctx context.Context) time.Duration {
 
 // Resolve implements Service.
 func (s *service) Resolve(ctx context.Context, handle, flowID string, flowVersion int,
-	now time.Time) (*Session, error) {
+	now time.Time) (*tidsession.Session, error) {
 	if handle == "" {
 		return nil, nil
 	}
@@ -261,7 +262,11 @@ func (s *service) Resolve(ctx context.Context, handle, flowID string, flowVersio
 // FindCheckpoint implements Service. Fetching the checkpoint context by its full primary key answers
 // the availability question by itself, so this replaces listing every checkpoint id and matching in
 // Go, and it returns the row for the caller to hand to LoadCheckpoint.
-func (s *service) FindCheckpoint(ctx context.Context, sess *Session, checkpoint string) (*SessionContext, error) {
+func (s *service) FindCheckpoint(
+	ctx context.Context,
+	sess *tidsession.Session,
+	checkpoint string,
+) (*SessionContext, error) {
 	snapshot, err := s.store.GetByCheckpoint(ctx, sess.SessionID, checkpoint)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read SSO session checkpoint: %w", err)
@@ -362,8 +367,16 @@ func (s *service) CreateDirect(ctx context.Context, in CreateDirectInput) error 
 	}
 
 	now := time.Now().UTC()
-	sess := s.newSession(ctx, TypeDirect, in.SessionID, in.SubjectID, in.FlowID, in.FlowVersion, in.ClientInfo,
-		now)
+	sess := s.newSession(
+		ctx,
+		tidsession.TypeDirect,
+		in.SessionID,
+		in.SubjectID,
+		in.FlowID,
+		in.FlowVersion,
+		in.ClientInfo,
+		now,
+	)
 	if err := s.transactioner.Transact(ctx, func(txCtx context.Context) error {
 		if err := s.store.Create(txCtx, sess); err != nil {
 			return err
@@ -541,7 +554,7 @@ func snapshotRuntimeData(runtimeData map[string]string) map[string]string {
 // still sign in there. A sign-in bounded to a decided organization unit follows none, and reuses the session only
 // while its subject may sign in to that unit. reusable is false otherwise, and the sign-in authenticates instead. An
 // unbounded sign-in follows none and may reuse the session.
-func (s *service) reuseOU(ctx context.Context, sess *Session) (string, bool, error) {
+func (s *service) reuseOU(ctx context.Context, sess *tidsession.Session) (string, bool, error) {
 	boundary, bounded := authnprovidercm.SignInBoundaryFrom(ctx)
 	if !bounded {
 		return "", true, nil
@@ -653,7 +666,7 @@ func (s *service) AbsoluteDeadlineForApp(ctx context.Context, sessionID, appID s
 }
 
 // Terminate implements Service.
-func (s *service) Terminate(ctx context.Context, handle, flowID string) (*Session, error) {
+func (s *service) Terminate(ctx context.Context, handle, flowID string) (*tidsession.Session, error) {
 	if handle == "" {
 		return nil, nil
 	}
@@ -669,7 +682,7 @@ func (s *service) Terminate(ctx context.Context, handle, flowID string) (*Sessio
 	if flowID != "" && sess.FlowID != flowID {
 		return nil, fmt.Errorf("session handle belongs to flow %q, expected %q", sess.FlowID, flowID)
 	}
-	if _, err := s.terminateSessions(ctx, []Session{*sess}, nil, TerminationReasonSignOut); err != nil {
+	if _, err := s.terminateSessions(ctx, []tidsession.Session{*sess}, nil, TerminationReasonSignOut); err != nil {
 		return nil, fmt.Errorf("failed to terminate session: %w", err)
 	}
 
@@ -752,11 +765,11 @@ func (s *service) TerminateBySubject(ctx context.Context, subjectID string) erro
 // session. A non-nil ouID ends only the sessions with an application signed in under that organization unit.
 // Listeners are notified after commit, for the sessions this call removed, which it returns with how each
 // participating application was asked to sign the subject out.
-func (s *service) terminateSessions(ctx context.Context, sessions []Session, ouID *string,
+func (s *service) terminateSessions(ctx context.Context, sessions []tidsession.Session, ouID *string,
 	reason TerminationReason) ([]endedSession, error) {
 	var (
 		participants map[string][]Participant
-		ended        []Session
+		ended        []tidsession.Session
 	)
 	if txErr := s.transactioner.Transact(ctx, func(txCtx context.Context) error {
 		ended = nil
@@ -1171,10 +1184,10 @@ func (s *service) revokeSession(ctx context.Context, sessionID, ownerSubjectID s
 		return nil, fmt.Errorf("failed to load session for revocation: %w", err)
 	}
 	now := time.Now().UTC()
-	if sess == nil || !sess.live(now) || (ownerSubjectID != "" && sess.SubjectID != ownerSubjectID) {
+	if sess == nil || !sessionLive(sess, now) || (ownerSubjectID != "" && sess.SubjectID != ownerSubjectID) {
 		return nil, nil
 	}
-	ended, err := s.terminateSessions(ctx, []Session{*sess}, ouID, TerminationReasonSessionRevocation)
+	ended, err := s.terminateSessions(ctx, []tidsession.Session{*sess}, ouID, TerminationReasonSessionRevocation)
 	if err != nil {
 		return nil, fmt.Errorf("failed to revoke session: %w", err)
 	}
@@ -1193,7 +1206,7 @@ func (s *service) revokeBySubject(ctx context.Context, subjectID string, ouID *s
 		return nil, fmt.Errorf("failed to list sessions by subject: %w", err)
 	}
 
-	sessions = slices.DeleteFunc(sessions, func(sess Session) bool {
+	sessions = slices.DeleteFunc(sessions, func(sess tidsession.Session) bool {
 		return sess.SessionID == keepSessionID
 	})
 	if len(sessions) == 0 {
@@ -1427,7 +1440,7 @@ func (s *service) revokeFamilies(ctx context.Context, participants []Participant
 }
 
 // participantsBySession reads the participants of the sessions in one query, grouped by session id.
-func (s *service) participantsBySession(ctx context.Context, sessions []Session) (
+func (s *service) participantsBySession(ctx context.Context, sessions []tidsession.Session) (
 	map[string][]Participant, error) {
 	sessionIDs := make([]string, 0, len(sessions))
 	for _, sess := range sessions {
@@ -1464,7 +1477,12 @@ func (s *service) deleteSession(ctx context.Context, sessionID string) (bool, []
 
 // page attaches the participants to a page of sessions, reading them for the whole page in one query. A
 // non-nil ouID keeps only the participants signed in under that organization unit.
-func (s *service) page(ctx context.Context, sessions []Session, total int, ouID *string) (*sessionPage, error) {
+func (s *service) page(
+	ctx context.Context,
+	sessions []tidsession.Session,
+	total int,
+	ouID *string,
+) (*sessionPage, error) {
 	sessionIDs := make([]string, 0, len(sessions))
 	for _, sess := range sessions {
 		sessionIDs = append(sessionIDs, sess.SessionID)
@@ -1492,7 +1510,7 @@ func (s *service) page(ctx context.Context, sessions []Session, total int, ouID 
 // none exists yet. The bool reports whether this call minted the session. It returns (nil, false,
 // nil) when an existing session belongs to a different subject than the one just authenticated, so
 // the caller skips the save rather than cross-attaching.
-func (s *service) targetSession(ctx context.Context, in SaveCheckpointInput) (*Session, bool, error) {
+func (s *service) targetSession(ctx context.Context, in SaveCheckpointInput) (*tidsession.Session, bool, error) {
 	existing, err := s.existingSession(ctx, in.HandleHint, in.ExecutionID)
 	if err != nil {
 		return nil, false, err
@@ -1511,7 +1529,7 @@ func (s *service) targetSession(ctx context.Context, in SaveCheckpointInput) (*S
 // existingSession returns the session already backing this execution: the one referenced by the
 // shared handle hint, else the one recorded against this flow execution id. Returns (nil, nil) when
 // none exists yet.
-func (s *service) existingSession(ctx context.Context, handleHint, executionID string) (*Session, error) {
+func (s *service) existingSession(ctx context.Context, handleHint, executionID string) (*tidsession.Session, error) {
 	if handleHint != "" {
 		return s.store.GetByHandle(ctx, handleHint)
 	}
@@ -1521,7 +1539,7 @@ func (s *service) existingSession(ctx context.Context, handleHint, executionID s
 // establishSession mints and inserts a new session for this flow execution. The insert is idempotent
 // on the flow execution id, so under concurrency it re-reads and returns whichever session won the
 // race; the returned bool is true only when this call minted the winner.
-func (s *service) establishSession(ctx context.Context, in SaveCheckpointInput) (*Session, bool, error) {
+func (s *service) establishSession(ctx context.Context, in SaveCheckpointInput) (*tidsession.Session, bool, error) {
 	sessionID, err := sysutils.GenerateUUIDv7()
 	if err != nil {
 		return nil, false, fmt.Errorf("failed to generate session id: %w", err)
@@ -1531,8 +1549,16 @@ func (s *service) establishSession(ctx context.Context, in SaveCheckpointInput) 
 		return nil, false, fmt.Errorf("failed to generate session handle: %w", err)
 	}
 
-	newSession := s.newSession(ctx, TypeSSO, sessionID, in.SubjectID, in.FlowID, in.FlowVersion, in.ClientInfo,
-		time.Now().UTC())
+	newSession := s.newSession(
+		ctx,
+		tidsession.TypeSSO,
+		sessionID,
+		in.SubjectID,
+		in.FlowID,
+		in.FlowVersion,
+		in.ClientInfo,
+		time.Now().UTC(),
+	)
 	newSession.FlowExecutionID = in.ExecutionID
 	newSession.HandleID = handle
 	if err := s.store.Create(ctx, newSession); err != nil {
@@ -1556,10 +1582,10 @@ func (s *service) establishSession(ctx context.Context, in SaveCheckpointInput) 
 }
 
 // newSession builds an active session of the given type, created at now under the timeouts in effect.
-func (s *service) newSession(ctx context.Context, sessionType Type, sessionID, subjectID, flowID string,
-	flowVersion int, client ClientInfo, now time.Time) Session {
+func (s *service) newSession(ctx context.Context, sessionType tidsession.Type, sessionID, subjectID, flowID string,
+	flowVersion int, client ClientInfo, now time.Time) tidsession.Session {
 	timeouts := s.timeouts.current(ctx)
-	return Session{
+	return tidsession.Session{
 		SessionID:       sessionID,
 		Type:            sessionType,
 		SubjectID:       subjectID,
@@ -1572,12 +1598,12 @@ func (s *service) newSession(ctx context.Context, sessionType Type, sessionID, s
 		// caps the session's total lifetime. The resolver rejects a session past either deadline.
 		IdleExpiresAt:     now.Add(timeouts.Idle),
 		AbsoluteExpiresAt: now.Add(timeouts.Absolute),
-		Properties: SessionProperties{
+		Properties: tidsession.SessionProperties{
 			UserAgent:    client.UserAgent,
 			CreationIP:   client.IP,
 			LastActiveIP: client.IP,
 		},
-		State:   StateActive,
+		State:   tidsession.StateActive,
 		Version: 1,
 	}
 }
@@ -1617,7 +1643,7 @@ func (s *service) settleTokenFamily(ctx context.Context, p Participant, held str
 // activeIP returns the IP to record as the session's last-active IP: the requesting client's, or the
 // one already recorded when the request carried none, so a request without an IP never erases a known
 // address.
-func (s *service) activeIP(client ClientInfo, sess *Session) string {
+func (s *service) activeIP(client ClientInfo, sess *tidsession.Session) string {
 	if client.IP != "" {
 		return client.IP
 	}

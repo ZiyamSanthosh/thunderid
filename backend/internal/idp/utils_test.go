@@ -15,7 +15,6 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/log"
 )
@@ -34,14 +33,14 @@ func (s *IDPUtilsTestSuite) SetupTest() {
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OAuth_AllRequired() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
-	prop4, _ := cmodels.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
-	prop5, _ := cmodels.NewProperty(PropTokenEndpoint, "http://idp/token", false)
-	prop6, _ := cmodels.NewProperty(PropUserInfoEndpoint, "http://idp/userinfo", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop4, _ := providers.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
+	prop5, _ := providers.NewProperty(PropTokenEndpoint, "http://idp/token", false)
+	prop6, _ := providers.NewProperty(PropUserInfoEndpoint, "http://idp/userinfo", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3, *prop4, *prop5, *prop6}
+	properties := []providers.Property{*prop1, *prop2, *prop3, *prop4, *prop5, *prop6}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOAuth, properties, s.logger)
 
@@ -51,15 +50,15 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OAuth_AllRequired() {
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OAuth_WithOptional() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
-	prop4, _ := cmodels.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
-	prop5, _ := cmodels.NewProperty(PropTokenEndpoint, "http://idp/token", false)
-	prop6, _ := cmodels.NewProperty(PropUserInfoEndpoint, "http://idp/userinfo", false)
-	prop7, _ := cmodels.NewProperty(PropScopes, "profile,email", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop4, _ := providers.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
+	prop5, _ := providers.NewProperty(PropTokenEndpoint, "http://idp/token", false)
+	prop6, _ := providers.NewProperty(PropUserInfoEndpoint, "http://idp/userinfo", false)
+	prop7, _ := providers.NewProperty(PropScopes, "profile,email", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3, *prop4, *prop5, *prop6, *prop7}
+	properties := []providers.Property{*prop1, *prop2, *prop3, *prop4, *prop5, *prop6, *prop7}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOAuth, properties, s.logger)
 
@@ -69,13 +68,13 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OAuth_WithOptional() {
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OAuth_WithoutUserInfoEndpoint() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
-	prop4, _ := cmodels.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
-	prop5, _ := cmodels.NewProperty(PropTokenEndpoint, "http://idp/token", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop4, _ := providers.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
+	prop5, _ := providers.NewProperty(PropTokenEndpoint, "http://idp/token", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3, *prop4, *prop5}
+	properties := []providers.Property{*prop1, *prop2, *prop3, *prop4, *prop5}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOAuth, properties, s.logger)
 
@@ -85,10 +84,10 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OAuth_WithoutUserInfoEndpo
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OAuth_MissingRequired() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
 
-	properties := []cmodels.Property{*prop1, *prop2}
+	properties := []providers.Property{*prop1, *prop2}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOAuth, properties, s.logger)
 
@@ -100,13 +99,13 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OAuth_MissingRequired() {
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OIDC_AllRequired() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
-	prop4, _ := cmodels.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
-	prop5, _ := cmodels.NewProperty(PropTokenEndpoint, "http://idp/token", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop4, _ := providers.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
+	prop5, _ := providers.NewProperty(PropTokenEndpoint, "http://idp/token", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3, *prop4, *prop5}
+	properties := []providers.Property{*prop1, *prop2, *prop3, *prop4, *prop5}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOIDC, properties, s.logger)
 
@@ -126,14 +125,14 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OIDC_AllRequired() {
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OIDC_WithExistingScopes() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
-	prop4, _ := cmodels.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
-	prop5, _ := cmodels.NewProperty(PropTokenEndpoint, "http://idp/token", false)
-	prop6, _ := cmodels.NewProperty(PropScopes, "profile,email", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop4, _ := providers.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
+	prop5, _ := providers.NewProperty(PropTokenEndpoint, "http://idp/token", false)
+	prop6, _ := providers.NewProperty(PropScopes, "profile,email", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3, *prop4, *prop5, *prop6}
+	properties := []providers.Property{*prop1, *prop2, *prop3, *prop4, *prop5, *prop6}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOIDC, properties, s.logger)
 
@@ -151,14 +150,14 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OIDC_WithExistingScopes() 
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OIDC_ScopesAlreadyHasOpenID() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
-	prop4, _ := cmodels.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
-	prop5, _ := cmodels.NewProperty(PropTokenEndpoint, "http://idp/token", false)
-	prop6, _ := cmodels.NewProperty(PropScopes, "openid,profile,email", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop4, _ := providers.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
+	prop5, _ := providers.NewProperty(PropTokenEndpoint, "http://idp/token", false)
+	prop6, _ := providers.NewProperty(PropScopes, "openid,profile,email", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3, *prop4, *prop5, *prop6}
+	properties := []providers.Property{*prop1, *prop2, *prop3, *prop4, *prop5, *prop6}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOIDC, properties, s.logger)
 
@@ -174,11 +173,11 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OIDC_ScopesAlreadyHasOpenI
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_Google_WithDefaults() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3}
+	properties := []providers.Property{*prop1, *prop2, *prop3}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeGoogle, properties, s.logger)
 
@@ -200,12 +199,12 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_Google_WithDefaults() {
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_Google_WithCustomEndpoints() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
-	prop4, _ := cmodels.NewProperty(PropAuthorizationEndpoint, "http://custom/auth", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop4, _ := providers.NewProperty(PropAuthorizationEndpoint, "http://custom/auth", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3, *prop4}
+	properties := []providers.Property{*prop1, *prop2, *prop3, *prop4}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeGoogle, properties, s.logger)
 
@@ -223,11 +222,11 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_Google_WithCustomEndpoints
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_GitHub_WithDefaults() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3}
+	properties := []providers.Property{*prop1, *prop2, *prop3}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeGitHub, properties, s.logger)
 
@@ -247,12 +246,12 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_GitHub_WithDefaults() {
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_GitHub_WithCustomEndpoints() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
-	prop4, _ := cmodels.NewProperty(PropTokenEndpoint, "http://custom/token", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop4, _ := providers.NewProperty(PropTokenEndpoint, "http://custom/token", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3, *prop4}
+	properties := []providers.Property{*prop1, *prop2, *prop3, *prop4}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeGitHub, properties, s.logger)
 
@@ -271,11 +270,11 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_GitHub_WithCustomEndpoints
 
 // GitHub returns no email at all without an email scope, so a connection created without scopes gets one.
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_GitHub_DefaultsScopes() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3}
+	properties := []providers.Property{*prop1, *prop2, *prop3}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeGitHub, properties, s.logger)
 
@@ -285,12 +284,12 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_GitHub_DefaultsScopes() {
 
 // A deliberately narrow scope list is a choice, not an omission, even when it cannot yield an email.
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_GitHub_PreservesExplicitScopes() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
-	prop4, _ := cmodels.NewProperty(PropScopes, "read:user", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop4, _ := providers.NewProperty(PropScopes, "read:user", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3, *prop4}
+	properties := []providers.Property{*prop1, *prop2, *prop3, *prop4}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeGitHub, properties, s.logger)
 
@@ -301,12 +300,12 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_GitHub_PreservesExplicitSc
 // An explicitly empty scope string is rejected by the generic empty-value check that applies to every
 // property, so it never reaches scope defaulting.
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_GitHub_EmptyScopesRejected() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
-	prop4, _ := cmodels.NewProperty(PropScopes, "", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop4, _ := providers.NewProperty(PropScopes, "", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3, *prop4}
+	properties := []providers.Property{*prop1, *prop2, *prop3, *prop4}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeGitHub, properties, s.logger)
 
@@ -317,12 +316,12 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_GitHub_EmptyScopesRejected
 
 // A scope value that survives the empty-value check but parses to no scopes still defaults.
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_GitHub_BlankScopeListDefaults() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
-	prop4, _ := cmodels.NewProperty(PropScopes, ",", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop4, _ := providers.NewProperty(PropScopes, ",", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3, *prop4}
+	properties := []providers.Property{*prop1, *prop2, *prop3, *prop4}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeGitHub, properties, s.logger)
 
@@ -332,8 +331,8 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_GitHub_BlankScopeListDefau
 
 // An empty value reaches the defaulting step as a present-but-blank property, not a missing one.
 func (s *IDPUtilsTestSuite) TestEnsureGitHubScopes_EmptyScopesValue() {
-	prop, _ := cmodels.NewProperty(PropScopes, "", false)
-	propertyMap := map[string]cmodels.Property{
+	prop, _ := providers.NewProperty(PropScopes, "", false)
+	propertyMap := map[string]providers.Property{
 		PropScopes: *prop,
 	}
 
@@ -348,7 +347,7 @@ func (s *IDPUtilsTestSuite) TestEnsureGitHubScopes_EmptyScopesValue() {
 
 // The property is created, not just populated, when the connection omits scopes entirely.
 func (s *IDPUtilsTestSuite) TestEnsureGitHubScopes_NoExistingScopes() {
-	propertyMap := map[string]cmodels.Property{}
+	propertyMap := map[string]providers.Property{}
 
 	err := ensureDefaultGitHubScopes(context.Background(), propertyMap, s.logger)
 
@@ -371,11 +370,11 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_GitHub_ScopesSurviveBaseUR
 	})
 	defer config.ResetServerRuntime()
 
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3}
+	properties := []providers.Property{*prop1, *prop2, *prop3}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeGitHub, properties, s.logger)
 
@@ -386,14 +385,14 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_GitHub_ScopesSurviveBaseUR
 
 // Generic OAuth has no known email scope to guess, so it keeps no scopes rather than inheriting one.
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OAuth_NoScopeDefault() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
-	prop4, _ := cmodels.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
-	prop5, _ := cmodels.NewProperty(PropTokenEndpoint, "http://idp/token", false)
-	prop6, _ := cmodels.NewProperty(PropUserInfoEndpoint, "http://idp/userinfo", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop4, _ := providers.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
+	prop5, _ := providers.NewProperty(PropTokenEndpoint, "http://idp/token", false)
+	prop6, _ := providers.NewProperty(PropUserInfoEndpoint, "http://idp/userinfo", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3, *prop4, *prop5, *prop6}
+	properties := []providers.Property{*prop1, *prop2, *prop3, *prop4, *prop5, *prop6}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOAuth, properties, s.logger)
 
@@ -402,9 +401,9 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OAuth_NoScopeDefault() {
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_EmptyPropertyName() {
-	prop1, _ := cmodels.NewProperty("", "test-value", false)
+	prop1, _ := providers.NewProperty("", "test-value", false)
 
-	properties := []cmodels.Property{*prop1}
+	properties := []providers.Property{*prop1}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOAuth, properties, s.logger)
 
@@ -415,9 +414,9 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_EmptyPropertyName() {
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_EmptyPropertyValue() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "", false)
+	prop1, _ := providers.NewProperty(PropClientID, "", false)
 
-	properties := []cmodels.Property{*prop1}
+	properties := []providers.Property{*prop1}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOAuth, properties, s.logger)
 
@@ -428,10 +427,10 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_EmptyPropertyValue() {
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_UnsupportedProperty() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty("unsupported_prop", "value", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty("unsupported_prop", "value", false)
 
-	properties := []cmodels.Property{*prop1, *prop2}
+	properties := []providers.Property{*prop1, *prop2}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOAuth, properties, s.logger)
 
@@ -443,9 +442,9 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_UnsupportedProperty() {
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_InvalidIDPType() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
 
-	properties := []cmodels.Property{*prop1}
+	properties := []providers.Property{*prop1}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPType("INVALID"), properties, s.logger)
 
@@ -455,10 +454,10 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_InvalidIDPType() {
 }
 
 func (s *IDPUtilsTestSuite) TestPropertyMapToSlice() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
 
-	propertyMap := map[string]cmodels.Property{
+	propertyMap := map[string]providers.Property{
 		PropClientID:     *prop1,
 		PropClientSecret: *prop2,
 	}
@@ -477,7 +476,7 @@ func (s *IDPUtilsTestSuite) TestPropertyMapToSlice() {
 }
 
 func (s *IDPUtilsTestSuite) TestEnsureOpenIDScope_NoExistingScopes() {
-	propertyMap := make(map[string]cmodels.Property)
+	propertyMap := make(map[string]providers.Property)
 
 	err := ensureOpenIDScope(context.Background(), propertyMap, s.logger)
 
@@ -490,8 +489,8 @@ func (s *IDPUtilsTestSuite) TestEnsureOpenIDScope_NoExistingScopes() {
 }
 
 func (s *IDPUtilsTestSuite) TestEnsureOpenIDScope_WithExistingScopes() {
-	prop, _ := cmodels.NewProperty(PropScopes, "profile,email", false)
-	propertyMap := map[string]cmodels.Property{
+	prop, _ := providers.NewProperty(PropScopes, "profile,email", false)
+	propertyMap := map[string]providers.Property{
 		PropScopes: *prop,
 	}
 
@@ -507,8 +506,8 @@ func (s *IDPUtilsTestSuite) TestEnsureOpenIDScope_WithExistingScopes() {
 }
 
 func (s *IDPUtilsTestSuite) TestEnsureOpenIDScope_AlreadyHasOpenID() {
-	prop, _ := cmodels.NewProperty(PropScopes, "openid,profile", false)
-	propertyMap := map[string]cmodels.Property{
+	prop, _ := providers.NewProperty(PropScopes, "openid,profile", false)
+	propertyMap := map[string]providers.Property{
 		PropScopes: *prop,
 	}
 
@@ -523,8 +522,8 @@ func (s *IDPUtilsTestSuite) TestEnsureOpenIDScope_AlreadyHasOpenID() {
 }
 
 func (s *IDPUtilsTestSuite) TestEnsureOpenIDScope_EmptyScopesValue() {
-	prop, _ := cmodels.NewProperty(PropScopes, "", false)
-	propertyMap := map[string]cmodels.Property{
+	prop, _ := providers.NewProperty(PropScopes, "", false)
+	propertyMap := map[string]providers.Property{
 		PropScopes: *prop,
 	}
 
@@ -538,17 +537,17 @@ func (s *IDPUtilsTestSuite) TestEnsureOpenIDScope_EmptyScopesValue() {
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDP_ValidOAuth() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
-	prop4, _ := cmodels.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
-	prop5, _ := cmodels.NewProperty(PropTokenEndpoint, "http://idp/token", false)
-	prop6, _ := cmodels.NewProperty(PropUserInfoEndpoint, "http://idp/userinfo", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop4, _ := providers.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
+	prop5, _ := providers.NewProperty(PropTokenEndpoint, "http://idp/token", false)
+	prop6, _ := providers.NewProperty(PropUserInfoEndpoint, "http://idp/userinfo", false)
 
 	idp := &providers.IDPDTO{
 		Name:       "Test OAuth IDP",
 		Type:       providers.IDPTypeOAuth,
-		Properties: []cmodels.Property{*prop1, *prop2, *prop3, *prop4, *prop5, *prop6},
+		Properties: []providers.Property{*prop1, *prop2, *prop3, *prop4, *prop5, *prop6},
 	}
 
 	err := validateIDP(context.Background(), idp, s.logger)
@@ -601,17 +600,17 @@ func (s *IDPUtilsTestSuite) TestValidateIDP_InvalidType() {
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDP_WithWhitespaceName() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
-	prop4, _ := cmodels.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
-	prop5, _ := cmodels.NewProperty(PropTokenEndpoint, "http://idp/token", false)
-	prop6, _ := cmodels.NewProperty(PropUserInfoEndpoint, "http://idp/userinfo", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop4, _ := providers.NewProperty(PropAuthorizationEndpoint, "http://idp/auth", false)
+	prop5, _ := providers.NewProperty(PropTokenEndpoint, "http://idp/token", false)
+	prop6, _ := providers.NewProperty(PropUserInfoEndpoint, "http://idp/userinfo", false)
 
 	idp := &providers.IDPDTO{
 		Name:       "   ",
 		Type:       providers.IDPTypeOAuth,
-		Properties: []cmodels.Property{*prop1, *prop2, *prop3, *prop4, *prop5, *prop6},
+		Properties: []providers.Property{*prop1, *prop2, *prop3, *prop4, *prop5, *prop6},
 	}
 
 	err := validateIDP(context.Background(), idp, s.logger)
@@ -633,9 +632,9 @@ func (s *IDPUtilsTestSuite) TestValidateIDP_WithWhitespaceType() {
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_WithWhitespacePropertyName() {
-	prop1, _ := cmodels.NewProperty("   ", "test-value", false)
+	prop1, _ := providers.NewProperty("   ", "test-value", false)
 
-	properties := []cmodels.Property{*prop1}
+	properties := []providers.Property{*prop1}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOAuth, properties, s.logger)
 
@@ -646,9 +645,9 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_WithWhitespacePropertyName
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_WithWhitespacePropertyValue() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "   ", false)
+	prop1, _ := providers.NewProperty(PropClientID, "   ", false)
 
-	properties := []cmodels.Property{*prop1}
+	properties := []providers.Property{*prop1}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOAuth, properties, s.logger)
 
@@ -659,7 +658,7 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_WithWhitespacePropertyValu
 }
 
 func (s *IDPUtilsTestSuite) TestCreateAndAppendProperty_Success() {
-	propertyMap := make(map[string]cmodels.Property)
+	propertyMap := make(map[string]providers.Property)
 
 	err := createAndAppendProperty(context.Background(), propertyMap, "test_prop", "test_value", false, s.logger)
 
@@ -673,8 +672,8 @@ func (s *IDPUtilsTestSuite) TestCreateAndAppendProperty_Success() {
 }
 
 func (s *IDPUtilsTestSuite) TestCreateAndAppendProperty_OverwriteExisting() {
-	prop1, _ := cmodels.NewProperty("test_prop", "old_value", false)
-	propertyMap := map[string]cmodels.Property{
+	prop1, _ := providers.NewProperty("test_prop", "old_value", false)
+	propertyMap := map[string]providers.Property{
 		"test_prop": *prop1,
 	}
 
@@ -689,8 +688,8 @@ func (s *IDPUtilsTestSuite) TestCreateAndAppendProperty_OverwriteExisting() {
 }
 
 func (s *IDPUtilsTestSuite) TestEnsureOpenIDScope_WithWhitespaceScopes() {
-	prop, _ := cmodels.NewProperty(PropScopes, "   ", false)
-	propertyMap := map[string]cmodels.Property{
+	prop, _ := providers.NewProperty(PropScopes, "   ", false)
+	propertyMap := map[string]providers.Property{
 		PropScopes: *prop,
 	}
 
@@ -704,8 +703,8 @@ func (s *IDPUtilsTestSuite) TestEnsureOpenIDScope_WithWhitespaceScopes() {
 }
 
 func (s *IDPUtilsTestSuite) TestEnsureOpenIDScope_CommaSeparatedScopes() {
-	prop, _ := cmodels.NewProperty(PropScopes, "profile,email,address", false)
-	propertyMap := map[string]cmodels.Property{
+	prop, _ := providers.NewProperty(PropScopes, "profile,email,address", false)
+	propertyMap := map[string]providers.Property{
 		PropScopes: *prop,
 	}
 
@@ -725,8 +724,8 @@ func (s *IDPUtilsTestSuite) TestEnsureOpenIDScope_CommaSeparatedScopes() {
 }
 
 func (s *IDPUtilsTestSuite) TestEnsureOpenIDScope_WithEmptyStringInScopes() {
-	prop, _ := cmodels.NewProperty(PropScopes, "profile,,email,,", false)
-	propertyMap := map[string]cmodels.Property{
+	prop, _ := providers.NewProperty(PropScopes, "profile,,email,,", false)
+	propertyMap := map[string]providers.Property{
 		PropScopes: *prop,
 	}
 
@@ -746,11 +745,11 @@ func (s *IDPUtilsTestSuite) TestEnsureOpenIDScope_WithEmptyStringInScopes() {
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_TokenExchangeOnly_OIDC_Succeeds() {
 	// OIDC IDP with only the token-exchange required props and token_exchange_enabled=true should succeed.
 	// client_id is no longer required for token exchange; issuer and jwks_endpoint are sufficient.
-	prop1, _ := cmodels.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
-	prop2, _ := cmodels.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
-	prop3, _ := cmodels.NewProperty(PropTokenExchangeEnabled, "true", false)
+	prop1, _ := providers.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
+	prop2, _ := providers.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
+	prop3, _ := providers.NewProperty(PropTokenExchangeEnabled, "true", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3}
+	properties := []providers.Property{*prop1, *prop2, *prop3}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOIDC, properties, s.logger)
 
@@ -759,13 +758,13 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_TokenExchangeOnly_OIDC_Suc
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_TokenExchangeAudience_OIDC_Succeeds() {
-	propIssuer, _ := cmodels.NewProperty(PropIssuer, "https://accounts.google.com", false)
-	propJWKS, _ := cmodels.NewProperty(PropJwksEndpoint, "https://www.googleapis.com/oauth2/v3/certs", false)
-	propTokenExchange, _ := cmodels.NewProperty(PropTokenExchangeEnabled, "true", false)
-	propAudience, _ := cmodels.NewProperty(
+	propIssuer, _ := providers.NewProperty(PropIssuer, "https://accounts.google.com", false)
+	propJWKS, _ := providers.NewProperty(PropJwksEndpoint, "https://www.googleapis.com/oauth2/v3/certs", false)
+	propTokenExchange, _ := providers.NewProperty(PropTokenExchangeEnabled, "true", false)
+	propAudience, _ := providers.NewProperty(
 		PropTrustedTokenAudience, "407408718192.apps.googleusercontent.com", false)
 
-	properties := []cmodels.Property{*propIssuer, *propJWKS, *propTokenExchange, *propAudience}
+	properties := []providers.Property{*propIssuer, *propJWKS, *propTokenExchange, *propAudience}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOIDC, properties, s.logger)
 
@@ -775,11 +774,11 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_TokenExchangeAudience_OIDC
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_TokenExchangeEnabled_MissingIssuer_Fails() {
 	// OIDC IDP with token_exchange_enabled=true but missing issuer should fail.
-	prop1, _ := cmodels.NewProperty(PropClientID, "your_client_id", false)
-	prop2, _ := cmodels.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
-	prop3, _ := cmodels.NewProperty(PropTokenExchangeEnabled, "true", false)
+	prop1, _ := providers.NewProperty(PropClientID, "your_client_id", false)
+	prop2, _ := providers.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
+	prop3, _ := providers.NewProperty(PropTokenExchangeEnabled, "true", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3}
+	properties := []providers.Property{*prop1, *prop2, *prop3}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOIDC, properties, s.logger)
 
@@ -792,11 +791,11 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_TokenExchangeEnabled_Missi
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_TokenExchangeEnabled_MissingJWKS_Fails() {
 	// OIDC IDP with token_exchange_enabled=true but missing jwks_endpoint should fail.
-	prop1, _ := cmodels.NewProperty(PropClientID, "your_client_id", false)
-	prop2, _ := cmodels.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
-	prop3, _ := cmodels.NewProperty(PropTokenExchangeEnabled, "true", false)
+	prop1, _ := providers.NewProperty(PropClientID, "your_client_id", false)
+	prop2, _ := providers.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
+	prop3, _ := providers.NewProperty(PropTokenExchangeEnabled, "true", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3}
+	properties := []providers.Property{*prop1, *prop2, *prop3}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOIDC, properties, s.logger)
 
@@ -809,11 +808,11 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_TokenExchangeEnabled_Missi
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OIDCWithoutTokenExchange_StillRequiresRedirectProps() {
 	// OIDC IDP without token_exchange_enabled must still require all 5 redirect-flow props.
-	prop1, _ := cmodels.NewProperty(PropClientID, "your_client_id", false)
-	prop2, _ := cmodels.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
-	prop3, _ := cmodels.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
+	prop1, _ := providers.NewProperty(PropClientID, "your_client_id", false)
+	prop2, _ := providers.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
+	prop3, _ := providers.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3}
+	properties := []providers.Property{*prop1, *prop2, *prop3}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOIDC, properties, s.logger)
 
@@ -825,13 +824,13 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OIDCWithoutTokenExchange_S
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OIDCWithoutTokenExchange_MissingClientSecret_Fails() {
 	// OIDC IDP without token_exchange_enabled must fail when client_secret is missing.
-	prop1, _ := cmodels.NewProperty(PropClientID, "your_client_id", false)
-	prop2, _ := cmodels.NewProperty(PropRedirectURI, "https://thunder.example.com/callback", false)
-	prop3, _ := cmodels.NewProperty(PropAuthorizationEndpoint, "https://idp.example.com/oauth2/authorize",
+	prop1, _ := providers.NewProperty(PropClientID, "your_client_id", false)
+	prop2, _ := providers.NewProperty(PropRedirectURI, "https://thunder.example.com/callback", false)
+	prop3, _ := providers.NewProperty(PropAuthorizationEndpoint, "https://idp.example.com/oauth2/authorize",
 		false)
-	prop4, _ := cmodels.NewProperty(PropTokenEndpoint, "https://idp.example.com/oauth2/token", false)
+	prop4, _ := providers.NewProperty(PropTokenEndpoint, "https://idp.example.com/oauth2/token", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3, *prop4}
+	properties := []providers.Property{*prop1, *prop2, *prop3, *prop4}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOIDC, properties, s.logger)
 
@@ -845,12 +844,12 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_OIDCWithoutTokenExchange_M
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_IDJagEnabledTrue_OIDC_Succeeds() {
 	// OIDC IDP with id_jag_enabled=true and no client credentials should succeed;
 	// issuer and jwks_endpoint alone are sufficient for trust-only connections.
-	prop1, _ := cmodels.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
-	prop2, _ := cmodels.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
-	prop3, _ := cmodels.NewProperty(PropIDJagEnabled, "true", false)
-	prop4, _ := cmodels.NewProperty(PropTokenExchangeEnabled, "false", false)
+	prop1, _ := providers.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
+	prop2, _ := providers.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
+	prop3, _ := providers.NewProperty(PropIDJagEnabled, "true", false)
+	prop4, _ := providers.NewProperty(PropTokenExchangeEnabled, "false", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3, *prop4}
+	properties := []providers.Property{*prop1, *prop2, *prop3, *prop4}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOIDC, properties, s.logger)
 
@@ -861,12 +860,12 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_IDJagEnabledTrue_OIDC_Succ
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_IDJagEnabledFalse_OIDC_Succeeds() {
 	// OIDC IDP with id_jag_enabled=false (still present) should succeed without client credentials,
 	// since the mere presence of id_jag_enabled identifies a trust-only connection.
-	prop1, _ := cmodels.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
-	prop2, _ := cmodels.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
-	prop3, _ := cmodels.NewProperty(PropIDJagEnabled, "false", false)
-	prop4, _ := cmodels.NewProperty(PropTokenExchangeEnabled, "false", false)
+	prop1, _ := providers.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
+	prop2, _ := providers.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
+	prop3, _ := providers.NewProperty(PropIDJagEnabled, "false", false)
+	prop4, _ := providers.NewProperty(PropTokenExchangeEnabled, "false", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3, *prop4}
+	properties := []providers.Property{*prop1, *prop2, *prop3, *prop4}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOIDC, properties, s.logger)
 
@@ -876,10 +875,10 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_IDJagEnabledFalse_OIDC_Suc
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_IDJagEnabled_MissingIssuer_Fails() {
 	// OIDC IDP with id_jag_enabled present but missing issuer should fail.
-	prop1, _ := cmodels.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
-	prop2, _ := cmodels.NewProperty(PropIDJagEnabled, "true", false)
+	prop1, _ := providers.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
+	prop2, _ := providers.NewProperty(PropIDJagEnabled, "true", false)
 
-	properties := []cmodels.Property{*prop1, *prop2}
+	properties := []providers.Property{*prop1, *prop2}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOIDC, properties, s.logger)
 
@@ -892,10 +891,10 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_IDJagEnabled_MissingIssuer
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_IDJagEnabled_MissingJWKS_Fails() {
 	// OIDC IDP with id_jag_enabled present but missing jwks_endpoint should fail.
-	prop1, _ := cmodels.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
-	prop2, _ := cmodels.NewProperty(PropIDJagEnabled, "true", false)
+	prop1, _ := providers.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
+	prop2, _ := providers.NewProperty(PropIDJagEnabled, "true", false)
 
-	properties := []cmodels.Property{*prop1, *prop2}
+	properties := []providers.Property{*prop1, *prop2}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOIDC, properties, s.logger)
 
@@ -908,11 +907,11 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_IDJagEnabled_MissingJWKS_F
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_IDJagEnabled_NonBooleanValue_Fails() {
 	// OIDC IDP with id_jag_enabled set to a non-boolean value should fail validation.
-	prop1, _ := cmodels.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
-	prop2, _ := cmodels.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
-	prop3, _ := cmodels.NewProperty(PropIDJagEnabled, "x", false)
+	prop1, _ := providers.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
+	prop2, _ := providers.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
+	prop3, _ := providers.NewProperty(PropIDJagEnabled, "x", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3}
+	properties := []providers.Property{*prop1, *prop2, *prop3}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOIDC, properties, s.logger)
 
@@ -924,11 +923,11 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_IDJagEnabled_NonBooleanVal
 
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_TokenExchangeEnabled_NonBooleanValue_Fails() {
 	// OIDC IDP with token_exchange_enabled set to a non-boolean value should fail validation.
-	prop1, _ := cmodels.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
-	prop2, _ := cmodels.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
-	prop3, _ := cmodels.NewProperty(PropTokenExchangeEnabled, "yes", false)
+	prop1, _ := providers.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
+	prop2, _ := providers.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
+	prop3, _ := providers.NewProperty(PropTokenExchangeEnabled, "yes", false)
 
-	properties := []cmodels.Property{*prop1, *prop2, *prop3}
+	properties := []providers.Property{*prop1, *prop2, *prop3}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOIDC, properties, s.logger)
 
@@ -941,10 +940,10 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_TokenExchangeEnabled_NonBo
 func (s *IDPUtilsTestSuite) TestValidateIDPProperties_PlainOIDCWithoutIDJagOrTokenExchange_StillFails() {
 	// Plain OIDC IDP without id_jag_enabled or token_exchange_enabled and without client
 	// credentials must still fail (regression guard for the full required set).
-	prop1, _ := cmodels.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
-	prop2, _ := cmodels.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
+	prop1, _ := providers.NewProperty(PropIssuer, "https://idp.example.com/oauth2/token", false)
+	prop2, _ := providers.NewProperty(PropJwksEndpoint, "https://idp.example.com/oauth2/jwks", false)
 
-	properties := []cmodels.Property{*prop1, *prop2}
+	properties := []providers.Property{*prop1, *prop2}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeOIDC, properties, s.logger)
 
@@ -956,11 +955,11 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_PlainOIDCWithoutIDJagOrTok
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDP_PropertyValidationFailure() {
-	prop, _ := cmodels.NewProperty("", "value", false)
+	prop, _ := providers.NewProperty("", "value", false)
 	idp := &providers.IDPDTO{
 		Name:       "Test IDP",
 		Type:       providers.IDPTypeOAuth,
-		Properties: []cmodels.Property{*prop},
+		Properties: []providers.Property{*prop},
 	}
 
 	err := validateIDP(context.Background(), idp, s.logger)
@@ -983,7 +982,7 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_SecretPropertyValueUnreada
 	})
 	defer config.ResetServerRuntime()
 
-	properties, dErr := cmodels.DeserializePropertiesFromJSONObject(
+	properties, dErr := providers.DeserializePropertiesFromJSONObject(
 		`{"client_secret":{"value":"not-valid-ciphertext","isSecret":true}}`)
 	s.NoError(dErr)
 
@@ -1097,10 +1096,10 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_AppliesEndpointOverride_Wh
 	})
 	defer config.ResetServerRuntime()
 
-	prop1, _ := cmodels.NewProperty(PropClientID, "client-id", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "client-secret", true)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "https://app/callback", false)
-	properties := []cmodels.Property{*prop1, *prop2, *prop3}
+	prop1, _ := providers.NewProperty(PropClientID, "client-id", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "client-secret", true)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "https://app/callback", false)
+	properties := []providers.Property{*prop1, *prop2, *prop3}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeGoogle, properties, s.logger)
 
@@ -1118,10 +1117,10 @@ func (s *IDPUtilsTestSuite) TestValidateIDPProperties_NoEndpointOverride_UsesRea
 	})
 	defer config.ResetServerRuntime()
 
-	prop1, _ := cmodels.NewProperty(PropClientID, "client-id", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "client-secret", true)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "https://app/callback", false)
-	properties := []cmodels.Property{*prop1, *prop2, *prop3}
+	prop1, _ := providers.NewProperty(PropClientID, "client-id", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "client-secret", true)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "https://app/callback", false)
+	properties := []providers.Property{*prop1, *prop2, *prop3}
 
 	result, err := validateIDPProperties(context.Background(), providers.IDPTypeGoogle, properties, s.logger)
 
@@ -1359,36 +1358,36 @@ func (s *IDPUtilsTestSuite) TestGetMappedUserType_DynamicResolutionNestedClaim()
 }
 
 func (s *IDPUtilsTestSuite) TestIDJagEnabledFromProperties_True() {
-	prop, err := cmodels.NewProperty(PropIDJagEnabled, "true", false)
+	prop, err := providers.NewProperty(PropIDJagEnabled, "true", false)
 	s.NoError(err)
 
-	got := idJagEnabledFromProperties([]cmodels.Property{*prop})
+	got := idJagEnabledFromProperties([]providers.Property{*prop})
 	s.Require().NotNil(got)
 	s.True(*got)
 }
 
 func (s *IDPUtilsTestSuite) TestIDJagEnabledFromProperties_False() {
-	prop, err := cmodels.NewProperty(PropIDJagEnabled, "false", false)
+	prop, err := providers.NewProperty(PropIDJagEnabled, "false", false)
 	s.NoError(err)
 
-	got := idJagEnabledFromProperties([]cmodels.Property{*prop})
+	got := idJagEnabledFromProperties([]providers.Property{*prop})
 	s.Require().NotNil(got)
 	s.False(*got)
 }
 
 func (s *IDPUtilsTestSuite) TestIDJagEnabledFromProperties_Absent() {
-	prop, err := cmodels.NewProperty("client_id", "abc", false)
+	prop, err := providers.NewProperty("client_id", "abc", false)
 	s.NoError(err)
 
-	s.Nil(idJagEnabledFromProperties([]cmodels.Property{*prop}))
+	s.Nil(idJagEnabledFromProperties([]providers.Property{*prop}))
 	s.Nil(idJagEnabledFromProperties(nil))
 }
 
 func (s *IDPUtilsTestSuite) TestIDJagEnabledFromProperties_InvalidValue() {
-	prop, err := cmodels.NewProperty(PropIDJagEnabled, "not-a-bool", false)
+	prop, err := providers.NewProperty(PropIDJagEnabled, "not-a-bool", false)
 	s.NoError(err)
 
-	s.Nil(idJagEnabledFromProperties([]cmodels.Property{*prop}))
+	s.Nil(idJagEnabledFromProperties([]providers.Property{*prop}))
 }
 
 // ----- AuthorizationRuleMapping resolution -----
@@ -2216,14 +2215,14 @@ func (s *IDPUtilsTestSuite) TestValidateSyncConfiguration() {
 }
 
 func (s *IDPUtilsTestSuite) TestValidateIDP_SyncMode() {
-	prop1, _ := cmodels.NewProperty(PropClientID, "test-client", false)
-	prop2, _ := cmodels.NewProperty(PropClientSecret, "test-secret", false)
-	prop3, _ := cmodels.NewProperty(PropRedirectURI, "http://localhost/callback", false)
+	prop1, _ := providers.NewProperty(PropClientID, "test-client", false)
+	prop2, _ := providers.NewProperty(PropClientSecret, "test-secret", false)
+	prop3, _ := providers.NewProperty(PropRedirectURI, "http://localhost/callback", false)
 	newDTO := func(sync providers.SyncConfiguration) *providers.IDPDTO {
 		return &providers.IDPDTO{
 			Name:                   "idp",
 			Type:                   providers.IDPTypeGitHub,
-			Properties:             []cmodels.Property{*prop1, *prop2, *prop3},
+			Properties:             []providers.Property{*prop1, *prop2, *prop3},
 			AttributeConfiguration: &providers.AttributeConfiguration{Sync: &sync},
 		}
 	}

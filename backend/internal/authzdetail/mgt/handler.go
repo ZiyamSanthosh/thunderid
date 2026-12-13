@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidauthzdetail "github.com/thunder-id/thunderid/pkg/thunderid/services/authzdetail"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -41,7 +43,7 @@ func (h *authorizationDetailHandler) HandleTypeListRequest(w http.ResponseWriter
 		handleError(ctx, w, &ErrorInvalidPagination)
 		return
 	}
-	var page *AuthorizationDetailTypePage
+	var page *tidauthzdetail.AuthorizationDetailTypePage
 	var svcErr *tidcommon.ServiceError
 	extraQuery := ""
 	// An empty projectId= still takes the project branch, and lists no types rather than every one.
@@ -220,7 +222,7 @@ func processorResponse(processor *providers.AuthorizationDetailProcessor) *Proce
 	}
 	authentication, err := outboundauth.AuthenticationFromProperties(processor.AuthenticationProperties)
 	if err != nil {
-		authentication = outboundauth.Authentication{Type: string(outboundauth.TypeNone)}
+		authentication = tidservices.Authentication{Type: string(outboundauth.TypeNone)}
 	}
 	return &ProcessorResponse{Endpoint: processor.Endpoint, Authentication: authentication}
 }

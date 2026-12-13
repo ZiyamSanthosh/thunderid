@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"slices"
 
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/entity"
@@ -19,7 +21,7 @@ import (
 )
 
 // UserSharingType is the sharing framework's identifier for users.
-const UserSharingType sharing.ResourceType = resourceTypeUser
+const UserSharingType tidsharing.ResourceType = resourceTypeUser
 
 // RolesFieldKey is the sharing field naming the roles a user share mandates in a child unit it names.
 const RolesFieldKey = "roles"
@@ -34,7 +36,7 @@ type userSharingDeclaration struct {
 	// roleAssignments writes the roles a share mandates. It is injected once roles are built, which is after users.
 	roleAssignments role.RoleAssignmentServiceInterface
 	// pendingDeclared holds the declared policies loaded before roleAssignments, whose mandates wait for it.
-	pendingDeclared []sharing.Policy
+	pendingDeclared []tidsharing.Policy
 	// authorizeShare decides whether the caller may share a user into an organization unit from a flow.
 	authorizeShare func(ctx context.Context, userID, targetOUID string) *tidcommon.ServiceError
 }
@@ -55,7 +57,7 @@ func (d *userSharingDeclaration) AuthorizeShareInto(
 }
 
 // ResourceType identifies users to the sharing framework.
-func (d *userSharingDeclaration) ResourceType() sharing.ResourceType {
+func (d *userSharingDeclaration) ResourceType() tidsharing.ResourceType {
 	return UserSharingType
 }
 
@@ -99,8 +101,8 @@ func (d *userSharingDeclaration) ValidateMembers(
 
 // OnPolicyWritten refuses a roles rule other than a fixed one on a named child unit, then applies the mandates, and
 // returns the revocations of the roles it dropped.
-func (d *userSharingDeclaration) OnPolicyWritten(ctx context.Context, p sharing.Policy) (
-	[]sharing.Revocation, *tidcommon.ServiceError) {
+func (d *userSharingDeclaration) OnPolicyWritten(ctx context.Context, p tidsharing.Policy) (
+	[]tidsharing.Revocation, *tidcommon.ServiceError) {
 	if svcErr := requireFixedRolesOnNamedUnits(p); svcErr != nil {
 		return nil, svcErr
 	}
@@ -120,8 +122,8 @@ func (d *userSharingDeclaration) OnPolicyWritten(ctx context.Context, p sharing.
 }
 
 // OnPolicyRemoved removes the assignments the policy mandated, and returns the revocations of the roles it dropped.
-func (d *userSharingDeclaration) OnPolicyRemoved(ctx context.Context, p sharing.Policy) (
-	[]sharing.Revocation, *tidcommon.ServiceError) {
+func (d *userSharingDeclaration) OnPolicyRemoved(ctx context.Context, p tidsharing.Policy) (
+	[]tidsharing.Revocation, *tidcommon.ServiceError) {
 	if d.roleAssignments == nil {
 		return nil, nil
 	}
@@ -175,20 +177,20 @@ func (d *userSharingDeclaration) requireRolesVisible(
 }
 
 // applyMandatedRoles makes the user's assignments the policy mandates match the roles its named units' rules pin.
-func (d *userSharingDeclaration) applyMandatedRoles(ctx context.Context, p sharing.Policy) (
-	[]sharing.Revocation, *tidcommon.ServiceError) {
+func (d *userSharingDeclaration) applyMandatedRoles(ctx context.Context, p tidsharing.Policy) (
+	[]tidsharing.Revocation, *tidcommon.ServiceError) {
 	return d.roleAssignments.ApplyMandatedAssignments(ctx, p.ID,
-		role.RoleAssignment{ID: p.ResourceID, Type: role.AssigneeTypeUser}, mandatedRoles(p))
+		tidrole.RoleAssignment{ID: p.ResourceID, Type: tidrole.AssigneeTypeUser}, mandatedRoles(p))
 }
 
 // requireFixedRolesOnNamedUnits refuses a roles rule off a named child unit of reach unit, or one not listing roles.
 // The framework already refuses an editable roles rule and one with allowedValues.
-func requireFixedRolesOnNamedUnits(p sharing.Policy) *tidcommon.ServiceError {
+func requireFixedRolesOnNamedUnits(p tidsharing.Policy) *tidcommon.ServiceError {
 	for _, r := range p.Rules {
 		if r.FieldKey != RolesFieldKey {
 			continue
 		}
-		if r.Grant.Section != sharing.SectionChildUnits || !reachesNamedUnitOnly(p, r.Grant.OUID) {
+		if r.Grant.Section != tidsharing.SectionChildUnits || !reachesNamedUnitOnly(p, r.Grant.OUID) {
 			return &ErrorRolesNotOnNamedUnit
 		}
 		requested := r.Requested
@@ -200,23 +202,24 @@ func requireFixedRolesOnNamedUnits(p sharing.Policy) *tidcommon.ServiceError {
 }
 
 // reachesNamedUnitOnly reports whether the policy names ouID as a child unit and reaches no further than it.
-func reachesNamedUnitOnly(p sharing.Policy, ouID string) bool {
+func reachesNamedUnitOnly(p tidsharing.Policy, ouID string) bool {
 	if ouID == "" || p.ChildUnits == nil {
 		return false
 	}
-	return slices.ContainsFunc(p.ChildUnits.Units, func(u sharing.ChildUnit) bool {
-		return u.OUID == ouID && u.Reach == sharing.ReachUnit
+	return slices.ContainsFunc(p.ChildUnits.Units, func(u tidsharing.ChildUnit) bool {
+		return u.OUID == ouID && u.Reach == tidsharing.ReachUnit
 	})
 }
 
 // mandatedRoles maps each child unit the policy names to the roles its rule pins there.
-func mandatedRoles(p sharing.Policy) map[string][]string {
+func mandatedRoles(p tidsharing.Policy) map[string][]string {
 	desired := make(map[string][]string)
-	if p.ChildUnits == nil || p.ChildUnits.Mode != sharing.ChildUnitsSelected {
+	if p.ChildUnits == nil || p.ChildUnits.Mode != tidsharing.ChildUnitsSelected {
 		return desired
 	}
 	for _, u := range p.ChildUnits.Units {
-		rule, ok := p.GrantRules(sharing.GrantRef{Section: sharing.SectionChildUnits, OUID: u.OUID})[RolesFieldKey]
+		ref := tidsharing.GrantRef{Section: tidsharing.SectionChildUnits, OUID: u.OUID}
+		rule, ok := p.GrantRules(ref)[RolesFieldKey]
 		if ok && rule.Value != nil && len(*rule.Value) > 0 {
 			desired[u.OUID] = slices.Clone(*rule.Value)
 		}

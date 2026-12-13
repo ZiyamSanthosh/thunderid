@@ -6,9 +6,9 @@ package connection
 import (
 	"context"
 
-	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
-	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -31,7 +31,7 @@ func (s *service) captureIDPValues(ctx context.Context, dto *providers.IDPDTO) {
 
 // captureSenderValues hands a written message-sender-backed connection to the value capturer, in the
 // shape its exporter reads back, for the same reasons captureIDPValues does.
-func (s *service) captureSenderValues(ctx context.Context, dto *ncommon.NotificationSenderDTO) {
+func (s *service) captureSenderValues(ctx context.Context, dto *tidnotificationsender.NotificationSenderDTO) {
 	if s.valueCapturer == nil || dto == nil {
 		return
 	}
@@ -41,7 +41,7 @@ func (s *service) captureSenderValues(ctx context.Context, dto *ncommon.Notifica
 
 // captureHTTPValues hands a written HTTP connection to the value capturer, in the shape its exporter
 // reads back, for the same reasons captureIDPValues does.
-func (s *service) captureHTTPValues(ctx context.Context, connection *httpconnection.HTTPConnection) {
+func (s *service) captureHTTPValues(ctx context.Context, connection *tidhttpconnection.HTTPConnection) {
 	if s.valueCapturer == nil || connection == nil {
 		return
 	}

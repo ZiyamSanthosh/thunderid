@@ -8,6 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -48,7 +49,7 @@ func (_m *presentationDefinitionDeclarativeServiceMock) EXPECT() *presentationDe
 }
 
 // ResolvePresentationDefinitionOUHandle provides a mock function for the type presentationDefinitionDeclarativeServiceMock
-func (_mock *presentationDefinitionDeclarativeServiceMock) ResolvePresentationDefinitionOUHandle(ctx context.Context, dto *PresentationDefinitionDTO) *common.ServiceError {
+func (_mock *presentationDefinitionDeclarativeServiceMock) ResolvePresentationDefinitionOUHandle(ctx context.Context, dto *presentation.PresentationDefinitionDTO) *common.ServiceError {
 	ret := _mock.Called(ctx, dto)
 
 	if len(ret) == 0 {
@@ -56,7 +57,7 @@ func (_mock *presentationDefinitionDeclarativeServiceMock) ResolvePresentationDe
 	}
 
 	var r0 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *PresentationDefinitionDTO) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *presentation.PresentationDefinitionDTO) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, dto)
 	} else {
 		if ret.Get(0) != nil {
@@ -73,20 +74,20 @@ type presentationDefinitionDeclarativeServiceMock_ResolvePresentationDefinitionO
 
 // ResolvePresentationDefinitionOUHandle is a helper method to define mock.On call
 //   - ctx context.Context
-//   - dto *PresentationDefinitionDTO
+//   - dto *presentation.PresentationDefinitionDTO
 func (_e *presentationDefinitionDeclarativeServiceMock_Expecter) ResolvePresentationDefinitionOUHandle(ctx any, dto any) *presentationDefinitionDeclarativeServiceMock_ResolvePresentationDefinitionOUHandle_Call {
 	return &presentationDefinitionDeclarativeServiceMock_ResolvePresentationDefinitionOUHandle_Call{Call: _e.mock.On("ResolvePresentationDefinitionOUHandle", ctx, dto)}
 }
 
-func (_c *presentationDefinitionDeclarativeServiceMock_ResolvePresentationDefinitionOUHandle_Call) Run(run func(ctx context.Context, dto *PresentationDefinitionDTO)) *presentationDefinitionDeclarativeServiceMock_ResolvePresentationDefinitionOUHandle_Call {
+func (_c *presentationDefinitionDeclarativeServiceMock_ResolvePresentationDefinitionOUHandle_Call) Run(run func(ctx context.Context, dto *presentation.PresentationDefinitionDTO)) *presentationDefinitionDeclarativeServiceMock_ResolvePresentationDefinitionOUHandle_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *PresentationDefinitionDTO
+		var arg1 *presentation.PresentationDefinitionDTO
 		if args[1] != nil {
-			arg1 = args[1].(*PresentationDefinitionDTO)
+			arg1 = args[1].(*presentation.PresentationDefinitionDTO)
 		}
 		run(
 			arg0,
@@ -101,7 +102,7 @@ func (_c *presentationDefinitionDeclarativeServiceMock_ResolvePresentationDefini
 	return _c
 }
 
-func (_c *presentationDefinitionDeclarativeServiceMock_ResolvePresentationDefinitionOUHandle_Call) RunAndReturn(run func(ctx context.Context, dto *PresentationDefinitionDTO) *common.ServiceError) *presentationDefinitionDeclarativeServiceMock_ResolvePresentationDefinitionOUHandle_Call {
+func (_c *presentationDefinitionDeclarativeServiceMock_ResolvePresentationDefinitionOUHandle_Call) RunAndReturn(run func(ctx context.Context, dto *presentation.PresentationDefinitionDTO) *common.ServiceError) *presentationDefinitionDeclarativeServiceMock_ResolvePresentationDefinitionOUHandle_Call {
 	_c.Call.Return(run)
 	return _c
 }

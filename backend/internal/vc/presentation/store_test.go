@@ -15,6 +15,7 @@ import (
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 
 	"github.com/thunder-id/thunderid/internal/system/config"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 )
 
@@ -50,7 +51,7 @@ func (suite *DefinitionStoreTestSuite) refreshMocks() {
 
 // rowFromDTO simulates a persisted row by marshaling a DTO the way the store
 // does, returning the column map buildDefinitionDTOFromRow consumes.
-func rowFromDTO(t *testing.T, dto PresentationDefinitionDTO) map[string]interface{} {
+func rowFromDTO(t *testing.T, dto tidpresentation.PresentationDefinitionDTO) map[string]interface{} {
 	t.Helper()
 	claimsJSON, err := marshalClaims(dto)
 	require.NoError(t, err)
@@ -72,13 +73,13 @@ func rowFromDTO(t *testing.T, dto PresentationDefinitionDTO) map[string]interfac
 }
 
 func (suite *DefinitionStoreTestSuite) TestDefinitionStoreRoundTripTrustFields() {
-	original := PresentationDefinitionDTO{
+	original := tidpresentation.PresentationDefinitionDTO{
 		ID:              "id-1",
 		Handle:          "eudi-pid",
 		VCT:             "urn:eudi:pid:de:1",
 		Format:          DefaultCredentialFormat,
 		MandatoryClaims: []string{"given_name"},
-		TrustedAuthorities: []TrustedAuthority{
+		TrustedAuthorities: []tidpresentation.TrustedAuthority{
 			{Name: "root-a", Certificate: "pem-a"}, {Name: "root-b", Certificate: "pem-b"},
 		},
 		SubjectClaim: "given_name",
@@ -92,7 +93,7 @@ func (suite *DefinitionStoreTestSuite) TestDefinitionStoreRoundTripTrustFields()
 
 func (suite *DefinitionStoreTestSuite) TestDefinitionStoreRoundTripTrustFieldsNull() {
 	// Empty authorities persist as NULL and reload empty.
-	got, err := buildDefinitionDTOFromRow(rowFromDTO(suite.T(), PresentationDefinitionDTO{
+	got, err := buildDefinitionDTOFromRow(rowFromDTO(suite.T(), tidpresentation.PresentationDefinitionDTO{
 		ID:     "id-2",
 		Handle: "h",
 		VCT:    "v",
@@ -104,13 +105,13 @@ func (suite *DefinitionStoreTestSuite) TestDefinitionStoreRoundTripTrustFieldsNu
 func (suite *DefinitionStoreTestSuite) TestCreate() {
 	testCases := []struct {
 		name       string
-		dto        PresentationDefinitionDTO
+		dto        tidpresentation.PresentationDefinitionDTO
 		setupMocks func()
 		shouldErr  bool
 	}{
 		{
 			name: "Success",
-			dto: PresentationDefinitionDTO{
+			dto: tidpresentation.PresentationDefinitionDTO{
 				ID: "def-1", Handle: "eudi-pid", OUID: "ou-1",
 				Name: "EUDI PID", VCT: "urn:eudi:pid:de:1", Format: "dc+sd-jwt",
 				MandatoryClaims: []string{"given_name"},
@@ -125,7 +126,7 @@ func (suite *DefinitionStoreTestSuite) TestCreate() {
 		},
 		{
 			name: "ExecuteError",
-			dto:  PresentationDefinitionDTO{ID: "def-1", Handle: "h", VCT: "v"},
+			dto:  tidpresentation.PresentationDefinitionDTO{ID: "def-1", Handle: "h", VCT: "v"},
 			setupMocks: func() {
 				suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
 				suite.mockDBClient.On("ExecuteContext", mock.Anything, queryCreateDefinition,
@@ -137,7 +138,7 @@ func (suite *DefinitionStoreTestSuite) TestCreate() {
 		},
 		{
 			name: "DBClientError",
-			dto:  PresentationDefinitionDTO{ID: "def-1", Handle: "h", VCT: "v"},
+			dto:  tidpresentation.PresentationDefinitionDTO{ID: "def-1", Handle: "h", VCT: "v"},
 			setupMocks: func() {
 				suite.mockDBProvider.On("GetConfigDBClient").Return(nil, errors.New("db error"))
 			},
@@ -164,7 +165,7 @@ func (suite *DefinitionStoreTestSuite) TestGetByID() {
 		name        string
 		id          string
 		setupMocks  func()
-		checkResult func(*PresentationDefinitionDTO)
+		checkResult func(*tidpresentation.PresentationDefinitionDTO)
 		shouldErr   bool
 		errIs       error
 	}{
@@ -176,21 +177,24 @@ func (suite *DefinitionStoreTestSuite) TestGetByID() {
 				suite.mockDBClient.On("QueryContext", mock.Anything, queryGetDefinitionByID,
 					"def-1", testDeploymentID,
 				).Return([]map[string]interface{}{
-					rowFromDTO(suite.T(), PresentationDefinitionDTO{
+					rowFromDTO(suite.T(), tidpresentation.PresentationDefinitionDTO{
 						ID: "def-1", Handle: "eudi-pid", OUID: "ou-1",
 						VCT: "urn:eudi:pid:de:1", Format: "dc+sd-jwt",
 						MandatoryClaims:    []string{"given_name"},
 						OptionalClaims:     []string{"birthdate"},
-						TrustedAuthorities: []TrustedAuthority{{Name: "root-ca", Certificate: "pem"}},
+						TrustedAuthorities: []tidpresentation.TrustedAuthority{{Name: "root-ca", Certificate: "pem"}},
 					}),
 				}, nil)
 			},
-			checkResult: func(got *PresentationDefinitionDTO) {
+			checkResult: func(got *tidpresentation.PresentationDefinitionDTO) {
 				suite.Equal("def-1", got.ID)
 				suite.Equal("eudi-pid", got.Handle)
 				suite.Equal([]string{"given_name"}, got.MandatoryClaims)
 				suite.Equal([]string{"birthdate"}, got.OptionalClaims)
-				suite.Equal([]TrustedAuthority{{Name: "root-ca", Certificate: "pem"}}, got.TrustedAuthorities)
+				suite.Equal(
+					[]tidpresentation.TrustedAuthority{{Name: "root-ca", Certificate: "pem"}},
+					got.TrustedAuthorities,
+				)
 			},
 		},
 		{
@@ -264,7 +268,7 @@ func (suite *DefinitionStoreTestSuite) TestGetByHandle() {
 				suite.mockDBClient.On("QueryContext", mock.Anything, queryGetDefinitionByHandle,
 					"eudi-pid", testDeploymentID,
 				).Return([]map[string]interface{}{
-					rowFromDTO(suite.T(), PresentationDefinitionDTO{
+					rowFromDTO(suite.T(), tidpresentation.PresentationDefinitionDTO{
 						ID: "def-1", Handle: "eudi-pid", VCT: "urn:eudi:pid:de:1", Format: "dc+sd-jwt",
 					}),
 				}, nil)
@@ -316,10 +320,10 @@ func (suite *DefinitionStoreTestSuite) TestList() {
 				suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
 				suite.mockDBClient.On("QueryContext", mock.Anything, queryListDefinitions, testDeploymentID).
 					Return([]map[string]interface{}{
-						rowFromDTO(suite.T(), PresentationDefinitionDTO{
+						rowFromDTO(suite.T(), tidpresentation.PresentationDefinitionDTO{
 							ID: "def-1", Handle: "h1", VCT: "v1", Format: "dc+sd-jwt",
 						}),
-						rowFromDTO(suite.T(), PresentationDefinitionDTO{
+						rowFromDTO(suite.T(), tidpresentation.PresentationDefinitionDTO{
 							ID: "def-2", Handle: "h2", VCT: "v2", Format: "dc+sd-jwt",
 						}),
 					}, nil)
@@ -444,13 +448,13 @@ func (suite *DefinitionStoreTestSuite) TestListSummaries() {
 func (suite *DefinitionStoreTestSuite) TestUpdate() {
 	testCases := []struct {
 		name       string
-		dto        PresentationDefinitionDTO
+		dto        tidpresentation.PresentationDefinitionDTO
 		setupMocks func()
 		shouldErr  bool
 	}{
 		{
 			name: "Success",
-			dto: PresentationDefinitionDTO{
+			dto: tidpresentation.PresentationDefinitionDTO{
 				ID: "def-1", Handle: "new-handle", OUID: "ou-1",
 				VCT: "urn:eudi:pid:de:1", Format: "dc+sd-jwt",
 			},
@@ -464,7 +468,7 @@ func (suite *DefinitionStoreTestSuite) TestUpdate() {
 		},
 		{
 			name: "ExecuteError",
-			dto:  PresentationDefinitionDTO{ID: "def-1", Handle: "h", VCT: "v"},
+			dto:  tidpresentation.PresentationDefinitionDTO{ID: "def-1", Handle: "h", VCT: "v"},
 			setupMocks: func() {
 				suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
 				suite.mockDBClient.On("ExecuteContext", mock.Anything, queryUpdateDefinition,
@@ -476,7 +480,7 @@ func (suite *DefinitionStoreTestSuite) TestUpdate() {
 		},
 		{
 			name: "DBClientError",
-			dto:  PresentationDefinitionDTO{ID: "def-1", Handle: "h", VCT: "v"},
+			dto:  tidpresentation.PresentationDefinitionDTO{ID: "def-1", Handle: "h", VCT: "v"},
 			setupMocks: func() {
 				suite.mockDBProvider.On("GetConfigDBClient").Return(nil, errors.New("db error"))
 			},

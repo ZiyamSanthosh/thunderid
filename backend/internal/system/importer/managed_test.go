@@ -21,6 +21,9 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/managedresource"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/managedresourcemock"
@@ -87,12 +90,12 @@ func TestAManagedImportMarksTheGroupAndReconcilesItsMembers(t *testing.T) {
 	store.EXPECT().Mark(isManagedImport, managedresource.TypeGroup, "group-new").Return(nil).Once()
 
 	resp, svcErr := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: managedGroupDocument, Managed: true})
+		&tidimporter.ImportRequest{Content: managedGroupDocument, Managed: true})
 
 	require.Nil(t, svcErr)
 	require.Len(t, resp.Results, 1)
 	assert.Equal(t, statusSuccess, resp.Results[0].Status)
-	assert.Equal(t, []group.Member{{ID: "user-gone", Type: group.MemberTypeUser}}, groupSvc.removed)
+	assert.Equal(t, []tidgroup.Member{{ID: "user-gone", Type: tidgroup.MemberTypeUser}}, groupSvc.removed)
 }
 
 // A member recorded as deployed by an earlier deploy is not recorded again by the next, so a redeploy of a
@@ -109,7 +112,7 @@ func TestAMemberAlreadyRecordedIsNotRecordedAgain(t *testing.T) {
 	store.EXPECT().Mark(isManagedImport, managedresource.TypeGroup, "group-new").Return(nil).Once()
 
 	resp, svcErr := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: managedGroupDocument, Managed: true})
+		&tidimporter.ImportRequest{Content: managedGroupDocument, Managed: true})
 
 	require.Nil(t, svcErr)
 	assert.Equal(t, statusSuccess, resp.Results[0].Status)
@@ -118,7 +121,7 @@ func TestAMemberAlreadyRecordedIsNotRecordedAgain(t *testing.T) {
 
 // An import that is not managed, or that is a dry run, marks nothing.
 func TestAnImportThatIsNotManagedOrIsADryRunMarksNothing(t *testing.T) {
-	for name, request := range map[string]*ImportRequest{
+	for name, request := range map[string]*tidimporter.ImportRequest{
 		"not managed": {Content: managedGroupDocument},
 		"dry run":     {Content: managedGroupDocument, Managed: true, DryRun: true},
 	} {
@@ -142,7 +145,7 @@ func TestAResourceThatCannotBeMarkedIsReportedAsFailed(t *testing.T) {
 	store.EXPECT().Mark(mock.Anything, managedresource.TypeGroup, "group-new").Return(errMarkerStore).Once()
 
 	resp, svcErr := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: managedGroupDocument, Managed: true})
+		&tidimporter.ImportRequest{Content: managedGroupDocument, Managed: true})
 
 	require.Nil(t, svcErr)
 	assert.Equal(t, statusFailed, resp.Results[0].Status)
@@ -157,8 +160,8 @@ type failingRemoval struct {
 	err      *tidcommon.ServiceError
 }
 
-func (f *failingRemoval) RemoveGroupMembers(ctx context.Context, groupID string, members []group.Member) (
-	*group.Group, *tidcommon.ServiceError) {
+func (f *failingRemoval) RemoveGroupMembers(ctx context.Context, groupID string, members []tidgroup.Member) (
+	*tidgroup.Group, *tidcommon.ServiceError) {
 	if len(members) == 1 && members[0].ID == f.memberID {
 		return nil, f.err
 	}
@@ -179,7 +182,7 @@ func TestAStaleMemberThatIsGoneIsTakenAsRemoved(t *testing.T) {
 	store.EXPECT().Mark(mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
 	resp, svcErr := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: managedGroupDocument, Managed: true})
+		&tidimporter.ImportRequest{Content: managedGroupDocument, Managed: true})
 	require.Nil(t, svcErr)
 	assert.Equal(t, statusSuccess, resp.Results[0].Status)
 
@@ -190,7 +193,7 @@ func TestAStaleMemberThatIsGoneIsTakenAsRemoved(t *testing.T) {
 		Return([]string{"user/user-gone"}, nil)
 
 	resp, svcErr = svc.ImportResources(context.Background(),
-		&ImportRequest{Content: managedGroupDocument, Managed: true})
+		&tidimporter.ImportRequest{Content: managedGroupDocument, Managed: true})
 	require.Nil(t, svcErr)
 	assert.Equal(t, statusFailed, resp.Results[0].Status)
 }
@@ -222,7 +225,7 @@ func TestAMarkerFailureWhileReconcilingMembersFailsTheGroup(t *testing.T) {
 			expect(store)
 
 			resp, svcErr := svc.ImportResources(context.Background(),
-				&ImportRequest{Content: managedGroupDocument, Managed: true})
+				&tidimporter.ImportRequest{Content: managedGroupDocument, Managed: true})
 
 			require.Nil(t, svcErr)
 			assert.Equal(t, statusFailed, resp.Results[0].Status)
@@ -254,16 +257,19 @@ func TestAManagedImportReconcilesARolesAssignments(t *testing.T) {
 		"    type: user",
 		"",
 	}, "\n")
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{Content: content, Managed: true})
+	resp, svcErr := svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: content, Managed: true},
+	)
 
 	require.Nil(t, svcErr)
 	require.Len(t, resp.Results, 1)
 	assert.Equal(t, statusSuccess, resp.Results[0].Status, resp.Results[0].Message)
-	assert.Equal(t, []role.RoleAssignment{{ID: "user-1", Type: role.AssigneeTypeUser, OUID: "owner-ou"}},
+	assert.Equal(t, []tidrole.RoleAssignment{{ID: "user-1", Type: tidrole.AssigneeTypeUser, OUID: "owner-ou"}},
 		assignments.assignments)
 	assert.Equal(t, []roleAssignmentRemoval{{
 		roleID: "role-1", ouID: "ou-2",
-		assignments: []role.RoleAssignment{{ID: "group-gone", Type: role.AssigneeTypeGroup}},
+		assignments: []tidrole.RoleAssignment{{ID: "group-gone", Type: tidrole.AssigneeTypeGroup}},
 	}}, assignments.removals)
 }
 
@@ -274,8 +280,16 @@ func TestAnAgentTypeIsMarkedAsAnAgentType(t *testing.T) {
 		svc, store := managedImportService(t, nil, nil, nil)
 		store.EXPECT().Mark(mock.Anything, docType, "type-1").Return(nil).Once()
 
-		outcome := svc.markManaged(context.Background(), &ImportRequest{Managed: true}, docType,
-			ImportItemOutcome{Status: statusSuccess, ResourceType: resourceTypeEntityType, ResourceID: "type-1"})
+		outcome := svc.markManaged(
+			context.Background(),
+			&tidimporter.ImportRequest{Managed: true},
+			docType,
+			tidimporter.ImportItemOutcome{
+				Status:       statusSuccess,
+				ResourceType: resourceTypeEntityType,
+				ResourceID:   "type-1",
+			},
+		)
 
 		assert.Equal(t, statusSuccess, outcome.Status)
 	}
@@ -285,20 +299,20 @@ func TestAnAgentTypeIsMarkedAsAnAgentType(t *testing.T) {
 // member added back here is not taken for one the control plane deployed. One that cannot is reported as failed.
 func TestAManagedMemberRemovalForgetsTheEntries(t *testing.T) {
 	cases := map[string]struct {
-		deletion     ResourceDeletion
+		deletion     tidimporter.ResourceDeletion
 		resourceType string
 		part         string
 		keys         []string
 	}{
 		"group members": {
-			deletion: ResourceDeletion{ResourceType: removalTypeGroupMember, ID: "group-1",
-				Members: []RemovedMember{{ID: "user-1", Type: "user"}, {ID: "group-2", Type: "group"}}},
+			deletion: tidimporter.ResourceDeletion{ResourceType: removalTypeGroupMember, ID: "group-1",
+				Members: []tidimporter.RemovedMember{{ID: "user-1", Type: "user"}, {ID: "group-2", Type: "group"}}},
 			resourceType: managedresource.TypeGroup, part: managedresource.PartMember,
 			keys: []string{"user/user-1", "group/group-2"},
 		},
 		"role assignees": {
-			deletion: ResourceDeletion{ResourceType: removalTypeRoleAssignment, ID: "role-1",
-				Members: []RemovedMember{{ID: "user-1", Type: "user", OUID: "ou-1"}}},
+			deletion: tidimporter.ResourceDeletion{ResourceType: removalTypeRoleAssignment, ID: "role-1",
+				Members: []tidimporter.RemovedMember{{ID: "user-1", Type: "user", OUID: "ou-1"}}},
 			resourceType: managedresource.TypeRole, part: managedresource.PartAssignment,
 			keys: []string{"ou-1/user/user-1"},
 		},
@@ -311,7 +325,7 @@ func TestAManagedMemberRemovalForgetsTheEntries(t *testing.T) {
 					Return(unmarkErr).Once()
 
 				outcome := svc.unmarkManaged(managedresource.WithManagedImport(context.Background()), tc.deletion,
-					ImportItemOutcome{Status: statusSuccess})
+					tidimporter.ImportItemOutcome{Status: statusSuccess})
 
 				if unmarkErr == nil {
 					assert.Equal(t, statusSuccess, outcome.Status)
@@ -332,8 +346,8 @@ func TestAManagedDeletionForgetsTheResource(t *testing.T) {
 			svc.managed = store
 			store.EXPECT().Unmark(isManagedImport, resourceTypeApplication, "app-1").Return(unmarkErr).Once()
 
-			resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{
-				Deletions: []ResourceDeletion{{ResourceType: resourceTypeApplication, ID: "app-1"}},
+			resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+				Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeApplication, ID: "app-1"}},
 				Options:   deleteOptions(),
 				Managed:   true,
 			})
@@ -355,8 +369,8 @@ func TestAPlainDeletionLeavesTheMarksAlone(t *testing.T) {
 	svc := newDeleteTestService(newAppService("app-1"), nil, nil).(*importService)
 	svc.managed = managedresourcemock.NewStoreInterfaceMock(t)
 
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeApplication, ID: "app-1"}},
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeApplication, ID: "app-1"}},
 		Options:   deleteOptions(),
 	})
 
@@ -371,11 +385,12 @@ func TestTheManagedImportTakesOnlyTheManagementKey(t *testing.T) {
 	require.NoError(t, config.InitializeServerRuntime(t.TempDir(), &config.Config{}))
 	t.Cleanup(config.ResetServerRuntime)
 
-	var received *ImportRequest
+	var received *tidimporter.ImportRequest
 	handler := newImportHandler(&fakeImportService{
-		importFn: func(_ context.Context, r *ImportRequest) (*ImportResponse, *tidcommon.ServiceError) {
+		importFn: func(_ context.Context, r *tidimporter.ImportRequest) (*tidimporter.ImportResponse,
+			*tidcommon.ServiceError) {
 			received = r
-			return &ImportResponse{}, nil
+			return &tidimporter.ImportResponse{}, nil
 		},
 	})
 
@@ -405,8 +420,8 @@ func TestTheManagedImportTakesOnlyTheManagementKey(t *testing.T) {
 
 // A resource with no id, as a translation is, is marked by its name.
 func TestAResourceWithNoIDIsMarkedByItsName(t *testing.T) {
-	assert.Equal(t, "app-1", managedID(ImportItemOutcome{ResourceID: "app-1", ResourceName: "App"}))
-	assert.Equal(t, "fr", managedID(ImportItemOutcome{ResourceName: "fr"}))
+	assert.Equal(t, "app-1", managedID(tidimporter.ImportItemOutcome{ResourceID: "app-1", ResourceName: "App"}))
+	assert.Equal(t, "fr", managedID(tidimporter.ImportItemOutcome{ResourceName: "fr"}))
 }
 
 // failingAssignments refuses what it is told to.
@@ -416,8 +431,8 @@ type failingAssignments struct {
 	removeErr  *tidcommon.ServiceError
 }
 
-func (f *failingAssignments) ResolveAssignmentOUs(ctx context.Context, assignments []role.RoleAssignment) (
-	[]role.RoleAssignment, *tidcommon.ServiceError) {
+func (f *failingAssignments) ResolveAssignmentOUs(ctx context.Context, assignments []tidrole.RoleAssignment) (
+	[]tidrole.RoleAssignment, *tidcommon.ServiceError) {
 	if f.resolveErr != nil {
 		return nil, f.resolveErr
 	}
@@ -425,7 +440,7 @@ func (f *failingAssignments) ResolveAssignmentOUs(ctx context.Context, assignmen
 }
 
 func (f *failingAssignments) RemoveAssignments(ctx context.Context, id, ouID string,
-	assignments []role.RoleAssignment) *tidcommon.ServiceError {
+	assignments []tidrole.RoleAssignment) *tidcommon.ServiceError {
 	if f.removeErr != nil {
 		return f.removeErr
 	}
@@ -511,7 +526,7 @@ func TestAFailureWhileReconcilingAssignmentsFailsTheRole(t *testing.T) {
 			tc.expect(store)
 
 			resp, svcErr := svc.ImportResources(context.Background(),
-				&ImportRequest{Content: managedRoleDocument, Managed: true})
+				&tidimporter.ImportRequest{Content: managedRoleDocument, Managed: true})
 
 			require.Nil(t, svcErr)
 			assert.Equal(t, tc.status, resp.Results[0].Status, resp.Results[0].Message)
@@ -532,7 +547,7 @@ func TestImportAuthorizationDetailType_DryRunOfADeployedType(t *testing.T) {
 		svc.managed = store
 
 		resp, err := svc.ImportResources(context.Background(),
-			&ImportRequest{Content: authorizationDetailTypeDocument, DryRun: true, Managed: managedImport})
+			&tidimporter.ImportRequest{Content: authorizationDetailTypeDocument, DryRun: true, Managed: managedImport})
 
 		require.Nil(t, err)
 		if managedImport {

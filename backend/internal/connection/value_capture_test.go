@@ -9,14 +9,15 @@ import (
 
 	"github.com/stretchr/testify/mock"
 
-	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
 	"github.com/thunder-id/thunderid/internal/idp"
 	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/export"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/varname"
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/connection/httpconnectionmock"
@@ -43,11 +44,11 @@ func (s *ServiceTestSuite) captured(r *recordingCapturer) *connectionExportModel
 	return model
 }
 
-func (s *ServiceTestSuite) twilioSender(authToken string) *ncommon.NotificationSenderDTO {
-	return &ncommon.NotificationSenderDTO{
-		ID: "tw-1", Name: "My Sender", Type: ncommon.NotificationSenderTypeMessage,
-		Provider: ncommon.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{
+func (s *ServiceTestSuite) twilioSender(authToken string) *tidnotificationsender.NotificationSenderDTO {
+	return &tidnotificationsender.NotificationSenderDTO{
+		ID: "tw-1", Name: "My Sender", Type: tidnotificationsender.NotificationSenderTypeMessage,
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{
 			mustProperty(s.T(), ncommon.TwilioPropKeyAccountSID, "AC123", false),
 			mustProperty(s.T(), ncommon.TwilioPropKeyAuthToken, authToken, true),
 		},
@@ -120,8 +121,8 @@ func (s *ServiceTestSuite) TestSMSWritesCaptureTheSender() {
 
 	_, svcErr := s.svc.createSender(context.Background(), *s.twilioSender("the-token"))
 	s.Require().Nil(svcErr)
-	_, svcErr = s.svc.updateSender(context.Background(), ncommon.NotificationSenderTypeMessage,
-		ncommon.NotificationProviderTypeTwilio, "tw-1", *s.twilioSender("rotated"))
+	_, svcErr = s.svc.updateSender(context.Background(), tidnotificationsender.NotificationSenderTypeMessage,
+		tidnotificationsender.NotificationProviderTypeTwilio, "tw-1", *s.twilioSender("rotated"))
 	s.Require().Nil(svcErr)
 
 	s.Require().Len(capturer.resources, 2)
@@ -155,7 +156,7 @@ func (s *ServiceTestSuite) TestACapturedSecretIsNamedAsTheExportNamesIt() {
 		s.captured(capturer))
 	s.Require().NoError(err)
 	exported, svcErr := values.ReadResources(context.Background(),
-		&export.ExportRequest{Connections: []string{"tw-1"}})
+		&tidexport.ExportRequest{Connections: []string{"tw-1"}})
 	s.Require().Nil(svcErr)
 
 	s.Empty(variables)
@@ -180,23 +181,24 @@ func (s *ServiceTestSuite) TestHTTPWritesCaptureTheConnectionAsTheExportNamesIt(
 		[]declarativeresource.ResourceExporter{newConnectionExporter(s.mockIDP, s.mockNotif, nil, mockHTTP)},
 		export.ValueReferences, eventbusmock.NewEventBusInterfaceMock(s.T()))
 	s.Require().NoError(initErr)
-	var stored *httpconnection.HTTPConnection
-	write := func(connection httpconnection.HTTPConnection) *httpconnection.HTTPConnection {
+	var stored *tidhttpconnection.HTTPConnection
+	write := func(connection tidhttpconnection.HTTPConnection) *tidhttpconnection.HTTPConnection {
 		connection.ID = storedHTTPConnectionID
 		stored = &connection
 		return stored
 	}
 	mockHTTP.On("CreateHTTPConnection", mock.Anything, mock.Anything).Return(
-		func(_ context.Context, connection httpconnection.HTTPConnection) *httpconnection.HTTPConnection {
+		func(_ context.Context, connection tidhttpconnection.HTTPConnection) *tidhttpconnection.HTTPConnection {
 			return write(connection)
-		}, func(context.Context, httpconnection.HTTPConnection) *tidcommon.ServiceError { return nil })
+		}, func(context.Context, tidhttpconnection.HTTPConnection) *tidcommon.ServiceError { return nil })
 	mockHTTP.On("GetHTTPConnection", mock.Anything, storedHTTPConnectionID).Return(
-		func(context.Context, string) *httpconnection.HTTPConnection { return stored },
+		func(context.Context, string) *tidhttpconnection.HTTPConnection { return stored },
 		func(context.Context, string) *tidcommon.ServiceError { return nil })
 	mockHTTP.On("UpdateHTTPConnection", mock.Anything, storedHTTPConnectionID, mock.Anything).Return(
-		func(_ context.Context, _ string, connection httpconnection.HTTPConnection) *httpconnection.HTTPConnection {
+		func(_ context.Context, _ string,
+			connection tidhttpconnection.HTTPConnection) *tidhttpconnection.HTTPConnection {
 			return write(connection)
-		}, func(context.Context, string, httpconnection.HTTPConnection) *tidcommon.ServiceError { return nil })
+		}, func(context.Context, string, tidhttpconnection.HTTPConnection) *tidcommon.ServiceError { return nil })
 
 	created, err := httpToDTO(httpConnectionRequest{Name: "Risk Engine", URL: storedHTTPURL,
 		Authentication: basicAuthRequest("svc-user", "the-password")})

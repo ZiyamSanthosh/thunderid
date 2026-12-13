@@ -15,11 +15,12 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/core"
-	"github.com/thunder-id/thunderid/internal/group"
 	"github.com/thunder-id/thunderid/internal/revocation"
-	"github.com/thunder-id/thunderid/internal/role"
 	"github.com/thunder-id/thunderid/internal/system/cache"
 	"github.com/thunder-id/thunderid/internal/system/config"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidrevocation "github.com/thunder-id/thunderid/pkg/thunderid/services/revocation"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -66,10 +67,10 @@ func withRevocationPlan(t *testing.T, mode string, plan revocationPlan) *provide
 }
 
 // oneCaliforniaScope is the smallest target that produces criteria.
-func oneCaliforniaScope(entityIDs ...string) *revocation.AccessRevocationTarget {
-	return &revocation.AccessRevocationTarget{
+func oneCaliforniaScope(entityIDs ...string) *tidrevocation.AccessRevocationTarget {
+	return &tidrevocation.AccessRevocationTarget{
 		EntityIDs: entityIDs,
-		Scopes:    []revocation.AudienceScope{{Audience: testCaliforniaAud, Scope: testLicenceScope}},
+		Scopes:    []tidrevocation.AudienceScope{{Audience: testCaliforniaAud, Scope: testLicenceScope}},
 	}
 }
 
@@ -198,13 +199,13 @@ func (s *AccessChangeValidatorTestSuite) TestExecutePromptsForTheModeInputs() {
 
 func (s *AccessChangeValidatorTestSuite) TestRoleAssignmentRemoval_PlansOneCriterionPerEntityScope() {
 	s.assignments.On("ValidateRemoveAssignment", mock.Anything, testRoleID, "", testAssigneeID).
-		Return(&revocation.AccessRevocationTarget{
+		Return(&tidrevocation.AccessRevocationTarget{
 			EntityIDs: []string{testAssigneeID, "entity-2"},
-			Scopes: []revocation.AudienceScope{
+			Scopes: []tidrevocation.AudienceScope{
 				{Audience: testCaliforniaAud, Scope: testLicenceScope},
 				{Audience: testOhioAud, Scope: testLicenceScope},
 			},
-			AssigneeType: string(role.AssigneeTypeGroup),
+			AssigneeType: string(tidrole.AssigneeTypeGroup),
 		}, nil)
 
 	resp, err := s.validator().Execute(administrationNodeContext(
@@ -221,7 +222,7 @@ func (s *AccessChangeValidatorTestSuite) TestRoleAssignmentRemoval_PlansOneCrite
 	s.False(plan.Cutoff.IsZero())
 	s.Equal(testRoleID, plan.TargetID)
 	s.Equal(testAssigneeID, plan.AssigneeID)
-	s.Equal(string(role.AssigneeTypeGroup), plan.AssigneeType)
+	s.Equal(string(tidrole.AssigneeTypeGroup), plan.AssigneeType)
 
 	// The same scope name on two resource servers must produce two distinct criteria.
 	s.Contains(plan.Criteria, revocation.Criterion{
@@ -238,10 +239,10 @@ func (s *AccessChangeValidatorTestSuite) TestRoleAssignmentRemoval_PlansOneCrite
 // plan carries that unit to the removal.
 func (s *AccessChangeValidatorTestSuite) TestRoleAssignmentRemoval_CarriesTheAssignmentOU() {
 	s.assignments.On("ValidateRemoveAssignment", mock.Anything, testRoleID, "ou-child", testAssigneeID).
-		Return(&revocation.AccessRevocationTarget{
+		Return(&tidrevocation.AccessRevocationTarget{
 			EntityIDs:    []string{testAssigneeID},
-			Scopes:       []revocation.AudienceScope{{Audience: testCaliforniaAud, Scope: testLicenceScope}},
-			AssigneeType: string(role.AssigneeTypeUser),
+			Scopes:       []tidrevocation.AudienceScope{{Audience: testCaliforniaAud, Scope: testLicenceScope}},
+			AssigneeType: string(tidrole.AssigneeTypeUser),
 		}, nil)
 
 	resp, err := s.validator().Execute(administrationNodeContext(
@@ -257,7 +258,7 @@ func (s *AccessChangeValidatorTestSuite) TestRoleAssignmentRemoval_CarriesTheAss
 
 func (s *AccessChangeValidatorTestSuite) TestRoleAssignmentRemoval_NothingToRevoke() {
 	s.assignments.On("ValidateRemoveAssignment", mock.Anything, testRoleID, "", testAssigneeID).
-		Return(&revocation.AccessRevocationTarget{EntityIDs: []string{testAssigneeID}}, nil)
+		Return(&tidrevocation.AccessRevocationTarget{EntityIDs: []string{testAssigneeID}}, nil)
 
 	resp, err := s.validator().Execute(administrationNodeContext(
 		ExecutorModeRoleAssignmentRemoval,
@@ -377,7 +378,7 @@ func (s *AccessChangeValidatorTestSuite) TestRoleDeletion_PlansPerPrincipalCrite
 // A role deletion records the scopes its holders lose, even with no holder yet, so the post flow can
 // revoke a holder assigned after the plan was made.
 func (s *AccessChangeValidatorTestSuite) TestRoleDeletion_RecordsTheHolderScopes() {
-	for name, target := range map[string]*revocation.AccessRevocationTarget{
+	for name, target := range map[string]*tidrevocation.AccessRevocationTarget{
 		"with holders": oneCaliforniaScope(testAssigneeID),
 		"no holders":   oneCaliforniaScope(),
 	} {
@@ -410,7 +411,7 @@ func (s *AccessChangeValidatorTestSuite) TestRolePermissionRemoval_RecordsNoHold
 }
 
 func (s *AccessChangeValidatorTestSuite) TestRolePermissionRemoval_CarriesTheNewSet() {
-	s.roles.On("ValidateUpdateRolePermissions", mock.Anything, testRoleID, []role.ResourcePermissions{
+	s.roles.On("ValidateUpdateRolePermissions", mock.Anything, testRoleID, []tidrole.ResourcePermissions{
 		{ResourceServerID: testRSID, Permissions: []string{testLicenceScope}}}).
 		Return(oneCaliforniaScope(testAssigneeID), nil)
 
@@ -482,7 +483,7 @@ func (s *AccessChangeValidatorTestSuite) TestGroupDeletion_PlansForEveryMember()
 
 func (s *AccessChangeValidatorTestSuite) TestGroupMembershipRemoval_CarriesTheMember() {
 	target := oneCaliforniaScope(testMemberID)
-	target.AssigneeType = string(group.MemberTypeUser)
+	target.AssigneeType = string(tidgroup.MemberTypeUser)
 	s.roles.On("ValidateGroupMembershipRemoval", mock.Anything, testGroupID, testMemberID).Return(target, nil)
 
 	resp, err := s.validator().Execute(administrationNodeContext(
@@ -494,13 +495,13 @@ func (s *AccessChangeValidatorTestSuite) TestGroupMembershipRemoval_CarriesTheMe
 	s.Equal(revocation.ReasonGroupMembershipRemoved, plan.Reason)
 	s.Equal(testGroupID, plan.TargetID)
 	s.Equal(testMemberID, plan.AssigneeID)
-	s.Equal(string(group.MemberTypeUser), plan.AssigneeType)
+	s.Equal(string(tidgroup.MemberTypeUser), plan.AssigneeType)
 }
 
 func (s *AccessChangeValidatorTestSuite) TestActionDeletion_PlansInTheScopeDimension() {
 	s.resources.On("ValidateDeleteAction", mock.Anything, testRSID, optionalID(testResourceID), testActionID).
-		Return(&revocation.AccessRevocationTarget{
-			Scopes: []revocation.AudienceScope{{Audience: testCaliforniaAud, Scope: testLicenceScope}},
+		Return(&tidrevocation.AccessRevocationTarget{
+			Scopes: []tidrevocation.AudienceScope{{Audience: testCaliforniaAud, Scope: testLicenceScope}},
 		}, nil)
 
 	resp, err := s.validator().Execute(administrationNodeContext(
@@ -524,8 +525,8 @@ func (s *AccessChangeValidatorTestSuite) TestActionDeletion_PlansInTheScopeDimen
 
 func (s *AccessChangeValidatorTestSuite) TestActionDeletion_ResourceIsOptional() {
 	s.resources.On("ValidateDeleteAction", mock.Anything, testRSID, (*string)(nil), testActionID).
-		Return(&revocation.AccessRevocationTarget{
-			Scopes: []revocation.AudienceScope{{Audience: testCaliforniaAud, Scope: testLicenceScope}},
+		Return(&tidrevocation.AccessRevocationTarget{
+			Scopes: []tidrevocation.AudienceScope{{Audience: testCaliforniaAud, Scope: testLicenceScope}},
 		}, nil)
 
 	resp, err := s.validator().Execute(administrationNodeContext(
@@ -543,7 +544,7 @@ func (s *AccessChangeValidatorTestSuite) TestActionDeletion_ResourceIsOptional()
 
 func (s *AccessChangeValidatorTestSuite) TestActionDeletion_NothingToRevoke() {
 	s.resources.On("ValidateDeleteAction", mock.Anything, testRSID, (*string)(nil), testActionID).
-		Return(&revocation.AccessRevocationTarget{}, nil)
+		Return(&tidrevocation.AccessRevocationTarget{}, nil)
 
 	resp, err := s.validator().Execute(administrationNodeContext(
 		ExecutorModeActionDeletion,
@@ -561,9 +562,9 @@ func (s *AccessChangeValidatorTestSuite) TestPlansEveryCriterionWithoutCapping()
 		entityIDs[i] = fmt.Sprintf("entity-%d", i)
 	}
 	s.roles.On("ValidateDeleteRole", mock.Anything, testRoleID).
-		Return(&revocation.AccessRevocationTarget{
+		Return(&tidrevocation.AccessRevocationTarget{
 			EntityIDs: entityIDs,
-			Scopes: []revocation.AudienceScope{
+			Scopes: []tidrevocation.AudienceScope{
 				{Audience: testCaliforniaAud, Scope: testLicenceScope},
 				{Audience: testOhioAud, Scope: testLicenceScope},
 			},
@@ -628,7 +629,7 @@ func (s *AccessChangeValidatorTestSuite) TestEveryEmptyRequiredInputIsAClientRef
 
 func (s *AccessChangeValidatorTestSuite) TestConsumesTheInputsItReads() {
 	s.resources.On("ValidateDeleteAction", mock.Anything, testRSID, optionalID(testResourceID), testActionID).
-		Return(&revocation.AccessRevocationTarget{}, nil)
+		Return(&tidrevocation.AccessRevocationTarget{}, nil)
 	ctx := administrationNodeContext(ExecutorModeActionDeletion, map[string]string{
 		revocationInputResourceServer: testRSID,
 		revocationInputResource:       testResourceID,
@@ -661,9 +662,9 @@ func roleUnshareContext() *providers.NodeContext {
 
 func (s *AccessChangeValidatorTestSuite) TestRoleUnshare_PlansCriteriaWithinTheUnit() {
 	s.roles.EXPECT().GetUnshareRevocationTarget(mock.Anything, testRoleID, "ou-a").Return(
-		&revocation.AccessRevocationTarget{
+		&tidrevocation.AccessRevocationTarget{
 			EntityIDs: []string{"user-1", "user-2"},
-			Scopes: []revocation.AudienceScope{
+			Scopes: []tidrevocation.AudienceScope{
 				{Audience: testCaliforniaAud, Scope: testLicenceScope},
 				{Audience: testCaliforniaAud, Scope: "reports", SubtreeDelimiter: ":"},
 			},
@@ -685,7 +686,7 @@ func (s *AccessChangeValidatorTestSuite) TestRoleUnshare_PlansCriteriaWithinTheU
 					entityID, testCaliforniaAud, "reports", ":", "ou-a")})
 	}
 	s.Equal(want, plan.Criteria)
-	s.Equal([]revocation.AudienceScope{
+	s.Equal([]tidrevocation.AudienceScope{
 		{Audience: testCaliforniaAud, Scope: testLicenceScope},
 		{Audience: testCaliforniaAud, Scope: "reports", SubtreeDelimiter: ":"},
 	}, plan.HolderScopes, "a holder assigned after the plan is revoked by the post flow")
@@ -730,9 +731,9 @@ func mandateRemovalContext() *providers.NodeContext {
 
 func (s *AccessChangeValidatorTestSuite) TestMandateRemoval_PlansTheAssigneesScopesWithinTheUnit() {
 	s.assignments.EXPECT().GetMandateRemovalRevocationTarget(mock.Anything, testRoleID, testUnsharedOUID,
-		testAssigneeID).Return(&revocation.AccessRevocationTarget{
+		testAssigneeID).Return(&tidrevocation.AccessRevocationTarget{
 		EntityIDs: []string{testAssigneeID}, AssigneeType: "user",
-		Scopes: []revocation.AudienceScope{{Audience: testCaliforniaAud, Scope: testLicenceScope}},
+		Scopes: []tidrevocation.AudienceScope{{Audience: testCaliforniaAud, Scope: testLicenceScope}},
 	}, nil)
 
 	resp, err := s.validator().Execute(mandateRemovalContext())
@@ -748,7 +749,7 @@ func (s *AccessChangeValidatorTestSuite) TestMandateRemoval_PlansTheAssigneesSco
 
 func (s *AccessChangeValidatorTestSuite) TestMandateRemoval_AnAssigneeKeepingTheRoleLosesNothing() {
 	s.assignments.EXPECT().GetMandateRemovalRevocationTarget(mock.Anything, testRoleID, testUnsharedOUID,
-		testAssigneeID).Return(&revocation.AccessRevocationTarget{}, nil)
+		testAssigneeID).Return(&tidrevocation.AccessRevocationTarget{}, nil)
 
 	resp, err := s.validator().Execute(mandateRemovalContext())
 

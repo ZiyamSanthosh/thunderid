@@ -14,6 +14,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tiduser "github.com/thunder-id/thunderid/pkg/thunderid/services/user"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -245,7 +247,7 @@ func (t *userTools) listUsers(ctx context.Context, _ *mcp.CallToolRequest, input
 	if input.OUID != "" {
 		filters[filter.AttributeOUID] = input.OUID
 	}
-	var list *UserListResponse
+	var list *tiduser.UserListResponse
 	var svcErr *tidcommon.ServiceError
 	if input.ProjectID != "" {
 		list, svcErr = t.userService.GetUserListByProject(ctx, input.ProjectID, limit, input.Offset, filters, true)
@@ -377,7 +379,7 @@ func (t *userTools) schemaOf(ctx context.Context, userType string) ([]entitytype
 	if userType == "" {
 		return nil, errors.New("give userType, from list_user_types")
 	}
-	schema, svcErr := t.entityTypeService.GetAttributes(ctx, entitytype.TypeCategoryUser, userType,
+	schema, svcErr := t.entityTypeService.GetAttributes(ctx, tidentitytype.TypeCategoryUser, userType,
 		entitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true})
 	if svcErr != nil {
 		if svcErr.Code == entitytype.ErrorEntityTypeNotFound.Code {

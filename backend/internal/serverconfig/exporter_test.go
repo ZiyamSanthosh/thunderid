@@ -14,6 +14,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -25,7 +26,9 @@ func TestServerConfigExporter_Type(t *testing.T) {
 
 func TestServerConfigExporter_GetAllResourceIDs(t *testing.T) {
 	service := NewServerConfigServiceMock(t)
-	service.EXPECT().ListConfigNames(mock.Anything).Return([]ConfigName{ConfigNameCORS}, nil)
+	service.EXPECT().
+		ListConfigNames(mock.Anything).
+		Return([]tidserverconfig.ConfigName{tidserverconfig.ConfigNameCORS}, nil)
 
 	ids, svcErr := newServerConfigExporter(service, nil).GetAllResourceIDs(context.Background())
 	assert.Nil(t, svcErr)
@@ -34,7 +37,9 @@ func TestServerConfigExporter_GetAllResourceIDs(t *testing.T) {
 
 func TestServerConfigExporter_GetAllResourceIDs_LeavesOutGateway(t *testing.T) {
 	service := NewServerConfigServiceMock(t)
-	service.EXPECT().ListConfigNames(mock.Anything).Return([]ConfigName{ConfigNameCORS, ConfigNameGateway}, nil)
+	service.EXPECT().
+		ListConfigNames(mock.Anything).
+		Return([]tidserverconfig.ConfigName{tidserverconfig.ConfigNameCORS, tidserverconfig.ConfigNameGateway}, nil)
 
 	ids, svcErr := newServerConfigExporter(service, nil).GetAllResourceIDs(context.Background())
 	assert.Nil(t, svcErr)
@@ -55,23 +60,25 @@ func TestServerConfigExporter_GetResourceByID_ExportsTheConfiguredValue(t *testi
 	readOnly := map[string]any{}
 	writable := map[string]any{"idleTimeoutSeconds": 900}
 	service := NewServerConfigServiceMock(t)
-	service.EXPECT().GetConfig(mock.Anything, ConfigNameSession).Return(ServerConfigLayers{
-		ReadOnly: readOnly,
-		Writable: writable,
-		Merged:   map[string]any{"idleTimeoutSeconds": 900, "absoluteTimeoutSeconds": 28800},
-	}, nil)
+	service.EXPECT().
+		GetConfig(mock.Anything, tidserverconfig.ConfigNameSession).
+		Return(tidserverconfig.ServerConfigLayers{
+			ReadOnly: readOnly,
+			Writable: writable,
+			Merged:   map[string]any{"idleTimeoutSeconds": 900, "absoluteTimeoutSeconds": 28800},
+		}, nil)
 	handler := NewServerConfigHandlerInterfaceMock(t)
 	handler.EXPECT().Merge(readOnly, writable).Return(writable)
 	exporter := newServerConfigExporter(service,
-		map[ConfigName]ServerConfigHandlerInterface{ConfigNameSession: handler})
+		map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{tidserverconfig.ConfigNameSession: handler})
 
-	resource, name, svcErr := exporter.GetResourceByID(context.Background(), string(ConfigNameSession))
+	resource, name, svcErr := exporter.GetResourceByID(context.Background(), string(tidserverconfig.ConfigNameSession))
 	require.Nil(t, svcErr)
-	assert.Equal(t, string(ConfigNameSession), name)
+	assert.Equal(t, string(tidserverconfig.ConfigNameSession), name)
 
 	doc, ok := resource.(*serverConfigExportDoc)
 	require.True(t, ok)
-	assert.Equal(t, string(ConfigNameSession), doc.Name)
+	assert.Equal(t, string(tidserverconfig.ConfigNameSession), doc.Name)
 	raw, err := json.Marshal(doc.Value)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"idleTimeoutSeconds":900}`, string(raw))
@@ -79,8 +86,8 @@ func TestServerConfigExporter_GetResourceByID_ExportsTheConfiguredValue(t *testi
 
 func TestServerConfigExporter_GetResourceByID_Error(t *testing.T) {
 	service := NewServerConfigServiceMock(t)
-	service.EXPECT().GetConfig(mock.Anything, ConfigNameCORS).
-		Return(ServerConfigLayers{}, &common.InternalServerError)
+	service.EXPECT().GetConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
+		Return(tidserverconfig.ServerConfigLayers{}, &common.InternalServerError)
 
 	_, _, svcErr := newServerConfigExporter(service, nil).GetResourceByID(context.Background(), "cors")
 	assert.Same(t, &common.InternalServerError, svcErr)
@@ -90,7 +97,7 @@ func TestServerConfigExporter_GetResourceByID_Error(t *testing.T) {
 // as an export of everything leaves it out; the mock fails the test if the section is read.
 func TestServerConfigExporter_GetResourceByID_RefusesGateway(t *testing.T) {
 	_, _, svcErr := newServerConfigExporter(NewServerConfigServiceMock(t), nil).
-		GetResourceByID(context.Background(), string(ConfigNameGateway))
+		GetResourceByID(context.Background(), string(tidserverconfig.ConfigNameGateway))
 	assert.Same(t, &ErrorUnsupportedConfigName, svcErr)
 }
 

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	sysconfig "github.com/thunder-id/thunderid/internal/system/config"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -64,7 +65,7 @@ func (s *UtilsTestSuite) TestConsecutiveLockoutsWalkTheEscalationAndThenRepeat()
 
 	for _, c := range cases {
 		// Ended a minute ago, inside the decay window.
-		observed := LockEntry{LockCount: c.lockCount, UnlockAt: s.at(-time.Minute)}
+		observed := tidgovernance.LockEntry{LockCount: c.lockCount, UnlockAt: s.at(-time.Minute)}
 
 		episode := nextLockEpisode(policy, observed, s.now)
 		s.Equal(c.wantDuration, episode.Duration)
@@ -80,7 +81,7 @@ func (s *UtilsTestSuite) TestSingleDurationIsFixed() {
 	policy.lockDurations = []time.Duration{5 * time.Minute}
 
 	for _, lockCount := range []int{0, 1, 5} {
-		observed := LockEntry{LockCount: lockCount, UnlockAt: s.at(-time.Minute)}
+		observed := tidgovernance.LockEntry{LockCount: lockCount, UnlockAt: s.at(-time.Minute)}
 		episode := nextLockEpisode(policy, observed, s.now)
 		s.Equal(s.now.Add(5*time.Minute).UTC().Format(time.RFC3339), episode.UnlockAt)
 	}
@@ -91,11 +92,11 @@ func (s *UtilsTestSuite) TestZeroDurationIsPermanent() {
 	policy := fourDurationEscalation()
 	policy.lockDurations = []time.Duration{5 * time.Minute, 15 * time.Minute, 0}
 
-	observed := LockEntry{}
+	observed := tidgovernance.LockEntry{}
 	for _, duration := range []time.Duration{5 * time.Minute, 15 * time.Minute} {
 		episode := nextLockEpisode(policy, observed, s.now)
 		s.Equal(s.now.Add(duration).Format(time.RFC3339), episode.UnlockAt)
-		observed = LockEntry{LockCount: episode.LockCount, UnlockAt: episode.UnlockAt}
+		observed = tidgovernance.LockEntry{LockCount: episode.LockCount, UnlockAt: episode.UnlockAt}
 		s.now = s.now.Add(duration + time.Second)
 	}
 	episode := nextLockEpisode(policy, observed, s.now)
@@ -109,7 +110,7 @@ func (s *UtilsTestSuite) TestLockCountDecaysBackToTheFirstDuration() {
 	policy := fourDurationEscalation()
 
 	// The previous lock ended just over the decay window ago.
-	observed := LockEntry{LockCount: 3, UnlockAt: s.at(-25 * time.Hour)}
+	observed := tidgovernance.LockEntry{LockCount: 3, UnlockAt: s.at(-25 * time.Hour)}
 
 	episode := nextLockEpisode(policy, observed, s.now)
 	s.Equal(1, episode.LockCount, "the consecutive count must return to zero after the decay")
@@ -120,7 +121,7 @@ func (s *UtilsTestSuite) TestLockCountDecaysBackToTheFirstDuration() {
 // Decay is measured from the end of the previous lock; one hour short of it is not decayed.
 func (s *UtilsTestSuite) TestLockCountSurvivesInsideTheDecayWindow() {
 	policy := fourDurationEscalation()
-	observed := LockEntry{LockCount: 3, UnlockAt: s.at(-23 * time.Hour)}
+	observed := tidgovernance.LockEntry{LockCount: 3, UnlockAt: s.at(-23 * time.Hour)}
 
 	episode := nextLockEpisode(policy, observed, s.now)
 	s.Equal(4, episode.LockCount)
@@ -129,14 +130,14 @@ func (s *UtilsTestSuite) TestLockCountSurvivesInsideTheDecayWindow() {
 
 func (s *UtilsTestSuite) TestPermanentLockDoesNotDecay() {
 	policy := fourDurationEscalation()
-	observed := LockEntry{LockCount: 3, UnlockAt: permanentUnlockAt}
+	observed := tidgovernance.LockEntry{LockCount: 3, UnlockAt: permanentUnlockAt}
 
 	episode := nextLockEpisode(policy, observed, s.now.Add(365*24*time.Hour))
 	s.Equal(4, episode.LockCount, "a permanent lock keeps the escalation where it was")
 }
 
 func (s *UtilsTestSuite) TestFirstLockoutStartsAtTheFirstDuration() {
-	episode := nextLockEpisode(fourDurationEscalation(), LockEntry{}, s.now)
+	episode := nextLockEpisode(fourDurationEscalation(), tidgovernance.LockEntry{}, s.now)
 	s.Equal(1, episode.LockCount)
 	s.Equal(s.now.Add(5*time.Minute).UTC().Format(time.RFC3339), episode.UnlockAt)
 }
@@ -145,22 +146,22 @@ func (s *UtilsTestSuite) TestDisabledPolicyFormsNothing() {
 	policy := fourDurationEscalation()
 	policy.enabled = false
 
-	s.False(shouldFormLock(policy, LockEntry{FailureCount: 99}, s.now))
+	s.False(shouldFormLock(policy, tidgovernance.LockEntry{FailureCount: 99}, s.now))
 }
 
 func (s *UtilsTestSuite) TestEmptyEscalationFormsNothing() {
 	policy := fourDurationEscalation()
 	policy.lockDurations = nil
 
-	s.False(shouldFormLock(policy, LockEntry{FailureCount: 99}, s.now))
+	s.False(shouldFormLock(policy, tidgovernance.LockEntry{FailureCount: 99}, s.now))
 }
 
 func (s *UtilsTestSuite) TestShouldFormLockAtTheThreshold() {
 	policy := fourDurationEscalation()
 
-	s.False(shouldFormLock(policy, LockEntry{FailureCount: 4}, s.now), "below the threshold")
-	s.True(shouldFormLock(policy, LockEntry{FailureCount: 5}, s.now), "at the threshold")
-	s.True(shouldFormLock(policy, LockEntry{FailureCount: 6}, s.now), "past it")
+	s.False(shouldFormLock(policy, tidgovernance.LockEntry{FailureCount: 4}, s.now), "below the threshold")
+	s.True(shouldFormLock(policy, tidgovernance.LockEntry{FailureCount: 5}, s.now), "at the threshold")
+	s.True(shouldFormLock(policy, tidgovernance.LockEntry{FailureCount: 6}, s.now), "past it")
 }
 
 // The consecutive ceiling forms a lock below the threshold, and that lock is permanent whatever rung
@@ -169,8 +170,16 @@ func (s *UtilsTestSuite) TestTheConsecutiveCeilingFormsAPermanentLock() {
 	policy := fourDurationEscalation()
 	policy.maxConsecutiveFailures = 12
 
-	s.False(shouldFormLock(policy, LockEntry{FailureCount: 1, ConsecutiveFailures: 11}, s.now), "below the ceiling")
-	atCeiling := LockEntry{FailureCount: 2, LockCount: 2, UnlockAt: s.at(-time.Minute), ConsecutiveFailures: 12}
+	s.False(
+		shouldFormLock(policy, tidgovernance.LockEntry{FailureCount: 1, ConsecutiveFailures: 11}, s.now),
+		"below the ceiling",
+	)
+	atCeiling := tidgovernance.LockEntry{
+		FailureCount:        2,
+		LockCount:           2,
+		UnlockAt:            s.at(-time.Minute),
+		ConsecutiveFailures: 12,
+	}
 	s.Require().True(shouldFormLock(policy, atCeiling, s.now), "the ceiling forms a lock below the threshold")
 
 	episode := nextLockEpisode(policy, atCeiling, s.now)
@@ -178,7 +187,7 @@ func (s *UtilsTestSuite) TestTheConsecutiveCeilingFormsAPermanentLock() {
 	s.Equal(time.Duration(0), episode.Duration)
 	s.Equal(3, episode.LockCount, "the escalation still advances")
 
-	below := nextLockEpisode(policy, LockEntry{FailureCount: 5, ConsecutiveFailures: 5}, s.now)
+	below := nextLockEpisode(policy, tidgovernance.LockEntry{FailureCount: 5, ConsecutiveFailures: 5}, s.now)
 	s.NotEqual(permanentUnlockAt, below.UnlockAt, "below the ceiling the rung decides")
 }
 
@@ -186,7 +195,7 @@ func (s *UtilsTestSuite) TestTheConsecutiveCeilingFormsAPermanentLock() {
 func (s *UtilsTestSuite) TestAZeroCeilingSetsNoCeiling() {
 	policy := fourDurationEscalation()
 	policy.maxConsecutiveFailures = 0
-	observed := LockEntry{FailureCount: 1, ConsecutiveFailures: 1000}
+	observed := tidgovernance.LockEntry{FailureCount: 1, ConsecutiveFailures: 1000}
 
 	s.False(shouldFormLock(policy, observed, s.now))
 	s.NotEqual(permanentUnlockAt, nextLockEpisode(policy, observed, s.now).UnlockAt)
@@ -195,7 +204,7 @@ func (s *UtilsTestSuite) TestAZeroCeilingSetsNoCeiling() {
 // While a lock is live, no new lock forms however many failures arrive.
 func (s *UtilsTestSuite) TestNoNewLockFormsWhileOneIsLive() {
 	policy := fourDurationEscalation()
-	live := LockEntry{FailureCount: 99, LockCount: 1, UnlockAt: s.at(5 * time.Minute)}
+	live := tidgovernance.LockEntry{FailureCount: 99, LockCount: 1, UnlockAt: s.at(5 * time.Minute)}
 
 	s.False(shouldFormLock(policy, live, s.now),
 		"a live episode must block a second one whatever the count says")
@@ -206,7 +215,7 @@ func (s *UtilsTestSuite) TestNoNewLockFormsWhileOneIsLive() {
 
 func (s *UtilsTestSuite) TestNoNewLockFormsUnderAPermanentOne() {
 	policy := fourDurationEscalation()
-	held := LockEntry{FailureCount: 99, LockCount: 3, UnlockAt: permanentUnlockAt}
+	held := tidgovernance.LockEntry{FailureCount: 99, LockCount: 3, UnlockAt: permanentUnlockAt}
 
 	s.False(shouldFormLock(policy, held, s.now.Add(100*365*24*time.Hour)))
 }
@@ -337,39 +346,49 @@ func allMethods() map[providers.AuthenticationMethod]struct{} {
 
 // SUSPENDED takes precedence over LOCKED, which takes precedence over ACTIVE.
 func (s *UtilsTestSuite) TestEffectiveStatusPrecedence() {
-	locked := AccessState{}
-	putLockEntry(&locked, testMethod, LockEntry{UnlockAt: s.at(5 * time.Minute)})
+	locked := tidgovernance.AccessState{}
+	putLockEntry(&locked, testMethod, tidgovernance.LockEntry{UnlockAt: s.at(5 * time.Minute)})
 
-	suspended := AccessState{Suspend: &SuspendState{SuspendedAt: s.at(-time.Hour)}}
+	suspended := tidgovernance.AccessState{Suspend: &tidgovernance.SuspendState{SuspendedAt: s.at(-time.Hour)}}
 
 	suspendedAndLocked := suspended
-	putLockEntry(&suspendedAndLocked, testMethod, LockEntry{UnlockAt: s.at(5 * time.Minute)})
+	putLockEntry(&suspendedAndLocked, testMethod, tidgovernance.LockEntry{UnlockAt: s.at(5 * time.Minute)})
 
-	lapsed := AccessState{}
-	putLockEntry(&lapsed, testMethod, LockEntry{UnlockAt: s.at(-time.Second)})
+	lapsed := tidgovernance.AccessState{}
+	putLockEntry(&lapsed, testMethod, tidgovernance.LockEntry{UnlockAt: s.at(-time.Second)})
 
-	postSuspension := AccessState{}
+	postSuspension := tidgovernance.AccessState{}
 	putLockEntry(&postSuspension, AuthenticationMethodAccount,
-		LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension})
+		tidgovernance.LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension})
 
 	cases := []struct {
 		name  string
 		state providers.EntityState
-		doc   AccessState
+		doc   tidgovernance.AccessState
 		want  providers.AccessStatus
 	}{
-		{"nothing held", providers.EntityStateActive, AccessState{}, providers.AccessStatusActive},
+		{"nothing held", providers.EntityStateActive, tidgovernance.AccessState{}, providers.AccessStatusActive},
 		{"lock only", providers.EntityStateActive, locked, providers.AccessStatusLocked},
 		// Either store alone reports the suspension.
 		{"the document alone", providers.EntityStateActive, suspended, providers.AccessStatusSuspended},
-		{"the column alone", providers.EntityStateSuspended, AccessState{}, providers.AccessStatusSuspended},
+		{
+			"the column alone",
+			providers.EntityStateSuspended,
+			tidgovernance.AccessState{},
+			providers.AccessStatusSuspended,
+		},
 		{"a suspension beats a lock", providers.EntityStateSuspended, suspendedAndLocked,
 			providers.AccessStatusSuspended},
 		{"an expired lock is not a lock", providers.EntityStateActive, lapsed, providers.AccessStatusActive},
 		// Only SUSPENDED on the state column holds.
 		{"an unrecognized state is not a suspension", providers.EntityState("SOME_FUTURE_STATE"),
-			AccessState{}, providers.AccessStatusActive},
-		{"an empty state is not a suspension", providers.EntityState(""), AccessState{}, providers.AccessStatusActive},
+			tidgovernance.AccessState{}, providers.AccessStatusActive},
+		{
+			"an empty state is not a suspension",
+			providers.EntityState(""),
+			tidgovernance.AccessState{},
+			providers.AccessStatusActive,
+		},
 		{"an unrecognized state still reports its lock", providers.EntityState("SOME_FUTURE_STATE"),
 			locked, providers.AccessStatusLocked},
 		{"an unrecognized state with a suspension member is suspended",
@@ -385,24 +404,30 @@ func (s *UtilsTestSuite) TestEffectiveStatusPrecedence() {
 
 // Each case asserts both the status and its details.
 func (s *UtilsTestSuite) TestStatusDetailsDescribeTheHold() {
-	automatic := AccessState{}
-	putLockEntry(&automatic, providers.AuthenticationMethodOTP, LockEntry{LockCount: 1,
+	automatic := tidgovernance.AccessState{}
+	putLockEntry(&automatic, providers.AuthenticationMethodOTP, tidgovernance.LockEntry{LockCount: 1,
 		UnlockAt: s.at(5 * time.Minute)})
 
-	postSuspension := AccessState{}
+	postSuspension := tidgovernance.AccessState{}
 	putLockEntry(&postSuspension, AuthenticationMethodAccount,
-		LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension})
+		tidgovernance.LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension})
 
-	suspended := AccessState{Suspend: &SuspendState{
+	suspended := tidgovernance.AccessState{Suspend: &tidgovernance.SuspendState{
 		SuspendedAt: s.at(-time.Hour), OperatorNote: "Credential exposure",
 	}}
 
 	suspendedAndLocked := suspended
-	putLockEntry(&suspendedAndLocked, providers.AuthenticationMethodOTP, LockEntry{UnlockAt: s.at(5 * time.Minute)})
+	putLockEntry(
+		&suspendedAndLocked,
+		providers.AuthenticationMethodOTP,
+		tidgovernance.LockEntry{UnlockAt: s.at(5 * time.Minute)},
+	)
 
-	noteless := AccessState{Suspend: &SuspendState{SuspendedAt: s.at(-time.Hour)}}
+	noteless := tidgovernance.AccessState{Suspend: &tidgovernance.SuspendState{SuspendedAt: s.at(-time.Hour)}}
 
-	byOwner := AccessState{OwnerSuspend: &OwnerSuspendState{SuspendedAt: s.at(-2 * time.Hour)}}
+	byOwner := tidgovernance.AccessState{
+		OwnerSuspend: &tidgovernance.OwnerSuspendState{SuspendedAt: s.at(-2 * time.Hour)},
+	}
 	byBoth := suspended
 	byBoth.OwnerSuspend = byOwner.OwnerSuspend
 
@@ -415,11 +440,11 @@ func (s *UtilsTestSuite) TestStatusDetailsDescribeTheHold() {
 	cases := []struct {
 		name   string
 		state  providers.EntityState
-		doc    AccessState
+		doc    tidgovernance.AccessState
 		status providers.AccessStatus
 		want   *providers.AccessStatusDetails
 	}{
-		{"nothing held", providers.EntityStateActive, AccessState{}, providers.AccessStatusActive, nil},
+		{"nothing held", providers.EntityStateActive, tidgovernance.AccessState{}, providers.AccessStatusActive, nil},
 		{"an automatic lock names its authentication_method and when it lifts", providers.EntityStateActive,
 			automatic, providers.AccessStatusLocked, &providers.AccessStatusDetails{
 				Reason: providers.AccessHoldReasonFailedAttempts,
@@ -437,7 +462,7 @@ func (s *UtilsTestSuite) TestStatusDetailsDescribeTheHold() {
 		{"the details follow the same precedence as the status", providers.EntityStateSuspended,
 			suspendedAndLocked, providers.AccessStatusSuspended, suspension},
 		{"a suspension known only from the column reports no circumstances", providers.EntityStateSuspended,
-			AccessState{}, providers.AccessStatusSuspended,
+			tidgovernance.AccessState{}, providers.AccessStatusSuspended,
 			&providers.AccessStatusDetails{Reason: providers.AccessHoldReasonAdministrativeSuspension,
 				AppliedBy: []providers.SuspensionAppliedBy{providers.SuspensionAppliedByOrganization}}},
 		{"an operator who gave no note produces none", providers.EntityStateSuspended, noteless,
@@ -452,13 +477,19 @@ func (s *UtilsTestSuite) TestStatusDetailsDescribeTheHold() {
 				Since:     s.at(-2 * time.Hour),
 				AppliedBy: []providers.SuspensionAppliedBy{providers.SuspensionAppliedByOwner},
 			}},
-		{"a cascaded suspension alone is reported as cascaded", providers.EntityStateActive,
-			AccessState{CascadeSuspend: &CascadeSuspendState{SuspendedAt: s.at(-3 * time.Hour)}},
-			providers.AccessStatusSuspended, &providers.AccessStatusDetails{
+		{
+			"a cascaded suspension alone is reported as cascaded",
+			providers.EntityStateActive,
+			tidgovernance.AccessState{
+				CascadeSuspend: &tidgovernance.CascadeSuspendState{SuspendedAt: s.at(-3 * time.Hour)},
+			},
+			providers.AccessStatusSuspended,
+			&providers.AccessStatusDetails{
 				Reason:    providers.AccessHoldReasonCascadedSuspension,
 				Since:     s.at(-3 * time.Hour),
 				AppliedBy: []providers.SuspensionAppliedBy{providers.SuspensionAppliedByCascade},
-			}},
+			},
+		},
 		{"both suspensions name both parties and report the organization's", providers.EntityStateSuspended,
 			byBoth, providers.AccessStatusSuspended, &providers.AccessStatusDetails{
 				Reason:       providers.AccessHoldReasonAdministrativeSuspension,
@@ -477,9 +508,13 @@ func (s *UtilsTestSuite) TestStatusDetailsDescribeTheHold() {
 }
 
 func (s *UtilsTestSuite) TestEveryLiveAuthenticationMethodLockIsReported() {
-	both := AccessState{}
-	putLockEntry(&both, providers.AuthenticationMethodOTP, LockEntry{LockCount: 1, UnlockAt: s.at(10 * time.Minute)})
-	putLockEntry(&both, providers.AuthenticationMethodCredential, LockEntry{LockCount: 2,
+	both := tidgovernance.AccessState{}
+	putLockEntry(
+		&both,
+		providers.AuthenticationMethodOTP,
+		tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(10 * time.Minute)},
+	)
+	putLockEntry(&both, providers.AuthenticationMethodCredential, tidgovernance.LockEntry{LockCount: 2,
 		UnlockAt: s.at(5 * time.Minute)})
 
 	report := reportFor(providers.EntityStateActive, both, s.now, lockEnforcement{})
@@ -492,10 +527,10 @@ func (s *UtilsTestSuite) TestEveryLiveAuthenticationMethodLockIsReported() {
 	}, report.Details.LockedMethods, "in the registry's order, so two reads agree")
 
 	// A lapsed entry stays in the document but is not reported.
-	oneLapsed := AccessState{}
-	putLockEntry(&oneLapsed, providers.AuthenticationMethodOTP, LockEntry{LockCount: 1,
+	oneLapsed := tidgovernance.AccessState{}
+	putLockEntry(&oneLapsed, providers.AuthenticationMethodOTP, tidgovernance.LockEntry{LockCount: 1,
 		UnlockAt: s.at(10 * time.Minute)})
-	putLockEntry(&oneLapsed, providers.AuthenticationMethodCredential, LockEntry{LockCount: 2,
+	putLockEntry(&oneLapsed, providers.AuthenticationMethodCredential, tidgovernance.LockEntry{LockCount: 2,
 		UnlockAt: s.at(-time.Minute)})
 
 	report = reportFor(providers.EntityStateActive, oneLapsed, s.now, lockEnforcement{})
@@ -507,9 +542,17 @@ func (s *UtilsTestSuite) TestEveryLiveAuthenticationMethodLockIsReported() {
 
 // The account-wide entry reports as the single account method, not as a list of methods.
 func (s *UtilsTestSuite) TestTheAccountEntryReportsAsOneMethod() {
-	doc := AccessState{}
-	putLockEntry(&doc, AuthenticationMethodAccount, LockEntry{LockCount: 1, UnlockAt: s.at(30 * time.Minute)})
-	putLockEntry(&doc, providers.AuthenticationMethodOTP, LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+	doc := tidgovernance.AccessState{}
+	putLockEntry(
+		&doc,
+		AuthenticationMethodAccount,
+		tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(30 * time.Minute)},
+	)
+	putLockEntry(
+		&doc,
+		providers.AuthenticationMethodOTP,
+		tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)},
+	)
 
 	report := reportFor(providers.EntityStateActive, doc, s.now, lockEnforcement{})
 	s.Require().NotNil(report.Details)
@@ -520,8 +563,12 @@ func (s *UtilsTestSuite) TestTheAccountEntryReportsAsOneMethod() {
 
 // A permanent lock reports no expiry.
 func (s *UtilsTestSuite) TestTheSentinelIsNeverReportedAsADate() {
-	held := AccessState{}
-	putLockEntry(&held, providers.AuthenticationMethodCredential, LockEntry{LockCount: 4, UnlockAt: permanentUnlockAt})
+	held := tidgovernance.AccessState{}
+	putLockEntry(
+		&held,
+		providers.AuthenticationMethodCredential,
+		tidgovernance.LockEntry{LockCount: 4, UnlockAt: permanentUnlockAt},
+	)
 
 	details := reportFor(providers.EntityStateActive, held, s.now, lockEnforcement{}).Details
 	s.Require().NotNil(details)
@@ -533,8 +580,8 @@ func (s *UtilsTestSuite) TestTheSentinelIsNeverReportedAsADate() {
 
 // An entry under a method whose class is not lockable is not reported.
 func (s *UtilsTestSuite) TestAnUnlockableMethodIsNotReported() {
-	doc := AccessState{}
-	putLockEntry(&doc, providers.AuthenticationMethodPasskey, LockEntry{UnlockAt: s.at(5 * time.Minute)})
+	doc := tidgovernance.AccessState{}
+	putLockEntry(&doc, providers.AuthenticationMethodPasskey, tidgovernance.LockEntry{UnlockAt: s.at(5 * time.Minute)})
 
 	report := reportFor(providers.EntityStateActive, doc, s.now, lockEnforcement{})
 	s.Equal(providers.AccessStatusActive, report.Value)
@@ -543,8 +590,12 @@ func (s *UtilsTestSuite) TestAnUnlockableMethodIsNotReported() {
 
 // A lock whose policy is switched off is not reported, since the runtime admits past it.
 func (s *UtilsTestSuite) TestAnUnenforcedMethodIsNotReported() {
-	var doc AccessState
-	putLockEntry(&doc, providers.AuthenticationMethodCredential, LockEntry{UnlockAt: s.at(5 * time.Minute)})
+	var doc tidgovernance.AccessState
+	putLockEntry(
+		&doc,
+		providers.AuthenticationMethodCredential,
+		tidgovernance.LockEntry{UnlockAt: s.at(5 * time.Minute)},
+	)
 	off := newTestLockEnforcement(map[providers.AuthenticationMethod]struct{}{
 		providers.AuthenticationMethodCredential: {}})
 
@@ -555,9 +606,13 @@ func (s *UtilsTestSuite) TestAnUnenforcedMethodIsNotReported() {
 }
 
 func (s *UtilsTestSuite) TestOnlyTheUnenforcedMethodIsDropped() {
-	var doc AccessState
-	putLockEntry(&doc, providers.AuthenticationMethodCredential, LockEntry{UnlockAt: s.at(5 * time.Minute)})
-	putLockEntry(&doc, providers.AuthenticationMethodOTP, LockEntry{UnlockAt: s.at(5 * time.Minute)})
+	var doc tidgovernance.AccessState
+	putLockEntry(
+		&doc,
+		providers.AuthenticationMethodCredential,
+		tidgovernance.LockEntry{UnlockAt: s.at(5 * time.Minute)},
+	)
+	putLockEntry(&doc, providers.AuthenticationMethodOTP, tidgovernance.LockEntry{UnlockAt: s.at(5 * time.Minute)})
 
 	report := reportFor(providers.EntityStateActive, doc, s.now, newTestLockEnforcement(
 		map[providers.AuthenticationMethod]struct{}{providers.AuthenticationMethodCredential: {}}))
@@ -570,7 +625,7 @@ func (s *UtilsTestSuite) TestOnlyTheUnenforcedMethodIsDropped() {
 // The post-suspension hold is reported regardless of enforcement, since it is enforced regardless of
 // the lockout setting.
 func (s *UtilsTestSuite) TestAnAccountWideHoldIsReportedEvenWhenNoMethodMethodIs() {
-	doc := AccessState{Lock: LockState{Account: &LockEntry{
+	doc := tidgovernance.AccessState{Lock: tidgovernance.LockState{Account: &tidgovernance.LockEntry{
 		UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension,
 	}}}
 
@@ -582,7 +637,9 @@ func (s *UtilsTestSuite) TestAnAccountWideHoldIsReportedEvenWhenNoMethodMethodIs
 
 // An account-wide failure lock follows enforcement, as the check does.
 func (s *UtilsTestSuite) TestAnUnenforcedAccountWideFailureLockIsNotReported() {
-	doc := AccessState{Lock: LockState{Account: &LockEntry{LockCount: 3, UnlockAt: permanentUnlockAt}}}
+	doc := tidgovernance.AccessState{
+		Lock: tidgovernance.LockState{Account: &tidgovernance.LockEntry{LockCount: 3, UnlockAt: permanentUnlockAt}},
+	}
 
 	report := reportFor(providers.EntityStateActive, doc, s.now, newTestLockEnforcement(
 		map[providers.AuthenticationMethod]struct{}{AuthenticationMethodAccount: {}}))
@@ -866,7 +923,7 @@ func (s *UtilsTestSuite) TestATemporaryLockFillsItsFacts() {
 	}
 
 	_, data := lockTemplateFor(testLockTemplates(), providers.AuthenticationMethodCredential,
-		LockEpisode{Duration: time.Minute, UnlockAt: "2026-10-08T15:35:00+05:30"})
+		tidgovernance.LockEpisode{Duration: time.Minute, UnlockAt: "2026-10-08T15:35:00+05:30"})
 	s.Equal("2026-10-08 10:05", data[templateKeyUnlockTime], "an offset unlock time is written in UTC")
 }
 
@@ -876,7 +933,7 @@ func (s *UtilsTestSuite) TestTheDurationIsTheCommittedEpisodes() {
 		15 * time.Minute: "15 minutes", time.Hour: "1 hour", 24 * time.Hour: "24 hours", 90 * time.Second: "90 seconds",
 	} {
 		_, data := lockTemplateFor(testLockTemplates(), providers.AuthenticationMethodCredential,
-			LockEpisode{Duration: duration, UnlockAt: "2026-10-08T10:05:00Z"})
+			tidgovernance.LockEpisode{Duration: duration, UnlockAt: "2026-10-08T10:05:00Z"})
 		s.Equal(want, data[templateKeyLockDuration])
 	}
 }
@@ -885,7 +942,7 @@ func (s *UtilsTestSuite) TestTheDurationIsTheCommittedEpisodes() {
 // no duration or unlock time. An override that sets only the expiring template keeps the default
 // permanent one.
 func (s *UtilsTestSuite) TestAPermanentLockRendersItsOwnTemplate() {
-	for name, episode := range map[string]LockEpisode{
+	for name, episode := range map[string]tidgovernance.LockEpisode{
 		"the permanent sentinel": {UnlockAt: permanentUnlockAt},
 		"no duration":            {UnlockAt: "2026-10-08T10:05:00Z"},
 		"an unreadable time":     {Duration: time.Minute, UnlockAt: "soon"},
@@ -905,7 +962,11 @@ func (s *UtilsTestSuite) TestAPermanentLockRendersItsOwnTemplate() {
 
 	email := testLockTemplates()
 	email.Templates.Account.Permanent = ""
-	handle, _ := lockTemplateFor(email, AuthenticationMethodAccount, LockEpisode{UnlockAt: permanentUnlockAt})
+	handle, _ := lockTemplateFor(
+		email,
+		AuthenticationMethodAccount,
+		tidgovernance.LockEpisode{UnlockAt: permanentUnlockAt},
+	)
 	s.Equal("authentication-method-locked-permanent", handle, "an omitted account override keeps the default")
 }
 
@@ -919,7 +980,11 @@ func (s *UtilsTestSuite) TestAMethodOverrideReplacesTheDefaults() {
 	s.Equal("otp-locked", handle)
 	s.Equal("otp", data[templateKeyLockedAuthenticationMethod])
 
-	handle, _ = lockTemplateFor(email, providers.AuthenticationMethodOTP, LockEpisode{UnlockAt: permanentUnlockAt})
+	handle, _ = lockTemplateFor(
+		email,
+		providers.AuthenticationMethodOTP,
+		tidgovernance.LockEpisode{UnlockAt: permanentUnlockAt},
+	)
 	s.Equal("otp-locked-permanent", handle)
 
 	handle, _ = lockTemplateFor(email, providers.AuthenticationMethodCredential, testLockEpisode())
@@ -941,7 +1006,7 @@ func (s *UtilsTestSuite) TestNoTemplateLeavesTheHandleEmpty() {
 
 // readOf derives the management read of a hydrated entity with the given runtime attributes, with every
 // recorded lock enforced.
-func (s *UtilsTestSuite) readOf(state providers.EntityState, runtimeAttrs string) AccessRead {
+func (s *UtilsTestSuite) readOf(state providers.EntityState, runtimeAttrs string) tidgovernance.AccessRead {
 	entity := providers.Entity{ID: "e1", Category: providers.EntityCategoryUser, State: state}
 	if runtimeAttrs != "" {
 		entity.RuntimeAttributes = json.RawMessage(runtimeAttrs)
@@ -1002,7 +1067,10 @@ func (s *UtilsTestSuite) TestAccessReadReportsByTheGivenTime() {
 
 // readWithLifespan derives the management read of an agent with the given state, runtime attributes,
 // and stored validUntil.
-func (s *UtilsTestSuite) readWithLifespan(state providers.EntityState, runtimeAttrs, validUntil string) AccessRead {
+func (s *UtilsTestSuite) readWithLifespan(
+	state providers.EntityState,
+	runtimeAttrs, validUntil string,
+) tidgovernance.AccessRead {
 	entity := providers.Entity{ID: "agent-1", Category: providers.EntityCategoryAgent, State: state,
 		SystemAttributes: json.RawMessage(`{"validUntil":"` + validUntil + `"}`)}
 	if runtimeAttrs != "" {

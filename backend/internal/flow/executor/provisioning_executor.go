@@ -13,6 +13,9 @@ import (
 	"strconv"
 	"strings"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -136,7 +139,7 @@ func (p *provisioningExecutor) Execute(ctx *providers.NodeContext) (*providers.E
 
 	// An agent is created by an administrator, or registered by a user as a personal agent that acts
 	// for them. Self-registration never creates an agent that acts with its own authority.
-	if category == entitytype.TypeCategoryAgent && ctx.FlowType != providers.FlowTypeAdministration {
+	if category == tidentitytype.TypeCategoryAgent && ctx.FlowType != providers.FlowTypeAdministration {
 		if ctx.FlowType != providers.FlowTypeRegistration {
 			return execResp, fmt.Errorf("agent provisioning is not supported in a %s flow", ctx.FlowType)
 		}
@@ -183,7 +186,7 @@ func (p *provisioningExecutor) Execute(ctx *providers.NodeContext) (*providers.E
 	// before prompting for attributes. With cross-OU provisioning, holders in other OUs do not count,
 	// so registering into an OU where nobody holds the link provisions a new user with it. An agent is
 	// never linked to a federated identity: one in the flow belongs to the user who signed in.
-	if isSelfRegistering(ctx) && category != entitytype.TypeCategoryAgent {
+	if isSelfRegistering(ctx) && category != tidentitytype.TypeCategoryAgent {
 		if federated := federatedIdentityFrom(ctx); federated != nil {
 			holderIDs, err := p.registrationLinkHolders(ctx, category, federated, execResp)
 			if err != nil {
@@ -223,7 +226,7 @@ func (p *provisioningExecutor) Execute(ctx *providers.NodeContext) (*providers.E
 		execResp.Error = svcErr
 		return execResp, nil
 	}
-	if category == entitytype.TypeCategoryUser {
+	if category == tidentitytype.TypeCategoryUser {
 		execResp.RuntimeData[userAttributeUserID] = entityID
 	}
 
@@ -239,7 +242,7 @@ func isSelfRegistering(ctx *providers.NodeContext) bool {
 // registrationLinkHolders returns the users holding the federated identity's link that count against
 // registering it. With cross-OU provisioning only holders in the target OU count.
 func (p *provisioningExecutor) registrationLinkHolders(ctx *providers.NodeContext,
-	category entitytype.TypeCategory, federated *core.ExternalIdentity,
+	category tidentitytype.TypeCategory, federated *core.ExternalIdentity,
 	execResp *providers.ExecutorResponse) ([]string, error) {
 	holders, epErr := p.entityProvider.GetLinkedEntities(ctx.Context, federated.IdpID, federated.Sub)
 	if epErr != nil {
@@ -275,7 +278,7 @@ func (p *provisioningExecutor) registrationLinkHolders(ctx *providers.NodeContex
 // registering an existing user is allowed, and fails it otherwise. It returns an error only for a
 // server fault while binding the holder.
 func (p *provisioningExecutor) applyExistingLinkHolderRules(ctx *providers.NodeContext,
-	category entitytype.TypeCategory, holderIDs []string, execResp *providers.ExecutorResponse,
+	category tidentitytype.TypeCategory, holderIDs []string, execResp *providers.ExecutorResponse,
 	logger *log.Logger) error {
 	logger.Debug(ctx.Context, "Federated identity is already linked to a user",
 		log.Int("holderCount", len(holderIDs)))
@@ -301,12 +304,12 @@ func (p *provisioningExecutor) applyExistingLinkHolderRules(ctx *providers.NodeC
 
 // categoryFromContext resolves the category a provisioning node works on: the one a type resolver
 // put in the runtime data, or the default category when no resolver ran.
-func categoryFromContext(ctx *providers.NodeContext) (entitytype.TypeCategory, error) {
+func categoryFromContext(ctx *providers.NodeContext) (tidentitytype.TypeCategory, error) {
 	name := ctx.RuntimeData[categoryNameKey]
 	if name == "" {
 		return defaultProvisioningCategory, nil
 	}
-	category := entitytype.TypeCategory(name)
+	category := tidentitytype.TypeCategory(name)
 	if !category.IsValid() {
 		return "", fmt.Errorf("invalid category: %s", name)
 	}
@@ -318,7 +321,7 @@ func categoryFromContext(ctx *providers.NodeContext) (entitytype.TypeCategory, e
 // already matches. It returns the attributes to create the entity with. A false proceed means
 // execResp already carries the outcome of the node.
 func (p *provisioningExecutor) prepareProvisioning(ctx *providers.NodeContext,
-	category entitytype.TypeCategory, execResp *providers.ExecutorResponse, logger *log.Logger,
+	category tidentitytype.TypeCategory, execResp *providers.ExecutorResponse, logger *log.Logger,
 ) (map[string]interface{}, bool, error) {
 	if !p.hasRequiredInputs(ctx, category, execResp) {
 		if execResp.Status == providers.ExecFailure {
@@ -337,7 +340,7 @@ func (p *provisioningExecutor) prepareProvisioning(ctx *providers.NodeContext,
 	// A federated sign-in creates the user even with no attribute to save, as when its connection keeps
 	// the attributes to the session, so its link is kept.
 	if len(identifyingAttrs) == 0 && len(credentialAttrs) == 0 &&
-		!hasRecordValues(ctx, category) && (category != entitytype.TypeCategoryUser ||
+		!hasRecordValues(ctx, category) && (category != tidentitytype.TypeCategoryUser ||
 		federatedIdentityFrom(ctx) == nil) {
 		logger.Debug(ctx.Context, "No entity attributes provided for provisioning")
 		execResp.Status = providers.ExecFailure
@@ -369,10 +372,10 @@ func (p *provisioningExecutor) prepareProvisioning(ctx *providers.NodeContext,
 // schema declares every attribute optional and none is supplied. Identification is skipped rather
 // than attempted, since an empty filter matches on nothing rather than on everything.
 func (p *provisioningExecutor) resolveExistingEntity(ctx *providers.NodeContext,
-	category entitytype.TypeCategory, identifyingAttrs map[string]interface{},
+	category tidentitytype.TypeCategory, identifyingAttrs map[string]interface{},
 	execResp *providers.ExecutorResponse, logger *log.Logger,
 ) (bool, error) {
-	if category == entitytype.TypeCategoryUser {
+	if category == tidentitytype.TypeCategoryUser {
 		if resolvedID := p.GetUserIDFromContext(ctx, execResp, p.authnProvider); resolvedID != "" {
 			return p.handleExistingEntity(ctx, category, resolvedID, execResp, logger)
 		}
@@ -425,13 +428,13 @@ func (p *provisioningExecutor) resolveExistingEntity(ctx *providers.NodeContext,
 
 // createEntity provisions the entity through the management service its category owns, and returns
 // the identifier the store assigned.
-func (p *provisioningExecutor) createEntity(ctx *providers.NodeContext, category entitytype.TypeCategory,
+func (p *provisioningExecutor) createEntity(ctx *providers.NodeContext, category tidentitytype.TypeCategory,
 	attributes map[string]interface{}, execResp *providers.ExecutorResponse,
 	logger *log.Logger) (string, *tidcommon.ServiceError) {
 	var entityID string
 
 	switch category {
-	case entitytype.TypeCategoryUser:
+	case tidentitytype.TypeCategoryUser:
 		createdUser, svcErr := p.createUserInStore(ctx, attributes)
 		if svcErr != nil {
 			return "", p.handleCreateEntityError(ctx, category, svcErr, logger)
@@ -439,7 +442,7 @@ func (p *provisioningExecutor) createEntity(ctx *providers.NodeContext, category
 		if createdUser != nil {
 			entityID = createdUser.ID
 		}
-	case entitytype.TypeCategoryAgent:
+	case tidentitytype.TypeCategoryAgent:
 		createdAgent, svcErr := p.createAgentInStore(ctx, attributes)
 		if svcErr != nil {
 			return "", p.handleCreateEntityError(ctx, category, svcErr, logger)
@@ -467,7 +470,7 @@ func (p *provisioningExecutor) createEntity(ctx *providers.NodeContext, category
 // completeProvisioning runs the steps that follow a create: group and role assignment,
 // authentication as the provisioned entity, and the runtime flags the rest of the flow reads.
 func (p *provisioningExecutor) completeProvisioning(ctx *providers.NodeContext,
-	category entitytype.TypeCategory, entityID string, execResp *providers.ExecutorResponse,
+	category tidentitytype.TypeCategory, entityID string, execResp *providers.ExecutorResponse,
 	logger *log.Logger) *providers.ExecutorResponse {
 	if err := p.assignGroupsAndRoles(ctx, category, entityID); err != nil {
 		logger.Error(ctx.Context, "Failed to assign groups and roles to the provisioned entity",
@@ -480,7 +483,7 @@ func (p *provisioningExecutor) completeProvisioning(ctx *providers.NodeContext,
 
 	// An agent is never the flow's signed-in entity: whoever created it, or the user who registered it,
 	// stays signed in.
-	if category != entitytype.TypeCategoryAgent {
+	if category != tidentitytype.TypeCategoryAgent {
 		p.authenticateProvisionedEntity(ctx, category, entityID, execResp)
 		if execResp.Status == providers.ExecFailure {
 			return execResp
@@ -500,7 +503,7 @@ func (p *provisioningExecutor) completeProvisioning(ctx *providers.NodeContext,
 // authenticateProvisionedEntity authenticates the newly provisioned entity and updates the
 // executor response.
 func (p *provisioningExecutor) authenticateProvisionedEntity(ctx *providers.NodeContext,
-	category entitytype.TypeCategory, entityID string, execResp *providers.ExecutorResponse) {
+	category tidentitytype.TypeCategory, entityID string, execResp *providers.ExecutorResponse) {
 	if svcErr := authenticateEntityByID(ctx, p.authnProvider, entityID, execResp.AuthUser, execResp,
 		true); svcErr != nil {
 		execResp.Status = providers.ExecFailure
@@ -544,7 +547,7 @@ func (p *provisioningExecutor) handleNonProvisionableEntityInRegistration(ctx *p
 // handleExistingEntity handles the case where an entity with the given ID already exists.
 // Returns true if provisioning should proceed (cross-OU case), false if execution should stop.
 func (p *provisioningExecutor) handleExistingEntity(ctx *providers.NodeContext,
-	category entitytype.TypeCategory, entityID string, execResp *providers.ExecutorResponse,
+	category tidentitytype.TypeCategory, entityID string, execResp *providers.ExecutorResponse,
 	logger *log.Logger) (bool, error) {
 	logger.Debug(ctx.Context, "Entity already exists", log.MaskedString(log.LoggerKeyEntityID, entityID))
 
@@ -604,7 +607,7 @@ func (p *provisioningExecutor) handleExistingEntity(ctx *providers.NodeContext,
 // provisioning is allowed. It searches for all matching entities and returns the ID of the one in
 // the target OU, or nil if none exists there.
 func (p *provisioningExecutor) resolveAmbiguousEntityForProvisioning(ctx *providers.NodeContext,
-	category entitytype.TypeCategory, identifyingAttrs map[string]interface{}) (*string, error) {
+	category tidentitytype.TypeCategory, identifyingAttrs map[string]interface{}) (*string, error) {
 	logger := p.logger.With(log.String(log.LoggerKeyExecutionID, ctx.ExecutionID))
 
 	// Deployment-wide like the existence lookup: the holders may all be outside a sign-in boundary.
@@ -660,7 +663,7 @@ func (p *provisioningExecutor) HasRequiredInputs(ctx *providers.NodeContext,
 // maxPerPrompt caps the forwarded prompt batch after this list is built.
 // includeOptional only affects optional non-credential attrs.
 func (p *provisioningExecutor) hasRequiredInputs(ctx *providers.NodeContext,
-	category entitytype.TypeCategory, execResp *providers.ExecutorResponse) bool {
+	category tidentitytype.TypeCategory, execResp *providers.ExecutorResponse) bool {
 	logger := p.logger.With(log.String(log.LoggerKeyExecutionID, ctx.ExecutionID))
 	logger.Debug(ctx.Context, "Checking inputs for the provisioning executor")
 
@@ -822,7 +825,7 @@ func (p *provisioningExecutor) buildMissingInputs(
 // entity type of the given category. allowCredential and allowNonCredential control which
 // attribute classes are returned.
 func (p *provisioningExecutor) fetchSchemaAttributes(
-	ctx *providers.NodeContext, category entitytype.TypeCategory, allowCredential, allowNonCredential bool,
+	ctx *providers.NodeContext, category tidentitytype.TypeCategory, allowCredential, allowNonCredential bool,
 ) ([]entitytype.AttributeInfo, error) {
 	if p.entityTypeService == nil {
 		return nil, nil
@@ -920,7 +923,7 @@ func (p *provisioningExecutor) isAttrSatisfied(ctx *providers.NodeContext, extId
 // then from the external identity's claims. Non-credential values are converted to the type declared by
 // the schema attribute.
 func (p *provisioningExecutor) getAttributesForProvisioning(
-	ctx *providers.NodeContext, category entitytype.TypeCategory,
+	ctx *providers.NodeContext, category tidentitytype.TypeCategory,
 ) (identifyingAttrs map[string]interface{}, credentialAttrs map[string]interface{}, err error) {
 	schemaAttrs, fetchErr := p.fetchSchemaAttributes(ctx, category, true, true)
 	if fetchErr != nil {
@@ -977,19 +980,19 @@ func (p *provisioningExecutor) createUserInStore(nodeCtx *providers.NodeContext,
 
 	if p.userMgtProvider == nil {
 		logger.Error(nodeCtx.Context, "User management provider is not configured")
-		return nil, errForEntityCategory(ErrProvisioningFailed, entitytype.TypeCategoryUser)
+		return nil, errForEntityCategory(ErrProvisioningFailed, tidentitytype.TypeCategoryUser)
 	}
 
-	targetRef, err := p.getTargetEntityRef(nodeCtx, entitytype.TypeCategoryUser)
+	targetRef, err := p.getTargetEntityRef(nodeCtx, tidentitytype.TypeCategoryUser)
 	if err != nil {
 		logger.Error(nodeCtx.Context, "Failed to resolve the provisioning target", log.Error(err))
-		return nil, errForEntityCategory(ErrProvisioningFailed, entitytype.TypeCategoryUser)
+		return nil, errForEntityCategory(ErrProvisioningFailed, tidentitytype.TypeCategoryUser)
 	}
 
 	attributesJSON, err := json.Marshal(userAttributes)
 	if err != nil {
 		logger.Error(nodeCtx.Context, "Failed to marshal user attributes", log.Error(err))
-		return nil, errForEntityCategory(ErrProvisioningFailed, entitytype.TypeCategoryUser)
+		return nil, errForEntityCategory(ErrProvisioningFailed, tidentitytype.TypeCategoryUser)
 	}
 
 	user := &providers.User{
@@ -1024,19 +1027,19 @@ func (p *provisioningExecutor) createAgentInStore(nodeCtx *providers.NodeContext
 
 	if p.agentMgtProvider == nil {
 		logger.Error(nodeCtx.Context, "Agent management provider is not configured")
-		return nil, errForEntityCategory(ErrProvisioningFailed, entitytype.TypeCategoryAgent)
+		return nil, errForEntityCategory(ErrProvisioningFailed, tidentitytype.TypeCategoryAgent)
 	}
 
-	targetRef, err := p.getTargetEntityRef(nodeCtx, entitytype.TypeCategoryAgent)
+	targetRef, err := p.getTargetEntityRef(nodeCtx, tidentitytype.TypeCategoryAgent)
 	if err != nil {
 		logger.Error(nodeCtx.Context, "Failed to resolve the provisioning target", log.Error(err))
-		return nil, errForEntityCategory(ErrProvisioningFailed, entitytype.TypeCategoryAgent)
+		return nil, errForEntityCategory(ErrProvisioningFailed, tidentitytype.TypeCategoryAgent)
 	}
 
 	attributesJSON, err := json.Marshal(agentAttributes)
 	if err != nil {
 		logger.Error(nodeCtx.Context, "Failed to marshal agent attributes", log.Error(err))
-		return nil, errForEntityCategory(ErrProvisioningFailed, entitytype.TypeCategoryAgent)
+		return nil, errForEntityCategory(ErrProvisioningFailed, tidentitytype.TypeCategoryAgent)
 	}
 
 	delegated, flagErr := agentDelegation(nodeCtx)
@@ -1248,7 +1251,7 @@ func addAgentDataToResponse(execResp *providers.ExecutorResponse, agent *provide
 // flow-facing wording it already had.
 func (p *provisioningExecutor) handleCreateEntityError(
 	ctx *providers.NodeContext,
-	category entitytype.TypeCategory,
+	category tidentitytype.TypeCategory,
 	svcErr *tidcommon.ServiceError,
 	logger *log.Logger,
 ) *tidcommon.ServiceError {
@@ -1265,7 +1268,7 @@ func (p *provisioningExecutor) handleCreateEntityError(
 
 // getTargetEntityRef retrieves the target entity reference (entity type and OU ID) for provisioning.
 func (p *provisioningExecutor) getTargetEntityRef(ctx *providers.NodeContext,
-	category entitytype.TypeCategory) (*entityRef, error) {
+	category tidentitytype.TypeCategory) (*entityRef, error) {
 	ouID, err := p.getOUID(ctx)
 	if err != nil {
 		return nil, err
@@ -1306,7 +1309,7 @@ func (p *provisioningExecutor) getTargetEntityRef(ctx *providers.NodeContext,
 }
 
 // entityTypeOUID returns the organization unit that owns the named entity type.
-func (p *provisioningExecutor) entityTypeOUID(ctx *providers.NodeContext, category entitytype.TypeCategory,
+func (p *provisioningExecutor) entityTypeOUID(ctx *providers.NodeContext, category tidentitytype.TypeCategory,
 	handle string) (string, error) {
 	if p.entityTypeService == nil {
 		return "", errors.New("entity type service is not configured")
@@ -1361,7 +1364,7 @@ func (p *provisioningExecutor) getEntityType(ctx *providers.NodeContext) string 
 // If no group or role is configured, the assignments are skipped.
 func (p *provisioningExecutor) assignGroupsAndRoles(
 	ctx *providers.NodeContext,
-	category entitytype.TypeCategory,
+	category tidentitytype.TypeCategory,
 	entityID string,
 ) error {
 	logger := p.logger.With(log.String(log.LoggerKeyExecutionID, ctx.ExecutionID))
@@ -1381,14 +1384,19 @@ func (p *provisioningExecutor) assignGroupsAndRoles(
 
 	if len(groupIDs) > 0 {
 		if svcErr := p.groupService.AddMembersToGroups(ctx.Context,
-			[]group.Member{{ID: entityID, Type: traitsFor(category).groupMemberType}}, groupIDs); svcErr != nil {
+			[]tidgroup.Member{{ID: entityID, Type: traitsFor(category).groupMemberType}}, groupIDs); svcErr != nil {
 			return fmt.Errorf("group assignment failed: %s", svcErr.Error.DefaultValue)
 		}
 	}
 
 	if len(roleIDs) > 0 {
-		if svcErr := p.roleAssignmentService.AddAssigneesToRoles(ctx.Context,
-			[]role.RoleAssignment{{ID: entityID, Type: traitsFor(category).roleAssigneeType}}, roleIDs); svcErr != nil {
+		if svcErr := p.roleAssignmentService.AddAssigneesToRoles(
+			ctx.Context,
+			[]tidrole.RoleAssignment{
+				{ID: entityID, Type: traitsFor(category).roleAssigneeType},
+			},
+			roleIDs,
+		); svcErr != nil {
 			return fmt.Errorf("role assignment failed: %s", svcErr.Error.DefaultValue)
 		}
 	}
@@ -1447,7 +1455,7 @@ func splitTrimmed(s string) []string {
 // getDefaultEntityRef resolves the provisioning target when the flow put none in runtime data.
 // A nil ref means the target could not be resolved automatically, which is not an error.
 func (p *provisioningExecutor) getDefaultEntityRef(ctx *providers.NodeContext,
-	category entitytype.TypeCategory) (*entityRef, error) {
+	category tidentitytype.TypeCategory) (*entityRef, error) {
 	logger := p.logger.With(log.String(log.LoggerKeyExecutionID, ctx.ExecutionID))
 	logger.Debug(ctx.Context, "Resolving the entity type for automatic provisioning")
 
@@ -1478,7 +1486,7 @@ func (p *provisioningExecutor) getDefaultEntityRef(ctx *providers.NodeContext,
 // runtime data: those the application admits for the category that also permit self-registration.
 // An application admitting none provisions nothing, whichever category it is.
 func (p *provisioningExecutor) selfRegistrableEntityTypes(ctx *providers.NodeContext,
-	category entitytype.TypeCategory) ([]entitytype.EntityType, error) {
+	category tidentitytype.TypeCategory) ([]tidentitytype.EntityType, error) {
 	logger := p.logger.With(log.String(log.LoggerKeyExecutionID, ctx.ExecutionID))
 
 	if p.entityTypeService == nil {
@@ -1492,7 +1500,7 @@ func (p *provisioningExecutor) selfRegistrableEntityTypes(ctx *providers.NodeCon
 		return nil, nil
 	}
 
-	types := make([]entitytype.EntityType, 0, len(allowed))
+	types := make([]tidentitytype.EntityType, 0, len(allowed))
 	for _, handle := range allowed {
 		entityType, svcErr := p.entityTypeService.GetEntityTypeByHandle(ctx.Context, category, handle)
 		if svcErr != nil {

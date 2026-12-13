@@ -15,6 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/thunder-id/thunderid/internal/system/config"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 )
@@ -25,7 +26,7 @@ type DeclarativeResourceTestSuite struct {
 	suite.Suite
 	svc      *SharingServiceInterfaceMock
 	seeds    *policySeeder
-	declared []PolicyRequest
+	declared []tidsharing.PolicyRequest
 }
 
 func TestDeclarativeResourceTestSuite(t *testing.T) {
@@ -47,10 +48,10 @@ func (s *DeclarativeResourceTestSuite) acceptDeclarations() {
 	s.svc.EXPECT().
 		CreateDeclarativePolicy(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		RunAndReturn(func(
-			_ context.Context, _ ResourceType, _, _ string, req PolicyRequest,
-		) (Policy, *tidcommon.ServiceError) {
+			_ context.Context, _ tidsharing.ResourceType, _, _ string, req tidsharing.PolicyRequest,
+		) (tidsharing.Policy, *tidcommon.ServiceError) {
 			s.declared = append(s.declared, req)
-			return Policy{ID: req.ID}, nil
+			return tidsharing.Policy{ID: req.ID}, nil
 		})
 }
 
@@ -59,7 +60,7 @@ func (s *DeclarativeResourceTestSuite) acceptDeclarations() {
 func (s *DeclarativeResourceTestSuite) refuseDeclarations(svcErr *tidcommon.ServiceError) {
 	s.svc.EXPECT().
 		CreateDeclarativePolicy(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-		Return(Policy{}, svcErr).Once()
+		Return(tidsharing.Policy{}, svcErr).Once()
 }
 
 // declaredDocument is the sharing half of one document, carrying two policies: the owner's, and a
@@ -70,7 +71,7 @@ func declaredDocument() *DeclaredResourcePolicies {
 		ResourceID:   testResource,
 		ResourceName: "the-resource",
 		OwningOUID:   ownerOU,
-		Policies: []PolicyRequest{
+		Policies: []tidsharing.PolicyRequest{
 			{ID: declaredID, AllUnits: allUnits()},
 			{
 				ID:             "a-second-policy",
@@ -187,7 +188,7 @@ func (s *DeclarativeResourceTestSuite) TestLoadingWithoutAFileStoreIsANoOp() {
 // itself: the overlay list fields are pointers because absent and empty mean opposite things, and
 // a document has to be able to say each.
 func (s *DeclarativeResourceTestSuite) TestADocumentSaysAbsentAndEmptyApart() {
-	var policy PolicyRequest
+	var policy tidsharing.PolicyRequest
 	s.Require().NoError(yaml.Unmarshal([]byte(`
 id: `+declaredID+`
 childUnits:
@@ -201,7 +202,7 @@ childUnits:
 
 	s.Equal(declaredID, policy.ID)
 	s.Require().NotNil(policy.ChildUnits)
-	s.Equal(ChildUnitsAll, policy.ChildUnits.Mode)
+	s.Equal(tidsharing.ChildUnitsAll, policy.ChildUnits.Mode)
 
 	s.Require().Len(policy.ChildUnits.OverlayRules, 1)
 	rule := policy.ChildUnits.OverlayRules["permissions"]
@@ -216,7 +217,7 @@ childUnits:
 // Each named unit states its own reach and carries its own terms, so a document says both per unit
 // rather than once for the policy, while a blanket section says its terms once for everything.
 func (s *DeclarativeResourceTestSuite) TestEachNamedUnitKeepsItsOwnReachAndTerms() {
-	var policy PolicyRequest
+	var policy tidsharing.PolicyRequest
 	s.Require().NoError(yaml.Unmarshal([]byte(`
 id: `+declaredID+`
 childUnits:
@@ -238,20 +239,20 @@ otherTreeRoots:
 `), &policy))
 
 	s.Nil(policy.AllUnits, "a section the document leaves out is not stated")
-	s.Equal(&ChildUnitsRequest{
-		Mode: ChildUnitsSelected,
-		Units: []ChildUnitRequest{
-			{OUID: childOU, Reach: ReachSubtree},
+	s.Equal(&tidsharing.ChildUnitsRequest{
+		Mode: tidsharing.ChildUnitsSelected,
+		Units: []tidsharing.ChildUnitRequest{
+			{OUID: childOU, Reach: tidsharing.ReachSubtree},
 			{
-				OUID: nestedOwnerOU, Reach: ReachUnit,
-				OverlayRules: map[string]OverlayRule{"permissions": {Editable: true}},
+				OUID: nestedOwnerOU, Reach: tidsharing.ReachUnit,
+				OverlayRules: map[string]tidsharing.OverlayRule{"permissions": {Editable: true}},
 			},
 		},
 	}, policy.ChildUnits)
-	s.Equal(&OtherTreeRootsRequest{
-		Mode:          OtherTreeRootsAll,
+	s.Equal(&tidsharing.OtherTreeRootsRequest{
+		Mode:          tidsharing.OtherTreeRootsAll,
 		ExcludedOUIDs: []string{otherOU},
-		OverlayRules:  map[string]OverlayRule{"permissions": {Editable: false}},
+		OverlayRules:  map[string]tidsharing.OverlayRule{"permissions": {Editable: false}},
 	}, policy.OtherTreeRoots)
 }
 

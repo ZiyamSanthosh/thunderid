@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	tidtoken "github.com/thunder-id/thunderid/pkg/thunderid/services/token"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -30,7 +31,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/oauth/oauth2/constants"
 	"github.com/thunder-id/thunderid/internal/oauth/oauth2/dpop"
 	"github.com/thunder-id/thunderid/internal/oauth/oauth2/revocation"
-	"github.com/thunder-id/thunderid/internal/oauth/oauth2/tokenservice"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/tests/mocks/attributecachemock"
 	"github.com/thunder-id/thunderid/tests/mocks/authnprovider/managermock"
@@ -203,7 +203,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_NoScopes() {
 	token := s.createToken(claims)
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 
 	response, svcErr := s.userInfoService.GetUserInfo(context.Background(), token)
 	assert.NotNil(s.T(), svcErr)
@@ -219,7 +219,7 @@ func (s *UserInfoServiceTestSuite) assertInsufficientScope(
 	token := s.createToken(claims)
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 
 	response, svcErr := s.userInfoService.GetUserInfo(context.Background(), token)
 	assert.NotNil(s.T(), svcErr)
@@ -255,7 +255,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_ErrorFetchingUserAttributes()
 	token := s.createToken(claims)
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-err-123").Return(
 		nil, &tidcommon.InternalServerError)
 
@@ -285,7 +285,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_ErrorFetchingGroups() {
 		},
 	}
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-groups-123").Return(
 		nil, &tidcommon.InternalServerError)
 	s.mockInboundClient.On("GetOAuthClientByClientID", mock.Anything, "client123").Return(oauthApp, nil)
@@ -333,7 +333,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_Success_StandardScopes() {
 	}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-std-123").Return(
 		&attributecache.AttributeCache{ID: "cache-std-123", Attributes: userAttrs}, nil)
 	s.mockInboundClient.On("GetOAuthClientByClientID", mock.Anything, "client123").Return(oauthApp, nil)
@@ -382,7 +382,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_Success_WithGroups() {
 	}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-grp-123").Return(
 		&attributecache.AttributeCache{ID: "cache-grp-123", Attributes: userAttrs}, nil)
 	s.mockInboundClient.On("GetOAuthClientByClientID", mock.Anything, "client123").Return(oauthApp, nil)
@@ -438,7 +438,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_Success_WithScopeClaimsMappin
 	}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-scope-123").Return(
 		&attributecache.AttributeCache{ID: "cache-scope-123", Attributes: userAttrs}, nil)
 	s.mockInboundClient.On("GetOAuthClientByClientID", mock.Anything, "client123").Return(oauthApp, nil)
@@ -474,7 +474,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_Success_NoAppConfig() {
 	}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-noapp-123").Return(
 		&attributecache.AttributeCache{ID: "cache-noapp-123", Attributes: userAttrs}, nil)
 
@@ -518,7 +518,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_Success_RawJWTPassthrough() {
 	}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-rawjwt-123").Return(
 		&attributecache.AttributeCache{ID: "cache-rawjwt-123", Attributes: userAttrs}, nil)
 	s.mockInboundClient.On("GetOAuthClientByClientID", mock.Anything, "client123").Return(oauthApp, nil)
@@ -553,7 +553,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_MalformedClaimsRequest_Return
 	}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-badclaims-123").Return(
 		&attributecache.AttributeCache{ID: "cache-badclaims-123", Attributes: userAttrs}, nil)
 
@@ -580,7 +580,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_DeletedClientAnswersWithSubOn
 	userAttrs := map[string]interface{}{}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-anf-123").Return(
 		&attributecache.AttributeCache{ID: "cache-anf-123", Attributes: userAttrs}, nil)
 	s.mockInboundClient.On("GetOAuthClientByClientID", mock.Anything, "client123").
@@ -610,7 +610,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_ClientLookupFailureIsAServerE
 	}
 	token := s.createToken(claims)
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockInboundClient.On("GetOAuthClientByClientID", mock.Anything, "client123").
 		Return(nil, errors.New("lookup failed"))
 
@@ -659,7 +659,7 @@ func (s *UserInfoServiceTestSuite) heldAppToken(cacheID string) string {
 	}
 	token := s.createToken(claims)
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockInboundClient.EXPECT().GetOAuthClientByClientID(mock.Anything, "client123").
 		Return(&providers.OAuthClient{ID: "app-123", ClientID: "client123"}, nil).Once()
 	return token
@@ -707,7 +707,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_Success_GroupsNotInAllowedAtt
 	}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-gnaa-123").Return(
 		&attributecache.AttributeCache{ID: "cache-gnaa-123", Attributes: userAttrs}, nil)
 	s.mockInboundClient.On("GetOAuthClientByClientID", mock.Anything, "client123").Return(oauthApp, nil)
@@ -749,7 +749,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_Success_EmptyUserAttributes()
 	}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockInboundClient.On("GetOAuthClientByClientID", mock.Anything, "client123").Return(oauthApp, nil)
 
 	response, svcErr := s.userInfoService.GetUserInfo(context.Background(), token)
@@ -787,7 +787,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_ScopeExistsButNotString() {
 	token := s.createToken(claims)
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 
 	response, svcErr := s.userInfoService.GetUserInfo(context.Background(), token)
 	assert.NotNil(s.T(), svcErr)
@@ -813,7 +813,7 @@ func (s *UserInfoServiceTestSuite) testGetUserInfoInvalidClientID(clientIDValue 
 	}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-inv-cid-123").Return(
 		&attributecache.AttributeCache{ID: "cache-inv-cid-123", Attributes: userAttrs}, nil)
 
@@ -856,7 +856,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_GroupsWithNilOAuthApp() {
 	}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-nil-app-123").Return(
 		&attributecache.AttributeCache{ID: "cache-nil-app-123", Attributes: userAttrs}, nil)
 	response, svcErr := s.userInfoService.GetUserInfo(context.Background(), token)
@@ -891,7 +891,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_GroupsWithNilToken() {
 	}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-nil-tok-123").Return(
 		&attributecache.AttributeCache{ID: "cache-nil-tok-123", Attributes: userAttrs}, nil)
 	s.mockInboundClient.On("GetOAuthClientByClientID", mock.Anything, "client123").Return(oauthApp, nil)
@@ -932,7 +932,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_GroupsWithNilIDToken() {
 	}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-nil-idt-123").Return(
 		&attributecache.AttributeCache{ID: "cache-nil-idt-123", Attributes: userAttrs}, nil)
 	s.mockInboundClient.On("GetOAuthClientByClientID", mock.Anything, "client123").Return(oauthApp, nil)
@@ -981,7 +981,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_GroupsWithEmptyGroups() {
 	}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-eg-123").Return(
 		&attributecache.AttributeCache{ID: "cache-eg-123", Attributes: userAttrs}, nil)
 	s.mockInboundClient.On("GetOAuthClientByClientID", mock.Anything, "client123").Return(oauthApp, nil)
@@ -1013,7 +1013,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_ClientCredentialsGrant_Reject
 	token := s.createToken(claims)
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "client123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "client123", Claims: claims}, nil)
 
 	response, svcErr := s.userInfoService.GetUserInfo(context.Background(), token)
 	assert.NotNil(s.T(), svcErr)
@@ -1039,7 +1039,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_ExternalSubject_Rejected() {
 	token := s.createToken(claims)
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "external-user-1", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "external-user-1", Claims: claims}, nil)
 
 	response, svcErr := s.userInfoService.GetUserInfo(context.Background(), token)
 	assert.NotNil(s.T(), svcErr)
@@ -1085,7 +1085,7 @@ func (s *UserInfoServiceTestSuite) testGetUserInfoAllowedGrantType(grantTypeValu
 	}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-agt-123").Return(
 		&attributecache.AttributeCache{ID: "cache-agt-123", Attributes: userAttrs}, nil)
 	s.mockInboundClient.On("GetOAuthClientByClientID", mock.Anything, "client123").Return(oauthApp, nil)
@@ -1139,7 +1139,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_MissingOpenIDScope_WithOtherS
 	token := s.createToken(claims)
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 
 	response, svcErr := s.userInfoService.GetUserInfo(context.Background(), token)
 	assert.NotNil(s.T(), svcErr)
@@ -1173,7 +1173,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_OnlyOpenIDScope_Success() {
 	token := s.createToken(claims)
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-oid-only-123").Return(
 		&attributecache.AttributeCache{ID: "cache-oid-only-123", Attributes: map[string]interface{}{}}, nil)
 
@@ -1217,7 +1217,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_OpenIDScope_InMiddleOfScopeSt
 	}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-mid-123").Return(
 		&attributecache.AttributeCache{ID: "cache-mid-123", Attributes: userAttrs}, nil)
 	s.mockInboundClient.On("GetOAuthClientByClientID", mock.Anything, "client123").Return(oauthApp, nil)
@@ -1262,7 +1262,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_OpenIDScope_AtEnd() {
 	}
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-end-123").Return(
 		&attributecache.AttributeCache{ID: "cache-end-123", Attributes: userAttrs}, nil)
 	s.mockInboundClient.On("GetOAuthClientByClientID", mock.Anything, "client123").Return(oauthApp, nil)
@@ -1310,7 +1310,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_JWS_ResponseType() {
 
 	// JWT verification
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 
 	// Attribute cache fetch
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-jws-123").Return(
@@ -1357,7 +1357,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_BearerScheme_DPoPBoundToken_R
 	token := s.createToken(claims)
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 
 	response, svcErr := s.userInfoService.GetUserInfo(context.Background(), token)
 	assert.NotNil(s.T(), svcErr)
@@ -1383,7 +1383,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfoForDPoP_NotBoundToken_Rejected
 	token := s.createToken(claims)
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 
 	response, svcErr := s.userInfoService.GetUserInfoForDPoP(
 		context.Background(), token, "proof", "GET", "https://example.com/oauth2/userinfo")
@@ -1410,7 +1410,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfoForDPoP_VerifierFails_Rejected
 	token := s.createToken(claims)
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 	verifier.EXPECT().Verify(mock.Anything, mock.MatchedBy(func(p dpop.VerifyParams) bool {
 		return p.Proof == "proof" && p.HTM == "GET" && p.AccessToken == token &&
 			p.ExpectedJkt == "thumbprint-abc" &&
@@ -1453,7 +1453,7 @@ func (s *UserInfoServiceTestSuite) TestGetUserInfo_JWS_GenerateJWTFailure() {
 	issuer := "test-issuer"
 
 	s.mockTokenValidator.On("ValidateAccessToken", mock.Anything, token).Return(
-		&tokenservice.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
+		&tidtoken.AccessTokenClaims{Sub: "user123", Claims: claims}, nil)
 
 	s.mockAttributeCacheService.On("GetAttributeCache", mock.Anything, "cache-jws-fail-123").Return(
 		&attributecache.AttributeCache{ID: "cache-jws-fail-123", Attributes: userAttrs}, nil)

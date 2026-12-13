@@ -12,6 +12,7 @@ import (
 
 	flowconfig "github.com/thunder-id/thunderid/internal/flow/config"
 	"github.com/thunder-id/thunderid/internal/serverconfig"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 )
 
 // Config is the value of the server-config "session" section: how long an SSO session lasts.
@@ -81,7 +82,7 @@ func (configHandler) Decode(raw json.RawMessage) (any, error) {
 func (h configHandler) Validate(_ context.Context, incoming, _, _ any) error {
 	cfg, ok := incoming.(Config)
 	if !ok {
-		return fmt.Errorf("%s: unexpected config type %T", serverconfig.ConfigNameSession, incoming)
+		return fmt.Errorf("%s: unexpected config type %T", tidserverconfig.ConfigNameSession, incoming)
 	}
 	if cfg.decodeErr != "" {
 		return fmt.Errorf("session: %s", cfg.decodeErr)

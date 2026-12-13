@@ -12,6 +12,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -71,7 +72,7 @@ func (h *handler) HandleVariablePostRequest(w http.ResponseWriter, r *http.Reque
 	ctx := r.Context()
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
-	request, ok := decodeBody[VariableRequest](ctx, w, r)
+	request, ok := decodeBody[tidvariable.VariableRequest](ctx, w, r)
 	if !ok {
 		return
 	}
@@ -104,7 +105,7 @@ func (h *handler) HandleVariablePutRequest(w http.ResponseWriter, r *http.Reques
 	ctx := r.Context()
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
-	request, ok := decodeBody[VariableUpdateRequest](ctx, w, r)
+	request, ok := decodeBody[tidvariable.VariableUpdateRequest](ctx, w, r)
 	if !ok {
 		return
 	}

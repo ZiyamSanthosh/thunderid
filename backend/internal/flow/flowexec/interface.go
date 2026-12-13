@@ -6,7 +6,8 @@ package flowexec
 import (
 	"context"
 
-	"github.com/thunder-id/thunderid/internal/flow/common"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -15,13 +16,16 @@ import (
 type FlowExecServiceInterface interface {
 	Execute(ctx context.Context, appID, executionID, flowType, handle string, verbose bool,
 		action string, inputs map[string]string, challengeToken, flowSecret, attestationToken string,
-		sessionData []SessionData) (*FlowStep, *tidcommon.ServiceError)
+		sessionData []tidflowexec.SessionData) (*tidflowexec.FlowStep, *tidcommon.ServiceError)
 	ExecuteByID(ctx context.Context, flowID, executionID string, verbose bool,
-		action string, inputs map[string]string, challengeToken string, sessionData []SessionData) (
-		*FlowStep, *tidcommon.ServiceError)
-	InitiateFlow(ctx context.Context, initContext *FlowInitContext) (string, *tidcommon.ServiceError)
-	InitiateAndExecute(ctx context.Context, initContext *FlowInitContext) (*FlowStep, *tidcommon.ServiceError)
-	ExecuteSystemFlow(ctx context.Context, sysCtx *common.SystemFlowContext) (*common.SystemFlowResult,
+		action string, inputs map[string]string, challengeToken string, sessionData []tidflowexec.SessionData) (
+		*tidflowexec.FlowStep, *tidcommon.ServiceError)
+	InitiateFlow(ctx context.Context, initContext *tidflowexec.FlowInitContext) (string, *tidcommon.ServiceError)
+	InitiateAndExecute(
+		ctx context.Context,
+		initContext *tidflowexec.FlowInitContext,
+	) (*tidflowexec.FlowStep, *tidcommon.ServiceError)
+	ExecuteSystemFlow(ctx context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 		*tidcommon.ServiceError)
 	GetExecutionPosition(ctx context.Context, executionID string) (string, string, *tidcommon.ServiceError)
 }

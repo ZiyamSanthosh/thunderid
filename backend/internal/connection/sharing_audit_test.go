@@ -14,15 +14,17 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/connection/authzenpdp"
 	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
-	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
 	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/connection/authzenpdpmock"
@@ -108,7 +110,7 @@ func (s *SharingAuditTestSuite) SetupTest() {
 	initConfigWithTestCryptoKey(s.T())
 	s.mockHTTP = httpconnectionmock.NewHTTPConnectionServiceInterfaceMock(s.T())
 	s.mockHTTP.On("GetHTTPConnection", mock.Anything, testAuditConnectionID).Return(
-		&httpconnection.HTTPConnection{ID: testAuditConnectionID, Name: testAuditConnectionName,
+		&tidhttpconnection.HTTPConnection{ID: testAuditConnectionID, Name: testAuditConnectionName,
 			OUID: testAuditOwnerOU}, (*tidcommon.ServiceError)(nil)).Maybe()
 	s.mockHTTP.On("GetHTTPConnection", mock.Anything, "missing").
 		Return(nil, &httpconnection.ErrorNotFound).Maybe()
@@ -141,8 +143,8 @@ func (s *SharingAuditTestSuite) TearDownTest() {
 }
 
 // connectionPolicy is a policy of the connection made by the initiating organization unit.
-func connectionPolicy(initiating string) sharing.Policy {
-	return sharing.Policy{ID: testAuditPolicyID, ResourceType: ConnectionSharingType,
+func connectionPolicy(initiating string) tidsharing.Policy {
+	return tidsharing.Policy{ID: testAuditPolicyID, ResourceType: ConnectionSharingType,
 		ResourceID: testAuditConnectionID, InitiatingOUID: initiating}
 }
 
@@ -176,7 +178,7 @@ func (s *SharingAuditTestSuite) TestCreateSharingPolicy_PublishesOneEventPerAtte
 	cases := []struct {
 		name         string
 		connectionID string
-		request      sharing.PolicyRequest
+		request      tidsharing.PolicyRequest
 		arrange      func()
 		policyID     string
 		outcome      audit.Outcome
@@ -192,14 +194,14 @@ func (s *SharingAuditTestSuite) TestCreateSharingPolicy_PublishesOneEventPerAtte
 		},
 		{
 			name: "the caller may not act for the initiating unit", connectionID: testAuditConnectionID,
-			request: sharing.PolicyRequest{InitiatingOUID: testAuditChildOU},
+			request: tidsharing.PolicyRequest{InitiatingOUID: testAuditChildOU},
 			arrange: func() {}, outcome: audit.OutcomeDenied("forbidden"),
 		},
 		{
 			name: "the framework refuses the policy", connectionID: testAuditConnectionID,
 			arrange: func() {
 				s.mockSharing.On("CreatePolicy", mock.Anything, ConnectionSharingType, testAuditConnectionID,
-					testAuditOwnerOU, mock.Anything).Return(sharing.Policy{}, &sharing.ErrorPolicyExists).Once()
+					testAuditOwnerOU, mock.Anything).Return(tidsharing.Policy{}, &sharing.ErrorPolicyExists).Once()
 			},
 			outcome: audit.OutcomeFailed("con_1033"),
 		},
@@ -211,7 +213,7 @@ func (s *SharingAuditTestSuite) TestCreateSharingPolicy_PublishesOneEventPerAtte
 			// The connection is looked up before the caller is checked, so a connection that is not there is a
 			// failed attempt whoever the initiating unit is, and records no subject.
 			name:         "the connection does not exist and the caller may not act for the initiating unit",
-			connectionID: "missing", request: sharing.PolicyRequest{InitiatingOUID: testAuditChildOU},
+			connectionID: "missing", request: tidsharing.PolicyRequest{InitiatingOUID: testAuditChildOU},
 			arrange: func() {}, outcome: audit.OutcomeFailed("con_1015"),
 		},
 	}
@@ -231,7 +233,7 @@ func (s *SharingAuditTestSuite) TestCreateSharingPolicy_PublishesOneEventPerAtte
 func (s *SharingAuditTestSuite) TestUpdateSharingPolicy_PublishesOneEventPerAttempt() {
 	cases := []struct {
 		name    string
-		policy  sharing.Policy
+		policy  tidsharing.Policy
 		arrange func()
 		outcome audit.Outcome
 	}{
@@ -247,7 +249,7 @@ func (s *SharingAuditTestSuite) TestUpdateSharingPolicy_PublishesOneEventPerAtte
 			outcome: audit.OutcomeDenied("forbidden")},
 		{
 			name: "the policy belongs to another connection",
-			policy: sharing.Policy{ID: testAuditPolicyID, ResourceType: ConnectionSharingType, ResourceID: "http-2",
+			policy: tidsharing.Policy{ID: testAuditPolicyID, ResourceType: ConnectionSharingType, ResourceID: "http-2",
 				InitiatingOUID: testAuditOwnerOU},
 			arrange: func() {}, outcome: audit.OutcomeFailed("con_1032"),
 		},
@@ -259,7 +261,7 @@ func (s *SharingAuditTestSuite) TestUpdateSharingPolicy_PublishesOneEventPerAtte
 			tc.arrange()
 
 			_, svcErr := s.svc.updateSharingPolicy(adminContext(), s.svc.httpOwner, testAuditConnectionID,
-				testAuditPolicyID, sharing.PolicyRequest{Version: 1})
+				testAuditPolicyID, tidsharing.PolicyRequest{Version: 1})
 
 			s.Equal(tc.outcome == audit.OutcomeSucceeded, svcErr == nil)
 			s.requireOnlyEvent(audit.EventConnectionSharingPolicyUpdate, audit.ActionUpdate, testAuditPolicyID,
@@ -273,7 +275,7 @@ func (s *SharingAuditTestSuite) TestDeleteSharingPolicy_PublishesOneEventPerAtte
 	declared.Declared = true
 	cases := []struct {
 		name    string
-		policy  sharing.Policy
+		policy  tidsharing.Policy
 		arrange func()
 		outcome audit.Outcome
 	}{
@@ -310,11 +312,11 @@ func (s *SharingAuditTestSuite) TestDeleteSharingPolicy_PublishesOneEventPerAtte
 func (s *SharingAuditTestSuite) TestDeleteSharingPolicy_PublishesNothingForAMissingPolicy() {
 	cases := []struct {
 		name   string
-		policy sharing.Policy
+		policy tidsharing.Policy
 		err    *tidcommon.ServiceError
 	}{
 		{name: "no policy has the ID", err: &sharing.ErrorPolicyNotFound},
-		{name: "the policy belongs to another connection", policy: sharing.Policy{ID: testAuditPolicyID,
+		{name: "the policy belongs to another connection", policy: tidsharing.Policy{ID: testAuditPolicyID,
 			ResourceType: ConnectionSharingType, ResourceID: "http-2", InitiatingOUID: testAuditOwnerOU}},
 	}
 	for _, tc := range cases {
@@ -334,7 +336,7 @@ func (s *SharingAuditTestSuite) TestDeleteSharingPolicy_PublishesNothingForAMiss
 func (s *SharingAuditTestSuite) TestUpdateAndDeleteSharingPolicy_FailWhenTheConnectionDoesNotExist() {
 	s.Run("update", func() {
 		_, svcErr := s.svc.updateSharingPolicy(adminContext(), s.svc.httpOwner, "missing", testAuditPolicyID,
-			sharing.PolicyRequest{Version: 1})
+			tidsharing.PolicyRequest{Version: 1})
 
 		s.Require().NotNil(svcErr)
 		s.requireOnlyEvent(audit.EventConnectionSharingPolicyUpdate, audit.ActionUpdate, testAuditPolicyID,
@@ -352,14 +354,19 @@ func (s *SharingAuditTestSuite) TestUpdateAndDeleteSharingPolicy_FailWhenTheConn
 // A notification sender is a connection to its owner, but its own audit events name it as a notification
 // sender, so a change to its sharing policy does too.
 func (s *SharingAuditTestSuite) TestCreateSharingPolicy_NamesANotificationSenderAsOne() {
-	s.mockNotif.On("GetSender", mock.Anything, "sm-1").Return(&ncommon.NotificationSenderDTO{ID: "sm-1",
-		OUID: testAuditOwnerOU, Type: ncommon.NotificationSenderTypeEmail,
-		Provider: ncommon.NotificationProviderTypeSMTP}, (*tidcommon.ServiceError)(nil)).Once()
+	s.mockNotif.On("GetSender", mock.Anything, "sm-1").Return(&tidnotificationsender.NotificationSenderDTO{ID: "sm-1",
+		OUID: testAuditOwnerOU, Type: tidnotificationsender.NotificationSenderTypeEmail,
+		Provider: tidnotificationsender.NotificationProviderTypeSMTP}, (*tidcommon.ServiceError)(nil)).Once()
 	s.mockSharing.On("CreatePolicy", mock.Anything, ConnectionSharingType, "sm-1", testAuditOwnerOU, mock.Anything).
 		Return(connectionPolicy(testAuditOwnerOU), (*tidcommon.ServiceError)(nil)).Once()
 
-	_, svcErr := s.svc.createSharingPolicy(adminContext(), s.svc.senderOwner(ncommon.NotificationSenderTypeEmail,
-		ncommon.NotificationProviderTypeSMTP), "sm-1", sharing.PolicyRequest{})
+	_, svcErr := s.svc.createSharingPolicy(
+		adminContext(),
+		s.svc.senderOwner(tidnotificationsender.NotificationSenderTypeEmail,
+			tidnotificationsender.NotificationProviderTypeSMTP),
+		"sm-1",
+		tidsharing.PolicyRequest{},
+	)
 
 	s.Require().Nil(svcErr)
 	events := s.published()
@@ -375,7 +382,7 @@ func (s *SharingAuditTestSuite) TestCreateSharingPolicy_NamesANotificationSender
 func (s *SharingAuditTestSuite) TestCreateSharingPolicy_NamesIDPAndPDPOwnersAsConnections() {
 	s.mockIDP.On("GetIdentityProvider", mock.Anything, "idp-1").Return(&providers.IDPDTO{ID: "idp-1",
 		Type: providers.IDPTypeGoogle, OUID: testAuditOwnerOU}, (*tidcommon.ServiceError)(nil)).Once()
-	s.mockPDP.On("GetAuthZENPDP", mock.Anything, "pdp-1").Return(&authzenpdp.AuthZENPDPConnection{ID: "pdp-1",
+	s.mockPDP.On("GetAuthZENPDP", mock.Anything, "pdp-1").Return(&tidauthzenpdp.AuthZENPDPConnection{ID: "pdp-1",
 		OUID: testAuditOwnerOU}, (*tidcommon.ServiceError)(nil)).Once()
 	cases := []struct {
 		name         string
@@ -389,7 +396,7 @@ func (s *SharingAuditTestSuite) TestCreateSharingPolicy_NamesIDPAndPDPOwnersAsCo
 		s.mockSharing.On("CreatePolicy", mock.Anything, ConnectionSharingType, tc.connectionID, testAuditOwnerOU,
 			mock.Anything).Return(connectionPolicy(testAuditOwnerOU), (*tidcommon.ServiceError)(nil)).Once()
 
-		_, svcErr := s.svc.createSharingPolicy(adminContext(), tc.owner, tc.connectionID, sharing.PolicyRequest{})
+		_, svcErr := s.svc.createSharingPolicy(adminContext(), tc.owner, tc.connectionID, tidsharing.PolicyRequest{})
 
 		s.Require().Nil(svcErr, tc.name)
 	}
@@ -413,7 +420,7 @@ func (s *SharingAuditTestSuite) TestCreateSharingPolicy_SucceedsWhenTheBusRefuse
 		mock.Anything).Return(connectionPolicy(testAuditOwnerOU), (*tidcommon.ServiceError)(nil)).Once()
 
 	policy, svcErr := s.svc.createSharingPolicy(adminContext(), s.svc.httpOwner, testAuditConnectionID,
-		sharing.PolicyRequest{})
+		tidsharing.PolicyRequest{})
 
 	s.Nil(svcErr)
 	s.Equal(testAuditPolicyID, policy.ID)

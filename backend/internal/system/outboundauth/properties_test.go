@@ -8,7 +8,8 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 type PropertiesTestSuite struct {
@@ -43,7 +44,7 @@ func (s *PropertiesTestSuite) TestToPropertiesBasic() {
 	s.Equal("mailer", values[propertyKey(FieldBasicUsername)])
 	s.Equal("s3cret", values[propertyKey(FieldBasicPassword)])
 
-	byName := make(map[string]*cmodels.Property, len(props))
+	byName := make(map[string]*providers.Property, len(props))
 	for i := range props {
 		byName[props[i].GetName()] = &props[i]
 	}
@@ -107,14 +108,14 @@ func (s *PropertiesTestSuite) TestRoundTripThroughProperties() {
 
 func (s *PropertiesTestSuite) TestFromPropertiesIgnoresForeignKeys() {
 	// A transport's own property bag must not be read as an authentication configuration.
-	accountSID, err := cmodels.NewProperty("account_sid", "AC123", false)
+	accountSID, err := providers.NewProperty("account_sid", "AC123", false)
 	s.Require().NoError(err)
-	authToken, err := cmodels.NewProperty("auth_token", "transport-secret", true)
+	authToken, err := providers.NewProperty("auth_token", "transport-secret", true)
 	s.Require().NoError(err)
-	senderID, err := cmodels.NewProperty("sender_id", "+15550100", false)
+	senderID, err := providers.NewProperty("sender_id", "+15550100", false)
 	s.Require().NoError(err)
 
-	cfg, err := FromProperties([]cmodels.Property{*accountSID, *authToken, *senderID})
+	cfg, err := FromProperties([]providers.Property{*accountSID, *authToken, *senderID})
 	s.Require().NoError(err)
 	s.Equal(TypeNone, cfg.Type)
 	s.Empty(cfg.Properties)
@@ -123,7 +124,7 @@ func (s *PropertiesTestSuite) TestFromPropertiesIgnoresForeignKeys() {
 func (s *PropertiesTestSuite) TestUpdatePropertiesRetainsOnlyForSameTarget() {
 	stored, err := ToProperties(basicConfig())
 	s.Require().NoError(err)
-	request := &Authentication{Type: string(TypeBasic), Properties: map[string]string{
+	request := &tidservices.Authentication{Type: string(TypeBasic), Properties: map[string]string{
 		FieldBasicUsername: "mailer", FieldBasicPassword: "******",
 	}}
 	updated, err := UpdateProperties(request, stored, []string{"smtp.example.com"},
@@ -144,7 +145,7 @@ func (s *PropertiesTestSuite) TestUpdatePropertiesRetainsOnlyForSameTarget() {
 func (s *PropertiesTestSuite) TestUpdatePropertiesDoesNotRetainSecretForChangedIdentity() {
 	stored, err := ToProperties(basicConfig())
 	s.Require().NoError(err)
-	request := &Authentication{Type: string(TypeBasic), Properties: map[string]string{
+	request := &tidservices.Authentication{Type: string(TypeBasic), Properties: map[string]string{
 		FieldBasicUsername: "other", FieldBasicPassword: "******",
 	}}
 	_, err = UpdateProperties(request, stored, []string{"smtp.example.com"},

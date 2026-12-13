@@ -14,11 +14,12 @@ import (
 	"github.com/stretchr/testify/suite"
 	"gopkg.in/yaml.v3"
 
-	"github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/tests/mocks/oumock"
@@ -44,12 +45,13 @@ func (s *ConfigurationExporterTestSuite) SetupTest() {
 }
 
 func (s *ConfigurationExporterTestSuite) seed(id, handle, vct string) {
-	s.Require().NoError(s.store.CreateCredentialConfiguration(context.Background(), CredentialConfigurationDTO{
-		ID:     id,
-		Handle: handle,
-		VCT:    vct,
-		Format: DefaultCredentialFormat,
-	}))
+	s.Require().
+		NoError(s.store.CreateCredentialConfiguration(context.Background(), tidcredential.CredentialConfigurationDTO{
+			ID:     id,
+			Handle: handle,
+			VCT:    vct,
+			Format: DefaultCredentialFormat,
+		}))
 }
 
 func (s *ConfigurationExporterTestSuite) TestGetResourceType() {
@@ -93,8 +95,8 @@ func (s *ConfigurationExporterTestSuite) TestGetAllResourceIDs_ListError() {
 func (s *ConfigurationExporterTestSuite) TestGetAllResourceIDs_IsDeclarativeError() {
 	m := newCredentialStoreInterfaceMock(s.T())
 	m.EXPECT().ListCredentialConfigurations(mock.Anything).RunAndReturn(
-		func(_ context.Context) ([]CredentialConfigurationDTO, error) {
-			return []CredentialConfigurationDTO{
+		func(_ context.Context) ([]tidcredential.CredentialConfigurationDTO, error) {
+			return []tidcredential.CredentialConfigurationDTO{
 				{ID: "cfg-1", Handle: "h", VCT: "v", Format: DefaultCredentialFormat},
 			}, nil
 		}).Maybe()
@@ -115,7 +117,7 @@ func (s *ConfigurationExporterTestSuite) TestGetResourceByID_Success() {
 
 	s.Nil(err)
 	s.Equal("handle-1", name)
-	dto, ok := resource.(*CredentialConfigurationDTO)
+	dto, ok := resource.(*tidcredential.CredentialConfigurationDTO)
 	s.Require().True(ok)
 	s.Equal("cfg1", dto.ID)
 	s.Equal("urn:eudi:pid:1", dto.VCT)
@@ -132,7 +134,7 @@ func (s *ConfigurationExporterTestSuite) TestGetResourceByID_NotFound() {
 }
 
 func (s *ConfigurationExporterTestSuite) TestValidateResource_Success() {
-	dto := &CredentialConfigurationDTO{ID: "cfg1", Handle: "handle-1", VCT: "v"}
+	dto := &tidcredential.CredentialConfigurationDTO{ID: "cfg1", Handle: "handle-1", VCT: "v"}
 
 	name, err := s.exporter.ValidateResource(context.Background(), dto, "cfg1", s.logger)
 
@@ -151,7 +153,7 @@ func (s *ConfigurationExporterTestSuite) TestValidateResource_InvalidType() {
 }
 
 func (s *ConfigurationExporterTestSuite) TestValidateResource_EmptyHandle() {
-	dto := &CredentialConfigurationDTO{ID: "cfg1", Handle: "", VCT: "v"}
+	dto := &tidcredential.CredentialConfigurationDTO{ID: "cfg1", Handle: "", VCT: "v"}
 
 	name, err := s.exporter.ValidateResource(context.Background(), dto, "cfg1", s.logger)
 
@@ -189,7 +191,7 @@ validitySeconds: 3600
 
 	resource, err := parseToConfigurationDTOWrapper(yamlDoc)
 	s.Require().NoError(err)
-	dto, ok := resource.(*CredentialConfigurationDTO)
+	dto, ok := resource.(*tidcredential.CredentialConfigurationDTO)
 	s.Require().True(ok)
 	s.Equal("cfg-1", dto.ID)
 	s.Equal("eudi-pid", dto.Handle)
@@ -219,7 +221,7 @@ func (s *ConfigurationExporterTestSuite) TestLoadResourcesThroughStorer() {
 	resource, err := parseToConfigurationDTOWrapper([]byte("id: cfg-1\nhandle: h\nvct: v\nouId: ou-1\n"))
 	s.Require().NoError(err)
 	s.Require().NoError(validateConfigurationWrapper(resource, fileStore, nil, nil))
-	dto := resource.(*CredentialConfigurationDTO)
+	dto := resource.(*tidcredential.CredentialConfigurationDTO)
 	s.Require().NoError(storer.Create(dto.ID, dto))
 
 	got, err := fileStore.GetCredentialConfigurationByID(context.Background(), "cfg-1")
@@ -229,17 +231,17 @@ func (s *ConfigurationExporterTestSuite) TestLoadResourcesThroughStorer() {
 
 func (s *ConfigurationExporterTestSuite) TestExportImportRoundTrip() {
 	validity := 3600
-	original := &CredentialConfigurationDTO{
+	original := &tidcredential.CredentialConfigurationDTO{
 		ID:     "cfg-1",
 		Handle: "eudi-pid",
 		Name:   "EUDI PID",
 		VCT:    "urn:eudi:pid:de:1",
 		Format: DefaultCredentialFormat,
-		Claims: []ClaimMapping{
+		Claims: []tidcredential.ClaimMapping{
 			{Name: "given_name", DisplayName: "Given Name"},
 			{Name: "family_name", DisplayName: "Family Name"},
 		},
-		Display: &CredentialDisplay{
+		Display: &tidcredential.CredentialDisplay{
 			Locale:  "en-US",
 			LogoURI: "https://example.com/logo.png",
 		},
@@ -255,12 +257,12 @@ func (s *ConfigurationExporterTestSuite) TestExportImportRoundTrip() {
 }
 
 func (s *ConfigurationExporterTestSuite) TestValidateConfigurationWrapperRejectsMissingID() {
-	dto := &CredentialConfigurationDTO{Handle: "h", VCT: "v"}
+	dto := &tidcredential.CredentialConfigurationDTO{Handle: "h", VCT: "v"}
 	s.Error(validateConfigurationWrapper(dto, nil, nil, nil))
 }
 
 func (s *ConfigurationExporterTestSuite) TestValidateConfigurationWrapperRejectsInvalidConfig() {
-	dto := &CredentialConfigurationDTO{ID: "cfg-1", Handle: "", VCT: "v"}
+	dto := &tidcredential.CredentialConfigurationDTO{ID: "cfg-1", Handle: "", VCT: "v"}
 	s.Error(validateConfigurationWrapper(dto, nil, nil, nil))
 }
 
@@ -274,12 +276,12 @@ func (s *ConfigurationExporterTestSuite) TestDeclarativeYAMLCarriesOU() {
 	parsed, err := parseToConfigurationDTOWrapper(
 		[]byte("id: cfg-1\nhandle: h\nvct: v\nouId: ou-123\n"))
 	s.Require().NoError(err)
-	s.Equal("ou-123", parsed.(*CredentialConfigurationDTO).OUID)
+	s.Equal("ou-123", parsed.(*tidcredential.CredentialConfigurationDTO).OUID)
 
 	parsed, err = parseToConfigurationDTOWrapper(
 		[]byte("id: cfg-2\nhandle: h2\nvct: v\nouHandle: root/eng\n"))
 	s.Require().NoError(err)
-	s.Equal("root/eng", parsed.(*CredentialConfigurationDTO).OUHandle)
+	s.Equal("root/eng", parsed.(*tidcredential.CredentialConfigurationDTO).OUHandle)
 }
 
 // TestValidateResolvesOUHandle verifies an ouHandle is resolved to an ouId at load time
@@ -288,7 +290,7 @@ func (s *ConfigurationExporterTestSuite) TestValidateResolvesOUHandle() {
 	ouSvc := newOUServiceMock(s.T(), map[string]bool{"ou-123": true},
 		map[string]string{"root/eng": "ou-123"}, map[string]string{"ou-123": "root/eng"})
 
-	dto := &CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v", OUHandle: "root/eng"}
+	dto := &tidcredential.CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v", OUHandle: "root/eng"}
 	s.Require().NoError(validateConfigurationWrapper(dto, nil, nil,
 		newCredentialConfigurationService(nil, ouSvc, allowAllAuthz(s.T()), nil, false)))
 	s.Equal("ou-123", dto.OUID)
@@ -299,7 +301,7 @@ func (s *ConfigurationExporterTestSuite) TestValidateResolvesOUHandle() {
 func (s *ConfigurationExporterTestSuite) TestValidateRejectsUnknownOUHandle() {
 	ouSvc := newOUServiceMock(s.T(), map[string]bool{}, map[string]string{}, map[string]string{})
 
-	dto := &CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v", OUHandle: "no/such/ou"}
+	dto := &tidcredential.CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v", OUHandle: "no/such/ou"}
 	err := validateConfigurationWrapper(dto, nil, nil, newCredentialConfigurationService(
 		nil, ouSvc, allowAllAuthz(s.T()), nil, false))
 	s.Require().Error(err)
@@ -315,10 +317,10 @@ func (s *ConfigurationExporterTestSuite) TestValidateResolvesOUHandleUsesRuntime
 	ouSvc := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
 	ouSvc.EXPECT().
 		GetOrganizationUnitByPath(mock.MatchedBy(security.IsRuntimeContext), "root/eng").
-		Return(ou.OrganizationUnit{ID: "ou-123"}, nil).Once()
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil).Once()
 	ouSvc.EXPECT().IsOrganizationUnitExists(mock.Anything, "ou-123").Return(true, nil).Once()
 
-	cfg := &CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v", OUHandle: "root/eng"}
+	cfg := &tidcredential.CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v", OUHandle: "root/eng"}
 	s.Require().NoError(validateConfigurationWrapper(cfg, nil, nil,
 		newCredentialConfigurationService(nil, ouSvc, allowAllAuthz(s.T()), nil, false)))
 	s.Equal("ou-123", cfg.OUID)
@@ -330,7 +332,7 @@ func (s *ConfigurationExporterTestSuite) TestValidateOUIDWinsOverOUHandle() {
 	ouSvc := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
 	ouSvc.EXPECT().IsOrganizationUnitExists(mock.Anything, "ou-123").Return(true, nil).Once()
 
-	cfg := &CredentialConfigurationDTO{
+	cfg := &tidcredential.CredentialConfigurationDTO{
 		ID: "cfg-1", Handle: "h", VCT: "v", OUID: "ou-123", OUHandle: "wrong/path",
 	}
 	s.Require().NoError(validateConfigurationWrapper(cfg, nil, nil,
@@ -341,7 +343,7 @@ func (s *ConfigurationExporterTestSuite) TestValidateOUIDWinsOverOUHandle() {
 // TestValidateRejectsMissingOU verifies a declarative configuration without an organization
 // unit is rejected, matching what the management API enforces on create.
 func (s *ConfigurationExporterTestSuite) TestValidateRejectsMissingOU() {
-	dto := &CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v"}
+	dto := &tidcredential.CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v"}
 	err := validateConfigurationWrapper(dto, nil, nil, nil)
 	s.Require().Error(err)
 	s.Contains(err.Error(), "ouId or ouHandle is required")
@@ -352,7 +354,7 @@ func (s *ConfigurationExporterTestSuite) TestValidateRejectsMissingOU() {
 func (s *ConfigurationExporterTestSuite) TestValidateRejectsUnknownExplicitOUID() {
 	ouSvc := newOUServiceMock(s.T(), map[string]bool{}, map[string]string{}, map[string]string{})
 
-	dto := &CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v", OUID: "no-such-ou"}
+	dto := &tidcredential.CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v", OUID: "no-such-ou"}
 	err := validateConfigurationWrapper(dto, nil, nil, newCredentialConfigurationService(
 		nil, ouSvc, allowAllAuthz(s.T()), nil, false))
 	s.Require().Error(err)
@@ -366,16 +368,16 @@ func (s *ConfigurationExporterTestSuite) TestValidateRejectsDuplicateIDAndHandle
 	s.Require().NoError(fileStore.GenericFileBasedStore.ClearByType())
 	storer := &credentialStorer{store: fileStore}
 
-	first := &CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v", OUID: "ou-1"}
+	first := &tidcredential.CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v", OUID: "ou-1"}
 	s.Require().NoError(validateConfigurationWrapper(first, fileStore, nil, nil))
 	s.Require().NoError(storer.Create(first.ID, first))
 
-	dupID := &CredentialConfigurationDTO{ID: "cfg-1", Handle: "other", VCT: "v", OUID: "ou-1"}
+	dupID := &tidcredential.CredentialConfigurationDTO{ID: "cfg-1", Handle: "other", VCT: "v", OUID: "ou-1"}
 	err := validateConfigurationWrapper(dupID, fileStore, nil, nil)
 	s.Require().Error(err)
 	s.Contains(err.Error(), "duplicate credential configuration ID")
 
-	dupHandle := &CredentialConfigurationDTO{ID: "cfg-2", Handle: "h", VCT: "v", OUID: "ou-1"}
+	dupHandle := &tidcredential.CredentialConfigurationDTO{ID: "cfg-2", Handle: "h", VCT: "v", OUID: "ou-1"}
 	err = validateConfigurationWrapper(dupHandle, fileStore, nil, nil)
 	s.Require().Error(err)
 	s.Contains(err.Error(), "duplicate credential configuration handle")
@@ -388,9 +390,9 @@ func (s *ConfigurationExporterTestSuite) TestValidateRejectsDuplicateIDAndHandle
 func (s *ConfigurationExporterTestSuite) TestValidateRejectsHandleAlreadyInDatabase() {
 	dbStore := newStatefulCredentialStore(s.T())
 	s.Require().NoError(dbStore.CreateCredentialConfiguration(context.Background(),
-		CredentialConfigurationDTO{ID: "cfg-db", Handle: "shared_handle", VCT: "v", OUID: "ou-1"}))
+		tidcredential.CredentialConfigurationDTO{ID: "cfg-db", Handle: "shared_handle", VCT: "v", OUID: "ou-1"}))
 
-	dto := &CredentialConfigurationDTO{ID: "cfg-decl", Handle: "shared_handle", VCT: "v", OUID: "ou-1"}
+	dto := &tidcredential.CredentialConfigurationDTO{ID: "cfg-decl", Handle: "shared_handle", VCT: "v", OUID: "ou-1"}
 	err := validateConfigurationWrapper(dto, nil, dbStore, nil)
 	s.Require().Error(err)
 	s.Contains(err.Error(), "duplicate credential configuration handle")
@@ -403,9 +405,9 @@ func (s *ConfigurationExporterTestSuite) TestValidateRejectsHandleAlreadyInDatab
 func (s *ConfigurationExporterTestSuite) TestValidateRejectsIDAlreadyInDatabase() {
 	dbStore := newStatefulCredentialStore(s.T())
 	s.Require().NoError(dbStore.CreateCredentialConfiguration(context.Background(),
-		CredentialConfigurationDTO{ID: "cfg-db", Handle: "runtime_handle", VCT: "v", OUID: "ou-1"}))
+		tidcredential.CredentialConfigurationDTO{ID: "cfg-db", Handle: "runtime_handle", VCT: "v", OUID: "ou-1"}))
 
-	dto := &CredentialConfigurationDTO{ID: "cfg-db", Handle: "declarative_handle", VCT: "v", OUID: "ou-1"}
+	dto := &tidcredential.CredentialConfigurationDTO{ID: "cfg-db", Handle: "declarative_handle", VCT: "v", OUID: "ou-1"}
 	err := validateConfigurationWrapper(dto, nil, dbStore, nil)
 	s.Require().Error(err)
 	s.Contains(err.Error(), "already exists in the database store")
@@ -416,7 +418,7 @@ func (s *ConfigurationExporterTestSuite) TestValidateRejectsIDAlreadyInDatabase(
 func (s *ConfigurationExporterTestSuite) TestValidateAllowsUnusedIDWithDatabaseStore() {
 	dbStore := newStatefulCredentialStore(s.T())
 
-	dto := &CredentialConfigurationDTO{ID: "cfg-fresh", Handle: "fresh_handle", VCT: "v", OUID: "ou-1"}
+	dto := &tidcredential.CredentialConfigurationDTO{ID: "cfg-fresh", Handle: "fresh_handle", VCT: "v", OUID: "ou-1"}
 	s.NoError(validateConfigurationWrapper(dto, nil, dbStore, nil))
 }
 
@@ -427,7 +429,7 @@ func (s *ConfigurationExporterTestSuite) TestValidateSurfacesDatabaseLookupFailu
 	dbStore.EXPECT().GetCredentialConfigurationByID(mock.Anything, mock.Anything).
 		Return(nil, errors.New("db boom"))
 
-	dto := &CredentialConfigurationDTO{ID: "cfg-x", Handle: "h", VCT: "v", OUID: "ou-1"}
+	dto := &tidcredential.CredentialConfigurationDTO{ID: "cfg-x", Handle: "h", VCT: "v", OUID: "ou-1"}
 	err := validateConfigurationWrapper(dto, nil, dbStore, nil)
 	s.Require().Error(err)
 	s.Contains(err.Error(), "failed to check for duplicate")
@@ -442,7 +444,7 @@ func (s *ConfigurationExporterTestSuite) TestValidateSurfacesDatabaseHandleLooku
 	dbStore.EXPECT().GetCredentialConfigurationByHandle(mock.Anything, mock.Anything).
 		Return(nil, errors.New("db boom"))
 
-	dto := &CredentialConfigurationDTO{ID: "cfg-x", Handle: "h", VCT: "v", OUID: "ou-1"}
+	dto := &tidcredential.CredentialConfigurationDTO{ID: "cfg-x", Handle: "h", VCT: "v", OUID: "ou-1"}
 	err := validateConfigurationWrapper(dto, nil, dbStore, nil)
 	s.Require().Error(err)
 	s.Contains(err.Error(), "failed to check for duplicate")
@@ -512,7 +514,7 @@ func (s *ConfigurationExporterTestSuite) TestDeclarativeConfigurationInAProject(
 	parsed, err := parseToConfigurationDTOWrapper([]byte(
 		"id: cfg-p\nhandle: pid-p\nvct: urn:pid\nprojectId: proj-1\n"))
 	s.Require().NoError(err)
-	dto := parsed.(*CredentialConfigurationDTO)
+	dto := parsed.(*tidcredential.CredentialConfigurationDTO)
 	s.Equal("proj-1", dto.ProjectID)
 
 	ouMock := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
@@ -534,7 +536,7 @@ func (s *ConfigurationExporterTestSuite) TestDeclarativeConfigurationInAProject(
 func (s *ConfigurationExporterTestSuite) TestDeclarativeInAProjectWhenTheSystemOUCannotBeRead() {
 	parsed, err := parseToConfigurationDTOWrapper([]byte("id: cfg-s\nhandle: pid-s\nvct: urn:pid\nprojectId: proj-1\n"))
 	s.Require().NoError(err)
-	dto := parsed.(*CredentialConfigurationDTO)
+	dto := parsed.(*tidcredential.CredentialConfigurationDTO)
 
 	ouMock := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
 	ouMock.EXPECT().GetSystemOUID(mock.Anything).Return("", &tidcommon.InternalServerError)

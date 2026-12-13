@@ -5,7 +5,8 @@ package connection //nolint:dupl // vonage mirrors twilio's shape, kept distinct
 
 import (
 	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // vonageConnectionRequest is the create/update payload for a Vonage SMS connection.
@@ -32,8 +33,8 @@ type vonageConnectionResponse struct {
 	connectionOwnership
 }
 
-func vonageToSenderDTO(req vonageConnectionRequest) (*ncommon.NotificationSenderDTO, error) {
-	var props []cmodels.Property
+func vonageToSenderDTO(req vonageConnectionRequest) (*tidnotificationsender.NotificationSenderDTO, error) {
+	var props []providers.Property
 	var err error
 	if props, err = appendProperty(props, ncommon.VonagePropKeyAPIKey, req.APIKey, false); err != nil {
 		return nil, err
@@ -44,17 +45,17 @@ func vonageToSenderDTO(req vonageConnectionRequest) (*ncommon.NotificationSender
 	if props, err = appendProperty(props, ncommon.VonagePropKeySenderID, req.SenderID, false); err != nil {
 		return nil, err
 	}
-	return &ncommon.NotificationSenderDTO{
+	return &tidnotificationsender.NotificationSenderDTO{
 		Name:        req.Name,
 		Description: req.Description,
 		OUID:        req.OUID,
-		Type:        ncommon.NotificationSenderTypeMessage,
-		Provider:    ncommon.NotificationProviderTypeVonage,
+		Type:        tidnotificationsender.NotificationSenderTypeMessage,
+		Provider:    tidnotificationsender.NotificationProviderTypeVonage,
 		Properties:  props,
 	}, nil
 }
 
-func vonageFromSenderDTO(dto ncommon.NotificationSenderDTO) (vonageConnectionResponse, error) {
+func vonageFromSenderDTO(dto tidnotificationsender.NotificationSenderDTO) (vonageConnectionResponse, error) {
 	values, err := propertyValues(dto.Properties)
 	if err != nil {
 		return vonageConnectionResponse{}, err
@@ -64,7 +65,7 @@ func vonageFromSenderDTO(dto ncommon.NotificationSenderDTO) (vonageConnectionRes
 		Name:        dto.Name,
 		Description: dto.Description,
 		OUID:        dto.OUID,
-		Type:        string(ncommon.NotificationProviderTypeVonage),
+		Type:        string(tidnotificationsender.NotificationProviderTypeVonage),
 		APIKey:      values[ncommon.VonagePropKeyAPIKey],
 		APISecret:   values[ncommon.VonagePropKeyAPISecret],
 		SenderID:    values[ncommon.VonagePropKeySenderID],

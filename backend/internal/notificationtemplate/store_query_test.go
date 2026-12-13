@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/system/deployment"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 )
 
@@ -48,10 +49,15 @@ func (s *NotificationTemplateStoreTestSuite) TestCreateTemplate_EmailWithDesign(
 		`{"subject":"s","body":"b"}`, `{"colorScheme":"dark"}`, "test-deployment").Return(int64(1), nil)
 
 	err := s.store.CreateTemplate(depCtx("test-deployment"), templateDAO{
-		ID: "id-1", Channel: ChannelTypeEmail, Handle: "otp", OUID: "ou-1", ProjectID: "proj-1", DisplayName: "OTP",
+		ID:          "id-1",
+		Channel:     tidnotificationtemplate.ChannelTypeEmail,
+		Handle:      "otp",
+		OUID:        "ou-1",
+		ProjectID:   "proj-1",
+		DisplayName: "OTP",
 		Description: "desc",
-		Content:     TemplateContent{Subject: "s", Body: "b"},
-		Design:      &TemplateDesign{ColorScheme: colorSchemeDark},
+		Content:     tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
+		Design:      &tidnotificationtemplate.TemplateDesign{ColorScheme: colorSchemeDark},
 	})
 	s.Require().NoError(err)
 }
@@ -63,8 +69,8 @@ func (s *NotificationTemplateStoreTestSuite) TestCreateTemplate_NoDesignStoresEm
 		"id-2", "sms", "otp", "ou-1", nil, "OTP", "", `{"body":"b"}`, "{}", "test-deployment").Return(int64(1), nil)
 
 	err := s.store.CreateTemplate(depCtx("test-deployment"), templateDAO{
-		ID: "id-2", Channel: ChannelTypeSMS, Handle: "otp", OUID: "ou-1", DisplayName: "OTP",
-		Content: TemplateContent{Body: "b"},
+		ID: "id-2", Channel: tidnotificationtemplate.ChannelTypeSMS, Handle: "otp", OUID: "ou-1", DisplayName: "OTP",
+		Content: tidnotificationtemplate.TemplateContent{Body: "b"},
 	})
 	s.Require().NoError(err)
 }
@@ -81,7 +87,7 @@ func (s *NotificationTemplateStoreTestSuite) TestGetTemplate_Found() {
 	s.mockDBClient.On("QueryContext", mock.Anything, queryGetTemplateByID, "id-1", "email", "test-deployment").
 		Return([]map[string]interface{}{foundTemplateRow()}, nil)
 
-	dao, err := s.store.GetTemplate(depCtx("test-deployment"), ChannelTypeEmail, "id-1")
+	dao, err := s.store.GetTemplate(depCtx("test-deployment"), tidnotificationtemplate.ChannelTypeEmail, "id-1")
 	s.Require().NoError(err)
 	s.Require().Equal("otp", dao.Handle)
 	s.Require().Equal("ou-1", dao.OUID)
@@ -95,7 +101,7 @@ func (s *NotificationTemplateStoreTestSuite) TestGetTemplate_NotFound() {
 	s.mockDBClient.On("QueryContext", mock.Anything, queryGetTemplateByID, "missing", "email", "test-deployment").
 		Return([]map[string]interface{}{}, nil)
 
-	_, err := s.store.GetTemplate(depCtx("test-deployment"), ChannelTypeEmail, "missing")
+	_, err := s.store.GetTemplate(depCtx("test-deployment"), tidnotificationtemplate.ChannelTypeEmail, "missing")
 	s.Require().ErrorIs(err, errTemplateNotFound)
 }
 
@@ -104,7 +110,7 @@ func (s *NotificationTemplateStoreTestSuite) TestGetTemplateByHandle_Found() {
 	s.mockDBClient.On("QueryContext", mock.Anything, queryGetTemplateByHandle, "otp", "email", "test-deployment").
 		Return([]map[string]interface{}{foundTemplateRow()}, nil)
 
-	dao, err := s.store.GetTemplateByHandle(depCtx("test-deployment"), ChannelTypeEmail, "otp")
+	dao, err := s.store.GetTemplateByHandle(depCtx("test-deployment"), tidnotificationtemplate.ChannelTypeEmail, "otp")
 	s.Require().NoError(err)
 	s.Require().Equal("id-1", dao.ID)
 	s.Require().Equal("ou-1", dao.OUID)
@@ -118,7 +124,11 @@ func (s *NotificationTemplateStoreTestSuite) TestGetTemplateByHandle_NotFound() 
 	s.mockDBClient.On("QueryContext", mock.Anything, queryGetTemplateByHandle, "missing", "email", "test-deployment").
 		Return([]map[string]interface{}{}, nil)
 
-	_, err := s.store.GetTemplateByHandle(depCtx("test-deployment"), ChannelTypeEmail, "missing")
+	_, err := s.store.GetTemplateByHandle(
+		depCtx("test-deployment"),
+		tidnotificationtemplate.ChannelTypeEmail,
+		"missing",
+	)
 	s.Require().ErrorIs(err, errTemplateNotFound)
 }
 
@@ -130,7 +140,7 @@ func (s *NotificationTemplateStoreTestSuite) TestListTemplates() {
 			{"id": "b", "channel": "email", "handle": "b", "ou_id": "ou-1", "display_name": "B"},
 		}, nil)
 
-	list, err := s.store.ListTemplates(depCtx("test-deployment"), ChannelTypeEmail, 10, 0)
+	list, err := s.store.ListTemplates(depCtx("test-deployment"), tidnotificationtemplate.ChannelTypeEmail, 10, 0)
 	s.Require().NoError(err)
 	s.Require().Len(list, 2)
 	s.Require().Equal("a", list[0].Handle)
@@ -141,7 +151,7 @@ func (s *NotificationTemplateStoreTestSuite) TestCountTemplates() {
 	s.mockDBClient.On("QueryContext", mock.Anything, queryCountTemplates, "email", "test-deployment").
 		Return([]map[string]interface{}{{"total": int64(3)}}, nil)
 
-	n, err := s.store.CountTemplates(depCtx("test-deployment"), ChannelTypeEmail)
+	n, err := s.store.CountTemplates(depCtx("test-deployment"), tidnotificationtemplate.ChannelTypeEmail)
 	s.Require().NoError(err)
 	s.Require().Equal(3, n)
 }
@@ -151,7 +161,7 @@ func (s *NotificationTemplateStoreTestSuite) TestIsHandleExists() {
 	s.mockDBClient.On("QueryContext", mock.Anything, queryCheckHandleExists, "email", "otp", "test-deployment").
 		Return([]map[string]interface{}{{"total": int64(1)}}, nil)
 
-	exists, err := s.store.IsHandleExists(depCtx("test-deployment"), ChannelTypeEmail, "otp")
+	exists, err := s.store.IsHandleExists(depCtx("test-deployment"), tidnotificationtemplate.ChannelTypeEmail, "otp")
 	s.Require().NoError(err)
 	s.Require().True(exists)
 }
@@ -163,9 +173,13 @@ func (s *NotificationTemplateStoreTestSuite) TestUpdateTemplate() {
 		"id-1", "email", "test-deployment").Return(int64(1), nil)
 
 	err := s.store.UpdateTemplate(depCtx("test-deployment"), templateDAO{
-		ID: "id-1", Channel: ChannelTypeEmail, ProjectID: "proj-1", DisplayName: "OTP", Description: "desc",
-		Content: TemplateContent{Subject: "s", Body: "b"},
-		Design:  &TemplateDesign{ColorScheme: colorSchemeDark},
+		ID:          "id-1",
+		Channel:     tidnotificationtemplate.ChannelTypeEmail,
+		ProjectID:   "proj-1",
+		DisplayName: "OTP",
+		Description: "desc",
+		Content:     tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
+		Design:      &tidnotificationtemplate.TemplateDesign{ColorScheme: colorSchemeDark},
 	})
 	s.Require().NoError(err)
 }
@@ -175,14 +189,14 @@ func (s *NotificationTemplateStoreTestSuite) TestDeleteTemplate() {
 	s.mockDBClient.On("ExecuteContext", mock.Anything, queryDeleteTemplate, "id-1", "email", "test-deployment").
 		Return(int64(1), nil)
 
-	err := s.store.DeleteTemplate(depCtx("test-deployment"), ChannelTypeEmail, "id-1")
+	err := s.store.DeleteTemplate(depCtx("test-deployment"), tidnotificationtemplate.ChannelTypeEmail, "id-1")
 	s.Require().NoError(err)
 }
 
 func (s *NotificationTemplateStoreTestSuite) TestGetTemplate_DBClientError() {
 	s.mockDBProvider.On("GetConfigDBClient").Return(nil, errors.New("connection error"))
 
-	_, err := s.store.GetTemplate(depCtx("test-deployment"), ChannelTypeEmail, "id-1")
+	_, err := s.store.GetTemplate(depCtx("test-deployment"), tidnotificationtemplate.ChannelTypeEmail, "id-1")
 	s.Require().Error(err)
 }
 
@@ -191,7 +205,7 @@ func (s *NotificationTemplateStoreTestSuite) TestGetTemplate_QueryError() {
 	s.mockDBClient.On("QueryContext", mock.Anything, queryGetTemplateByID, "id-1", "email", "test-deployment").
 		Return(nil, errors.New("query failed"))
 
-	_, err := s.store.GetTemplate(depCtx("test-deployment"), ChannelTypeEmail, "id-1")
+	_, err := s.store.GetTemplate(depCtx("test-deployment"), tidnotificationtemplate.ChannelTypeEmail, "id-1")
 	s.Require().Error(err)
 }
 
@@ -203,7 +217,13 @@ func (s *NotificationTemplateStoreTestSuite) TestListTemplatesByOUIDs() {
 			{"id": "a", "channel": "email", "handle": "a", "ou_id": "ou-1", "display_name": "A"},
 		}, nil)
 
-	list, err := s.store.ListTemplatesByOUIDs(depCtx("test-deployment"), ChannelTypeEmail, []string{"ou-1"}, 10, 0)
+	list, err := s.store.ListTemplatesByOUIDs(
+		depCtx("test-deployment"),
+		tidnotificationtemplate.ChannelTypeEmail,
+		[]string{"ou-1"},
+		10,
+		0,
+	)
 	s.Require().NoError(err)
 	s.Require().Len(list, 1)
 	s.Require().Equal("ou-1", list[0].OUID)
@@ -217,17 +237,27 @@ func (s *NotificationTemplateStoreTestSuite) TestListTemplatesByOUIDs_SeveralOUs
 		{"id": "b", "channel": "email", "handle": "b", "ou_id": "ou-2", "display_name": "B"},
 	}, nil)
 
-	list, err := s.store.ListTemplatesByOUIDs(depCtx("test-deployment"), ChannelTypeEmail,
+	list, err := s.store.ListTemplatesByOUIDs(depCtx("test-deployment"), tidnotificationtemplate.ChannelTypeEmail,
 		[]string{"ou-1", "ou-2"}, 10, 0)
 	s.Require().NoError(err)
 	s.Require().Len(list, 2)
 }
 
 func (s *NotificationTemplateStoreTestSuite) TestListTemplatesByOUIDs_NoOUs() {
-	list, err := s.store.ListTemplatesByOUIDs(depCtx("test-deployment"), ChannelTypeEmail, []string{}, 10, 0)
+	list, err := s.store.ListTemplatesByOUIDs(
+		depCtx("test-deployment"),
+		tidnotificationtemplate.ChannelTypeEmail,
+		[]string{},
+		10,
+		0,
+	)
 	s.Require().NoError(err)
 	s.Empty(list)
-	count, err := s.store.CountTemplatesByOUIDs(depCtx("test-deployment"), ChannelTypeEmail, nil)
+	count, err := s.store.CountTemplatesByOUIDs(
+		depCtx("test-deployment"),
+		tidnotificationtemplate.ChannelTypeEmail,
+		nil,
+	)
 	s.Require().NoError(err)
 	s.Zero(count)
 	s.mockDBProvider.AssertNotCalled(s.T(), "GetConfigDBClient")
@@ -238,7 +268,13 @@ func (s *NotificationTemplateStoreTestSuite) TestListTemplatesByOUIDs_Errors() {
 		s.SetupTest()
 		s.mockDBProvider.On("GetConfigDBClient").Return(nil, errors.New("connection error"))
 
-		_, err := s.store.ListTemplatesByOUIDs(depCtx("test-deployment"), ChannelTypeEmail, []string{"ou-1"}, 10, 0)
+		_, err := s.store.ListTemplatesByOUIDs(
+			depCtx("test-deployment"),
+			tidnotificationtemplate.ChannelTypeEmail,
+			[]string{"ou-1"},
+			10,
+			0,
+		)
 		s.Require().Error(err)
 	})
 	s.Run("QueryError", func() {
@@ -248,7 +284,13 @@ func (s *NotificationTemplateStoreTestSuite) TestListTemplatesByOUIDs_Errors() {
 			10,
 			0, "ou-1").Return(nil, errors.New("query failed"))
 
-		_, err := s.store.ListTemplatesByOUIDs(depCtx("test-deployment"), ChannelTypeEmail, []string{"ou-1"}, 10, 0)
+		_, err := s.store.ListTemplatesByOUIDs(
+			depCtx("test-deployment"),
+			tidnotificationtemplate.ChannelTypeEmail,
+			[]string{"ou-1"},
+			10,
+			0,
+		)
 		s.Require().Error(err)
 	})
 	s.Run("InvalidRow", func() {
@@ -258,7 +300,13 @@ func (s *NotificationTemplateStoreTestSuite) TestListTemplatesByOUIDs_Errors() {
 			10,
 			0, "ou-1").Return([]map[string]interface{}{{"id": 1}}, nil)
 
-		_, err := s.store.ListTemplatesByOUIDs(depCtx("test-deployment"), ChannelTypeEmail, []string{"ou-1"}, 10, 0)
+		_, err := s.store.ListTemplatesByOUIDs(
+			depCtx("test-deployment"),
+			tidnotificationtemplate.ChannelTypeEmail,
+			[]string{"ou-1"},
+			10,
+			0,
+		)
 		s.Require().Error(err)
 	})
 }
@@ -268,7 +316,11 @@ func (s *NotificationTemplateStoreTestSuite) TestCountTemplatesByOUIDs() {
 	s.mockDBClient.On("QueryContext", mock.Anything, buildCountTemplatesByOUIDsQuery(1), "email",
 		"test-deployment", "ou-1").Return([]map[string]interface{}{{"total": int64(4)}}, nil)
 
-	count, err := s.store.CountTemplatesByOUIDs(depCtx("test-deployment"), ChannelTypeEmail, []string{"ou-1"})
+	count, err := s.store.CountTemplatesByOUIDs(
+		depCtx("test-deployment"),
+		tidnotificationtemplate.ChannelTypeEmail,
+		[]string{"ou-1"},
+	)
 	s.Require().NoError(err)
 	s.Require().Equal(4, count)
 }
@@ -278,7 +330,11 @@ func (s *NotificationTemplateStoreTestSuite) TestCountTemplatesByOUIDs_Errors() 
 		s.SetupTest()
 		s.mockDBProvider.On("GetConfigDBClient").Return(nil, errors.New("connection error"))
 
-		_, err := s.store.CountTemplatesByOUIDs(depCtx("test-deployment"), ChannelTypeEmail, []string{"ou-1"})
+		_, err := s.store.CountTemplatesByOUIDs(
+			depCtx("test-deployment"),
+			tidnotificationtemplate.ChannelTypeEmail,
+			[]string{"ou-1"},
+		)
 		s.Require().Error(err)
 	})
 	s.Run("QueryError", func() {
@@ -287,7 +343,11 @@ func (s *NotificationTemplateStoreTestSuite) TestCountTemplatesByOUIDs_Errors() 
 		s.mockDBClient.On("QueryContext", mock.Anything, buildCountTemplatesByOUIDsQuery(1), "email",
 			"test-deployment", "ou-1").Return(nil, errors.New("query failed"))
 
-		_, err := s.store.CountTemplatesByOUIDs(depCtx("test-deployment"), ChannelTypeEmail, []string{"ou-1"})
+		_, err := s.store.CountTemplatesByOUIDs(
+			depCtx("test-deployment"),
+			tidnotificationtemplate.ChannelTypeEmail,
+			[]string{"ou-1"},
+		)
 		s.Require().Error(err)
 	})
 }
@@ -295,7 +355,7 @@ func (s *NotificationTemplateStoreTestSuite) TestCountTemplatesByOUIDs_Errors() 
 func (s *NotificationTemplateStoreTestSuite) TestListTemplates_DBClientError() {
 	s.mockDBProvider.On("GetConfigDBClient").Return(nil, errors.New("connection error"))
 
-	_, err := s.store.ListTemplates(depCtx("test-deployment"), ChannelTypeEmail, 10, 0)
+	_, err := s.store.ListTemplates(depCtx("test-deployment"), tidnotificationtemplate.ChannelTypeEmail, 10, 0)
 	s.Require().Error(err)
 }
 
@@ -304,7 +364,7 @@ func (s *NotificationTemplateStoreTestSuite) TestListTemplates_QueryError() {
 	s.mockDBClient.On("QueryContext", mock.Anything, queryListTemplates, "email", 10, 0, "test-deployment").
 		Return(nil, errors.New("query failed"))
 
-	_, err := s.store.ListTemplates(depCtx("test-deployment"), ChannelTypeEmail, 10, 0)
+	_, err := s.store.ListTemplates(depCtx("test-deployment"), tidnotificationtemplate.ChannelTypeEmail, 10, 0)
 	s.Require().Error(err)
 }
 
@@ -316,8 +376,8 @@ func (s *NotificationTemplateStoreTestSuite) TestCreateTemplate_ExecError() {
 		Return(int64(0), errors.New("insert failed"))
 
 	err := s.store.CreateTemplate(depCtx("test-deployment"), templateDAO{
-		ID: "id", Channel: ChannelTypeEmail, Handle: "h", DisplayName: "D",
-		Content: TemplateContent{Body: "b"},
+		ID: "id", Channel: tidnotificationtemplate.ChannelTypeEmail, Handle: "h", DisplayName: "D",
+		Content: tidnotificationtemplate.TemplateContent{Body: "b"},
 	})
 	s.Require().Error(err)
 }
@@ -327,7 +387,7 @@ func (s *NotificationTemplateStoreTestSuite) TestDeleteTemplate_ExecError() {
 	s.mockDBClient.On("ExecuteContext", mock.Anything, queryDeleteTemplate, "id", "email", "test-deployment").
 		Return(int64(0), errors.New("delete failed"))
 
-	err := s.store.DeleteTemplate(depCtx("test-deployment"), ChannelTypeEmail, "id")
+	err := s.store.DeleteTemplate(depCtx("test-deployment"), tidnotificationtemplate.ChannelTypeEmail, "id")
 	s.Require().Error(err)
 }
 
@@ -342,9 +402,9 @@ func (s *NotificationTemplateStoreTestSuite) TestScopeFollowsContextDeployment()
 	s.mockDBClient.On("QueryContext", mock.Anything, queryGetTemplateByID, "id-1", "email", "tenant-b").
 		Return([]map[string]interface{}{}, nil).Once()
 
-	_, errA := s.store.GetTemplate(depCtx("tenant-a"), ChannelTypeEmail, "id-1")
+	_, errA := s.store.GetTemplate(depCtx("tenant-a"), tidnotificationtemplate.ChannelTypeEmail, "id-1")
 	s.Require().ErrorIs(errA, errTemplateNotFound)
-	_, errB := s.store.GetTemplate(depCtx("tenant-b"), ChannelTypeEmail, "id-1")
+	_, errB := s.store.GetTemplate(depCtx("tenant-b"), tidnotificationtemplate.ChannelTypeEmail, "id-1")
 	s.Require().ErrorIs(errB, errTemplateNotFound)
 }
 
@@ -357,7 +417,13 @@ func (s *NotificationTemplateStoreTestSuite) TestListTemplatesByProject() {
 				"display_name": "A"},
 		}, nil)
 
-	list, err := s.store.ListTemplatesByProject(depCtx("test-deployment"), ChannelTypeEmail, "proj-1", 10, 0)
+	list, err := s.store.ListTemplatesByProject(
+		depCtx("test-deployment"),
+		tidnotificationtemplate.ChannelTypeEmail,
+		"proj-1",
+		10,
+		0,
+	)
 	s.Require().NoError(err)
 	s.Require().Len(list, 1)
 	s.Require().Equal("proj-1", list[0].ProjectID)
@@ -368,7 +434,11 @@ func (s *NotificationTemplateStoreTestSuite) TestCountTemplatesByProject() {
 	s.mockDBClient.On("QueryContext", mock.Anything, queryCountTemplatesByProject, "email", "proj-1",
 		"test-deployment").Return([]map[string]interface{}{{"total": int64(2)}}, nil)
 
-	count, err := s.store.CountTemplatesByProject(depCtx("test-deployment"), ChannelTypeEmail, "proj-1")
+	count, err := s.store.CountTemplatesByProject(
+		depCtx("test-deployment"),
+		tidnotificationtemplate.ChannelTypeEmail,
+		"proj-1",
+	)
 	s.Require().NoError(err)
 	s.Require().Equal(2, count)
 }
@@ -379,11 +449,11 @@ func (s *NotificationTemplateStoreTestSuite) TestTemplatesByProject_Errors() {
 	ctx := depCtx("test-deployment")
 	calls := map[string]func() error{
 		"list": func() error {
-			_, err := s.store.ListTemplatesByProject(ctx, ChannelTypeEmail, "proj-1", 10, 0)
+			_, err := s.store.ListTemplatesByProject(ctx, tidnotificationtemplate.ChannelTypeEmail, "proj-1", 10, 0)
 			return err
 		},
 		"count": func() error {
-			_, err := s.store.CountTemplatesByProject(ctx, ChannelTypeEmail, "proj-1")
+			_, err := s.store.CountTemplatesByProject(ctx, tidnotificationtemplate.ChannelTypeEmail, "proj-1")
 			return err
 		},
 	}

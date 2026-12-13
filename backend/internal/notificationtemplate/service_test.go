@@ -18,6 +18,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/projectscope"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/oumock"
 	"github.com/thunder-id/thunderid/tests/mocks/resourcedependencymock"
@@ -86,17 +88,22 @@ func (s *NotificationTemplateServiceTestSuite) SetupTest() {
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_Email() {
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "otp-verification").Return(false, nil)
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "otp-verification").
+		Return(false, nil)
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.MatchedBy(func(d templateDAO) bool {
 		return d.Handle == "otp-verification" && d.Content.Subject == "s.key" && d.Design != nil
 	})).Return(nil)
 
-	tmpl, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle:      "otp-verification",
-		DisplayName: "OTP Verification",
-		Content:     TemplateContent{Subject: "s.key", Body: "b.key"},
-		Design:      &TemplateDesign{ColorScheme: colorSchemeLight},
-	})
+	tmpl, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "otp-verification",
+			DisplayName: "OTP Verification",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s.key", Body: "b.key"},
+			Design:      &tidnotificationtemplate.TemplateDesign{ColorScheme: colorSchemeLight},
+		},
+	)
 	s.Require().Nil(err)
 	s.Require().NotEmpty(tmpl.ID)
 	s.Require().Equal("otp-verification", tmpl.Handle)
@@ -109,17 +116,22 @@ func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_Email() {
 // TestCreateTemplate_KeepsProvidedID verifies an import's id is kept, so a template has the same id on
 // every plane it is applied to.
 func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_KeepsProvidedID() {
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "otp-verification").Return(false, nil)
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "otp-verification").
+		Return(false, nil)
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.MatchedBy(func(d templateDAO) bool {
 		return d.ID == "01900000-0000-7000-8000-0000000000a0"
 	})).Return(nil)
 
-	tmpl, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		ID:          "01900000-0000-7000-8000-0000000000a0",
-		Handle:      "otp-verification",
-		DisplayName: "OTP Verification",
-		Content:     TemplateContent{Subject: "s.key", Body: "b.key"},
-	})
+	tmpl, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			ID:          "01900000-0000-7000-8000-0000000000a0",
+			Handle:      "otp-verification",
+			DisplayName: "OTP Verification",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s.key", Body: "b.key"},
+		},
+	)
 	s.Require().Nil(err)
 	s.Require().Equal("01900000-0000-7000-8000-0000000000a0", tmpl.ID)
 }
@@ -138,17 +150,19 @@ func (s *NotificationTemplateServiceTestSuite) svcWithOU(
 func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_StoresOU() {
 	ouMock := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
 	ouMock.EXPECT().IsOrganizationUnitExists(mock.Anything, "ou-1").Return(true, nil)
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "otp-verification").Return(false, nil)
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "otp-verification").
+		Return(false, nil)
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.MatchedBy(func(d templateDAO) bool {
 		return d.OUID == "ou-1"
 	})).Return(nil)
 
-	tmpl, err := s.svcWithOU(ouMock).CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle:      "otp-verification",
-		OUID:        "ou-1",
-		DisplayName: "OTP Verification",
-		Content:     TemplateContent{Subject: "s.key", Body: "b.key"},
-	})
+	tmpl, err := s.svcWithOU(ouMock).
+		CreateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "otp-verification",
+			OUID:        "ou-1",
+			DisplayName: "OTP Verification",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s.key", Body: "b.key"},
+		})
 	s.Require().Nil(err)
 	s.Require().Equal("ou-1", tmpl.OUID)
 }
@@ -157,11 +171,12 @@ func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_StoresOU() {
 func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_MissingOU() {
 	ouMock := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
 
-	_, err := s.svcWithOU(ouMock).CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle:      "otp-verification",
-		DisplayName: "OTP Verification",
-		Content:     TemplateContent{Subject: "s.key", Body: "b.key"},
-	})
+	_, err := s.svcWithOU(ouMock).
+		CreateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "otp-verification",
+			DisplayName: "OTP Verification",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s.key", Body: "b.key"},
+		})
 	s.Require().NotNil(err)
 	s.Require().Equal(ErrorInvalidOU.Code, err.Code)
 }
@@ -171,12 +186,13 @@ func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_UnknownOU() {
 	ouMock := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
 	ouMock.EXPECT().IsOrganizationUnitExists(mock.Anything, "ghost").Return(false, nil)
 
-	_, err := s.svcWithOU(ouMock).CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle:      "otp-verification",
-		OUID:        "ghost",
-		DisplayName: "OTP Verification",
-		Content:     TemplateContent{Subject: "s.key", Body: "b.key"},
-	})
+	_, err := s.svcWithOU(ouMock).
+		CreateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "otp-verification",
+			OUID:        "ghost",
+			DisplayName: "OTP Verification",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s.key", Body: "b.key"},
+		})
 	s.Require().NotNil(err)
 	s.Require().Equal(ErrorInvalidOU.Code, err.Code)
 }
@@ -184,18 +200,23 @@ func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_UnknownOU() {
 // TestUpdateTemplate_OUImmutable confirms update preserves the stored ouId (it is not part of the
 // update request) and echoes it on the response.
 func (s *NotificationTemplateServiceTestSuite) TestUpdateTemplate_OUImmutable() {
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "id-1").Return(templateDAO{
-		ID: "id-1", Channel: ChannelTypeEmail, Handle: "otp-verification", OUID: "ou-1",
-		Content: TemplateContent{Subject: "s", Body: "b"},
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "id-1").Return(templateDAO{
+		ID: "id-1", Channel: tidnotificationtemplate.ChannelTypeEmail, Handle: "otp-verification", OUID: "ou-1",
+		Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
 	}, nil)
 	s.mockStore.On("UpdateTemplate", mock.Anything, mock.MatchedBy(func(d templateDAO) bool {
 		return d.OUID == "ou-1"
 	})).Return(nil)
 
-	tmpl, err := s.svc.UpdateTemplate(s.ctx, ChannelTypeEmail, "id-1", UpdateTemplateRequest{
-		DisplayName: "OTP Verification",
-		Content:     TemplateContent{Subject: "s.key", Body: "b.key"},
-	})
+	tmpl, err := s.svc.UpdateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		"id-1",
+		tidnotificationtemplate.UpdateTemplateRequest{
+			DisplayName: "OTP Verification",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s.key", Body: "b.key"},
+		},
+	)
 	s.Require().Nil(err)
 	s.Require().Equal("ou-1", tmpl.OUID)
 }
@@ -206,12 +227,13 @@ func (s *NotificationTemplateServiceTestSuite) TestValidateTemplate_UnknownOU() 
 	ouMock := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
 	ouMock.EXPECT().IsOrganizationUnitExists(mock.Anything, "ghost").Return(false, nil)
 
-	svcErr := s.svcWithOU(ouMock).ValidateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle:      "otp-verification",
-		OUID:        "ghost",
-		DisplayName: "OTP Verification",
-		Content:     TemplateContent{Subject: "s.key", Body: "b.key"},
-	})
+	svcErr := s.svcWithOU(ouMock).
+		ValidateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "otp-verification",
+			OUID:        "ghost",
+			DisplayName: "OTP Verification",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s.key", Body: "b.key"},
+		})
 	s.Require().NotNil(svcErr)
 	s.Require().Equal(ErrorInvalidOU.Code, svcErr.Code)
 }
@@ -225,11 +247,15 @@ func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_DeclarativeMod
 		&config.Config{DeclarativeResources: config.DeclarativeResources{Enabled: true}}))
 	defer config.ResetServerRuntime()
 
-	_, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle:      "new-handle",
-		DisplayName: "New",
-		Content:     TemplateContent{Subject: "s", Body: "b"},
-	})
+	_, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "new-handle",
+			DisplayName: "New",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
+		},
+	)
 	s.Require().NotNil(err)
 	s.Require().Equal(ErrorDeclarativeModeCreateNotAllowed.Code, err.Code)
 }
@@ -246,47 +272,57 @@ func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_ContentRoundTr
 	// Assert the DAO handed to the store carries the content/design, so the test fails if create drops
 	// it rather than passing on the GetTemplate mock's canned return alone.
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.MatchedBy(func(d templateDAO) bool {
-		return d.Channel == ChannelTypeEmail &&
+		return d.Channel == tidnotificationtemplate.ChannelTypeEmail &&
 			d.Content.Subject == emailSubject && d.Content.Body == emailBody &&
 			d.Design != nil && d.Design.ColorScheme == colorSchemeDark
 	})).Return(nil).Once()
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.MatchedBy(func(d templateDAO) bool {
-		return d.Channel == ChannelTypeSMS && d.Content.Body == smsBody &&
+		return d.Channel == tidnotificationtemplate.ChannelTypeSMS && d.Content.Body == smsBody &&
 			d.Content.Subject == "" && d.Design == nil
 	})).Return(nil).Once()
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, mock.Anything).Return(templateDAO{
-		Channel: ChannelTypeEmail, Handle: "otp-verification",
-		Content: TemplateContent{Subject: emailSubject, Body: emailBody},
-		Design:  &TemplateDesign{ColorScheme: colorSchemeDark},
-	}, nil)
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeSMS, mock.Anything).Return(templateDAO{
-		Channel: ChannelTypeSMS, Handle: "otp-verification",
-		Content: TemplateContent{Body: smsBody},
-	}, nil)
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, mock.Anything).
+		Return(templateDAO{
+			Channel: tidnotificationtemplate.ChannelTypeEmail, Handle: "otp-verification",
+			Content: tidnotificationtemplate.TemplateContent{Subject: emailSubject, Body: emailBody},
+			Design:  &tidnotificationtemplate.TemplateDesign{ColorScheme: colorSchemeDark},
+		}, nil)
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, mock.Anything).
+		Return(templateDAO{
+			Channel: tidnotificationtemplate.ChannelTypeSMS, Handle: "otp-verification",
+			Content: tidnotificationtemplate.TemplateContent{Body: smsBody},
+		}, nil)
 
-	email, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle:      "otp-verification",
-		DisplayName: "OTP Verification",
-		Content:     TemplateContent{Subject: emailSubject, Body: emailBody},
-		Design:      &TemplateDesign{ColorScheme: colorSchemeDark},
-	})
+	email, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "otp-verification",
+			DisplayName: "OTP Verification",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: emailSubject, Body: emailBody},
+			Design:      &tidnotificationtemplate.TemplateDesign{ColorScheme: colorSchemeDark},
+		},
+	)
 	s.Require().Nil(err)
 
-	gotEmail, err := s.svc.GetTemplate(s.ctx, ChannelTypeEmail, email.ID)
+	gotEmail, err := s.svc.GetTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, email.ID)
 	s.Require().Nil(err)
 	s.Require().Equal(emailSubject, gotEmail.Content.Subject)
 	s.Require().Equal(emailBody, gotEmail.Content.Body)
 	s.Require().NotNil(gotEmail.Design)
 	s.Require().Equal(colorSchemeDark, gotEmail.Design.ColorScheme)
 
-	sms, err := s.svc.CreateTemplate(s.ctx, ChannelTypeSMS, CreateTemplateRequest{
-		Handle:      "otp-verification",
-		DisplayName: "OTP Verification",
-		Content:     TemplateContent{Body: smsBody},
-	})
+	sms, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeSMS,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "otp-verification",
+			DisplayName: "OTP Verification",
+			Content:     tidnotificationtemplate.TemplateContent{Body: smsBody},
+		},
+	)
 	s.Require().Nil(err)
 
-	gotSMS, err := s.svc.GetTemplate(s.ctx, ChannelTypeSMS, sms.ID)
+	gotSMS, err := s.svc.GetTemplate(s.ctx, tidnotificationtemplate.ChannelTypeSMS, sms.ID)
 	s.Require().Nil(err)
 	s.Require().Equal(smsBody, gotSMS.Content.Body)
 	s.Require().Empty(gotSMS.Content.Subject)
@@ -294,14 +330,19 @@ func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_ContentRoundTr
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_SMSPlainBodySucceeds() {
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeSMS, "otp-verification").Return(false, nil)
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, "otp-verification").
+		Return(false, nil)
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.Anything).Return(nil)
 
-	tmpl, err := s.svc.CreateTemplate(s.ctx, ChannelTypeSMS, CreateTemplateRequest{
-		Handle:      "otp-verification",
-		DisplayName: "OTP Verification",
-		Content:     TemplateContent{Body: "b.key"},
-	})
+	tmpl, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeSMS,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "otp-verification",
+			DisplayName: "OTP Verification",
+			Content:     tidnotificationtemplate.TemplateContent{Body: "b.key"},
+		},
+	)
 	s.Require().Nil(err)
 	s.Require().Empty(tmpl.Content.Subject)
 	s.Require().Nil(tmpl.Design)
@@ -309,114 +350,195 @@ func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_SMSPlainBodySu
 
 func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_SMSRejectsEmailOnlyFields() {
 	// Both rejections happen in channel validation, before any store call.
-	_, err := s.svc.CreateTemplate(s.ctx, ChannelTypeSMS, CreateTemplateRequest{
-		Handle: "otp", DisplayName: "OTP", Content: TemplateContent{Subject: "s.key", Body: "b.key"}})
+	_, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeSMS,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "otp",
+			DisplayName: "OTP",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s.key", Body: "b.key"},
+		},
+	)
 	s.Require().Equal(ErrorSubjectNotAllowed.Code, err.Code)
 
-	_, err = s.svc.CreateTemplate(s.ctx, ChannelTypeSMS, CreateTemplateRequest{
-		Handle: "otp", DisplayName: "OTP", Content: TemplateContent{Body: "b.key"},
-		Design: &TemplateDesign{ColorScheme: colorSchemeDark}})
+	_, err = s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeSMS,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle: "otp", DisplayName: "OTP", Content: tidnotificationtemplate.TemplateContent{Body: "b.key"},
+			Design: &tidnotificationtemplate.TemplateDesign{ColorScheme: colorSchemeDark}},
+	)
 	s.Require().Equal(ErrorDesignNotAllowed.Code, err.Code)
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_DisplayNameTooLong() {
-	_, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle:      "handle",
-		DisplayName: strings.Repeat("a", maxDisplayNameLength+1),
-		Content:     TemplateContent{Body: "b"},
-	})
+	_, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "handle",
+			DisplayName: strings.Repeat("a", maxDisplayNameLength+1),
+			Content:     tidnotificationtemplate.TemplateContent{Body: "b"},
+		},
+	)
 	s.Require().Equal(ErrorDisplayNameTooLong.Code, err.Code)
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_DescriptionTooLong() {
-	_, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle:      "handle",
-		DisplayName: "OK",
-		Description: strings.Repeat("d", maxDescriptionLength+1),
-		Content:     TemplateContent{Body: "b"},
-	})
+	_, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "handle",
+			DisplayName: "OK",
+			Description: strings.Repeat("d", maxDescriptionLength+1),
+			Content:     tidnotificationtemplate.TemplateContent{Body: "b"},
+		},
+	)
 	s.Require().Equal(ErrorDescriptionTooLong.Code, err.Code)
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_HandleValidation() {
 	// Missing handle.
-	_, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		DisplayName: "n", Content: TemplateContent{Body: "b"}})
+	_, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			DisplayName: "n", Content: tidnotificationtemplate.TemplateContent{Body: "b"}},
+	)
 	s.Require().Equal(ErrorMissingHandle.Code, err.Code)
 
 	// Not kebab-case (uppercase / spaces).
-	_, err = s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "Not Valid", DisplayName: "n", Content: TemplateContent{Body: "b"}})
+	_, err = s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle: "Not Valid", DisplayName: "n", Content: tidnotificationtemplate.TemplateContent{Body: "b"}},
+	)
 	s.Require().Equal(ErrorInvalidHandle.Code, err.Code)
 
 	// Too long.
-	_, err = s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: strings.Repeat("a", maxHandleLength+1), DisplayName: "n", Content: TemplateContent{Body: "b"}})
+	_, err = s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle: strings.Repeat(
+				"a",
+				maxHandleLength+1,
+			),
+			DisplayName: "n",
+			Content:     tidnotificationtemplate.TemplateContent{Body: "b"},
+		},
+	)
 	s.Require().Equal(ErrorHandleTooLong.Code, err.Code)
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_BlankFieldsRejected() {
 	// A whitespace-only displayName is treated as missing.
-	_, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "h", DisplayName: "   ", Content: TemplateContent{Body: "b"}})
+	_, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle: "h", DisplayName: "   ", Content: tidnotificationtemplate.TemplateContent{Body: "b"}},
+	)
 	s.Require().Equal(ErrorMissingDisplayName.Code, err.Code)
 
 	// A whitespace-only body is treated as missing.
-	_, err = s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "h", DisplayName: "n", Content: TemplateContent{Body: "  \t\n "}})
+	_, err = s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle: "h", DisplayName: "n", Content: tidnotificationtemplate.TemplateContent{Body: "  \t\n "}},
+	)
 	s.Require().Equal(ErrorMissingBody.Code, err.Code)
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_Validation() {
-	_, err := s.svc.CreateTemplate(s.ctx, "push", CreateTemplateRequest{
-		Handle: "h", DisplayName: "n", Content: TemplateContent{Body: "b"}})
+	_, err := s.svc.CreateTemplate(s.ctx, "push", tidnotificationtemplate.CreateTemplateRequest{
+		Handle: "h", DisplayName: "n", Content: tidnotificationtemplate.TemplateContent{Body: "b"}})
 	s.Require().Equal(ErrorInvalidChannel.Code, err.Code)
 
-	_, err = s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "h", Content: TemplateContent{Body: "b"}})
+	_, err = s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle: "h", Content: tidnotificationtemplate.TemplateContent{Body: "b"}},
+	)
 	s.Require().Equal(ErrorMissingDisplayName.Code, err.Code)
 
-	_, err = s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{Handle: "h", DisplayName: "n"})
+	_, err = s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{Handle: "h", DisplayName: "n"},
+	)
 	s.Require().Equal(ErrorMissingBody.Code, err.Code)
 }
 
 // TestEmailSubjectRequired confirms an email template must carry a subject on both create and update,
 // while SMS (which forbids a subject) is unaffected.
 func (s *NotificationTemplateServiceTestSuite) TestEmailSubjectRequired() {
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "h").Return(false, nil)
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "h").Return(false, nil)
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.Anything).Return(nil)
 
 	// Create without a subject -> rejected (before store).
-	_, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "h", DisplayName: "n", Content: TemplateContent{Body: "b"}})
+	_, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle: "h", DisplayName: "n", Content: tidnotificationtemplate.TemplateContent{Body: "b"}},
+	)
 	s.Require().Equal(ErrorMissingSubject.Code, err.Code)
 
 	// A whitespace-only subject is treated as missing (before store).
-	_, err = s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "h", DisplayName: "n", Content: TemplateContent{Subject: "  \t ", Body: "b"}})
+	_, err = s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "h",
+			DisplayName: "n",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "  \t ", Body: "b"},
+		},
+	)
 	s.Require().Equal(ErrorMissingSubject.Code, err.Code)
 
 	// With a subject it succeeds.
-	created, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "h", DisplayName: "n", Content: TemplateContent{Subject: "s", Body: "b"}})
+	created, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle: "h", DisplayName: "n", Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"}},
+	)
 	s.Require().Nil(err)
 
 	// Dropping the subject on update is likewise rejected (before store).
-	_, err = s.svc.UpdateTemplate(s.ctx, ChannelTypeEmail, created.ID, UpdateTemplateRequest{
-		DisplayName: "n", Content: TemplateContent{Body: "b"}})
+	_, err = s.svc.UpdateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		created.ID,
+		tidnotificationtemplate.UpdateTemplateRequest{
+			DisplayName: "n", Content: tidnotificationtemplate.TemplateContent{Body: "b"}},
+	)
 	s.Require().Equal(ErrorMissingSubject.Code, err.Code)
 }
 
 // TestCreateTemplate_ConcurrentUniqueViolation simulates the race where the handle pre-check passes
 // but the INSERT trips the DB UNIQUE constraint; the driver error must map to the 409 conflict.
 func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_ConcurrentUniqueViolation() {
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "fresh").Return(false, nil)
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "fresh").
+		Return(false, nil)
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.Anything).Return(
 		errors.New("pq: duplicate key value violates unique constraint " +
 			"\"notification_template_deployment_id_channel_handle_key\""))
 
-	_, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "fresh", DisplayName: "Fresh", Content: TemplateContent{Subject: "s", Body: "b"}})
+	_, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "fresh",
+			DisplayName: "Fresh",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
+		},
+	)
 	s.Require().NotNil(err)
 	s.Require().Equal(ErrorTemplateHandleConflict.Code, err.Code)
 }
@@ -432,47 +554,79 @@ func (s *NotificationTemplateServiceTestSuite) TestIsUniqueViolation() {
 func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_HandleConflictPerChannel() {
 	// Email create succeeds, the second email create with the same handle conflicts, and the same
 	// handle on SMS is allowed (uniqueness is per channel).
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "dup").Return(false, nil).Once()
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "dup").
+		Return(false, nil).
+		Once()
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.MatchedBy(func(d templateDAO) bool {
-		return d.Channel == ChannelTypeEmail
+		return d.Channel == tidnotificationtemplate.ChannelTypeEmail
 	})).Return(nil).Once()
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "dup").Return(true, nil).Once()
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeSMS, "dup").Return(false, nil).Once()
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "dup").
+		Return(true, nil).
+		Once()
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, "dup").
+		Return(false, nil).
+		Once()
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.MatchedBy(func(d templateDAO) bool {
-		return d.Channel == ChannelTypeSMS
+		return d.Channel == tidnotificationtemplate.ChannelTypeSMS
 	})).Return(nil).Once()
 
-	emailReq := CreateTemplateRequest{
-		Handle: "dup", DisplayName: "Dup", Content: TemplateContent{Subject: "s", Body: "b"},
+	emailReq := tidnotificationtemplate.CreateTemplateRequest{
+		Handle: "dup", DisplayName: "Dup", Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
 	}
-	smsReq := CreateTemplateRequest{Handle: "dup", DisplayName: "Dup", Content: TemplateContent{Body: "b"}}
+	smsReq := tidnotificationtemplate.CreateTemplateRequest{
+		Handle:      "dup",
+		DisplayName: "Dup",
+		Content:     tidnotificationtemplate.TemplateContent{Body: "b"},
+	}
 
-	_, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, emailReq)
+	_, err := s.svc.CreateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, emailReq)
 	s.Require().Nil(err)
 
-	_, err = s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, emailReq)
+	_, err = s.svc.CreateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, emailReq)
 	s.Require().Equal(ErrorTemplateHandleConflict.Code, err.Code)
 
-	_, err = s.svc.CreateTemplate(s.ctx, ChannelTypeSMS, smsReq)
+	_, err = s.svc.CreateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeSMS, smsReq)
 	s.Require().Nil(err)
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestUpdateTemplate() {
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "original").Return(false, nil).Once()
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "original").
+		Return(false, nil).
+		Once()
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.Anything).Return(nil).Once()
 
-	created, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "original", DisplayName: "Original", Content: TemplateContent{Subject: "s", Body: "b"}})
+	created, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "original",
+			DisplayName: "Original",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
+		},
+	)
 	s.Require().Nil(err)
 
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, created.ID).Return(templateDAO{
-		ID: created.ID, Channel: ChannelTypeEmail, Handle: "original", DisplayName: "Original",
-		Content: TemplateContent{Subject: "s", Body: "b"},
-	}, nil).Once()
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, created.ID).
+		Return(templateDAO{
+			ID:          created.ID,
+			Channel:     tidnotificationtemplate.ChannelTypeEmail,
+			Handle:      "original",
+			DisplayName: "Original",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
+		}, nil).
+		Once()
 	s.mockStore.On("UpdateTemplate", mock.Anything, mock.Anything).Return(nil).Once()
 
-	updated, err := s.svc.UpdateTemplate(s.ctx, ChannelTypeEmail, created.ID, UpdateTemplateRequest{
-		DisplayName: "Renamed", Description: "desc", Content: TemplateContent{Subject: "s", Body: "b2"}})
+	updated, err := s.svc.UpdateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		created.ID,
+		tidnotificationtemplate.UpdateTemplateRequest{
+			DisplayName: "Renamed",
+			Description: "desc",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b2"},
+		},
+	)
 	s.Require().Nil(err)
 	// Handle is immutable and preserved on the response.
 	s.Require().Equal("original", updated.Handle)
@@ -481,69 +635,106 @@ func (s *NotificationTemplateServiceTestSuite) TestUpdateTemplate() {
 	s.Require().Equal("b2", updated.Content.Body)
 
 	// Updating a missing template -> not found.
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "missing").
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "missing").
 		Return(templateDAO{}, errTemplateNotFound).Once()
-	_, err = s.svc.UpdateTemplate(s.ctx, ChannelTypeEmail, "missing", UpdateTemplateRequest{
-		DisplayName: "x", Content: TemplateContent{Subject: "s", Body: "b"}})
+	_, err = s.svc.UpdateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		"missing",
+		tidnotificationtemplate.UpdateTemplateRequest{
+			DisplayName: "x", Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"}},
+	)
 	s.Require().Equal(ErrorTemplateNotFound.Code, err.Code)
 }
 
 // TestUpdateTemplate_DuplicateDisplayNameAllowed confirms display names are not unique; only handles
 // are, and the handle cannot change on update.
 func (s *NotificationTemplateServiceTestSuite) TestUpdateTemplate_DuplicateDisplayNameAllowed() {
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "a").Return(false, nil)
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "b").Return(false, nil)
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "a").Return(false, nil)
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "b").Return(false, nil)
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.Anything).Return(nil)
 
-	_, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "a", DisplayName: "Shared", Content: TemplateContent{Subject: "s", Body: "b"}})
+	_, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "a",
+			DisplayName: "Shared",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
+		},
+	)
 	s.Require().Nil(err)
-	other, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "b", DisplayName: "Other", Content: TemplateContent{Subject: "s", Body: "b"}})
+	other, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "b",
+			DisplayName: "Other",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
+		},
+	)
 	s.Require().Nil(err)
 
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, other.ID).Return(templateDAO{
-		ID: other.ID, Channel: ChannelTypeEmail, Handle: "b", DisplayName: "Other",
-		Content: TemplateContent{Subject: "s", Body: "b"},
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, other.ID).Return(templateDAO{
+		ID: other.ID, Channel: tidnotificationtemplate.ChannelTypeEmail, Handle: "b", DisplayName: "Other",
+		Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
 	}, nil).Once()
 	s.mockStore.On("UpdateTemplate", mock.Anything, mock.Anything).Return(nil).Once()
 
-	updated, err := s.svc.UpdateTemplate(s.ctx, ChannelTypeEmail, other.ID, UpdateTemplateRequest{
-		DisplayName: "Shared", Content: TemplateContent{Subject: "s", Body: "b"}})
+	updated, err := s.svc.UpdateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		other.ID,
+		tidnotificationtemplate.UpdateTemplateRequest{
+			DisplayName: "Shared", Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"}},
+	)
 	s.Require().Nil(err)
 	s.Require().Equal("Shared", updated.DisplayName)
 	s.Require().Equal("b", updated.Handle)
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestGetAndList() {
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "a").Return(false, nil)
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "a").Return(false, nil)
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.Anything).Return(nil)
 
-	created, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "a", DisplayName: "A", Content: TemplateContent{Subject: "s", Body: "b"}})
+	created, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle: "a", DisplayName: "A", Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"}},
+	)
 	s.Require().Nil(err)
 
-	createdDao := templateDAO{ID: created.ID, Channel: ChannelTypeEmail, Handle: "a", DisplayName: "A",
-		Content: TemplateContent{Subject: "s", Body: "b"}}
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, created.ID).Return(createdDao, nil)
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "missing").Return(templateDAO{}, errTemplateNotFound)
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeSMS, created.ID).Return(templateDAO{}, errTemplateNotFound)
-	s.mockStore.On("CountTemplates", mock.Anything, ChannelTypeEmail).Return(1, nil)
-	s.mockStore.On("ListTemplates", mock.Anything, ChannelTypeEmail, 30, 0).Return([]templateDAO{createdDao}, nil)
+	createdDao := templateDAO{
+		ID:          created.ID,
+		Channel:     tidnotificationtemplate.ChannelTypeEmail,
+		Handle:      "a",
+		DisplayName: "A",
+		Content:     tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
+	}
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, created.ID).
+		Return(createdDao, nil)
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "missing").
+		Return(templateDAO{}, errTemplateNotFound)
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, created.ID).
+		Return(templateDAO{}, errTemplateNotFound)
+	s.mockStore.On("CountTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeEmail).Return(1, nil)
+	s.mockStore.On("ListTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, 30, 0).
+		Return([]templateDAO{createdDao}, nil)
 
-	got, err := s.svc.GetTemplate(s.ctx, ChannelTypeEmail, created.ID)
+	got, err := s.svc.GetTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, created.ID)
 	s.Require().Nil(err)
 	s.Require().Equal(created.ID, got.ID)
 	s.Require().Equal("a", got.Handle)
 
-	_, err = s.svc.GetTemplate(s.ctx, ChannelTypeEmail, "missing")
+	_, err = s.svc.GetTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "missing")
 	s.Require().Equal(ErrorTemplateNotFound.Code, err.Code)
 
 	// A template created for one channel is not visible under another.
-	_, err = s.svc.GetTemplate(s.ctx, ChannelTypeSMS, created.ID)
+	_, err = s.svc.GetTemplate(s.ctx, tidnotificationtemplate.ChannelTypeSMS, created.ID)
 	s.Require().Equal(ErrorTemplateNotFound.Code, err.Code)
 
-	list, err := s.svc.ListTemplates(s.ctx, ChannelTypeEmail, 30, 0)
+	list, err := s.svc.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 30, 0)
 	s.Require().Nil(err)
 	s.Require().Equal(1, list.TotalResults)
 	s.Require().Equal(1, list.Count)
@@ -554,41 +745,59 @@ func (s *NotificationTemplateServiceTestSuite) TestGetAndList() {
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestGetTemplateByHandle() {
-	dao := templateDAO{ID: "id-1", Channel: ChannelTypeEmail, Handle: "a", DisplayName: "A",
-		Content: TemplateContent{Subject: "s", Body: "b"}}
-	s.mockStore.On("GetTemplateByHandle", mock.Anything, ChannelTypeEmail, "a").Return(dao, nil)
-	s.mockStore.On("GetTemplateByHandle", mock.Anything, ChannelTypeEmail, "missing").
+	dao := templateDAO{ID: "id-1", Channel: tidnotificationtemplate.ChannelTypeEmail, Handle: "a", DisplayName: "A",
+		Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"}}
+	s.mockStore.On("GetTemplateByHandle", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "a").Return(dao, nil)
+	s.mockStore.On("GetTemplateByHandle", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "missing").
 		Return(templateDAO{}, errTemplateNotFound)
 
-	got, err := s.svc.GetTemplateByHandle(s.ctx, ChannelTypeEmail, "a")
+	got, err := s.svc.GetTemplateByHandle(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "a")
 	s.Require().Nil(err)
 	s.Require().Equal("id-1", got.ID)
 	s.Require().Equal("a", got.Handle)
 
-	_, err = s.svc.GetTemplateByHandle(s.ctx, ChannelTypeEmail, "missing")
+	_, err = s.svc.GetTemplateByHandle(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "missing")
 	s.Require().Equal(ErrorTemplateNotFound.Code, err.Code)
 
 	// An empty handle is rejected before hitting the store.
-	_, err = s.svc.GetTemplateByHandle(s.ctx, ChannelTypeEmail, "")
+	_, err = s.svc.GetTemplateByHandle(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "")
 	s.Require().Equal(ErrorInvalidHandle.Code, err.Code)
 
 	// An unsupported channel is rejected.
-	_, err = s.svc.GetTemplateByHandle(s.ctx, ChannelType("push"), "a")
+	_, err = s.svc.GetTemplateByHandle(s.ctx, tidnotificationtemplate.ChannelType("push"), "a")
 	s.Require().Equal(ErrorInvalidChannel.Code, err.Code)
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestListTemplates_Pagination() {
 	daos := []templateDAO{
-		{ID: "a", Channel: ChannelTypeEmail, Handle: "a", DisplayName: "a", Content: TemplateContent{Body: "b"}},
-		{ID: "b", Channel: ChannelTypeEmail, Handle: "b", DisplayName: "b", Content: TemplateContent{Body: "b"}},
-		{ID: "c", Channel: ChannelTypeEmail, Handle: "c", DisplayName: "c", Content: TemplateContent{Body: "b"}},
+		{
+			ID:          "a",
+			Channel:     tidnotificationtemplate.ChannelTypeEmail,
+			Handle:      "a",
+			DisplayName: "a",
+			Content:     tidnotificationtemplate.TemplateContent{Body: "b"},
+		},
+		{
+			ID:          "b",
+			Channel:     tidnotificationtemplate.ChannelTypeEmail,
+			Handle:      "b",
+			DisplayName: "b",
+			Content:     tidnotificationtemplate.TemplateContent{Body: "b"},
+		},
+		{
+			ID:          "c",
+			Channel:     tidnotificationtemplate.ChannelTypeEmail,
+			Handle:      "c",
+			DisplayName: "c",
+			Content:     tidnotificationtemplate.TemplateContent{Body: "b"},
+		},
 	}
-	s.mockStore.On("CountTemplates", mock.Anything, ChannelTypeEmail).Return(3, nil)
-	s.mockStore.On("ListTemplates", mock.Anything, ChannelTypeEmail, 2, 0).Return(daos[:2], nil)
-	s.mockStore.On("ListTemplates", mock.Anything, ChannelTypeEmail, 2, 2).Return(daos[2:], nil)
+	s.mockStore.On("CountTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeEmail).Return(3, nil)
+	s.mockStore.On("ListTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, 2, 0).Return(daos[:2], nil)
+	s.mockStore.On("ListTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, 2, 2).Return(daos[2:], nil)
 
 	// First page of two: total 3, count 2, a next link.
-	page, err := s.svc.ListTemplates(s.ctx, ChannelTypeEmail, 2, 0)
+	page, err := s.svc.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 2, 0)
 	s.Require().Nil(err)
 	s.Require().Equal(3, page.TotalResults)
 	s.Require().Equal(2, page.Count)
@@ -596,33 +805,36 @@ func (s *NotificationTemplateServiceTestSuite) TestListTemplates_Pagination() {
 	s.Require().NotEmpty(page.Links)
 
 	// Second page: remaining one.
-	page, err = s.svc.ListTemplates(s.ctx, ChannelTypeEmail, 2, 2)
+	page, err = s.svc.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 2, 2)
 	s.Require().Nil(err)
 	s.Require().Equal(1, page.Count)
 	s.Require().Equal(3, page.StartIndex)
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestListTemplates_InvalidPagination() {
-	_, err := s.svc.ListTemplates(s.ctx, ChannelTypeEmail, 0, 0)
+	_, err := s.svc.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 0, 0)
 	s.Require().Equal(ErrorInvalidLimit.Code, err.Code)
 
 	// Above the maximum page size (serverconst.MaxPageSize = 100) is rejected too.
-	_, err = s.svc.ListTemplates(s.ctx, ChannelTypeEmail, 101, 0)
+	_, err = s.svc.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 101, 0)
 	s.Require().Equal(ErrorInvalidLimit.Code, err.Code)
 
-	_, err = s.svc.ListTemplates(s.ctx, ChannelTypeEmail, 30, -1)
+	_, err = s.svc.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 30, -1)
 	s.Require().Equal(ErrorInvalidOffset.Code, err.Code)
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestListTemplatesByOUID() {
 	daos := []templateDAO{
-		{ID: "a", Channel: ChannelTypeEmail, Handle: "a", OUID: "ou-1", DisplayName: "a"},
-		{ID: "b", Channel: ChannelTypeEmail, Handle: "b", OUID: "ou-1", DisplayName: "b"},
+		{ID: "a", Channel: tidnotificationtemplate.ChannelTypeEmail, Handle: "a", OUID: "ou-1", DisplayName: "a"},
+		{ID: "b", Channel: tidnotificationtemplate.ChannelTypeEmail, Handle: "b", OUID: "ou-1", DisplayName: "b"},
 	}
-	s.mockStore.On("CountTemplatesByOUIDs", mock.Anything, ChannelTypeEmail, []string{"ou-1"}).Return(3, nil)
-	s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, ChannelTypeEmail, []string{"ou-1"}, 2, 0).Return(daos, nil)
+	s.mockStore.On("CountTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, []string{"ou-1"}).
+		Return(3, nil)
+	s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, []string{"ou-1"}, 2,
+		0).
+		Return(daos, nil)
 
-	page, err := s.svc.ListTemplatesByOUID(s.ctx, ChannelTypeEmail, "ou-1", 2, 0)
+	page, err := s.svc.ListTemplatesByOUID(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "ou-1", 2, 0)
 	s.Require().Nil(err)
 	s.Require().Equal(3, page.TotalResults)
 	s.Require().Equal(2, page.Count)
@@ -634,13 +846,13 @@ func (s *NotificationTemplateServiceTestSuite) TestListTemplatesByOUID() {
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestListTemplatesByOUID_InvalidInput() {
-	_, err := s.svc.ListTemplatesByOUID(s.ctx, ChannelTypeEmail, "", 10, 0)
+	_, err := s.svc.ListTemplatesByOUID(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "", 10, 0)
 	s.Require().Equal(ErrorInvalidOU.Code, err.Code)
 
-	_, err = s.svc.ListTemplatesByOUID(s.ctx, ChannelType("push"), "ou-1", 10, 0)
+	_, err = s.svc.ListTemplatesByOUID(s.ctx, tidnotificationtemplate.ChannelType("push"), "ou-1", 10, 0)
 	s.Require().Equal(ErrorInvalidChannel.Code, err.Code)
 
-	_, err = s.svc.ListTemplatesByOUID(s.ctx, ChannelTypeEmail, "ou-1", 0, 0)
+	_, err = s.svc.ListTemplatesByOUID(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "ou-1", 0, 0)
 	s.Require().Equal(ErrorInvalidLimit.Code, err.Code)
 }
 
@@ -662,14 +874,18 @@ func (s *NotificationTemplateServiceTestSuite) TestListTemplatesByOUID_StoreErro
 	for _, tc := range testCases {
 		s.Run(tc.name, func() {
 			s.SetupTest()
-			s.mockStore.On("CountTemplatesByOUIDs", mock.Anything, ChannelTypeEmail, []string{"ou-1"}).Return(2,
-				tc.countErr)
+			s.mockStore.On("CountTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+				[]string{"ou-1"}).
+				Return(2,
+					tc.countErr)
 			if tc.countErr == nil {
-				s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, ChannelTypeEmail, []string{"ou-1"}, 10, 0).
+				s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+					[]string{"ou-1"}, 10,
+					0).
 					Return(nil, tc.listErr)
 			}
 
-			_, err := s.svc.ListTemplatesByOUID(s.ctx, ChannelTypeEmail, "ou-1", 10, 0)
+			_, err := s.svc.ListTemplatesByOUID(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "ou-1", 10, 0)
 			s.Require().NotNil(err)
 			s.Require().Equal(tc.expectedCode, err.Code)
 		})
@@ -678,64 +894,89 @@ func (s *NotificationTemplateServiceTestSuite) TestListTemplatesByOUID_StoreErro
 
 func (s *NotificationTemplateServiceTestSuite) TestDeleteTemplate() {
 	// Idempotent: deleting an absent template succeeds with no error (204).
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "missing").
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "missing").
 		Return(templateDAO{}, errTemplateNotFound).Once()
-	s.Require().Nil(s.svc.DeleteTemplate(s.ctx, ChannelTypeEmail, "missing"))
+	s.Require().Nil(s.svc.DeleteTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "missing"))
 
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "a").Return(false, nil).Once()
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "a").
+		Return(false, nil).
+		Once()
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.Anything).Return(nil).Once()
-	created, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "a", DisplayName: "A", Content: TemplateContent{Subject: "s", Body: "b"}})
+	created, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle: "a", DisplayName: "A", Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"}},
+	)
 	s.Require().Nil(err)
 
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, created.ID).Return(templateDAO{
-		ID: created.ID, Channel: ChannelTypeEmail, Handle: "a"}, nil).Once()
-	s.mockStore.On("DeleteTemplate", mock.Anything, ChannelTypeEmail, created.ID).Return(nil).Once()
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, created.ID).
+		Return(templateDAO{
+			ID: created.ID, Channel: tidnotificationtemplate.ChannelTypeEmail, Handle: "a"}, nil).
+		Once()
+	s.mockStore.On("DeleteTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, created.ID).
+		Return(nil).
+		Once()
 
-	s.Require().Nil(s.svc.DeleteTemplate(s.ctx, ChannelTypeEmail, created.ID))
+	s.Require().Nil(s.svc.DeleteTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, created.ID))
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestDeleteTemplate_BlockedByFlowReference() {
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "a").Return(false, nil).Once()
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "a").
+		Return(false, nil).
+		Once()
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.Anything).Return(nil).Once()
-	created, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "a", DisplayName: "A", Content: TemplateContent{Subject: "s", Body: "b"}})
+	created, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle: "a", DisplayName: "A", Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"}},
+	)
 	s.Require().Nil(err)
 
 	total := 1
 	reg := resourcedependencymock.NewRegistryMock(s.T())
 	reg.EXPECT().GetDependencies(mock.Anything, mock.Anything, mock.Anything).Return(
-		&resourcedependency.DependenciesResponse{
+		&tidservices.DependenciesResponse{
 			TotalResults: &total,
-			Usages: []resourcedependency.ResourceDependency{
+			Usages: []tidservices.ResourceDependency{
 				{BehaviorOnDelete: resourcedependency.BehaviorRestrict},
 			},
 		}, nil)
 	s.svc.SetDependencyRegistry(reg)
 
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, created.ID).Return(templateDAO{
-		ID: created.ID, Channel: ChannelTypeEmail, Handle: "a"}, nil).Once()
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, created.ID).
+		Return(templateDAO{
+			ID: created.ID, Channel: tidnotificationtemplate.ChannelTypeEmail, Handle: "a"}, nil).
+		Once()
 
-	err = s.svc.DeleteTemplate(s.ctx, ChannelTypeEmail, created.ID)
+	err = s.svc.DeleteTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, created.ID)
 	s.Require().Equal(ErrorTemplateInUse.Code, err.Code)
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestDeleteTemplate_IncompleteDependencyResponse() {
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "a").Return(false, nil).Once()
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "a").
+		Return(false, nil).
+		Once()
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.Anything).Return(nil).Once()
-	created, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "a", DisplayName: "A", Content: TemplateContent{Subject: "s", Body: "b"}})
+	created, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle: "a", DisplayName: "A", Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"}},
+	)
 	s.Require().Nil(err)
 
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, created.ID).Return(templateDAO{
-		ID: created.ID, Channel: ChannelTypeEmail, Handle: "a"}, nil)
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, created.ID).
+		Return(templateDAO{
+			ID: created.ID, Channel: tidnotificationtemplate.ChannelTypeEmail, Handle: "a"}, nil)
 
 	// A nil TotalResults means usage could not be determined; the delete must fail closed.
 	emptyReg := resourcedependencymock.NewRegistryMock(s.T())
 	emptyReg.EXPECT().GetDependencies(mock.Anything, mock.Anything, mock.Anything).Return(
-		&resourcedependency.DependenciesResponse{}, nil).Once()
+		&tidservices.DependenciesResponse{}, nil).Once()
 	s.svc.SetDependencyRegistry(emptyReg)
-	delErr := s.svc.DeleteTemplate(s.ctx, ChannelTypeEmail, created.ID)
+	delErr := s.svc.DeleteTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, created.ID)
 	s.Require().NotNil(delErr)
 	s.Require().Equal(tidcommon.InternalServerError.Code, delErr.Code)
 
@@ -743,31 +984,44 @@ func (s *NotificationTemplateServiceTestSuite) TestDeleteTemplate_IncompleteDepe
 	nilReg := resourcedependencymock.NewRegistryMock(s.T())
 	nilReg.EXPECT().GetDependencies(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Once()
 	s.svc.SetDependencyRegistry(nilReg)
-	delErr = s.svc.DeleteTemplate(s.ctx, ChannelTypeEmail, created.ID)
+	delErr = s.svc.DeleteTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, created.ID)
 	s.Require().NotNil(delErr)
 	s.Require().Equal(tidcommon.InternalServerError.Code, delErr.Code)
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestUpdateTemplate_UnhappyPaths() {
-	valid := UpdateTemplateRequest{DisplayName: "n", Content: TemplateContent{Body: "b"}}
+	valid := tidnotificationtemplate.UpdateTemplateRequest{
+		DisplayName: "n",
+		Content:     tidnotificationtemplate.TemplateContent{Body: "b"},
+	}
 
 	// Invalid channel and empty id are rejected before any store lookup.
 	_, err := s.svc.UpdateTemplate(s.ctx, "push", "id", valid)
 	s.Require().Equal(ErrorInvalidChannel.Code, err.Code)
 
-	_, err = s.svc.UpdateTemplate(s.ctx, ChannelTypeEmail, "", valid)
+	_, err = s.svc.UpdateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "", valid)
 	s.Require().Equal(ErrorInvalidTemplateID.Code, err.Code)
 
 	// Field validation applies on update too, regardless of whether the template exists.
-	_, err = s.svc.UpdateTemplate(s.ctx, ChannelTypeEmail, "id",
-		UpdateTemplateRequest{Content: TemplateContent{Body: "b"}})
+	_, err = s.svc.UpdateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "id",
+		tidnotificationtemplate.UpdateTemplateRequest{Content: tidnotificationtemplate.TemplateContent{Body: "b"}})
 	s.Require().Equal(ErrorMissingDisplayName.Code, err.Code)
 
-	_, err = s.svc.UpdateTemplate(s.ctx, ChannelTypeEmail, "id", UpdateTemplateRequest{DisplayName: "n"})
+	_, err = s.svc.UpdateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		"id",
+		tidnotificationtemplate.UpdateTemplateRequest{DisplayName: "n"},
+	)
 	s.Require().Equal(ErrorMissingBody.Code, err.Code)
 
-	_, err = s.svc.UpdateTemplate(s.ctx, ChannelTypeSMS, "id", UpdateTemplateRequest{
-		DisplayName: "n", Content: TemplateContent{Subject: "s", Body: "b"}})
+	_, err = s.svc.UpdateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeSMS,
+		"id",
+		tidnotificationtemplate.UpdateTemplateRequest{
+			DisplayName: "n", Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"}},
+	)
 	s.Require().Equal(ErrorSubjectNotAllowed.Code, err.Code)
 }
 
@@ -775,7 +1029,7 @@ func (s *NotificationTemplateServiceTestSuite) TestGetTemplate_UnhappyPaths() {
 	_, err := s.svc.GetTemplate(s.ctx, "push", "id")
 	s.Require().Equal(ErrorInvalidChannel.Code, err.Code)
 
-	_, err = s.svc.GetTemplate(s.ctx, ChannelTypeEmail, "")
+	_, err = s.svc.GetTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "")
 	s.Require().Equal(ErrorInvalidTemplateID.Code, err.Code)
 }
 
@@ -783,18 +1037,22 @@ func (s *NotificationTemplateServiceTestSuite) TestDeleteTemplate_UnhappyPaths()
 	err := s.svc.DeleteTemplate(s.ctx, "push", "id")
 	s.Require().Equal(ErrorInvalidChannel.Code, err.Code)
 
-	err = s.svc.DeleteTemplate(s.ctx, ChannelTypeEmail, "")
+	err = s.svc.DeleteTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "")
 	s.Require().Equal(ErrorInvalidTemplateID.Code, err.Code)
 }
 
 // TestValidateTemplate_Valid verifies the dry-run validator accepts a well-formed request without
 // touching the store.
 func (s *NotificationTemplateServiceTestSuite) TestValidateTemplate_Valid() {
-	svcErr := s.svc.ValidateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle:      "welcome",
-		DisplayName: "Welcome",
-		Content:     TemplateContent{Subject: "Hi", Body: "Hello"},
-	})
+	svcErr := s.svc.ValidateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "welcome",
+			DisplayName: "Welcome",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "Hi", Body: "Hello"},
+		},
+	)
 	s.Require().Nil(svcErr)
 }
 
@@ -802,46 +1060,73 @@ func (s *NotificationTemplateServiceTestSuite) TestValidateTemplate_Valid() {
 // mirrors CreateTemplate's validation without persisting, so no store calls are expected.
 func (s *NotificationTemplateServiceTestSuite) TestValidateTemplate_Rejections() {
 	// Unsupported channel.
-	svcErr := s.svc.ValidateTemplate(s.ctx, "push", CreateTemplateRequest{
-		Handle: "welcome", DisplayName: "W", Content: TemplateContent{Subject: "Hi", Body: "Hello"}})
+	svcErr := s.svc.ValidateTemplate(s.ctx, "push", tidnotificationtemplate.CreateTemplateRequest{
+		Handle:      "welcome",
+		DisplayName: "W",
+		Content:     tidnotificationtemplate.TemplateContent{Subject: "Hi", Body: "Hello"},
+	})
 	s.Require().Equal(ErrorInvalidChannel.Code, svcErr.Code)
 
 	// Invalid handle.
-	svcErr = s.svc.ValidateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "Invalid Handle", DisplayName: "W", Content: TemplateContent{Subject: "Hi", Body: "Hello"}})
+	svcErr = s.svc.ValidateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "Invalid Handle",
+			DisplayName: "W",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "Hi", Body: "Hello"},
+		},
+	)
 	s.Require().Equal(ErrorInvalidHandle.Code, svcErr.Code)
 
 	// Invalid content: an email with no subject.
-	svcErr = s.svc.ValidateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "welcome", DisplayName: "W", Content: TemplateContent{Body: "Hello"}})
+	svcErr = s.svc.ValidateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle: "welcome", DisplayName: "W", Content: tidnotificationtemplate.TemplateContent{Body: "Hello"}},
+	)
 	s.Require().Equal(ErrorMissingSubject.Code, svcErr.Code)
 }
 
 // TestUpdateTemplate_ReadOnlyWhenDeclared verifies an update refused by the store for a declared
 // template surfaces ErrorTemplateReadOnly.
 func (s *NotificationTemplateServiceTestSuite) TestUpdateTemplate_ReadOnlyWhenDeclared() {
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "declared-id").Return(templateDAO{
-		ID: "declared-id", Channel: ChannelTypeEmail, Handle: "welcome", DisplayName: "Welcome",
-		Content: TemplateContent{Subject: "s", Body: "b"},
-	}, nil)
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "declared-id").
+		Return(templateDAO{
+			ID:          "declared-id",
+			Channel:     tidnotificationtemplate.ChannelTypeEmail,
+			Handle:      "welcome",
+			DisplayName: "Welcome",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
+		}, nil)
 	s.mockStore.On("UpdateTemplate", mock.Anything, mock.Anything).Return(errDeclarativeTemplate)
 
-	_, err := s.svc.UpdateTemplate(s.ctx, ChannelTypeEmail, "declared-id", UpdateTemplateRequest{
-		DisplayName: "Renamed", Content: TemplateContent{Subject: "s", Body: "b2"}})
+	_, err := s.svc.UpdateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		"declared-id",
+		tidnotificationtemplate.UpdateTemplateRequest{
+			DisplayName: "Renamed", Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b2"}},
+	)
 	s.Require().Equal(ErrorTemplateReadOnly.Code, err.Code)
 }
 
 // TestDeleteTemplate_ReadOnlyWhenDeclared verifies a delete refused by the store for a declared
 // template surfaces ErrorTemplateReadOnly.
 func (s *NotificationTemplateServiceTestSuite) TestDeleteTemplate_ReadOnlyWhenDeclared() {
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "declared-id").Return(templateDAO{
-		ID: "declared-id", Channel: ChannelTypeEmail, Handle: "welcome", DisplayName: "Welcome",
-		Content: TemplateContent{Subject: "s", Body: "b"},
-	}, nil)
-	s.mockStore.On("DeleteTemplate", mock.Anything, ChannelTypeEmail, "declared-id").
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "declared-id").
+		Return(templateDAO{
+			ID:          "declared-id",
+			Channel:     tidnotificationtemplate.ChannelTypeEmail,
+			Handle:      "welcome",
+			DisplayName: "Welcome",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
+		}, nil)
+	s.mockStore.On("DeleteTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "declared-id").
 		Return(errDeclarativeTemplate)
 
-	err := s.svc.DeleteTemplate(s.ctx, ChannelTypeEmail, "declared-id")
+	err := s.svc.DeleteTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "declared-id")
 	s.Require().Equal(ErrorTemplateReadOnly.Code, err.Code)
 }
 
@@ -849,33 +1134,44 @@ func (s *NotificationTemplateServiceTestSuite) TestDeleteTemplate_ReadOnlyWhenDe
 // read-only (403) before the flow-dependency check, so a declared template a flow references does not
 // return in-use (409). The dependency registry is therefore never consulted.
 func (s *NotificationTemplateServiceTestSuite) TestDeleteTemplate_ReadOnlyTakesPrecedenceOverInUse() {
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "declared-id").Return(templateDAO{
-		ID: "declared-id", Channel: ChannelTypeEmail, Handle: "welcome", IsReadOnly: true}, nil)
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "declared-id").
+		Return(templateDAO{
+			ID:         "declared-id",
+			Channel:    tidnotificationtemplate.ChannelTypeEmail,
+			Handle:     "welcome",
+			IsReadOnly: true,
+		}, nil)
 
 	total := 1
 	reg := resourcedependencymock.NewRegistryMock(s.T())
 	reg.EXPECT().GetDependencies(mock.Anything, mock.Anything, mock.Anything).Return(
-		&resourcedependency.DependenciesResponse{
+		&tidservices.DependenciesResponse{
 			TotalResults: &total,
-			Usages: []resourcedependency.ResourceDependency{
+			Usages: []tidservices.ResourceDependency{
 				{BehaviorOnDelete: resourcedependency.BehaviorRestrict},
 			},
 		}, nil).Maybe()
 	s.svc.SetDependencyRegistry(reg)
 
-	err := s.svc.DeleteTemplate(s.ctx, ChannelTypeEmail, "declared-id")
+	err := s.svc.DeleteTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "declared-id")
 	s.Require().Equal(ErrorTemplateReadOnly.Code, err.Code)
 }
 
 // TestUpdateTemplate_ReadOnlyShortCircuits verifies an update on a declared template is refused as
 // read-only before the store write is attempted (no UpdateTemplate call).
 func (s *NotificationTemplateServiceTestSuite) TestUpdateTemplate_ReadOnlyShortCircuits() {
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "declared-id").Return(templateDAO{
-		ID: "declared-id", Channel: ChannelTypeEmail, Handle: "welcome", IsReadOnly: true,
-		Content: TemplateContent{Subject: "s", Body: "b"}}, nil)
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "declared-id").
+		Return(templateDAO{
+			ID: "declared-id", Channel: tidnotificationtemplate.ChannelTypeEmail, Handle: "welcome", IsReadOnly: true,
+			Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"}}, nil)
 
-	_, err := s.svc.UpdateTemplate(s.ctx, ChannelTypeEmail, "declared-id", UpdateTemplateRequest{
-		DisplayName: "Renamed", Content: TemplateContent{Subject: "s", Body: "b2"}})
+	_, err := s.svc.UpdateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		"declared-id",
+		tidnotificationtemplate.UpdateTemplateRequest{
+			DisplayName: "Renamed", Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b2"}},
+	)
 	s.Require().Equal(ErrorTemplateReadOnly.Code, err.Code)
 }
 
@@ -885,13 +1181,13 @@ func (s *NotificationTemplateServiceTestSuite) TestUpdateTemplate_ReadOnlyShortC
 
 // otpDAO builds the reserved SMS OTP templateDAO with the given id.
 func otpDAO(id string) templateDAO {
-	return templateDAO{ID: id, Channel: ChannelTypeSMS, Handle: "otp",
-		DisplayName: "OTP", Content: TemplateContent{Body: "{{ctx(otpCode)}}"}}
+	return templateDAO{ID: id, Channel: tidnotificationtemplate.ChannelTypeSMS, Handle: "otp",
+		DisplayName: "OTP", Content: tidnotificationtemplate.TemplateContent{Body: "{{ctx(otpCode)}}"}}
 }
 
 // TestBlocksReservedTemplate verifies the reserved OTP template is reported as a blocking dependency.
 func (s *NotificationTemplateServiceTestSuite) TestBlocksReservedTemplate() {
-	s.mockStore.On("GetTemplateByHandle", mock.Anything, ChannelTypeSMS, "otp").
+	s.mockStore.On("GetTemplateByHandle", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, "otp").
 		Return(otpDAO("otp-id"), nil).Once()
 
 	usages, err := s.svc.GetResourceDependencies(
@@ -901,12 +1197,12 @@ func (s *NotificationTemplateServiceTestSuite) TestBlocksReservedTemplate() {
 	s.Require().Len(usages, 1)
 	s.Equal(resourcedependency.BehaviorRestrict, usages[0].BehaviorOnDelete)
 	s.Equal("sms-otp-authentication", usages[0].ID)
-	s.Len(resourcedependency.BlockingUsages(&resourcedependency.DependenciesResponse{Usages: usages}), 1)
+	s.Len(resourcedependency.BlockingUsages(&tidservices.DependenciesResponse{Usages: usages}), 1)
 }
 
 // TestIgnoresUnrelatedTemplate verifies a different template id is not blocked by the OTP reservation.
 func (s *NotificationTemplateServiceTestSuite) TestIgnoresUnrelatedTemplate() {
-	s.mockStore.On("GetTemplateByHandle", mock.Anything, ChannelTypeSMS, "otp").
+	s.mockStore.On("GetTemplateByHandle", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, "otp").
 		Return(otpDAO("otp-id"), nil).Once()
 
 	usages, err := s.svc.GetResourceDependencies(
@@ -928,7 +1224,7 @@ func (s *NotificationTemplateServiceTestSuite) TestIgnoresOtherResourceTypes() {
 // TestReservedTemplateNotProvisioned verifies an absent reserved template yields no dependency and no
 // error, so an unrelated template can still be deleted before the OTP template is seeded.
 func (s *NotificationTemplateServiceTestSuite) TestReservedTemplateNotProvisioned() {
-	s.mockStore.On("GetTemplateByHandle", mock.Anything, ChannelTypeSMS, "otp").
+	s.mockStore.On("GetTemplateByHandle", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, "otp").
 		Return(templateDAO{}, errTemplateNotFound).Once()
 
 	usages, err := s.svc.GetResourceDependencies(
@@ -942,7 +1238,7 @@ func (s *NotificationTemplateServiceTestSuite) TestReservedTemplateNotProvisione
 // unknown and the delete fails closed rather than removing a possibly-reserved template.
 func (s *NotificationTemplateServiceTestSuite) TestStoreErrorSurfaced() {
 	storeErr := errors.New("db down")
-	s.mockStore.On("GetTemplateByHandle", mock.Anything, ChannelTypeSMS, "otp").
+	s.mockStore.On("GetTemplateByHandle", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, "otp").
 		Return(templateDAO{}, storeErr).Once()
 
 	usages, err := s.svc.GetResourceDependencies(
@@ -953,17 +1249,17 @@ func (s *NotificationTemplateServiceTestSuite) TestStoreErrorSurfaced() {
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestGetResourceDependencies_OUReportsTemplatesOfEveryChannel() {
-	s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, ChannelTypeEmail, []string{"ou-1"},
+	s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, []string{"ou-1"},
 		serverconst.MaxCompositeStoreRecords, 0).
 		Return([]templateDAO{{ID: "email-1", DisplayName: "Welcome"}}, nil).Once()
-	s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, ChannelTypeSMS, []string{"ou-1"},
+	s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, []string{"ou-1"},
 		serverconst.MaxCompositeStoreRecords, 0).
 		Return([]templateDAO{{ID: "sms-1", DisplayName: "OTP"}}, nil).Once()
 
 	usages, err := s.svc.GetResourceDependencies(s.ctx, resourcedependency.ResourceTypeOU, "ou-1")
 
 	s.Require().NoError(err)
-	s.Equal([]resourcedependency.ResourceDependency{
+	s.Equal([]tidservices.ResourceDependency{
 		{
 			ResourceType:     resourcedependency.ResourceTypeNotificationTemplate,
 			ID:               "email-1",
@@ -981,9 +1277,9 @@ func (s *NotificationTemplateServiceTestSuite) TestGetResourceDependencies_OURep
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestGetResourceDependencies_OUWithoutTemplates() {
-	s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, ChannelTypeEmail, []string{"ou-1"},
+	s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, []string{"ou-1"},
 		serverconst.MaxCompositeStoreRecords, 0).Return([]templateDAO{}, nil).Once()
-	s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, ChannelTypeSMS, []string{"ou-1"},
+	s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, []string{"ou-1"},
 		serverconst.MaxCompositeStoreRecords, 0).Return([]templateDAO{}, nil).Once()
 
 	usages, err := s.svc.GetResourceDependencies(s.ctx, resourcedependency.ResourceTypeOU, "ou-1")
@@ -1001,18 +1297,26 @@ func (s *NotificationTemplateServiceTestSuite) TestGetResourceDependencies_OUSto
 		{
 			name: "EmailChannel",
 			setup: func() {
-				s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, ChannelTypeEmail, []string{"ou-1"},
-					serverconst.MaxCompositeStoreRecords, 0).Return(nil, errors.New("db down")).Once()
+				s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+					[]string{"ou-1"},
+					serverconst.MaxCompositeStoreRecords, 0).
+					Return(nil, errors.New("db down")).
+					Once()
 			},
 		},
 		{
 			name: "SMSChannel",
 			setup: func() {
-				s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, ChannelTypeEmail, []string{"ou-1"},
+				s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+					[]string{"ou-1"},
 					serverconst.MaxCompositeStoreRecords, 0).
-					Return([]templateDAO{{ID: "email-1", DisplayName: "Welcome"}}, nil).Once()
-				s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, ChannelTypeSMS, []string{"ou-1"},
-					serverconst.MaxCompositeStoreRecords, 0).Return(nil, errors.New("db down")).Once()
+					Return([]templateDAO{{ID: "email-1", DisplayName: "Welcome"}}, nil).
+					Once()
+				s.mockStore.On("ListTemplatesByOUIDs", mock.Anything, tidnotificationtemplate.ChannelTypeSMS,
+					[]string{"ou-1"},
+					serverconst.MaxCompositeStoreRecords, 0).
+					Return(nil, errors.New("db down")).
+					Once()
 			},
 		},
 	}
@@ -1042,13 +1346,15 @@ func (s *NotificationTemplateServiceTestSuite) svcInProjects(ouMock *oumock.Orga
 		discardingBus{})
 }
 
-func (s *NotificationTemplateServiceTestSuite) projectRequest(ouID string) CreateTemplateRequest {
-	return CreateTemplateRequest{
+func (s *NotificationTemplateServiceTestSuite) projectRequest(
+	ouID string,
+) tidnotificationtemplate.CreateTemplateRequest {
+	return tidnotificationtemplate.CreateTemplateRequest{
 		Handle:      "otp-verification",
 		OUID:        ouID,
 		ProjectID:   testProjectID,
 		DisplayName: "OTP Verification",
-		Content:     TemplateContent{Subject: "s.key", Body: "b.key"},
+		Content:     tidnotificationtemplate.TemplateContent{Subject: "s.key", Body: "b.key"},
 	}
 }
 
@@ -1057,12 +1363,14 @@ func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_InProjectWitho
 	ouMock.EXPECT().GetSystemOUID(mock.Anything).Return("sys-ou", nil)
 	validator := newProjectOUValidatorMock(s.T())
 	validator.EXPECT().ValidateProjectOU(mock.Anything, testProjectID, "sys-ou").Return(nil)
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "otp-verification").Return(false, nil)
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "otp-verification").
+		Return(false, nil)
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.MatchedBy(func(d templateDAO) bool {
 		return d.OUID == "sys-ou" && d.ProjectID == testProjectID
 	})).Return(nil)
 
-	tmpl, err := s.svcInProjects(ouMock, validator).CreateTemplate(s.ctx, ChannelTypeEmail, s.projectRequest(""))
+	tmpl, err := s.svcInProjects(ouMock, validator).
+		CreateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, s.projectRequest(""))
 	s.Require().Nil(err)
 	s.Equal("sys-ou", tmpl.OUID)
 	s.Equal(testProjectID, tmpl.ProjectID)
@@ -1075,7 +1383,8 @@ func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_InProjectRefus
 	validator.EXPECT().ValidateProjectOU(mock.Anything, testProjectID, "ou-1").
 		Return(&tidcommon.ServiceError{Type: tidcommon.ClientErrorType, Code: projectscope.OUNotInProjectErrorCode})
 
-	_, err := s.svcInProjects(ouMock, validator).CreateTemplate(s.ctx, ChannelTypeEmail, s.projectRequest("ou-1"))
+	_, err := s.svcInProjects(ouMock, validator).
+		CreateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, s.projectRequest("ou-1"))
 	s.Require().NotNil(err)
 	s.Equal(ErrorOUNotInProject.Code, err.Code)
 }
@@ -1087,7 +1396,8 @@ func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_RefusesAProjec
 	validator.EXPECT().ValidateProjectOU(mock.Anything, testProjectID, "sys-ou").
 		Return(&tidcommon.ServiceError{Type: tidcommon.ClientErrorType, Code: projectscope.ProjectNotFoundErrorCode})
 
-	_, err := s.svcInProjects(ouMock, validator).CreateTemplate(s.ctx, ChannelTypeEmail, s.projectRequest(""))
+	_, err := s.svcInProjects(ouMock, validator).
+		CreateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, s.projectRequest(""))
 	s.Require().NotNil(err)
 	s.Equal(ErrorInvalidProject.Code, err.Code)
 }
@@ -1098,7 +1408,8 @@ func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_FailsWhenThePr
 	validator := newProjectOUValidatorMock(s.T())
 	validator.EXPECT().ValidateProjectOU(mock.Anything, testProjectID, "sys-ou").Return(&tidcommon.InternalServerError)
 
-	_, err := s.svcInProjects(ouMock, validator).CreateTemplate(s.ctx, ChannelTypeEmail, s.projectRequest(""))
+	_, err := s.svcInProjects(ouMock, validator).
+		CreateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, s.projectRequest(""))
 	s.Require().NotNil(err)
 	s.Equal(tidcommon.InternalServerError.Code, err.Code)
 }
@@ -1108,7 +1419,8 @@ func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_FailsWhenTheSy
 	ouMock.EXPECT().GetSystemOUID(mock.Anything).Return("", &tidcommon.InternalServerError)
 	validator := newProjectOUValidatorMock(s.T())
 
-	_, err := s.svcInProjects(ouMock, validator).CreateTemplate(s.ctx, ChannelTypeEmail, s.projectRequest(""))
+	_, err := s.svcInProjects(ouMock, validator).
+		CreateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, s.projectRequest(""))
 	s.Require().NotNil(err)
 	s.Equal(tidcommon.InternalServerError.Code, err.Code)
 }
@@ -1118,44 +1430,56 @@ func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_RequiresAProje
 	request := s.projectRequest("ou-1")
 	request.ProjectID = ""
 
-	_, err := s.svcInProjects(nil, validator).CreateTemplate(s.ctx, ChannelTypeEmail, request)
+	_, err := s.svcInProjects(nil, validator).CreateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, request)
 	s.Require().NotNil(err)
 	s.Equal(ErrorProjectRequired.Code, err.Code)
 
-	err = s.svcInProjects(nil, validator).ValidateTemplate(s.ctx, ChannelTypeEmail, request)
+	err = s.svcInProjects(nil, validator).ValidateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, request)
 	s.Require().NotNil(err)
 	s.Equal(ErrorProjectRequired.Code, err.Code)
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_KeepsTheProjectUncheckedWithoutProjects() {
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "otp-verification").Return(false, nil)
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "otp-verification").
+		Return(false, nil)
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.MatchedBy(func(d templateDAO) bool {
 		return d.ProjectID == testProjectID
 	})).Return(nil)
 
-	tmpl, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, s.projectRequest(""))
+	tmpl, err := s.svc.CreateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, s.projectRequest(""))
 	s.Require().Nil(err)
 	s.Equal(testProjectID, tmpl.ProjectID)
 }
 
 func (s *NotificationTemplateServiceTestSuite) storedTemplate() templateDAO {
-	return templateDAO{ID: "id-1", Channel: ChannelTypeEmail, Handle: "otp", OUID: "sys-ou",
-		ProjectID: testProjectID, DisplayName: "OTP", Content: TemplateContent{Subject: "s", Body: "b"}}
+	return templateDAO{
+		ID:          "id-1",
+		Channel:     tidnotificationtemplate.ChannelTypeEmail,
+		Handle:      "otp",
+		OUID:        "sys-ou",
+		ProjectID:   testProjectID,
+		DisplayName: "OTP",
+		Content:     tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
+	}
 }
 
-func (s *NotificationTemplateServiceTestSuite) updateRequest(projectID string) UpdateTemplateRequest {
-	return UpdateTemplateRequest{ProjectID: projectID, DisplayName: "OTP 2",
-		Content: TemplateContent{Subject: "s", Body: "b"}}
+func (s *NotificationTemplateServiceTestSuite) updateRequest(
+	projectID string,
+) tidnotificationtemplate.UpdateTemplateRequest {
+	return tidnotificationtemplate.UpdateTemplateRequest{ProjectID: projectID, DisplayName: "OTP 2",
+		Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"}}
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestUpdateTemplate_KeepsItsProjectWithoutOne() {
 	validator := newProjectOUValidatorMock(s.T())
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "id-1").Return(s.storedTemplate(), nil)
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "id-1").
+		Return(s.storedTemplate(), nil)
 	s.mockStore.On("UpdateTemplate", mock.Anything, mock.MatchedBy(func(d templateDAO) bool {
 		return d.ProjectID == testProjectID
 	})).Return(nil)
 
-	tmpl, err := s.svcInProjects(nil, validator).UpdateTemplate(s.ctx, ChannelTypeEmail, "id-1", s.updateRequest(""))
+	tmpl, err := s.svcInProjects(nil, validator).
+		UpdateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "id-1", s.updateRequest(""))
 	s.Require().Nil(err)
 	s.Equal(testProjectID, tmpl.ProjectID)
 }
@@ -1163,12 +1487,13 @@ func (s *NotificationTemplateServiceTestSuite) TestUpdateTemplate_KeepsItsProjec
 func (s *NotificationTemplateServiceTestSuite) TestUpdateTemplate_MovesToAnotherProject() {
 	validator := newProjectOUValidatorMock(s.T())
 	validator.EXPECT().ValidateProjectOU(mock.Anything, "proj-2", "sys-ou").Return(nil)
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "id-1").Return(s.storedTemplate(), nil)
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "id-1").
+		Return(s.storedTemplate(), nil)
 	s.mockStore.On("UpdateTemplate", mock.Anything, mock.MatchedBy(func(d templateDAO) bool {
 		return d.ProjectID == "proj-2"
 	})).Return(nil)
 
-	tmpl, err := s.svcInProjects(nil, validator).UpdateTemplate(s.ctx, ChannelTypeEmail, "id-1",
+	tmpl, err := s.svcInProjects(nil, validator).UpdateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "id-1",
 		s.updateRequest("proj-2"))
 	s.Require().Nil(err)
 	s.Equal("proj-2", tmpl.ProjectID)
@@ -1178,9 +1503,10 @@ func (s *NotificationTemplateServiceTestSuite) TestUpdateTemplate_RefusesAProjec
 	validator := newProjectOUValidatorMock(s.T())
 	validator.EXPECT().ValidateProjectOU(mock.Anything, "proj-2", "sys-ou").
 		Return(&tidcommon.ServiceError{Type: tidcommon.ClientErrorType, Code: projectscope.ProjectNotFoundErrorCode})
-	s.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, "id-1").Return(s.storedTemplate(), nil)
+	s.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "id-1").
+		Return(s.storedTemplate(), nil)
 
-	_, err := s.svcInProjects(nil, validator).UpdateTemplate(s.ctx, ChannelTypeEmail, "id-1",
+	_, err := s.svcInProjects(nil, validator).UpdateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "id-1",
 		s.updateRequest("proj-2"))
 	s.Require().NotNil(err)
 	s.Equal(ErrorInvalidProject.Code, err.Code)
@@ -1188,11 +1514,13 @@ func (s *NotificationTemplateServiceTestSuite) TestUpdateTemplate_RefusesAProjec
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestListTemplatesByProject() {
-	s.mockStore.On("CountTemplatesByProject", mock.Anything, ChannelTypeEmail, testProjectID).Return(2, nil)
-	s.mockStore.On("ListTemplatesByProject", mock.Anything, ChannelTypeEmail, testProjectID, 1, 0).
+	s.mockStore.On("CountTemplatesByProject", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, testProjectID).
+		Return(2, nil)
+	s.mockStore.On("ListTemplatesByProject", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, testProjectID, 1,
+		0).
 		Return([]templateDAO{s.storedTemplate()}, nil)
 
-	list, err := s.svc.ListTemplatesByProject(s.ctx, ChannelTypeEmail, testProjectID, 1, 0)
+	list, err := s.svc.ListTemplatesByProject(s.ctx, tidnotificationtemplate.ChannelTypeEmail, testProjectID, 1, 0)
 	s.Require().Nil(err)
 	s.Equal(2, list.TotalResults)
 	s.Require().Len(list.Templates, 1)
@@ -1202,17 +1530,20 @@ func (s *NotificationTemplateServiceTestSuite) TestListTemplatesByProject() {
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestListTemplatesByProject_StoreError() {
-	s.mockStore.On("CountTemplatesByProject", mock.Anything, ChannelTypeEmail, testProjectID).
+	s.mockStore.On("CountTemplatesByProject", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, testProjectID).
 		Return(0, errors.New("db down"))
 
-	_, err := s.svc.ListTemplatesByProject(s.ctx, ChannelTypeEmail, testProjectID, 10, 0)
+	_, err := s.svc.ListTemplatesByProject(s.ctx, tidnotificationtemplate.ChannelTypeEmail, testProjectID, 10, 0)
 	s.Require().NotNil(err)
 	s.Equal(tidcommon.InternalServerError.Code, err.Code)
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestProjectHasTemplates() {
-	s.mockStore.On("CountTemplatesByProject", mock.Anything, ChannelTypeEmail, testProjectID).Return(0, nil).Maybe()
-	s.mockStore.On("CountTemplatesByProject", mock.Anything, ChannelTypeSMS, testProjectID).Return(1, nil)
+	s.mockStore.On("CountTemplatesByProject", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, testProjectID).
+		Return(0, nil).
+		Maybe()
+	s.mockStore.On("CountTemplatesByProject", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, testProjectID).
+		Return(1, nil)
 
 	has, err := s.svc.ProjectHasTemplates(s.ctx, testProjectID)
 	s.Require().Nil(err)
@@ -1246,13 +1577,13 @@ func (s *NotificationTemplateServiceTestSuite) TestProjectHasTemplates_Composite
 }
 
 func (s *NotificationTemplateServiceTestSuite) TestListTemplatesByProject_EmptyProjectListsNone() {
-	list, err := s.svc.ListTemplatesByProject(s.ctx, ChannelTypeEmail, "", 10, 0)
+	list, err := s.svc.ListTemplatesByProject(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "", 10, 0)
 	s.Require().Nil(err)
 	s.Zero(list.TotalResults)
 	s.Empty(list.Templates)
 	s.mockStore.AssertNotCalled(s.T(), "ListTemplates", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 
-	_, err = s.svc.ListTemplatesByProject(s.ctx, ChannelTypeEmail, "", 0, 0)
+	_, err = s.svc.ListTemplatesByProject(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "", 0, 0)
 	s.Require().NotNil(err)
 	s.Equal(ErrorInvalidLimit.Code, err.Code)
 }
@@ -1261,7 +1592,7 @@ func (s *NotificationTemplateServiceTestSuite) TestCreateTemplate_RefusesAnOverl
 	request := s.projectRequest("")
 	request.ProjectID = strings.Repeat("p", maxProjectIDLength+1)
 
-	_, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, request)
+	_, err := s.svc.CreateTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, request)
 	s.Require().NotNil(err)
 	s.Equal(ErrorInvalidProject.Code, err.Code)
 }

@@ -20,6 +20,9 @@ import (
 	"github.com/thunder-id/thunderid/internal/sharing"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
@@ -379,7 +382,7 @@ projectId: project-1
 
 	mockAppService := NewApplicationServiceInterfaceMock(s.T())
 	mockAppService.EXPECT().ValidateApplication(mock.Anything,
-		mock.MatchedBy(func(dto *model.ApplicationDTO) bool { return dto.ProjectID == testProjectID })).Return(
+		mock.MatchedBy(func(dto *tidapplication.ApplicationDTO) bool { return dto.ProjectID == testProjectID })).Return(
 		&model.ApplicationProcessedDTO{ID: "project-app", Name: "Project Application"}, nil, nil)
 
 	entityObj, _, _, err := makeAppEntityParser(mockAppService)(yamlData)
@@ -444,7 +447,7 @@ inboundAuthConfig:
 
 	mockAppService := NewApplicationServiceInterfaceMock(s.T())
 	mockAppService.EXPECT().ValidateApplication(mock.Anything, mock.Anything).Run(
-		func(_ context.Context, app *model.ApplicationDTO) {
+		func(_ context.Context, app *tidapplication.ApplicationDTO) {
 			assert.Equal(s.T(), "generated-credentials-app", app.ID)
 			assert.Equal(s.T(), "Generated Credentials App", app.Name)
 		},
@@ -493,7 +496,7 @@ inboundAuthConfig:
 
 	mockAppService := NewApplicationServiceInterfaceMock(s.T())
 	mockAppService.EXPECT().ValidateApplication(mock.Anything, mock.Anything).Run(
-		func(_ context.Context, app *model.ApplicationDTO) {
+		func(_ context.Context, app *tidapplication.ApplicationDTO) {
 			assert.Len(s.T(), app.InboundAuthConfig, 1)
 			assert.Equal(s.T(), providers.OAuthInboundAuthType, app.InboundAuthConfig[0].Type)
 			assert.Equal(s.T(), "oauth-client-id", app.InboundAuthConfig[0].OAuthConfig.ClientID)
@@ -611,7 +614,7 @@ sharingPolicies:
 	s.Equal("resolved-ou-id", declared.OwningOUID, "the handle is resolved before the policy is declared")
 	s.Require().Len(declared.Policies, 1)
 	s.Require().NotNil(declared.Policies[0].ChildUnits)
-	s.Equal(sharing.ChildUnitsAll, declared.Policies[0].ChildUnits.Mode)
+	s.Equal(tidsharing.ChildUnitsAll, declared.Policies[0].ChildUnits.Mode)
 }
 
 // Most documents declare no policy. That answer costs nothing: the parser returns the resource id
@@ -702,7 +705,7 @@ func (s *ApplicationExportInternalTestSuite) expectApplication(app *providers.Ap
 // expectNoFlowSecretHeld answers that the application holds no Flow Secret.
 func (s *ApplicationExportInternalTestSuite) expectNoFlowSecretHeld(appID string) {
 	s.entityMock.EXPECT().GetCredentialsByType(mock.Anything, appID, fieldFlowSecret).
-		Return([]entity.StoredCredential{}, nil)
+		Return([]tidentity.StoredCredential{}, nil)
 }
 
 // An export writes the application as a read returns it, and leaves the sharing out when the
@@ -724,10 +727,10 @@ func (s *ApplicationExportInternalTestSuite) TestExportCarriesTheSharingPolicies
 	app := &providers.Application{ID: "app1", Name: "Test App"}
 	replayable := []sharing.ReplayablePolicy{{
 		InitiatingOUID: "acme-root",
-		Request: sharing.PolicyRequest{
+		Request: tidsharing.PolicyRequest{
 			ID:             "policy-1",
 			InitiatingOUID: "acme-root",
-			ChildUnits:     &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll},
+			ChildUnits:     &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll},
 		},
 	}}
 	s.expectApplication(app, replayable)
@@ -738,7 +741,7 @@ func (s *ApplicationExportInternalTestSuite) TestExportCarriesTheSharingPolicies
 	s.Require().Nil(err)
 	exported, ok := resource.(*applicationDeclarativeResource)
 	s.Require().True(ok)
-	s.Equal([]sharing.PolicyRequest{replayable[0].Request}, exported.SharingPolicies)
+	s.Equal([]tidsharing.PolicyRequest{replayable[0].Request}, exported.SharingPolicies)
 }
 
 // The export pipeline hands the exporter back what GetResourceByID returned, so validation and the
@@ -766,9 +769,13 @@ func (s *ApplicationExportInternalTestSuite) TestExporterReadsTheApplicationOutO
 // is given the value the control plane holds rather than generating one of its own, and is never asked
 // for a value nothing holds.
 func (s *ApplicationExportInternalTestSuite) TestExportRefersToAFlowSecretOnlyWhenTheApplicationHoldsOne() {
-	embedded := providers.Application{ID: "app1", Name: "Embedded App", Type: string(model.ApplicationTypeCustom)}
+	embedded := providers.Application{
+		ID:   "app1",
+		Name: "Embedded App",
+		Type: string(tidapplication.ApplicationTypeCustom),
+	}
 	browser := providers.Application{
-		ID: "app1", Name: "Browser App", Type: string(model.ApplicationTypeBrowser),
+		ID: "app1", Name: "Browser App", Type: string(tidapplication.ApplicationTypeBrowser),
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{{
 			Type:        providers.OAuthInboundAuthType,
 			OAuthConfig: &providers.OAuthConfigWithSecret{ClientID: "client-id-1", PublicClient: true},
@@ -778,14 +785,14 @@ func (s *ApplicationExportInternalTestSuite) TestExportRefersToAFlowSecretOnlyWh
 		name          string
 		app           providers.Application
 		lookedUp      bool
-		held          []entity.StoredCredential
+		held          []tidentity.StoredCredential
 		lookupErr     error
 		wantReference bool
 	}{
 		{name: "an application that holds one", app: embedded, lookedUp: true,
-			held: []entity.StoredCredential{{Value: "hashed"}}, wantReference: true},
+			held: []tidentity.StoredCredential{{Value: "hashed"}}, wantReference: true},
 		{name: "an application that may hold one but holds none", app: embedded, lookedUp: true,
-			held: []entity.StoredCredential{}},
+			held: []tidentity.StoredCredential{}},
 		{name: "an application with no entity", app: embedded, lookedUp: true, lookupErr: entity.ErrEntityNotFound},
 		{name: "an application that cannot hold one is not asked", app: browser},
 	}
@@ -814,7 +821,7 @@ func (s *ApplicationExportInternalTestSuite) TestExportRefersToAFlowSecretOnlyWh
 // a Flow Secret, so its export refers to the Flow Secret alone.
 func (s *ApplicationExportInternalTestSuite) TestExportOfAClientWithoutAClientSecretRefersOnlyToItsFlowSecret() {
 	app := &providers.Application{
-		ID: "app1", Name: "Token Exchange App", Type: string(model.ApplicationTypeCustom),
+		ID: "app1", Name: "Token Exchange App", Type: string(tidapplication.ApplicationTypeCustom),
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{{
 			Type: providers.OAuthInboundAuthType,
 			OAuthConfig: &providers.OAuthConfigWithSecret{
@@ -826,7 +833,7 @@ func (s *ApplicationExportInternalTestSuite) TestExportOfAClientWithoutAClientSe
 	}
 	s.expectApplication(app, nil)
 	s.entityMock.EXPECT().GetCredentialsByType(mock.Anything, "app1", fieldFlowSecret).
-		Return([]entity.StoredCredential{{Value: "hashed"}}, nil)
+		Return([]tidentity.StoredCredential{{Value: "hashed"}}, nil)
 	exporter := s.exporter()
 
 	resource, _, err := exporter.GetResourceByID(context.Background(), "app1")
@@ -838,7 +845,7 @@ func (s *ApplicationExportInternalTestSuite) TestExportOfAClientWithoutAClientSe
 // A failure to read the Flow Secret fails the export rather than dropping the reference, which would
 // leave the importing deployment to generate a value of its own.
 func (s *ApplicationExportInternalTestSuite) TestExportFailsWhenTheFlowSecretCannotBeRead() {
-	app := &providers.Application{ID: "app1", Name: "Embedded App", Type: string(model.ApplicationTypeCustom)}
+	app := &providers.Application{ID: "app1", Name: "Embedded App", Type: string(tidapplication.ApplicationTypeCustom)}
 	s.expectApplication(app, nil)
 	s.entityMock.EXPECT().GetCredentialsByType(mock.Anything, "app1", fieldFlowSecret).
 		Return(nil, errors.New("store unavailable"))

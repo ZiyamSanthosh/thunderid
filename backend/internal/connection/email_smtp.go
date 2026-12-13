@@ -9,9 +9,11 @@ import (
 	"strconv"
 
 	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth/smtpauth"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // emailSMTPConnectionRequest is the create/update payload for an SMTP email connection. Port and TLS
@@ -20,48 +22,48 @@ import (
 // exception, and deliberately so: they live in a discriminated authentication object whose
 // properties vary per method, which is what lets a new method ship without a schema change.
 type emailSMTPConnectionRequest struct {
-	Name           string                       `json:"name"`
-	Description    string                       `json:"description,omitempty"`
-	OUID           string                       `json:"ouId,omitempty"`
-	Host           string                       `json:"host"`
-	Port           int                          `json:"port"`
-	FromAddress    string                       `json:"fromAddress"`
-	FromName       string                       `json:"fromName,omitempty"`
-	TLS            string                       `json:"tls,omitempty"`
-	Authentication *outboundauth.Authentication `json:"authentication,omitempty"`
+	Name           string                      `json:"name"`
+	Description    string                      `json:"description,omitempty"`
+	OUID           string                      `json:"ouId,omitempty"`
+	Host           string                      `json:"host"`
+	Port           int                         `json:"port"`
+	FromAddress    string                      `json:"fromAddress"`
+	FromName       string                      `json:"fromName,omitempty"`
+	TLS            string                      `json:"tls,omitempty"`
+	Authentication *tidservices.Authentication `json:"authentication,omitempty"`
 }
 
 // emailSMTPConnectionResponse is the detail payload for an SMTP email connection (secret masked).
 // Authentication is always present so a console select always has a concrete value to bind to.
 type emailSMTPConnectionResponse struct {
-	ID             string                      `json:"id"`
-	Name           string                      `json:"name"`
-	Description    string                      `json:"description,omitempty"`
-	OUID           string                      `json:"ouId"`
-	Type           string                      `json:"type"`
-	Host           string                      `json:"host,omitempty"`
-	Port           int                         `json:"port,omitempty"`
-	FromAddress    string                      `json:"fromAddress,omitempty"`
-	FromName       string                      `json:"fromName,omitempty"`
-	TLS            string                      `json:"tls,omitempty"`
-	Authentication outboundauth.Authentication `json:"authentication"`
+	ID             string                     `json:"id"`
+	Name           string                     `json:"name"`
+	Description    string                     `json:"description,omitempty"`
+	OUID           string                     `json:"ouId"`
+	Type           string                     `json:"type"`
+	Host           string                     `json:"host,omitempty"`
+	Port           int                        `json:"port,omitempty"`
+	FromAddress    string                     `json:"fromAddress,omitempty"`
+	FromName       string                     `json:"fromName,omitempty"`
+	TLS            string                     `json:"tls,omitempty"`
+	Authentication tidservices.Authentication `json:"authentication"`
 
 	connectionOwnership
 }
 
-func emailSMTPToSenderDTO(req emailSMTPConnectionRequest) (*ncommon.NotificationSenderDTO, error) {
+func emailSMTPToSenderDTO(req emailSMTPConnectionRequest) (*tidnotificationsender.NotificationSenderDTO, error) {
 	return emailSMTPToSenderDTOWithAuthentication(req, true)
 }
 
 // emailSMTPUpdateToSenderDTO omits authentication properties when the update does not specify them.
-func emailSMTPUpdateToSenderDTO(req emailSMTPConnectionRequest) (*ncommon.NotificationSenderDTO, error) {
+func emailSMTPUpdateToSenderDTO(req emailSMTPConnectionRequest) (*tidnotificationsender.NotificationSenderDTO, error) {
 	return emailSMTPToSenderDTOWithAuthentication(req, req.Authentication != nil)
 }
 
 // emailSMTPToSenderDTOWithAuthentication converts an SMTP request into sender properties,
 // including authentication only when requested by the create or update path.
 func emailSMTPToSenderDTOWithAuthentication(req emailSMTPConnectionRequest,
-	includeAuthentication bool) (*ncommon.NotificationSenderDTO, error) {
+	includeAuthentication bool) (*tidnotificationsender.NotificationSenderDTO, error) {
 	// An omitted tls value resolves to the secure default rather than plaintext. An invalid
 	// one is stored as given so the sender service rejects it with a descriptive error.
 	tlsMode := req.TLS
@@ -69,7 +71,7 @@ func emailSMTPToSenderDTOWithAuthentication(req emailSMTPConnectionRequest,
 		tlsMode = string(mode)
 	}
 
-	var props []cmodels.Property
+	var props []providers.Property
 	var err error
 	if props, err = appendProperty(props, ncommon.SMTPPropKeyHost, req.Host, false); err != nil {
 		return nil, err
@@ -89,7 +91,7 @@ func emailSMTPToSenderDTOWithAuthentication(req emailSMTPConnectionRequest,
 		return nil, err
 	}
 	if includeAuthentication {
-		authConfig := req.Authentication.Config()
+		authConfig := outboundauth.ConfigOf(req.Authentication)
 		if _, ok := outboundauth.ParseType(string(authConfig.Type)); !ok ||
 			!slices.Contains(smtpauth.SupportedTypes(), authConfig.Type) {
 			return nil, errUnsupportedAuthenticationType
@@ -101,17 +103,17 @@ func emailSMTPToSenderDTOWithAuthentication(req emailSMTPConnectionRequest,
 		props = append(props, authProps...)
 	}
 
-	return &ncommon.NotificationSenderDTO{
+	return &tidnotificationsender.NotificationSenderDTO{
 		Name:        req.Name,
 		Description: req.Description,
 		OUID:        req.OUID,
-		Type:        ncommon.NotificationSenderTypeEmail,
-		Provider:    ncommon.NotificationProviderTypeSMTP,
+		Type:        tidnotificationsender.NotificationSenderTypeEmail,
+		Provider:    tidnotificationsender.NotificationProviderTypeSMTP,
 		Properties:  props,
 	}, nil
 }
 
-func emailSMTPFromSenderDTO(dto ncommon.NotificationSenderDTO) (emailSMTPConnectionResponse, error) {
+func emailSMTPFromSenderDTO(dto tidnotificationsender.NotificationSenderDTO) (emailSMTPConnectionResponse, error) {
 	values, err := propertyValues(dto.Properties)
 	if err != nil {
 		return emailSMTPConnectionResponse{}, err
@@ -141,7 +143,7 @@ func emailSMTPFromSenderDTO(dto ncommon.NotificationSenderDTO) (emailSMTPConnect
 
 // mergeSMTPAuthentication applies the shared credential update rules, retaining stored
 // credentials only when the SMTP host and port are unchanged.
-func mergeSMTPAuthentication(incoming, existing []cmodels.Property) ([]cmodels.Property, error) {
+func mergeSMTPAuthentication(incoming, existing []providers.Property) ([]providers.Property, error) {
 	incomingValues, err := propertyValues(incoming)
 	if err != nil {
 		return nil, err
@@ -150,13 +152,13 @@ func mergeSMTPAuthentication(incoming, existing []cmodels.Property) ([]cmodels.P
 	if err != nil {
 		return nil, err
 	}
-	var request *outboundauth.Authentication
+	var request *tidservices.Authentication
 	if _, present := incomingValues[outboundauth.PropertyKeyType]; present {
 		config, err := outboundauth.FromProperties(incoming)
 		if err != nil {
 			return nil, err
 		}
-		request = &outboundauth.Authentication{Type: string(config.Type), Properties: config.Properties}
+		request = &tidservices.Authentication{Type: string(config.Type), Properties: config.Properties}
 	}
 	targetKeys := []string{ncommon.SMTPPropKeyHost, ncommon.SMTPPropKeyPort}
 	previousTarget := make([]string, len(targetKeys))
@@ -165,7 +167,7 @@ func mergeSMTPAuthentication(incoming, existing []cmodels.Property) ([]cmodels.P
 		previousTarget[i] = existingValues[key]
 		nextTarget[i] = incomingValues[key]
 	}
-	storedAuth := make([]cmodels.Property, 0)
+	storedAuth := make([]providers.Property, 0)
 	for _, property := range existing {
 		if outboundauth.OwnsPropertyKey(property.GetName()) {
 			storedAuth = append(storedAuth, property)
@@ -176,7 +178,7 @@ func mergeSMTPAuthentication(incoming, existing []cmodels.Property) ([]cmodels.P
 	if err != nil {
 		return nil, err
 	}
-	result := make([]cmodels.Property, 0, len(incoming)+len(properties))
+	result := make([]providers.Property, 0, len(incoming)+len(properties))
 	for _, property := range incoming {
 		if !outboundauth.OwnsPropertyKey(property.GetName()) {
 			result = append(result, property)

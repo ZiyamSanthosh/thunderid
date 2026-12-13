@@ -10,6 +10,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	kmprovider "github.com/thunder-id/thunderid/internal/system/kmprovider/common"
 	"github.com/thunder-id/thunderid/internal/system/middleware"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 )
 
 // Initialize builds the variable store and registers its routes.
@@ -40,7 +41,7 @@ func Initialize(mux *http.ServeMux, crypto kmprovider.ConfigCryptoProvider,
 	if bus == nil {
 		return nil, nil, errNilEventBus
 	}
-	variables := cache.GetCache[*Variable](cacheManager, "VariableByNameCache")
+	variables := cache.GetCache[*tidvariable.Variable](cacheManager, "VariableByNameCache")
 	secrets := cache.GetCache[*Secret](cacheManager, "SecretByNameCache")
 
 	service := newService(newCacheBackedStore(newStore(), variables, secrets), crypto, bus)

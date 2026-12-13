@@ -9,6 +9,7 @@ import (
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
 )
 
 type fileBasedStore struct {
@@ -23,13 +24,13 @@ func newFileBasedStore() authZENPDPStoreInterface {
 }
 
 // CreateAuthZENPDP stores a declarative AuthZEN PDP connection in memory.
-func (s *fileBasedStore) CreateAuthZENPDP(_ context.Context, connection AuthZENPDPConnection) error {
+func (s *fileBasedStore) CreateAuthZENPDP(_ context.Context, connection tidauthzenpdp.AuthZENPDPConnection) error {
 	return s.Create(connection.ID, &connection)
 }
 
 // Create implements declarativeresource.Storer for AuthZEN PDP connection loading.
 func (s *fileBasedStore) Create(id string, data interface{}) error {
-	connection, ok := data.(*AuthZENPDPConnection)
+	connection, ok := data.(*tidauthzenpdp.AuthZENPDPConnection)
 	if !ok {
 		return errors.New("invalid AuthZEN PDP connection data")
 	}
@@ -37,14 +38,14 @@ func (s *fileBasedStore) Create(id string, data interface{}) error {
 }
 
 // ListAuthZENPDPs returns every declarative AuthZEN PDP connection.
-func (s *fileBasedStore) ListAuthZENPDPs(context.Context) ([]AuthZENPDPConnection, error) {
+func (s *fileBasedStore) ListAuthZENPDPs(context.Context) ([]tidauthzenpdp.AuthZENPDPConnection, error) {
 	items, err := s.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
 	}
-	result := make([]AuthZENPDPConnection, 0, len(items))
+	result := make([]tidauthzenpdp.AuthZENPDPConnection, 0, len(items))
 	for _, item := range items {
-		if connection, ok := item.Data.(*AuthZENPDPConnection); ok {
+		if connection, ok := item.Data.(*tidauthzenpdp.AuthZENPDPConnection); ok {
 			connectionCopy := *connection
 			connectionCopy.IsReadOnly = true
 			result = append(result, connectionCopy)
@@ -59,7 +60,7 @@ func (s *fileBasedStore) CountAuthZENPDPs(context.Context) (int, error) {
 }
 
 // GetAuthZENPDP retrieves a declarative AuthZEN PDP connection by ID.
-func (s *fileBasedStore) GetAuthZENPDP(_ context.Context, id string) (*AuthZENPDPConnection, error) {
+func (s *fileBasedStore) GetAuthZENPDP(_ context.Context, id string) (*tidauthzenpdp.AuthZENPDPConnection, error) {
 	item, err := s.GenericFileBasedStore.Get(id)
 	if err != nil {
 		if errors.Is(err, entity.ErrEntityNotFound) {
@@ -67,7 +68,7 @@ func (s *fileBasedStore) GetAuthZENPDP(_ context.Context, id string) (*AuthZENPD
 		}
 		return nil, err
 	}
-	connection, ok := item.(*AuthZENPDPConnection)
+	connection, ok := item.(*tidauthzenpdp.AuthZENPDPConnection)
 	if !ok {
 		return nil, errors.New("invalid AuthZEN PDP connection data")
 	}
@@ -77,9 +78,12 @@ func (s *fileBasedStore) GetAuthZENPDP(_ context.Context, id string) (*AuthZENPD
 }
 
 // GetAuthZENPDPByName retrieves a declarative AuthZEN PDP connection by name.
-func (s *fileBasedStore) GetAuthZENPDPByName(_ context.Context, name string) (*AuthZENPDPConnection, error) {
+func (s *fileBasedStore) GetAuthZENPDPByName(
+	_ context.Context,
+	name string,
+) (*tidauthzenpdp.AuthZENPDPConnection, error) {
 	item, err := s.GenericFileBasedStore.GetByField(name, func(data interface{}) string {
-		return data.(*AuthZENPDPConnection).Name
+		return data.(*tidauthzenpdp.AuthZENPDPConnection).Name
 	})
 	if err != nil {
 		if errors.Is(err, entity.ErrEntityNotFound) {
@@ -87,7 +91,7 @@ func (s *fileBasedStore) GetAuthZENPDPByName(_ context.Context, name string) (*A
 		}
 		return nil, err
 	}
-	connection, ok := item.(*AuthZENPDPConnection)
+	connection, ok := item.(*tidauthzenpdp.AuthZENPDPConnection)
 	if !ok {
 		return nil, errors.New("invalid AuthZEN PDP connection data")
 	}
@@ -97,7 +101,7 @@ func (s *fileBasedStore) GetAuthZENPDPByName(_ context.Context, name string) (*A
 }
 
 // UpdateAuthZENPDP rejects updates because declarative connections are immutable.
-func (s *fileBasedStore) UpdateAuthZENPDP(context.Context, string, AuthZENPDPConnection) error {
+func (s *fileBasedStore) UpdateAuthZENPDP(context.Context, string, tidauthzenpdp.AuthZENPDPConnection) error {
 	return ErrAuthZENPDPIsImmutable
 }
 

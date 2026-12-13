@@ -15,6 +15,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	flowconfig "github.com/thunder-id/thunderid/internal/flow/config"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/flow/flowconfigmock"
@@ -135,10 +137,10 @@ func (s *FlowToolsTestSuite) TestRegisterMCPTools() {
 func (s *FlowToolsTestSuite) TestAgentOnboarding_Completes() {
 	inputs := map[string]string{"name": "inventory-bot", "ouId": "ou-1"}
 	s.service.On("ExecuteByID", mock.Anything, toolAgentFlowID, "", true, "", inputs, "",
-		[]SessionData(nil)).Return(&FlowStep{
+		[]tidflowexec.SessionData(nil)).Return(&tidflowexec.FlowStep{
 		ExecutionID: "exec-1",
 		Status:      providers.FlowStatusComplete,
-		Data: FlowData{AdditionalData: map[string]string{
+		Data: tidflowexec.FlowData{AdditionalData: map[string]string{
 			common.DataAgentID: "agent-1", common.DataAgentClientID: "client-1",
 			common.DataAgentClientSecret: "s3cret"}},
 	}, (*tidcommon.ServiceError)(nil)).Once()
@@ -157,21 +159,21 @@ func (s *FlowToolsTestSuite) TestAgentOnboarding_Completes() {
 // values it refused.
 func (s *FlowToolsTestSuite) TestAgentOnboarding_NeedsInput() {
 	s.service.On("ExecuteByID", mock.Anything, toolAgentFlowID, "", true, "", map[string]string(nil), "",
-		[]SessionData(nil)).Return(&FlowStep{
+		[]tidflowexec.SessionData(nil)).Return(&tidflowexec.FlowStep{
 		ExecutionID:    "exec-1",
 		ChallengeToken: "token-1",
 		Status:         providers.FlowStatusIncomplete,
 		Error: &tidcommon.ServiceError{
 			ErrorDescription: tidcommon.I18nMessage{DefaultValue: "the selected unit isn't allowed"}},
-		Data: FlowData{
+		Data: tidflowexec.FlowData{
 			Inputs: []providers.Input{
 				{Identifier: "name", Type: "TEXT_INPUT", Required: true},
 				{Identifier: "modelProvider", Type: "SELECT", Options: []string{"openai", "anthropic"}},
 				{Identifier: "function", Type: "SELECT"},
 				{Identifier: "model", Type: "SELECT"},
 			},
-			Actions:     []common.Action{{Ref: "action_agent_details"}, {Ref: "action_agent_details"}},
-			FieldErrors: []common.FieldError{{Identifier: "name", Message: "is taken"}},
+			Actions:     []tidflow.Action{{Ref: "action_agent_details"}, {Ref: "action_agent_details"}},
+			FieldErrors: []tidflow.FieldError{{Identifier: "name", Message: "is taken"}},
 			Meta: map[string]any{"components": []any{map[string]any{"type": "BLOCK", "components": []any{
 				map[string]any{"ref": "function", "type": "SELECT", "options": []any{"assistant", "orchestrator"}},
 				map[string]any{"ref": "model", "type": "SELECT",
@@ -202,12 +204,25 @@ func (s *FlowToolsTestSuite) TestAgentOnboarding_NeedsInput() {
 // User onboarding is not an administration flow, so it starts by type, after the configured flow is
 // confirmed to exist.
 func (s *FlowToolsTestSuite) TestUserOnboarding_StartsByType() {
-	s.service.On("Execute", mock.Anything, "", "", string(providers.FlowTypeUserOnboarding), "", true,
-		"action_invite_user", map[string]string{"email": "alice@example.com"}, "", "", "", []SessionData(nil)).
-		Return(&FlowStep{
+	s.service.On(
+		"Execute",
+		mock.Anything,
+		"",
+		"",
+		string(providers.FlowTypeUserOnboarding),
+		"",
+		true,
+		"action_invite_user",
+		map[string]string{"email": "alice@example.com"},
+		"",
+		"",
+		"",
+		[]tidflowexec.SessionData(nil),
+	).
+		Return(&tidflowexec.FlowStep{
 			ExecutionID: "exec-2",
 			Status:      providers.FlowStatusIncomplete,
-			Data: FlowData{Actions: []common.Action{
+			Data: tidflowexec.FlowData{Actions: []tidflow.Action{
 				{Ref: "action_send_email_invite"}, {Ref: "action_share_manually"}}},
 		}, (*tidcommon.ServiceError)(nil)).Once()
 
@@ -224,11 +239,13 @@ func (s *FlowToolsTestSuite) TestContinue_InfoStep() {
 	s.service.On("GetExecutionPosition", mock.Anything, "exec-2").
 		Return(toolUserFlowID, "prompt_invite_method", (*tidcommon.ServiceError)(nil)).Once()
 	s.service.On("ExecuteByID", mock.Anything, "", "exec-2", true, "action_share_manually",
-		map[string]string(nil), "token-1", []SessionData(nil)).Return(&FlowStep{
+		map[string]string(nil), "token-1", []tidflowexec.SessionData(nil)).Return(&tidflowexec.FlowStep{
 		ExecutionID:    "exec-2",
 		ChallengeToken: "token-2",
 		Status:         providers.FlowStatusIncomplete,
-		Data:           FlowData{AdditionalData: map[string]string{common.DataInviteLink: "https://invite"}},
+		Data: tidflowexec.FlowData{
+			AdditionalData: map[string]string{common.DataInviteLink: "https://invite"},
+		},
 	}, (*tidcommon.ServiceError)(nil)).Once()
 
 	out := s.structured(s.call(toolOnboardUsers, map[string]any{"executionId": "exec-2",
@@ -309,7 +326,7 @@ func (s *FlowToolsTestSuite) TestRefusals() {
 			name: "a step refuses",
 			prepare: func() {
 				s.service.On("ExecuteByID", mock.Anything, toolAgentFlowID, "", true, "", mock.Anything, "",
-					mock.Anything).Return(&FlowStep{Status: providers.FlowStatusError, Error: stepErr},
+					mock.Anything).Return(&tidflowexec.FlowStep{Status: providers.FlowStatusError, Error: stepErr},
 					(*tidcommon.ServiceError)(nil)).Once()
 			},
 			tool:     toolOnboardAgents,
@@ -320,7 +337,7 @@ func (s *FlowToolsTestSuite) TestRefusals() {
 			name: "the service refuses",
 			prepare: func() {
 				s.service.On("ExecuteByID", mock.Anything, toolAgentFlowID, "", true, "", mock.Anything, "",
-					mock.Anything).Return((*FlowStep)(nil), &ErrorAdministrationPermissionRequired).Once()
+					mock.Anything).Return((*tidflowexec.FlowStep)(nil), &ErrorAdministrationPermissionRequired).Once()
 			},
 			tool:     toolOnboardAgents,
 			args:     map[string]any{},
@@ -348,16 +365,16 @@ func (s *FlowToolsTestSuite) TestContinue_TakesTheOnlyActionAtTheSameStep() {
 	s.service.On("GetExecutionPosition", mock.Anything, "exec-1").
 		Return(toolAgentFlowID, "prompt_owner", (*tidcommon.ServiceError)(nil)).Twice()
 	s.service.On("ExecuteByID", mock.Anything, "", "exec-1", true, "", map[string]string(nil), "token-1",
-		[]SessionData(nil)).Return(&FlowStep{
+		[]tidflowexec.SessionData(nil)).Return(&tidflowexec.FlowStep{
 		ExecutionID: "exec-1", ChallengeToken: "token-2", Status: providers.FlowStatusIncomplete,
-		Data: FlowData{Inputs: []providers.Input{{Identifier: "owner", Type: "USER_SELECT"}},
-			Actions: []common.Action{{Ref: "action_agent_owner"}}},
+		Data: tidflowexec.FlowData{Inputs: []providers.Input{{Identifier: "owner", Type: "USER_SELECT"}},
+			Actions: []tidflow.Action{{Ref: "action_agent_owner"}}},
 	}, (*tidcommon.ServiceError)(nil)).Once()
 	s.service.On("ExecuteByID", mock.Anything, "", "exec-1", true, "action_agent_owner", map[string]string(nil),
-		"token-2", []SessionData(nil)).Return(&FlowStep{
+		"token-2", []tidflowexec.SessionData(nil)).Return(&tidflowexec.FlowStep{
 		ExecutionID: "exec-1", ChallengeToken: "token-3", Status: providers.FlowStatusIncomplete,
-		Data: FlowData{Inputs: []providers.Input{{Identifier: "model", Type: "TEXT_INPUT"}},
-			Actions: []common.Action{{Ref: "action_agent_details"}}},
+		Data: tidflowexec.FlowData{Inputs: []providers.Input{{Identifier: "model", Type: "TEXT_INPUT"}},
+			Actions: []tidflow.Action{{Ref: "action_agent_details"}}},
 	}, (*tidcommon.ServiceError)(nil)).Once()
 
 	out := s.structured(s.call(toolOnboardAgents, map[string]any{"executionId": "exec-1",
@@ -375,10 +392,10 @@ func (s *FlowToolsTestSuite) TestContinue_LeavesANewStepAlone() {
 	s.service.On("GetExecutionPosition", mock.Anything, "exec-1").
 		Return(toolAgentFlowID, "prompt_agent_details", (*tidcommon.ServiceError)(nil)).Once()
 	s.service.On("ExecuteByID", mock.Anything, "", "exec-1", true, "", map[string]string{"owner": "u1"},
-		"token-1", []SessionData(nil)).Return(&FlowStep{
+		"token-1", []tidflowexec.SessionData(nil)).Return(&tidflowexec.FlowStep{
 		ExecutionID: "exec-1", ChallengeToken: "token-2", Status: providers.FlowStatusIncomplete,
-		Data: FlowData{Inputs: []providers.Input{{Identifier: "model", Type: "TEXT_INPUT"}},
-			Actions: []common.Action{{Ref: "action_agent_details"}}},
+		Data: tidflowexec.FlowData{Inputs: []providers.Input{{Identifier: "model", Type: "TEXT_INPUT"}},
+			Actions: []tidflow.Action{{Ref: "action_agent_details"}}},
 	}, (*tidcommon.ServiceError)(nil)).Once()
 
 	out := s.structured(s.call(toolOnboardAgents, map[string]any{"executionId": "exec-1",

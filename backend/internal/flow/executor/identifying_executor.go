@@ -11,11 +11,11 @@ import (
 	"fmt"
 	"slices"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/thunder-id/thunderid/internal/entityprovider"
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/core"
 	"github.com/thunder-id/thunderid/internal/system/log"
@@ -29,7 +29,7 @@ const (
 // identifyingExecutorInterface defines the interface for identifying executors.
 type identifyingExecutorInterface interface {
 	IdentifyEntity(ctx context.Context, filters map[string]interface{},
-		execResp *providers.ExecutorResponse, category entitytype.TypeCategory) (*string, error)
+		execResp *providers.ExecutorResponse, category tidentitytype.TypeCategory) (*string, error)
 }
 
 // identifyingExecutor implements the ExecutorInterface for identifying users based on provided attributes.
@@ -84,7 +84,7 @@ func newIdentifyingExecutor(
 // entity provider, so it is not scoped to a single entity category. The category names the kind of
 // entity the caller is looking for, and the errors raised here are worded for it.
 func (i *identifyingExecutor) IdentifyEntity(ctx context.Context, filters map[string]interface{},
-	execResp *providers.ExecutorResponse, category entitytype.TypeCategory) (*string, error) {
+	execResp *providers.ExecutorResponse, category tidentitytype.TypeCategory) (*string, error) {
 	logger := i.logger
 	logger.Debug(ctx, "Identifying entity with filters")
 

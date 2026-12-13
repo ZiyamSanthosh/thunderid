@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strconv"
 
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	tidinboundclient "github.com/thunder-id/thunderid/pkg/thunderid/services/inboundclient"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -57,7 +59,7 @@ func (ah *applicationHandler) HandleApplicationPostRequest(w http.ResponseWriter
 		return
 	}
 
-	appDTO := model.ApplicationDTO{
+	appDTO := tidapplication.ApplicationDTO{
 		OUID:        appRequest.OUID,
 		ProjectID:   appRequest.ProjectID,
 		Name:        appRequest.Name,
@@ -128,7 +130,7 @@ func (ah *applicationHandler) HandleApplicationListRequest(w http.ResponseWriter
 		return
 	}
 
-	var listResponse *model.ApplicationListResponse
+	var listResponse *tidapplication.ApplicationListResponse
 	var svcErr *tidcommon.ServiceError
 	if query.Has(projectIDQueryParam) {
 		listResponse, svcErr = ah.service.GetApplicationListByProject(ctx, query.Get(projectIDQueryParam), filters)
@@ -183,7 +185,7 @@ func toApplicationGetResponse(ctx context.Context, appDTO *providers.Application
 		ProjectID:   appDTO.ProjectID,
 		Name:        appDTO.Name,
 		Description: appDTO.Description,
-		InboundAuthProfileReq: inboundmodel.InboundAuthProfileReq{
+		InboundAuthProfileReq: tidinboundclient.InboundAuthProfileReq{
 			AuthFlowID:                appDTO.AuthFlowID,
 			DeviceGrantFlowID:         appDTO.DeviceGrantFlowID,
 			RegistrationFlowID:        appDTO.RegistrationFlowID,
@@ -201,7 +203,7 @@ func toApplicationGetResponse(ctx context.Context, appDTO *providers.Application
 			Attestation:               appDTO.Attestation,
 		},
 		Status:    appDTO.Status,
-		Type:      model.ApplicationType(appDTO.Type),
+		Type:      tidapplication.ApplicationType(appDTO.Type),
 		Template:  appDTO.Template,
 		URL:       appDTO.URL,
 		LogoURL:   appDTO.LogoURL,
@@ -312,7 +314,7 @@ func (ah *applicationHandler) HandleApplicationPutRequest(w http.ResponseWriter,
 		return
 	}
 
-	updateReqAppDTO := model.ApplicationDTO{
+	updateReqAppDTO := tidapplication.ApplicationDTO{
 		ID:          id,
 		OUID:        appRequest.OUID,
 		ProjectID:   appRequest.ProjectID,
@@ -424,7 +426,7 @@ func (ah *applicationHandler) HandleClientSecretRegenerateRequest(w http.Respons
 
 // processInboundAuthConfig prepares the response for OAuth app configuration.
 func (ah *applicationHandler) processInboundAuthConfig(
-	ctx context.Context, logger *log.Logger, appDTO *model.ApplicationDTO,
+	ctx context.Context, logger *log.Logger, appDTO *tidapplication.ApplicationDTO,
 	returnApp *model.ApplicationCompleteResponse) bool {
 	if len(appDTO.InboundAuthConfig) > 0 {
 		if appDTO.InboundAuthConfig[0].Type != providers.OAuthInboundAuthType {
@@ -707,7 +709,7 @@ func parsePaginationParams(query url.Values) (int, int, *tidcommon.ServiceError)
 }
 
 func applicationCompleteResponseFromDTO(
-	dto *model.ApplicationDTO, includeFlowSecret bool,
+	dto *tidapplication.ApplicationDTO, includeFlowSecret bool,
 ) model.ApplicationCompleteResponse {
 	response := model.ApplicationCompleteResponse{
 		ID:          dto.ID,
@@ -715,7 +717,7 @@ func applicationCompleteResponseFromDTO(
 		ProjectID:   dto.ProjectID,
 		Name:        dto.Name,
 		Description: dto.Description,
-		InboundAuthProfileReq: inboundmodel.InboundAuthProfileReq{
+		InboundAuthProfileReq: tidinboundclient.InboundAuthProfileReq{
 			AuthFlowID:                dto.AuthFlowID,
 			DeviceGrantFlowID:         dto.DeviceGrantFlowID,
 			RegistrationFlowID:        dto.RegistrationFlowID,

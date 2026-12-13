@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
@@ -65,10 +67,16 @@ type parameterizerInterface interface {
 
 // ExportServiceInterface defines the interface for the export service.
 type ExportServiceInterface interface {
-	ExportResources(ctx context.Context, request *ExportRequest) (*ExportResponse, *tidcommon.ServiceError)
+	ExportResources(
+		ctx context.Context,
+		request *tidexport.ExportRequest,
+	) (*tidexport.ExportResponse, *tidcommon.ServiceError)
 	// ReadResources answers as ExportResources does without recording an export, for a caller that
 	// reads the configuration on the deployment's behalf, such as a gateway capturing a version.
-	ReadResources(ctx context.Context, request *ExportRequest) (*ExportResponse, *tidcommon.ServiceError)
+	ReadResources(
+		ctx context.Context,
+		request *tidexport.ExportRequest,
+	) (*tidexport.ExportResponse, *tidcommon.ServiceError)
 	// PlaceholderValues returns the values an export of one resource would refer to by name, as
 	// variables and secrets keyed by the name the export writes, without exporting anything.
 	//
@@ -106,8 +114,8 @@ func newExportService(
 // ExportResources exports the specified resources as YAML files. The request is recorded once, as failed
 // when any resource it names could not be exported; what it names and what it returns are never recorded.
 func (es *exportService) ExportResources(
-	ctx context.Context, request *ExportRequest,
-) (*ExportResponse, *tidcommon.ServiceError) {
+	ctx context.Context, request *tidexport.ExportRequest,
+) (*tidexport.ExportResponse, *tidcommon.ServiceError) {
 	response, svcErr := es.exportResources(ctx, request)
 	itemFailed := response != nil && response.Summary != nil && len(response.Summary.Errors) > 0
 	target := audit.Ref{Type: audit.TargetTypeConfiguration}
@@ -118,15 +126,15 @@ func (es *exportService) ExportResources(
 
 // ReadResources exports the specified resources as YAML files without publishing an audit event.
 func (es *exportService) ReadResources(
-	ctx context.Context, request *ExportRequest,
-) (*ExportResponse, *tidcommon.ServiceError) {
+	ctx context.Context, request *tidexport.ExportRequest,
+) (*tidexport.ExportResponse, *tidcommon.ServiceError) {
 	return es.exportResources(ctx, request)
 }
 
 // exportResources exports the specified resources as YAML files without publishing an audit event.
 func (es *exportService) exportResources(
-	ctx context.Context, request *ExportRequest,
-) (*ExportResponse, *tidcommon.ServiceError) {
+	ctx context.Context, request *tidexport.ExportRequest,
+) (*tidexport.ExportResponse, *tidcommon.ServiceError) {
 	if request == nil {
 		return nil, tidcommon.CustomServiceError(ErrorInvalidRequest, tidcommon.I18nMessage{
 			Key:          "error.exportservice.nil_request_description",
@@ -137,7 +145,7 @@ func (es *exportService) exportResources(
 	// Set default options if not provided
 	options := request.Options
 	if options == nil {
-		options = &ExportOptions{
+		options = &tidexport.ExportOptions{
 			Format: formatYAML,
 		}
 	}
@@ -145,8 +153,8 @@ func (es *exportService) exportResources(
 		options.Format = formatYAML
 	}
 
-	var exportFiles []ExportFile
-	var exportErrors []declarativeresource.ExportError
+	var exportFiles []tidexport.ExportFile
+	var exportErrors []tidservices.ExportError
 	allVariables := make(map[string]string)
 	resourceCounts := make(map[string]int)
 
@@ -239,7 +247,7 @@ func (es *exportService) exportResources(
 		totalSize += envFile.Size
 	}
 
-	summary := &ExportSummary{
+	summary := &tidexport.ExportSummary{
 		TotalFiles:    totalFilesCount,
 		TotalSize:     totalSize,
 		ExportedAt:    time.Now().UTC().Format(time.RFC3339),
@@ -247,7 +255,7 @@ func (es *exportService) exportResources(
 		Errors:        exportErrors,
 	}
 
-	return &ExportResponse{
+	return &tidexport.ExportResponse{
 		Files:   exportFiles,
 		EnvFile: envFile,
 		Summary: summary,
@@ -256,7 +264,10 @@ func (es *exportService) exportResources(
 
 // generateEnvFile extracts template variable names from exported files and builds a .env
 // payload, populating each entry with its original value where available.
-func (es *exportService) generateEnvFile(files []ExportFile, variables map[string]string) *EnvironmentFile {
+func (es *exportService) generateEnvFile(
+	files []tidexport.ExportFile,
+	variables map[string]string,
+) *tidexport.EnvironmentFile {
 	variablesSet := make(map[string]struct{})
 	// A list the resource does not have is still a range over its variable, which an import cannot
 	// range over as no value, so it is written as an empty list.
@@ -300,7 +311,7 @@ func (es *exportService) generateEnvFile(files []ExportFile, variables map[strin
 	}
 
 	content := contentBuilder.String()
-	return &EnvironmentFile{
+	return &tidexport.EnvironmentFile{
 		FileName: ".env",
 		Content:  content,
 		Size:     int64(len(content)),
@@ -312,13 +323,13 @@ func (es *exportService) exportResourcesWithExporter(
 	ctx context.Context,
 	exporter declarativeresource.ResourceExporter,
 	resourceIDs []string,
-	options *ExportOptions,
+	options *tidexport.ExportOptions,
 	variableOwners map[string]string,
-) ([]ExportFile, map[string]string, []declarativeresource.ExportError, *duplicateVariable) {
+) ([]tidexport.ExportFile, map[string]string, []tidservices.ExportError, *duplicateVariable) {
 	logger := log.GetLogger().With(log.String("component", "ExportService"))
 	resourceType := exporter.GetResourceType()
-	exportFiles := make([]ExportFile, 0, len(resourceIDs))
-	exportErrors := make([]declarativeresource.ExportError, 0, len(resourceIDs))
+	exportFiles := make([]tidexport.ExportFile, 0, len(resourceIDs))
+	exportErrors := make([]tidservices.ExportError, 0, len(resourceIDs))
 	variableValues := make(map[string]string)
 	var resourceIDList []string
 	if slices.Equal(resourceIDs, []string{"*"}) {
@@ -327,7 +338,7 @@ func (es *exportService) exportResourcesWithExporter(
 		if err != nil {
 			logger.Warn(ctx, "Failed to get all resources",
 				log.String("resourceType", resourceType), log.Any("error", err))
-			return []ExportFile{}, variableValues, []declarativeresource.ExportError{}, nil
+			return []tidexport.ExportFile{}, variableValues, []tidservices.ExportError{}, nil
 		}
 		resourceIDList = ids
 	} else {
@@ -342,7 +353,7 @@ func (es *exportService) exportResourcesWithExporter(
 				log.String("resourceType", resourceType),
 				log.String("resourceID", resourceID),
 				log.String("error", svcErr.Error.DefaultValue))
-			exportErrors = append(exportErrors, declarativeresource.ExportError{
+			exportErrors = append(exportErrors, tidservices.ExportError{
 				ResourceType: resourceType,
 				ResourceID:   resourceID,
 				Error:        svcErr.Error.DefaultValue,
@@ -375,7 +386,7 @@ func (es *exportService) exportResourcesWithExporter(
 				log.String("resourceType", resourceType),
 				log.String("resourceID", resourceID),
 				log.String("error", err.Error()))
-			exportErrors = append(exportErrors, declarativeresource.ExportError{
+			exportErrors = append(exportErrors, tidservices.ExportError{
 				ResourceType: resourceType,
 				ResourceID:   resourceID,
 				Error:        "The resource could not be exported",
@@ -400,7 +411,7 @@ func (es *exportService) exportResourcesWithExporter(
 		folderPath := es.generateFolderPath(resourceType, options)
 
 		// Create export file
-		exportFile := ExportFile{
+		exportFile := tidexport.ExportFile{
 			FileName:     fileName,
 			Content:      content,
 			FolderPath:   folderPath,
@@ -488,7 +499,7 @@ func sanitizeFileName(name string) string {
 // generateFileName generates a file name based on naming pattern and options.
 // nolint:unparam
 func (es *exportService) generateFileName(
-	resourceName, resourceType, resourceID string, options *ExportOptions) string {
+	resourceName, resourceType, resourceID string, options *tidexport.ExportOptions) string {
 	// Get file extension based on format
 	ext := ".yaml"
 	if options.Format == "json" {
@@ -510,7 +521,7 @@ func (es *exportService) generateFileName(
 
 // generateFolderPath generates the folder path for a resource based on options.
 // nolint:unparam
-func (es *exportService) generateFolderPath(resourceType string, options *ExportOptions) string {
+func (es *exportService) generateFolderPath(resourceType string, options *tidexport.ExportOptions) string {
 	if options.FolderStructure == nil {
 		return "" // No folder structure
 	}

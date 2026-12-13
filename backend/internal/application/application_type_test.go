@@ -10,6 +10,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/application/model"
 	inboundmodel "github.com/thunder-id/thunderid/internal/inboundclient/model"
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -24,7 +25,7 @@ func TestApplicationTypeTestSuite(t *testing.T) {
 // TestToInboundClientPersistsType verifies the application type is packed into the inbound client
 // properties for persistence.
 func (s *ApplicationTypeTestSuite) TestToInboundClientPersistsType() {
-	dto := &model.ApplicationProcessedDTO{ID: "app-1", Type: model.ApplicationTypeMobile}
+	dto := &model.ApplicationProcessedDTO{ID: "app-1", Type: tidapplication.ApplicationTypeMobile}
 
 	dao := toInboundClient(dto)
 
@@ -50,7 +51,7 @@ func (s *ApplicationTypeTestSuite) TestToProcessedDTOReadsType() {
 
 	dto := toProcessedDTO(nil, dao, nil)
 
-	s.Equal(model.ApplicationTypeBrowser, dto.Type)
+	s.Equal(tidapplication.ApplicationTypeBrowser, dto.Type)
 }
 
 // TestToProcessedDTOEmptyWhenTypeAbsent verifies applications without a stored type resolve to an
@@ -60,10 +61,10 @@ func (s *ApplicationTypeTestSuite) TestToProcessedDTOEmptyWhenTypeAbsent() {
 		ID:         "app-1",
 		Properties: map[string]interface{}{},
 	}, nil)
-	s.Equal(model.ApplicationType(""), withProps.Type)
+	s.Equal(tidapplication.ApplicationType(""), withProps.Type)
 
 	nilProps := toProcessedDTO(nil, &inboundmodel.InboundClient{ID: "app-2"}, nil)
-	s.Equal(model.ApplicationType(""), nilProps.Type)
+	s.Equal(tidapplication.ApplicationType(""), nilProps.Type)
 }
 
 // TestBuildBasicApplicationResponseType verifies the list-view response reads the stored type and
@@ -73,10 +74,10 @@ func (s *ApplicationTypeTestSuite) TestBuildBasicApplicationResponseType() {
 		ID:         "app-1",
 		Properties: map[string]interface{}{propType: "m2m"},
 	}, nil)
-	s.Equal(model.ApplicationTypeM2M, withType.Type)
+	s.Equal(tidapplication.ApplicationTypeM2M, withType.Type)
 
 	absent := buildBasicApplicationResponse(inboundmodel.InboundClient{ID: "app-2"}, nil)
-	s.Equal(model.ApplicationType(""), absent.Type)
+	s.Equal(tidapplication.ApplicationType(""), absent.Type)
 }
 
 // TestFlowSecretIneligibleByType verifies browser, mobile, and m2m apps are never issued a Flow
@@ -91,10 +92,10 @@ func (s *ApplicationTypeTestSuite) TestFlowSecretIneligibleByType() {
 			},
 		},
 	}
-	for _, appType := range []model.ApplicationType{
-		model.ApplicationTypeBrowser,
-		model.ApplicationTypeMobile,
-		model.ApplicationTypeM2M,
+	for _, appType := range []tidapplication.ApplicationType{
+		tidapplication.ApplicationTypeBrowser,
+		tidapplication.ApplicationTypeMobile,
+		tidapplication.ApplicationTypeM2M,
 	} {
 		s.False(isFlowSecretEligible(appType, nil), "type %q should not be eligible", appType)
 		s.False(isFlowSecretEligible(appType, embedded), "type %q should not be eligible", appType)
@@ -155,10 +156,10 @@ func (s *ApplicationTypeTestSuite) TestFullStackCustomAndMCPFlowSecretEligibilit
 		},
 	}
 
-	for _, appType := range []model.ApplicationType{
-		model.ApplicationTypeFullStack,
-		model.ApplicationTypeCustom,
-		model.ApplicationTypeMCP,
+	for _, appType := range []tidapplication.ApplicationType{
+		tidapplication.ApplicationTypeFullStack,
+		tidapplication.ApplicationTypeCustom,
+		tidapplication.ApplicationTypeMCP,
 	} {
 		s.True(isFlowSecretEligible(appType, nil), "type %q embedded should be eligible", appType)
 		for _, tc := range cases {

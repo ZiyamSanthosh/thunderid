@@ -6,6 +6,7 @@ package entitytype
 import (
 	"errors"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -346,16 +347,16 @@ var (
 )
 
 // entityTypeNotFoundErr returns the category-specific not-found ServiceError.
-func entityTypeNotFoundErr(category TypeCategory) *tidcommon.ServiceError {
-	if category == TypeCategoryAgent {
+func entityTypeNotFoundErr(category tidentitytype.TypeCategory) *tidcommon.ServiceError {
+	if category == tidentitytype.TypeCategoryAgent {
 		return &ErrorAgentTypeNotFound
 	}
 	return &ErrorUserTypeNotFound
 }
 
 // entityTypeHandleConflictErr returns the category-specific handle-conflict ServiceError.
-func entityTypeHandleConflictErr(category TypeCategory) *tidcommon.ServiceError {
-	if category == TypeCategoryAgent {
+func entityTypeHandleConflictErr(category tidentitytype.TypeCategory) *tidcommon.ServiceError {
+	if category == tidentitytype.TypeCategoryAgent {
 		return &ErrorAgentTypeHandleConflict
 	}
 	return &ErrorUserTypeHandleConflict
@@ -363,9 +364,9 @@ func entityTypeHandleConflictErr(category TypeCategory) *tidcommon.ServiceError 
 
 // invalidEntityTypeRequestErr returns the category-specific invalid-request ServiceError,
 // with an optional detail appended to the description's default value.
-func invalidEntityTypeRequestErr(category TypeCategory, detail string) *tidcommon.ServiceError {
+func invalidEntityTypeRequestErr(category tidentitytype.TypeCategory, detail string) *tidcommon.ServiceError {
 	var e tidcommon.ServiceError
-	if category == TypeCategoryAgent {
+	if category == tidentitytype.TypeCategoryAgent {
 		e = ErrorInvalidAgentTypeRequest
 	} else {
 		e = ErrorInvalidUserTypeRequest

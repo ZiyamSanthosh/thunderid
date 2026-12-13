@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 )
 
 // QueryParamInclude is the query parameter name for the include parameter.
@@ -51,23 +53,17 @@ func FilterQueryParam(filters map[string]interface{}) string {
 	return "&" + QueryParamFilter + "=" + url.QueryEscape(strings.Join(expressions, " and "))
 }
 
-// Link represents a pagination link in API responses.
-type Link struct {
-	Href string `json:"href"`
-	Rel  string `json:"rel"`
-}
-
 // BuildPaginationLinks builds pagination links for paginated API responses.
 // extraQuery is an optional query string fragment (e.g. "&include=display") appended to each link.
-func BuildPaginationLinks(base string, limit, offset, totalCount int, extraQuery string) []Link {
-	links := make([]Link, 0)
+func BuildPaginationLinks(base string, limit, offset, totalCount int, extraQuery string) []tidservices.Link {
+	links := make([]tidservices.Link, 0)
 
 	if limit <= 0 {
 		return links
 	}
 
 	if offset > 0 {
-		links = append(links, Link{
+		links = append(links, tidservices.Link{
 			Href: fmt.Sprintf("%s?offset=0&limit=%d%s", base, limit, extraQuery),
 			Rel:  "first",
 		})
@@ -76,7 +72,7 @@ func BuildPaginationLinks(base string, limit, offset, totalCount int, extraQuery
 		if prevOffset < 0 {
 			prevOffset = 0
 		}
-		links = append(links, Link{
+		links = append(links, tidservices.Link{
 			Href: fmt.Sprintf("%s?offset=%d&limit=%d%s", base, prevOffset, limit, extraQuery),
 			Rel:  "prev",
 		})
@@ -84,7 +80,7 @@ func BuildPaginationLinks(base string, limit, offset, totalCount int, extraQuery
 
 	if offset+limit < totalCount {
 		nextOffset := offset + limit
-		links = append(links, Link{
+		links = append(links, tidservices.Link{
 			Href: fmt.Sprintf("%s?offset=%d&limit=%d%s", base, nextOffset, limit, extraQuery),
 			Rel:  "next",
 		})
@@ -92,7 +88,7 @@ func BuildPaginationLinks(base string, limit, offset, totalCount int, extraQuery
 
 	lastPageOffset := ((totalCount - 1) / limit) * limit
 	if offset < lastPageOffset {
-		links = append(links, Link{
+		links = append(links, tidservices.Link{
 			Href: fmt.Sprintf("%s?offset=%d&limit=%d%s", base, lastPageOffset, limit, extraQuery),
 			Rel:  "last",
 		})

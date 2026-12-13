@@ -33,11 +33,17 @@ func Initialize(
 	jwtLeeway int64,
 	bus eventbus.EventBusInterface,
 ) TokenIntrospectionServiceInterface {
-	introspectionService := newTokenIntrospectionService(tokenValidator)
+	introspectionService := InitializeService(tokenValidator)
 	introspectHandler := newTokenIntrospectionHandler(introspectionService)
 	registerRoutes(mux, introspectHandler, actorProvider, authnProvider, jwtService, discoveryService,
 		jtiStore, governance, assertionCfg, jwtLeeway, bus)
 	return introspectionService
+}
+
+// InitializeService returns a token introspection service without registering routes, for callers that
+// introspect tokens in-process.
+func InitializeService(tokenValidator tokenservice.TokenValidatorInterface) TokenIntrospectionServiceInterface {
+	return newTokenIntrospectionService(tokenValidator)
 }
 
 // registerRoutes registers the routes for the IntrospectionAPIService.

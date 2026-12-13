@@ -14,6 +14,7 @@ import (
 	entitystore "github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -257,7 +258,7 @@ func (f *fileBasedGroupStore) GetGroup(ctx context.Context, id string) (GroupDAO
 		return GroupDAO{}, err
 	}
 
-	members := append([]Member{}, grpData.Members...)
+	members := append([]tidgroup.Member{}, grpData.Members...)
 
 	return GroupDAO{
 		ID:          grpData.ID,
@@ -273,9 +274,9 @@ func (f *fileBasedGroupStore) GetGroup(ctx context.Context, id string) (GroupDAO
 // GetGroupMembers returns members of a group with pagination.
 func (f *fileBasedGroupStore) GetGroupMembers(
 	ctx context.Context, groupID string, limit, offset int,
-) ([]Member, error) {
+) ([]tidgroup.Member, error) {
 	if limit <= 0 {
-		return []Member{}, nil
+		return []tidgroup.Member{}, nil
 	}
 	if offset < 0 {
 		offset = 0
@@ -284,7 +285,7 @@ func (f *fileBasedGroupStore) GetGroupMembers(
 	data, err := f.GenericFileBasedStore.Get(groupID)
 	if err != nil {
 		if isGroupNotFoundError(err) {
-			return []Member{}, nil
+			return []tidgroup.Member{}, nil
 		}
 		return nil, err
 	}
@@ -297,7 +298,7 @@ func (f *fileBasedGroupStore) GetGroupMembers(
 	members := grpData.Members
 	start := offset
 	if start >= len(members) {
-		return []Member{}, nil
+		return []tidgroup.Member{}, nil
 	}
 	end := start + limit
 	if end > len(members) {
@@ -308,7 +309,7 @@ func (f *fileBasedGroupStore) GetGroupMembers(
 }
 
 // GetGroupMember returns the group's direct member with the given ID, or nil when there is none.
-func (f *fileBasedGroupStore) GetGroupMember(ctx context.Context, groupID, memberID string) (*Member, error) {
+func (f *fileBasedGroupStore) GetGroupMember(ctx context.Context, groupID, memberID string) (*tidgroup.Member, error) {
 	data, err := f.GenericFileBasedStore.Get(groupID)
 	if err != nil {
 		if isGroupNotFoundError(err) {
@@ -494,12 +495,12 @@ func (f *fileBasedGroupStore) GetGroupsByOrganizationUnit(
 }
 
 // AddGroupMembers is not supported in file-based store.
-func (f *fileBasedGroupStore) AddGroupMembers(ctx context.Context, groupID string, members []Member) error {
+func (f *fileBasedGroupStore) AddGroupMembers(ctx context.Context, groupID string, members []tidgroup.Member) error {
 	return errors.New("AddGroupMembers is not supported in file-based store")
 }
 
 // RemoveGroupMembers is not supported in file-based store.
-func (f *fileBasedGroupStore) RemoveGroupMembers(ctx context.Context, groupID string, members []Member) error {
+func (f *fileBasedGroupStore) RemoveGroupMembers(ctx context.Context, groupID string, members []tidgroup.Member) error {
 	return errors.New("RemoveGroupMembers is not supported in file-based store")
 }
 
@@ -654,7 +655,7 @@ func (f *fileBasedGroupStore) GetTransitiveGroupsForEntity(
 	queue := make([]string, 0)
 	for _, grp := range allGroups {
 		for _, member := range grp.Members {
-			if member.Type != MemberTypeGroup && member.ID == entityID {
+			if member.Type != tidgroup.MemberTypeGroup && member.ID == entityID {
 				if !visited[grp.ID] {
 					visited[grp.ID] = true
 					queue = append(queue, grp.ID)
@@ -674,7 +675,7 @@ func (f *fileBasedGroupStore) GetTransitiveGroupsForEntity(
 				continue
 			}
 			for _, member := range grp.Members {
-				if member.Type == MemberTypeGroup && member.ID == currentID {
+				if member.Type == tidgroup.MemberTypeGroup && member.ID == currentID {
 					visited[grp.ID] = true
 					queue = append(queue, grp.ID)
 					result = append(result, providers.EntityGroup{ID: grp.ID, Name: grp.Name, OUID: grp.OUID})
@@ -724,7 +725,7 @@ func (f *fileBasedGroupStore) GetDirectGroupParents(
 				"group ancestors: %w", item.ID.ID, err)
 		}
 		for _, member := range grpData.Members {
-			if member.Type == MemberTypeGroup && wanted[member.ID] {
+			if member.Type == tidgroup.MemberTypeGroup && wanted[member.ID] {
 				parents = append(parents, grpData.ID)
 				break
 			}

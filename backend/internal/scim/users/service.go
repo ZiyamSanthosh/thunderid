@@ -16,6 +16,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/user"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -150,7 +151,7 @@ func (s *scimUsersService) CreateUser(
 	ctx context.Context, payload *SCIMUserPayload, baseURL string,
 ) (*SCIMUser, *tidcommon.ServiceError) {
 	runtimeCtx := security.WithRuntimeContext(ctx)
-	var et *entitytype.EntityType
+	var et *tidentitytype.EntityType
 	var svcErr *tidcommon.ServiceError
 	if payload.UserTypeHandle == "" {
 		var coreUserTypeHandle string
@@ -160,7 +161,7 @@ func (s *scimUsersService) CreateUser(
 			return nil, svcErr
 		}
 		et, svcErr = s.userTypeService.GetEntityTypeByHandle(
-			runtimeCtx, entitytype.TypeCategoryUser, coreUserTypeHandle)
+			runtimeCtx, tidentitytype.TypeCategoryUser, coreUserTypeHandle)
 		if svcErr != nil {
 			s.logger.Error(ctx, "SCIM CreateUser: user type not found",
 				log.String("userTypeHandle", coreUserTypeHandle), log.Any("error", svcErr))
@@ -227,7 +228,7 @@ func (s *scimUsersService) ReplaceUser(
 	// existing type rather than being treated as ambiguous. A supplied URN must
 	// still match the existing type.
 	resolvedUserTypeHandle := existingUser.Type
-	var et *entitytype.EntityType
+	var et *tidentitytype.EntityType
 	if payload.UserTypeHandle != "" {
 		et, svcErr = scim.ResolveUserTypeForSchemaURN(runtimeCtx, s.userTypeService, payload.UserTypeHandle)
 		if svcErr != nil || et == nil {
@@ -243,7 +244,7 @@ func (s *scimUsersService) ReplaceUser(
 		}
 	} else {
 		et, svcErr = s.userTypeService.GetEntityTypeByHandle(
-			runtimeCtx, entitytype.TypeCategoryUser, resolvedUserTypeHandle)
+			runtimeCtx, tidentitytype.TypeCategoryUser, resolvedUserTypeHandle)
 		if svcErr != nil {
 			s.logger.Error(runtimeCtx, "SCIM ReplaceUser: user type not found",
 				log.String("userTypeHandle", resolvedUserTypeHandle), log.Any("error", svcErr))
@@ -356,7 +357,7 @@ func (s *scimUsersService) ValidateFilterSchemaAttribute(
 		return scim.NewUnrecognizedSchemaURNError(path)
 	}
 	readCtx := security.WithRuntimeContext(ctx)
-	et, lookupErr := s.userTypeService.GetEntityTypeByHandle(readCtx, entitytype.TypeCategoryUser, userTypeHandle)
+	et, lookupErr := s.userTypeService.GetEntityTypeByHandle(readCtx, tidentitytype.TypeCategoryUser, userTypeHandle)
 	if lookupErr != nil {
 		if lookupErr.Type == tidcommon.ServerErrorType {
 			return &tidcommon.InternalServerError
@@ -451,7 +452,7 @@ func (s *scimUsersService) getSchemaProps(
 	// A SCIM client holds user/group permissions, not system:usertype:view, so the schema read runs as
 	// an internal runtime call. The user operation itself is authorized against the caller's own context.
 	et, err := s.userTypeService.GetEntityTypeByHandle(
-		security.WithRuntimeContext(ctx), entitytype.TypeCategoryUser, resolvedUserTypeHandle)
+		security.WithRuntimeContext(ctx), tidentitytype.TypeCategoryUser, resolvedUserTypeHandle)
 	if err != nil {
 		s.logger.Error(ctx, "SCIM: failed to resolve user type schema",
 			log.String("userType", resolvedUserTypeHandle), log.Any("error", err))
@@ -497,7 +498,7 @@ func (s *scimUsersService) resolveIsCoreUserType(ctx context.Context, resolvedUs
 // and validates them against the entity type schema. Returns whether resolvedUserTypeHandle is the
 // designated core user type, so callers can reuse it when building the response.
 func (s *scimUsersService) processInboundPayload(
-	ctx context.Context, payload *SCIMUserPayload, et *entitytype.EntityType,
+	ctx context.Context, payload *SCIMUserPayload, et *tidentitytype.EntityType,
 	resolvedUserTypeHandle string, isReplace bool,
 ) (isCoreUserType bool, svcErr *tidcommon.ServiceError) {
 	if len(payload.CoreAttrs) > 0 || payload.HasEnterpriseSchema {

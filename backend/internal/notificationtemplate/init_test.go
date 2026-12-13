@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/system/config"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 )
 
 type InitTestSuite struct {
@@ -54,7 +55,7 @@ func (s *InitTestSuite) TestSelectStoreDeclarative() {
 	store, err := selectStore(nil, false, nil)
 	s.Require().NoError(err)
 
-	got, err := store.GetTemplateByHandle(context.Background(), ChannelTypeEmail, "welcome")
+	got, err := store.GetTemplateByHandle(context.Background(), tidnotificationtemplate.ChannelTypeEmail, "welcome")
 	s.Require().NoError(err)
 	s.Require().Equal("welcome-email", got.ID)
 

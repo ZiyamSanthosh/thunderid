@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -14,7 +15,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/application"
-	"github.com/thunder-id/thunderid/internal/application/model"
 	"github.com/thunder-id/thunderid/internal/cert"
 	inboundmodel "github.com/thunder-id/thunderid/internal/inboundclient/model"
 	i18nmgt "github.com/thunder-id/thunderid/internal/system/i18n/mgt"
@@ -149,7 +149,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_ClientNameProvided() {
 		ClientName:   "Test Client",
 	}
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "app-id",
 		Name: "Test Client",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -165,7 +165,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_ClientNameProvided() {
 	}
 
 	s.mockAppService.On(
-		"CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO"),
+		"CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO"),
 	).Return(appDTO, (*tidcommon.ServiceError)(nil))
 
 	response, err := s.service.RegisterClient(context.Background(), request)
@@ -184,7 +184,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_NoOULeavesItToTheApplicationSer
 		GrantTypes:   []providers.GrantType{providers.GrantTypeAuthorizationCode},
 		ClientName:   "Test Client",
 	}
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "app-id",
 		Name: "Test Client",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{{
@@ -194,9 +194,11 @@ func (s *DCRServiceTestSuite) TestRegisterClient_NoOULeavesItToTheApplicationSer
 			},
 		}},
 	}
-	s.mockAppService.On("CreateApplication", mock.Anything, mock.MatchedBy(func(app *model.ApplicationDTO) bool {
-		return app.OUID == "" && app.ProjectID == ""
-	})).Return(appDTO, (*tidcommon.ServiceError)(nil))
+	s.mockAppService.On("CreateApplication", mock.Anything,
+		mock.MatchedBy(func(app *tidapplication.ApplicationDTO) bool {
+			return app.OUID == "" && app.ProjectID == ""
+		})).
+		Return(appDTO, (*tidcommon.ServiceError)(nil))
 
 	response, err := s.service.RegisterClient(context.Background(), request)
 
@@ -215,7 +217,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_JWKSUriProvided() {
 		JWKSUri:      "https://client.example.com/.well-known/jwks.json",
 	}
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "app-id",
 		Name: "Test Client",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -235,7 +237,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_JWKSUriProvided() {
 	}
 
 	s.mockAppService.On(
-		"CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO"),
+		"CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO"),
 	).Return(appDTO, (*tidcommon.ServiceError)(nil))
 
 	response, err := s.service.RegisterClient(context.Background(), request)
@@ -260,7 +262,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_ApplicationServiceError() {
 		ErrorDescription: tidcommon.I18nMessage{DefaultValue: "The redirect URI is invalid"},
 	}
 
-	s.mockAppService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO")).
+	s.mockAppService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(nil, appServiceErr)
 
 	response, err := s.service.RegisterClient(context.Background(), request)
@@ -353,7 +355,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_ConvertApplicationToDCRResponse
 		ClientName:   "Test Client",
 	}
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "app-id",
 		Name: "Test Client",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -373,7 +375,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_ConvertApplicationToDCRResponse
 	}
 
 	s.mockAppService.On(
-		"CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO"),
+		"CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO"),
 	).Return(appDTO, (*tidcommon.ServiceError)(nil))
 
 	response, err := s.service.RegisterClient(context.Background(), request)
@@ -392,7 +394,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_WithJWKS() {
 		JWKS:         map[string]interface{}{"keys": []interface{}{}},
 	}
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "app-id",
 		Name: "Test Client",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -412,7 +414,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_WithJWKS() {
 	}
 
 	s.mockAppService.On(
-		"CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO"),
+		"CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO"),
 	).Return(appDTO, (*tidcommon.ServiceError)(nil))
 
 	response, err := s.service.RegisterClient(context.Background(), request)
@@ -431,7 +433,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_WithScope() {
 		Scope:        "read write admin",
 	}
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "app-id",
 		Name: "Test Client",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -447,7 +449,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_WithScope() {
 	}
 
 	s.mockAppService.On(
-		"CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO"),
+		"CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO"),
 	).Return(appDTO, (*tidcommon.ServiceError)(nil))
 
 	response, err := s.service.RegisterClient(context.Background(), request)
@@ -466,7 +468,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_RequirePushedAuthorizationReque
 		RequirePushedAuthorizationRequests: true,
 	}
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "app-id",
 		Name: "Test Client",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -484,7 +486,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_RequirePushedAuthorizationReque
 
 	s.mockAppService.On(
 		"CreateApplication", mock.Anything,
-		mock.MatchedBy(func(dto *model.ApplicationDTO) bool {
+		mock.MatchedBy(func(dto *tidapplication.ApplicationDTO) bool {
 			if len(dto.InboundAuthConfig) == 0 || dto.InboundAuthConfig[0].OAuthConfig == nil {
 				return false
 			}
@@ -510,14 +512,14 @@ func (s *DCRServiceTestSuite) TestRegisterClient_EmptyInboundAuthConfig() {
 		ClientName:   "Test Client",
 	}
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:                "app-id",
 		Name:              "Test Client",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{},
 	}
 
 	s.mockAppService.On(
-		"CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO"),
+		"CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO"),
 	).Return(appDTO, (*tidcommon.ServiceError)(nil))
 
 	response, err := s.service.RegisterClient(context.Background(), request)
@@ -540,7 +542,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_WithLocalizedVariants() {
 		LocalizedLogoURI:    map[string]string{"fr": "https://example.fr/logo.png"},
 	}
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "app-id",
 		Name: "Test Client",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -556,7 +558,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_WithLocalizedVariants() {
 	}
 
 	s.mockAppService.On(
-		"CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO"),
+		"CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO"),
 	).Return(appDTO, (*tidcommon.ServiceError)(nil))
 
 	mockI18n.On(
@@ -593,7 +595,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_DefaultOnlyStoresSystemLanguage
 		ClientName: "My App",
 	}
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "app-id",
 		Name: "My App",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -608,7 +610,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_DefaultOnlyStoresSystemLanguage
 	}
 
 	s.mockAppService.On(
-		"CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO"),
+		"CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO"),
 	).Return(appDTO, (*tidcommon.ServiceError)(nil))
 
 	mockI18n.On(
@@ -639,7 +641,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_TaggedSystemLanguageWinsOverDef
 		LocalizedClientName: map[string]string{i18nmgt.SystemLanguage: "My App US"},
 	}
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "app-id",
 		Name: "My App",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -654,7 +656,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_TaggedSystemLanguageWinsOverDef
 	}
 
 	s.mockAppService.On(
-		"CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO"),
+		"CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO"),
 	).Return(appDTO, (*tidcommon.ServiceError)(nil))
 
 	mockI18n.On(
@@ -687,7 +689,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_LocalizedVariantsWriteFailure()
 		LocalizedClientName: map[string]string{"fr": "Client FR"},
 	}
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "app-id",
 		Name: "Test Client",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -704,7 +706,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_LocalizedVariantsWriteFailure()
 	i18nErr := &tidcommon.ServiceError{Code: "I18N-500"}
 
 	s.mockAppService.On(
-		"CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO"),
+		"CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO"),
 	).Return(appDTO, (*tidcommon.ServiceError)(nil))
 	mockI18n.On(
 		"SetTranslationOverridesForNamespace",
@@ -738,7 +740,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_InvalidLocalizedURI() {
 		LocalizedLogoURI: map[string]string{"fr": "not-a-valid-uri"},
 	}
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "app-id",
 		Name: "Test Client",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -753,7 +755,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_InvalidLocalizedURI() {
 	}
 
 	s.mockAppService.On(
-		"CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO"),
+		"CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO"),
 	).Return(appDTO, (*tidcommon.ServiceError)(nil))
 	// URI validation fails before any i18n writes; compensation still runs.
 	mockI18n.On("DeleteTranslationsByKey", mock.Anything, application.AppI18nNamespace(), mock.Anything).
@@ -802,7 +804,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_WithIDTokenEncryption() {
 		IDTokenEncryptedResponseEnc: "A256GCM",
 	}
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "app-id",
 		Name: "IDToken Encryption Client",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -823,7 +825,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_WithIDTokenEncryption() {
 	}
 
 	s.mockAppService.On("CreateApplication", mock.Anything,
-		mock.MatchedBy(func(dto *model.ApplicationDTO) bool {
+		mock.MatchedBy(func(dto *tidapplication.ApplicationDTO) bool {
 			for _, inbound := range dto.InboundAuthConfig {
 				cfg := inbound.OAuthConfig
 				if cfg != nil &&
@@ -859,7 +861,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_LocalizedVariantsWriteFailure_C
 		LocalizedClientName: map[string]string{"fr": "Client FR"},
 	}
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "app-id",
 		Name: "Test Client",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -879,7 +881,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_LocalizedVariantsWriteFailure_C
 	}
 
 	s.mockAppService.On(
-		"CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO"),
+		"CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO"),
 	).Return(appDTO, (*tidcommon.ServiceError)(nil))
 	mockI18n.On(
 		"SetTranslationOverridesForNamespace",
@@ -925,8 +927,8 @@ func (s *DCRServiceTestSuite) existingApplication() *providers.Application {
 
 // registeredApplicationDTO is the application the application service returns for a newly created
 // registration.
-func (s *DCRServiceTestSuite) registeredApplicationDTO() *model.ApplicationDTO {
-	return &model.ApplicationDTO{
+func (s *DCRServiceTestSuite) registeredApplicationDTO() *tidapplication.ApplicationDTO {
+	return &tidapplication.ApplicationDTO{
 		ID:   svcTestAppID,
 		Name: "New Client",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -950,8 +952,8 @@ func (s *DCRServiceTestSuite) expectUpdate() {
 	s.mockAppService.On("GetApplication", mock.Anything, svcTestAppID).
 		Return(s.existingApplication(), (*tidcommon.ServiceError)(nil))
 	s.mockAppService.On("UpdateApplication", mock.Anything, svcTestAppID,
-		mock.AnythingOfType("*model.ApplicationDTO")).
-		Return(&model.ApplicationDTO{
+		mock.AnythingOfType("*application.ApplicationDTO")).
+		Return(&tidapplication.ApplicationDTO{
 			ID:   svcTestAppID,
 			Name: "Existing Client",
 			InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1002,13 +1004,13 @@ func (s *DCRServiceTestSuite) TestUpdateClient_PreservesClientIdentity() {
 	s.mockAppService.On("GetApplication", mock.Anything, svcTestAppID).
 		Return(s.existingApplication(), (*tidcommon.ServiceError)(nil))
 
-	var capturedDTO *model.ApplicationDTO
+	var capturedDTO *tidapplication.ApplicationDTO
 	s.mockAppService.On("UpdateApplication", mock.Anything, svcTestAppID,
-		mock.AnythingOfType("*model.ApplicationDTO")).
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Run(func(args mock.Arguments) {
-			capturedDTO = args.Get(2).(*model.ApplicationDTO)
+			capturedDTO = args.Get(2).(*tidapplication.ApplicationDTO)
 		}).
-		Return(&model.ApplicationDTO{
+		Return(&tidapplication.ApplicationDTO{
 			ID:   svcTestAppID,
 			Name: "Renamed Client",
 			InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1052,13 +1054,13 @@ func (s *DCRServiceTestSuite) TestUpdateClient_InheritsNameWhenOmitted() {
 	s.mockAppService.On("GetApplication", mock.Anything, svcTestAppID).
 		Return(s.existingApplication(), (*tidcommon.ServiceError)(nil))
 
-	var capturedDTO *model.ApplicationDTO
+	var capturedDTO *tidapplication.ApplicationDTO
 	s.mockAppService.On("UpdateApplication", mock.Anything, svcTestAppID,
-		mock.AnythingOfType("*model.ApplicationDTO")).
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Run(func(args mock.Arguments) {
-			capturedDTO = args.Get(2).(*model.ApplicationDTO)
+			capturedDTO = args.Get(2).(*tidapplication.ApplicationDTO)
 		}).
-		Return(&model.ApplicationDTO{
+		Return(&tidapplication.ApplicationDTO{
 			ID:   svcTestAppID,
 			Name: "Existing Client",
 			InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1096,13 +1098,13 @@ func (s *DCRServiceTestSuite) TestUpdateClient_LocalizedNameRefUsesExistingAppID
 	s.mockAppService.On("GetApplication", mock.Anything, svcTestAppID).
 		Return(s.existingApplication(), (*tidcommon.ServiceError)(nil))
 
-	var capturedDTO *model.ApplicationDTO
+	var capturedDTO *tidapplication.ApplicationDTO
 	s.mockAppService.On("UpdateApplication", mock.Anything, svcTestAppID,
-		mock.AnythingOfType("*model.ApplicationDTO")).
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Run(func(args mock.Arguments) {
-			capturedDTO = args.Get(2).(*model.ApplicationDTO)
+			capturedDTO = args.Get(2).(*tidapplication.ApplicationDTO)
 		}).
-		Return(&model.ApplicationDTO{
+		Return(&tidapplication.ApplicationDTO{
 			ID:   svcTestAppID,
 			Name: "Existing Client",
 			InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1245,8 +1247,8 @@ func (s *DCRServiceTestSuite) TestUpdateClient_LocalizedUpdateResponseReportsANa
 			appSvc.On("GetApplication", mock.Anything, svcTestAppID).
 				Return(s.existingApplication(), (*tidcommon.ServiceError)(nil))
 			appSvc.On("UpdateApplication", mock.Anything, svcTestAppID,
-				mock.AnythingOfType("*model.ApplicationDTO")).
-				Return(&model.ApplicationDTO{
+				mock.AnythingOfType("*application.ApplicationDTO")).
+				Return(&tidapplication.ApplicationDTO{
 					ID:   svcTestAppID,
 					Name: application.AppI18nRef(svcTestAppID, "name"),
 					InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1319,8 +1321,8 @@ func (s *DCRServiceTestSuite) TestUpdateClient_VariantOnlyUpdatePreservesBaseNam
 	s.mockAppService.On("GetApplication", mock.Anything, svcTestAppID).
 		Return(s.existingApplication(), (*tidcommon.ServiceError)(nil))
 	s.mockAppService.On("UpdateApplication", mock.Anything, svcTestAppID,
-		mock.AnythingOfType("*model.ApplicationDTO")).
-		Return(&model.ApplicationDTO{
+		mock.AnythingOfType("*application.ApplicationDTO")).
+		Return(&tidapplication.ApplicationDTO{
 			ID:   svcTestAppID,
 			Name: "Existing Client",
 			InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1431,13 +1433,13 @@ func (s *DCRServiceTestSuite) TestUpdateClient_MatchingClientSecretIsAccepted() 
 		mock.Anything, mock.Anything, mock.Anything).
 		Return(providers.AuthUser{}, providers.AuthenticatedClaims{}, (*tidcommon.ServiceError)(nil))
 
-	var capturedDTO *model.ApplicationDTO
+	var capturedDTO *tidapplication.ApplicationDTO
 	s.mockAppService.On("UpdateApplication", mock.Anything, svcTestAppID,
-		mock.AnythingOfType("*model.ApplicationDTO")).
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Run(func(args mock.Arguments) {
-			capturedDTO = args.Get(2).(*model.ApplicationDTO)
+			capturedDTO = args.Get(2).(*tidapplication.ApplicationDTO)
 		}).
-		Return(&model.ApplicationDTO{
+		Return(&tidapplication.ApplicationDTO{
 			ID:   svcTestAppID,
 			Name: "Existing Client",
 			InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1476,8 +1478,8 @@ func (s *DCRServiceTestSuite) TestUpdateClient_OmittedClientSecretSkipsVerificat
 	s.mockAppService.On("GetApplication", mock.Anything, svcTestAppID).
 		Return(s.existingApplication(), (*tidcommon.ServiceError)(nil))
 	s.mockAppService.On("UpdateApplication", mock.Anything, svcTestAppID,
-		mock.AnythingOfType("*model.ApplicationDTO")).
-		Return(&model.ApplicationDTO{
+		mock.AnythingOfType("*application.ApplicationDTO")).
+		Return(&tidapplication.ApplicationDTO{
 			ID:   svcTestAppID,
 			Name: "Existing Client",
 			InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1533,8 +1535,8 @@ func (s *DCRServiceTestSuite) TestUpdateClient_IssuedSecretIsReturnedWhenAdoptin
 			// The client did not authenticate with a secret before this update, so the application
 			// service generates one and returns it on the updated application.
 			appSvc.On("UpdateApplication", mock.Anything, svcTestAppID,
-				mock.AnythingOfType("*model.ApplicationDTO")).
-				Return(&model.ApplicationDTO{
+				mock.AnythingOfType("*application.ApplicationDTO")).
+				Return(&tidapplication.ApplicationDTO{
 					ID:   svcTestAppID,
 					Name: "Existing Client",
 					InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1597,13 +1599,13 @@ func (s *DCRServiceTestSuite) TestUpdateClient_PKCEFollowsAChangeOfClientType() 
 			appSvc.On("GetApplication", mock.Anything, svcTestAppID).
 				Return(s.existingApplication(), (*tidcommon.ServiceError)(nil))
 
-			var captured *model.ApplicationDTO
+			var captured *tidapplication.ApplicationDTO
 			appSvc.On("UpdateApplication", mock.Anything, svcTestAppID,
-				mock.AnythingOfType("*model.ApplicationDTO")).
+				mock.AnythingOfType("*application.ApplicationDTO")).
 				Run(func(args mock.Arguments) {
-					captured = args.Get(2).(*model.ApplicationDTO)
+					captured = args.Get(2).(*tidapplication.ApplicationDTO)
 				}).
-				Return(&model.ApplicationDTO{
+				Return(&tidapplication.ApplicationDTO{
 					ID:   svcTestAppID,
 					Name: "Existing Client",
 					InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1659,13 +1661,13 @@ func (s *DCRServiceTestSuite) TestUpdateClient_OmittedResponseAlgorithmsAreClear
 	appSvc.On("GetApplication", mock.Anything, svcTestAppID).
 		Return(s.existingApplication(), (*tidcommon.ServiceError)(nil))
 
-	var captured *model.ApplicationDTO
+	var captured *tidapplication.ApplicationDTO
 	appSvc.On("UpdateApplication", mock.Anything, svcTestAppID,
-		mock.AnythingOfType("*model.ApplicationDTO")).
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Run(func(args mock.Arguments) {
-			captured = args.Get(2).(*model.ApplicationDTO)
+			captured = args.Get(2).(*tidapplication.ApplicationDTO)
 		}).
-		Return(&model.ApplicationDTO{
+		Return(&tidapplication.ApplicationDTO{
 			ID:   svcTestAppID,
 			Name: "Existing Client",
 			InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1713,8 +1715,8 @@ func (s *DCRServiceTestSuite) TestUpdateClient_NoSecretReturnedForAnAlreadyConfi
 	s.mockAppService.On("GetApplication", mock.Anything, svcTestAppID).
 		Return(s.existingApplication(), (*tidcommon.ServiceError)(nil))
 	s.mockAppService.On("UpdateApplication", mock.Anything, svcTestAppID,
-		mock.AnythingOfType("*model.ApplicationDTO")).
-		Return(&model.ApplicationDTO{
+		mock.AnythingOfType("*application.ApplicationDTO")).
+		Return(&tidapplication.ApplicationDTO{
 			ID:   svcTestAppID,
 			Name: "Existing Client",
 			InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1777,11 +1779,11 @@ func (s *DCRServiceTestSuite) TestUpdateClient_PreservesSettingsDCRCannotExpress
 	s.mockAppService.On("GetApplication", mock.Anything, svcTestAppID).
 		Return(existingApp, (*tidcommon.ServiceError)(nil))
 
-	var captured *model.ApplicationDTO
+	var captured *tidapplication.ApplicationDTO
 	s.mockAppService.On("UpdateApplication", mock.Anything, svcTestAppID,
-		mock.AnythingOfType("*model.ApplicationDTO")).
-		Run(func(args mock.Arguments) { captured = args.Get(2).(*model.ApplicationDTO) }).
-		Return(&model.ApplicationDTO{
+		mock.AnythingOfType("*application.ApplicationDTO")).
+		Run(func(args mock.Arguments) { captured = args.Get(2).(*tidapplication.ApplicationDTO) }).
+		Return(&tidapplication.ApplicationDTO{
 			ID:   svcTestAppID,
 			Name: "Existing Client",
 			InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1838,8 +1840,8 @@ func (s *DCRServiceTestSuite) TestUpdateClient_OmittedLocalizedVariantIsCleared(
 	s.mockAppService.On("GetApplication", mock.Anything, svcTestAppID).
 		Return(s.existingApplication(), (*tidcommon.ServiceError)(nil))
 	s.mockAppService.On("UpdateApplication", mock.Anything, svcTestAppID,
-		mock.AnythingOfType("*model.ApplicationDTO")).
-		Return(&model.ApplicationDTO{
+		mock.AnythingOfType("*application.ApplicationDTO")).
+		Return(&tidapplication.ApplicationDTO{
 			ID:   svcTestAppID,
 			Name: "Existing Client",
 			InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1888,8 +1890,8 @@ func (s *DCRServiceTestSuite) TestUpdateClient_UnmentionedLocalizedFieldIsCleare
 	s.mockAppService.On("GetApplication", mock.Anything, svcTestAppID).
 		Return(s.existingApplication(), (*tidcommon.ServiceError)(nil))
 	s.mockAppService.On("UpdateApplication", mock.Anything, svcTestAppID,
-		mock.AnythingOfType("*model.ApplicationDTO")).
-		Return(&model.ApplicationDTO{
+		mock.AnythingOfType("*application.ApplicationDTO")).
+		Return(&tidapplication.ApplicationDTO{
 			ID:   svcTestAppID,
 			Name: "Renamed Client",
 			InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1934,8 +1936,8 @@ func (s *DCRServiceTestSuite) TestUpdateClient_UnmentionedClientNameKeepsItsVari
 	s.mockAppService.On("GetApplication", mock.Anything, svcTestAppID).
 		Return(s.existingApplication(), (*tidcommon.ServiceError)(nil))
 	s.mockAppService.On("UpdateApplication", mock.Anything, svcTestAppID,
-		mock.AnythingOfType("*model.ApplicationDTO")).
-		Return(&model.ApplicationDTO{
+		mock.AnythingOfType("*application.ApplicationDTO")).
+		Return(&tidapplication.ApplicationDTO{
 			ID:   svcTestAppID,
 			Name: "Existing Client",
 			InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1982,13 +1984,13 @@ func (s *DCRServiceTestSuite) TestUpdateClient_VariantOnlyUpdateKeepsBaseURIFiel
 	s.mockAppService.On("GetApplication", mock.Anything, svcTestAppID).
 		Return(s.existingApplication(), (*tidcommon.ServiceError)(nil))
 
-	var written *model.ApplicationDTO
+	var written *tidapplication.ApplicationDTO
 	s.mockAppService.On("UpdateApplication", mock.Anything, svcTestAppID,
-		mock.AnythingOfType("*model.ApplicationDTO")).
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Run(func(args mock.Arguments) {
-			written = args.Get(2).(*model.ApplicationDTO)
+			written = args.Get(2).(*tidapplication.ApplicationDTO)
 		}).
-		Return(&model.ApplicationDTO{
+		Return(&tidapplication.ApplicationDTO{
 			ID:      svcTestAppID,
 			Name:    "Existing Client",
 			LogoURL: "https://client.example.com/logo.png",
@@ -2122,7 +2124,7 @@ func (s *DCRServiceTestSuite) TestDeleteClient_UnknownClient() {
 // per-client credential is minted and no client configuration URI is advertised to the registrant.
 func (s *DCRServiceTestSuite) TestRegisterClient_OmitsClientConfigurationFields() {
 	s.mockAppService.On("CreateApplication", mock.Anything,
-		mock.AnythingOfType("*model.ApplicationDTO")).
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(s.registeredApplicationDTO(), (*tidcommon.ServiceError)(nil))
 
 	response, err := s.service.RegisterClient(context.Background(), &DCRRegistrationRequest{
@@ -2353,7 +2355,7 @@ func (s *DCRServiceTestSuite) TestRegisterClient_BackchannelLogoutMetadataRoundT
 		BackchannelLogoutURI:   "https://client.example.com/backchannel-logout",
 		GrantTypes:             []providers.GrantType{providers.GrantTypeAuthorizationCode},
 	}
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID: "app-id", Name: "client",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{{
 			Type: providers.OAuthInboundAuthType,
@@ -2364,11 +2366,13 @@ func (s *DCRServiceTestSuite) TestRegisterClient_BackchannelLogoutMetadataRoundT
 			},
 		}},
 	}
-	s.mockAppService.On("CreateApplication", mock.Anything, mock.MatchedBy(func(dto *model.ApplicationDTO) bool {
-		cfg := dto.InboundAuthConfig[0].OAuthConfig
-		return cfg.BackchannelLogoutURI == request.BackchannelLogoutURI &&
-			len(cfg.PostLogoutRedirectURIs) == 1
-	})).Return(appDTO, (*tidcommon.ServiceError)(nil))
+	s.mockAppService.On("CreateApplication", mock.Anything,
+		mock.MatchedBy(func(dto *tidapplication.ApplicationDTO) bool {
+			cfg := dto.InboundAuthConfig[0].OAuthConfig
+			return cfg.BackchannelLogoutURI == request.BackchannelLogoutURI &&
+				len(cfg.PostLogoutRedirectURIs) == 1
+		})).
+		Return(appDTO, (*tidcommon.ServiceError)(nil))
 
 	response, err := s.service.RegisterClient(context.Background(), request)
 

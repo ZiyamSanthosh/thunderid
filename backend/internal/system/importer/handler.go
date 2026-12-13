@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/http"
 
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/system/config"
@@ -54,7 +55,7 @@ func (ih *importHandler) handleImport(w http.ResponseWriter, r *http.Request, ma
 		ih.logger.Warn(r.Context(),
 			"Could not extend the write deadline of an import; the server's write timeout applies", log.Error(err))
 	}
-	importRequest, err := sysutils.DecodeJSONBody[ImportRequest](r)
+	importRequest, err := sysutils.DecodeJSONBody[tidimporter.ImportRequest](r)
 	if err != nil {
 		errResp := apierror.ErrorResponse{
 			Code:        ErrorInvalidImportRequest.Code,
@@ -76,7 +77,7 @@ func (ih *importHandler) handleImport(w http.ResponseWriter, r *http.Request, ma
 }
 
 func (ih *importHandler) HandleDeleteImportRequest(w http.ResponseWriter, r *http.Request) {
-	deleteRequest, err := sysutils.DecodeJSONBody[DeleteResourceRequest](r)
+	deleteRequest, err := sysutils.DecodeJSONBody[tidimporter.DeleteResourceRequest](r)
 	if err != nil {
 		errResp := apierror.ErrorResponse{
 			Code:        ErrorInvalidImportRequest.Code,

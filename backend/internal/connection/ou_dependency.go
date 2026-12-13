@@ -13,6 +13,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/notification"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -45,14 +46,14 @@ func newOUDependencyProvider(
 // resource types have no connection dependencies. The connections are listed with the runtime context, since whether
 // an organization unit can be deleted does not depend on which connections the caller may see.
 func (p *ouDependencyProvider) GetResourceDependencies(
-	ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error) {
-	deps := make([]resourcedependency.ResourceDependency, 0)
+	ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error) {
+	deps := make([]tidservices.ResourceDependency, 0)
 	if resourceType != resourcedependency.ResourceTypeOU {
 		return deps, nil
 	}
 	ctx = security.WithRuntimeContext(ctx)
 	add := func(kind, connectionID, name string) {
-		deps = append(deps, resourcedependency.ResourceDependency{
+		deps = append(deps, tidservices.ResourceDependency{
 			ResourceType:     kind,
 			ID:               connectionID,
 			DisplayName:      name,

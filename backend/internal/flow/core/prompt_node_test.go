@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -76,7 +77,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithRequiredData() {
 						{Identifier: "username", Required: true},
 						{Identifier: testEmailAttr, Required: true},
 					},
-					Action: &common.Action{Ref: "submit", NextNode: "next"},
+					Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 				},
 			})
 
@@ -116,11 +117,11 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteConsumesOnlyTheActionInputs() {
 						{Identifier: "username", Required: true},
 						{Identifier: "password", Required: true},
 					},
-					Action: &common.Action{Ref: "action_signin", NextNode: "authenticate"},
+					Action: &tidflow.Action{Ref: "action_signin", NextNode: "authenticate"},
 				},
 				{
 					Inputs: []providers.Input{{Identifier: "username", Required: true}},
-					Action: &common.Action{Ref: "action_forgot_password", NextNode: "recovery"},
+					Action: &tidflow.Action{Ref: "action_forgot_password", NextNode: "recovery"},
 				},
 			})
 			ctx := &providers.NodeContext{ExecutionID: "test-flow", CurrentAction: tt.action,
@@ -144,7 +145,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithOptionalData() {
 				{Identifier: "username", Required: true},
 				{Identifier: "nickname", Required: false},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -173,7 +174,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithAlreadyPromptedOptionalData() {
 				{Identifier: "username", Required: true},
 				{Identifier: "nickname", Required: false},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -202,7 +203,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteMissingRequiredOnly() {
 				{Identifier: "username", Required: true},
 				{Identifier: "nickname", Required: false},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -247,7 +248,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithVerboseModeEnabled() {
 			Inputs: []providers.Input{
 				{Identifier: "username", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -284,7 +285,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteLeavesVariablePlaceholdersInMeta() 
 	promptNode.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{{Identifier: "username", Required: true}},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -322,7 +323,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithVerboseModeDisabled() {
 			Inputs: []providers.Input{
 				{Identifier: "username", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -349,7 +350,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteVerboseModeNoMeta() {
 			Inputs: []providers.Input{
 				{Identifier: "username", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -378,10 +379,10 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithSets_ActionWithInputs() {
 				{Identifier: "username", Required: true},
 				{Identifier: "password", Required: true},
 			},
-			Action: &common.Action{Ref: "action_001", NextNode: "basic_auth"},
+			Action: &tidflow.Action{Ref: "action_001", NextNode: "basic_auth"},
 		},
 		{
-			Action: &common.Action{Ref: "action_002", NextNode: "google_auth"},
+			Action: &tidflow.Action{Ref: "action_002", NextNode: "google_auth"},
 		},
 	})
 
@@ -409,10 +410,10 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithSets_ActionWithoutInputs() {
 				{Identifier: "username", Required: true},
 				{Identifier: "password", Required: true},
 			},
-			Action: &common.Action{Ref: "action_001", NextNode: "basic_auth"},
+			Action: &tidflow.Action{Ref: "action_001", NextNode: "basic_auth"},
 		},
 		{
-			Action: &common.Action{Ref: "action_002", NextNode: "google_auth"},
+			Action: &tidflow.Action{Ref: "action_002", NextNode: "google_auth"},
 		},
 	})
 
@@ -440,7 +441,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithSets_ActionWithInputsProvided()
 				{Identifier: "username", Required: true},
 				{Identifier: "password", Required: true},
 			},
-			Action: &common.Action{Ref: "action_001", NextNode: "basic_auth"},
+			Action: &tidflow.Action{Ref: "action_001", NextNode: "basic_auth"},
 		},
 	})
 
@@ -468,10 +469,10 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithSets_NoActionSelected() {
 	promptNode.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{{Identifier: "username", Required: true}},
-			Action: &common.Action{Ref: "action_001", NextNode: "basic_auth"},
+			Action: &tidflow.Action{Ref: "action_001", NextNode: "basic_auth"},
 		},
 		{
-			Action: &common.Action{Ref: "action_002", NextNode: "google_auth"},
+			Action: &tidflow.Action{Ref: "action_002", NextNode: "google_auth"},
 		},
 	})
 
@@ -499,7 +500,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithInvalidAction() {
 			Inputs: []providers.Input{
 				{Identifier: "username", Required: true},
 			},
-			Action: &common.Action{Ref: "login", NextNode: "auth"},
+			Action: &tidflow.Action{Ref: "login", NextNode: "auth"},
 		},
 	})
 
@@ -528,7 +529,7 @@ func (s *PromptOnlyNodeTestSuite) TestAutoSelectSingleAction_NoInputs() {
 	// Single action with no inputs - should NOT auto-complete (confirmation prompts wait for explicit action)
 	promptNode.SetPrompts([]common.Prompt{
 		{
-			Action: &common.Action{Ref: "continue", NextNode: "next_node"},
+			Action: &tidflow.Action{Ref: "continue", NextNode: "next_node"},
 		},
 	})
 
@@ -558,7 +559,7 @@ func (s *PromptOnlyNodeTestSuite) TestAutoSelectSingleAction_WithInputsProvided(
 				{Identifier: "username", Required: true},
 				{Identifier: "password", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "auth_node"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "auth_node"},
 		},
 	})
 
@@ -591,7 +592,7 @@ func (s *PromptOnlyNodeTestSuite) TestAutoSelectSingleAction_WithMissingInputs()
 				{Identifier: "username", Required: true},
 				{Identifier: "password", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "auth_node"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "auth_node"},
 		},
 	})
 
@@ -619,10 +620,10 @@ func (s *PromptOnlyNodeTestSuite) TestAutoSelectSingleAction_MultipleActionsNoAu
 	promptNode.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{{Identifier: "username", Required: true}},
-			Action: &common.Action{Ref: "basic_auth", NextNode: "basic_node"},
+			Action: &tidflow.Action{Ref: "basic_auth", NextNode: "basic_node"},
 		},
 		{
-			Action: &common.Action{Ref: "social_auth", NextNode: "social_node"},
+			Action: &tidflow.Action{Ref: "social_auth", NextNode: "social_node"},
 		},
 	})
 
@@ -648,7 +649,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithFailureReason() {
 			Inputs: []providers.Input{
 				{Identifier: "username", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -681,7 +682,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithFailureReason_ClearsUserInputs(
 				{Identifier: "username", Required: true},
 				{Identifier: "password", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -715,7 +716,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithFailureReason_ClearsUserInputs(
 func (s *PromptOnlyNodeTestSuite) TestExecuteWithFailureReason_ClearsForwardedInputs() {
 	node := newPromptNode("prompt-1", map[string]interface{}{}, false, false)
 	node.(PromptNodeInterface).SetPrompts([]common.Prompt{
-		{Inputs: []providers.Input{}, Action: &common.Action{Ref: "submit", NextNode: "next"}},
+		{Inputs: []providers.Input{}, Action: &tidflow.Action{Ref: "submit", NextNode: "next"}},
 	})
 	forwarded := providers.Input{Identifier: "accessCode", Type: providers.InputTypePassword, Required: true}
 	svcErrJSON, _ := json.Marshal(tidcommon.ServiceError{
@@ -745,7 +746,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithFailureReason_ClearsCurrentActi
 			Inputs: []providers.Input{
 				{Identifier: testEmailAttr, Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -781,7 +782,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithEmptyFailureReason() {
 			Inputs: []providers.Input{
 				{Identifier: "username", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -807,7 +808,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithNilRuntimeData() {
 			Inputs: []providers.Input{
 				{Identifier: "username", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -836,7 +837,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteInvalidActionReturnsFailure() {
 				{Identifier: "username", Required: true},
 				{Identifier: "password", Required: true},
 			},
-			Action: &common.Action{Ref: "valid_action", NextNode: "next_node"},
+			Action: &tidflow.Action{Ref: "valid_action", NextNode: "next_node"},
 		},
 	})
 
@@ -885,10 +886,10 @@ func (s *PromptOnlyNodeTestSuite) TestGetAndSetPrompts() {
 				{Identifier: "username", Required: true},
 				{Identifier: "password", Required: true},
 			},
-			Action: &common.Action{Ref: "login", NextNode: "auth_node"},
+			Action: &tidflow.Action{Ref: "login", NextNode: "auth_node"},
 		},
 		{
-			Action: &common.Action{Ref: "signup", NextNode: "register_node"},
+			Action: &tidflow.Action{Ref: "signup", NextNode: "register_node"},
 		},
 	}
 	promptNode.SetPrompts(testPrompts)
@@ -912,17 +913,17 @@ func (s *PromptOnlyNodeTestSuite) TestGetAllInputs() {
 				{Identifier: "username", Required: true},
 				{Identifier: "password", Required: true},
 			},
-			Action: &common.Action{Ref: "login", NextNode: "auth_node"},
+			Action: &tidflow.Action{Ref: "login", NextNode: "auth_node"},
 		},
 		{
 			Inputs: []providers.Input{
 				{Identifier: testEmailAttr, Required: true},
 			},
-			Action: &common.Action{Ref: "signup", NextNode: "register_node"},
+			Action: &tidflow.Action{Ref: "signup", NextNode: "register_node"},
 		},
 		{
 			// Prompt with no inputs
-			Action: &common.Action{Ref: "cancel", NextNode: "exit_node"},
+			Action: &tidflow.Action{Ref: "cancel", NextNode: "exit_node"},
 		},
 	})
 
@@ -954,16 +955,16 @@ func (s *PromptOnlyNodeTestSuite) TestGetAllActions() {
 			Inputs: []providers.Input{
 				{Identifier: "username", Required: true},
 			},
-			Action: &common.Action{Ref: "login", NextNode: "auth_node"},
+			Action: &tidflow.Action{Ref: "login", NextNode: "auth_node"},
 		},
 		{
-			Action: &common.Action{Ref: "signup", NextNode: "register_node"},
+			Action: &tidflow.Action{Ref: "signup", NextNode: "register_node"},
 		},
 		{
 			Inputs: []providers.Input{
 				{Identifier: testEmailAttr, Required: true},
 			},
-			Action: &common.Action{Ref: "reset", NextNode: "reset_node"},
+			Action: &tidflow.Action{Ref: "reset", NextNode: "reset_node"},
 		},
 	})
 
@@ -985,7 +986,7 @@ func (s *PromptOnlyNodeTestSuite) TestGetAllActionsWithNilAction() {
 			Inputs: []providers.Input{
 				{Identifier: "username", Required: true},
 			},
-			Action: &common.Action{Ref: "login", NextNode: "auth_node"},
+			Action: &tidflow.Action{Ref: "login", NextNode: "auth_node"},
 		},
 		{
 			Inputs: []providers.Input{
@@ -994,7 +995,7 @@ func (s *PromptOnlyNodeTestSuite) TestGetAllActionsWithNilAction() {
 			Action: nil, // No action
 		},
 		{
-			Action: &common.Action{Ref: "signup", NextNode: "register_node"},
+			Action: &tidflow.Action{Ref: "signup", NextNode: "register_node"},
 		},
 	})
 
@@ -1022,13 +1023,13 @@ func (s *PromptOnlyNodeTestSuite) TestGetNextNodeForActionRef() {
 	// Set prompts with multiple actions
 	promptNode.SetPrompts([]common.Prompt{
 		{
-			Action: &common.Action{Ref: "login", NextNode: "auth_node"},
+			Action: &tidflow.Action{Ref: "login", NextNode: "auth_node"},
 		},
 		{
-			Action: &common.Action{Ref: "signup", NextNode: "register_node"},
+			Action: &tidflow.Action{Ref: "signup", NextNode: "register_node"},
 		},
 		{
-			Action: &common.Action{Ref: "cancel", NextNode: "exit_node"},
+			Action: &tidflow.Action{Ref: "cancel", NextNode: "exit_node"},
 		},
 	})
 
@@ -1050,10 +1051,10 @@ func (s *PromptOnlyNodeTestSuite) TestGetNextNodeForActionRefNotFound() {
 	// Set prompts with actions
 	promptNode.SetPrompts([]common.Prompt{
 		{
-			Action: &common.Action{Ref: "login", NextNode: "auth_node"},
+			Action: &tidflow.Action{Ref: "login", NextNode: "auth_node"},
 		},
 		{
-			Action: &common.Action{Ref: "signup", NextNode: "register_node"},
+			Action: &tidflow.Action{Ref: "signup", NextNode: "register_node"},
 		},
 	})
 
@@ -1069,7 +1070,7 @@ func (s *PromptOnlyNodeTestSuite) TestGetNextNodeForActionRefEmptyRef() {
 	// Set prompts with actions
 	promptNode.SetPrompts([]common.Prompt{
 		{
-			Action: &common.Action{Ref: "login", NextNode: "auth_node"},
+			Action: &tidflow.Action{Ref: "login", NextNode: "auth_node"},
 		},
 	})
 
@@ -1088,7 +1089,7 @@ func (s *PromptOnlyNodeTestSuite) TestAutoSelectClearsActionsFromResponse() {
 			Inputs: []providers.Input{
 				{Identifier: "username", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "auth_node"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "auth_node"},
 		},
 	})
 
@@ -1117,7 +1118,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithFailureAndRecovery() {
 				{Identifier: "username", Required: true},
 				{Identifier: "password", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -1171,7 +1172,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithForwardedDataOptions() {
 					Options:    []string{}, // Empty in prompt definition
 				},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -1214,7 +1215,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithForwardedDataNoMatch() {
 			Inputs: []providers.Input{
 				{Identifier: "username", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -1258,7 +1259,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithForwardedDataSchemaInputSkipped
 			Inputs: []providers.Input{
 				{Identifier: "username", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -1293,7 +1294,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithNoForwardedData() {
 			Inputs: []providers.Input{
 				{Identifier: "userType", Type: "SELECT", Required: true, Options: []string{}},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -1324,7 +1325,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithForwardedDataMultipleInputs() {
 				{Identifier: "region", Type: "SELECT", Required: true, Options: []string{}},
 				{Identifier: "username", Type: "TEXT", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -1379,7 +1380,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithForwardedDataNonInputType() {
 			Inputs: []providers.Input{
 				{Identifier: "userType", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -1416,7 +1417,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithForwardedDataPreservesPromptFie
 					Options:    []string{},
 				},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -1460,7 +1461,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteWithForwardedDataEmptyOptions() {
 			Inputs: []providers.Input{
 				{Identifier: "userType", Type: "SELECT", Required: true, Options: []string{"default"}},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -1518,7 +1519,7 @@ func (s *PromptOnlyNodeTestSuite) TestIsDisplayOnly_False_WhenNoNextNode() {
 			Inputs: []providers.Input{
 				{Identifier: "username", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -1666,10 +1667,10 @@ func (s *PromptOnlyNodeTestSuite) TestGetActionTypeForRef_FoundWithType() {
 
 	pn.SetPrompts([]common.Prompt{
 		{
-			Action: &common.Action{Ref: "action_1", Type: "login", NextNode: "auth"},
+			Action: &tidflow.Action{Ref: "action_1", Type: "login", NextNode: "auth"},
 		},
 		{
-			Action: &common.Action{Ref: "action_2", Type: "social", NextNode: "social_auth"},
+			Action: &tidflow.Action{Ref: "action_2", Type: "social", NextNode: "social_auth"},
 		},
 	})
 
@@ -1686,7 +1687,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteActionTypeForwarding() {
 			Inputs: []providers.Input{
 				{Identifier: "username", Required: true},
 			},
-			Action: &common.Action{Ref: "login_action", Type: "password_login", NextNode: "auth_node"},
+			Action: &tidflow.Action{Ref: "login_action", Type: "password_login", NextNode: "auth_node"},
 		},
 	})
 
@@ -1711,10 +1712,10 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteActionTypeForwarding_MultipleAction
 
 	promptNode.SetPrompts([]common.Prompt{
 		{
-			Action: &common.Action{Ref: "google", Type: "social_google", NextNode: "google_auth"},
+			Action: &tidflow.Action{Ref: "google", Type: "social_google", NextNode: "google_auth"},
 		},
 		{
-			Action: &common.Action{Ref: "github", Type: "social_github", NextNode: "github_auth"},
+			Action: &tidflow.Action{Ref: "github", Type: "social_github", NextNode: "github_auth"},
 		},
 	})
 
@@ -1754,7 +1755,7 @@ func (s *PromptOnlyNodeTestSuite) TestAppendMissingInputs_SkipsInputInRuntimeDat
 				{Identifier: testEmailAttr, Ref: "input_email", Required: true},
 				{Identifier: "username", Ref: "input_username", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -1782,7 +1783,7 @@ func (s *PromptOnlyNodeTestSuite) TestAppendMissingInputs_SkipsInputInForwardedD
 				{Identifier: testEmailAttr, Ref: "input_email", Required: true},
 				{Identifier: "username", Ref: "input_username", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -1809,7 +1810,7 @@ func (s *PromptOnlyNodeTestSuite) TestAppendMissingInputs_DoesNotSkipForwardedDa
 			Inputs: []providers.Input{
 				{Identifier: testEmailAttr, Ref: "input_email", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -1838,7 +1839,7 @@ func (s *PromptOnlyNodeTestSuite) TestAppendMissingInputs_RuntimeDataDoesNotAffe
 				{Identifier: testEmailAttr, Ref: "input_email", Required: true},
 				{Identifier: "username", Ref: "input_username", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -1883,7 +1884,7 @@ func (s *PromptOnlyNodeTestSuite) TestVerboseMetaTrimming_PartialInputSet() {
 				{Identifier: "family_name", Ref: "input_family_name", Required: true},
 				{Identifier: testEmailAttr, Ref: "input_email", Required: true},
 			},
-			Action: &common.Action{Ref: "action_submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "action_submit", NextNode: "next"},
 		},
 	})
 
@@ -1956,7 +1957,7 @@ func (s *PromptOnlyNodeTestSuite) TestVerboseMetaTrimming_AllInputsMissing() {
 				{Identifier: "family_name", Ref: "input_family_name", Required: true},
 				{Identifier: testEmailAttr, Ref: "input_email", Required: true},
 			},
-			Action: &common.Action{Ref: "action_submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "action_submit", NextNode: "next"},
 		},
 	})
 
@@ -2003,10 +2004,10 @@ func (s *PromptOnlyNodeTestSuite) TestVerboseMetaTrimming_AllInputsSatisfied_Act
 			Inputs: []providers.Input{
 				{Identifier: "given_name", Ref: "input_given_name", Required: true},
 			},
-			Action: &common.Action{Ref: "action_submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "action_submit", NextNode: "next"},
 		},
 		{
-			Action: &common.Action{Ref: "action_cancel", NextNode: "exit"},
+			Action: &tidflow.Action{Ref: "action_cancel", NextNode: "exit"},
 		},
 	})
 
@@ -2058,7 +2059,7 @@ func (s *PromptOnlyNodeTestSuite) TestVerboseMetaTrimming_DisabledWhenVerboseFal
 				{Identifier: testEmailAttr, Ref: "input_email", Required: true},
 				{Identifier: "username", Ref: "input_username", Required: true},
 			},
-			Action: &common.Action{Ref: "action_submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "action_submit", NextNode: "next"},
 		},
 	})
 
@@ -2086,7 +2087,7 @@ func (s *PromptOnlyNodeTestSuite) TestVerboseMetaTrimming_MetaNotMapStructure() 
 			Inputs: []providers.Input{
 				{Identifier: "username", Ref: "input_username", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -2113,7 +2114,7 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteActionTypeForwarding_NoTypeField() 
 			Inputs: []providers.Input{
 				{Identifier: "username", Required: true},
 			},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 			// No Type field
 		},
 	})
@@ -2219,7 +2220,7 @@ func (s *PromptOnlyNodeTestSuite) TestEnrichInputsFromForwardedData_DoesNotDupli
 	pn.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{{Identifier: testEmailAttr, Required: true}},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -2252,7 +2253,7 @@ func (s *PromptOnlyNodeTestSuite) TestEnrichInputsFromForwardedData_MixedNewAndE
 	pn.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{{Identifier: "username", Required: true}},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -2286,7 +2287,7 @@ func (s *PromptOnlyNodeTestSuite) TestEnrichInputsFromForwardedData_NilForwarded
 	pn.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{{Identifier: "username", Required: true}},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -2310,7 +2311,7 @@ func (s *PromptOnlyNodeTestSuite) TestEnrichInputsFromForwardedData_UpdatesRequi
 	pn.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{{Identifier: "email", Type: "TEXT_INPUT", Required: false}},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -2337,7 +2338,7 @@ func (s *PromptOnlyNodeTestSuite) TestEnrichInputsFromForwardedData_PropagatesSe
 	pn.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{{Identifier: "role", Type: providers.InputTypeSelect, Required: true}},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -2434,7 +2435,7 @@ func (s *PromptOnlyNodeTestSuite) TestHasRequiredInputs_UnknownActionFallsBackTo
 	pn.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{{Identifier: testInputName, Type: "TEXT_INPUT", Required: true}},
-			Action: &common.Action{Ref: "known_action", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "known_action", NextNode: "next"},
 		},
 	})
 
@@ -2472,7 +2473,7 @@ func (s *PromptOnlyNodeTestSuite) TestSyntheticMeta_CreatedForSchemaInputWithDis
 	pn.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{{Ref: "input_username", Identifier: "username", Required: true}},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -2572,7 +2573,7 @@ func (s *PromptOnlyNodeTestSuite) TestSyntheticMeta_NotAddedWhenMetaComponentAlr
 	pn.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{{Ref: testEmailAttr, Identifier: testEmailAttr, Required: true}},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -2665,7 +2666,7 @@ func (s *PromptOnlyNodeTestSuite) TestSyntheticMeta_ExistingComponentPromotedToP
 	pn.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{{Ref: "pin", Identifier: "pin", Required: true}},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -2717,7 +2718,7 @@ func (s *PromptOnlyNodeTestSuite) TestSyntheticMeta_PromotionDoesNotMutateShared
 	pn.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{{Ref: "pin", Identifier: "pin", Required: true}},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -2768,7 +2769,7 @@ func (s *PromptOnlyNodeTestSuite) TestSyntheticMeta_ExistingComponentCarriesTheD
 				Ref: "input_department", Identifier: "department", Type: providers.InputTypeText,
 				DefaultValue: "Computer Science",
 			}},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -2803,7 +2804,7 @@ func (s *PromptOnlyNodeTestSuite) TestSyntheticMeta_DefaultReplacesAStaleCompone
 			Inputs: []providers.Input{{
 				Ref: "input_department", Identifier: "department", Type: providers.InputTypeText, DefaultValue: "New",
 			}},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -2840,7 +2841,7 @@ func (s *PromptOnlyNodeTestSuite) TestSyntheticMeta_ReturnsTheDefaultAfterAValid
 					{Type: providers.ValidationTypeMinLength, Value: float64(5), Message: "validation.minLength"},
 				},
 			}},
-			Action: &common.Action{Ref: "submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "submit", NextNode: "next"},
 		},
 	})
 
@@ -2881,7 +2882,7 @@ func (s *PromptOnlyNodeTestSuite) TestSyntheticMeta_InsertedInsideBlockBeforeAct
 	pn.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{},
-			Action: &common.Action{Ref: "action_submit", NextNode: "provisioning"},
+			Action: &tidflow.Action{Ref: "action_submit", NextNode: "provisioning"},
 		},
 	})
 
@@ -2954,7 +2955,7 @@ func (s *PromptOnlyNodeTestSuite) TestSyntheticMeta_PlaceholderReplacedWithSynth
 	pn.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{},
-			Action: &common.Action{Ref: "action_submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "action_submit", NextNode: "next"},
 		},
 	})
 
@@ -3029,7 +3030,7 @@ func (s *PromptOnlyNodeTestSuite) TestSyntheticMeta_PlaceholderStrippedWhenNoSyn
 	pn.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{},
-			Action: &common.Action{Ref: "action_submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "action_submit", NextNode: "next"},
 		},
 	})
 
@@ -3090,7 +3091,7 @@ func (s *PromptOnlyNodeTestSuite) TestFilterMetaComponents_NonMapComponentPassed
 	pn.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{{Ref: "input_username", Identifier: "username", Required: true}},
-			Action: &common.Action{Ref: "action_submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "action_submit", NextNode: "next"},
 		},
 	})
 
@@ -3191,7 +3192,7 @@ func (s *PromptOnlyNodeTestSuite) TestSyntheticMeta_EmptyInputType_FallsBackToTe
 	pn.SetPrompts([]common.Prompt{
 		{
 			Inputs: []providers.Input{{Ref: "input_email", Identifier: testEmailAttr, Required: true}},
-			Action: &common.Action{Ref: "action_submit", NextNode: "next"},
+			Action: &tidflow.Action{Ref: "action_submit", NextNode: "next"},
 		},
 	})
 
@@ -3261,8 +3262,8 @@ func (s *PromptOnlyNodeTestSuite) TestLoginOptionsVariant_NoACRFilter_AllActions
 	pn := node.(PromptNodeInterface)
 	pn.SetVariant(providers.NodeVariantLoginOptions)
 	pn.SetPrompts([]common.Prompt{
-		{Action: &common.Action{Ref: "pwd", NextNode: "pwd-node"}},
-		{Action: &common.Action{Ref: "otp", NextNode: "otp-node"}},
+		{Action: &tidflow.Action{Ref: "pwd", NextNode: "pwd-node"}},
+		{Action: &tidflow.Action{Ref: "otp", NextNode: "otp-node"}},
 	})
 
 	// No requested_acr_values in RuntimeData → all actions returned
@@ -3288,9 +3289,9 @@ func (s *PromptOnlyNodeTestSuite) TestLoginOptionsVariant_SingleACRFilter() {
 	pn := node.(PromptNodeInterface)
 	pn.SetVariant(providers.NodeVariantLoginOptions)
 	pn.SetPrompts([]common.Prompt{
-		{Action: &common.Action{Ref: "pwd", NextNode: "pwd-node"}},
-		{Action: &common.Action{Ref: "otp", NextNode: "otp-node"}},
-		{Action: &common.Action{Ref: "wallet", NextNode: "wallet-node"}},
+		{Action: &tidflow.Action{Ref: "pwd", NextNode: "pwd-node"}},
+		{Action: &tidflow.Action{Ref: "otp", NextNode: "otp-node"}},
+		{Action: &tidflow.Action{Ref: "wallet", NextNode: "wallet-node"}},
 	})
 
 	ctx := &providers.NodeContext{
@@ -3322,11 +3323,11 @@ func (s *PromptOnlyNodeTestSuite) TestLoginOptionsVariant_ConsumesOnlyTheActionI
 				{Identifier: "username", Required: true},
 				{Identifier: "password", Required: true},
 			},
-			Action: &common.Action{Ref: "pwd", NextNode: "pwd-node"},
+			Action: &tidflow.Action{Ref: "pwd", NextNode: "pwd-node"},
 		},
 		{
 			Inputs: []providers.Input{{Identifier: "mobile_number", Required: true}},
-			Action: &common.Action{Ref: "otp", NextNode: "otp-node"},
+			Action: &tidflow.Action{Ref: "otp", NextNode: "otp-node"},
 		},
 	})
 
@@ -3350,8 +3351,8 @@ func (s *PromptOnlyNodeTestSuite) TestLoginOptionsVariant_PreferenceOrder() {
 	pn.SetVariant(providers.NodeVariantLoginOptions)
 	// Graph order: password first, then OTP
 	pn.SetPrompts([]common.Prompt{
-		{Action: &common.Action{Ref: "pwd", NextNode: "pwd-node"}},
-		{Action: &common.Action{Ref: "otp", NextNode: "otp-node"}},
+		{Action: &tidflow.Action{Ref: "pwd", NextNode: "pwd-node"}},
+		{Action: &tidflow.Action{Ref: "otp", NextNode: "otp-node"}},
 	})
 
 	// Preference order: OTP first, then password
@@ -3380,9 +3381,9 @@ func (s *PromptOnlyNodeTestSuite) TestLoginOptionsVariant_UntaggedPromptsAlwaysI
 	pn := node.(PromptNodeInterface)
 	pn.SetVariant(providers.NodeVariantLoginOptions)
 	pn.SetPrompts([]common.Prompt{
-		{Action: &common.Action{Ref: "pwd", NextNode: "pwd-node"}},
+		{Action: &tidflow.Action{Ref: "pwd", NextNode: "pwd-node"}},
 		// Action ref not in authMethodMapping — non-ACR-gated, should always be included
-		{Action: &common.Action{Ref: "other", NextNode: "other-node"}},
+		{Action: &tidflow.Action{Ref: "other", NextNode: "other-node"}},
 	})
 
 	ctx := &providers.NodeContext{
@@ -3407,8 +3408,8 @@ func (s *PromptOnlyNodeTestSuite) TestLoginOptionsVariant_GracefulFallback_NoMat
 	pn := node.(PromptNodeInterface)
 	pn.SetVariant(providers.NodeVariantLoginOptions)
 	pn.SetPrompts([]common.Prompt{
-		{Action: &common.Action{Ref: "pwd", NextNode: "pwd-node"}},
-		{Action: &common.Action{Ref: "otp", NextNode: "otp-node"}},
+		{Action: &tidflow.Action{Ref: "pwd", NextNode: "pwd-node"}},
+		{Action: &tidflow.Action{Ref: "otp", NextNode: "otp-node"}},
 	})
 
 	// Requested ACR not present in any prompt → graceful fallback returns all
@@ -3430,8 +3431,8 @@ func (s *PromptOnlyNodeTestSuite) TestLoginOptionsVariant_CompletedACRWritten() 
 	pn := node.(PromptNodeInterface)
 	pn.SetVariant(providers.NodeVariantLoginOptions)
 	pn.SetPrompts([]common.Prompt{
-		{Action: &common.Action{Ref: "pwd", NextNode: "pwd-node"}},
-		{Action: &common.Action{Ref: "otp", NextNode: "otp-node"}},
+		{Action: &tidflow.Action{Ref: "pwd", NextNode: "pwd-node"}},
+		{Action: &tidflow.Action{Ref: "otp", NextNode: "otp-node"}},
 	})
 
 	ctx := &providers.NodeContext{
@@ -3453,8 +3454,8 @@ func (s *PromptOnlyNodeTestSuite) TestLoginOptionsVariant_CompletedACRWritten_Wi
 	pn := node.(PromptNodeInterface)
 	pn.SetVariant(providers.NodeVariantLoginOptions)
 	pn.SetPrompts([]common.Prompt{
-		{Action: &common.Action{Ref: "pwd", NextNode: "pwd-node"}},
-		{Action: &common.Action{Ref: "otp", NextNode: "otp-node"}},
+		{Action: &tidflow.Action{Ref: "pwd", NextNode: "pwd-node"}},
+		{Action: &tidflow.Action{Ref: "otp", NextNode: "otp-node"}},
 	})
 
 	// Only OTP requested; user picks otp
@@ -3480,8 +3481,8 @@ func (s *PromptOnlyNodeTestSuite) TestLoginOptionsVariant_DisallowedActionReject
 	pn := node.(PromptNodeInterface)
 	pn.SetVariant(providers.NodeVariantLoginOptions)
 	pn.SetPrompts([]common.Prompt{
-		{Action: &common.Action{Ref: "pwd", NextNode: "pwd-node"}},
-		{Action: &common.Action{Ref: "otp", NextNode: "otp-node"}},
+		{Action: &tidflow.Action{Ref: "pwd", NextNode: "pwd-node"}},
+		{Action: &tidflow.Action{Ref: "otp", NextNode: "otp-node"}},
 	})
 
 	// Allowed list (from a prior prompt-out leg) restricts to "otp" only.
@@ -3506,9 +3507,9 @@ func (s *PromptOnlyNodeTestSuite) TestLoginOptionsVariant_AllowedLoginOptionsCap
 	pn := node.(PromptNodeInterface)
 	pn.SetVariant(providers.NodeVariantLoginOptions)
 	pn.SetPrompts([]common.Prompt{
-		{Action: &common.Action{Ref: "pwd", NextNode: "pwd-node"}},
-		{Action: &common.Action{Ref: "otp", NextNode: "otp-node"}},
-		{Action: &common.Action{Ref: "wallet", NextNode: "wallet-node"}},
+		{Action: &tidflow.Action{Ref: "pwd", NextNode: "pwd-node"}},
+		{Action: &tidflow.Action{Ref: "otp", NextNode: "otp-node"}},
+		{Action: &tidflow.Action{Ref: "wallet", NextNode: "wallet-node"}},
 	})
 
 	// Two requested ACRs ⇒ two allowed options on the prompt-out leg.
@@ -3532,8 +3533,8 @@ func (s *PromptOnlyNodeTestSuite) TestNonLoginOptionsVariant_UnaffectedByACRValu
 	pn := node.(PromptNodeInterface)
 	// No variant set
 	pn.SetPrompts([]common.Prompt{
-		{Action: &common.Action{Ref: "pwd", NextNode: "pwd-node"}},
-		{Action: &common.Action{Ref: "otp", NextNode: "otp-node"}},
+		{Action: &tidflow.Action{Ref: "pwd", NextNode: "pwd-node"}},
+		{Action: &tidflow.Action{Ref: "otp", NextNode: "otp-node"}},
 	})
 
 	ctx := &providers.NodeContext{
@@ -3558,9 +3559,9 @@ func (s *PromptOnlyNodeTestSuite) TestFilteredMeta_ActionComponentsReorderedByAC
 	pn.SetVariant(providers.NodeVariantLoginOptions)
 	// Graph order: password, otp, wallet
 	pn.SetPrompts([]common.Prompt{
-		{Action: &common.Action{Ref: "pwd", NextNode: "pwd-node"}},
-		{Action: &common.Action{Ref: "otp", NextNode: "otp-node"}},
-		{Action: &common.Action{Ref: "wallet", NextNode: "wallet-node"}},
+		{Action: &tidflow.Action{Ref: "pwd", NextNode: "pwd-node"}},
+		{Action: &tidflow.Action{Ref: "otp", NextNode: "otp-node"}},
+		{Action: &tidflow.Action{Ref: "wallet", NextNode: "wallet-node"}},
 	})
 	pn.SetMeta(map[string]interface{}{
 		"components": []interface{}{
@@ -3604,8 +3605,8 @@ func (s *PromptOnlyNodeTestSuite) TestFilteredMeta_NonActionComponentsRetainPosi
 	pn := node.(*promptNode)
 	pn.SetVariant(providers.NodeVariantLoginOptions)
 	pn.SetPrompts([]common.Prompt{
-		{Action: &common.Action{Ref: "pwd", NextNode: "pwd-node"}},
-		{Action: &common.Action{Ref: "otp", NextNode: "otp-node"}},
+		{Action: &tidflow.Action{Ref: "pwd", NextNode: "pwd-node"}},
+		{Action: &tidflow.Action{Ref: "otp", NextNode: "otp-node"}},
 	})
 	pn.SetMeta(map[string]interface{}{
 		"components": []interface{}{
@@ -3648,9 +3649,9 @@ func (s *PromptOnlyNodeTestSuite) TestFilteredMeta_FilteredOutActionsDropped() {
 	pn := node.(*promptNode)
 	pn.SetVariant(providers.NodeVariantLoginOptions)
 	pn.SetPrompts([]common.Prompt{
-		{Action: &common.Action{Ref: "pwd", NextNode: "pwd-node"}},
-		{Action: &common.Action{Ref: "otp", NextNode: "otp-node"}},
-		{Action: &common.Action{Ref: "wallet", NextNode: "wallet-node"}},
+		{Action: &tidflow.Action{Ref: "pwd", NextNode: "pwd-node"}},
+		{Action: &tidflow.Action{Ref: "otp", NextNode: "otp-node"}},
+		{Action: &tidflow.Action{Ref: "wallet", NextNode: "wallet-node"}},
 	})
 	pn.SetMeta(map[string]interface{}{
 		"components": []interface{}{
@@ -3761,7 +3762,7 @@ func (s *PromptOnlyNodeTestSuite) TestBuildSyntheticComponentList_KeepsExistingS
 func promptWithInputs(inputs ...providers.Input) NodeInterface {
 	node := newPromptNode("prompt-1", map[string]interface{}{}, false, false)
 	node.(PromptNodeInterface).SetPrompts([]common.Prompt{
-		{Inputs: inputs, Action: &common.Action{Ref: "submit", NextNode: "next"}},
+		{Inputs: inputs, Action: &tidflow.Action{Ref: "submit", NextNode: "next"}},
 	})
 	return node
 }
@@ -3872,8 +3873,8 @@ func (s *PromptOnlyNodeTestSuite) TestExecuteDefaultInputIsAppliedOnlyForTheSubm
 	faculty := providers.Input{Identifier: "faculty", Type: providers.InputTypeText, DefaultValue: "Engineering"}
 	node := newPromptNode("prompt-1", map[string]interface{}{}, false, false)
 	node.(PromptNodeInterface).SetPrompts([]common.Prompt{
-		{Inputs: []providers.Input{department}, Action: &common.Action{Ref: "first", NextNode: "next"}},
-		{Inputs: []providers.Input{faculty}, Action: &common.Action{Ref: "second", NextNode: "next"}},
+		{Inputs: []providers.Input{department}, Action: &tidflow.Action{Ref: "first", NextNode: "next"}},
+		{Inputs: []providers.Input{faculty}, Action: &tidflow.Action{Ref: "second", NextNode: "next"}},
 	})
 	ctx := &providers.NodeContext{ExecutionID: "test-flow", CurrentAction: "first", UserInputs: map[string]string{}}
 

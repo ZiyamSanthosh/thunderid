@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"testing"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -257,8 +258,8 @@ func (s *DeclarativeResourceTestSuite) TestFlowGraphExporter_GetResourceRules() 
 func (s *DeclarativeResourceTestSuite) TestFlowGraphExporter_GetAllResourceIDs() {
 	mockService := NewFlowMgtServiceInterfaceMock(s.T())
 
-	listResponse := &FlowListResponse{
-		Flows: []BasicFlowDefinition{
+	listResponse := &tidflow.FlowListResponse{
+		Flows: []tidflow.BasicFlowDefinition{
 			{ID: "flow-001", Handle: "auth-flow"},
 			{ID: "flow-002", Handle: "reg-flow"},
 		},
@@ -299,8 +300,8 @@ func (s *DeclarativeResourceTestSuite) TestFlowGraphExporter_GetAllResourceIDs_E
 func (s *DeclarativeResourceTestSuite) TestFlowGraphExporter_GetAllResourceIDs_EmptyList() {
 	mockService := NewFlowMgtServiceInterfaceMock(s.T())
 
-	listResponse := &FlowListResponse{
-		Flows: []BasicFlowDefinition{},
+	listResponse := &tidflow.FlowListResponse{
+		Flows: []tidflow.BasicFlowDefinition{},
 		Count: 0,
 	}
 
@@ -408,7 +409,7 @@ func (s *DeclarativeResourceTestSuite) TestFileBasedStore_CreateFlow() {
 	_ = entity.GetInstance().Clear()
 	store, _ := newFileBasedStore()
 
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-flow",
 		Name:     "Test Flow",
 		FlowType: "AUTHENTICATION",
@@ -432,7 +433,7 @@ func (s *DeclarativeResourceTestSuite) TestFileBasedStore_GetFlowByID() {
 	_ = entity.GetInstance().Clear()
 	store, _ := newFileBasedStore()
 
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-flow",
 		Name:     "Test Flow",
 		FlowType: "AUTHENTICATION",
@@ -467,7 +468,7 @@ func (s *DeclarativeResourceTestSuite) TestFileBasedStore_GetFlowByHandle() {
 	_ = entity.GetInstance().Clear()
 	store, _ := newFileBasedStore()
 
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-flow",
 		Name:     "Test Flow",
 		FlowType: "AUTHENTICATION",
@@ -494,7 +495,7 @@ func (s *DeclarativeResourceTestSuite) TestFileBasedStore_ListFlows() {
 	store, _ := newFileBasedStore()
 
 	for i := 0; i < 3; i++ {
-		flowDef := &FlowDefinition{
+		flowDef := &tidflow.FlowDefinition{
 			Handle:   fmt.Sprintf("flow-%d", i),
 			Name:     fmt.Sprintf("Flow %d", i),
 			FlowType: "AUTHENTICATION",
@@ -520,7 +521,7 @@ func (s *DeclarativeResourceTestSuite) TestFileBasedStore_UnsupportedOperations(
 	_ = entity.GetInstance().Clear()
 	store, _ := newFileBasedStore()
 
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-flow",
 		Name:     "Test Flow",
 		FlowType: "AUTHENTICATION",
@@ -605,8 +606,8 @@ func (s *DeclarativeResourceTestSuite) TestFlowGraphExporterIntegration() {
 		ActiveVersion: 1,
 	}
 
-	listResponse := &FlowListResponse{
-		Flows: []BasicFlowDefinition{
+	listResponse := &tidflow.FlowListResponse{
+		Flows: []tidflow.BasicFlowDefinition{
 			{ID: "flow-001", Handle: "auth-flow", Name: "Authentication Flow"},
 		},
 		Count: 1,

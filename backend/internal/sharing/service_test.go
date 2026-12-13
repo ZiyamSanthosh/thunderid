@@ -5,6 +5,7 @@ package sharing
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"sort"
@@ -20,6 +21,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/cache"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/cachemock"
 	"github.com/thunder-id/thunderid/tests/mocks/oumock"
@@ -28,13 +31,13 @@ import (
 )
 
 const (
-	testType = ResourceType("role")
+	testType = tidsharing.ResourceType("role")
 	// fieldlessType declares no overlay field. Sharing it grants the right to be named and nothing
 	// else, which is the whole of what sharing means for a resource whose configuration is global
 	// rather than per-organization-unit state layered on a shared definition.
-	fieldlessType = ResourceType("fieldless")
+	fieldlessType = tidsharing.ResourceType("fieldless")
 	// editableOnlyType declares one field a policy may only switch on or off.
-	editableOnlyType = ResourceType("editable-only")
+	editableOnlyType = tidsharing.ResourceType("editable-only")
 	testResource     = "resource-1"
 	ownerOU          = "owner-ou"
 	rootOU           = "root-ou"
@@ -55,8 +58,8 @@ const (
 // to validate and no per-organization-unit state to clean up when visibility goes.
 type fieldlessDeclaration struct{}
 
-func (d *fieldlessDeclaration) ResourceType() ResourceType { return fieldlessType }
-func (d *fieldlessDeclaration) Fields() []FieldDeclaration { return nil }
+func (d *fieldlessDeclaration) ResourceType() tidsharing.ResourceType { return fieldlessType }
+func (d *fieldlessDeclaration) Fields() []FieldDeclaration            { return nil }
 func (d *fieldlessDeclaration) OwningOUID(
 	_ context.Context, _ string,
 ) (string, *tidcommon.ServiceError) {
@@ -66,11 +69,11 @@ func (d *fieldlessDeclaration) OwningOUID(
 // editableOnlyDeclaration is a resource type whose one field a policy may only switch on or off.
 type editableOnlyDeclaration struct{}
 
-func (d *editableOnlyDeclaration) ResourceType() ResourceType { return editableOnlyType }
+func (d *editableOnlyDeclaration) ResourceType() tidsharing.ResourceType { return editableOnlyType }
 func (d *editableOnlyDeclaration) Fields() []FieldDeclaration {
 	return []FieldDeclaration{{
 		Key: "assignments", Kind: FieldReferenceSet, EditableOnly: true,
-		Default: &OverlayRule{Editable: true},
+		Default: &tidsharing.OverlayRule{Editable: true},
 	}}
 }
 func (d *editableOnlyDeclaration) OwningOUID(
@@ -84,7 +87,7 @@ func (d *editableOnlyDeclaration) OwningOUID(
 // unnoticed; this type supplies the behavior, because the service's orchestration is what the
 // tests exercise and a create followed by a read has to give the policy back.
 type storeState struct {
-	policies map[string]Policy
+	policies map[string]tidsharing.Policy
 	// order is the fake's CREATED_AT: the ids in the order they were inserted. A map alone gives
 	// reads a random order, which a paginated listing cannot be tested against.
 	order    []string
@@ -111,7 +114,7 @@ func mustMockStore(t interface {
 
 // newStoreState returns empty store state.
 func newStoreState() *storeState {
-	return &storeState{policies: map[string]Policy{}, values: map[string]map[string][]string{}}
+	return &storeState{policies: map[string]tidsharing.Policy{}, values: map[string]map[string][]string{}}
 }
 
 // newMockStore returns a generated store mock backed by fresh state, along with that state so a
@@ -148,14 +151,14 @@ func newMockStore(t interface {
 // asStored mirrors what a read from the database gives back. hydrate only ever appends rule rows,
 // so a policy that stores none comes back with Rules still nil rather than an empty slice, and a
 // fake that kept the empty slice would hide every nil-versus-empty difference from the tests.
-func asStored(p Policy) Policy {
+func asStored(p tidsharing.Policy) tidsharing.Policy {
 	if len(p.Rules) == 0 {
 		p.Rules = nil
 	}
 	return p
 }
 
-func (f *storeState) CreatePolicy(_ context.Context, p Policy) error {
+func (f *storeState) CreatePolicy(_ context.Context, p tidsharing.Policy) error {
 	if f.beforeCreate != nil {
 		f.beforeCreate()
 	}
@@ -172,30 +175,30 @@ func (f *storeState) CreatePolicy(_ context.Context, p Policy) error {
 }
 
 // GetPolicy returns one policy by id.
-func (f *storeState) GetPolicy(_ context.Context, id string) (Policy, error) {
+func (f *storeState) GetPolicy(_ context.Context, id string) (tidsharing.Policy, error) {
 	p, ok := f.policies[id]
 	if !ok {
-		return Policy{}, errPolicyNotFound
+		return tidsharing.Policy{}, errPolicyNotFound
 	}
 	return p, nil
 }
 
 // GetPolicyByInitiator returns the one policy an organization unit holds for a resource.
 func (f *storeState) GetPolicyByInitiator(
-	_ context.Context, rt ResourceType, resourceID, initiatingOUID string,
-) (Policy, error) {
+	_ context.Context, rt tidsharing.ResourceType, resourceID, initiatingOUID string,
+) (tidsharing.Policy, error) {
 	for _, p := range f.policies {
 		if p.ResourceType == rt && p.ResourceID == resourceID && p.InitiatingOUID == initiatingOUID {
 			return p, nil
 		}
 	}
-	return Policy{}, errPolicyNotFound
+	return tidsharing.Policy{}, errPolicyNotFound
 }
 
 // ListAllPoliciesForResource returns the whole ordered set, as the unbounded query does.
 func (f *storeState) ListAllPoliciesForResource(
-	_ context.Context, rt ResourceType, resourceID string,
-) ([]Policy, error) {
+	_ context.Context, rt tidsharing.ResourceType, resourceID string,
+) ([]tidsharing.Policy, error) {
 	if f.failNext != nil {
 		err := f.failNext
 		f.failNext = nil
@@ -205,13 +208,13 @@ func (f *storeState) ListAllPoliciesForResource(
 }
 
 // ListPoliciesIssuedBy returns every policy one organization unit issued, in creation order.
-func (f *storeState) ListPoliciesIssuedBy(_ context.Context, ouID string) ([]Policy, error) {
+func (f *storeState) ListPoliciesIssuedBy(_ context.Context, ouID string) ([]tidsharing.Policy, error) {
 	if f.failNext != nil {
 		err := f.failNext
 		f.failNext = nil
 		return nil, err
 	}
-	out := []Policy{}
+	out := []tidsharing.Policy{}
 	for _, id := range f.order {
 		if p, ok := f.policies[id]; ok && p.InitiatingOUID == ouID {
 			out = append(out, p)
@@ -223,8 +226,8 @@ func (f *storeState) ListPoliciesIssuedBy(_ context.Context, ouID string) ([]Pol
 // ListPoliciesForResource cuts a page from the ordered set, which is what LIMIT and OFFSET do to
 // the query's ORDER BY.
 func (f *storeState) ListPoliciesForResource(
-	_ context.Context, rt ResourceType, resourceID string, limit, offset int,
-) ([]Policy, error) {
+	_ context.Context, rt tidsharing.ResourceType, resourceID string, limit, offset int,
+) ([]tidsharing.Policy, error) {
 	if f.failNext != nil {
 		err := f.failNext
 		f.failNext = nil
@@ -239,7 +242,7 @@ func (f *storeState) ListPoliciesForResource(
 
 // CountPoliciesForResource mirrors the COUNT the database answers with.
 func (f *storeState) CountPoliciesForResource(
-	_ context.Context, rt ResourceType, resourceID string,
+	_ context.Context, rt tidsharing.ResourceType, resourceID string,
 ) (int, error) {
 	if f.failNext != nil {
 		err := f.failNext
@@ -250,8 +253,8 @@ func (f *storeState) CountPoliciesForResource(
 }
 
 // forResource returns a resource's policies in insertion order, as ORDER BY CREATED_AT, ID does.
-func (f *storeState) forResource(rt ResourceType, resourceID string) []Policy {
-	out := make([]Policy, 0, len(f.policies))
+func (f *storeState) forResource(rt tidsharing.ResourceType, resourceID string) []tidsharing.Policy {
+	out := make([]tidsharing.Policy, 0, len(f.policies))
 	for _, id := range f.order {
 		if p := f.policies[id]; p.ResourceType == rt && p.ResourceID == resourceID {
 			out = append(out, p)
@@ -265,14 +268,14 @@ func (f *storeState) forResource(rt ResourceType, resourceID string) []Policy {
 // chain through a deployment-wide grant or through a grant anchored on one of its members; whether it
 // really covers the asking unit is decided by the engine afterwards, exactly as in the database.
 func (f *storeState) ListPoliciesRelevantToChain(
-	_ context.Context, rt ResourceType, resourceID string, chainOUIDs []string,
-) ([]Policy, error) {
+	_ context.Context, rt tidsharing.ResourceType, resourceID string, chainOUIDs []string,
+) ([]tidsharing.Policy, error) {
 	inChain := make(map[string]struct{}, len(chainOUIDs))
 	for _, id := range chainOUIDs {
 		inChain[id] = struct{}{}
 	}
 
-	out := make([]Policy, 0, len(f.policies))
+	out := make([]tidsharing.Policy, 0, len(f.policies))
 	for _, p := range f.policies {
 		if p.ResourceType != rt {
 			continue
@@ -280,7 +283,7 @@ func (f *storeState) ListPoliciesRelevantToChain(
 		if resourceID != "" && p.ResourceID != resourceID {
 			continue
 		}
-		for _, g := range p.grants() {
+		for _, g := range policyGrants(p) {
 			_, anchored := inChain[g.ouID]
 			if g.scope == scopeAllOUs || g.scope == scopeAllRoots || anchored {
 				out = append(out, p)
@@ -292,7 +295,7 @@ func (f *storeState) ListPoliciesRelevantToChain(
 }
 
 // ReplacePolicyContents rewrites a policy, refusing the write when the expected version is stale.
-func (f *storeState) ReplacePolicyContents(_ context.Context, p Policy, expectedVersion int) error {
+func (f *storeState) ReplacePolicyContents(_ context.Context, p tidsharing.Policy, expectedVersion int) error {
 	current, ok := f.policies[p.ID]
 	if !ok || current.Version != expectedVersion {
 		return errPolicyNotFound
@@ -314,14 +317,14 @@ func (f *storeState) DeletePolicy(_ context.Context, id string) error {
 
 // GetOverlayValues returns one organization unit's own values for a resource, by field.
 func (f *storeState) GetOverlayValues(
-	_ context.Context, rt ResourceType, resourceID, ouID string,
+	_ context.Context, rt tidsharing.ResourceType, resourceID, ouID string,
 ) (map[string][]string, error) {
 	return f.values[string(rt)+resourceID+ouID], nil
 }
 
 // ListOverlayValuesForResource returns the values every organization unit holds for a resource.
 func (f *storeState) ListOverlayValuesForResource(
-	_ context.Context, rt ResourceType, resourceID string,
+	_ context.Context, rt tidsharing.ResourceType, resourceID string,
 ) (map[string]map[string][]string, error) {
 	prefix := string(rt) + resourceID
 	out := map[string]map[string][]string{}
@@ -335,7 +338,7 @@ func (f *storeState) ListOverlayValuesForResource(
 
 // SetOverlayValue records one organization unit's value for one field.
 func (f *storeState) SetOverlayValue(
-	_ context.Context, rt ResourceType, resourceID, ouID, fieldKey string, value []string,
+	_ context.Context, rt tidsharing.ResourceType, resourceID, ouID, fieldKey string, value []string,
 ) error {
 	key := string(rt) + resourceID + ouID
 	if f.values[key] == nil {
@@ -347,7 +350,7 @@ func (f *storeState) SetOverlayValue(
 
 // DeleteOverlayValue removes one organization unit's value for one field.
 func (f *storeState) DeleteOverlayValue(
-	_ context.Context, rt ResourceType, resourceID, ouID, fieldKey string,
+	_ context.Context, rt tidsharing.ResourceType, resourceID, ouID, fieldKey string,
 ) error {
 	delete(f.values[string(rt)+resourceID+ouID], fieldKey)
 	return nil
@@ -355,14 +358,14 @@ func (f *storeState) DeleteOverlayValue(
 
 // DeleteOverlayValuesForOU removes every value one organization unit holds for a resource.
 func (f *storeState) DeleteOverlayValuesForOU(
-	_ context.Context, rt ResourceType, resourceID, ouID string,
+	_ context.Context, rt tidsharing.ResourceType, resourceID, ouID string,
 ) error {
 	delete(f.values, string(rt)+resourceID+ouID)
 	return nil
 }
 
 // DeleteField removes the rule each policy of a resource states for one field, and the value every unit holds for it.
-func (f *storeState) DeleteField(_ context.Context, rt ResourceType, resourceID, fieldKey string) error {
+func (f *storeState) DeleteField(_ context.Context, rt tidsharing.ResourceType, resourceID, fieldKey string) error {
 	for key, values := range f.values {
 		if strings.HasPrefix(key, string(rt)+resourceID) {
 			delete(values, fieldKey)
@@ -372,7 +375,7 @@ func (f *storeState) DeleteField(_ context.Context, rt ResourceType, resourceID,
 		if policy.ResourceType != rt || policy.ResourceID != resourceID {
 			continue
 		}
-		kept := make([]StoredRule, 0, len(policy.Rules))
+		kept := make([]tidsharing.StoredRule, 0, len(policy.Rules))
 		for _, rule := range policy.Rules {
 			if rule.FieldKey != fieldKey {
 				kept = append(kept, rule)
@@ -539,7 +542,7 @@ func rollbackTx(t interface {
 // in place afterwards, so the copy shares them.
 func (f *storeState) clone() storeState {
 	out := storeState{
-		policies: make(map[string]Policy, len(f.policies)),
+		policies: make(map[string]tidsharing.Policy, len(f.policies)),
 		order:    slices.Clone(f.order),
 		values:   make(map[string]map[string][]string, len(f.values)),
 		replaced: slices.Clone(f.replaced),
@@ -562,8 +565,8 @@ func (f *storeState) clone() storeState {
 // is private, because only this package replays documents, so a test reaches it through the
 // concrete service.
 func (s *ServiceTestSuite) importCreate(
-	ctx context.Context, resourceID, owningOUID string, req PolicyRequest,
-) (Policy, *tidcommon.ServiceError) {
+	ctx context.Context, resourceID, owningOUID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	return s.svc.(*sharingService).createPolicy(
 		ctx, testType, resourceID, owningOUID, req, false)
 }
@@ -581,7 +584,7 @@ type lostVisibilityCall struct {
 }
 
 // ResourceType identifies the declared type.
-func (d *testDeclaration) ResourceType() ResourceType { return testType }
+func (d *testDeclaration) ResourceType() tidsharing.ResourceType { return testType }
 
 // OwningOUID makes the declaration an OwnerResolver, which is how the framework learns who owns a
 // resource it stores no row for.
@@ -607,10 +610,10 @@ func (d *testDeclaration) FieldDelimiter(
 // this a resolver too and there would be nothing left to test.
 type hierarchyWithoutDelimiter struct{}
 
-func (d *hierarchyWithoutDelimiter) ResourceType() ResourceType { return testType }
+func (d *hierarchyWithoutDelimiter) ResourceType() tidsharing.ResourceType { return testType }
 
 func (d *hierarchyWithoutDelimiter) Fields() []FieldDeclaration {
-	locked := OverlayRule{Editable: false}
+	locked := tidsharing.OverlayRule{Editable: false}
 	return []FieldDeclaration{{Key: "permissions", Kind: FieldHierarchy, Default: &locked}}
 }
 
@@ -632,8 +635,8 @@ func (d *emptyDelimiterDeclaration) FieldDelimiter(
 
 // Fields declares one editable reference-set field and one non-editable hierarchy field.
 func (d *testDeclaration) Fields() []FieldDeclaration {
-	editable := OverlayRule{Editable: true}
-	locked := OverlayRule{Editable: false}
+	editable := tidsharing.OverlayRule{Editable: true}
+	locked := tidsharing.OverlayRule{Editable: false}
 	return []FieldDeclaration{
 		{Key: "assignments", Kind: FieldReferenceSet, Default: &editable},
 		{Key: "assignments.user", FallbackKey: "assignments", Kind: FieldReferenceSet, Default: &editable},
@@ -741,9 +744,9 @@ func (s *ServiceTestSuite) withRollback() {
 // storedAllChildren issues the one blanket policy an API can create: the owner reaching its own
 // subtree. A deployment-wide policy is declarative-only and never editable, so this is what an edit
 // test on a blanket policy has to start from.
-func (s *ServiceTestSuite) storedAllChildren(rules map[string]OverlayRule) Policy {
+func (s *ServiceTestSuite) storedAllChildren(rules map[string]tidsharing.OverlayRule) tidsharing.Policy {
 	p, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU,
-		PolicyRequest{ChildUnits: allChildrenWith(rules)})
+		tidsharing.PolicyRequest{ChildUnits: allChildrenWith(rules)})
 	s.Require().Nil(svcErr)
 	return p
 }
@@ -752,7 +755,7 @@ func (s *ServiceTestSuite) storedAllChildren(rules map[string]OverlayRule) Polic
 //
 // It stays in memory: a declared policy never reaches the database, so nothing is written to the
 // store here and the policy cannot be edited or deleted through the API.
-func (s *ServiceTestSuite) declaredBlanket(req PolicyRequest) Policy {
+func (s *ServiceTestSuite) declaredBlanket(req tidsharing.PolicyRequest) tidsharing.Policy {
 	req.ID = declaredID
 	p, svcErr := s.svc.CreateDeclarativePolicy(context.Background(), testType, testResource,
 		ownerOU, req)
@@ -761,8 +764,8 @@ func (s *ServiceTestSuite) declaredBlanket(req PolicyRequest) Policy {
 }
 
 // share issues the owner's policy reaching one root.
-func (s *ServiceTestSuite) share(rules map[string]OverlayRule) Policy {
-	p, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, PolicyRequest{
+func (s *ServiceTestSuite) share(rules map[string]tidsharing.OverlayRule) tidsharing.Policy {
+	p, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		OtherTreeRoots: roots(rootWith(rootOU, rules)),
 	})
 	s.Require().Nil(svcErr)
@@ -771,7 +774,7 @@ func (s *ServiceTestSuite) share(rules map[string]OverlayRule) Policy {
 
 // The framework knows nothing about a type that never registered its declaration.
 func (s *ServiceTestSuite) TestCreateRejectsAnUnregisteredResourceType() {
-	_, svcErr := s.svc.CreatePolicy(context.Background(), "unknown", testResource, ownerOU, PolicyRequest{
+	_, svcErr := s.svc.CreatePolicy(context.Background(), "unknown", testResource, ownerOU, tidsharing.PolicyRequest{
 		OtherTreeRoots: allRoots(),
 	})
 
@@ -783,7 +786,7 @@ func (s *ServiceTestSuite) TestCreateRejectsAnUnregisteredResourceType() {
 // shared with nobody has no policy at all.
 func (s *ServiceTestSuite) TestCreateRejectsAPolicyStatingNoSection() {
 	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{})
+		tidsharing.PolicyRequest{})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorInvalidRequestFormat.Code, svcErr.Code)
@@ -801,114 +804,122 @@ func (s *ServiceTestSuite) TestCreateRejectsAPolicyStatingNoSection() {
 // The refusal names the section and what is wrong with it. A declarative load reports nothing else,
 // so a bare "malformed request" would leave the operator to find the bad section by hand.
 func (s *ServiceTestSuite) TestCreateRejectsASectionWhoseModeAndFieldsDisagree() {
-	rules := map[string]OverlayRule{"assignments": {Editable: true}}
+	rules := map[string]tidsharing.OverlayRule{"assignments": {Editable: true}}
 	tests := []struct {
 		name   string
-		req    PolicyRequest
+		req    tidsharing.PolicyRequest
 		detail string
 	}{
 		{
 			"all child units naming a unit",
-			PolicyRequest{ChildUnits: &ChildUnitsRequest{
-				Mode: ChildUnitsAll, Units: []ChildUnitRequest{unit(childOU)},
+			tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{
+				Mode: tidsharing.ChildUnitsAll, Units: []tidsharing.ChildUnitRequest{unit(childOU)},
 			}},
 			"childUnits with mode all takes no units",
 		},
 		{
 			"selected child units carrying an exclusion",
-			PolicyRequest{ChildUnits: &ChildUnitsRequest{
-				Mode: ChildUnitsSelected, Units: []ChildUnitRequest{unit(childOU)},
+			tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{
+				Mode: tidsharing.ChildUnitsSelected, Units: []tidsharing.ChildUnitRequest{unit(childOU)},
 				ExcludedOUIDs: []string{childOU},
 			}},
 			"childUnits with mode selected takes no excludedOuIds",
 		},
 		{
 			"selected child units carrying terms for the whole section",
-			PolicyRequest{ChildUnits: &ChildUnitsRequest{
-				Mode: ChildUnitsSelected, Units: []ChildUnitRequest{unit(childOU)}, OverlayRules: rules,
+			tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{
+				Mode:         tidsharing.ChildUnitsSelected,
+				Units:        []tidsharing.ChildUnitRequest{unit(childOU)},
+				OverlayRules: rules,
 			}},
 			"childUnits with mode selected takes no overlayRules of its own",
 		},
 		{
 			"selected child units naming none",
-			PolicyRequest{ChildUnits: &ChildUnitsRequest{Mode: ChildUnitsSelected}},
+			tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsSelected}},
 			"childUnits with mode selected names no organization unit",
 		},
 		{
 			"a child unit naming none",
-			PolicyRequest{ChildUnits: children(ChildUnitRequest{Reach: ReachUnit})},
+			tidsharing.PolicyRequest{ChildUnits: children(tidsharing.ChildUnitRequest{Reach: tidsharing.ReachUnit})},
 			"a child unit needs an ouId",
 		},
 		{
 			"a child unit with no reach",
-			PolicyRequest{ChildUnits: children(ChildUnitRequest{OUID: childOU})},
+			tidsharing.PolicyRequest{ChildUnits: children(tidsharing.ChildUnitRequest{OUID: childOU})},
 			`unknown reach "" for ` + childOU,
 		},
 		{
 			"a child unit with an unknown reach",
-			PolicyRequest{ChildUnits: children(ChildUnitRequest{OUID: childOU, Reach: "sideways"})},
+			tidsharing.PolicyRequest{
+				ChildUnits: children(tidsharing.ChildUnitRequest{OUID: childOU, Reach: "sideways"}),
+			},
 			`unknown reach "sideways" for ` + childOU,
 		},
 		{
 			"child units with no mode",
-			PolicyRequest{ChildUnits: &ChildUnitsRequest{}},
+			tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{}},
 			`unknown childUnits mode ""`,
 		},
 		{
 			"child units with an unknown mode",
-			PolicyRequest{ChildUnits: &ChildUnitsRequest{Mode: "some"}},
+			tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{Mode: "some"}},
 			`unknown childUnits mode "some"`,
 		},
 		{
 			"every tree naming a top unit",
-			PolicyRequest{OtherTreeRoots: &OtherTreeRootsRequest{
-				Mode: OtherTreeRootsAll, Units: []RootUnitRequest{root(rootOU)},
+			tidsharing.PolicyRequest{OtherTreeRoots: &tidsharing.OtherTreeRootsRequest{
+				Mode: tidsharing.OtherTreeRootsAll, Units: []tidsharing.RootUnitRequest{root(rootOU)},
 			}},
 			"otherTreeRoots with mode all takes no units",
 		},
 		{
 			"selected trees carrying an exclusion",
-			PolicyRequest{OtherTreeRoots: &OtherTreeRootsRequest{
-				Mode: OtherTreeRootsSelected, Units: []RootUnitRequest{root(rootOU)},
+			tidsharing.PolicyRequest{OtherTreeRoots: &tidsharing.OtherTreeRootsRequest{
+				Mode: tidsharing.OtherTreeRootsSelected, Units: []tidsharing.RootUnitRequest{root(rootOU)},
 				ExcludedOUIDs: []string{rootOU},
 			}},
 			"otherTreeRoots with mode selected takes no excludedOuIds",
 		},
 		{
 			"selected trees carrying terms for the whole section",
-			PolicyRequest{OtherTreeRoots: &OtherTreeRootsRequest{
-				Mode: OtherTreeRootsSelected, Units: []RootUnitRequest{root(rootOU)}, OverlayRules: rules,
+			tidsharing.PolicyRequest{OtherTreeRoots: &tidsharing.OtherTreeRootsRequest{
+				Mode:         tidsharing.OtherTreeRootsSelected,
+				Units:        []tidsharing.RootUnitRequest{root(rootOU)},
+				OverlayRules: rules,
 			}},
 			"otherTreeRoots with mode selected takes no overlayRules of its own",
 		},
 		{
 			"selected trees naming none",
-			PolicyRequest{OtherTreeRoots: &OtherTreeRootsRequest{Mode: OtherTreeRootsSelected}},
+			tidsharing.PolicyRequest{
+				OtherTreeRoots: &tidsharing.OtherTreeRootsRequest{Mode: tidsharing.OtherTreeRootsSelected},
+			},
 			"otherTreeRoots with mode selected names no organization unit",
 		},
 		{
 			"a top unit naming none",
-			PolicyRequest{OtherTreeRoots: roots(RootUnitRequest{})},
+			tidsharing.PolicyRequest{OtherTreeRoots: roots(tidsharing.RootUnitRequest{})},
 			"a root unit needs an ouId",
 		},
 		{
 			"other trees with an unknown mode",
-			PolicyRequest{OtherTreeRoots: &OtherTreeRootsRequest{Mode: "some"}},
+			tidsharing.PolicyRequest{OtherTreeRoots: &tidsharing.OtherTreeRootsRequest{Mode: "some"}},
 			`unknown otherTreeRoots mode "some"`,
 		},
 		{
 			"every organization unit beside child units",
-			PolicyRequest{AllUnits: allUnits(), ChildUnits: allChildren()},
+			tidsharing.PolicyRequest{AllUnits: allUnits(), ChildUnits: allChildren()},
 			"allUnits cannot be combined with childUnits or otherTreeRoots",
 		},
 		{
 			"every organization unit beside a named top unit",
-			PolicyRequest{AllUnits: allUnits(), OtherTreeRoots: roots(root(rootOU))},
+			tidsharing.PolicyRequest{AllUnits: allUnits(), OtherTreeRoots: roots(root(rootOU))},
 			"allUnits cannot be combined with childUnits or otherTreeRoots",
 		},
 		{
 			"every organization unit beside every tree",
-			PolicyRequest{AllUnits: allUnits(), OtherTreeRoots: allRoots()},
+			tidsharing.PolicyRequest{AllUnits: allUnits(), OtherTreeRoots: allRoots()},
 			"allUnits cannot be combined with childUnits or otherTreeRoots",
 		},
 	}
@@ -935,15 +946,15 @@ func (s *ServiceTestSuite) TestCreateRejectsASectionWhoseModeAndFieldsDisagree()
 func (s *ServiceTestSuite) TestCreateAcceptsChildUnitsBesideOtherTreeRoots() {
 	tests := []struct {
 		name string
-		req  PolicyRequest
+		req  tidsharing.PolicyRequest
 	}{
 		{
 			"the initiator's own subtree beside the top unit of another tree",
-			PolicyRequest{ChildUnits: allChildren(), OtherTreeRoots: roots(root(otherOU))},
+			tidsharing.PolicyRequest{ChildUnits: allChildren(), OtherTreeRoots: roots(root(otherOU))},
 		},
 		{
 			"two top units",
-			PolicyRequest{OtherTreeRoots: roots(root(rootOU), root(otherOU))},
+			tidsharing.PolicyRequest{OtherTreeRoots: roots(root(rootOU), root(otherOU))},
 		},
 	}
 	for _, tt := range tests {
@@ -953,7 +964,7 @@ func (s *ServiceTestSuite) TestCreateAcceptsChildUnitsBesideOtherTreeRoots() {
 			p, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, tt.req)
 
 			s.Require().Nil(svcErr)
-			s.Len(p.grants(), 2)
+			s.Len(policyGrants(p), 2)
 		})
 	}
 }
@@ -962,7 +973,7 @@ func (s *ServiceTestSuite) TestCreateAcceptsChildUnitsBesideOtherTreeRoots() {
 // unit out withholds nothing. It is refused for naming something that is not a direct child.
 func (s *ServiceTestSuite) TestCreateRejectsAllChildUnitsExcludingTheirOwnIssuer() {
 	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU,
-		PolicyRequest{ChildUnits: allChildren(rootOU)})
+		tidsharing.PolicyRequest{ChildUnits: allChildren(rootOU)})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorExclusionNotADirectChild.Code, svcErr.Code)
@@ -977,7 +988,7 @@ func (s *ServiceTestSuite) TestCreateAcceptsDeploymentWideGrants() {
 		p, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, req)
 
 		s.Require().Nil(svcErr)
-		s.Require().Len(p.grants(), 1)
+		s.Require().Len(policyGrants(p), 1)
 	}
 }
 
@@ -991,7 +1002,7 @@ func (s *ServiceTestSuite) TestCreateDeclarativeAllowsDeploymentWideGrants() {
 			testResource, ownerOU, req)
 
 		s.Require().Nil(svcErr)
-		s.Require().Len(p.grants(), 1)
+		s.Require().Len(policyGrants(p), 1)
 	}
 }
 
@@ -999,7 +1010,7 @@ func (s *ServiceTestSuite) TestCreateDeclarativeAllowsDeploymentWideGrants() {
 // the cross-tree gate.
 func (s *ServiceTestSuite) TestCreateAllowsNamedRoots() {
 	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(root(rootOU), root(otherOU))})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(rootOU), root(otherOU))})
 
 	s.Require().Nil(svcErr)
 }
@@ -1015,7 +1026,7 @@ func (s *ServiceTestSuite) TestUpdateCannotIntroduceADeploymentWideScope() {
 		s.SetupTest()
 		p := s.share(nil)
 
-		_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, PolicyRequest{
+		_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, tidsharing.PolicyRequest{
 			AllUnits: allUnits(),
 			Version:  p.Version,
 		})
@@ -1030,10 +1041,10 @@ func (s *ServiceTestSuite) TestUpdateCannotIntroduceADeploymentWideScope() {
 	s.Run("from a blanket policy of another kind", func() {
 		s.SetupTest()
 		p, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-			PolicyRequest{ChildUnits: allChildren()})
+			tidsharing.PolicyRequest{ChildUnits: allChildren()})
 		s.Require().Nil(svcErr)
 
-		_, svcErr = s.svc.UpdatePolicy(context.Background(), p.ID, PolicyRequest{
+		_, svcErr = s.svc.UpdatePolicy(context.Background(), p.ID, tidsharing.PolicyRequest{
 			OtherTreeRoots: allRoots(),
 			Version:        p.Version,
 		})
@@ -1048,7 +1059,7 @@ func (s *ServiceTestSuite) TestUpdateCannotIntroduceADeploymentWideScope() {
 func (s *ServiceTestSuite) TestCreateRefusesASecondPolicyForTheSameOU() {
 	first := s.share(nil)
 
-	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, PolicyRequest{
+	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		OtherTreeRoots: roots(root(otherOU)),
 	})
 
@@ -1076,7 +1087,7 @@ func (s *ServiceTestSuite) TestCreateRejectsOwnerOnlyScopesFromASharee() {
 
 // An organization unit that cannot see the resource has nothing to pass on.
 func (s *ServiceTestSuite) TestCreateRejectsAReshareFromAnOUWithNoStanding() {
-	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, PolicyRequest{
+	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		InitiatingOUID: otherOU,
 		ChildUnits:     allChildren(),
 	})
@@ -1090,18 +1101,18 @@ func (s *ServiceTestSuite) TestCreateRecordsStageAndParent() {
 	owner := s.share(nil)
 
 	reshared, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{InitiatingOUID: rootOU, ChildUnits: allChildren()})
+		tidsharing.PolicyRequest{InitiatingOUID: rootOU, ChildUnits: allChildren()})
 
 	s.Require().Nil(svcErr)
-	s.Equal(stageReshare, reshared.Stage)
+	s.Equal(tidsharing.StageReshare, reshared.Stage)
 	s.Equal(owner.ID, reshared.ParentPolicyID, "the covering policy is the parent")
 }
 
 // Which field keys are valid is the resource type's own declaration, so naming another is refused
 // rather than stored and silently ignored.
 func (s *ServiceTestSuite) TestCreateRejectsAnUnknownFieldKey() {
-	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"nonsense": {
 				Editable: true,
 			},
@@ -1113,21 +1124,35 @@ func (s *ServiceTestSuite) TestCreateRejectsAnUnknownFieldKey() {
 	s.Contains(svcErr.ErrorDescription.DefaultValue, "nonsense", "the rejection names the field")
 }
 
+// ruleFromJSON decodes an overlay rule as a request body states it.
+func ruleFromJSON(t *testing.T, body string) tidsharing.OverlayRule {
+	var rule tidsharing.OverlayRule
+	require.NoError(t, json.Unmarshal([]byte(body), &rule))
+	return rule
+}
+
 // A field a policy may only switch on or off refuses a rule naming members, and one leaving editable
 // out, rather than storing members nothing checks or reading the omission as off.
 func (s *ServiceTestSuite) TestCreateRejectsMoreThanEditableForAnEditableOnlyField() {
 	for _, tc := range []struct {
 		name string
-		rule OverlayRule
+		rule tidsharing.OverlayRule
 	}{
-		{"editable left out", OverlayRule{editableMissing: true}},
-		{"value named", OverlayRule{Editable: false, Value: members("u1")}},
-		{"allowed values named", OverlayRule{Editable: true, AllowedValues: members("u1")}},
-		{"excluded values named", OverlayRule{Editable: true, ExcludedValues: members()}},
+		{"editable left out", ruleFromJSON(s.T(), `{}`)},
+		{"value named", tidsharing.OverlayRule{Editable: false, Value: members("u1")}},
+		{"allowed values named", tidsharing.OverlayRule{Editable: true, AllowedValues: members("u1")}},
+		{"excluded values named", tidsharing.OverlayRule{Editable: true, ExcludedValues: members()}},
 	} {
 		s.Run(tc.name, func() {
-			_, svcErr := s.svc.CreatePolicy(context.Background(), editableOnlyType, testResource, ownerOU,
-				PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{"assignments": tc.rule}))})
+			_, svcErr := s.svc.CreatePolicy(
+				context.Background(),
+				editableOnlyType,
+				testResource,
+				ownerOU,
+				tidsharing.PolicyRequest{
+					OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{"assignments": tc.rule})),
+				},
+			)
 
 			s.Require().NotNil(svcErr)
 			s.Equal(ErrorEditableOnlyRule.Code, svcErr.Code)
@@ -1140,23 +1165,23 @@ func (s *ServiceTestSuite) TestCreateRejectsMoreThanEditableForAnEditableOnlyFie
 func (s *ServiceTestSuite) TestCreateAcceptsEditableAloneForAnEditableOnlyField() {
 	for resourceID, editable := range map[string]bool{"resource-on": true, "resource-off": false} {
 		policy, svcErr := s.svc.CreatePolicy(context.Background(), editableOnlyType, resourceID, ownerOU,
-			PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU,
-				map[string]OverlayRule{"assignments": {Editable: editable}}))})
+			tidsharing.PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU,
+				map[string]tidsharing.OverlayRule{"assignments": {Editable: editable}}))})
 
 		s.Require().Nil(svcErr)
 		s.Require().Len(policy.Rules, 1)
-		s.Equal(OverlayRule{Editable: editable}, policy.Rules[0].Resolved)
+		s.Equal(tidsharing.OverlayRule{Editable: editable}, policy.Rules[0].Resolved)
 	}
 }
 
 // A sharee may not hand on more than it holds, and the rejection says which field was at fault.
 func (s *ServiceTestSuite) TestCreateRejectsARuleThatWidens() {
-	s.share(map[string]OverlayRule{"assignments": {Editable: false}})
+	s.share(map[string]tidsharing.OverlayRule{"assignments": {Editable: false}})
 
 	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{
+		tidsharing.PolicyRequest{
 			InitiatingOUID: rootOU,
-			ChildUnits: allChildrenWith(map[string]OverlayRule{
+			ChildUnits: allChildrenWith(map[string]tidsharing.OverlayRule{
 				"assignments": {
 					Editable: true,
 				},
@@ -1183,7 +1208,7 @@ func (s *ServiceTestSuite) TestResolveFallsBackToTheDeclaredDefault() {
 
 // A field a policy did name is reported as coming from the policy, not the default.
 func (s *ServiceTestSuite) TestResolveReportsAPolicySource() {
-	s.share(map[string]OverlayRule{"assignments": {Editable: false}})
+	s.share(map[string]tidsharing.OverlayRule{"assignments": {Editable: false}})
 
 	resolved, svcErr := s.svc.ResolveOverlayRules(context.Background(), testType, testResource, rootOU)
 
@@ -1196,10 +1221,10 @@ func (s *ServiceTestSuite) TestResolveReportsAPolicySource() {
 // The diamond the intersection resolver exists for: two policies cover one organization unit, and
 // the narrower one must win on every dimension rather than the deeper one winning wholesale.
 func (s *ServiceTestSuite) TestResolveIntersectsEveryCoveringPolicy() {
-	s.share(map[string]OverlayRule{"assignments": {Editable: true}})
-	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, PolicyRequest{
+	s.share(map[string]tidsharing.OverlayRule{"assignments": {Editable: true}})
+	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
-		ChildUnits: allChildrenWith(map[string]OverlayRule{
+		ChildUnits: allChildrenWith(map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable: false,
 			},
@@ -1224,18 +1249,18 @@ func (s *ServiceTestSuite) TestResolveIntersectsEveryCoveringPolicy() {
 func (s *ServiceTestSuite) TestEachNamedChildGetsItsOwnRules() {
 	ctx := context.Background()
 	policy, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, rootOU,
-		PolicyRequest{
-			ChildUnits: children(subtreeWith(childOU, map[string]OverlayRule{
+		tidsharing.PolicyRequest{
+			ChildUnits: children(subtreeWith(childOU, map[string]tidsharing.OverlayRule{
 				"assignments": {Editable: true, AllowedValues: members("a", "b")},
-			}), unitWith(nestedOwnerOU, map[string]OverlayRule{
+			}), unitWith(nestedOwnerOU, map[string]tidsharing.OverlayRule{
 				"assignments": {Editable: false, Value: members("c")},
 			}))})
 	s.Require().Nil(svcErr)
 
 	// Each rule is stored against the unit it was stated beside, not against the policy.
-	governed := make(map[string]OverlayRule, len(policy.Rules))
+	governed := make(map[string]tidsharing.OverlayRule, len(policy.Rules))
 	for _, r := range policy.Rules {
-		s.Equal(SectionChildUnits, r.Grant.Section)
+		s.Equal(tidsharing.SectionChildUnits, r.Grant.Section)
 		s.Require().NotEmpty(r.Grant.OUID, "a named unit's rule must not store as the section's own")
 		governed[r.Grant.OUID] = r.Resolved
 	}
@@ -1293,7 +1318,7 @@ func (s *ServiceTestSuite) TestIsSharedWithLeavesOwnershipOut() {
 func (s *ServiceTestSuite) TestUpdateRejectsAStaleVersion() {
 	p := s.share(nil)
 
-	_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, PolicyRequest{
+	_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, tidsharing.PolicyRequest{
 		OtherTreeRoots: roots(root(rootOU)),
 		Version:        p.Version + 1,
 	})
@@ -1306,7 +1331,7 @@ func (s *ServiceTestSuite) TestUpdateRejectsAStaleVersion() {
 func (s *ServiceTestSuite) TestUpdateGrowsASelectivePolicy() {
 	p := s.share(nil)
 
-	updated, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, PolicyRequest{
+	updated, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, tidsharing.PolicyRequest{
 		OtherTreeRoots: roots(root(rootOU), root(otherOU)),
 		Version:        p.Version,
 	})
@@ -1321,7 +1346,7 @@ func (s *ServiceTestSuite) TestUpdateGrowsASelectivePolicy() {
 func (s *ServiceTestSuite) TestUpdateRefusesToConvertABlanketPolicy() {
 	p := s.storedAllChildren(nil)
 
-	_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, PolicyRequest{
+	_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
 		ChildUnits:     children(unit(childOU)),
 		Version:        p.Version,
@@ -1337,14 +1362,14 @@ func (s *ServiceTestSuite) TestAFamilyChangeReadsTheSameWhicheverWayItGoes() {
 	ctx := context.Background()
 
 	selective := s.share(nil)
-	_, widening := s.svc.UpdatePolicy(ctx, selective.ID, PolicyRequest{
+	_, widening := s.svc.UpdatePolicy(ctx, selective.ID, tidsharing.PolicyRequest{
 		ChildUnits: allChildren(),
 		Version:    selective.Version,
 	})
 
 	s.SetupTest()
 	blanket := s.storedAllChildren(nil)
-	_, narrowing := s.svc.UpdatePolicy(ctx, blanket.ID, PolicyRequest{
+	_, narrowing := s.svc.UpdatePolicy(ctx, blanket.ID, tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
 		ChildUnits:     children(unit(childOU)),
 		Version:        blanket.Version,
@@ -1363,7 +1388,7 @@ func (s *ServiceTestSuite) TestUpdateEditsExclusionsOnABlanketPolicyBothWays() {
 	ctx := context.Background()
 	p := s.storedAllChildren(nil)
 
-	added, svcErr := s.svc.UpdatePolicy(ctx, p.ID, PolicyRequest{
+	added, svcErr := s.svc.UpdatePolicy(ctx, p.ID, tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
 		ChildUnits:     allChildren(childOU),
 		Version:        p.Version,
@@ -1373,7 +1398,7 @@ func (s *ServiceTestSuite) TestUpdateEditsExclusionsOnABlanketPolicyBothWays() {
 	s.Equal([]string{childOU}, added.ChildUnits.ExcludedOUIDs)
 
 	// Dropping it again hands the resource back, which is the issuer reversing its own decision.
-	dropped, svcErr := s.svc.UpdatePolicy(ctx, p.ID, PolicyRequest{
+	dropped, svcErr := s.svc.UpdatePolicy(ctx, p.ID, tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
 		ChildUnits:     allChildren(),
 		Version:        added.Version,
@@ -1390,8 +1415,8 @@ func (s *ServiceTestSuite) TestUpdateEditsExclusionsOnABlanketPolicyBothWays() {
 // Deleting one of two covering policies must not wipe state the surviving one still authorizes,
 // which is why the cleanup is driven by visibility after the delete rather than by target lists.
 func (s *ServiceTestSuite) TestDeleteOnlyCleansUpOUsThatActuallyLoseVisibility() {
-	first := s.share(map[string]OverlayRule{"assignments": {Editable: true}})
-	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, PolicyRequest{
+	first := s.share(map[string]tidsharing.OverlayRule{"assignments": {Editable: true}})
+	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
 		ChildUnits:     children(unit(childOU)),
 	})
@@ -1417,14 +1442,14 @@ func (s *ServiceTestSuite) TestReshareRefusedWhenCoveringPolicyReachesBelow() {
 	}{
 		{
 			name:  "deployment wide",
-			setUp: func() { s.declaredBlanket(PolicyRequest{AllUnits: allUnits()}) },
+			setUp: func() { s.declaredBlanket(tidsharing.PolicyRequest{AllUnits: allUnits()}) },
 		},
 		{
 			name: "a frontier unit's whole subtree",
 			setUp: func() {
 				s.share(nil)
 				_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-					PolicyRequest{InitiatingOUID: rootOU, ChildUnits: allChildren()})
+					tidsharing.PolicyRequest{InitiatingOUID: rootOU, ChildUnits: allChildren()})
 				s.Require().Nil(svcErr)
 			},
 		},
@@ -1433,7 +1458,7 @@ func (s *ServiceTestSuite) TestReshareRefusedWhenCoveringPolicyReachesBelow() {
 			setUp: func() {
 				s.share(nil)
 				_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-					PolicyRequest{InitiatingOUID: rootOU,
+					tidsharing.PolicyRequest{InitiatingOUID: rootOU,
 						ChildUnits: children(subtree(childOU))})
 				s.Require().Nil(svcErr)
 			},
@@ -1446,7 +1471,7 @@ func (s *ServiceTestSuite) TestReshareRefusedWhenCoveringPolicyReachesBelow() {
 			tt.setUp()
 
 			_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-				PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
+				tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
 
 			s.Require().NotNil(svcErr, "the covering policy already reaches grandOU")
 			s.Equal(ErrorReshareNotPermitted.Code, svcErr.Code)
@@ -1459,8 +1484,8 @@ func (s *ServiceTestSuite) TestReshareRefusedWhenCoveringPolicyReachesBelow() {
 // named one by one.
 func (s *ServiceTestSuite) TestAllChildUnitsHoldTheResourceOnOneSetOfTerms() {
 	ctx := context.Background()
-	_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, rootOU, PolicyRequest{
-		ChildUnits: allChildrenWith(map[string]OverlayRule{"assignments": {Editable: false}}, childOU),
+	_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, rootOU, tidsharing.PolicyRequest{
+		ChildUnits: allChildrenWith(map[string]tidsharing.OverlayRule{"assignments": {Editable: false}}, childOU),
 	})
 	s.Require().Nil(svcErr)
 
@@ -1482,11 +1507,11 @@ func (s *ServiceTestSuite) TestReshareAllowedFromAFrontierUnit() {
 	s.share(nil)
 
 	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entry(childOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entry(childOU)})
 	s.Require().Nil(svcErr, "rootOU was named by a root target, which stops at it")
 
 	_, svcErr = s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
 	s.Require().Nil(svcErr, "childOU was named alone in turn")
 
 	visible, covering, svcErr := s.svc.(*sharingService).resolveVisibility(context.Background(), testType,
@@ -1499,7 +1524,7 @@ func (s *ServiceTestSuite) TestReshareAllowedFromAFrontierUnit() {
 // Replaying an export in order keeps every step valid, so a parent has to precede what it covers.
 func (s *ServiceTestSuite) TestExportOrdersParentsBeforeTheirReshares() {
 	ownerPolicy := s.share(nil)
-	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, PolicyRequest{
+	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
 		ChildUnits:     allChildren(),
 	})
@@ -1530,7 +1555,7 @@ func (s *ServiceTestSuite) TestExportRoundTripsTheSections() {
 // A declared policy owns its id, so the export has to carry it: without it the replay is refused for
 // having no id, and a reshare beneath it would point at a parent that no longer exists.
 func (s *ServiceTestSuite) TestExportRoundTripsADeclaredPolicyID() {
-	s.declaredBlanket(PolicyRequest{AllUnits: allUnits()})
+	s.declaredBlanket(tidsharing.PolicyRequest{AllUnits: allUnits()})
 
 	exported, svcErr := s.svc.ExportPolicies(context.Background(), testType, testResource)
 	s.Require().Nil(svcErr)
@@ -1552,7 +1577,7 @@ func (s *ServiceTestSuite) TestAnUneditedDeclaredPolicyCannotBeDeleted() {
 	ctx := context.Background()
 
 	declared, svcErr := svc.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{ID: declaredID, AllUnits: allUnits()})
+		tidsharing.PolicyRequest{ID: declaredID, AllUnits: allUnits()})
 	s.Require().Nil(svcErr)
 
 	svcErr = svc.DeletePolicy(ctx, declared.ID)
@@ -1564,8 +1589,8 @@ func (s *ServiceTestSuite) TestAnUneditedDeclaredPolicyCannotBeDeleted() {
 // accumulating duplicates.
 func (s *ServiceTestSuite) TestDeclarativeReplayIsIdempotent() {
 	declStore := newFileBasedStore()
-	first := Policy{ID: "a", ResourceType: testType, ResourceID: testResource, InitiatingOUID: ownerOU}
-	second := Policy{ID: "b", ResourceType: testType, ResourceID: testResource, InitiatingOUID: ownerOU}
+	first := tidsharing.Policy{ID: "a", ResourceType: testType, ResourceID: testResource, InitiatingOUID: ownerOU}
+	second := tidsharing.Policy{ID: "b", ResourceType: testType, ResourceID: testResource, InitiatingOUID: ownerOU}
 
 	declStore.seed(first)
 	declStore.seed(second)
@@ -1577,85 +1602,85 @@ func (s *ServiceTestSuite) TestDeclarativeReplayIsIdempotent() {
 // policy reaches without the struct literals around them.
 
 // unit names a direct child reached as that unit alone.
-func unit(ouID string) ChildUnitRequest {
-	return ChildUnitRequest{OUID: ouID, Reach: ReachUnit}
+func unit(ouID string) tidsharing.ChildUnitRequest {
+	return tidsharing.ChildUnitRequest{OUID: ouID, Reach: tidsharing.ReachUnit}
 }
 
 // unitWith is unit, holding the resource on the given terms.
-func unitWith(ouID string, rules map[string]OverlayRule) ChildUnitRequest {
-	return ChildUnitRequest{OUID: ouID, Reach: ReachUnit, OverlayRules: rules}
+func unitWith(ouID string, rules map[string]tidsharing.OverlayRule) tidsharing.ChildUnitRequest {
+	return tidsharing.ChildUnitRequest{OUID: ouID, Reach: tidsharing.ReachUnit, OverlayRules: rules}
 }
 
 // subtree names a direct child reached together with everything beneath it.
-func subtree(ouID string) ChildUnitRequest {
-	return ChildUnitRequest{OUID: ouID, Reach: ReachSubtree}
+func subtree(ouID string) tidsharing.ChildUnitRequest {
+	return tidsharing.ChildUnitRequest{OUID: ouID, Reach: tidsharing.ReachSubtree}
 }
 
 // subtreeWith is subtree, holding the resource on the given terms.
-func subtreeWith(ouID string, rules map[string]OverlayRule) ChildUnitRequest {
-	return ChildUnitRequest{OUID: ouID, Reach: ReachSubtree, OverlayRules: rules}
+func subtreeWith(ouID string, rules map[string]tidsharing.OverlayRule) tidsharing.ChildUnitRequest {
+	return tidsharing.ChildUnitRequest{OUID: ouID, Reach: tidsharing.ReachSubtree, OverlayRules: rules}
 }
 
 // children is a child-units section naming the given direct children.
-func children(units ...ChildUnitRequest) *ChildUnitsRequest {
-	return &ChildUnitsRequest{Mode: ChildUnitsSelected, Units: units}
+func children(units ...tidsharing.ChildUnitRequest) *tidsharing.ChildUnitsRequest {
+	return &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsSelected, Units: units}
 }
 
 // entry is a child-units section naming one direct child, reached as that unit alone.
-func entry(ouID string) *ChildUnitsRequest {
+func entry(ouID string) *tidsharing.ChildUnitsRequest {
 	return children(unit(ouID))
 }
 
 // entryWith is entry, with the named child holding the resource on the given terms.
-func entryWith(ouID string, rules map[string]OverlayRule) *ChildUnitsRequest {
+func entryWith(ouID string, rules map[string]tidsharing.OverlayRule) *tidsharing.ChildUnitsRequest {
 	return children(unitWith(ouID, rules))
 }
 
 // allChildren is a child-units section reaching everything beneath the initiator, less what it
 // excludes.
-func allChildren(excluded ...string) *ChildUnitsRequest {
-	return &ChildUnitsRequest{Mode: ChildUnitsAll, ExcludedOUIDs: excluded}
+func allChildren(excluded ...string) *tidsharing.ChildUnitsRequest {
+	return &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll, ExcludedOUIDs: excluded}
 }
 
 // allChildrenWith is allChildren, with everything reached holding the resource on the given terms.
-func allChildrenWith(rules map[string]OverlayRule, excluded ...string) *ChildUnitsRequest {
-	return &ChildUnitsRequest{Mode: ChildUnitsAll, ExcludedOUIDs: excluded, OverlayRules: rules}
+func allChildrenWith(rules map[string]tidsharing.OverlayRule, excluded ...string) *tidsharing.ChildUnitsRequest {
+	return &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll, ExcludedOUIDs: excluded, OverlayRules: rules}
 }
 
 // root names the root organization unit of one tree.
-func root(ouID string) RootUnitRequest {
-	return RootUnitRequest{OUID: ouID}
+func root(ouID string) tidsharing.RootUnitRequest {
+	return tidsharing.RootUnitRequest{OUID: ouID}
 }
 
 // rootWith is root, holding the resource on the given terms.
-func rootWith(ouID string, rules map[string]OverlayRule) RootUnitRequest {
-	return RootUnitRequest{OUID: ouID, OverlayRules: rules}
+func rootWith(ouID string, rules map[string]tidsharing.OverlayRule) tidsharing.RootUnitRequest {
+	return tidsharing.RootUnitRequest{OUID: ouID, OverlayRules: rules}
 }
 
 // roots is an other-tree-roots section naming the given root units.
-func roots(named ...RootUnitRequest) *OtherTreeRootsRequest {
-	return &OtherTreeRootsRequest{Mode: OtherTreeRootsSelected, Units: named}
+func roots(named ...tidsharing.RootUnitRequest) *tidsharing.OtherTreeRootsRequest {
+	return &tidsharing.OtherTreeRootsRequest{Mode: tidsharing.OtherTreeRootsSelected, Units: named}
 }
 
 // allRoots is an other-tree-roots section reaching every other tree's root, less what it excludes.
-func allRoots(excluded ...string) *OtherTreeRootsRequest {
-	return &OtherTreeRootsRequest{Mode: OtherTreeRootsAll, ExcludedOUIDs: excluded}
+func allRoots(excluded ...string) *tidsharing.OtherTreeRootsRequest {
+	return &tidsharing.OtherTreeRootsRequest{Mode: tidsharing.OtherTreeRootsAll, ExcludedOUIDs: excluded}
 }
 
 // allUnits is the section reaching every organization unit, less what it excludes.
-func allUnits(excluded ...string) *AllUnitsRequest {
-	return &AllUnitsRequest{ExcludedOUIDs: excluded}
+func allUnits(excluded ...string) *tidsharing.AllUnitsRequest {
+	return &tidsharing.AllUnitsRequest{ExcludedOUIDs: excluded}
 }
 
 // allUnitsWith is allUnits, with everything reached holding the resource on the given terms.
-func allUnitsWith(rules map[string]OverlayRule, excluded ...string) *AllUnitsRequest {
-	return &AllUnitsRequest{ExcludedOUIDs: excluded, OverlayRules: rules}
+func allUnitsWith(rules map[string]tidsharing.OverlayRule, excluded ...string) *tidsharing.AllUnitsRequest {
+	return &tidsharing.AllUnitsRequest{ExcludedOUIDs: excluded, OverlayRules: rules}
 }
 
 // deploymentWideRequests are the two requests whose reach is not bounded by where the initiator
 // sits, which only a resource file may make.
-func deploymentWideRequests() []PolicyRequest {
-	return []PolicyRequest{{AllUnits: allUnits()}, {OtherTreeRoots: allRoots()}}
+func deploymentWideRequests() []tidsharing.PolicyRequest {
+	return []tidsharing.PolicyRequest{{AllUnits: allUnits()}, {OtherTreeRoots: allRoots()}}
 }
 
 // The one-hop rule: a policy may only name organization units directly beneath its initiator, so
@@ -1674,7 +1699,7 @@ func (s *ServiceTestSuite) TestCreateRejectsTargetsThatAreNotDirectChildren() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-				PolicyRequest{ChildUnits: entry(tt.ouID)})
+				tidsharing.PolicyRequest{ChildUnits: entry(tt.ouID)})
 
 			s.Require().NotNil(svcErr, tt.claim)
 			s.Equal(ErrorInvalidTargetOU.Code, svcErr.Code)
@@ -1685,7 +1710,7 @@ func (s *ServiceTestSuite) TestCreateRejectsTargetsThatAreNotDirectChildren() {
 // The ordinary case the one-hop rule allows.
 func (s *ServiceTestSuite) TestCreateAcceptsADirectChildTarget() {
 	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU,
-		PolicyRequest{ChildUnits: entry(childOU)})
+		tidsharing.PolicyRequest{ChildUnits: entry(childOU)})
 
 	s.Require().Nil(svcErr)
 }
@@ -1693,13 +1718,13 @@ func (s *ServiceTestSuite) TestCreateAcceptsADirectChildTarget() {
 // A unit carrying its subtree is still named one hop down; the depth beneath it comes from its reach.
 func (s *ServiceTestSuite) TestCreateAcceptsADirectChildCarryingItsSubtree() {
 	p, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU,
-		PolicyRequest{ChildUnits: children(subtree(childOU), subtree(nestedOwnerOU))})
+		tidsharing.PolicyRequest{ChildUnits: children(subtree(childOU), subtree(nestedOwnerOU))})
 
 	s.Require().Nil(svcErr)
 	s.Require().NotNil(p.ChildUnits)
-	s.Equal([]ChildUnit{
-		{OUID: childOU, Reach: ReachSubtree},
-		{OUID: nestedOwnerOU, Reach: ReachSubtree},
+	s.Equal([]tidsharing.ChildUnit{
+		{OUID: childOU, Reach: tidsharing.ReachSubtree},
+		{OUID: nestedOwnerOU, Reach: tidsharing.ReachSubtree},
 	}, p.ChildUnits.Units)
 }
 
@@ -1709,15 +1734,15 @@ func (s *ServiceTestSuite) TestCreateAcceptsADirectChildCarryingItsSubtree() {
 func (s *ServiceTestSuite) TestCreateRejectsARepeatedChildUnit() {
 	tests := []struct {
 		name string
-		req  PolicyRequest
+		req  tidsharing.PolicyRequest
 	}{
 		{
 			"the same organization unit twice",
-			PolicyRequest{ChildUnits: children(unit(childOU), unit(childOU))},
+			tidsharing.PolicyRequest{ChildUnits: children(unit(childOU), unit(childOU))},
 		},
 		{
 			"differing only in the subtree",
-			PolicyRequest{ChildUnits: children(unit(childOU), subtree(childOU))},
+			tidsharing.PolicyRequest{ChildUnits: children(unit(childOU), subtree(childOU))},
 		},
 	}
 	for _, tt := range tests {
@@ -1738,7 +1763,7 @@ func (s *ServiceTestSuite) TestCreateRejectsARepeatedChildUnit() {
 // A top unit is named once for the same reason: two entries would carry two sets of terms.
 func (s *ServiceTestSuite) TestCreateRejectsARepeatedTopUnit() {
 	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(root(rootOU), root(rootOU))})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(rootOU), root(rootOU))})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorInvalidTargetOU.Code, svcErr.Code)
@@ -1748,7 +1773,7 @@ func (s *ServiceTestSuite) TestCreateRejectsARepeatedTopUnit() {
 // Root targeting names a tree root; an organization unit with ancestors is not one.
 func (s *ServiceTestSuite) TestCreateRejectsANamedRootThatIsNotARoot() {
 	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(root(childOU))})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(childOU))})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorInvalidTargetOU.Code, svcErr.Code)
@@ -1757,7 +1782,7 @@ func (s *ServiceTestSuite) TestCreateRejectsANamedRootThatIsNotARoot() {
 // A root organization unit reaching other roots is the ordinary business-to-business case.
 func (s *ServiceTestSuite) TestCreateAllowsARootOwnerToReachAnotherTree() {
 	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(root(otherOU))})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(otherOU))})
 
 	s.Require().Nil(svcErr)
 }
@@ -1766,15 +1791,15 @@ func (s *ServiceTestSuite) TestCreateAllowsARootOwnerToReachAnotherTree() {
 func (s *ServiceTestSuite) TestCreateRejectsCrossTreeReachFromANestedOwner() {
 	tests := []struct {
 		name string
-		req  PolicyRequest
+		req  tidsharing.PolicyRequest
 		// declared routes the row through the declarative path. The cross-tree gate runs there
 		// too, so a declared policy is still refused; it is simply the only way these two grants
 		// reach the gate at all.
 		declared bool
 	}{
-		{"a named foreign root", PolicyRequest{OtherTreeRoots: roots(root(otherOU))}, false},
-		{"every root", PolicyRequest{OtherTreeRoots: allRoots()}, true},
-		{"every organization unit", PolicyRequest{AllUnits: allUnits()}, true},
+		{"a named foreign root", tidsharing.PolicyRequest{OtherTreeRoots: roots(root(otherOU))}, false},
+		{"every root", tidsharing.PolicyRequest{OtherTreeRoots: allRoots()}, true},
+		{"every organization unit", tidsharing.PolicyRequest{AllUnits: allUnits()}, true},
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
@@ -1808,7 +1833,7 @@ func (s *ServiceTestSuite) TestCreateRejectsTheRootOfTheInitiatorsOwnTree() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, tt.owner,
-				PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
+				tidsharing.PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
 
 			s.Require().NotNil(svcErr)
 			s.Equal(ErrorInvalidTargetOU.Code, svcErr.Code)
@@ -1835,7 +1860,7 @@ func (s *ServiceTestSuite) TestAllRootsLeavesOutTheInitiatorsOwnTree() {
 		svc := permissive(nestedOwnerOU)
 
 		p, svcErr := svc.CreateDeclarativePolicy(ctx, testType, testResource, nestedOwnerOU,
-			PolicyRequest{ID: declaredID, OtherTreeRoots: allRoots()})
+			tidsharing.PolicyRequest{ID: declaredID, OtherTreeRoots: allRoots()})
 
 		s.Require().Nil(svcErr)
 		s.Require().NotNil(p.OtherTreeRoots)
@@ -1852,7 +1877,7 @@ func (s *ServiceTestSuite) TestAllRootsLeavesOutTheInitiatorsOwnTree() {
 
 	s.Run("stating the exclusion as well does not record it twice", func() {
 		p, svcErr := permissive(nestedOwnerOU).CreateDeclarativePolicy(ctx, testType, testResource,
-			nestedOwnerOU, PolicyRequest{ID: declaredID, OtherTreeRoots: allRoots(otherOU, rootOU)})
+			nestedOwnerOU, tidsharing.PolicyRequest{ID: declaredID, OtherTreeRoots: allRoots(otherOU, rootOU)})
 
 		s.Require().Nil(svcErr)
 		s.Equal([]string{otherOU, rootOU}, p.OtherTreeRoots.ExcludedOUIDs)
@@ -1862,7 +1887,7 @@ func (s *ServiceTestSuite) TestAllRootsLeavesOutTheInitiatorsOwnTree() {
 	// withhold from it.
 	s.Run("a root has nothing of its own to leave out", func() {
 		p, svcErr := permissive(ownerOU).CreateDeclarativePolicy(ctx, testType, testResource,
-			ownerOU, PolicyRequest{ID: declaredID, OtherTreeRoots: allRoots()})
+			ownerOU, tidsharing.PolicyRequest{ID: declaredID, OtherTreeRoots: allRoots()})
 
 		s.Require().Nil(svcErr)
 		s.Empty(p.OtherTreeRoots.ExcludedOUIDs)
@@ -1877,7 +1902,7 @@ func (s *ServiceTestSuite) TestCreateAllowsCrossTreeReachWhenConfigured() {
 	permissive.RegisterResourceType(&testDeclaration{})
 
 	_, svcErr := permissive.CreatePolicy(context.Background(), testType, testResource,
-		nestedOwnerOU, PolicyRequest{OtherTreeRoots: roots(root(otherOU))})
+		nestedOwnerOU, tidsharing.PolicyRequest{OtherTreeRoots: roots(root(otherOU))})
 
 	s.Require().Nil(svcErr)
 }
@@ -1885,11 +1910,11 @@ func (s *ServiceTestSuite) TestCreateAllowsCrossTreeReachWhenConfigured() {
 // Editing a policy rebuilds its targets, so an edit is not a way around the one-hop rule.
 func (s *ServiceTestSuite) TestUpdateRejectsATargetThatIsNotADirectChild() {
 	created, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU,
-		PolicyRequest{ChildUnits: entry(childOU)})
+		tidsharing.PolicyRequest{ChildUnits: entry(childOU)})
 	s.Require().Nil(svcErr)
 
 	_, svcErr = s.svc.UpdatePolicy(context.Background(), created.ID,
-		PolicyRequest{ChildUnits: entry(grandOU), Version: created.Version})
+		tidsharing.PolicyRequest{ChildUnits: entry(grandOU), Version: created.Version})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorInvalidTargetOU.Code, svcErr.Code)
@@ -1899,10 +1924,10 @@ func (s *ServiceTestSuite) TestUpdateRejectsATargetThatIsNotADirectChild() {
 func (s *ServiceTestSuite) TestUpdateRejectsCrossTreeReachFromANestedOwner() {
 	// childOU owns the resource from inside a tree, and starts by reaching only its own child.
 	created, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, childOU,
-		PolicyRequest{ChildUnits: entry(grandOU)})
+		tidsharing.PolicyRequest{ChildUnits: entry(grandOU)})
 	s.Require().Nil(svcErr)
 
-	_, svcErr = s.svc.UpdatePolicy(context.Background(), created.ID, PolicyRequest{
+	_, svcErr = s.svc.UpdatePolicy(context.Background(), created.ID, tidsharing.PolicyRequest{
 		ChildUnits:     entry(grandOU),
 		OtherTreeRoots: roots(root(otherOU)),
 		Version:        created.Version,
@@ -1923,16 +1948,16 @@ func (s *ServiceTestSuite) TestCreateDeclarativeRejectsInvalidTargets() {
 	tests := []struct {
 		name  string
 		owner string
-		req   PolicyRequest
+		req   tidsharing.PolicyRequest
 		code  string
 	}{
 		{
 			"a grandchild skips a hop", rootOU,
-			PolicyRequest{ChildUnits: entry(grandOU)}, ErrorInvalidTargetOU.Code,
+			tidsharing.PolicyRequest{ChildUnits: entry(grandOU)}, ErrorInvalidTargetOU.Code,
 		},
 		{
 			"a nested owner reaching a foreign tree", nestedOwnerOU,
-			PolicyRequest{OtherTreeRoots: roots(root(otherOU))}, ErrorCrossTreeShareRestricted.Code,
+			tidsharing.PolicyRequest{OtherTreeRoots: roots(root(otherOU))}, ErrorCrossTreeShareRestricted.Code,
 		},
 	}
 	for _, tt := range tests {
@@ -1953,31 +1978,31 @@ func (s *ServiceTestSuite) TestCreateDeclarativeRejectsInvalidTargets() {
 // Every policy names the unit below it and stops there, which makes each named unit a frontier
 // free to hand the resource on in turn. Each unit is covered by exactly one policy, so the bound
 // at the bottom is whatever the tightest step above it allows.
-func (s *ServiceTestSuite) buildFrontierChain() (upper, mid, reshare Policy) {
+func (s *ServiceTestSuite) buildFrontierChain() (upper, mid, reshare tidsharing.Policy) {
 	ctx := context.Background()
 	// Only the owner names a bound; every reshare below inherits it, which is what lets a narrowing
 	// anywhere above show up at the bottom.
-	inherit := map[string]OverlayRule{"assignments": {Editable: true}}
+	inherit := map[string]tidsharing.OverlayRule{"assignments": {Editable: true}}
 
 	_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {Editable: true, AllowedValues: members("a", "b", "c")},
 		}))})
 	s.Require().Nil(svcErr)
 
-	upper, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
+	upper, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
 		ChildUnits:     entryWith(childOU, inherit),
 	})
 	s.Require().Nil(svcErr)
 
-	mid, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
+	mid, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		InitiatingOUID: childOU,
 		ChildUnits:     entryWith(grandOU, inherit),
 	})
 	s.Require().Nil(svcErr)
 
-	reshare, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
+	reshare, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		InitiatingOUID: grandOU,
 		ChildUnits:     entryWith(greatOU, inherit),
 	})
@@ -2004,13 +2029,13 @@ func (s *ServiceTestSuite) resolvedBound(policyID string) []string {
 
 // Narrowing any policy on the chain has to reach the reshare beneath it, however many hops down.
 func (s *ServiceTestSuite) TestUpdateRematerializesDownTheChain() {
-	narrow := map[string]OverlayRule{"assignments": {Editable: true, AllowedValues: members("a")}}
+	narrow := map[string]tidsharing.OverlayRule{"assignments": {Editable: true, AllowedValues: members("a")}}
 
 	s.Run("narrowing the policy two hops up", func() {
 		s.SetupTest()
 		upper, _, reshare := s.buildFrontierChain()
 
-		_, svcErr := s.svc.UpdatePolicy(context.Background(), upper.ID, PolicyRequest{
+		_, svcErr := s.svc.UpdatePolicy(context.Background(), upper.ID, tidsharing.PolicyRequest{
 			InitiatingOUID: rootOU,
 			ChildUnits:     entryWith(childOU, narrow),
 			Version:        upper.Version,
@@ -2024,7 +2049,7 @@ func (s *ServiceTestSuite) TestUpdateRematerializesDownTheChain() {
 		s.SetupTest()
 		_, mid, reshare := s.buildFrontierChain()
 
-		_, svcErr := s.svc.UpdatePolicy(context.Background(), mid.ID, PolicyRequest{
+		_, svcErr := s.svc.UpdatePolicy(context.Background(), mid.ID, tidsharing.PolicyRequest{
 			InitiatingOUID: childOU,
 			ChildUnits:     entryWith(grandOU, narrow),
 			Version:        mid.Version,
@@ -2039,9 +2064,9 @@ func (s *ServiceTestSuite) TestUpdateRematerializesDownTheChain() {
 // would bump their version and fail a concurrent editor holding a perfectly current read.
 func (s *ServiceTestSuite) TestUpdateLeavesUnaffectedPoliciesAtTheirVersion() {
 	upper, _, reshare := s.buildFrontierChain()
-	narrowed := PolicyRequest{
+	narrowed := tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
-		ChildUnits: entryWith(childOU, map[string]OverlayRule{
+		ChildUnits: entryWith(childOU, map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable:      true,
 				AllowedValues: members("a"),
@@ -2077,18 +2102,18 @@ func (s *ServiceTestSuite) TestExportKeepsBothPoliciesWhenIDsCollide() {
 	svc.RegisterResourceType(&testDeclaration{})
 
 	stored, svcErr := svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
 	s.Require().Nil(svcErr)
 
-	declStore.seed(Policy{
+	declStore.seed(tidsharing.Policy{
 		ID:             stored.ID,
 		ResourceType:   testType,
 		ResourceID:     testResource,
 		OwningOUID:     ownerOU,
 		InitiatingOUID: otherOU,
-		Stage:          stageShare,
+		Stage:          tidsharing.StageShare,
 		Declared:       true,
-		OtherTreeRoots: &OtherTreeRoots{Mode: OtherTreeRootsSelected, Units: []string{otherOU}},
+		OtherTreeRoots: &tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsSelected, Units: []string{otherOU}},
 	})
 
 	exported, svcErr := svc.ExportPolicies(context.Background(), testType, testResource)
@@ -2193,16 +2218,16 @@ func (s *ServiceTestSuite) TestOwnerSeesAResourceSharedOnlyElsewhere() {
 // these cover.
 func (s *ServiceTestSuite) TestUpdateHoldsABlanketPolicysRulesToNarrowOnly() {
 	// blanketWith creates the owner's all-children policy, bounded to a and b.
-	blanketWith := func() Policy {
+	blanketWith := func() tidsharing.Policy {
 		s.SetupTest()
-		return s.storedAllChildren(map[string]OverlayRule{
+		return s.storedAllChildren(map[string]tidsharing.OverlayRule{
 			"assignments": {Editable: true, AllowedValues: members("a", "b")},
 		})
 	}
 
 	rejected := []struct {
 		name  string
-		rules map[string]OverlayRule
+		rules map[string]tidsharing.OverlayRule
 		claim string
 	}{
 		{
@@ -2212,12 +2237,12 @@ func (s *ServiceTestSuite) TestUpdateHoldsABlanketPolicysRulesToNarrowOnly() {
 		},
 		{
 			"dropping the bound but keeping the rule",
-			map[string]OverlayRule{"assignments": {Editable: true}},
+			map[string]tidsharing.OverlayRule{"assignments": {Editable: true}},
 			"a rule with no bound reaches the whole universe",
 		},
 		{
 			"growing the bound",
-			map[string]OverlayRule{
+			map[string]tidsharing.OverlayRule{
 				"assignments": {Editable: true, AllowedValues: members("a", "b", "c")},
 			},
 			"c was never within this policy's reach",
@@ -2227,7 +2252,7 @@ func (s *ServiceTestSuite) TestUpdateHoldsABlanketPolicysRulesToNarrowOnly() {
 		s.Run(tt.name, func() {
 			p := blanketWith()
 
-			_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, PolicyRequest{
+			_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, tidsharing.PolicyRequest{
 				InitiatingOUID: rootOU,
 				ChildUnits:     allChildrenWith(tt.rules),
 				Version:        p.Version,
@@ -2242,8 +2267,8 @@ func (s *ServiceTestSuite) TestUpdateHoldsABlanketPolicysRulesToNarrowOnly() {
 		p := blanketWith()
 
 		updated, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID,
-			PolicyRequest{InitiatingOUID: rootOU,
-				ChildUnits: allChildrenWith(map[string]OverlayRule{
+			tidsharing.PolicyRequest{InitiatingOUID: rootOU,
+				ChildUnits: allChildrenWith(map[string]tidsharing.OverlayRule{
 					"assignments": {Editable: true, AllowedValues: members("a")},
 				}), Version: p.Version})
 
@@ -2256,8 +2281,8 @@ func (s *ServiceTestSuite) TestUpdateHoldsABlanketPolicysRulesToNarrowOnly() {
 		p := blanketWith()
 
 		_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID,
-			PolicyRequest{InitiatingOUID: rootOU,
-				ChildUnits: allChildrenWith(map[string]OverlayRule{
+			tidsharing.PolicyRequest{InitiatingOUID: rootOU,
+				ChildUnits: allChildrenWith(map[string]tidsharing.OverlayRule{
 					"assignments": {Editable: false, Value: members("a")},
 				}), Version: p.Version})
 
@@ -2268,22 +2293,22 @@ func (s *ServiceTestSuite) TestUpdateHoldsABlanketPolicysRulesToNarrowOnly() {
 	// top unit holds the resource on terms of its own, so those stay editable both ways.
 	s.Run("a top unit named beside the blanket section may still grow its terms", func() {
 		p := blanketWith()
-		blanketRules := map[string]OverlayRule{
+		blanketRules := map[string]tidsharing.OverlayRule{
 			"assignments": {Editable: true, AllowedValues: members("a", "b")},
 		}
 
-		named, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, PolicyRequest{
+		named, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, tidsharing.PolicyRequest{
 			ChildUnits: allChildrenWith(blanketRules),
-			OtherTreeRoots: roots(rootWith(otherOU, map[string]OverlayRule{
+			OtherTreeRoots: roots(rootWith(otherOU, map[string]tidsharing.OverlayRule{
 				"assignments": {Editable: true, AllowedValues: members("a")},
 			})),
 			Version: p.Version,
 		})
 		s.Require().Nil(svcErr, "a selected section may be stated beside a blanket one")
 
-		_, svcErr = s.svc.UpdatePolicy(context.Background(), p.ID, PolicyRequest{
+		_, svcErr = s.svc.UpdatePolicy(context.Background(), p.ID, tidsharing.PolicyRequest{
 			ChildUnits: allChildrenWith(blanketRules),
-			OtherTreeRoots: roots(rootWith(otherOU, map[string]OverlayRule{
+			OtherTreeRoots: roots(rootWith(otherOU, map[string]tidsharing.OverlayRule{
 				"assignments": {Editable: true, AllowedValues: members("a", "b")},
 			})),
 			Version: named.Version,
@@ -2291,7 +2316,7 @@ func (s *ServiceTestSuite) TestUpdateHoldsABlanketPolicysRulesToNarrowOnly() {
 		s.Require().Nil(svcErr, "the named top unit's terms are not held to the blanket section's rule")
 
 		// The blanket section beside it is still held to its own rule.
-		_, svcErr = s.svc.UpdatePolicy(context.Background(), p.ID, PolicyRequest{
+		_, svcErr = s.svc.UpdatePolicy(context.Background(), p.ID, tidsharing.PolicyRequest{
 			ChildUnits:     allChildren(),
 			OtherTreeRoots: roots(root(otherOU)),
 			Version:        named.Version + 1,
@@ -2306,13 +2331,13 @@ func (s *ServiceTestSuite) TestUpdateHoldsABlanketPolicysRulesToNarrowOnly() {
 // it to its own previous rules would make that one-way.
 func (s *ServiceTestSuite) TestUpdateStillLetsASelectivePolicyWidenItsRules() {
 	p, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {Editable: true, AllowedValues: members("a")},
 		}))})
 	s.Require().Nil(svcErr)
 
 	updated, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID,
-		PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {Editable: true, AllowedValues: members("a", "b")},
 		})), Version: p.Version})
 
@@ -2381,13 +2406,13 @@ func (s *ServiceTestSuite) TestOwnerIsAnsweredOverAStaleCachedDenial() {
 // One policy per organization unit is enforced by the database, not by the check that precedes the
 // insert, so the request that loses the race has to be told which policy already holds the slot.
 func (s *ServiceTestSuite) TestCreateNamesTheWinnerWhenTwoCreatesRace() {
-	winner := Policy{
+	winner := tidsharing.Policy{
 		ID:             "winning-policy",
 		ResourceType:   testType,
 		ResourceID:     testResource,
 		OwningOUID:     ownerOU,
 		InitiatingOUID: ownerOU,
-		Stage:          stageShare,
+		Stage:          tidsharing.StageShare,
 		Version:        1,
 	}
 	s.store.beforeCreate = func() {
@@ -2397,7 +2422,7 @@ func (s *ServiceTestSuite) TestCreateNamesTheWinnerWhenTwoCreatesRace() {
 	}
 
 	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorPolicyExists.Code, svcErr.Code)
@@ -2411,7 +2436,7 @@ func (s *ServiceTestSuite) TestCreateStillReportsAGenuineWriteFailure() {
 	s.store.failNext = errors.New("disk on fire")
 
 	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
@@ -2422,9 +2447,9 @@ func (s *ServiceTestSuite) TestCreateStillReportsAGenuineWriteFailure() {
 func (s *ServiceTestSuite) TestDeleteCleansUpEveryOUBeneathAnAllChildrenTarget() {
 	s.share(nil)
 	reshare, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{
+		tidsharing.PolicyRequest{
 			InitiatingOUID: rootOU,
-			ChildUnits: allChildrenWith(map[string]OverlayRule{
+			ChildUnits: allChildrenWith(map[string]tidsharing.OverlayRule{
 				"assignments": {
 					Editable: true,
 				},
@@ -2446,7 +2471,7 @@ func (s *ServiceTestSuite) TestDeleteCleansUpEveryOUBeneathAnAllChildrenTarget()
 // A blanket target carries no organization unit id at all, so reading the targets alone cleans up
 // nobody. Losing a root also cuts off everything beneath it.
 func (s *ServiceTestSuite) TestDeleteCleansUpAfterABlanketTarget() {
-	p := s.storedAllChildren(map[string]OverlayRule{"assignments": {Editable: true}})
+	p := s.storedAllChildren(map[string]tidsharing.OverlayRule{"assignments": {Editable: true}})
 
 	s.Require().Nil(s.svc.DeletePolicy(context.Background(), p.ID))
 
@@ -2462,9 +2487,9 @@ func (s *ServiceTestSuite) TestDeleteCleansUpAfterABlanketTarget() {
 func (s *ServiceTestSuite) TestDeleteCleansUpBeneathASubtreeTarget() {
 	s.share(nil)
 	p, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{
+		tidsharing.PolicyRequest{
 			InitiatingOUID: rootOU,
-			ChildUnits: children(subtreeWith(childOU, map[string]OverlayRule{
+			ChildUnits: children(subtreeWith(childOU, map[string]tidsharing.OverlayRule{
 				"assignments": {
 					Editable: true,
 				},
@@ -2484,14 +2509,14 @@ func (s *ServiceTestSuite) TestDeleteCleansUpBeneathASubtreeTarget() {
 // Resolution inside a write must not read the cache, or it applies the ceiling as it stood before
 // the edit, and must not populate it, or a rolled-back transaction leaves its state behind.
 func (s *ServiceTestSuite) TestWritesDoNotConsultTheOverlayCache() {
-	overlayMock, overlay := newMockCache[ResolvedOverlay](s.T())
+	overlayMock, overlay := newMockCache[tidsharing.ResolvedOverlay](s.T())
 	hierarchy, enumerator := testResolver(s.T())
 	svc := newSharingService(s.store, nil, hierarchy, enumerator, inlineTx(s.T()), nil, overlayMock, false)
 	svc.RegisterResourceType(&testDeclaration{})
 	ctx := context.Background()
 
 	owner, svcErr := svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {Editable: true, AllowedValues: members("a", "b")},
 		}))})
 	s.Require().Nil(svcErr)
@@ -2499,9 +2524,9 @@ func (s *ServiceTestSuite) TestWritesDoNotConsultTheOverlayCache() {
 	overlay.gets, overlay.sets = 0, 0
 
 	// A reshare resolves its initiator's ceiling, which is exactly the read that used to be cached.
-	_, svcErr = svc.CreatePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
+	_, svcErr = svc.CreatePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
-		ChildUnits: entryWith(childOU, map[string]OverlayRule{
+		ChildUnits: entryWith(childOU, map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable: true,
 			},
@@ -2516,14 +2541,14 @@ func (s *ServiceTestSuite) TestWritesDoNotConsultTheOverlayCache() {
 
 // The cached entry point still caches, so the fix does not simply disable the cache.
 func (s *ServiceTestSuite) TestReadsStillUseTheOverlayCache() {
-	overlayMock, overlay := newMockCache[ResolvedOverlay](s.T())
+	overlayMock, overlay := newMockCache[tidsharing.ResolvedOverlay](s.T())
 	hierarchy, enumerator := testResolver(s.T())
 	svc := newSharingService(s.store, nil, hierarchy, enumerator, inlineTx(s.T()), nil, overlayMock, false)
 	svc.RegisterResourceType(&testDeclaration{})
 	ctx := context.Background()
 
-	_, svcErr := svc.CreatePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	_, svcErr := svc.CreatePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable: true,
 			},
@@ -2562,8 +2587,8 @@ func (s *ServiceTestSuite) TestAHierarchicalFieldWithoutAResolvedDelimiterIsRefu
 			svc.RegisterResourceType(tc.decl)
 
 			_, svcErr := svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-				PolicyRequest{
-					OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+				tidsharing.PolicyRequest{
+					OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 						"permissions": {Editable: false, Value: members("billing")},
 					}))})
 
@@ -2581,16 +2606,24 @@ func (s *ServiceTestSuite) TestHierarchyNarrowingUsesTheResourceTypeDelimiter() 
 		s.SetupTest()
 		ctx := context.Background()
 		_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-			PolicyRequest{
-				OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+			tidsharing.PolicyRequest{
+				OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 					"permissions": {Editable: false, Value: members("billing")},
 				}))})
 		s.Require().Nil(svcErr)
 
-		_, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-			PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entryWith(childOU, map[string]OverlayRule{
-				"permissions": {Editable: false, Value: members(path)},
-			})})
+		_, svcErr = s.svc.CreatePolicy(
+			ctx,
+			testType,
+			testResource,
+			ownerOU,
+			tidsharing.PolicyRequest{
+				InitiatingOUID: rootOU,
+				ChildUnits: entryWith(childOU, map[string]tidsharing.OverlayRule{
+					"permissions": {Editable: false, Value: members(path)},
+				}),
+			},
+		)
 		return svcErr
 	}
 
@@ -2651,7 +2684,7 @@ func (s *ServiceTestSuite) TestResolveStillDefaultsForAReachedOU() {
 }
 
 func (s *ServiceTestSuite) TestListOverlayValuesReturnsWhatEveryUnitHolds() {
-	p := s.storedAllChildren(map[string]OverlayRule{"assignments": {Editable: true}})
+	p := s.storedAllChildren(map[string]tidsharing.OverlayRule{"assignments": {Editable: true}})
 	s.Require().NotNil(p)
 	s.Require().NoError(s.store.SetOverlayValue(
 		context.Background(), testType, testResource, childOU, "assignments", []string{"a"}))
@@ -2677,15 +2710,15 @@ func (s *ServiceTestSuite) TestListOverlayValuesOfAResourceNoUnitHoldsAnyFor() {
 // An edit narrows reach as much as a delete does, so a unit an exclusion carves out has to be
 // cleaned up exactly as one whose policy was removed.
 func (s *ServiceTestSuite) TestUpdateCleansUpAfterAnExclusionRemovesReach() {
-	p := s.storedAllChildren(map[string]OverlayRule{"assignments": {Editable: true}})
+	p := s.storedAllChildren(map[string]tidsharing.OverlayRule{"assignments": {Editable: true}})
 	s.Require().NoError(s.store.SetOverlayValue(
 		context.Background(), testType, testResource, childOU, "assignments", []string{"a"}))
 
 	// The rule is carried through unchanged: leaving it out would be a widening, which a blanket
 	// policy refuses, and this test is about the exclusion rather than the rules.
-	_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, PolicyRequest{
+	_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
-		ChildUnits: allChildrenWith(map[string]OverlayRule{
+		ChildUnits: allChildrenWith(map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable: true,
 			},
@@ -2706,11 +2739,11 @@ func (s *ServiceTestSuite) TestUpdateCleansUpAfterAnExclusionRemovesReach() {
 // A unit that goes dark cannot hold up what it shared onward, so the loss has to follow the
 // reshares it issued rather than stopping at the edited policy's own targets.
 func (s *ServiceTestSuite) TestCleanUpCascadesThroughReshares() {
-	owner := s.share(map[string]OverlayRule{"assignments": {Editable: true}})
+	owner := s.share(map[string]tidsharing.OverlayRule{"assignments": {Editable: true}})
 	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{
+		tidsharing.PolicyRequest{
 			InitiatingOUID: rootOU,
-			ChildUnits: children(unitWith(childOU, map[string]OverlayRule{
+			ChildUnits: children(unitWith(childOU, map[string]tidsharing.OverlayRule{
 				"assignments": {
 					Editable: true,
 				},
@@ -2738,8 +2771,8 @@ func (s *ServiceTestSuite) TestCleanUpCascadesThroughReshares() {
 func (s *ServiceTestSuite) TestAUnitReachedTwiceByOneCascadeIsNotifiedOnce() {
 	ctx := context.Background()
 	// The owner's target carries rootOU's whole subtree, so childOU is covered by it directly.
-	owner, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	owner, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable: true,
 			},
@@ -2748,9 +2781,9 @@ func (s *ServiceTestSuite) TestAUnitReachedTwiceByOneCascadeIsNotifiedOnce() {
 	s.Require().Nil(svcErr)
 	// And rootOU names childOU again in a reshare of its own, so the cascade reaches it a second
 	// time when rootOU goes dark.
-	_, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
+	_, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
-		ChildUnits: children(subtreeWith(childOU, map[string]OverlayRule{
+		ChildUnits: children(subtreeWith(childOU, map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable: true,
 			},
@@ -2782,7 +2815,7 @@ func (s *ServiceTestSuite) TestOverlayCleanupIsOverridablePerResourceType() {
 	svc.RegisterResourceType(decl)
 
 	p, svcErr := svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
 	s.Require().Nil(svcErr)
 	s.Require().NoError(store.SetOverlayValue(
 		context.Background(), testType, testResource, rootOU, "assignments", []string{"a"}))
@@ -2800,8 +2833,8 @@ type ownerlessDeclaration struct {
 	fields []FieldDeclaration
 }
 
-func (d *ownerlessDeclaration) ResourceType() ResourceType { return testType }
-func (d *ownerlessDeclaration) Fields() []FieldDeclaration { return d.fields }
+func (d *ownerlessDeclaration) ResourceType() tidsharing.ResourceType { return testType }
+func (d *ownerlessDeclaration) Fields() []FieldDeclaration            { return d.fields }
 
 // A type that cannot answer who owns a resource is refused at registration rather than onboarded.
 //
@@ -2817,7 +2850,7 @@ func (s *ServiceTestSuite) TestATypeThatCannotResolveOwnershipIsNotRegistered() 
 
 	svc.RegisterResourceType(&ownerlessDeclaration{})
 
-	_, svcErr := svc.CreatePolicy(ctx, testType, testResource, rootOU, PolicyRequest{
+	_, svcErr := svc.CreatePolicy(ctx, testType, testResource, rootOU, tidsharing.PolicyRequest{
 		ChildUnits: entry(childOU),
 	})
 	s.Require().NotNil(svcErr, "the type never registered, so nothing can be shared for it")
@@ -2830,7 +2863,7 @@ func (s *ServiceTestSuite) TestATypeThatCannotResolveOwnershipIsNotRegistered() 
 func (s *ServiceTestSuite) TestResolveOverlayRulesNeverServesTheOwnerAStaleDenial() {
 	decl := &unresolvedOwnerDeclaration{}
 	hierarchy, enumerator := testResolver(s.T())
-	overlayMock, overlay := newMockCache[ResolvedOverlay](s.T())
+	overlayMock, overlay := newMockCache[tidsharing.ResolvedOverlay](s.T())
 	svc := newSharingService(mustMockStore(s.T()), nil, hierarchy, enumerator, inlineTx(s.T()), nil, overlayMock, false)
 	svc.RegisterResourceType(decl)
 
@@ -2851,7 +2884,7 @@ func (s *ServiceTestSuite) TestResolveOverlayRulesNeverServesTheOwnerAStaleDenia
 // Everyone else keeps their cached answer, because it never depended on ownership being resolvable.
 func (s *ServiceTestSuite) TestResolveOverlayRulesStillServesTheCacheToNonOwners() {
 	hierarchy, enumerator := testResolver(s.T())
-	overlayMock, overlay := newMockCache[ResolvedOverlay](s.T())
+	overlayMock, overlay := newMockCache[tidsharing.ResolvedOverlay](s.T())
 	svc := newSharingService(s.store, nil, hierarchy, enumerator, inlineTx(s.T()), nil, overlayMock, false)
 	svc.RegisterResourceType(s.decl)
 
@@ -2869,17 +2902,17 @@ func (s *ServiceTestSuite) TestResolveOverlayRulesStillServesTheCacheToNonOwners
 // it would bump a version nothing changed, and the next concurrent editor holding a current read of
 // that reshare would fail on a mismatch it had no part in.
 func (s *ServiceTestSuite) TestRematerializeLeavesARuleLessReshareAlone() {
-	owner := s.share(map[string]OverlayRule{"assignments": {Editable: true}})
+	owner := s.share(map[string]tidsharing.OverlayRule{"assignments": {Editable: true}})
 
 	reshare, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{InitiatingOUID: rootOU, ChildUnits: children(unit(childOU))})
+		tidsharing.PolicyRequest{InitiatingOUID: rootOU, ChildUnits: children(unit(childOU))})
 	s.Require().Nil(svcErr)
 	s.Require().Empty(reshare.Rules, "this reshare carries no overlay rules at all")
 	versionBefore := s.store.policies[reshare.ID].Version
 
 	// Edit the owner's policy, which re-materializes every reshare of the resource.
-	_, svcErr = s.svc.UpdatePolicy(context.Background(), owner.ID, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	_, svcErr = s.svc.UpdatePolicy(context.Background(), owner.ID, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable: true,
 			},
@@ -2922,7 +2955,7 @@ func (s *ServiceTestSuite) TestAllChildUnitsMayOnlyExcludeADirectChild() {
 			s.share(nil)
 
 			_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-				PolicyRequest{InitiatingOUID: rootOU, ChildUnits: allChildren(tt.excluded)})
+				tidsharing.PolicyRequest{InitiatingOUID: rootOU, ChildUnits: allChildren(tt.excluded)})
 
 			if tt.wantCode == "" {
 				s.Require().Nil(svcErr)
@@ -2938,13 +2971,13 @@ func (s *ServiceTestSuite) TestAllChildUnitsMayOnlyExcludeADirectChild() {
 // reached at its top unit and no deeper, so a unit below one is not there to withhold.
 func (s *ServiceTestSuite) TestEveryTreeMayOnlyExcludeATopUnit() {
 	_, svcErr := s.declarative().CreateDeclarativePolicy(context.Background(), testType, testResource,
-		ownerOU, PolicyRequest{ID: declaredID, OtherTreeRoots: allRoots(childOU)})
+		ownerOU, tidsharing.PolicyRequest{ID: declaredID, OtherTreeRoots: allRoots(childOU)})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorExclusionOutOfReach.Code, svcErr.Code)
 
 	declared, svcErr := s.declarative().CreateDeclarativePolicy(context.Background(), testType,
-		testResource, ownerOU, PolicyRequest{ID: declaredID, OtherTreeRoots: allRoots(rootOU)})
+		testResource, ownerOU, tidsharing.PolicyRequest{ID: declaredID, OtherTreeRoots: allRoots(rootOU)})
 
 	s.Require().Nil(svcErr)
 	s.Require().NotNil(declared.OtherTreeRoots)
@@ -2962,7 +2995,7 @@ func (s *ServiceTestSuite) TestEveryTreeMayOnlyExcludeATopUnit() {
 // to say about what it may carve out: any unit at all is a valid thing for it to withhold.
 func (s *ServiceTestSuite) TestDeploymentWidePolicyMayExcludeAnyUnit() {
 	_, svcErr := s.declarative().CreateDeclarativePolicy(context.Background(), testType, testResource,
-		ownerOU, PolicyRequest{
+		ownerOU, tidsharing.PolicyRequest{
 			ID:       declaredID,
 			AllUnits: allUnits(otherOU, grandOU),
 		})
@@ -2977,14 +3010,14 @@ func (s *ServiceTestSuite) TestEditCannotReachPastAUnitThatSharedOn() {
 	s.share(nil)
 
 	upper, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entry(childOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entry(childOU)})
 	s.Require().Nil(svcErr)
 
 	_, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
 	s.Require().Nil(svcErr)
 
-	_, svcErr = s.svc.UpdatePolicy(ctx, upper.ID, PolicyRequest{
+	_, svcErr = s.svc.UpdatePolicy(ctx, upper.ID, tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
 		ChildUnits:     children(subtree(childOU)),
 		Version:        upper.Version,
@@ -3008,20 +3041,24 @@ func (s *ServiceTestSuite) TestOnlyAGrantThatCarriesOnPastAUnitReachesIt() {
 		nestedOwnerOU: {rootOU, nestedOwnerOU},
 		otherOU:       {otherOU},
 	}
-	issuedByRoot := func(p Policy) []grant {
+	issuedByRoot := func(p tidsharing.Policy) []grant {
 		p.InitiatingOUID = rootOU
-		return p.grants()
+		return policyGrants(p)
 	}
 	allChildUnits := func(excluded ...string) []grant {
-		return issuedByRoot(Policy{ChildUnits: &ChildUnits{Mode: ChildUnitsAll, ExcludedOUIDs: excluded}})
+		return issuedByRoot(
+			tidsharing.Policy{
+				ChildUnits: &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsAll, ExcludedOUIDs: excluded},
+			},
+		)
 	}
-	namedChild := func(reach UnitReach) []grant {
-		return issuedByRoot(Policy{ChildUnits: &ChildUnits{
-			Mode: ChildUnitsSelected, Units: []ChildUnit{{OUID: childOU, Reach: reach}},
+	namedChild := func(reach tidsharing.UnitReach) []grant {
+		return issuedByRoot(tidsharing.Policy{ChildUnits: &tidsharing.ChildUnits{
+			Mode: tidsharing.ChildUnitsSelected, Units: []tidsharing.ChildUnit{{OUID: childOU, Reach: reach}},
 		}})
 	}
 	allUnits := func(excluded ...string) []grant {
-		return issuedByRoot(Policy{AllUnits: &AllUnits{ExcludedOUIDs: excluded}})
+		return issuedByRoot(tidsharing.Policy{AllUnits: &tidsharing.AllUnits{ExcludedOUIDs: excluded}})
 	}
 
 	tests := []struct {
@@ -3036,16 +3073,16 @@ func (s *ServiceTestSuite) TestOnlyAGrantThatCarriesOnPastAUnitReachesIt() {
 		{"an excluded child is not reached", allChildUnits(childOU), childOU, false},
 		{"nor is anything beneath it", allChildUnits(childOU), grandOU, false},
 		{"its sibling still is", allChildUnits(childOU), nestedOwnerOU, true},
-		{"a child named with its subtree is reached", namedChild(ReachSubtree), childOU, true},
-		{"and so is what lies beneath it", namedChild(ReachSubtree), grandOU, true},
-		{"a child named alone is where the grant stops", namedChild(ReachUnit), childOU, false},
+		{"a child named with its subtree is reached", namedChild(tidsharing.ReachSubtree), childOU, true},
+		{"and so is what lies beneath it", namedChild(tidsharing.ReachSubtree), grandOU, true},
+		{"a child named alone is where the grant stops", namedChild(tidsharing.ReachUnit), childOU, false},
 		{"all units reaches any unit", allUnits(), otherOU, true},
 		{"all units does not reach a unit it excludes", allUnits(childOU), childOU, false},
 		{"nor a unit beneath one it excludes", allUnits(childOU), grandOU, false},
 		{
 			"a named root is where the grant stops",
-			issuedByRoot(Policy{OtherTreeRoots: &OtherTreeRoots{
-				Mode: OtherTreeRootsSelected, Units: []string{otherOU},
+			issuedByRoot(tidsharing.Policy{OtherTreeRoots: &tidsharing.OtherTreeRoots{
+				Mode: tidsharing.OtherTreeRootsSelected, Units: []string{otherOU},
 			}}),
 			otherOU, false,
 		},
@@ -3063,10 +3100,10 @@ func (s *ServiceTestSuite) TestEditMayWidenWhenNothingWasSharedOn() {
 	s.share(nil)
 
 	upper, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entry(childOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entry(childOU)})
 	s.Require().Nil(svcErr)
 
-	_, svcErr = s.svc.UpdatePolicy(ctx, upper.ID, PolicyRequest{
+	_, svcErr = s.svc.UpdatePolicy(ctx, upper.ID, tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
 		ChildUnits:     children(subtree(childOU)),
 		Version:        upper.Version,
@@ -3118,8 +3155,8 @@ func (s *ServiceTestSuite) TestMemberRefusalRevealsNothingAboutTheMember() {
 
 	refuse := func(member string) *tidcommon.ServiceError {
 		_, svcErr := svc.CreatePolicy(context.Background(), testType, testResource+member, ownerOU,
-			PolicyRequest{
-				OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+			tidsharing.PolicyRequest{
+				OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 					"assignments": {Editable: true, AllowedValues: members(member)},
 				}))})
 		s.Require().NotNil(svcErr, member+" is refused by the resource type")
@@ -3152,7 +3189,7 @@ func (s *ServiceTestSuite) TestAFailedMemberCheckIsNotReportedAsARefusal() {
 	svc.RegisterResourceType(decl)
 
 	_, svcErr := svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {Editable: true, AllowedValues: members("unreachable")},
 		}))})
 
@@ -3168,10 +3205,10 @@ func (s *ServiceTestSuite) TestDeleteCleansUpOUsReachedOnlyThroughACascadedResha
 	ctx := context.Background()
 	// rootOU owns the resource, so its policy can name childOU alone: reach stops at childOU.
 	owner, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, rootOU,
-		PolicyRequest{ChildUnits: entry(childOU)})
+		tidsharing.PolicyRequest{ChildUnits: entry(childOU)})
 	s.Require().Nil(svcErr)
 	_, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
 	s.Require().Nil(svcErr)
 
 	// grandOU holds a value of its own, which is what cleanup exists to remove.
@@ -3202,7 +3239,7 @@ func (s *ServiceTestSuite) TestCleanupCoversFieldsNoPolicyNamed() {
 	ctx := context.Background()
 	// The owner's policy names one field only. "permissions" is declared with a default and is
 	// never mentioned by any policy here.
-	owner := s.share(map[string]OverlayRule{"assignments": {Editable: true}})
+	owner := s.share(map[string]tidsharing.OverlayRule{"assignments": {Editable: true}})
 
 	s.Require().NoError(s.store.SetOverlayValue(ctx, testType, testResource, rootOU, "assignments",
 		[]string{"a"}))
@@ -3234,12 +3271,12 @@ func (s *ServiceTestSuite) TestEvaluationNeverReadsThroughThePagedListing() {
 	// Every path that asks a coverage question: the create's frontier check, the edit's, the
 	// re-materialization an edit and a delete each trigger, and a plain visibility read.
 	reshare, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entry(childOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entry(childOU)})
 	s.Require().Nil(svcErr)
 	visible, svcErr := s.svc.IsVisible(ctx, testType, testResource, childOU)
 	s.Require().Nil(svcErr)
 	s.True(visible)
-	_, svcErr = s.svc.UpdatePolicy(ctx, owner.ID, PolicyRequest{
+	_, svcErr = s.svc.UpdatePolicy(ctx, owner.ID, tidsharing.PolicyRequest{
 		OtherTreeRoots: roots(root(rootOU)),
 		Version:        owner.Version,
 	})
@@ -3265,7 +3302,7 @@ func (s *ServiceTestSuite) TestPagingWalksEveryPolicyExactlyOnce() {
 		{rootOU, childOU},
 		{childOU, grandOU},
 	} {
-		_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
+		_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
 			InitiatingOUID: reshare.initiator, ChildUnits: entry(reshare.target),
 		})
 		s.Require().Nil(svcErr)
@@ -3398,12 +3435,12 @@ func (s *ServiceTestSuite) TestAFailedListingIsNotAnEmptyPage() {
 // request veto the owner, which AC9.4 does not permit.
 func (s *ServiceTestSuite) TestOwnerMayTightenPastAReshareThatAskedForMore() {
 	ctx := context.Background()
-	owner := s.share(map[string]OverlayRule{
+	owner := s.share(map[string]tidsharing.OverlayRule{
 		"assignments": {Editable: true, AllowedValues: members("a", "b", "c")},
 	})
-	reshare, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
+	reshare, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
-		ChildUnits: entryWith(childOU, map[string]OverlayRule{
+		ChildUnits: entryWith(childOU, map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable:      true,
 				AllowedValues: members("b", "c"),
@@ -3413,8 +3450,8 @@ func (s *ServiceTestSuite) TestOwnerMayTightenPastAReshareThatAskedForMore() {
 	s.Require().Nil(svcErr)
 	s.Require().Equal([]string{"b", "c"}, s.resolvedBound(reshare.ID))
 
-	updated, svcErr := s.svc.UpdatePolicy(ctx, owner.ID, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	updated, svcErr := s.svc.UpdatePolicy(ctx, owner.ID, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable:      true,
 				AllowedValues: members("a", "b"),
@@ -3427,8 +3464,8 @@ func (s *ServiceTestSuite) TestOwnerMayTightenPastAReshareThatAskedForMore() {
 		"the reshare keeps only what both the old request and the new ceiling allow")
 
 	// Widening back restores what the clamp took, which is why the request is stored alongside it.
-	_, svcErr = s.svc.UpdatePolicy(ctx, owner.ID, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	_, svcErr = s.svc.UpdatePolicy(ctx, owner.ID, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable:      true,
 				AllowedValues: members("a", "b", "c"),
@@ -3445,9 +3482,9 @@ func (s *ServiceTestSuite) TestOwnerMayTightenPastAReshareThatAskedForMore() {
 // stored row, and what an organization unit it reached may do instead is issue a policy of its own.
 func (s *ServiceTestSuite) TestADeclaredPolicyCannotBeEditedThroughTheAPI() {
 	ctx := context.Background()
-	declared := s.declaredBlanket(PolicyRequest{AllUnits: allUnits(childOU)})
+	declared := s.declaredBlanket(tidsharing.PolicyRequest{AllUnits: allUnits(childOU)})
 
-	_, svcErr := s.svc.UpdatePolicy(ctx, declared.ID, PolicyRequest{
+	_, svcErr := s.svc.UpdatePolicy(ctx, declared.ID, tidsharing.PolicyRequest{
 		AllUnits: allUnits(),
 		Version:  declared.Version,
 	})
@@ -3464,14 +3501,14 @@ func (s *ServiceTestSuite) TestADeclaredPolicyCannotBeEditedThroughTheAPI() {
 // blanket policy: the file is the source of truth, so the same policy comes back without it.
 func (s *ServiceTestSuite) TestReapplyingADeclarationDropsAnExclusion() {
 	ctx := context.Background()
-	s.declaredBlanket(PolicyRequest{AllUnits: allUnits(childOU)})
+	s.declaredBlanket(tidsharing.PolicyRequest{AllUnits: allUnits(childOU)})
 
 	visible, svcErr := s.svc.IsVisible(ctx, testType, testResource, childOU)
 	s.Require().Nil(svcErr)
 	s.Require().False(visible, "childOU is excluded to begin with")
 
 	again, svcErr := s.svc.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{ID: declaredID, AllUnits: allUnits()})
+		tidsharing.PolicyRequest{ID: declaredID, AllUnits: allUnits()})
 	s.Require().Nil(svcErr, "re-applying the file must replace what it declared, not collide with it")
 	s.Require().NotNil(again.AllUnits)
 	s.Empty(again.AllUnits.ExcludedOUIDs)
@@ -3492,12 +3529,12 @@ func (s *ServiceTestSuite) TestAReshareRecordsADeclaredParent() {
 	// rootOU owns the resource and its declaration names childOU alone, which makes childOU a
 	// frontier free to reshare.
 	declared, svcErr := s.svc.CreateDeclarativePolicy(ctx, testType, testResource, rootOU,
-		PolicyRequest{ID: declaredID, ChildUnits: entry(childOU)})
+		tidsharing.PolicyRequest{ID: declaredID, ChildUnits: entry(childOU)})
 	s.Require().Nil(svcErr)
 	s.Require().Equal(declaredID, declared.ID, "the declaration's own id is what the policy carries")
 
 	reshare, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
 	s.Require().Nil(svcErr)
 
 	s.Equal(declaredID, reshare.ParentPolicyID,
@@ -3507,7 +3544,7 @@ func (s *ServiceTestSuite) TestAReshareRecordsADeclaredParent() {
 // The id has to come from the file, because nothing else survives a restart.
 func (s *ServiceTestSuite) TestADeclarationWithoutAnIDIsRefused() {
 	_, svcErr := s.svc.CreateDeclarativePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{AllUnits: allUnits()})
+		tidsharing.PolicyRequest{AllUnits: allUnits()})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorDeclaredPolicyIDRequired.Code, svcErr.Code)
@@ -3516,10 +3553,10 @@ func (s *ServiceTestSuite) TestADeclarationWithoutAnIDIsRefused() {
 // Two declarations sharing one id would re-parent each other's reshares.
 func (s *ServiceTestSuite) TestTwoDeclarationsCannotShareAnID() {
 	ctx := context.Background()
-	s.declaredBlanket(PolicyRequest{AllUnits: allUnits()})
+	s.declaredBlanket(tidsharing.PolicyRequest{AllUnits: allUnits()})
 
 	_, svcErr := s.svc.CreateDeclarativePolicy(ctx, testType, "another-resource", ownerOU,
-		PolicyRequest{ID: declaredID, AllUnits: allUnits()})
+		tidsharing.PolicyRequest{ID: declaredID, AllUnits: allUnits()})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorDeclaredPolicyIDConflict.Code, svcErr.Code)
@@ -3529,10 +3566,10 @@ func (s *ServiceTestSuite) TestTwoDeclarationsCannotShareAnID() {
 // conflict, and what keeps the reshares beneath it pointing at the same policy.
 func (s *ServiceTestSuite) TestReapplyingADeclarationKeepsItsID() {
 	ctx := context.Background()
-	first := s.declaredBlanket(PolicyRequest{AllUnits: allUnits(childOU)})
+	first := s.declaredBlanket(tidsharing.PolicyRequest{AllUnits: allUnits(childOU)})
 
 	again, svcErr := s.svc.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{ID: declaredID, AllUnits: allUnits()})
+		tidsharing.PolicyRequest{ID: declaredID, AllUnits: allUnits()})
 
 	s.Require().Nil(svcErr)
 	s.Equal(first.ID, again.ID)
@@ -3543,10 +3580,10 @@ func (s *ServiceTestSuite) TestReapplyingADeclarationKeepsItsID() {
 func (s *ServiceTestSuite) TestDeleteRemovesTheReshareRowsBeneathIt() {
 	ctx := context.Background()
 	owner, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, rootOU,
-		PolicyRequest{ChildUnits: entry(childOU)})
+		tidsharing.PolicyRequest{ChildUnits: entry(childOU)})
 	s.Require().Nil(svcErr)
 	reshare, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
 	s.Require().Nil(svcErr)
 
 	s.Require().Nil(s.svc.DeletePolicy(ctx, owner.ID))
@@ -3565,10 +3602,10 @@ func (s *ServiceTestSuite) TestAnOrphanedReshareGrantsNothing() {
 	ctx := context.Background()
 	// rootOU's file declares a policy naming childOU, and childOU reshares to grandOU beneath it.
 	_, svcErr := s.svc.CreateDeclarativePolicy(ctx, testType, testResource, rootOU,
-		PolicyRequest{ID: declaredID, ChildUnits: entry(childOU)})
+		tidsharing.PolicyRequest{ID: declaredID, ChildUnits: entry(childOU)})
 	s.Require().Nil(svcErr)
 	_, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
 	s.Require().Nil(svcErr)
 
 	visible, svcErr := s.svc.IsVisible(ctx, testType, testResource, grandOU)
@@ -3596,16 +3633,16 @@ func (s *ServiceTestSuite) TestAnOrphanedReshareGrantsNothing() {
 func (s *ServiceTestSuite) TestAnOrphanedReshareCannotShareOnward() {
 	ctx := context.Background()
 	_, svcErr := s.svc.CreateDeclarativePolicy(ctx, testType, testResource, rootOU,
-		PolicyRequest{ID: declaredID, ChildUnits: entry(childOU)})
+		tidsharing.PolicyRequest{ID: declaredID, ChildUnits: entry(childOU)})
 	s.Require().Nil(svcErr)
 	_, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
 	s.Require().Nil(svcErr)
 
 	s.declStore.policies = nil
 
 	_, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: grandOU, ChildUnits: entry(greatOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: grandOU, ChildUnits: entry(greatOU)})
 
 	s.Require().NotNil(svcErr, "grandOU's own visibility came through an orphan")
 	s.Equal(ErrorNotShared.Code, svcErr.Code)
@@ -3615,11 +3652,11 @@ func (s *ServiceTestSuite) TestAnOrphanedReshareCannotShareOnward() {
 // deleted: the reshares beneath it were never wrong, only unsupported.
 func (s *ServiceTestSuite) TestRestoringADeclarationRevivesTheBranch() {
 	ctx := context.Background()
-	declared := PolicyRequest{ID: declaredID, ChildUnits: entry(childOU)}
+	declared := tidsharing.PolicyRequest{ID: declaredID, ChildUnits: entry(childOU)}
 	_, svcErr := s.svc.CreateDeclarativePolicy(ctx, testType, testResource, rootOU, declared)
 	s.Require().Nil(svcErr)
 	_, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
 	s.Require().Nil(svcErr)
 
 	s.declStore.policies = nil
@@ -3641,8 +3678,8 @@ func (s *ServiceTestSuite) TestRestoringADeclarationRevivesTheBranch() {
 // naming the finer field would be a way around the lock.
 func (s *ServiceTestSuite) TestALockedCoarseFieldLocksTheFieldThatFallsBackToIt() {
 	ctx := context.Background()
-	_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable: false,
 			},
@@ -3665,7 +3702,7 @@ func (s *ServiceTestSuite) TestALockedCoarseFieldLocksTheFieldThatFallsBackToIt(
 func (s *ServiceTestSuite) TestAFieldNamedDirectlyBeatsItsFallback() {
 	ctx := context.Background()
 	_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments":      {Editable: true, AllowedValues: members("a", "b")},
 			"assignments.user": {Editable: true, AllowedValues: members("a")},
 		}))})
@@ -3682,8 +3719,8 @@ func (s *ServiceTestSuite) TestAFieldNamedDirectlyBeatsItsFallback() {
 // cannot hand the finer one on as editable, which would launder the lock through a reshare.
 func (s *ServiceTestSuite) TestALockedCoarseFieldCannotBeLaunderedThroughTheFinerOne() {
 	ctx := context.Background()
-	_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable: false,
 			},
@@ -3691,9 +3728,9 @@ func (s *ServiceTestSuite) TestALockedCoarseFieldCannotBeLaunderedThroughTheFine
 	})
 	s.Require().Nil(svcErr)
 
-	_, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
+	_, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
-		ChildUnits: entryWith(childOU, map[string]OverlayRule{
+		ChildUnits: entryWith(childOU, map[string]tidsharing.OverlayRule{
 			"assignments.user": {
 				Editable: true,
 			},
@@ -3710,18 +3747,26 @@ func (s *ServiceTestSuite) TestALockedCoarseFieldCannotBeLaunderedThroughTheFine
 // dead policy against the type's defaults, which can be wider than the ceiling it actually held.
 func (s *ServiceTestSuite) TestAnEditDoesNotRewriteAPolicyItIsAboutToKill() {
 	ctx := context.Background()
-	owner := s.share(map[string]OverlayRule{
+	owner := s.share(map[string]tidsharing.OverlayRule{
 		"assignments": {Editable: true, AllowedValues: members("a", "b", "c")},
 	})
-	reshare, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entryWith(childOU, map[string]OverlayRule{
-			"assignments": {Editable: true, AllowedValues: members("a", "b", "c")},
-		})})
+	reshare, svcErr := s.svc.CreatePolicy(
+		ctx,
+		testType,
+		testResource,
+		ownerOU,
+		tidsharing.PolicyRequest{
+			InitiatingOUID: rootOU,
+			ChildUnits: entryWith(childOU, map[string]tidsharing.OverlayRule{
+				"assignments": {Editable: true, AllowedValues: members("a", "b", "c")},
+			}),
+		},
+	)
 	s.Require().Nil(svcErr)
 
 	// The owner narrows, so the reshare is clamped to [a] while its request still asks for [a b c].
-	owner, svcErr = s.svc.UpdatePolicy(ctx, owner.ID, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	owner, svcErr = s.svc.UpdatePolicy(ctx, owner.ID, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable:      true,
 				AllowedValues: members("a"),
@@ -3736,8 +3781,8 @@ func (s *ServiceTestSuite) TestAnEditDoesNotRewriteAPolicyItIsAboutToKill() {
 	s.store.replaced = nil
 
 	// Now the owner moves the target away, so rootOU loses the resource in this same edit.
-	_, svcErr = s.svc.UpdatePolicy(ctx, owner.ID, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(otherOU, map[string]OverlayRule{
+	_, svcErr = s.svc.UpdatePolicy(ctx, owner.ID, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(otherOU, map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable:      true,
 				AllowedValues: members("a"),
@@ -3763,10 +3808,10 @@ func (s *ServiceTestSuite) TestAnEditDoesNotRewriteAPolicyItIsAboutToKill() {
 
 // shareWithRule shares the resource to rootOU under one rule for "assignments", which is the setup
 // every overlay value test starts from.
-func (s *ServiceTestSuite) shareWithRule(rule OverlayRule) {
+func (s *ServiceTestSuite) shareWithRule(rule tidsharing.OverlayRule) {
 	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{
-			OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+		tidsharing.PolicyRequest{
+			OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 				"assignments": rule,
 			})),
 		})
@@ -3776,7 +3821,7 @@ func (s *ServiceTestSuite) shareWithRule(rule OverlayRule) {
 // A value the rule permits is stored and comes back as the organization unit's own, which is the
 // whole point of an editable field: the unit holds something the owner did not choose for it.
 func (s *ServiceTestSuite) TestAnOrganizationUnitChoosesItsOwnValue() {
-	s.shareWithRule(OverlayRule{Editable: true, AllowedValues: members("a", "b", "c")})
+	s.shareWithRule(tidsharing.OverlayRule{Editable: true, AllowedValues: members("a", "b", "c")})
 	ctx := context.Background()
 
 	s.Require().Nil(s.svc.SetOverlayValue(ctx, testType, testResource, rootOU, "assignments",
@@ -3793,7 +3838,7 @@ func (s *ServiceTestSuite) TestAnOrganizationUnitChoosesItsOwnValue() {
 // A unit that has chosen nothing holds what the rule carries, not an empty set. The two are
 // different answers: one is "the owner shared this", the other is "the unit cleared it".
 func (s *ServiceTestSuite) TestAnUnchosenFieldHoldsTheRuleValue() {
-	s.shareWithRule(OverlayRule{Editable: true, Value: members("a", "b")})
+	s.shareWithRule(tidsharing.OverlayRule{Editable: true, Value: members("a", "b")})
 
 	resolved, svcErr := s.svc.ResolveOverlayValues(context.Background(), testType, testResource, rootOU)
 	s.Require().Nil(svcErr)
@@ -3804,7 +3849,7 @@ func (s *ServiceTestSuite) TestAnUnchosenFieldHoldsTheRuleValue() {
 // The rule's own bound is enforced at write time rather than silently trimmed, so a unit is never
 // left believing it holds a value that was never stored.
 func (s *ServiceTestSuite) TestAValueOutsideTheAllowedSetIsRefused() {
-	s.shareWithRule(OverlayRule{Editable: true, AllowedValues: members("a", "b")})
+	s.shareWithRule(tidsharing.OverlayRule{Editable: true, AllowedValues: members("a", "b")})
 
 	svcErr := s.svc.SetOverlayValue(context.Background(), testType, testResource, rootOU,
 		"assignments", []string{"a", "z"})
@@ -3816,7 +3861,7 @@ func (s *ServiceTestSuite) TestAValueOutsideTheAllowedSetIsRefused() {
 // Exclusions are subtracted last, so a member the rule carved out is refused even though the menu
 // still covers it. Without this the carve-out would be advisory.
 func (s *ServiceTestSuite) TestAnExcludedMemberIsRefused() {
-	s.shareWithRule(OverlayRule{
+	s.shareWithRule(tidsharing.OverlayRule{
 		Editable:       true,
 		AllowedValues:  members("a", "b", "c"),
 		ExcludedValues: members("b"),
@@ -3833,7 +3878,7 @@ func (s *ServiceTestSuite) TestAnExcludedMemberIsRefused() {
 // applied: the rule carries them rather than baking them into its value, so nothing removes them
 // until a value is read.
 func (s *ServiceTestSuite) TestAnExcludedMemberIsDroppedFromTheRuleValue() {
-	s.shareWithRule(OverlayRule{
+	s.shareWithRule(tidsharing.OverlayRule{
 		Editable:       true,
 		Value:          members("a", "b"),
 		ExcludedValues: members("b"),
@@ -3848,7 +3893,7 @@ func (s *ServiceTestSuite) TestAnExcludedMemberIsDroppedFromTheRuleValue() {
 // A pinned field is the owner's decision, not an opening position, so there is nothing for the
 // target to write.
 func (s *ServiceTestSuite) TestAPinnedFieldCannotBeWritten() {
-	s.shareWithRule(OverlayRule{Editable: false, Value: members("a")})
+	s.shareWithRule(tidsharing.OverlayRule{Editable: false, Value: members("a")})
 
 	svcErr := s.svc.SetOverlayValue(context.Background(), testType, testResource, rootOU,
 		"assignments", []string{"a"})
@@ -3859,7 +3904,7 @@ func (s *ServiceTestSuite) TestAPinnedFieldCannotBeWritten() {
 
 // A unit the resource never reached holds nothing, and must not be able to write as though it did.
 func (s *ServiceTestSuite) TestAnOrganizationUnitOutsideTheShareCannotWrite() {
-	s.shareWithRule(OverlayRule{Editable: true})
+	s.shareWithRule(tidsharing.OverlayRule{Editable: true})
 	ctx := context.Background()
 
 	svcErr := s.svc.SetOverlayValue(ctx, testType, testResource, otherOU, "assignments", []string{"a"})
@@ -3875,7 +3920,7 @@ func (s *ServiceTestSuite) TestAnOrganizationUnitOutsideTheShareCannotWrite() {
 // A field the resource type does not declare is rejected before any resolution, since there is no
 // rule that could govern it.
 func (s *ServiceTestSuite) TestAnUndeclaredFieldCannotBeWritten() {
-	s.shareWithRule(OverlayRule{Editable: true})
+	s.shareWithRule(tidsharing.OverlayRule{Editable: true})
 
 	svcErr := s.svc.SetOverlayValue(context.Background(), testType, testResource, rootOU,
 		"nonexistent", []string{"a"})
@@ -3890,7 +3935,7 @@ func (s *ServiceTestSuite) TestAnUndeclaredFieldCannotBeWritten() {
 func (s *ServiceTestSuite) TestAStoredChoiceIsClampedWhenTheRuleNarrows() {
 	ctx := context.Background()
 	owner, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {Editable: true, AllowedValues: members("a", "b")},
 		}))})
 	s.Require().Nil(svcErr)
@@ -3898,7 +3943,7 @@ func (s *ServiceTestSuite) TestAStoredChoiceIsClampedWhenTheRuleNarrows() {
 		[]string{"a", "b"}))
 
 	_, svcErr = s.svc.UpdatePolicy(ctx, owner.ID,
-		PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {Editable: true, AllowedValues: members("a")},
 		})), Version: owner.Version})
 	s.Require().Nil(svcErr)
@@ -3913,14 +3958,14 @@ func (s *ServiceTestSuite) TestAStoredChoiceIsClampedWhenTheRuleNarrows() {
 // that changes, with the unit unable to clear it, and would come back in effect if the field were opened again.
 func (s *ServiceTestSuite) TestPinningAFieldDropsTheValuesUnitsSavedForIt() {
 	ctx := context.Background()
-	open := PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	open := tidsharing.PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 		"assignments": {Editable: true},
 	}))}
 	owner, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, open)
 	s.Require().Nil(svcErr)
 	s.Require().Nil(s.svc.SetOverlayValue(ctx, testType, testResource, rootOU, "assignments", []string{"chosen"}))
 
-	pinned := PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	pinned := tidsharing.PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 		"assignments": {Editable: false, Value: members("pinned")},
 	})), Version: owner.Version}
 	updated, svcErr := s.svc.UpdatePolicy(ctx, owner.ID, pinned)
@@ -3931,7 +3976,7 @@ func (s *ServiceTestSuite) TestPinningAFieldDropsTheValuesUnitsSavedForIt() {
 	s.NotContains(held[rootOU], "assignments", "the value the unit saved before the pin is gone")
 
 	// Opened again, the field starts from the rule, not from what the unit once chose.
-	reopened := PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	reopened := tidsharing.PolicyRequest{OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 		"assignments": {Editable: true, Value: members("fresh")},
 	})), Version: updated.Version}
 	_, svcErr = s.svc.UpdatePolicy(ctx, owner.ID, reopened)
@@ -3946,14 +3991,14 @@ func (s *ServiceTestSuite) TestPinningAFieldDropsTheValuesUnitsSavedForIt() {
 // field any more, though the default would let it be set.
 func (s *ServiceTestSuite) TestAValueIsDroppedWhenNoPolicyNamesTheFieldAnyMore() {
 	ctx := context.Background()
-	owner, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{"assignments": {Editable: true}})),
+	owner, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{"assignments": {Editable: true}})),
 	})
 	s.Require().Nil(svcErr)
 	s.Require().Nil(s.svc.SetOverlayValue(ctx, testType, testResource, rootOU, "assignments", []string{"chosen"}))
 
-	_, svcErr = s.svc.UpdatePolicy(ctx, owner.ID, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{"permissions": {Editable: false}})),
+	_, svcErr = s.svc.UpdatePolicy(ctx, owner.ID, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{"permissions": {Editable: false}})),
 		Version:        owner.Version,
 	})
 	s.Require().Nil(svcErr)
@@ -3967,8 +4012,8 @@ func (s *ServiceTestSuite) TestAValueIsDroppedWhenNoPolicyNamesTheFieldAnyMore()
 // hold them, and are not the reason every later change to the policies of the resource, or its delete, fails.
 func (s *ServiceTestSuite) TestValuesOfADeletedOrganizationUnitAreDroppedAndDoNotBlockTheResource() {
 	ctx := context.Background()
-	owner, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{"assignments": {Editable: true}})),
+	owner, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{"assignments": {Editable: true}})),
 	})
 	s.Require().Nil(svcErr)
 	const deletedOU = "ou-deleted"
@@ -3990,16 +4035,16 @@ func (s *ServiceTestSuite) TestValuesOfADeletedOrganizationUnitAreDroppedAndDoNo
 // A field that stays editable keeps what units saved, and so does a field the edit did not touch.
 func (s *ServiceTestSuite) TestEditingAPolicyKeepsTheValuesTheRuleStillLetsAUnitHold() {
 	ctx := context.Background()
-	owner, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	owner, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {Editable: true, AllowedValues: members("a", "b")},
 		})),
 	})
 	s.Require().Nil(svcErr)
 	s.Require().Nil(s.svc.SetOverlayValue(ctx, testType, testResource, rootOU, "assignments", []string{"a"}))
 
-	_, svcErr = s.svc.UpdatePolicy(ctx, owner.ID, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	_, svcErr = s.svc.UpdatePolicy(ctx, owner.ID, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {Editable: true, AllowedValues: members("a", "b", "c")},
 		})),
 		Version: owner.Version,
@@ -4024,7 +4069,7 @@ func (s *ServiceTestSuite) TestObsoleteValuesAreLeftToAResourceTypeThatKeepsItsO
 
 // The values are replaced together: the fields the call names are set, and one it leaves out goes back to the rule.
 func (s *ServiceTestSuite) TestReplacingTheValuesSetsTheNamedFieldsAndClearsTheRest() {
-	s.shareWithRule(OverlayRule{Editable: true})
+	s.shareWithRule(tidsharing.OverlayRule{Editable: true})
 	ctx := context.Background()
 	s.Require().Nil(s.svc.SetOverlayValue(ctx, testType, testResource, rootOU, "assignments", []string{"old"}))
 	s.Require().Nil(s.svc.SetOverlayValue(ctx, testType, testResource, rootOU, "assignments.user", []string{"gone"}))
@@ -4041,7 +4086,7 @@ func (s *ServiceTestSuite) TestReplacingTheValuesSetsTheNamedFieldsAndClearsTheR
 // A refusal of any field undoes the ones written before it, and names the field it was.
 func (s *ServiceTestSuite) TestReplacingTheValuesIsAllOrNothing() {
 	s.withRollback()
-	s.shareWithRule(OverlayRule{Editable: true, AllowedValues: members("a", "b")})
+	s.shareWithRule(tidsharing.OverlayRule{Editable: true, AllowedValues: members("a", "b")})
 	ctx := context.Background()
 	s.Require().Nil(s.svc.SetOverlayValue(ctx, testType, testResource, rootOU, "assignments", []string{"a"}))
 
@@ -4077,8 +4122,8 @@ func (s *ServiceTestSuite) TestReplacingTheValuesReportsAStoreFailureAsAServerEr
 // outright rather than the two being merged.
 func (s *ServiceTestSuite) TestAStoredChoiceIsIgnoredOnceTheFieldIsPinned() {
 	ctx := context.Background()
-	owner, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	owner, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable: true,
 			},
@@ -4088,8 +4133,8 @@ func (s *ServiceTestSuite) TestAStoredChoiceIsIgnoredOnceTheFieldIsPinned() {
 	s.Require().Nil(s.svc.SetOverlayValue(ctx, testType, testResource, rootOU, "assignments",
 		[]string{"chosen"}))
 
-	_, svcErr = s.svc.UpdatePolicy(ctx, owner.ID, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	_, svcErr = s.svc.UpdatePolicy(ctx, owner.ID, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {
 				Editable: false,
 				Value:    members("pinned"),
@@ -4109,7 +4154,7 @@ func (s *ServiceTestSuite) TestAStoredChoiceIsIgnoredOnceTheFieldIsPinned() {
 
 // Deleting a choice returns the field to the rule, which is what makes the write reversible.
 func (s *ServiceTestSuite) TestDeletingAChoiceReturnsTheFieldToTheRule() {
-	s.shareWithRule(OverlayRule{Editable: true, Value: members("a"), AllowedValues: members("a", "b")})
+	s.shareWithRule(tidsharing.OverlayRule{Editable: true, Value: members("a"), AllowedValues: members("a", "b")})
 	ctx := context.Background()
 	s.Require().Nil(s.svc.SetOverlayValue(ctx, testType, testResource, rootOU, "assignments",
 		[]string{"b"}))
@@ -4126,7 +4171,7 @@ func (s *ServiceTestSuite) TestDeletingAChoiceReturnsTheFieldToTheRule() {
 // written to it is checked against that rule. Otherwise naming the finer key would be a way around
 // the bound the coarse key carries.
 func (s *ServiceTestSuite) TestAFallbackFieldIsWrittenAgainstTheCoarseRule() {
-	s.shareWithRule(OverlayRule{Editable: true, AllowedValues: members("a")})
+	s.shareWithRule(tidsharing.OverlayRule{Editable: true, AllowedValues: members("a")})
 	ctx := context.Background()
 
 	svcErr := s.svc.SetOverlayValue(ctx, testType, testResource, rootOU, "assignments.user",
@@ -4172,7 +4217,7 @@ func (s *ServiceTestSuite) TestATypeHoldingItsOwnValuesIsNotServedFromTheFramewo
 // Clearing a field is something the unit did, so the rule's value must not reappear under it. The
 // difference rides on nil versus empty, and a cleared set round-trips through the store as null.
 func (s *ServiceTestSuite) TestAClearedFieldStaysCleared() {
-	s.shareWithRule(OverlayRule{Editable: true, Value: members("a")})
+	s.shareWithRule(tidsharing.OverlayRule{Editable: true, Value: members("a")})
 	ctx := context.Background()
 
 	s.Require().Nil(s.svc.SetOverlayValue(ctx, testType, testResource, rootOU, "assignments", nil))
@@ -4186,7 +4231,7 @@ func (s *ServiceTestSuite) TestAClearedFieldStaysCleared() {
 // A field the resource stops declaring takes its rule and every unit's value with it, including a value the unit
 // can no longer change because the rule that allowed it was pinned afterwards, which no other call can clear.
 func (s *ServiceTestSuite) TestRemovingAFieldDropsItsRulesAndEveryUnitsValue() {
-	s.shareWithRule(OverlayRule{Editable: true, Value: members("a"), AllowedValues: members("a", "b")})
+	s.shareWithRule(tidsharing.OverlayRule{Editable: true, Value: members("a"), AllowedValues: members("a", "b")})
 	ctx := context.Background()
 	s.Require().Nil(s.svc.SetOverlayValue(ctx, testType, testResource, rootOU, "assignments", []string{"b"}))
 	policies, svcErr := s.svc.ListPolicies(ctx, testType, testResource)
@@ -4260,10 +4305,10 @@ func (s *ServiceTestSuite) TestAStoreFailureIsNotReportedAsAnEmptyAnswer() {
 func (s *ServiceTestSuite) TestADeclarationCannotGovernAnOUAStoredPolicyAlreadyDoes() {
 	ctx := context.Background()
 	stored, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
 	s.Require().Nil(svcErr)
 
-	_, svcErr = s.svc.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
+	_, svcErr = s.svc.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		ID:             declaredID,
 		OtherTreeRoots: roots(root(otherOU)),
 	})
@@ -4280,7 +4325,7 @@ func (s *ServiceTestSuite) TestADeclarationCannotGovernAnOUAStoredPolicyAlreadyD
 func (s *ServiceTestSuite) TestAReplayedDeclarationIsStillRefusedAgainstAStoredPolicy() {
 	ctx := context.Background()
 	_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
 	s.Require().Nil(svcErr)
 
 	// A restart replays the file against the same database, through a service holding no declared
@@ -4291,7 +4336,7 @@ func (s *ServiceTestSuite) TestAReplayedDeclarationIsStillRefusedAgainstAStoredP
 		inlineTx(s.T()), nil, nil, false)
 	restarted.RegisterResourceType(&testDeclaration{})
 
-	_, svcErr = restarted.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
+	_, svcErr = restarted.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		ID:             declaredID,
 		OtherTreeRoots: roots(root(otherOU)),
 	})
@@ -4305,14 +4350,14 @@ func (s *ServiceTestSuite) TestAReplayedDeclarationIsStillRefusedAgainstAStoredP
 // The other order is refused too, so the guard does not depend on which arrived first.
 func (s *ServiceTestSuite) TestAStoredPolicyCannotGovernAnOUADeclarationAlreadyDoes() {
 	ctx := context.Background()
-	_, svcErr := s.svc.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
+	_, svcErr := s.svc.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		ID:             declaredID,
 		OtherTreeRoots: roots(root(rootOU)),
 	})
 	s.Require().Nil(svcErr)
 
 	_, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(root(otherOU))})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(otherOU))})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorPolicyExists.Code, svcErr.Code)
@@ -4322,13 +4367,13 @@ func (s *ServiceTestSuite) TestAStoredPolicyCannotGovernAnOUADeclarationAlreadyD
 // with a stored row from one replacing what it declared itself, or every restart would fail.
 func (s *ServiceTestSuite) TestAReappliedDeclarationStillReplacesItsOwn() {
 	ctx := context.Background()
-	_, svcErr := s.svc.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
+	_, svcErr := s.svc.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		ID:             declaredID,
 		OtherTreeRoots: roots(root(rootOU)),
 	})
 	s.Require().Nil(svcErr)
 
-	again, svcErr := s.svc.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
+	again, svcErr := s.svc.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		ID:             declaredID,
 		OtherTreeRoots: roots(root(otherOU)),
 	})
@@ -4344,10 +4389,10 @@ func (s *ServiceTestSuite) TestAReappliedDeclarationStillReplacesItsOwn() {
 func (s *ServiceTestSuite) TestADeclarationForAnotherOUIsUnaffectedByAStoredPolicy() {
 	ctx := context.Background()
 	_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
 	s.Require().Nil(svcErr)
 
-	_, svcErr = s.svc.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU, PolicyRequest{
+	_, svcErr = s.svc.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		ID:             declaredID,
 		InitiatingOUID: rootOU,
 		ChildUnits:     entry(childOU),
@@ -4362,7 +4407,7 @@ func (s *ServiceTestSuite) TestADeclarationForAnotherOUIsUnaffectedByAStoredPoli
 // fields are the point.
 
 // declareFieldless issues the one kind of policy a fieldless type can carry: a reach, and no rules.
-func (s *ServiceTestSuite) declareFieldless(id string, req PolicyRequest) *tidcommon.ServiceError {
+func (s *ServiceTestSuite) declareFieldless(id string, req tidsharing.PolicyRequest) *tidcommon.ServiceError {
 	req.ID = id
 	_, svcErr := s.svc.CreateDeclarativePolicy(context.Background(), fieldlessType, testResource,
 		ownerOU, req)
@@ -4372,7 +4417,7 @@ func (s *ServiceTestSuite) declareFieldless(id string, req PolicyRequest) *tidco
 // A blanket policy reaches every organization unit, which is all sharing a fieldless type means:
 // those units may be named, and nothing about the resource changes.
 func (s *ServiceTestSuite) TestABlanketPolicyOnAFieldlessTypeReachesAllUnits() {
-	s.Require().Nil(s.declareFieldless(declaredID, PolicyRequest{AllUnits: allUnits()}))
+	s.Require().Nil(s.declareFieldless(declaredID, tidsharing.PolicyRequest{AllUnits: allUnits()}))
 
 	for _, ouID := range []string{rootOU, childOU, grandOU, otherOU} {
 		visible, svcErr := s.svc.IsVisible(context.Background(), fieldlessType, testResource, ouID)
@@ -4385,7 +4430,7 @@ func (s *ServiceTestSuite) TestABlanketPolicyOnAFieldlessTypeReachesAllUnits() {
 // reachable by that unit's children either.
 func (s *ServiceTestSuite) TestACarveOutOnAFieldlessTypeTakesTheBranchBeneathIt() {
 	s.Require().Nil(s.declareFieldless(declaredID,
-		PolicyRequest{AllUnits: allUnits(childOU)}))
+		tidsharing.PolicyRequest{AllUnits: allUnits(childOU)}))
 
 	for ouID, want := range map[string]bool{rootOU: true, childOU: false, grandOU: false, otherOU: true} {
 		visible, svcErr := s.svc.IsVisible(context.Background(), fieldlessType, testResource, ouID)
@@ -4406,7 +4451,7 @@ func (s *ServiceTestSuite) TestTheOwnerOfAFieldlessTypeNeedsNoPolicy() {
 // Being reached hands over no field. This is what "a sharee may not edit anything" means in the
 // framework: a policy can only speak about fields the type declares, and this type declares none.
 func (s *ServiceTestSuite) TestBeingReachedHandsOverNoFieldWhenNoneAreDeclared() {
-	s.Require().Nil(s.declareFieldless(declaredID, PolicyRequest{AllUnits: allUnits()}))
+	s.Require().Nil(s.declareFieldless(declaredID, tidsharing.PolicyRequest{AllUnits: allUnits()}))
 
 	resolved, svcErr := s.svc.ResolveOverlayRules(context.Background(), fieldlessType, testResource, childOU)
 
@@ -4420,9 +4465,9 @@ func (s *ServiceTestSuite) TestBeingReachedHandsOverNoFieldWhenNoneAreDeclared()
 // that tries to hand part of the resource over fails at startup instead of taking no effect.
 func (s *ServiceTestSuite) TestARuleOnAFieldlessTypeIsRefusedHavingNoFieldToName() {
 	_, svcErr := s.svc.CreateDeclarativePolicy(context.Background(), fieldlessType, testResource, ownerOU,
-		PolicyRequest{
+		tidsharing.PolicyRequest{
 			ID: declaredID,
-			AllUnits: allUnitsWith(map[string]OverlayRule{
+			AllUnits: allUnitsWith(map[string]tidsharing.OverlayRule{
 				"anything": {
 					Editable: true,
 				},
@@ -4436,7 +4481,7 @@ func (s *ServiceTestSuite) TestARuleOnAFieldlessTypeIsRefusedHavingNoFieldToName
 // The file owns the policy, so it cannot be deleted through the API: a resource shared by a file
 // stays shared until that file says otherwise.
 func (s *ServiceTestSuite) TestADeclaredPolicyOnAFieldlessTypeCannotBeDeleted() {
-	s.Require().Nil(s.declareFieldless(declaredID, PolicyRequest{AllUnits: allUnits()}))
+	s.Require().Nil(s.declareFieldless(declaredID, tidsharing.PolicyRequest{AllUnits: allUnits()}))
 
 	svcErr := s.svc.DeletePolicy(context.Background(), declaredID)
 
@@ -4453,12 +4498,12 @@ func (s *ServiceTestSuite) TestADeclaredPolicyOnAFieldlessTypeCannotBeDeleted() 
 // collapse to whichever loaded last, rather than being reported as a conflict.
 func (s *ServiceTestSuite) TestRedeclaringForTheSameInitiatorReplacesIt() {
 	ctx := context.Background()
-	s.Require().Nil(s.declareFieldless(declaredID, PolicyRequest{AllUnits: allUnits()}))
+	s.Require().Nil(s.declareFieldless(declaredID, tidsharing.PolicyRequest{AllUnits: allUnits()}))
 	reachedBefore, svcErr := s.svc.IsVisible(ctx, fieldlessType, testResource, otherOU)
 	s.Require().Nil(svcErr)
 	s.Require().True(reachedBefore, "a deployment-wide policy reaches another tree")
 
-	s.Require().Nil(s.declareFieldless("a-second-policy-id", PolicyRequest{ChildUnits: allChildren()}))
+	s.Require().Nil(s.declareFieldless("a-second-policy-id", tidsharing.PolicyRequest{ChildUnits: allChildren()}))
 
 	held, svcErr := s.svc.ListPolicies(ctx, fieldlessType, testResource)
 	s.Require().Nil(svcErr)
@@ -4479,11 +4524,11 @@ func (s *ServiceTestSuite) TestImportedDeploymentWidePolicyIsEditableAndDeletabl
 	ctx := context.Background()
 
 	imported, svcErr := s.importCreate(ctx, testResource, ownerOU,
-		PolicyRequest{AllUnits: allUnits()})
+		tidsharing.PolicyRequest{AllUnits: allUnits()})
 	s.Require().Nil(svcErr)
 	s.Require().False(imported.Declared, "an imported policy is stored, not declared")
 
-	edited, svcErr := s.svc.UpdatePolicy(ctx, imported.ID, PolicyRequest{
+	edited, svcErr := s.svc.UpdatePolicy(ctx, imported.ID, tidsharing.PolicyRequest{
 		Version:  imported.Version,
 		AllUnits: allUnits(childOU),
 	})
@@ -4493,7 +4538,7 @@ func (s *ServiceTestSuite) TestImportedDeploymentWidePolicyIsEditableAndDeletabl
 	s.Equal(imported.Version+1, edited.Version)
 
 	// Handing the unit back is the same edit in the other direction.
-	handedBack, svcErr := s.svc.UpdatePolicy(ctx, imported.ID, PolicyRequest{
+	handedBack, svcErr := s.svc.UpdatePolicy(ctx, imported.ID, tidsharing.PolicyRequest{
 		Version:  edited.Version,
 		AllUnits: allUnits(),
 	})
@@ -4509,13 +4554,13 @@ func (s *ServiceTestSuite) TestImportedDeploymentWidePolicyIsEditableAndDeletabl
 // describes neither constraint.
 func (s *ServiceTestSuite) TestCreateNamesTheWinnerWhenTwoReplaysShareAnID() {
 	const replayedID = "01900000-0000-7000-8000-00000000beef"
-	winner := Policy{
+	winner := tidsharing.Policy{
 		ID:             replayedID,
 		ResourceType:   testType,
 		ResourceID:     testResource,
 		OwningOUID:     ownerOU,
 		InitiatingOUID: childOU,
-		Stage:          stageShare,
+		Stage:          tidsharing.StageShare,
 		Version:        1,
 	}
 	s.store.beforeCreate = func() {
@@ -4525,7 +4570,7 @@ func (s *ServiceTestSuite) TestCreateNamesTheWinnerWhenTwoReplaysShareAnID() {
 	}
 
 	_, svcErr := s.importCreate(context.Background(), testResource, ownerOU,
-		PolicyRequest{ID: replayedID, OtherTreeRoots: roots(root(rootOU))})
+		tidsharing.PolicyRequest{ID: replayedID, OtherTreeRoots: roots(root(rootOU))})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorPolicyExists.Code, svcErr.Code)
@@ -4540,11 +4585,11 @@ func (s *ServiceTestSuite) TestCreateNamesTheWinnerWhenTwoReplaysShareAnID() {
 func (s *ServiceTestSuite) TestADeclarationCannotTakeAStoredPolicysID() {
 	ctx := context.Background()
 	stored, svcErr := s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{ID: declaredID, ChildUnits: allChildren()})
+		tidsharing.PolicyRequest{ID: declaredID, ChildUnits: allChildren()})
 	s.Require().Nil(svcErr)
 
 	_, svcErr = s.svc.CreateDeclarativePolicy(ctx, testType, "another-resource", ownerOU,
-		PolicyRequest{ID: declaredID, AllUnits: allUnits()})
+		tidsharing.PolicyRequest{ID: declaredID, AllUnits: allUnits()})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorDeclaredPolicyIDConflict.Code, svcErr.Code)
@@ -4560,7 +4605,7 @@ func (s *ServiceTestSuite) TestADeclarationCannotTakeAStoredPolicysID() {
 // on the way back in would orphan the reference.
 func (s *ServiceTestSuite) TestReplayKeepsAnIDTheDocumentCarries() {
 	p, svcErr := s.importCreate(context.Background(), testResource, ownerOU,
-		PolicyRequest{
+		tidsharing.PolicyRequest{
 			ID:             "0195a2c0-6f3e-7a21-9f2a-2c4f8f1d9a10",
 			OtherTreeRoots: roots(root(rootOU)),
 		})
@@ -4573,7 +4618,7 @@ func (s *ServiceTestSuite) TestReplayKeepsAnIDTheDocumentCarries() {
 // edits made elsewhere, so a policy the replay creates starts at the first version.
 func (s *ServiceTestSuite) TestReplayStartsANewPolicyAtTheFirstVersion() {
 	p, svcErr := s.importCreate(context.Background(), testResource, ownerOU,
-		PolicyRequest{Version: 7, OtherTreeRoots: roots(root(rootOU))})
+		tidsharing.PolicyRequest{Version: 7, OtherTreeRoots: roots(root(rootOU))})
 
 	s.Require().Nil(svcErr)
 	s.Equal(1, p.Version, "a new policy starts at the first version, whatever the document says")
@@ -4584,7 +4629,7 @@ func (s *ServiceTestSuite) TestCreateStartsAtTheFirstVersionWithoutOne() {
 	for _, version := range []int{0, -3} {
 		s.SetupTest()
 		p, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-			PolicyRequest{Version: version, OtherTreeRoots: roots(root(rootOU))})
+			tidsharing.PolicyRequest{Version: version, OtherTreeRoots: roots(root(rootOU))})
 
 		s.Require().Nil(svcErr)
 		s.Equal(1, p.Version)
@@ -4594,7 +4639,7 @@ func (s *ServiceTestSuite) TestCreateStartsAtTheFirstVersionWithoutOne() {
 // A request carrying none is a fresh create and is given one.
 func (s *ServiceTestSuite) TestCreateMintsAnIDWhenTheRequestCarriesNone() {
 	p, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
 
 	s.Require().Nil(svcErr)
 	s.NotEmpty(p.ID)
@@ -4604,11 +4649,11 @@ func (s *ServiceTestSuite) TestCreateMintsAnIDWhenTheRequestCarriesNone() {
 // duplicate key deep in the store.
 func (s *ServiceTestSuite) TestReplayRefusesAnIDAnotherPolicyOfTheResourceHolds() {
 	first, svcErr := s.importCreate(context.Background(), testResource, ownerOU,
-		PolicyRequest{ID: "taken", OtherTreeRoots: roots(root(rootOU))})
+		tidsharing.PolicyRequest{ID: "taken", OtherTreeRoots: roots(root(rootOU))})
 	s.Require().Nil(svcErr)
 
 	_, svcErr = s.importCreate(context.Background(), testResource, ownerOU,
-		PolicyRequest{ID: first.ID, InitiatingOUID: rootOU, ChildUnits: children(unit(childOU))})
+		tidsharing.PolicyRequest{ID: first.ID, InitiatingOUID: rootOU, ChildUnits: children(unit(childOU))})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorPolicyExists.Code, svcErr.Code)
@@ -4619,11 +4664,11 @@ func (s *ServiceTestSuite) TestReplayRefusesAnIDAnotherPolicyOfTheResourceHolds(
 func (s *ServiceTestSuite) TestReplayMintsAnIDAnotherResourceHolds() {
 	ctx := context.Background()
 	source, svcErr := s.importCreate(ctx, testResource, ownerOU,
-		PolicyRequest{ID: "taken", OtherTreeRoots: roots(root(rootOU))})
+		tidsharing.PolicyRequest{ID: "taken", OtherTreeRoots: roots(root(rootOU))})
 	s.Require().Nil(svcErr)
 
 	copied, svcErr := s.importCreate(ctx, "another-resource", ownerOU,
-		PolicyRequest{ID: source.ID, OtherTreeRoots: roots(root(rootOU))})
+		tidsharing.PolicyRequest{ID: source.ID, OtherTreeRoots: roots(root(rootOU))})
 
 	s.Require().Nil(svcErr)
 	s.NotEmpty(copied.ID)
@@ -4658,12 +4703,12 @@ func (s *ServiceTestSuite) TestAnExportedPolicyReplaysUnderItsOwnID() {
 func (s *ServiceTestSuite) TestDeploymentWideGrantIsAcceptedOnEveryPath() {
 	for _, tc := range []struct {
 		name string
-		req  PolicyRequest
+		req  tidsharing.PolicyRequest
 	}{
-		{"allUnits", PolicyRequest{AllUnits: allUnits()}},
-		{"otherTreeRoots with mode all", PolicyRequest{OtherTreeRoots: allRoots()}},
+		{"allUnits", tidsharing.PolicyRequest{AllUnits: allUnits()}},
+		{"otherTreeRoots with mode all", tidsharing.PolicyRequest{OtherTreeRoots: allRoots()}},
 	} {
-		req := func() PolicyRequest {
+		req := func() tidsharing.PolicyRequest {
 			out := tc.req
 			out.ID = declaredID
 			return out
@@ -4676,7 +4721,7 @@ func (s *ServiceTestSuite) TestDeploymentWideGrantIsAcceptedOnEveryPath() {
 				req())
 
 			s.Require().Nil(svcErr)
-			s.Require().Len(p.grants(), 1)
+			s.Require().Len(policyGrants(p), 1)
 			s.False(p.Declared)
 		})
 
@@ -4687,7 +4732,7 @@ func (s *ServiceTestSuite) TestDeploymentWideGrantIsAcceptedOnEveryPath() {
 				req())
 
 			s.Require().Nil(svcErr)
-			s.Require().Len(p.grants(), 1)
+			s.Require().Len(policyGrants(p), 1)
 			s.Equal(tc.req.AllUnits != nil, p.AllUnits != nil)
 			s.Equal(tc.req.OtherTreeRoots != nil, p.OtherTreeRoots != nil)
 			s.False(p.Declared, "an import is stored, not held in memory")
@@ -4709,7 +4754,7 @@ func (s *ServiceTestSuite) TestDeploymentWideGrantIsAcceptedOnEveryPath() {
 // one-hop rule still bounds what it may name.
 func (s *ServiceTestSuite) TestImportIsStillHeldToEveryOtherRule() {
 	_, svcErr := s.importCreate(context.Background(), testResource, ownerOU,
-		PolicyRequest{ChildUnits: children(unit(grandOU))})
+		tidsharing.PolicyRequest{ChildUnits: children(unit(grandOU))})
 
 	s.Require().NotNil(svcErr, "a grandchild is not a direct child, imported or not")
 	s.Equal(ErrorInvalidTargetOU.Code, svcErr.Code)
@@ -4719,7 +4764,7 @@ func (s *ServiceTestSuite) TestImportIsStillHeldToEveryOtherRule() {
 // replay does, and only this package replays documents.
 func (s *ServiceTestSuite) TestThePublicCreateIgnoresACallersIDAndVersion() {
 	created, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{
+		tidsharing.PolicyRequest{
 			ID:         "an-id-the-caller-chose",
 			Version:    7,
 			ChildUnits: allChildren(),
@@ -4736,7 +4781,7 @@ func (s *ServiceTestSuite) TestNeitherPathProducesADeclaredPolicy() {
 	s.Run("request", func() {
 		s.SetupTest()
 		p, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-			PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
+			tidsharing.PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
 		s.Require().Nil(svcErr)
 		s.False(p.Declared)
 	})
@@ -4744,7 +4789,7 @@ func (s *ServiceTestSuite) TestNeitherPathProducesADeclaredPolicy() {
 	s.Run("replay", func() {
 		s.SetupTest()
 		p, svcErr := s.importCreate(context.Background(), testResource, ownerOU,
-			PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
+			tidsharing.PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
 		s.Require().Nil(svcErr)
 		s.False(p.Declared)
 	})
@@ -4754,7 +4799,7 @@ func (s *ServiceTestSuite) TestNeitherPathProducesADeclaredPolicy() {
 // document carries: a replay that minted its own would orphan anything pointing at the old one.
 func (s *ServiceTestSuite) TestReplayCreatesWhatIsMissing() {
 	replay, replayErr := s.svc.ReplacePoliciesForResource(context.Background(), testType,
-		testResource, rootOU, []PolicyRequest{{
+		testResource, rootOU, []tidsharing.PolicyRequest{{
 			ID:         declaredID,
 			ChildUnits: allChildren(),
 		}})
@@ -4772,11 +4817,11 @@ func (s *ServiceTestSuite) TestReplayCreatesWhatIsMissing() {
 func (s *ServiceTestSuite) TestReplayReplacesWhatTheUnitAlreadyHolds() {
 	ctx := context.Background()
 	first, svcErr := s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{ChildUnits: allChildren()})
+		tidsharing.PolicyRequest{ChildUnits: allChildren()})
 	s.Require().Nil(svcErr)
 
 	_, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU,
-		[]PolicyRequest{{
+		[]tidsharing.PolicyRequest{{
 			ID:         "an-id-the-document-made-up",
 			ChildUnits: allChildren(childOU),
 		}})
@@ -4791,10 +4836,10 @@ func (s *ServiceTestSuite) TestReplayReplacesWhatTheUnitAlreadyHolds() {
 // A declared policy belongs to the file that declares it, so the document's policy for that unit is
 // dropped and reported rather than applied.
 func (s *ServiceTestSuite) TestReplaySkipsADeclaredPolicy() {
-	declared := s.declaredBlanket(PolicyRequest{AllUnits: allUnits()})
+	declared := s.declaredBlanket(tidsharing.PolicyRequest{AllUnits: allUnits()})
 
 	replay, replayErr := s.svc.ReplacePoliciesForResource(context.Background(), testType,
-		testResource, ownerOU, []PolicyRequest{{ChildUnits: allChildren()}})
+		testResource, ownerOU, []tidsharing.PolicyRequest{{ChildUnits: allChildren()}})
 
 	s.Require().Nil(replayErr)
 	s.Require().Len(replay.Skipped, 1)
@@ -4810,9 +4855,9 @@ func (s *ServiceTestSuite) TestReplayUndoesWhatItCreatedWhenALaterPolicyFails() 
 	s.withRollback()
 
 	replay, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU,
-		[]PolicyRequest{
+		[]tidsharing.PolicyRequest{
 			{InitiatingOUID: rootOU, ChildUnits: allChildren()},
-			{InitiatingOUID: childOU, ChildUnits: &ChildUnitsRequest{Mode: "sideways"}},
+			{InitiatingOUID: childOU, ChildUnits: &tidsharing.ChildUnitsRequest{Mode: "sideways"}},
 		})
 
 	s.Require().NotNil(replayErr)
@@ -4829,13 +4874,13 @@ func (s *ServiceTestSuite) TestReplayRestoresWhatItReplacedWhenALaterPolicyFails
 	ctx := context.Background()
 	s.withRollback()
 	original, svcErr := s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{ChildUnits: allChildren()})
+		tidsharing.PolicyRequest{ChildUnits: allChildren()})
 	s.Require().Nil(svcErr)
 
 	_, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU,
-		[]PolicyRequest{
+		[]tidsharing.PolicyRequest{
 			{InitiatingOUID: rootOU, ChildUnits: allChildren(childOU)},
-			{InitiatingOUID: childOU, ChildUnits: &ChildUnitsRequest{Mode: "sideways"}},
+			{InitiatingOUID: childOU, ChildUnits: &tidsharing.ChildUnitsRequest{Mode: "sideways"}},
 		})
 
 	s.Require().NotNil(replayErr)
@@ -4853,29 +4898,29 @@ func (s *ServiceTestSuite) TestReplayRestoresReshareslostToANarrowingEdit() {
 
 	// The owner's policy stops at the child, so the child may reshare below it.
 	owner, svcErr := s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{ChildUnits: children(unit(childOU))})
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))})
 	s.Require().Nil(svcErr)
 	reshare, svcErr := s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: children(unit(grandOU))})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: children(unit(grandOU))})
 	s.Require().Nil(svcErr)
 
 	// A document that drops the child, then names a policy the framework refuses. Dropping the
 	// child takes its reshare with it, and the refusal has to bring both back.
 	_, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU,
-		[]PolicyRequest{
+		[]tidsharing.PolicyRequest{
 			{InitiatingOUID: rootOU, OtherTreeRoots: roots(root(otherOU))},
-			{InitiatingOUID: rootOU, ChildUnits: &ChildUnitsRequest{Mode: "sideways"}},
+			{InitiatingOUID: rootOU, ChildUnits: &tidsharing.ChildUnitsRequest{Mode: "sideways"}},
 		})
 	s.Require().NotNil(replayErr)
 
 	stillOwner, svcErr := s.svc.GetPolicy(ctx, owner.ID)
 	s.Require().Nil(svcErr, "the owner's policy is back")
 	s.Require().NotNil(stillOwner.ChildUnits)
-	s.Equal([]ChildUnit{{OUID: childOU, Reach: ReachUnit}}, stillOwner.ChildUnits.Units)
+	s.Equal([]tidsharing.ChildUnit{{OUID: childOU, Reach: tidsharing.ReachUnit}}, stillOwner.ChildUnits.Units)
 
 	stillReshare, svcErr := s.svc.GetPolicy(ctx, reshare.ID)
 	s.Require().Nil(svcErr, "the child's reshare is back, which no compensating write could do")
-	s.Equal([]ChildUnit{{OUID: grandOU, Reach: ReachUnit}}, stillReshare.ChildUnits.Units)
+	s.Equal([]tidsharing.ChildUnit{{OUID: grandOU, Reach: tidsharing.ReachUnit}}, stillReshare.ChildUnits.Units)
 }
 
 // A policy for an organization unit the document does not name is left alone: the document says
@@ -4885,22 +4930,22 @@ func (s *ServiceTestSuite) TestReplayLeavesPoliciesTheDocumentDoesNotName() {
 	// The owner's policy stops at the child, which is what leaves the child free to reshare below
 	// it: a policy already reaching past it would set those terms itself.
 	_, svcErr := s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{ChildUnits: children(unit(childOU))})
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))})
 	s.Require().Nil(svcErr)
 	untouched, svcErr := s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: children(unit(grandOU))})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: children(unit(grandOU))})
 	s.Require().Nil(svcErr)
 
 	// A document carrying only the owner's policy.
 	_, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU,
-		[]PolicyRequest{{InitiatingOUID: rootOU, ChildUnits: children(unit(childOU))}})
+		[]tidsharing.PolicyRequest{{InitiatingOUID: rootOU, ChildUnits: children(unit(childOU))}})
 
 	s.Require().Nil(replayErr)
 	all, _ := s.svc.ListPolicies(ctx, testType, testResource)
 	s.Require().Len(all, 2, "the child's own policy is still there")
 	still, svcErr := s.svc.GetPolicy(ctx, untouched.ID)
 	s.Require().Nil(svcErr)
-	s.Equal([]ChildUnit{{OUID: grandOU, Reach: ReachUnit}}, still.ChildUnits.Units)
+	s.Equal([]tidsharing.ChildUnit{{OUID: grandOU, Reach: tidsharing.ReachUnit}}, still.ChildUnits.Units)
 }
 
 // Exporting, replaying and exporting again has to agree with itself. Every edit bumps the version,
@@ -4908,7 +4953,7 @@ func (s *ServiceTestSuite) TestReplayLeavesPoliciesTheDocumentDoesNotName() {
 func (s *ServiceTestSuite) TestReplayOfAnUnchangedDocumentIsAFixedPoint() {
 	ctx := context.Background()
 	original, svcErr := s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{ChildUnits: allChildren(childOU)})
+		tidsharing.PolicyRequest{ChildUnits: allChildren(childOU)})
 	s.Require().Nil(svcErr)
 
 	for range 3 {
@@ -4919,7 +4964,7 @@ func (s *ServiceTestSuite) TestReplayOfAnUnchangedDocumentIsAFixedPoint() {
 			"the export says the same version every time")
 
 		_, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU,
-			[]PolicyRequest{exported[0].Request})
+			[]tidsharing.PolicyRequest{exported[0].Request})
 		s.Require().Nil(replayErr)
 	}
 
@@ -4929,7 +4974,7 @@ func (s *ServiceTestSuite) TestReplayOfAnUnchangedDocumentIsAFixedPoint() {
 
 	// A document that does differ is still applied, so the comparison is not swallowing edits.
 	_, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU,
-		[]PolicyRequest{{InitiatingOUID: rootOU, ChildUnits: allChildren()}})
+		[]tidsharing.PolicyRequest{{InitiatingOUID: rootOU, ChildUnits: allChildren()}})
 	s.Require().Nil(replayErr)
 	edited, svcErr := s.svc.GetPolicy(ctx, original.ID)
 	s.Require().Nil(svcErr)
@@ -4952,10 +4997,10 @@ func (s *ServiceTestSuite) TestDeletePoliciesForResourceRemovesEverythingIncludi
 	ctx := context.Background()
 	// The owner's policy stops at the child, so the child may reshare below it.
 	owner, svcErr := s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{ChildUnits: children(unit(childOU))})
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))})
 	s.Require().Nil(svcErr)
 	reshare, svcErr := s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: children(unit(grandOU))})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: children(unit(grandOU))})
 	s.Require().Nil(svcErr)
 
 	s.Require().Nil(s.svc.DeletePoliciesForResource(ctx, testType, testResource))
@@ -4977,7 +5022,7 @@ func (s *ServiceTestSuite) TestDeletePoliciesForResourceIsFineWithNone() {
 
 // A declaration is its file, so a resource delete leaves it alone rather than failing on it.
 func (s *ServiceTestSuite) TestDeletePoliciesForResourceLeavesADeclarationAlone() {
-	declared := s.declaredBlanket(PolicyRequest{AllUnits: allUnits()})
+	declared := s.declaredBlanket(tidsharing.PolicyRequest{AllUnits: allUnits()})
 
 	s.Require().Nil(s.svc.DeletePoliciesForResource(context.Background(), testType, testResource))
 
@@ -4995,17 +5040,17 @@ func (s *ServiceTestSuite) TestReplayDoesNotSkipAReshareAnEarlierEntryRemoved() 
 
 	// The owner stops at the child, so the child may reshare below it.
 	_, svcErr := s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{ChildUnits: children(unit(childOU))})
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))})
 	s.Require().Nil(svcErr)
 	reshare, svcErr := s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: children(unit(grandOU))})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: children(unit(grandOU))})
 	s.Require().Nil(svcErr)
 
 	// The document narrows the owner's policy away from the child, then restates the child's
 	// reshare unchanged. The first entry takes the reshare with it, so the second describes a
 	// policy that no longer exists and whose issuer can no longer see the resource.
 	_, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU,
-		[]PolicyRequest{
+		[]tidsharing.PolicyRequest{
 			{InitiatingOUID: rootOU, OtherTreeRoots: roots(root(otherOU))},
 			{InitiatingOUID: childOU, ChildUnits: children(unit(grandOU))},
 		})
@@ -5017,7 +5062,7 @@ func (s *ServiceTestSuite) TestReplayDoesNotSkipAReshareAnEarlierEntryRemoved() 
 	// The refusal rolls the whole document back, so the reshare is still there.
 	still, svcErr := s.svc.GetPolicy(ctx, reshare.ID)
 	s.Require().Nil(svcErr)
-	s.Equal([]ChildUnit{{OUID: grandOU, Reach: ReachUnit}}, still.ChildUnits.Units)
+	s.Equal([]tidsharing.ChildUnit{{OUID: grandOU, Reach: tidsharing.ReachUnit}}, still.ChildUnits.Units)
 }
 
 // An organization unit a policy names can be deleted while the policy still names it. Cleanup has
@@ -5030,18 +5075,18 @@ func (s *ServiceTestSuite) TestDeletePolicyToleratesANamedOUThatIsGone() {
 	cases := []struct {
 		name   string
 		id     string
-		policy func(id string) Policy
+		policy func(id string) tidsharing.Policy
 	}{
-		{"a child unit alone", "01900000-0000-7000-8000-0000000000d1", func(id string) Policy {
-			return goneUnitPolicy(id, &ChildUnits{Mode: ChildUnitsSelected,
-				Units: []ChildUnit{{OUID: "an-ou-since-deleted", Reach: ReachUnit}}}, nil)
+		{"a child unit alone", "01900000-0000-7000-8000-0000000000d1", func(id string) tidsharing.Policy {
+			return goneUnitPolicy(id, &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsSelected,
+				Units: []tidsharing.ChildUnit{{OUID: "an-ou-since-deleted", Reach: tidsharing.ReachUnit}}}, nil)
 		}},
-		{"a child unit and its subtree", "01900000-0000-7000-8000-0000000000d2", func(id string) Policy {
-			return goneUnitPolicy(id, &ChildUnits{Mode: ChildUnitsSelected,
-				Units: []ChildUnit{{OUID: "an-ou-since-deleted", Reach: ReachSubtree}}}, nil)
+		{"a child unit and its subtree", "01900000-0000-7000-8000-0000000000d2", func(id string) tidsharing.Policy {
+			return goneUnitPolicy(id, &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsSelected,
+				Units: []tidsharing.ChildUnit{{OUID: "an-ou-since-deleted", Reach: tidsharing.ReachSubtree}}}, nil)
 		}},
-		{"the root of another tree", "01900000-0000-7000-8000-0000000000d3", func(id string) Policy {
-			return goneUnitPolicy(id, nil, &OtherTreeRoots{Mode: OtherTreeRootsSelected,
+		{"the root of another tree", "01900000-0000-7000-8000-0000000000d3", func(id string) tidsharing.Policy {
+			return goneUnitPolicy(id, nil, &tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsSelected,
 				Units: []string{"an-ou-since-deleted"}})
 		}},
 	}
@@ -5062,14 +5107,18 @@ func (s *ServiceTestSuite) TestDeletePolicyToleratesANamedOUThatIsGone() {
 }
 
 // goneUnitPolicy is the owner's policy for the test resource, stored as is.
-func goneUnitPolicy(id string, childUnits *ChildUnits, otherTreeRoots *OtherTreeRoots) Policy {
-	return Policy{
+func goneUnitPolicy(
+	id string,
+	childUnits *tidsharing.ChildUnits,
+	otherTreeRoots *tidsharing.OtherTreeRoots,
+) tidsharing.Policy {
+	return tidsharing.Policy{
 		ID:             id,
 		ResourceType:   testType,
 		ResourceID:     testResource,
 		OwningOUID:     rootOU,
 		InitiatingOUID: rootOU,
-		Stage:          stageShare,
+		Stage:          tidsharing.StageShare,
 		Version:        1,
 		ChildUnits:     childUnits,
 		OtherTreeRoots: otherTreeRoots,
@@ -5101,13 +5150,13 @@ func (s *ServiceTestSuite) moveOU(ouID, newParent string) {
 // seedLeafReshare shares the resource with a unit that has no children of its own, stopping there,
 // and has that unit share it on to every child it may later have. A leaf is the unit an
 // organization unit delete reaches first.
-func (s *ServiceTestSuite) seedLeafReshare() (owner, reshare Policy) {
+func (s *ServiceTestSuite) seedLeafReshare() (owner, reshare tidsharing.Policy) {
 	ctx := context.Background()
 	owner, svcErr := s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{ChildUnits: children(unit(nestedOwnerOU), unit(childOU))})
+		tidsharing.PolicyRequest{ChildUnits: children(unit(nestedOwnerOU), unit(childOU))})
 	s.Require().Nil(svcErr)
 	reshare, svcErr = s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: nestedOwnerOU, ChildUnits: allChildren()})
+		tidsharing.PolicyRequest{InitiatingOUID: nestedOwnerOU, ChildUnits: allChildren()})
 	s.Require().Nil(svcErr)
 	return owner, reshare
 }
@@ -5116,10 +5165,15 @@ func (s *ServiceTestSuite) seedLeafReshare() (owner, reshare Policy) {
 // the resource where the document lands. A reshare keeps its issuer, which is what tells it apart.
 func (s *ServiceTestSuite) TestExportLeavesTheIssuerOffTheOwnersPolicy() {
 	ctx := context.Background()
-	_, svcErr := s.importCreate(ctx, testResource, rootOU, PolicyRequest{ChildUnits: children(unit(childOU))})
+	_, svcErr := s.importCreate(
+		ctx,
+		testResource,
+		rootOU,
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))},
+	)
 	s.Require().Nil(svcErr)
 	_, svcErr = s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: children(unit(grandOU))})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: children(unit(grandOU))})
 	s.Require().Nil(svcErr)
 
 	exported, svcErr := s.svc.ExportPolicies(ctx, testType, testResource)
@@ -5135,21 +5189,21 @@ func (s *ServiceTestSuite) TestExportLeavesTheIssuerOffTheOwnersPolicy() {
 // owner. Read under the unit the document came from, it would be someone else's reshare.
 func (s *ServiceTestSuite) TestAnExportedOwnerPolicyReplaysUnderTheStoredOwner() {
 	ctx := context.Background()
-	original, svcErr := s.importCreate(ctx, testResource, rootOU, PolicyRequest{ChildUnits: allChildren()})
+	original, svcErr := s.importCreate(ctx, testResource, rootOU, tidsharing.PolicyRequest{ChildUnits: allChildren()})
 	s.Require().Nil(svcErr)
 	exported, svcErr := s.svc.ExportPolicies(ctx, testType, testResource)
 	s.Require().Nil(svcErr)
 	s.Require().Nil(s.svc.DeletePolicy(ctx, original.ID))
 
 	_, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, "resource-2", ownerOU,
-		[]PolicyRequest{exported[0].Request})
+		[]tidsharing.PolicyRequest{exported[0].Request})
 
 	s.Require().Nil(replayErr)
 	held, svcErr := s.svc.ListPolicies(ctx, testType, "resource-2")
 	s.Require().Nil(svcErr)
 	s.Require().Len(held, 1)
 	s.Equal(ownerOU, held[0].InitiatingOUID)
-	s.Equal(stageShare, held[0].Stage)
+	s.Equal(tidsharing.StageShare, held[0].Stage)
 }
 
 // A unit that issued a policy can be deleted while the policy stays. Edits of the resource then
@@ -5161,7 +5215,7 @@ func (s *ServiceTestSuite) TestAnEditStillWorksAfterAReshareIssuerIsDeleted() {
 	s.forgetOU(nestedOwnerOU)
 
 	_, svcErr := s.svc.UpdatePolicy(ctx, owner.ID,
-		PolicyRequest{ChildUnits: children(unit(childOU)), Version: owner.Version})
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU)), Version: owner.Version})
 
 	s.Require().Nil(svcErr, "the unit that is gone neither blocks the edit nor needs re-narrowing")
 	_, svcErr = s.svc.GetPolicy(ctx, reshare.ID)
@@ -5177,7 +5231,7 @@ func (s *ServiceTestSuite) TestAReplayStillWorksAfterAReshareIssuerIsDeleted() {
 	s.forgetOU(nestedOwnerOU)
 
 	_, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU,
-		[]PolicyRequest{{InitiatingOUID: rootOU, ChildUnits: children(unit(childOU))}})
+		[]tidsharing.PolicyRequest{{InitiatingOUID: rootOU, ChildUnits: children(unit(childOU))}})
 
 	s.Require().Nil(replayErr)
 	_, svcErr := s.svc.GetPolicy(ctx, reshare.ID)
@@ -5213,7 +5267,7 @@ func (s *ServiceTestSuite) TestAnIssuingUnitIsReportedAsDependedOn() {
 
 	s.Require().NoError(err)
 	s.Require().Len(deps, 1)
-	s.Equal(resourcedependency.ResourceDependency{
+	s.Equal(tidservices.ResourceDependency{
 		ResourceType:     resourcedependency.ResourceTypeSharingPolicy,
 		ID:               reshare.ID,
 		DisplayName:      string(testType) + " " + testResource,
@@ -5263,7 +5317,7 @@ func (s *ServiceTestSuite) cachingServiceWithPeekingHook(hookFailure error) Shar
 		rollbackTx(s.T(), s.store), visibilityMock, nil, false)
 	svc.RegisterResourceType(&peekingDeclaration{testDeclaration: &testDeclaration{}, svc: svc, fail: hookFailure})
 	_, svcErr := svc.CreatePolicy(context.Background(), testType, testResource, rootOU,
-		PolicyRequest{ChildUnits: children(unit(childOU))})
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))})
 	s.Require().Nil(svcErr)
 	return svc
 }
@@ -5287,7 +5341,7 @@ func (s *ServiceTestSuite) TestARefusedReplayLeavesNoStaleVisibility() {
 	ctx := context.Background()
 	svc := s.cachingServiceWithPeekingHook(errors.New("hook failed"))
 
-	_, replayErr := svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU, []PolicyRequest{
+	_, replayErr := svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU, []tidsharing.PolicyRequest{
 		{InitiatingOUID: rootOU, OtherTreeRoots: roots(root(otherOU))},
 	})
 	s.Require().NotNil(replayErr)
@@ -5301,11 +5355,16 @@ func (s *ServiceTestSuite) TestARefusedReplayLeavesNoStaleVisibility() {
 func (s *ServiceTestSuite) TestReplayRefusingASectionChangeSaysHowToMakeIt() {
 	ctx := context.Background()
 	s.withRollback()
-	_, svcErr := s.importCreate(ctx, testResource, rootOU, PolicyRequest{ChildUnits: children(unit(childOU))})
+	_, svcErr := s.importCreate(
+		ctx,
+		testResource,
+		rootOU,
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))},
+	)
 	s.Require().Nil(svcErr)
 
 	_, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU,
-		[]PolicyRequest{{InitiatingOUID: rootOU, ChildUnits: allChildren()}})
+		[]tidsharing.PolicyRequest{{InitiatingOUID: rootOU, ChildUnits: allChildren()}})
 
 	s.Require().NotNil(replayErr)
 	s.Equal(ErrorScopeFamilyChange.Code, replayErr.Err.Code)
@@ -5318,7 +5377,12 @@ func (s *ServiceTestSuite) TestReplayRefusingASectionChangeSaysHowToMakeIt() {
 func (s *ServiceTestSuite) TestReplayKeepsWhatTheDocumentDoesNotName() {
 	ctx := WithForcedEdits(context.Background())
 	s.withRollback()
-	_, svcErr := s.importCreate(ctx, testResource, rootOU, PolicyRequest{ChildUnits: children(unit(childOU))})
+	_, svcErr := s.importCreate(
+		ctx,
+		testResource,
+		rootOU,
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))},
+	)
 	s.Require().Nil(svcErr)
 
 	replay, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU, nil)
@@ -5334,24 +5398,34 @@ func (s *ServiceTestSuite) TestReplayKeepsWhatTheDocumentDoesNotName() {
 func (s *ServiceTestSuite) TestReplayAppliesASectionChangeTheEditRulesRefuse() {
 	ctx := WithForcedEdits(context.Background())
 	s.withRollback()
-	first, svcErr := s.importCreate(ctx, testResource, rootOU, PolicyRequest{ChildUnits: children(unit(childOU))})
+	first, svcErr := s.importCreate(
+		ctx,
+		testResource,
+		rootOU,
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))},
+	)
 	s.Require().Nil(svcErr)
 
 	_, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU,
-		[]PolicyRequest{{InitiatingOUID: rootOU, ChildUnits: allChildren()}})
+		[]tidsharing.PolicyRequest{{InitiatingOUID: rootOU, ChildUnits: allChildren()}})
 
 	s.Require().Nil(replayErr)
 	all, _ := s.svc.ListPolicies(ctx, testType, testResource)
 	s.Require().Len(all, 1)
 	s.Equal(first.ID, all[0].ID)
-	s.Equal(ChildUnitsAll, all[0].ChildUnits.Mode)
+	s.Equal(tidsharing.ChildUnitsAll, all[0].ChildUnits.Mode)
 }
 
 // Naming the owner removes the policy it issued, and an unknown or absent one is left.
 func (s *ServiceTestSuite) TestRemovePoliciesRemovesTheNamedPolicy() {
 	ctx := context.Background()
 	s.withRollback()
-	_, svcErr := s.importCreate(ctx, testResource, rootOU, PolicyRequest{ChildUnits: children(unit(childOU))})
+	_, svcErr := s.importCreate(
+		ctx,
+		testResource,
+		rootOU,
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))},
+	)
 	s.Require().Nil(svcErr)
 
 	replay, replayErr := s.svc.RemovePolicies(ctx, testType, testResource, []string{rootOU, otherOU}, nil)
@@ -5367,7 +5441,12 @@ func (s *ServiceTestSuite) TestRemovePoliciesRemovesTheNamedPolicy() {
 func (s *ServiceTestSuite) TestRemovePoliciesLeavesWhatItIsNotToldToRemove() {
 	ctx := context.Background()
 	s.withRollback()
-	_, svcErr := s.importCreate(ctx, testResource, rootOU, PolicyRequest{ChildUnits: children(unit(childOU))})
+	_, svcErr := s.importCreate(
+		ctx,
+		testResource,
+		rootOU,
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))},
+	)
 	s.Require().Nil(svcErr)
 
 	replay, replayErr := s.svc.RemovePolicies(ctx, testType, testResource, []string{otherOU}, nil)
@@ -5394,7 +5473,7 @@ func (s *ServiceTestSuite) TestRemovePoliciesKeepsAUnitTheDocumentStillNamesWhat
 			s.withRollback()
 			s.decl.owner = rootOU
 			_, svcErr := s.importCreate(ctx, testResource, rootOU,
-				PolicyRequest{ChildUnits: children(unit(childOU))})
+				tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))})
 			s.Require().Nil(svcErr)
 
 			replay, replayErr := s.svc.RemovePolicies(ctx, testType, testResource,
@@ -5413,7 +5492,12 @@ func (s *ServiceTestSuite) TestRemovePoliciesStillRemovesAUnitTheDocumentDoesNot
 	ctx := context.Background()
 	s.withRollback()
 	s.decl.owner = rootOU
-	_, svcErr := s.importCreate(ctx, testResource, rootOU, PolicyRequest{ChildUnits: children(unit(childOU))})
+	_, svcErr := s.importCreate(
+		ctx,
+		testResource,
+		rootOU,
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))},
+	)
 	s.Require().Nil(svcErr)
 
 	replay, replayErr := s.svc.RemovePolicies(ctx, testType, testResource, []string{""}, []string{childOU})
@@ -5426,10 +5510,15 @@ func (s *ServiceTestSuite) TestRemovePoliciesStillRemovesAUnitTheDocumentDoesNot
 func (s *ServiceTestSuite) TestRemovePoliciesRemovesTheResharesOfARemovedPolicy() {
 	ctx := context.Background()
 	s.withRollback()
-	_, svcErr := s.importCreate(ctx, testResource, rootOU, PolicyRequest{ChildUnits: children(unit(childOU))})
+	_, svcErr := s.importCreate(
+		ctx,
+		testResource,
+		rootOU,
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))},
+	)
 	s.Require().Nil(svcErr)
 	_, svcErr = s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
 	s.Require().Nil(svcErr)
 
 	replay, replayErr := s.svc.RemovePolicies(ctx, testType, testResource, []string{rootOU}, nil)
@@ -5446,14 +5535,19 @@ func (s *ServiceTestSuite) TestRemovePoliciesRemovesTheResharesOfARemovedPolicy(
 func (s *ServiceTestSuite) TestReplayRecordsWhatItRemovedToTheReport() {
 	ctx, report := WithReplayReport(WithForcedEdits(context.Background()))
 	s.withRollback()
-	_, svcErr := s.importCreate(ctx, testResource, rootOU, PolicyRequest{ChildUnits: children(unit(childOU))})
+	_, svcErr := s.importCreate(
+		ctx,
+		testResource,
+		rootOU,
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))},
+	)
 	s.Require().Nil(svcErr)
 	_, svcErr = s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
 	s.Require().Nil(svcErr)
 
 	replay, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU,
-		[]PolicyRequest{{InitiatingOUID: rootOU, ChildUnits: allChildren(childOU)}})
+		[]tidsharing.PolicyRequest{{InitiatingOUID: rootOU, ChildUnits: allChildren(childOU)}})
 
 	s.Require().Nil(replayErr)
 	s.Equal(replay.Removed, report.Removed())
@@ -5465,7 +5559,12 @@ func (s *ServiceTestSuite) TestReplayRecordsWhatItRemovedToTheReport() {
 func (s *ServiceTestSuite) TestRemovePoliciesDoesNotRecordToTheReport() {
 	ctx, report := WithReplayReport(context.Background())
 	s.withRollback()
-	_, svcErr := s.importCreate(ctx, testResource, rootOU, PolicyRequest{ChildUnits: children(unit(childOU))})
+	_, svcErr := s.importCreate(
+		ctx,
+		testResource,
+		rootOU,
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))},
+	)
 	s.Require().Nil(svcErr)
 
 	replay, replayErr := s.svc.RemovePolicies(ctx, testType, testResource, []string{rootOU}, nil)
@@ -5489,14 +5588,19 @@ func countReshares(removed []RemovedPolicy) int {
 func (s *ServiceTestSuite) TestReplayKeepsTheResharesTheNewPolicyStillCovers() {
 	ctx := WithForcedEdits(context.Background())
 	s.withRollback()
-	_, svcErr := s.importCreate(ctx, testResource, rootOU, PolicyRequest{ChildUnits: children(unit(childOU))})
+	_, svcErr := s.importCreate(
+		ctx,
+		testResource,
+		rootOU,
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))},
+	)
 	s.Require().Nil(svcErr)
 	_, svcErr = s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
 	s.Require().Nil(svcErr)
 
 	replay, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU,
-		[]PolicyRequest{{InitiatingOUID: rootOU, ChildUnits: allChildren()}})
+		[]tidsharing.PolicyRequest{{InitiatingOUID: rootOU, ChildUnits: allChildren()}})
 
 	s.Require().Nil(replayErr)
 	s.Empty(replay.Removed)
@@ -5508,14 +5612,19 @@ func (s *ServiceTestSuite) TestReplayKeepsTheResharesTheNewPolicyStillCovers() {
 func (s *ServiceTestSuite) TestReplayRemovesTheResharesTheNewPolicyNoLongerCovers() {
 	ctx := WithForcedEdits(context.Background())
 	s.withRollback()
-	_, svcErr := s.importCreate(ctx, testResource, rootOU, PolicyRequest{ChildUnits: children(unit(childOU))})
+	_, svcErr := s.importCreate(
+		ctx,
+		testResource,
+		rootOU,
+		tidsharing.PolicyRequest{ChildUnits: children(unit(childOU))},
+	)
 	s.Require().Nil(svcErr)
 	_, svcErr = s.importCreate(ctx, testResource, rootOU,
-		PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: childOU, ChildUnits: entry(grandOU)})
 	s.Require().Nil(svcErr)
 
 	replay, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, rootOU,
-		[]PolicyRequest{{InitiatingOUID: rootOU, ChildUnits: allChildren(childOU)}})
+		[]tidsharing.PolicyRequest{{InitiatingOUID: rootOU, ChildUnits: allChildren(childOU)}})
 
 	s.Require().Nil(replayErr)
 	s.Require().Len(replay.Removed, 1)
@@ -5544,10 +5653,13 @@ func (s *ServiceTestSuite) TestListResourceSharedOUIDsWithoutPolicies() {
 
 func (s *ServiceTestSuite) TestListResourceSharedOUIDsForANamedUnit() {
 	s.decl.owner = rootOU
-	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU, PolicyRequest{
-		ChildUnits: &ChildUnitsRequest{Mode: ChildUnitsSelected, Units: []ChildUnitRequest{
-			{OUID: childOU, Reach: ReachUnit},
-		}},
+	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU, tidsharing.PolicyRequest{
+		ChildUnits: &tidsharing.ChildUnitsRequest{
+			Mode: tidsharing.ChildUnitsSelected,
+			Units: []tidsharing.ChildUnitRequest{
+				{OUID: childOU, Reach: tidsharing.ReachUnit},
+			},
+		},
 	})
 	s.Require().Nil(svcErr)
 	s.requireReachMatchesVisibility(rootOU, childOU)
@@ -5555,10 +5667,13 @@ func (s *ServiceTestSuite) TestListResourceSharedOUIDsForANamedUnit() {
 
 func (s *ServiceTestSuite) TestListResourceSharedOUIDsForANamedSubtree() {
 	s.decl.owner = rootOU
-	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU, PolicyRequest{
-		ChildUnits: &ChildUnitsRequest{Mode: ChildUnitsSelected, Units: []ChildUnitRequest{
-			{OUID: childOU, Reach: ReachSubtree},
-		}},
+	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU, tidsharing.PolicyRequest{
+		ChildUnits: &tidsharing.ChildUnitsRequest{
+			Mode: tidsharing.ChildUnitsSelected,
+			Units: []tidsharing.ChildUnitRequest{
+				{OUID: childOU, Reach: tidsharing.ReachSubtree},
+			},
+		},
 	})
 	s.Require().Nil(svcErr)
 	s.requireReachMatchesVisibility(rootOU, childOU, grandOU, greatOU)
@@ -5567,17 +5682,23 @@ func (s *ServiceTestSuite) TestListResourceSharedOUIDsForANamedSubtree() {
 func (s *ServiceTestSuite) TestListResourceSharedOUIDsFollowsAReshare() {
 	s.decl.owner = rootOU
 	ctx := context.Background()
-	_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, rootOU, PolicyRequest{
-		ChildUnits: &ChildUnitsRequest{Mode: ChildUnitsSelected, Units: []ChildUnitRequest{
-			{OUID: childOU, Reach: ReachUnit},
-		}},
+	_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, rootOU, tidsharing.PolicyRequest{
+		ChildUnits: &tidsharing.ChildUnitsRequest{
+			Mode: tidsharing.ChildUnitsSelected,
+			Units: []tidsharing.ChildUnitRequest{
+				{OUID: childOU, Reach: tidsharing.ReachUnit},
+			},
+		},
 	})
 	s.Require().Nil(svcErr)
-	_, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, rootOU, PolicyRequest{
+	_, svcErr = s.svc.CreatePolicy(ctx, testType, testResource, rootOU, tidsharing.PolicyRequest{
 		InitiatingOUID: childOU,
-		ChildUnits: &ChildUnitsRequest{Mode: ChildUnitsSelected, Units: []ChildUnitRequest{
-			{OUID: grandOU, Reach: ReachUnit},
-		}},
+		ChildUnits: &tidsharing.ChildUnitsRequest{
+			Mode: tidsharing.ChildUnitsSelected,
+			Units: []tidsharing.ChildUnitRequest{
+				{OUID: grandOU, Reach: tidsharing.ReachUnit},
+			},
+		},
 	})
 	s.Require().Nil(svcErr)
 	s.requireReachMatchesVisibility(rootOU, childOU, grandOU)
@@ -5585,7 +5706,7 @@ func (s *ServiceTestSuite) TestListResourceSharedOUIDsFollowsAReshare() {
 
 func (s *ServiceTestSuite) TestListResourceSharedOUIDsLeavesOutAnExcludedSubtree() {
 	s.decl.owner = rootOU
-	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU, PolicyRequest{
+	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU, tidsharing.PolicyRequest{
 		ChildUnits: allChildrenWith(nil, childOU),
 	})
 	s.Require().Nil(svcErr)
@@ -5593,7 +5714,7 @@ func (s *ServiceTestSuite) TestListResourceSharedOUIDsLeavesOutAnExcludedSubtree
 }
 
 func (s *ServiceTestSuite) TestListResourceSharedOUIDsForANamedRoot() {
-	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, PolicyRequest{
+	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		OtherTreeRoots: roots(root(otherOU)),
 	})
 	s.Require().Nil(svcErr)
@@ -5601,17 +5722,21 @@ func (s *ServiceTestSuite) TestListResourceSharedOUIDsForANamedRoot() {
 }
 
 func (s *ServiceTestSuite) TestListResourceSharedOUIDsForEveryUnitLessAnExclusion() {
-	s.declaredBlanket(PolicyRequest{AllUnits: &AllUnitsRequest{ExcludedOUIDs: []string{childOU}}})
+	s.declaredBlanket(tidsharing.PolicyRequest{AllUnits: &tidsharing.AllUnitsRequest{ExcludedOUIDs: []string{childOU}}})
 	s.requireReachMatchesVisibility(ownerOU, rootOU, otherOU, nestedOwnerOU)
 }
 
 func (s *ServiceTestSuite) TestListResourceSharedOUIDsForEveryRoot() {
-	s.declaredBlanket(PolicyRequest{OtherTreeRoots: &OtherTreeRootsRequest{Mode: OtherTreeRootsAll}})
+	s.declaredBlanket(
+		tidsharing.PolicyRequest{OtherTreeRoots: &tidsharing.OtherTreeRootsRequest{Mode: tidsharing.OtherTreeRootsAll}},
+	)
 	s.requireReachMatchesVisibility(ownerOU, rootOU, otherOU)
 }
 
 func (s *ServiceTestSuite) TestListResourceSharedOUIDsAsksOnlyForRootsForAnEveryRootShare() {
-	s.declaredBlanket(PolicyRequest{OtherTreeRoots: &OtherTreeRootsRequest{Mode: OtherTreeRootsAll}})
+	s.declaredBlanket(
+		tidsharing.PolicyRequest{OtherTreeRoots: &tidsharing.OtherTreeRootsRequest{Mode: tidsharing.OtherTreeRootsAll}},
+	)
 	// Only RootOUIDs is answered, so walking the trees beneath the roots fails the test.
 	enumerator := oumock.NewHierarchyEnumeratorInterfaceMock(s.T())
 	enumerator.EXPECT().RootOUIDs(mock.Anything).RunAndReturn(fixtureTree().RootOUIDs).Once()
@@ -5625,7 +5750,7 @@ func (s *ServiceTestSuite) TestListResourceSharedOUIDsAsksOnlyForRootsForAnEvery
 
 func (s *ServiceTestSuite) TestListResourceSharedOUIDsDropsANamedUnitMovedOutOfReach() {
 	s.decl.owner = rootOU
-	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU, PolicyRequest{
+	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU, tidsharing.PolicyRequest{
 		ChildUnits: children(unit(nestedOwnerOU)),
 	})
 	s.Require().Nil(svcErr)
@@ -5635,11 +5760,14 @@ func (s *ServiceTestSuite) TestListResourceSharedOUIDsDropsANamedUnitMovedOutOfR
 
 func (s *ServiceTestSuite) TestListResourceSharedOUIDsKeepsANamedUnitMovedUnderAReachedOne() {
 	s.decl.owner = rootOU
-	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU, PolicyRequest{
-		ChildUnits: &ChildUnitsRequest{Mode: ChildUnitsSelected, Units: []ChildUnitRequest{
-			{OUID: childOU, Reach: ReachSubtree},
-			{OUID: nestedOwnerOU, Reach: ReachUnit},
-		}},
+	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU, tidsharing.PolicyRequest{
+		ChildUnits: &tidsharing.ChildUnitsRequest{
+			Mode: tidsharing.ChildUnitsSelected,
+			Units: []tidsharing.ChildUnitRequest{
+				{OUID: childOU, Reach: tidsharing.ReachSubtree},
+				{OUID: nestedOwnerOU, Reach: tidsharing.ReachUnit},
+			},
+		},
 	})
 	s.Require().Nil(svcErr)
 	s.moveOU(nestedOwnerOU, grandOU)
@@ -5647,7 +5775,7 @@ func (s *ServiceTestSuite) TestListResourceSharedOUIDsKeepsANamedUnitMovedUnderA
 }
 
 func (s *ServiceTestSuite) TestListResourceSharedOUIDsDropsANamedRootThatIsNoLongerARoot() {
-	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, PolicyRequest{
+	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		OtherTreeRoots: roots(root(otherOU)),
 	})
 	s.Require().Nil(svcErr)
@@ -5656,7 +5784,7 @@ func (s *ServiceTestSuite) TestListResourceSharedOUIDsDropsANamedRootThatIsNoLon
 }
 
 func (s *ServiceTestSuite) TestListResourceSharedOUIDsDoesNotWalkBeneathANamedRoot() {
-	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, PolicyRequest{
+	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU, tidsharing.PolicyRequest{
 		OtherTreeRoots: roots(root(otherOU)),
 	})
 	s.Require().Nil(svcErr)
@@ -5681,7 +5809,7 @@ func (s *ServiceTestSuite) TestListResourceSharedOUIDsFailsWithoutAnEnumerator()
 
 func (s *ServiceTestSuite) TestListResourceSharedOUIDsSkipsADeletedUnit() {
 	s.decl.owner = rootOU
-	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU, PolicyRequest{
+	_, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, rootOU, tidsharing.PolicyRequest{
 		ChildUnits: children(unit(childOU), unit(nestedOwnerOU)),
 	})
 	s.Require().Nil(svcErr)
@@ -5698,7 +5826,13 @@ func (s *ServiceTestSuite) TestListResourceSharedOUIDsSkipsADeletedUnit() {
 func (s *ServiceTestSuite) TestTheReverseLookupLeavesOutWhatTheUnitOwns() {
 	ctx := context.Background()
 	s.decl.owner = rootOU
-	_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, rootOU, PolicyRequest{ChildUnits: allChildren()})
+	_, svcErr := s.svc.CreatePolicy(
+		ctx,
+		testType,
+		testResource,
+		rootOU,
+		tidsharing.PolicyRequest{ChildUnits: allChildren()},
+	)
 	s.Require().Nil(svcErr)
 
 	owned, svcErr := s.svc.ListVisibleResourceIDs(ctx, testType, rootOU)
@@ -5716,7 +5850,7 @@ func (s *ServiceTestSuite) TestTheReverseLookupIsSortedByResource() {
 	ctx := context.Background()
 	for _, resourceID := range []string{"resource-c", "resource-a", "resource-b"} {
 		_, svcErr := s.svc.CreatePolicy(ctx, testType, resourceID, ownerOU,
-			PolicyRequest{AllUnits: &AllUnitsRequest{}})
+			tidsharing.PolicyRequest{AllUnits: &tidsharing.AllUnitsRequest{}})
 		s.Require().Nil(svcErr)
 	}
 
@@ -5728,7 +5862,7 @@ func (s *ServiceTestSuite) TestTheReverseLookupIsSortedByResource() {
 
 // A single field key resolves without being one the type enumerates, and reports where its rule came from.
 func (s *ServiceTestSuite) TestResolveFieldRule() {
-	s.share(map[string]OverlayRule{"assignments.user": {Editable: false}})
+	s.share(map[string]tidsharing.OverlayRule{"assignments.user": {Editable: false}})
 
 	got, svcErr := s.svc.ResolveFieldRule(context.Background(), testType, testResource, rootOU, "assignments.user")
 
@@ -5745,7 +5879,7 @@ func (s *ServiceTestSuite) TestResolveFieldRule() {
 
 // Several keys resolve together and each answer is the one ResolveFieldRule gives for it.
 func (s *ServiceTestSuite) TestResolveFieldRulesAnswersEveryKeyLikeResolveFieldRule() {
-	s.share(map[string]OverlayRule{"assignments.user": {Editable: false}})
+	s.share(map[string]tidsharing.OverlayRule{"assignments.user": {Editable: false}})
 	ctx := context.Background()
 	keys := []string{"assignments.user", "permissions"}
 
@@ -5815,13 +5949,13 @@ func (s *ServiceTestSuite) TestResolveFieldRuleVisibilityAndUnknownKey() {
 type writeHookDeclaration struct {
 	*testDeclaration
 	assert  *assert.Assertions
-	written []Policy
-	removed []Policy
-	answer  func(p Policy, removal bool) *tidcommon.ServiceError
+	written []tidsharing.Policy
+	removed []tidsharing.Policy
+	answer  func(p tidsharing.Policy, removal bool) *tidcommon.ServiceError
 }
 
 // OnPolicyWritten records the policy written.
-func (d *writeHookDeclaration) OnPolicyWritten(ctx context.Context, p Policy) ([]Revocation,
+func (d *writeHookDeclaration) OnPolicyWritten(ctx context.Context, p tidsharing.Policy) ([]tidsharing.Revocation,
 	*tidcommon.ServiceError) {
 	d.assert.NotNil(ctx.Value(txMarker{}), "the hook for %s is handed the transaction's context", p.ID)
 	d.written = append(d.written, p)
@@ -5832,7 +5966,7 @@ func (d *writeHookDeclaration) OnPolicyWritten(ctx context.Context, p Policy) ([
 }
 
 // OnPolicyRemoved records the policy removed.
-func (d *writeHookDeclaration) OnPolicyRemoved(ctx context.Context, p Policy) ([]Revocation,
+func (d *writeHookDeclaration) OnPolicyRemoved(ctx context.Context, p tidsharing.Policy) ([]tidsharing.Revocation,
 	*tidcommon.ServiceError) {
 	d.assert.NotNil(ctx.Value(txMarker{}), "the hook for %s is handed the transaction's context", p.ID)
 	d.removed = append(d.removed, p)
@@ -5856,7 +5990,7 @@ func (s *ServiceTestSuite) withWriteHooks() *writeHookDeclaration {
 }
 
 // policyIDs lists the ids of the policies a hook was called with, in call order.
-func policyIDs(policies []Policy) []string {
+func policyIDs(policies []tidsharing.Policy) []string {
 	out := make([]string, 0, len(policies))
 	for _, p := range policies {
 		out = append(out, p.ID)
@@ -5868,14 +6002,16 @@ func (s *ServiceTestSuite) TestWriteHooksAreToldOfEachPolicyWritten() {
 	ctx := context.Background()
 	hooks := s.withWriteHooks()
 
-	owner := s.share(map[string]OverlayRule{"assignments": {Editable: true, AllowedValues: members("a", "b")}})
+	owner := s.share(
+		map[string]tidsharing.OverlayRule{"assignments": {Editable: true, AllowedValues: members("a", "b")}},
+	)
 	reshare, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entry(childOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entry(childOU)})
 	s.Require().Nil(svcErr)
-	s.Equal([]Policy{owner, reshare}, hooks.written, "each create is reported with the policy it stored")
+	s.Equal([]tidsharing.Policy{owner, reshare}, hooks.written, "each create is reported with the policy it stored")
 
-	updated, svcErr := s.svc.UpdatePolicy(ctx, owner.ID, PolicyRequest{
-		OtherTreeRoots: roots(rootWith(rootOU, map[string]OverlayRule{
+	updated, svcErr := s.svc.UpdatePolicy(ctx, owner.ID, tidsharing.PolicyRequest{
+		OtherTreeRoots: roots(rootWith(rootOU, map[string]tidsharing.OverlayRule{
 			"assignments": {Editable: true, AllowedValues: members("a", "b", "c")},
 		})),
 		Version: owner.Version,
@@ -5897,9 +6033,9 @@ func (s *ServiceTestSuite) TestWriteHooksAreToldOfEachReshareAnEditRewrites() {
 	upper, mid, reshare := s.buildFrontierChain()
 	hooks.written = nil
 
-	narrowed := PolicyRequest{
+	narrowed := tidsharing.PolicyRequest{
 		InitiatingOUID: rootOU,
-		ChildUnits: entryWith(childOU, map[string]OverlayRule{
+		ChildUnits: entryWith(childOU, map[string]tidsharing.OverlayRule{
 			"assignments": {Editable: true, AllowedValues: members("a")},
 		}),
 		Version: upper.Version,
@@ -5929,7 +6065,7 @@ func (s *ServiceTestSuite) TestWriteHooksAreToldOfEachPolicyADeleteRemoves() {
 	hooks := s.withWriteHooks()
 	upper, mid, reshare := s.buildFrontierChain()
 	ids := []string{upper.ID, mid.ID, reshare.ID}
-	before := make([]Policy, 0, len(ids))
+	before := make([]tidsharing.Policy, 0, len(ids))
 	for _, id := range ids {
 		p, svcErr := s.svc.GetPolicy(ctx, id)
 		s.Require().Nil(svcErr)
@@ -5949,36 +6085,40 @@ func (s *ServiceTestSuite) TestWriteHooksAreToldOfAReshareAnEditTakesAway() {
 	hooks := s.withWriteHooks()
 	owner := s.share(nil)
 	reshare, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entry(childOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entry(childOU)})
 	s.Require().Nil(svcErr)
 	before, svcErr := s.svc.GetPolicy(ctx, reshare.ID)
 	s.Require().Nil(svcErr)
 	hooks.written = nil
 
 	_, svcErr = s.svc.UpdatePolicy(ctx, owner.ID,
-		PolicyRequest{OtherTreeRoots: roots(root(otherOU)), Version: owner.Version})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(otherOU)), Version: owner.Version})
 	s.Require().Nil(svcErr)
 
 	s.Equal([]string{owner.ID}, policyIDs(hooks.written))
-	s.Equal([]Policy{before}, hooks.removed, "rootOU lost the resource, and the policy it issued went with it")
+	s.Equal(
+		[]tidsharing.Policy{before},
+		hooks.removed,
+		"rootOU lost the resource, and the policy it issued went with it",
+	)
 }
 
 func (s *ServiceTestSuite) TestWriteHooksAreToldOfADeclaredPolicy() {
 	hooks := s.withWriteHooks()
 
-	declared := s.declaredBlanket(PolicyRequest{AllUnits: allUnits()})
+	declared := s.declaredBlanket(tidsharing.PolicyRequest{AllUnits: allUnits()})
 
-	s.Equal([]Policy{declared}, hooks.written)
+	s.Equal([]tidsharing.Policy{declared}, hooks.written)
 }
 
 // A hook refusing any one policy a change touches undoes the whole change, its own writes included, and the caller
 // is answered with the refusal itself.
 func (s *ServiceTestSuite) TestAWriteHookRefusalRollsTheChangeBack() {
-	var owner, upper Policy
+	var owner, upper tidsharing.Policy
 	narrowUpper := func(ctx context.Context) *tidcommon.ServiceError {
-		_, svcErr := s.svc.UpdatePolicy(ctx, upper.ID, PolicyRequest{
+		_, svcErr := s.svc.UpdatePolicy(ctx, upper.ID, tidsharing.PolicyRequest{
 			InitiatingOUID: rootOU,
-			ChildUnits: entryWith(childOU, map[string]OverlayRule{
+			ChildUnits: entryWith(childOU, map[string]tidsharing.OverlayRule{
 				"assignments": {Editable: true, AllowedValues: members("a")},
 			}),
 			Version: upper.Version,
@@ -5987,18 +6127,18 @@ func (s *ServiceTestSuite) TestAWriteHookRefusalRollsTheChangeBack() {
 	}
 	moveOwnerAway := func(ctx context.Context) *tidcommon.ServiceError {
 		_, svcErr := s.svc.UpdatePolicy(ctx, owner.ID,
-			PolicyRequest{OtherTreeRoots: roots(root(otherOU)), Version: owner.Version})
+			tidsharing.PolicyRequest{OtherTreeRoots: roots(root(otherOU)), Version: owner.Version})
 		return svcErr
 	}
 	shareWithReshare := func() string {
 		owner = s.share(nil)
 		reshare, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-			PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entry(childOU)})
+			tidsharing.PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entry(childOU)})
 		s.Require().Nil(svcErr)
 		return reshare.ID
 	}
 	frontierChain := func() string {
-		var reshare Policy
+		var reshare tidsharing.Policy
 		upper, _, reshare = s.buildFrontierChain()
 		return reshare.ID
 	}
@@ -6015,7 +6155,7 @@ func (s *ServiceTestSuite) TestAWriteHookRefusalRollsTheChangeBack() {
 			arrange: func() string { return "" },
 			change: func(ctx context.Context) *tidcommon.ServiceError {
 				_, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-					PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
+					tidsharing.PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
 				return svcErr
 			},
 		},
@@ -6052,7 +6192,7 @@ func (s *ServiceTestSuite) TestAWriteHookRefusalRollsTheChangeBack() {
 			arrange: func() string { return "" },
 			change: func(ctx context.Context) *tidcommon.ServiceError {
 				_, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, ownerOU,
-					[]PolicyRequest{{OtherTreeRoots: roots(root(rootOU))}})
+					[]tidsharing.PolicyRequest{{OtherTreeRoots: roots(root(rootOU))}})
 				if replayErr == nil {
 					return nil
 				}
@@ -6072,7 +6212,7 @@ func (s *ServiceTestSuite) TestAWriteHookRefusalRollsTheChangeBack() {
 			arrange: func() string { return "" },
 			change: func(ctx context.Context) *tidcommon.ServiceError {
 				_, svcErr := s.svc.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU,
-					PolicyRequest{ID: declaredID, AllUnits: allUnits()})
+					tidsharing.PolicyRequest{ID: declaredID, AllUnits: allUnits()})
 				return svcErr
 			},
 		},
@@ -6086,7 +6226,7 @@ func (s *ServiceTestSuite) TestAWriteHookRefusalRollsTheChangeBack() {
 			target := tt.arrange()
 			before := s.store.clone()
 			refusal := &tidcommon.ServiceError{Type: tidcommon.ClientErrorType, Code: "TST-1001"}
-			hooks.answer = func(p Policy, removal bool) *tidcommon.ServiceError {
+			hooks.answer = func(p tidsharing.Policy, removal bool) *tidcommon.ServiceError {
 				// The hook writes before it refuses, the way a resource type acting on the change would.
 				s.Require().NoError(s.store.SetOverlayValue(ctx, testType, "hook-state", otherOU, "assignments",
 					[]string{p.ID}))
@@ -6112,11 +6252,11 @@ func (s *ServiceTestSuite) TestAPurgeStopsOnAHookRefusalCarryingTheNotFoundCode(
 	hooks := s.withWriteHooks()
 	s.share(nil)
 	reshare, svcErr := s.svc.CreatePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entry(childOU)})
+		tidsharing.PolicyRequest{InitiatingOUID: rootOU, ChildUnits: entry(childOU)})
 	s.Require().Nil(svcErr)
 	before := s.store.clone()
 	refusal := &tidcommon.ServiceError{Type: tidcommon.ClientErrorType, Code: ErrorPolicyNotFound.Code}
-	hooks.answer = func(p Policy, removal bool) *tidcommon.ServiceError {
+	hooks.answer = func(p tidsharing.Policy, removal bool) *tidcommon.ServiceError {
 		if removal && p.ID == reshare.ID {
 			return refusal
 		}
@@ -6146,7 +6286,7 @@ func (s *ServiceTestSuite) withCleaner() *cleanerDeclaration {
 // the change that took the resource from the unit: everything rolls back, the cleaner's own writes included, and the
 // caller is answered with the refusal itself.
 func (s *ServiceTestSuite) TestACleanerRefusalRollsTheChangeBack() {
-	var owner Policy
+	var owner tidsharing.Policy
 	tests := []struct {
 		name   string
 		change func(ctx context.Context) *tidcommon.ServiceError
@@ -6155,7 +6295,7 @@ func (s *ServiceTestSuite) TestACleanerRefusalRollsTheChangeBack() {
 			name: "an edit narrowing the unit away",
 			change: func(ctx context.Context) *tidcommon.ServiceError {
 				_, svcErr := s.svc.UpdatePolicy(ctx, owner.ID,
-					PolicyRequest{OtherTreeRoots: roots(root(otherOU)), Version: owner.Version})
+					tidsharing.PolicyRequest{OtherTreeRoots: roots(root(otherOU)), Version: owner.Version})
 				return svcErr
 			},
 		},
@@ -6167,7 +6307,7 @@ func (s *ServiceTestSuite) TestACleanerRefusalRollsTheChangeBack() {
 			name: "an import narrowing the unit away",
 			change: func(ctx context.Context) *tidcommon.ServiceError {
 				_, replayErr := s.svc.ReplacePoliciesForResource(ctx, testType, testResource, ownerOU,
-					[]PolicyRequest{{OtherTreeRoots: roots(root(otherOU))}})
+					[]tidsharing.PolicyRequest{{OtherTreeRoots: roots(root(otherOU))}})
 				if replayErr == nil {
 					return nil
 				}
@@ -6232,7 +6372,7 @@ func (s *ServiceTestSuite) TestACleanerThatDoesNotRefuseLetsTheNarrowingThrough(
 	owner := s.share(nil)
 
 	updated, svcErr := s.svc.UpdatePolicy(context.Background(), owner.ID,
-		PolicyRequest{OtherTreeRoots: roots(root(otherOU)), Version: owner.Version})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(otherOU)), Version: owner.Version})
 
 	s.Require().Nil(svcErr)
 	s.Contains(cleaner.cleaned, rootOU, "the unit the edit took the resource from is cleaned")
@@ -6248,10 +6388,10 @@ func (s *ServiceTestSuite) TestAWriteHookFailureIsAnInternalError() {
 	hooks := s.withWriteHooks()
 	owner := s.share(nil)
 	before := s.store.clone()
-	hooks.answer = func(Policy, bool) *tidcommon.ServiceError { return &tidcommon.InternalServerError }
+	hooks.answer = func(tidsharing.Policy, bool) *tidcommon.ServiceError { return &tidcommon.InternalServerError }
 
 	_, svcErr := s.svc.UpdatePolicy(ctx, owner.ID,
-		PolicyRequest{OtherTreeRoots: roots(root(otherOU)), Version: owner.Version})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(otherOU)), Version: owner.Version})
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
 
@@ -6260,7 +6400,7 @@ func (s *ServiceTestSuite) TestAWriteHookFailureIsAnInternalError() {
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
 
 	_, svcErr = s.svc.CreateDeclarativePolicy(ctx, testType, "resource-2", ownerOU,
-		PolicyRequest{ID: declaredID, AllUnits: allUnits()})
+		tidsharing.PolicyRequest{ID: declaredID, AllUnits: allUnits()})
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
 
@@ -6275,10 +6415,10 @@ func (s *ServiceTestSuite) TestATypeWithoutWriteHooksIsUnaffected() {
 	hooks := s.withWriteHooks()
 
 	p, svcErr := s.svc.CreatePolicy(ctx, fieldlessType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(rootOU))})
 	s.Require().Nil(svcErr)
 	_, svcErr = s.svc.UpdatePolicy(ctx, p.ID,
-		PolicyRequest{OtherTreeRoots: roots(root(otherOU)), Version: p.Version})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(otherOU)), Version: p.Version})
 	s.Require().Nil(svcErr)
 	s.Require().Nil(s.svc.DeletePolicy(ctx, p.ID))
 	s.Empty(hooks.written)
@@ -6290,12 +6430,12 @@ func (s *ServiceTestSuite) TestATypeWithoutWriteHooksIsUnaffected() {
 		transactionmock.NewTransactionerMock(s.T()), nil, nil, false)
 	svc.RegisterResourceType(&testDeclaration{})
 	_, svcErr = svc.CreateDeclarativePolicy(ctx, testType, testResource, ownerOU,
-		PolicyRequest{ID: declaredID, AllUnits: allUnits()})
+		tidsharing.PolicyRequest{ID: declaredID, AllUnits: allUnits()})
 	s.Require().Nil(svcErr)
 }
 
 // shareableType is the resource type of shareableDeclaration.
-const shareableType = ResourceType("shareable")
+const shareableType = tidsharing.ResourceType("shareable")
 
 // shareableDeclaration is testDeclaration for a type that may be shared into a child unit.
 type shareableDeclaration struct {
@@ -6315,7 +6455,7 @@ func (d *shareableDeclaration) OwningOUID(ctx context.Context, resourceID string
 }
 
 // ResourceType identifies the shareable type.
-func (d *shareableDeclaration) ResourceType() ResourceType { return shareableType }
+func (d *shareableDeclaration) ResourceType() tidsharing.ResourceType { return shareableType }
 
 // AuthorizeShareInto records each check and answers with the configured refusal.
 func (d *shareableDeclaration) AuthorizeShareInto(
@@ -6334,7 +6474,7 @@ func (s *ServiceTestSuite) shareable() *shareableDeclaration {
 
 func (s *ServiceTestSuite) TestShareIntoChildOU_TypeThatCannotBeShared() {
 	ctx := context.Background()
-	for _, rt := range []ResourceType{testType, ResourceType("unregistered")} {
+	for _, rt := range []tidsharing.ResourceType{testType, tidsharing.ResourceType("unregistered")} {
 		svcErr := s.svc.ValidateShareIntoChildOU(ctx, rt, testResource, "", childOU)
 		s.Require().NotNil(svcErr, string(rt))
 		s.Equal(ErrorResourceTypeNotShareable.Code, svcErr.Code, string(rt))
@@ -6400,8 +6540,13 @@ func (s *ServiceTestSuite) TestShareIntoChildOU_CreatesTheOwnersPolicyWithoutAut
 	s.Require().Nil(svcErr)
 	s.Require().Len(policies, 1)
 	s.Equal(rootOU, policies[0].InitiatingOUID)
-	s.Equal(&ChildUnits{Mode: ChildUnitsSelected, Units: []ChildUnit{{OUID: childOU, Reach: ReachUnit}}},
-		policies[0].ChildUnits)
+	s.Equal(
+		&tidsharing.ChildUnits{
+			Mode:  tidsharing.ChildUnitsSelected,
+			Units: []tidsharing.ChildUnit{{OUID: childOU, Reach: tidsharing.ReachUnit}},
+		},
+		policies[0].ChildUnits,
+	)
 	visible, svcErr := s.svc.IsVisible(ctx, shareableType, testResource, childOU)
 	s.Require().Nil(svcErr)
 	s.True(visible)
@@ -6410,9 +6555,9 @@ func (s *ServiceTestSuite) TestShareIntoChildOU_CreatesTheOwnersPolicyWithoutAut
 func (s *ServiceTestSuite) TestShareIntoChildOU_AddsToTheOwnersPolicy() {
 	s.shareable()
 	ctx := context.Background()
-	existing, svcErr := s.svc.CreatePolicy(ctx, shareableType, testResource, rootOU, PolicyRequest{
-		ChildUnits: &ChildUnitsRequest{Mode: ChildUnitsSelected,
-			Units: []ChildUnitRequest{{OUID: nestedOwnerOU, Reach: ReachUnit}}},
+	existing, svcErr := s.svc.CreatePolicy(ctx, shareableType, testResource, rootOU, tidsharing.PolicyRequest{
+		ChildUnits: &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsSelected,
+			Units: []tidsharing.ChildUnitRequest{{OUID: nestedOwnerOU, Reach: tidsharing.ReachUnit}}},
 	})
 	s.Require().Nil(svcErr)
 
@@ -6421,8 +6566,13 @@ func (s *ServiceTestSuite) TestShareIntoChildOU_AddsToTheOwnersPolicy() {
 	updated, svcErr := s.svc.GetPolicy(ctx, existing.ID)
 	s.Require().Nil(svcErr)
 	s.Equal(existing.Version+1, updated.Version)
-	s.Equal([]ChildUnit{{OUID: nestedOwnerOU, Reach: ReachUnit}, {OUID: childOU, Reach: ReachUnit}},
-		updated.ChildUnits.Units)
+	s.Equal(
+		[]tidsharing.ChildUnit{
+			{OUID: nestedOwnerOU, Reach: tidsharing.ReachUnit},
+			{OUID: childOU, Reach: tidsharing.ReachUnit},
+		},
+		updated.ChildUnits.Units,
+	)
 }
 
 func (s *ServiceTestSuite) TestShareIntoChildOU_AlreadyVisibleWritesNothing() {
@@ -6442,8 +6592,8 @@ func (s *ServiceTestSuite) TestShareIntoChildOU_AlreadyVisibleWritesNothing() {
 func (s *ServiceTestSuite) TestShareIntoChildOU_WithheldByTheOwnersBlanketPolicy() {
 	s.shareable()
 	ctx := context.Background()
-	_, svcErr := s.svc.CreatePolicy(ctx, shareableType, testResource, rootOU, PolicyRequest{
-		ChildUnits: &ChildUnitsRequest{Mode: ChildUnitsAll, ExcludedOUIDs: []string{childOU}},
+	_, svcErr := s.svc.CreatePolicy(ctx, shareableType, testResource, rootOU, tidsharing.PolicyRequest{
+		ChildUnits: &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll, ExcludedOUIDs: []string{childOU}},
 	})
 	s.Require().Nil(svcErr)
 
@@ -6457,7 +6607,7 @@ func (s *ServiceTestSuite) TestShareIntoChildOU_WithheldByTheOwnersBlanketPolicy
 func (s *ServiceTestSuite) concurrentEdits(policyID string, n int) {
 	edits := 0
 	s.storeMock.EXPECT().GetPolicy(mock.Anything, policyID).RunAndReturn(
-		func(ctx context.Context, id string) (Policy, error) {
+		func(ctx context.Context, id string) (tidsharing.Policy, error) {
 			if edits < n {
 				edits++
 				p := s.store.policies[id]
@@ -6471,12 +6621,18 @@ func (s *ServiceTestSuite) concurrentEdits(policyID string, n int) {
 	s.storeMock.ExpectedCalls = append([]*mock.Call{calls[len(calls)-1]}, calls[:len(calls)-1]...)
 }
 
-func (s *ServiceTestSuite) ownersPolicy() Policy {
+func (s *ServiceTestSuite) ownersPolicy() tidsharing.Policy {
 	s.shareable()
-	existing, svcErr := s.svc.CreatePolicy(context.Background(), shareableType, testResource, rootOU, PolicyRequest{
-		ChildUnits: &ChildUnitsRequest{Mode: ChildUnitsSelected,
-			Units: []ChildUnitRequest{{OUID: nestedOwnerOU, Reach: ReachUnit}}},
-	})
+	existing, svcErr := s.svc.CreatePolicy(
+		context.Background(),
+		shareableType,
+		testResource,
+		rootOU,
+		tidsharing.PolicyRequest{
+			ChildUnits: &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsSelected,
+				Units: []tidsharing.ChildUnitRequest{{OUID: nestedOwnerOU, Reach: tidsharing.ReachUnit}}},
+		},
+	)
 	s.Require().Nil(svcErr)
 	return existing
 }
@@ -6490,8 +6646,13 @@ func (s *ServiceTestSuite) TestShareIntoChildOU_RetriesOnceAfterAConcurrentEdit(
 
 	updated, svcErr := s.svc.GetPolicy(context.Background(), existing.ID)
 	s.Require().Nil(svcErr)
-	s.Equal([]ChildUnit{{OUID: nestedOwnerOU, Reach: ReachUnit}, {OUID: childOU, Reach: ReachUnit}},
-		updated.ChildUnits.Units)
+	s.Equal(
+		[]tidsharing.ChildUnit{
+			{OUID: nestedOwnerOU, Reach: tidsharing.ReachUnit},
+			{OUID: childOU, Reach: tidsharing.ReachUnit},
+		},
+		updated.ChildUnits.Units,
+	)
 }
 
 func (s *ServiceTestSuite) TestShareIntoChildOU_ASecondConcurrentEditIsReported() {

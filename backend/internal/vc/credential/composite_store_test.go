@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
+
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 )
 
 type CompositeCredentialStoreTestSuite struct {
@@ -35,13 +37,13 @@ func (s *CompositeCredentialStoreTestSuite) SetupTest() {
 
 func (s *CompositeCredentialStoreTestSuite) seedFile(id, handle, vct string) {
 	storer := &credentialStorer{store: s.fileStore}
-	s.Require().NoError(storer.Create(id, &CredentialConfigurationDTO{
+	s.Require().NoError(storer.Create(id, &tidcredential.CredentialConfigurationDTO{
 		ID: id, Handle: handle, VCT: vct, Format: DefaultCredentialFormat,
 	}))
 }
 
 func (s *CompositeCredentialStoreTestSuite) seedDB(id, handle, vct string) {
-	s.Require().NoError(s.dbStore.CreateCredentialConfiguration(s.ctx, CredentialConfigurationDTO{
+	s.Require().NoError(s.dbStore.CreateCredentialConfiguration(s.ctx, tidcredential.CredentialConfigurationDTO{
 		ID: id, Handle: handle, VCT: vct, Format: DefaultCredentialFormat,
 	}))
 }
@@ -97,7 +99,7 @@ func (s *CompositeCredentialStoreTestSuite) TestListMergesAndDeduplicates() {
 	s.Require().NoError(err)
 	s.Len(configs, 3)
 
-	byID := make(map[string]CredentialConfigurationDTO, len(configs))
+	byID := make(map[string]tidcredential.CredentialConfigurationDTO, len(configs))
 	for _, c := range configs {
 		byID[c.ID] = c
 	}
@@ -107,7 +109,7 @@ func (s *CompositeCredentialStoreTestSuite) TestListMergesAndDeduplicates() {
 
 func (s *CompositeCredentialStoreTestSuite) TestCreateRoutesToDBStore() {
 	err := s.composite.CreateCredentialConfiguration(
-		s.ctx, CredentialConfigurationDTO{ID: "new", Handle: "h", VCT: "v"})
+		s.ctx, tidcredential.CredentialConfigurationDTO{ID: "new", Handle: "h", VCT: "v"})
 	s.Require().NoError(err)
 
 	_, err = s.dbStore.GetCredentialConfigurationByID(s.ctx, "new")
@@ -117,7 +119,7 @@ func (s *CompositeCredentialStoreTestSuite) TestCreateRoutesToDBStore() {
 func (s *CompositeCredentialStoreTestSuite) TestUpdateRoutesToDBStore() {
 	s.seedDB("db-1", "h", "v")
 
-	err := s.composite.UpdateCredentialConfiguration(s.ctx, CredentialConfigurationDTO{
+	err := s.composite.UpdateCredentialConfiguration(s.ctx, tidcredential.CredentialConfigurationDTO{
 		ID: "db-1", Handle: "h", VCT: "v2",
 	})
 	s.Require().NoError(err)
@@ -129,7 +131,7 @@ func (s *CompositeCredentialStoreTestSuite) TestUpdateRoutesToDBStore() {
 func (s *CompositeCredentialStoreTestSuite) TestUpdateImmutableConfiguration() {
 	s.seedFile("file-1", "file-handle", "v")
 
-	err := s.composite.UpdateCredentialConfiguration(s.ctx, CredentialConfigurationDTO{
+	err := s.composite.UpdateCredentialConfiguration(s.ctx, tidcredential.CredentialConfigurationDTO{
 		ID: "file-1", Handle: "x", VCT: "v",
 	})
 	s.ErrorIs(err, ErrConfigurationIsImmutable)
@@ -156,7 +158,7 @@ func (s *CompositeCredentialStoreTestSuite) TestUpdatePropagatesFileStoreError()
 	// A corrupted file-store entry makes existsInFileStore return a non-NotFound error.
 	s.Require().NoError(s.fileStore.GenericFileBasedStore.Create("corrupt", "not-a-dto"))
 
-	err := s.composite.UpdateCredentialConfiguration(s.ctx, CredentialConfigurationDTO{
+	err := s.composite.UpdateCredentialConfiguration(s.ctx, tidcredential.CredentialConfigurationDTO{
 		ID: "corrupt", Handle: "x", VCT: "v",
 	})
 	s.ErrorIs(err, ErrConfigurationDataCorrupted)
@@ -222,14 +224,14 @@ func (s *CompositeCredentialStoreTestSuite) TestIsDeclarative() {
 
 func (s *CompositeCredentialStoreTestSuite) TestListSummariesByOUIDMergesAndDeduplicates() {
 	storer := &credentialStorer{store: s.fileStore}
-	for _, dto := range []CredentialConfigurationDTO{
+	for _, dto := range []tidcredential.CredentialConfigurationDTO{
 		{ID: "db-1", Handle: "db-1", VCT: "v", OUID: "ou-1"},
 		{ID: "dup", Handle: "db-dup", VCT: "v", OUID: "ou-1"},
 		{ID: "db-2", Handle: "db-2", VCT: "v", OUID: "ou-2"},
 	} {
 		s.Require().NoError(s.dbStore.CreateCredentialConfiguration(s.ctx, dto))
 	}
-	for _, dto := range []CredentialConfigurationDTO{
+	for _, dto := range []tidcredential.CredentialConfigurationDTO{
 		{ID: "file-1", Handle: "file-1", VCT: "v", OUID: "ou-1"},
 		{ID: "dup", Handle: "file-dup", VCT: "v", OUID: "ou-1"},
 		{ID: "file-2", Handle: "file-2", VCT: "v", OUID: "ou-2"},
@@ -240,7 +242,7 @@ func (s *CompositeCredentialStoreTestSuite) TestListSummariesByOUIDMergesAndDedu
 	summaries, err := s.composite.ListCredentialConfigurationSummariesByOUID(s.ctx, "ou-1")
 	s.Require().NoError(err)
 	s.Require().Len(summaries, 3)
-	byID := make(map[string]CredentialConfigurationList, len(summaries))
+	byID := make(map[string]tidcredential.CredentialConfigurationList, len(summaries))
 	for _, summary := range summaries {
 		byID[summary.ID] = summary
 	}
@@ -266,9 +268,23 @@ func (s *CompositeCredentialStoreTestSuite) TestListSummariesByOUIDStoreErrors()
 }
 
 func (s *CompositeCredentialStoreTestSuite) TestListSummariesByProject() {
-	s.Require().NoError(s.dbStore.CreateCredentialConfiguration(s.ctx,
-		CredentialConfigurationDTO{ID: "db-1", Handle: "db-1", VCT: "v", OUID: "ou-1", ProjectID: "proj-1"}))
-	fileDTO := CredentialConfigurationDTO{ID: "file-1", Handle: "file-1", VCT: "v", OUID: "ou-1", ProjectID: "proj-1"}
+	s.Require().NoError(s.dbStore.CreateCredentialConfiguration(
+		s.ctx,
+		tidcredential.CredentialConfigurationDTO{
+			ID:        "db-1",
+			Handle:    "db-1",
+			VCT:       "v",
+			OUID:      "ou-1",
+			ProjectID: "proj-1",
+		},
+	))
+	fileDTO := tidcredential.CredentialConfigurationDTO{
+		ID:        "file-1",
+		Handle:    "file-1",
+		VCT:       "v",
+		OUID:      "ou-1",
+		ProjectID: "proj-1",
+	}
 	s.Require().NoError((&credentialStorer{store: s.fileStore}).Create(fileDTO.ID, &fileDTO))
 
 	summaries, err := s.composite.ListCredentialConfigurationSummariesByProject(s.ctx, "proj-1")
@@ -288,9 +304,23 @@ func (s *CompositeCredentialStoreTestSuite) TestListSummariesByProject() {
 
 // A project's configurations are counted across both stores, and a failing store fails the count.
 func (s *CompositeCredentialStoreTestSuite) TestCountByProject() {
-	s.Require().NoError(s.dbStore.CreateCredentialConfiguration(s.ctx,
-		CredentialConfigurationDTO{ID: "db-1", Handle: "db-1", VCT: "v", OUID: "ou-1", ProjectID: "proj-1"}))
-	fileDTO := CredentialConfigurationDTO{ID: "file-1", Handle: "file-1", VCT: "v", OUID: "ou-1", ProjectID: "proj-1"}
+	s.Require().NoError(s.dbStore.CreateCredentialConfiguration(
+		s.ctx,
+		tidcredential.CredentialConfigurationDTO{
+			ID:        "db-1",
+			Handle:    "db-1",
+			VCT:       "v",
+			OUID:      "ou-1",
+			ProjectID: "proj-1",
+		},
+	))
+	fileDTO := tidcredential.CredentialConfigurationDTO{
+		ID:        "file-1",
+		Handle:    "file-1",
+		VCT:       "v",
+		OUID:      "ou-1",
+		ProjectID: "proj-1",
+	}
 	s.Require().NoError((&credentialStorer{store: s.fileStore}).Create(fileDTO.ID, &fileDTO))
 
 	count, err := s.composite.CountCredentialConfigurationsByProject(s.ctx, "proj-1")

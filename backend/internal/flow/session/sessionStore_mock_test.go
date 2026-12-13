@@ -9,6 +9,7 @@ import (
 	"time"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 )
 
 // newSessionStoreMock creates a new instance of sessionStoreMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -204,7 +205,7 @@ func (_c *sessionStoreMock_CountLiveBySubject_Call) RunAndReturn(run func(ctx co
 }
 
 // Create provides a mock function for the type sessionStoreMock
-func (_mock *sessionStoreMock) Create(ctx context.Context, s Session) error {
+func (_mock *sessionStoreMock) Create(ctx context.Context, s session.Session) error {
 	ret := _mock.Called(ctx, s)
 
 	if len(ret) == 0 {
@@ -212,7 +213,7 @@ func (_mock *sessionStoreMock) Create(ctx context.Context, s Session) error {
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, Session) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, session.Session) error); ok {
 		r0 = returnFunc(ctx, s)
 	} else {
 		r0 = ret.Error(0)
@@ -227,20 +228,20 @@ type sessionStoreMock_Create_Call struct {
 
 // Create is a helper method to define mock.On call
 //   - ctx context.Context
-//   - s Session
+//   - s session.Session
 func (_e *sessionStoreMock_Expecter) Create(ctx any, s any) *sessionStoreMock_Create_Call {
 	return &sessionStoreMock_Create_Call{Call: _e.mock.On("Create", ctx, s)}
 }
 
-func (_c *sessionStoreMock_Create_Call) Run(run func(ctx context.Context, s Session)) *sessionStoreMock_Create_Call {
+func (_c *sessionStoreMock_Create_Call) Run(run func(ctx context.Context, s session.Session)) *sessionStoreMock_Create_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 Session
+		var arg1 session.Session
 		if args[1] != nil {
-			arg1 = args[1].(Session)
+			arg1 = args[1].(session.Session)
 		}
 		run(
 			arg0,
@@ -255,7 +256,7 @@ func (_c *sessionStoreMock_Create_Call) Return(err error) *sessionStoreMock_Crea
 	return _c
 }
 
-func (_c *sessionStoreMock_Create_Call) RunAndReturn(run func(ctx context.Context, s Session) error) *sessionStoreMock_Create_Call {
+func (_c *sessionStoreMock_Create_Call) RunAndReturn(run func(ctx context.Context, s session.Session) error) *sessionStoreMock_Create_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -652,23 +653,23 @@ func (_c *sessionStoreMock_GetByCheckpoint_Call) RunAndReturn(run func(ctx conte
 }
 
 // GetByExecutionID provides a mock function for the type sessionStoreMock
-func (_mock *sessionStoreMock) GetByExecutionID(ctx context.Context, flowExecutionID string) (*Session, error) {
+func (_mock *sessionStoreMock) GetByExecutionID(ctx context.Context, flowExecutionID string) (*session.Session, error) {
 	ret := _mock.Called(ctx, flowExecutionID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetByExecutionID")
 	}
 
-	var r0 *Session
+	var r0 *session.Session
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*Session, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*session.Session, error)); ok {
 		return returnFunc(ctx, flowExecutionID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *Session); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *session.Session); ok {
 		r0 = returnFunc(ctx, flowExecutionID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Session)
+			r0 = ret.Get(0).(*session.Session)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -709,34 +710,34 @@ func (_c *sessionStoreMock_GetByExecutionID_Call) Run(run func(ctx context.Conte
 	return _c
 }
 
-func (_c *sessionStoreMock_GetByExecutionID_Call) Return(session *Session, err error) *sessionStoreMock_GetByExecutionID_Call {
-	_c.Call.Return(session, err)
+func (_c *sessionStoreMock_GetByExecutionID_Call) Return(session1 *session.Session, err error) *sessionStoreMock_GetByExecutionID_Call {
+	_c.Call.Return(session1, err)
 	return _c
 }
 
-func (_c *sessionStoreMock_GetByExecutionID_Call) RunAndReturn(run func(ctx context.Context, flowExecutionID string) (*Session, error)) *sessionStoreMock_GetByExecutionID_Call {
+func (_c *sessionStoreMock_GetByExecutionID_Call) RunAndReturn(run func(ctx context.Context, flowExecutionID string) (*session.Session, error)) *sessionStoreMock_GetByExecutionID_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetByHandle provides a mock function for the type sessionStoreMock
-func (_mock *sessionStoreMock) GetByHandle(ctx context.Context, handleID string) (*Session, error) {
+func (_mock *sessionStoreMock) GetByHandle(ctx context.Context, handleID string) (*session.Session, error) {
 	ret := _mock.Called(ctx, handleID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetByHandle")
 	}
 
-	var r0 *Session
+	var r0 *session.Session
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*Session, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*session.Session, error)); ok {
 		return returnFunc(ctx, handleID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *Session); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *session.Session); ok {
 		r0 = returnFunc(ctx, handleID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Session)
+			r0 = ret.Get(0).(*session.Session)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -777,34 +778,34 @@ func (_c *sessionStoreMock_GetByHandle_Call) Run(run func(ctx context.Context, h
 	return _c
 }
 
-func (_c *sessionStoreMock_GetByHandle_Call) Return(session *Session, err error) *sessionStoreMock_GetByHandle_Call {
-	_c.Call.Return(session, err)
+func (_c *sessionStoreMock_GetByHandle_Call) Return(session1 *session.Session, err error) *sessionStoreMock_GetByHandle_Call {
+	_c.Call.Return(session1, err)
 	return _c
 }
 
-func (_c *sessionStoreMock_GetByHandle_Call) RunAndReturn(run func(ctx context.Context, handleID string) (*Session, error)) *sessionStoreMock_GetByHandle_Call {
+func (_c *sessionStoreMock_GetByHandle_Call) RunAndReturn(run func(ctx context.Context, handleID string) (*session.Session, error)) *sessionStoreMock_GetByHandle_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetByID provides a mock function for the type sessionStoreMock
-func (_mock *sessionStoreMock) GetByID(ctx context.Context, sessionID string) (*Session, error) {
+func (_mock *sessionStoreMock) GetByID(ctx context.Context, sessionID string) (*session.Session, error) {
 	ret := _mock.Called(ctx, sessionID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetByID")
 	}
 
-	var r0 *Session
+	var r0 *session.Session
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*Session, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*session.Session, error)); ok {
 		return returnFunc(ctx, sessionID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *Session); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *session.Session); ok {
 		r0 = returnFunc(ctx, sessionID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Session)
+			r0 = ret.Get(0).(*session.Session)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -845,12 +846,12 @@ func (_c *sessionStoreMock_GetByID_Call) Run(run func(ctx context.Context, sessi
 	return _c
 }
 
-func (_c *sessionStoreMock_GetByID_Call) Return(session *Session, err error) *sessionStoreMock_GetByID_Call {
-	_c.Call.Return(session, err)
+func (_c *sessionStoreMock_GetByID_Call) Return(session1 *session.Session, err error) *sessionStoreMock_GetByID_Call {
+	_c.Call.Return(session1, err)
 	return _c
 }
 
-func (_c *sessionStoreMock_GetByID_Call) RunAndReturn(run func(ctx context.Context, sessionID string) (*Session, error)) *sessionStoreMock_GetByID_Call {
+func (_c *sessionStoreMock_GetByID_Call) RunAndReturn(run func(ctx context.Context, sessionID string) (*session.Session, error)) *sessionStoreMock_GetByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -930,23 +931,23 @@ func (_c *sessionStoreMock_GetSubjectParticipantByTokenFamily_Call) RunAndReturn
 }
 
 // ListAllLiveBySubject provides a mock function for the type sessionStoreMock
-func (_mock *sessionStoreMock) ListAllLiveBySubject(ctx context.Context, subjectID string, now time.Time) ([]Session, error) {
+func (_mock *sessionStoreMock) ListAllLiveBySubject(ctx context.Context, subjectID string, now time.Time) ([]session.Session, error) {
 	ret := _mock.Called(ctx, subjectID, now)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListAllLiveBySubject")
 	}
 
-	var r0 []Session
+	var r0 []session.Session
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time) ([]Session, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time) ([]session.Session, error)); ok {
 		return returnFunc(ctx, subjectID, now)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time) []Session); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time) []session.Session); ok {
 		r0 = returnFunc(ctx, subjectID, now)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]Session)
+			r0 = ret.Get(0).([]session.Session)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, time.Time) error); ok {
@@ -993,12 +994,12 @@ func (_c *sessionStoreMock_ListAllLiveBySubject_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *sessionStoreMock_ListAllLiveBySubject_Call) Return(sessions []Session, err error) *sessionStoreMock_ListAllLiveBySubject_Call {
+func (_c *sessionStoreMock_ListAllLiveBySubject_Call) Return(sessions []session.Session, err error) *sessionStoreMock_ListAllLiveBySubject_Call {
 	_c.Call.Return(sessions, err)
 	return _c
 }
 
-func (_c *sessionStoreMock_ListAllLiveBySubject_Call) RunAndReturn(run func(ctx context.Context, subjectID string, now time.Time) ([]Session, error)) *sessionStoreMock_ListAllLiveBySubject_Call {
+func (_c *sessionStoreMock_ListAllLiveBySubject_Call) RunAndReturn(run func(ctx context.Context, subjectID string, now time.Time) ([]session.Session, error)) *sessionStoreMock_ListAllLiveBySubject_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1208,23 +1209,23 @@ func (_c *sessionStoreMock_ListBySessionIDs_Call) RunAndReturn(run func(ctx cont
 }
 
 // ListBySubject provides a mock function for the type sessionStoreMock
-func (_mock *sessionStoreMock) ListBySubject(ctx context.Context, subjectID string) ([]Session, error) {
+func (_mock *sessionStoreMock) ListBySubject(ctx context.Context, subjectID string) ([]session.Session, error) {
 	ret := _mock.Called(ctx, subjectID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListBySubject")
 	}
 
-	var r0 []Session
+	var r0 []session.Session
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]Session, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]session.Session, error)); ok {
 		return returnFunc(ctx, subjectID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []Session); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []session.Session); ok {
 		r0 = returnFunc(ctx, subjectID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]Session)
+			r0 = ret.Get(0).([]session.Session)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -1265,34 +1266,34 @@ func (_c *sessionStoreMock_ListBySubject_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *sessionStoreMock_ListBySubject_Call) Return(sessions []Session, err error) *sessionStoreMock_ListBySubject_Call {
+func (_c *sessionStoreMock_ListBySubject_Call) Return(sessions []session.Session, err error) *sessionStoreMock_ListBySubject_Call {
 	_c.Call.Return(sessions, err)
 	return _c
 }
 
-func (_c *sessionStoreMock_ListBySubject_Call) RunAndReturn(run func(ctx context.Context, subjectID string) ([]Session, error)) *sessionStoreMock_ListBySubject_Call {
+func (_c *sessionStoreMock_ListBySubject_Call) RunAndReturn(run func(ctx context.Context, subjectID string) ([]session.Session, error)) *sessionStoreMock_ListBySubject_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListLiveByApp provides a mock function for the type sessionStoreMock
-func (_mock *sessionStoreMock) ListLiveByApp(ctx context.Context, appID string, ouID *string, now time.Time, limit int, offset int) ([]Session, error) {
+func (_mock *sessionStoreMock) ListLiveByApp(ctx context.Context, appID string, ouID *string, now time.Time, limit int, offset int) ([]session.Session, error) {
 	ret := _mock.Called(ctx, appID, ouID, now, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListLiveByApp")
 	}
 
-	var r0 []Session
+	var r0 []session.Session
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, time.Time, int, int) ([]Session, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, time.Time, int, int) ([]session.Session, error)); ok {
 		return returnFunc(ctx, appID, ouID, now, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, time.Time, int, int) []Session); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, time.Time, int, int) []session.Session); ok {
 		r0 = returnFunc(ctx, appID, ouID, now, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]Session)
+			r0 = ret.Get(0).([]session.Session)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *string, time.Time, int, int) error); ok {
@@ -1357,34 +1358,34 @@ func (_c *sessionStoreMock_ListLiveByApp_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *sessionStoreMock_ListLiveByApp_Call) Return(sessions []Session, err error) *sessionStoreMock_ListLiveByApp_Call {
+func (_c *sessionStoreMock_ListLiveByApp_Call) Return(sessions []session.Session, err error) *sessionStoreMock_ListLiveByApp_Call {
 	_c.Call.Return(sessions, err)
 	return _c
 }
 
-func (_c *sessionStoreMock_ListLiveByApp_Call) RunAndReturn(run func(ctx context.Context, appID string, ouID *string, now time.Time, limit int, offset int) ([]Session, error)) *sessionStoreMock_ListLiveByApp_Call {
+func (_c *sessionStoreMock_ListLiveByApp_Call) RunAndReturn(run func(ctx context.Context, appID string, ouID *string, now time.Time, limit int, offset int) ([]session.Session, error)) *sessionStoreMock_ListLiveByApp_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListLiveBySubject provides a mock function for the type sessionStoreMock
-func (_mock *sessionStoreMock) ListLiveBySubject(ctx context.Context, subjectID string, ouID *string, now time.Time, limit int, offset int) ([]Session, error) {
+func (_mock *sessionStoreMock) ListLiveBySubject(ctx context.Context, subjectID string, ouID *string, now time.Time, limit int, offset int) ([]session.Session, error) {
 	ret := _mock.Called(ctx, subjectID, ouID, now, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListLiveBySubject")
 	}
 
-	var r0 []Session
+	var r0 []session.Session
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, time.Time, int, int) ([]Session, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, time.Time, int, int) ([]session.Session, error)); ok {
 		return returnFunc(ctx, subjectID, ouID, now, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, time.Time, int, int) []Session); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, time.Time, int, int) []session.Session); ok {
 		r0 = returnFunc(ctx, subjectID, ouID, now, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]Session)
+			r0 = ret.Get(0).([]session.Session)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *string, time.Time, int, int) error); ok {
@@ -1449,12 +1450,12 @@ func (_c *sessionStoreMock_ListLiveBySubject_Call) Run(run func(ctx context.Cont
 	return _c
 }
 
-func (_c *sessionStoreMock_ListLiveBySubject_Call) Return(sessions []Session, err error) *sessionStoreMock_ListLiveBySubject_Call {
+func (_c *sessionStoreMock_ListLiveBySubject_Call) Return(sessions []session.Session, err error) *sessionStoreMock_ListLiveBySubject_Call {
 	_c.Call.Return(sessions, err)
 	return _c
 }
 
-func (_c *sessionStoreMock_ListLiveBySubject_Call) RunAndReturn(run func(ctx context.Context, subjectID string, ouID *string, now time.Time, limit int, offset int) ([]Session, error)) *sessionStoreMock_ListLiveBySubject_Call {
+func (_c *sessionStoreMock_ListLiveBySubject_Call) RunAndReturn(run func(ctx context.Context, subjectID string, ouID *string, now time.Time, limit int, offset int) ([]session.Session, error)) *sessionStoreMock_ListLiveBySubject_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1661,7 +1662,7 @@ func (_c *sessionStoreMock_SlideIdleDeadline_Call) RunAndReturn(run func(ctx con
 }
 
 // TouchAuthenticatedAt provides a mock function for the type sessionStoreMock
-func (_mock *sessionStoreMock) TouchAuthenticatedAt(ctx context.Context, sessionID string, authenticatedAt time.Time, idleExpiresAt time.Time, properties SessionProperties) error {
+func (_mock *sessionStoreMock) TouchAuthenticatedAt(ctx context.Context, sessionID string, authenticatedAt time.Time, idleExpiresAt time.Time, properties session.SessionProperties) error {
 	ret := _mock.Called(ctx, sessionID, authenticatedAt, idleExpiresAt, properties)
 
 	if len(ret) == 0 {
@@ -1669,7 +1670,7 @@ func (_mock *sessionStoreMock) TouchAuthenticatedAt(ctx context.Context, session
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time, time.Time, SessionProperties) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time, time.Time, session.SessionProperties) error); ok {
 		r0 = returnFunc(ctx, sessionID, authenticatedAt, idleExpiresAt, properties)
 	} else {
 		r0 = ret.Error(0)
@@ -1687,12 +1688,12 @@ type sessionStoreMock_TouchAuthenticatedAt_Call struct {
 //   - sessionID string
 //   - authenticatedAt time.Time
 //   - idleExpiresAt time.Time
-//   - properties SessionProperties
+//   - properties session.SessionProperties
 func (_e *sessionStoreMock_Expecter) TouchAuthenticatedAt(ctx any, sessionID any, authenticatedAt any, idleExpiresAt any, properties any) *sessionStoreMock_TouchAuthenticatedAt_Call {
 	return &sessionStoreMock_TouchAuthenticatedAt_Call{Call: _e.mock.On("TouchAuthenticatedAt", ctx, sessionID, authenticatedAt, idleExpiresAt, properties)}
 }
 
-func (_c *sessionStoreMock_TouchAuthenticatedAt_Call) Run(run func(ctx context.Context, sessionID string, authenticatedAt time.Time, idleExpiresAt time.Time, properties SessionProperties)) *sessionStoreMock_TouchAuthenticatedAt_Call {
+func (_c *sessionStoreMock_TouchAuthenticatedAt_Call) Run(run func(ctx context.Context, sessionID string, authenticatedAt time.Time, idleExpiresAt time.Time, properties session.SessionProperties)) *sessionStoreMock_TouchAuthenticatedAt_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1710,9 +1711,9 @@ func (_c *sessionStoreMock_TouchAuthenticatedAt_Call) Run(run func(ctx context.C
 		if args[3] != nil {
 			arg3 = args[3].(time.Time)
 		}
-		var arg4 SessionProperties
+		var arg4 session.SessionProperties
 		if args[4] != nil {
-			arg4 = args[4].(SessionProperties)
+			arg4 = args[4].(session.SessionProperties)
 		}
 		run(
 			arg0,
@@ -1730,13 +1731,13 @@ func (_c *sessionStoreMock_TouchAuthenticatedAt_Call) Return(err error) *session
 	return _c
 }
 
-func (_c *sessionStoreMock_TouchAuthenticatedAt_Call) RunAndReturn(run func(ctx context.Context, sessionID string, authenticatedAt time.Time, idleExpiresAt time.Time, properties SessionProperties) error) *sessionStoreMock_TouchAuthenticatedAt_Call {
+func (_c *sessionStoreMock_TouchAuthenticatedAt_Call) RunAndReturn(run func(ctx context.Context, sessionID string, authenticatedAt time.Time, idleExpiresAt time.Time, properties session.SessionProperties) error) *sessionStoreMock_TouchAuthenticatedAt_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // Update provides a mock function for the type sessionStoreMock
-func (_mock *sessionStoreMock) Update(ctx context.Context, s *Session) error {
+func (_mock *sessionStoreMock) Update(ctx context.Context, s *session.Session) error {
 	ret := _mock.Called(ctx, s)
 
 	if len(ret) == 0 {
@@ -1744,7 +1745,7 @@ func (_mock *sessionStoreMock) Update(ctx context.Context, s *Session) error {
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *Session) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *session.Session) error); ok {
 		r0 = returnFunc(ctx, s)
 	} else {
 		r0 = ret.Error(0)
@@ -1759,20 +1760,20 @@ type sessionStoreMock_Update_Call struct {
 
 // Update is a helper method to define mock.On call
 //   - ctx context.Context
-//   - s *Session
+//   - s *session.Session
 func (_e *sessionStoreMock_Expecter) Update(ctx any, s any) *sessionStoreMock_Update_Call {
 	return &sessionStoreMock_Update_Call{Call: _e.mock.On("Update", ctx, s)}
 }
 
-func (_c *sessionStoreMock_Update_Call) Run(run func(ctx context.Context, s *Session)) *sessionStoreMock_Update_Call {
+func (_c *sessionStoreMock_Update_Call) Run(run func(ctx context.Context, s *session.Session)) *sessionStoreMock_Update_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *Session
+		var arg1 *session.Session
 		if args[1] != nil {
-			arg1 = args[1].(*Session)
+			arg1 = args[1].(*session.Session)
 		}
 		run(
 			arg0,
@@ -1787,7 +1788,7 @@ func (_c *sessionStoreMock_Update_Call) Return(err error) *sessionStoreMock_Upda
 	return _c
 }
 
-func (_c *sessionStoreMock_Update_Call) RunAndReturn(run func(ctx context.Context, s *Session) error) *sessionStoreMock_Update_Call {
+func (_c *sessionStoreMock_Update_Call) RunAndReturn(run func(ctx context.Context, s *session.Session) error) *sessionStoreMock_Update_Call {
 	_c.Call.Return(run)
 	return _c
 }

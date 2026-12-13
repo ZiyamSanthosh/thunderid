@@ -13,6 +13,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/observability/event"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -40,9 +41,13 @@ func (s *ServiceTestSuite) withDependents(err error, dependents ...string) *[]st
 // expectDependent serves a dependent identity's governed read, which must ask to seed a missing runtime row. held
 // says whether it already carries the cascaded hold.
 func (s *ServiceTestSuite) expectDependent(id string, held bool) {
-	dependent := GovernedEntity{ID: id, Category: providers.EntityCategoryAgent, State: providers.EntityStateActive}
+	dependent := tidgovernance.GovernedEntity{
+		ID:       id,
+		Category: providers.EntityCategoryAgent,
+		State:    providers.EntityStateActive,
+	}
 	if held {
-		dependent.AccessState.CascadeSuspend = &CascadeSuspendState{SuspendedAt: s.at(-time.Hour)}
+		dependent.AccessState.CascadeSuspend = &tidgovernance.CascadeSuspendState{SuspendedAt: s.at(-time.Hour)}
 	}
 	s.port.On("GetGovernedEntity", mock.Anything, id, true).Return(&dependent, nil).Once()
 }
@@ -148,7 +153,7 @@ func (s *ServiceTestSuite) TestOnlyAUsersSuspensionCascades() {
 func (s *ServiceTestSuite) TestTheCascadedHoldIsNotTheOrganizations() {
 	agent := s.activeEntity()
 	agent.Category = providers.EntityCategoryAgent
-	agent.AccessState.CascadeSuspend = &CascadeSuspendState{SuspendedAt: s.at(-time.Hour)}
+	agent.AccessState.CascadeSuspend = &tidgovernance.CascadeSuspendState{SuspendedAt: s.at(-time.Hour)}
 	s.expectRead(agent)
 
 	s.requireServiceError(s.svc.Unsuspend(s.ctx, "e1"), ErrorNotApplicable)
@@ -164,7 +169,7 @@ func (s *ServiceTestSuite) TestTheCascadedHoldHoldsAtEveryPlane() {
 		s.Run(string(plane), func() {
 			s.SetupTest()
 			entity := s.activeEntity()
-			entity.AccessState.CascadeSuspend = &CascadeSuspendState{SuspendedAt: s.at(-time.Hour)}
+			entity.AccessState.CascadeSuspend = &tidgovernance.CascadeSuspendState{SuspendedAt: s.at(-time.Hour)}
 			s.expectRead(entity)
 			s.expectConfig(methodGranularityConfig())
 

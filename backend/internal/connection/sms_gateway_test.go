@@ -14,9 +14,11 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/idp/idpmock"
 	"github.com/thunder-id/thunderid/tests/mocks/notification/notificationmock"
 )
@@ -30,8 +32,8 @@ type SMSGatewayTestSuite struct {
 
 const legacyHTTPHeadersProperty = "http_headers"
 
-func apiKeyAuthentication(headers map[string]string) *outboundauth.Authentication {
-	return &outboundauth.Authentication{Type: string(outboundauth.TypeAPIKey), Properties: headers}
+func apiKeyAuthentication(headers map[string]string) *tidservices.Authentication {
+	return &tidservices.Authentication{Type: string(outboundauth.TypeAPIKey), Properties: headers}
 }
 
 func TestSMSGatewaySuite(t *testing.T) {
@@ -53,8 +55,8 @@ func (s *SMSGatewayTestSuite) TestToSenderDTOMapsFields() {
 		ContentType: "JSON",
 	})
 	s.Require().NoError(err)
-	s.Equal(ncommon.NotificationSenderTypeMessage, dto.Type)
-	s.Equal(ncommon.NotificationProviderTypeCustom, dto.Provider)
+	s.Equal(tidnotificationsender.NotificationSenderTypeMessage, dto.Type)
+	s.Equal(tidnotificationsender.NotificationProviderTypeCustom, dto.Provider)
 	s.Equal("Custom webhook sender", dto.Description)
 
 	values, err := propertyValues(dto.Properties)
@@ -92,12 +94,12 @@ func (s *SMSGatewayTestSuite) TestToSenderDTORejectsInvalidAPIKeyHeader() {
 func (s *SMSGatewayTestSuite) TestSupportsHTTPAuthenticationMethods() {
 	cases := []struct {
 		name           string
-		authentication *outboundauth.Authentication
+		authentication *tidservices.Authentication
 	}{
-		{"none", &outboundauth.Authentication{Type: string(outboundauth.TypeNone)}},
-		{"bearer", &outboundauth.Authentication{Type: string(outboundauth.TypeBearer),
+		{"none", &tidservices.Authentication{Type: string(outboundauth.TypeNone)}},
+		{"bearer", &tidservices.Authentication{Type: string(outboundauth.TypeBearer),
 			Properties: map[string]string{outboundauth.FieldBearerToken: "token"}}},
-		{"basic", &outboundauth.Authentication{Type: string(outboundauth.TypeBasic),
+		{"basic", &tidservices.Authentication{Type: string(outboundauth.TypeBasic),
 			Properties: map[string]string{outboundauth.FieldBasicUsername: "user",
 				outboundauth.FieldBasicPassword: "password"}}},
 		{"api_key", apiKeyAuthentication(map[string]string{"X-API-Key": "secret"})},
@@ -130,7 +132,7 @@ func (s *SMSGatewayTestSuite) TestAuthenticatedURLRequiresHTTPSUnlessLoopback() 
 			case outboundauth.TypeAPIKey:
 				properties["X-API-Key"] = "secret"
 			}
-			authentication := &outboundauth.Authentication{Type: string(authType), Properties: properties}
+			authentication := &tidservices.Authentication{Type: string(authType), Properties: properties}
 			_, err := smsGatewayToSenderDTO(smsGatewayConnectionRequest{
 				URL: "http://sms.example.com/send", Authentication: authentication,
 			})
@@ -227,9 +229,9 @@ func (s *SMSGatewayTestSuite) TestFromSenderDTOReturnsLegacyHTTPHeaders() {
 		isSecret bool
 	}{{name: "plaintext"}, {name: "encrypted", isSecret: true}} {
 		s.Run(test.name, func() {
-			response, err := smsGatewayFromSenderDTO(ncommon.NotificationSenderDTO{
-				ID: "sg-1", Name: "Legacy SMS", Provider: ncommon.NotificationProviderTypeCustom,
-				Properties: []cmodels.Property{
+			response, err := smsGatewayFromSenderDTO(tidnotificationsender.NotificationSenderDTO{
+				ID: "sg-1", Name: "Legacy SMS", Provider: tidnotificationsender.NotificationProviderTypeCustom,
+				Properties: []providers.Property{
 					mustProperty(s.T(), ncommon.CustomPropKeyURL, "https://sms.example.com/send", false),
 					mustProperty(s.T(), legacyHTTPHeadersProperty,
 						"X-API-Key: legacy-secret, X-Tenant: tenant-1", test.isSecret),
@@ -311,7 +313,7 @@ func (s *SMSGatewayTestSuite) TestGeneralHeadersRejectAuthenticationOverlap() {
 
 func (s *SMSGatewayTestSuite) TestGeneralHeadersRejectAuthorizationOverlap() {
 	headers := "authorization: legacy-token"
-	for _, authentication := range []*outboundauth.Authentication{
+	for _, authentication := range []*tidservices.Authentication{
 		{Type: string(outboundauth.TypeBearer),
 			Properties: map[string]string{outboundauth.FieldBearerToken: "token"}},
 		{Type: string(outboundauth.TypeBasic),
@@ -333,7 +335,7 @@ func (s *SMSGatewayTestSuite) TestUpdateRejectsAuthorizationOverlapWithStoredGen
 	s.Require().NoError(err)
 	incoming, err := smsGatewayUpdateToSenderDTO(smsGatewayConnectionRequest{
 		URL: "https://sms.example.com/send",
-		Authentication: &outboundauth.Authentication{Type: string(outboundauth.TypeBearer),
+		Authentication: &tidservices.Authentication{Type: string(outboundauth.TypeBearer),
 			Properties: map[string]string{outboundauth.FieldBearerToken: "token"}},
 	})
 	s.Require().NoError(err)
@@ -344,7 +346,7 @@ func (s *SMSGatewayTestSuite) TestUpdateRejectsAuthorizationOverlapWithStoredGen
 func (s *SMSGatewayTestSuite) TestUpdateValidatesAuthenticationTransport() {
 	_, err := smsGatewayUpdateToSenderDTO(smsGatewayConnectionRequest{
 		URL: "http://sms.example.com/send",
-		Authentication: &outboundauth.Authentication{Type: string(outboundauth.TypeBearer),
+		Authentication: &tidservices.Authentication{Type: string(outboundauth.TypeBearer),
 			Properties: map[string]string{outboundauth.FieldBearerToken: "new-token"}},
 	})
 	s.ErrorContains(err, "HTTPS is required")
@@ -381,12 +383,12 @@ func (s *SMSGatewayTestSuite) TestGeneralHeadersAllowLegacyEmptyAndReservedValue
 
 func (s *SMSGatewayTestSuite) TestCreateReturnsPlaintextNonSecretFields() {
 	s.mockNotif.On("CreateSender", mock.Anything, mock.Anything).
-		Return(&ncommon.NotificationSenderDTO{
+		Return(&tidnotificationsender.NotificationSenderDTO{
 			ID:       "sg-1",
 			Name:     "Prod SMS",
-			Type:     ncommon.NotificationSenderTypeMessage,
-			Provider: ncommon.NotificationProviderTypeCustom,
-			Properties: []cmodels.Property{
+			Type:     tidnotificationsender.NotificationSenderTypeMessage,
+			Provider: tidnotificationsender.NotificationProviderTypeCustom,
+			Properties: []providers.Property{
 				mustProperty(s.T(), ncommon.CustomPropKeyURL, "https://sms.example.com/send", false),
 				mustProperty(s.T(), ncommon.CustomPropKeyHTTPMethod, "POST", false),
 				mustProperty(s.T(), "authentication_type", "api_key", false),
@@ -424,12 +426,12 @@ func (s *SMSGatewayTestSuite) TestCreateReturnsPlaintextNonSecretFields() {
 
 func (s *SMSGatewayTestSuite) TestGetRoundTrip() {
 	s.mockNotif.On("GetSender", mock.Anything, "sg-1").
-		Return(&ncommon.NotificationSenderDTO{
+		Return(&tidnotificationsender.NotificationSenderDTO{
 			ID:       "sg-1",
 			Name:     "Prod SMS",
-			Type:     ncommon.NotificationSenderTypeMessage,
-			Provider: ncommon.NotificationProviderTypeCustom,
-			Properties: []cmodels.Property{
+			Type:     tidnotificationsender.NotificationSenderTypeMessage,
+			Provider: tidnotificationsender.NotificationProviderTypeCustom,
+			Properties: []providers.Property{
 				mustProperty(s.T(), ncommon.CustomPropKeyURL, "https://sms.example.com/send", false),
 			},
 		}, (*tidcommon.ServiceError)(nil))
@@ -437,8 +439,8 @@ func (s *SMSGatewayTestSuite) TestGetRoundTrip() {
 	req := httptest.NewRequest(http.MethodGet, "/connections/sms-gateway/sg-1", nil)
 	req.SetPathValue("id", "sg-1")
 	rr := httptest.NewRecorder()
-	getSenderHandler(s.handler, ncommon.NotificationSenderTypeMessage,
-		ncommon.NotificationProviderTypeCustom, smsGatewayFromSenderDTO)(rr, req)
+	getSenderHandler(s.handler, tidnotificationsender.NotificationSenderTypeMessage,
+		tidnotificationsender.NotificationProviderTypeCustom, smsGatewayFromSenderDTO)(rr, req)
 
 	s.Equal(http.StatusOK, rr.Code)
 	var resp smsGatewayConnectionResponse
@@ -449,15 +451,17 @@ func (s *SMSGatewayTestSuite) TestGetRoundTrip() {
 
 func (s *SMSGatewayTestSuite) TestGetProviderMismatchReturnsNotFound() {
 	s.mockNotif.On("GetSender", mock.Anything, "tw-1").
-		Return(&ncommon.NotificationSenderDTO{
-			ID: "tw-1", Type: ncommon.NotificationSenderTypeMessage, Provider: ncommon.NotificationProviderTypeTwilio,
+		Return(&tidnotificationsender.NotificationSenderDTO{
+			ID:       "tw-1",
+			Type:     tidnotificationsender.NotificationSenderTypeMessage,
+			Provider: tidnotificationsender.NotificationProviderTypeTwilio,
 		}, (*tidcommon.ServiceError)(nil))
 
 	req := httptest.NewRequest(http.MethodGet, "/connections/sms-gateway/tw-1", nil)
 	req.SetPathValue("id", "tw-1")
 	rr := httptest.NewRecorder()
-	getSenderHandler(s.handler, ncommon.NotificationSenderTypeMessage,
-		ncommon.NotificationProviderTypeCustom, smsGatewayFromSenderDTO)(rr, req)
+	getSenderHandler(s.handler, tidnotificationsender.NotificationSenderTypeMessage,
+		tidnotificationsender.NotificationProviderTypeCustom, smsGatewayFromSenderDTO)(rr, req)
 
 	s.Equal(http.StatusNotFound, rr.Code)
 }

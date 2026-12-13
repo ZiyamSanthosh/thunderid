@@ -16,6 +16,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidsession "github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
@@ -74,7 +75,9 @@ func selfRequest(target string) *http.Request {
 
 func (s *HandlerTestSuite) TestList_PassesTheFilterAndPage() {
 	s.store.EXPECT().CountLiveByApp(mock.Anything, "app-a", noOU, mock.Anything).Return(45, nil)
-	s.store.EXPECT().ListLiveByApp(mock.Anything, "app-a", noOU, mock.Anything, 20, 20).Return([]Session{}, nil)
+	s.store.EXPECT().
+		ListLiveByApp(mock.Anything, "app-a", noOU, mock.Anything, 20, 20).
+		Return([]tidsession.Session{}, nil)
 	s.store.EXPECT().ListBySessionIDs(mock.Anything, []string{}).Return(nil, nil)
 
 	w := s.serve(adminRequest("/sessions?appId=app-a&limit=20&offset=20"))
@@ -89,7 +92,9 @@ func (s *HandlerTestSuite) TestList_PassesTheFilterAndPage() {
 func (s *HandlerTestSuite) TestList_DefaultPage() {
 	s.expectSubject("user-1", providers.EntityCategoryUser)
 	s.store.EXPECT().CountLiveBySubject(mock.Anything, "user-1", noOU, mock.Anything).Return(1, nil)
-	s.store.EXPECT().ListLiveBySubject(mock.Anything, "user-1", noOU, mock.Anything, 30, 0).Return([]Session{}, nil)
+	s.store.EXPECT().
+		ListLiveBySubject(mock.Anything, "user-1", noOU, mock.Anything, 30, 0).
+		Return([]tidsession.Session{}, nil)
 	s.store.EXPECT().ListBySessionIDs(mock.Anything, []string{}).Return(nil, nil)
 
 	w := s.serve(adminRequest("/sessions?userId=user-1"))
@@ -101,7 +106,7 @@ func (s *HandlerTestSuite) TestList_PassesTheAgentFilter() {
 	s.expectSubject("agent-1", providers.EntityCategoryAgent)
 	s.store.EXPECT().CountLiveBySubject(mock.Anything, "agent-1", noOU, mock.Anything).Return(45, nil)
 	s.store.EXPECT().ListLiveBySubject(mock.Anything, "agent-1", noOU, mock.Anything, 20, 0).
-		Return([]Session{}, nil)
+		Return([]tidsession.Session{}, nil)
 	s.store.EXPECT().ListBySessionIDs(mock.Anything, []string{}).Return(nil, nil)
 
 	w := s.serve(adminRequest("/sessions?agentId=agent-1&limit=20"))
@@ -163,7 +168,7 @@ func (s *HandlerTestSuite) TestSelfList() {
 		Return(&Participant{OUID: "ou-1"}, nil)
 	s.store.EXPECT().CountLiveBySubject(mock.Anything, "user-1", new("ou-1"), mock.Anything).Return(1, nil)
 	s.store.EXPECT().ListLiveBySubject(mock.Anything, "user-1", new("ou-1"), mock.Anything, 10, 0).
-		Return([]Session{{SessionID: "sess-1", SubjectID: "user-1"}}, nil)
+		Return([]tidsession.Session{{SessionID: "sess-1", SubjectID: "user-1"}}, nil)
 	s.store.EXPECT().ListBySessionIDs(mock.Anything, []string{"sess-1"}).Return(nil, nil)
 	s.entities.EXPECT().GetEntityProfile(mock.Anything, "user-1").
 		Return(&providers.Entity{ID: "user-1", Category: providers.EntityCategoryUser}, nil)
@@ -226,14 +231,20 @@ func (s *HandlerTestSuite) TestRevoke_ByID() {
 func (s *HandlerTestSuite) TestRevoke_BySubject() {
 	s.Run("none to revoke", func() {
 		s.expectSubject("user-1", providers.EntityCategoryUser)
-		s.store.EXPECT().ListAllLiveBySubject(mock.Anything, "user-1", mock.Anything).Return([]Session{}, nil).Once()
+		s.store.EXPECT().
+			ListAllLiveBySubject(mock.Anything, "user-1", mock.Anything).
+			Return([]tidsession.Session{}, nil).
+			Once()
 		w := s.serve(deleteRequest(adminRequest("/sessions?userId=user-1")))
 		s.Equal(http.StatusNoContent, w.Code)
 		s.Empty(w.Body.String())
 	})
 	s.Run("an agent's, none to revoke", func() {
 		s.expectSubject("agent-1", providers.EntityCategoryAgent)
-		s.store.EXPECT().ListAllLiveBySubject(mock.Anything, "agent-1", mock.Anything).Return([]Session{}, nil).Once()
+		s.store.EXPECT().
+			ListAllLiveBySubject(mock.Anything, "agent-1", mock.Anything).
+			Return([]tidsession.Session{}, nil).
+			Once()
 		w := s.serve(deleteRequest(adminRequest("/sessions?agentId=agent-1")))
 		s.Equal(http.StatusNoContent, w.Code)
 	})

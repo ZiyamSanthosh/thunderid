@@ -12,6 +12,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/serverconfig"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 )
 
 // settingsValue is the gateway server-config section: how this deployment deploys, changed at
@@ -85,7 +86,7 @@ func (h settingsHandler) Decode(raw json.RawMessage) (any, error) {
 // Validate checks the incoming value is a gateway section.
 func (h settingsHandler) Validate(_ context.Context, incoming, _, _ any) error {
 	if _, ok := incoming.(settingsValue); !ok {
-		return fmt.Errorf("%s: unexpected config type %T", serverconfig.ConfigNameGateway, incoming)
+		return fmt.Errorf("%s: unexpected config type %T", tidserverconfig.ConfigNameGateway, incoming)
 	}
 	return nil
 }
@@ -157,7 +158,7 @@ func (s autoApplySource) section(ctx context.Context) settingsValue {
 	if s.reader == nil {
 		return settingsValue{}
 	}
-	value, svcErr := s.reader.GetMergedConfig(ctx, string(serverconfig.ConfigNameGateway))
+	value, svcErr := s.reader.GetMergedConfig(ctx, string(tidserverconfig.ConfigNameGateway))
 	if svcErr != nil {
 		s.logger.Warn(ctx, "Failed to read the gateway server config; using gateway.auto_apply",
 			log.String("errorCode", svcErr.Code))

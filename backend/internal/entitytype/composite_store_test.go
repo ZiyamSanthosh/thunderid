@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 )
 
 // CompositeStoreTestSuite tests the composite entity type store functionality.
@@ -45,7 +46,7 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeByID() {
 		schemaID       string
 		setupFileStore func()
 		setupDBStore   func()
-		want           EntityType
+		want           tidentitytype.EntityType
 		wantErr        bool
 	}{
 		{
@@ -55,8 +56,8 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeByID() {
 				// File store doesn't have this schema
 			},
 			setupDBStore: func() {
-				suite.dbStoreMock.On("GetEntityTypeByID", ctx, TypeCategoryUser, "db-schema-1").
-					Return(EntityType{
+				suite.dbStoreMock.On("GetEntityTypeByID", ctx, tidentitytype.TypeCategoryUser, "db-schema-1").
+					Return(tidentitytype.EntityType{
 						ID:          "db-schema-1",
 						Handle:      "db-schema",
 						DisplayName: "DB Schema",
@@ -64,7 +65,7 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeByID() {
 					}, nil).
 					Once()
 			},
-			want: EntityType{
+			want: tidentitytype.EntityType{
 				ID:          "db-schema-1",
 				Handle:      "db-schema",
 				DisplayName: "DB Schema",
@@ -76,9 +77,9 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeByID() {
 			schemaID: "file-schema-1",
 			setupFileStore: func() {
 				// Add schema to file store
-				err := suite.fileStore.CreateEntityType(ctx, EntityType{
+				err := suite.fileStore.CreateEntityType(ctx, tidentitytype.EntityType{
 					ID:          "file-schema-1",
-					Category:    TypeCategoryUser,
+					Category:    tidentitytype.TypeCategoryUser,
 					Handle:      "file-schema",
 					DisplayName: "File Schema",
 					OUID:        "ou-1",
@@ -86,13 +87,13 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeByID() {
 				suite.NoError(err)
 			},
 			setupDBStore: func() {
-				suite.dbStoreMock.On("GetEntityTypeByID", ctx, TypeCategoryUser, "file-schema-1").
-					Return(EntityType{}, ErrEntityTypeNotFound).
+				suite.dbStoreMock.On("GetEntityTypeByID", ctx, tidentitytype.TypeCategoryUser, "file-schema-1").
+					Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).
 					Once()
 			},
-			want: EntityType{
+			want: tidentitytype.EntityType{
 				ID:          "file-schema-1",
-				Category:    TypeCategoryUser,
+				Category:    tidentitytype.TypeCategoryUser,
 				Handle:      "file-schema",
 				DisplayName: "File Schema",
 				OUID:        "ou-1",
@@ -105,8 +106,8 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeByID() {
 				// File store doesn't have this schema
 			},
 			setupDBStore: func() {
-				suite.dbStoreMock.On("GetEntityTypeByID", ctx, TypeCategoryUser, "nonexistent").
-					Return(EntityType{}, ErrEntityTypeNotFound).
+				suite.dbStoreMock.On("GetEntityTypeByID", ctx, tidentitytype.TypeCategoryUser, "nonexistent").
+					Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).
 					Once()
 			},
 			wantErr: true,
@@ -118,7 +119,7 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeByID() {
 			tc.setupFileStore()
 			tc.setupDBStore()
 
-			result, err := suite.compositeStore.GetEntityTypeByID(ctx, TypeCategoryUser, tc.schemaID)
+			result, err := suite.compositeStore.GetEntityTypeByID(ctx, tidentitytype.TypeCategoryUser, tc.schemaID)
 
 			if tc.wantErr {
 				suite.Error(err)
@@ -139,7 +140,7 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeByHandle()
 		schemaName     string
 		setupFileStore func()
 		setupDBStore   func()
-		want           EntityType
+		want           tidentitytype.EntityType
 		wantErr        bool
 	}{
 		{
@@ -149,8 +150,8 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeByHandle()
 				// File store doesn't have this schema
 			},
 			setupDBStore: func() {
-				suite.dbStoreMock.On("GetEntityTypeByHandle", ctx, TypeCategoryUser, "db-schema").
-					Return(EntityType{
+				suite.dbStoreMock.On("GetEntityTypeByHandle", ctx, tidentitytype.TypeCategoryUser, "db-schema").
+					Return(tidentitytype.EntityType{
 						ID:          "db-schema-1",
 						Handle:      "db-schema",
 						DisplayName: "db-schema",
@@ -158,7 +159,7 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeByHandle()
 					}, nil).
 					Once()
 			},
-			want: EntityType{
+			want: tidentitytype.EntityType{
 				ID:          "db-schema-1",
 				Handle:      "db-schema",
 				DisplayName: "db-schema",
@@ -170,9 +171,9 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeByHandle()
 			schemaName: "file-schema",
 			setupFileStore: func() {
 				// Add schema to file store
-				err := suite.fileStore.CreateEntityType(ctx, EntityType{
+				err := suite.fileStore.CreateEntityType(ctx, tidentitytype.EntityType{
 					ID:          "file-schema-1",
-					Category:    TypeCategoryUser,
+					Category:    tidentitytype.TypeCategoryUser,
 					Handle:      "file-schema",
 					DisplayName: "file-schema",
 					OUID:        "ou-1",
@@ -180,13 +181,13 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeByHandle()
 				suite.NoError(err)
 			},
 			setupDBStore: func() {
-				suite.dbStoreMock.On("GetEntityTypeByHandle", ctx, TypeCategoryUser, "file-schema").
-					Return(EntityType{}, ErrEntityTypeNotFound).
+				suite.dbStoreMock.On("GetEntityTypeByHandle", ctx, tidentitytype.TypeCategoryUser, "file-schema").
+					Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).
 					Once()
 			},
-			want: EntityType{
+			want: tidentitytype.EntityType{
 				ID:          "file-schema-1",
-				Category:    TypeCategoryUser,
+				Category:    tidentitytype.TypeCategoryUser,
 				Handle:      "file-schema",
 				DisplayName: "file-schema",
 				OUID:        "ou-1",
@@ -199,11 +200,12 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeByHandle()
 				// File store is empty - no schemas added
 			},
 			setupDBStore: func() {
-				suite.dbStoreMock.On("GetEntityTypeByHandle", ctx, TypeCategoryUser, "non-existent-schema").
-					Return(EntityType{}, ErrEntityTypeNotFound).
+				suite.dbStoreMock.On("GetEntityTypeByHandle", ctx, tidentitytype.TypeCategoryUser,
+					"non-existent-schema").
+					Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).
 					Once()
 			},
-			want:    EntityType{},
+			want:    tidentitytype.EntityType{},
 			wantErr: true,
 		},
 	}
@@ -213,7 +215,11 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeByHandle()
 			tc.setupFileStore()
 			tc.setupDBStore()
 
-			result, err := suite.compositeStore.GetEntityTypeByHandle(ctx, TypeCategoryUser, tc.schemaName)
+			result, err := suite.compositeStore.GetEntityTypeByHandle(
+				ctx,
+				tidentitytype.TypeCategoryUser,
+				tc.schemaName,
+			)
 
 			if tc.wantErr {
 				suite.Error(err)
@@ -231,9 +237,9 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_IsEntityTypeDeclarative
 
 	const fileSchema1ID = "file-schema-1"
 	// Setup: Add schema to file store
-	err := suite.fileStore.CreateEntityType(ctx, EntityType{
+	err := suite.fileStore.CreateEntityType(ctx, tidentitytype.EntityType{
 		ID:          fileSchema1ID,
-		Category:    TypeCategoryUser,
+		Category:    tidentitytype.TypeCategoryUser,
 		Handle:      "file-schema",
 		DisplayName: "File Schema",
 		OUID:        "ou-1",
@@ -241,17 +247,17 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_IsEntityTypeDeclarative
 	suite.NoError(err)
 
 	// Test: File schema should be declarative
-	suite.True(suite.compositeStore.IsEntityTypeDeclarative(TypeCategoryUser, fileSchema1ID))
+	suite.True(suite.compositeStore.IsEntityTypeDeclarative(tidentitytype.TypeCategoryUser, fileSchema1ID))
 
 	// Test: DB schema should not be declarative (file store will return false for non-existent)
-	suite.False(suite.compositeStore.IsEntityTypeDeclarative(TypeCategoryUser, "db-schema-1"))
+	suite.False(suite.compositeStore.IsEntityTypeDeclarative(tidentitytype.TypeCategoryUser, "db-schema-1"))
 }
 
 // TestCompositeStore_CreateEntityType tests creating entity types.
 func (suite *CompositeStoreTestSuite) TestCompositeStore_CreateEntityType() {
 	ctx := context.Background()
 
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		ID:          "new-schema",
 		Handle:      "new-schema",
 		DisplayName: "New Schema",
@@ -272,18 +278,18 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_UpdateEntityTypeByID() 
 	ctx := context.Background()
 
 	schemaID := "schema-1"
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		ID:          schemaID,
 		Handle:      "updated-schema",
 		DisplayName: "Updated Schema",
 		OUID:        "ou-1",
 	}
 
-	suite.dbStoreMock.On("UpdateEntityTypeByID", ctx, TypeCategoryUser, schemaID, schema).
+	suite.dbStoreMock.On("UpdateEntityTypeByID", ctx, tidentitytype.TypeCategoryUser, schemaID, schema).
 		Return(nil).
 		Once()
 
-	err := suite.compositeStore.UpdateEntityTypeByID(ctx, TypeCategoryUser, schemaID, schema)
+	err := suite.compositeStore.UpdateEntityTypeByID(ctx, tidentitytype.TypeCategoryUser, schemaID, schema)
 	suite.NoError(err)
 	suite.dbStoreMock.AssertExpectations(suite.T())
 }
@@ -294,11 +300,11 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_DeleteEntityTypeByID() 
 
 	schemaID := "schema-1"
 
-	suite.dbStoreMock.On("DeleteEntityTypeByID", ctx, TypeCategoryUser, schemaID).
+	suite.dbStoreMock.On("DeleteEntityTypeByID", ctx, tidentitytype.TypeCategoryUser, schemaID).
 		Return(nil).
 		Once()
 
-	err := suite.compositeStore.DeleteEntityTypeByID(ctx, TypeCategoryUser, schemaID)
+	err := suite.compositeStore.DeleteEntityTypeByID(ctx, tidentitytype.TypeCategoryUser, schemaID)
 	suite.NoError(err)
 	suite.dbStoreMock.AssertExpectations(suite.T())
 }
@@ -310,9 +316,9 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeList() {
 	ctx := context.Background()
 
 	// Test that retrieves from file store (which doesn't require complex mocking)
-	err := suite.fileStore.CreateEntityType(ctx, EntityType{
+	err := suite.fileStore.CreateEntityType(ctx, tidentitytype.EntityType{
 		ID:          "file-schema-1",
-		Category:    TypeCategoryUser,
+		Category:    tidentitytype.TypeCategoryUser,
 		Handle:      "file-schema-1",
 		DisplayName: "File Schema 1",
 		OUID:        "ou-1",
@@ -322,11 +328,11 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeList() {
 	// Set up mock for DB store - note that the composite store calls GetEntityTypeList
 	// with the full count from the database, not using the limit parameter directly
 	dbCount := 1
-	suite.dbStoreMock.On("GetEntityTypeListCount", ctx, TypeCategoryUser).
+	suite.dbStoreMock.On("GetEntityTypeListCount", ctx, tidentitytype.TypeCategoryUser).
 		Return(dbCount, nil).
 		Once()
-	suite.dbStoreMock.On("GetEntityTypeList", ctx, TypeCategoryUser, dbCount, 0).
-		Return([]EntityTypeListItem{
+	suite.dbStoreMock.On("GetEntityTypeList", ctx, tidentitytype.TypeCategoryUser, dbCount, 0).
+		Return([]tidentitytype.EntityTypeListItem{
 			{
 				ID:          "db-schema-1",
 				Handle:      "db-schema-1",
@@ -336,7 +342,7 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeList() {
 		}, nil).
 		Once()
 
-	result, err := suite.compositeStore.GetEntityTypeList(ctx, TypeCategoryUser, 100, 0)
+	result, err := suite.compositeStore.GetEntityTypeList(ctx, tidentitytype.TypeCategoryUser, 100, 0)
 
 	suite.NoError(err)
 	// Should have both from file store and DB store
@@ -354,12 +360,12 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeList() {
 
 // TestCompositeStore_MergeAndDeduplicateEntityTypes tests the merge and deduplicate function.
 func (suite *CompositeStoreTestSuite) TestCompositeStore_MergeAndDeduplicateEntityTypes() {
-	dbSchemas := []EntityTypeListItem{
+	dbSchemas := []tidentitytype.EntityTypeListItem{
 		{ID: "schema-1", Handle: "schema-1", DisplayName: "Schema 1"},
 		{ID: "schema-2", Handle: "schema-2", DisplayName: "Schema 2"},
 	}
 
-	fileSchemas := []EntityTypeListItem{
+	fileSchemas := []tidentitytype.EntityTypeListItem{
 		{ID: "schema-3", Handle: "schema-3", DisplayName: "Schema 3"},
 		// Duplicate - should use DB version
 		{ID: "schema-1", Handle: "schema-1-duplicate", DisplayName: "Schema 1 Duplicate"},
@@ -386,18 +392,18 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeListCount(
 	ctx := context.Background()
 
 	// Setup: Add schema to file store
-	err := suite.fileStore.CreateEntityType(ctx, EntityType{
+	err := suite.fileStore.CreateEntityType(ctx, tidentitytype.EntityType{
 		ID:          "file-schema-1",
-		Category:    TypeCategoryUser,
+		Category:    tidentitytype.TypeCategoryUser,
 		Handle:      "file-schema-1",
 		DisplayName: "File Schema 1",
 		OUID:        "ou-1",
 	})
 	suite.NoError(err)
 
-	err = suite.fileStore.CreateEntityType(ctx, EntityType{
+	err = suite.fileStore.CreateEntityType(ctx, tidentitytype.EntityType{
 		ID:          "file-schema-2",
-		Category:    TypeCategoryUser,
+		Category:    tidentitytype.TypeCategoryUser,
 		Handle:      "file-schema-2",
 		DisplayName: "File Schema 2",
 		OUID:        "ou-1",
@@ -405,12 +411,12 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeListCount(
 	suite.NoError(err)
 
 	// Setup: Mock DB store count
-	suite.dbStoreMock.On("GetEntityTypeListCount", ctx, TypeCategoryUser).
+	suite.dbStoreMock.On("GetEntityTypeListCount", ctx, tidentitytype.TypeCategoryUser).
 		Return(3, nil).
 		Once()
 
 	// Execute
-	count, err := suite.compositeStore.GetEntityTypeListCount(ctx, TypeCategoryUser)
+	count, err := suite.compositeStore.GetEntityTypeListCount(ctx, tidentitytype.TypeCategoryUser)
 
 	// Verify - should sum both counts (3 from DB + 2 from file = 5)
 	suite.NoError(err)
@@ -423,7 +429,7 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeListCount_
 	ctx := context.Background()
 
 	// Setup: Mock DB store count (returns successfully)
-	suite.dbStoreMock.On("GetEntityTypeListCount", ctx, TypeCategoryUser).
+	suite.dbStoreMock.On("GetEntityTypeListCount", ctx, tidentitytype.TypeCategoryUser).
 		Return(3, nil).
 		Once()
 
@@ -432,7 +438,7 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeListCount_
 
 	// Note: The actual file store won't error, but we're testing the composite helper's error handling
 	// For this test, we rely on the helper function's error propagation logic
-	count, err := suite.compositeStore.GetEntityTypeListCount(ctx, TypeCategoryUser)
+	count, err := suite.compositeStore.GetEntityTypeListCount(ctx, tidentitytype.TypeCategoryUser)
 
 	// Should still work since both stores respond with counts (even if file store is 0)
 	suite.NoError(err)
@@ -446,12 +452,12 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeList_Limit
 
 	// Mock DB store to return a count that would exceed the limit
 	// The max composite store records is typically 1000 (serverconst.MaxCompositeStoreRecords)
-	suite.dbStoreMock.On("GetEntityTypeListCount", ctx, TypeCategoryUser).
+	suite.dbStoreMock.On("GetEntityTypeListCount", ctx, tidentitytype.TypeCategoryUser).
 		Return(1001, nil).
 		Once()
 
 	// Attempt to get list - should fail due to limit
-	result, err := suite.compositeStore.GetEntityTypeList(ctx, TypeCategoryUser, 100, 0)
+	result, err := suite.compositeStore.GetEntityTypeList(ctx, tidentitytype.TypeCategoryUser, 100, 0)
 
 	suite.Error(err)
 	suite.Nil(result)
@@ -464,12 +470,12 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeList_DBSto
 	ctx := context.Background()
 
 	// Mock DB store to return an error
-	suite.dbStoreMock.On("GetEntityTypeListCount", ctx, TypeCategoryUser).
+	suite.dbStoreMock.On("GetEntityTypeListCount", ctx, tidentitytype.TypeCategoryUser).
 		Return(0, errors.New("database error")).
 		Once()
 
 	// Attempt to get list - should propagate the error
-	result, err := suite.compositeStore.GetEntityTypeList(ctx, TypeCategoryUser, 100, 0)
+	result, err := suite.compositeStore.GetEntityTypeList(ctx, tidentitytype.TypeCategoryUser, 100, 0)
 	suite.Error(err)
 	suite.Nil(result)
 	suite.dbStoreMock.AssertExpectations(suite.T())
@@ -481,18 +487,18 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeListCountB
 	ouIDs := []string{"ou-1"}
 
 	// Setup: Add schema to file store
-	err := suite.fileStore.CreateEntityType(ctx, EntityType{
+	err := suite.fileStore.CreateEntityType(ctx, tidentitytype.EntityType{
 		ID:          "file-schema-1",
-		Category:    TypeCategoryUser,
+		Category:    tidentitytype.TypeCategoryUser,
 		Handle:      "file-schema",
 		DisplayName: "File Schema",
 		OUID:        "ou-1",
 	})
 	suite.NoError(err)
 
-	err = suite.fileStore.CreateEntityType(ctx, EntityType{
+	err = suite.fileStore.CreateEntityType(ctx, tidentitytype.EntityType{
 		ID:          "file-schema-2",
-		Category:    TypeCategoryUser,
+		Category:    tidentitytype.TypeCategoryUser,
 		Handle:      "file-schema-2",
 		DisplayName: "File Schema 2",
 		OUID:        "ou-2",
@@ -500,12 +506,12 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeListCountB
 	suite.NoError(err)
 
 	// Setup: Mock DB store count filtered by OU IDs
-	suite.dbStoreMock.On("GetEntityTypeListCountByOUIDs", ctx, TypeCategoryUser, ouIDs).
+	suite.dbStoreMock.On("GetEntityTypeListCountByOUIDs", ctx, tidentitytype.TypeCategoryUser, ouIDs).
 		Return(2, nil).
 		Once()
 
 	// Execute
-	count, err := suite.compositeStore.GetEntityTypeListCountByOUIDs(ctx, TypeCategoryUser, ouIDs)
+	count, err := suite.compositeStore.GetEntityTypeListCountByOUIDs(ctx, tidentitytype.TypeCategoryUser, ouIDs)
 
 	// Verify - should sum both counts (2 from DB + 1 from file matching "ou-1" = 3)
 	suite.NoError(err)
@@ -519,9 +525,9 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeListByOUID
 	ouIDs := []string{"ou-1"}
 
 	// Setup file store
-	err := suite.fileStore.CreateEntityType(ctx, EntityType{
+	err := suite.fileStore.CreateEntityType(ctx, tidentitytype.EntityType{
 		ID:          "file-schema-1",
-		Category:    TypeCategoryUser,
+		Category:    tidentitytype.TypeCategoryUser,
 		Handle:      "file-schema-1",
 		DisplayName: "File Schema 1",
 		OUID:        "ou-1",
@@ -530,11 +536,11 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeListByOUID
 
 	// Set up mock for DB store
 	dbCount := 1
-	suite.dbStoreMock.On("GetEntityTypeListCountByOUIDs", ctx, TypeCategoryUser, ouIDs).
+	suite.dbStoreMock.On("GetEntityTypeListCountByOUIDs", ctx, tidentitytype.TypeCategoryUser, ouIDs).
 		Return(dbCount, nil).
 		Once()
-	suite.dbStoreMock.On("GetEntityTypeListByOUIDs", ctx, TypeCategoryUser, ouIDs, dbCount, 0).
-		Return([]EntityTypeListItem{
+	suite.dbStoreMock.On("GetEntityTypeListByOUIDs", ctx, tidentitytype.TypeCategoryUser, ouIDs, dbCount, 0).
+		Return([]tidentitytype.EntityTypeListItem{
 			{
 				ID:          "db-schema-1",
 				Handle:      "db-schema-1",
@@ -544,7 +550,7 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeListByOUID
 		}, nil).
 		Once()
 
-	result, err := suite.compositeStore.GetEntityTypeListByOUIDs(ctx, TypeCategoryUser, ouIDs, 100, 0)
+	result, err := suite.compositeStore.GetEntityTypeListByOUIDs(ctx, tidentitytype.TypeCategoryUser, ouIDs, 100, 0)
 
 	suite.NoError(err)
 	// Should have both from file store and DB store
@@ -565,12 +571,12 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeListByOUID
 	ouIDs := []string{"ou-1"}
 
 	// Mock DB store to return a count that would exceed the limit
-	suite.dbStoreMock.On("GetEntityTypeListCountByOUIDs", ctx, TypeCategoryUser, ouIDs).
+	suite.dbStoreMock.On("GetEntityTypeListCountByOUIDs", ctx, tidentitytype.TypeCategoryUser, ouIDs).
 		Return(1001, nil).
 		Once()
 
 	// Attempt to get list - should fail due to limit
-	result, err := suite.compositeStore.GetEntityTypeListByOUIDs(ctx, TypeCategoryUser, ouIDs, 100, 0)
+	result, err := suite.compositeStore.GetEntityTypeListByOUIDs(ctx, tidentitytype.TypeCategoryUser, ouIDs, 100, 0)
 
 	suite.Error(err)
 	suite.Nil(result)
@@ -584,12 +590,12 @@ func (suite *CompositeStoreTestSuite) TestCompositeStore_GetEntityTypeListByOUID
 	ouIDs := []string{"ou-1"}
 
 	// Mock DB store to return an error
-	suite.dbStoreMock.On("GetEntityTypeListCountByOUIDs", ctx, TypeCategoryUser, ouIDs).
+	suite.dbStoreMock.On("GetEntityTypeListCountByOUIDs", ctx, tidentitytype.TypeCategoryUser, ouIDs).
 		Return(0, errors.New("database error")).
 		Once()
 
 	// Attempt to get list - should propagate the error
-	result, err := suite.compositeStore.GetEntityTypeListByOUIDs(ctx, TypeCategoryUser, ouIDs, 100, 0)
+	result, err := suite.compositeStore.GetEntityTypeListByOUIDs(ctx, tidentitytype.TypeCategoryUser, ouIDs, 100, 0)
 
 	suite.Error(err)
 	suite.Nil(result)

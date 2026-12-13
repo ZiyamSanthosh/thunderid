@@ -8,7 +8,8 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/group"
+	group0 "github.com/thunder-id/thunderid/internal/group"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -244,7 +245,7 @@ func (_c *groupStoreInterfaceMock_CheckGroupNameConflictForUpdate_Call) RunAndRe
 }
 
 // CreateGroup provides a mock function for the type groupStoreInterfaceMock
-func (_mock *groupStoreInterfaceMock) CreateGroup(ctx context.Context, group1 group.GroupDAO) error {
+func (_mock *groupStoreInterfaceMock) CreateGroup(ctx context.Context, group1 group0.GroupDAO) error {
 	ret := _mock.Called(ctx, group1)
 
 	if len(ret) == 0 {
@@ -252,7 +253,7 @@ func (_mock *groupStoreInterfaceMock) CreateGroup(ctx context.Context, group1 gr
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, group.GroupDAO) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, group0.GroupDAO) error); ok {
 		r0 = returnFunc(ctx, group1)
 	} else {
 		r0 = ret.Error(0)
@@ -267,20 +268,20 @@ type groupStoreInterfaceMock_CreateGroup_Call struct {
 
 // CreateGroup is a helper method to define mock.On call
 //   - ctx context.Context
-//   - group1 group.GroupDAO
+//   - group1 group0.GroupDAO
 func (_e *groupStoreInterfaceMock_Expecter) CreateGroup(ctx any, group1 any) *groupStoreInterfaceMock_CreateGroup_Call {
 	return &groupStoreInterfaceMock_CreateGroup_Call{Call: _e.mock.On("CreateGroup", ctx, group1)}
 }
 
-func (_c *groupStoreInterfaceMock_CreateGroup_Call) Run(run func(ctx context.Context, group1 group.GroupDAO)) *groupStoreInterfaceMock_CreateGroup_Call {
+func (_c *groupStoreInterfaceMock_CreateGroup_Call) Run(run func(ctx context.Context, group1 group0.GroupDAO)) *groupStoreInterfaceMock_CreateGroup_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 group.GroupDAO
+		var arg1 group0.GroupDAO
 		if args[1] != nil {
-			arg1 = args[1].(group.GroupDAO)
+			arg1 = args[1].(group0.GroupDAO)
 		}
 		run(
 			arg0,
@@ -295,7 +296,7 @@ func (_c *groupStoreInterfaceMock_CreateGroup_Call) Return(err error) *groupStor
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_CreateGroup_Call) RunAndReturn(run func(ctx context.Context, group1 group.GroupDAO) error) *groupStoreInterfaceMock_CreateGroup_Call {
+func (_c *groupStoreInterfaceMock_CreateGroup_Call) RunAndReturn(run func(ctx context.Context, group1 group0.GroupDAO) error) *groupStoreInterfaceMock_CreateGroup_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -498,22 +499,22 @@ func (_c *groupStoreInterfaceMock_GetDirectGroupParents_Call) RunAndReturn(run f
 }
 
 // GetGroup provides a mock function for the type groupStoreInterfaceMock
-func (_mock *groupStoreInterfaceMock) GetGroup(ctx context.Context, id string) (group.GroupDAO, error) {
+func (_mock *groupStoreInterfaceMock) GetGroup(ctx context.Context, id string) (group0.GroupDAO, error) {
 	ret := _mock.Called(ctx, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroup")
 	}
 
-	var r0 group.GroupDAO
+	var r0 group0.GroupDAO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (group.GroupDAO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (group0.GroupDAO, error)); ok {
 		return returnFunc(ctx, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) group.GroupDAO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) group0.GroupDAO); ok {
 		r0 = returnFunc(ctx, id)
 	} else {
-		r0 = ret.Get(0).(group.GroupDAO)
+		r0 = ret.Get(0).(group0.GroupDAO)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
 		r1 = returnFunc(ctx, id)
@@ -553,34 +554,34 @@ func (_c *groupStoreInterfaceMock_GetGroup_Call) Run(run func(ctx context.Contex
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroup_Call) Return(groupDAO group.GroupDAO, err error) *groupStoreInterfaceMock_GetGroup_Call {
+func (_c *groupStoreInterfaceMock_GetGroup_Call) Return(groupDAO group0.GroupDAO, err error) *groupStoreInterfaceMock_GetGroup_Call {
 	_c.Call.Return(groupDAO, err)
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroup_Call) RunAndReturn(run func(ctx context.Context, id string) (group.GroupDAO, error)) *groupStoreInterfaceMock_GetGroup_Call {
+func (_c *groupStoreInterfaceMock_GetGroup_Call) RunAndReturn(run func(ctx context.Context, id string) (group0.GroupDAO, error)) *groupStoreInterfaceMock_GetGroup_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetGroupList provides a mock function for the type groupStoreInterfaceMock
-func (_mock *groupStoreInterfaceMock) GetGroupList(ctx context.Context, limit int, offset int) ([]group.GroupBasicDAO, error) {
+func (_mock *groupStoreInterfaceMock) GetGroupList(ctx context.Context, limit int, offset int) ([]group0.GroupBasicDAO, error) {
 	ret := _mock.Called(ctx, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroupList")
 	}
 
-	var r0 []group.GroupBasicDAO
+	var r0 []group0.GroupBasicDAO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int) ([]group.GroupBasicDAO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int) ([]group0.GroupBasicDAO, error)); ok {
 		return returnFunc(ctx, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int) []group.GroupBasicDAO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int) []group0.GroupBasicDAO); ok {
 		r0 = returnFunc(ctx, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]group.GroupBasicDAO)
+			r0 = ret.Get(0).([]group0.GroupBasicDAO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, int, int) error); ok {
@@ -627,34 +628,34 @@ func (_c *groupStoreInterfaceMock_GetGroupList_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroupList_Call) Return(groupBasicDAOs []group.GroupBasicDAO, err error) *groupStoreInterfaceMock_GetGroupList_Call {
+func (_c *groupStoreInterfaceMock_GetGroupList_Call) Return(groupBasicDAOs []group0.GroupBasicDAO, err error) *groupStoreInterfaceMock_GetGroupList_Call {
 	_c.Call.Return(groupBasicDAOs, err)
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroupList_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int) ([]group.GroupBasicDAO, error)) *groupStoreInterfaceMock_GetGroupList_Call {
+func (_c *groupStoreInterfaceMock_GetGroupList_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int) ([]group0.GroupBasicDAO, error)) *groupStoreInterfaceMock_GetGroupList_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetGroupListByOUIDs provides a mock function for the type groupStoreInterfaceMock
-func (_mock *groupStoreInterfaceMock) GetGroupListByOUIDs(ctx context.Context, ouIDs []string, limit int, offset int) ([]group.GroupBasicDAO, error) {
+func (_mock *groupStoreInterfaceMock) GetGroupListByOUIDs(ctx context.Context, ouIDs []string, limit int, offset int) ([]group0.GroupBasicDAO, error) {
 	ret := _mock.Called(ctx, ouIDs, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroupListByOUIDs")
 	}
 
-	var r0 []group.GroupBasicDAO
+	var r0 []group0.GroupBasicDAO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, int, int) ([]group.GroupBasicDAO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, int, int) ([]group0.GroupBasicDAO, error)); ok {
 		return returnFunc(ctx, ouIDs, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, int, int) []group.GroupBasicDAO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, int, int) []group0.GroupBasicDAO); ok {
 		r0 = returnFunc(ctx, ouIDs, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]group.GroupBasicDAO)
+			r0 = ret.Get(0).([]group0.GroupBasicDAO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []string, int, int) error); ok {
@@ -707,34 +708,34 @@ func (_c *groupStoreInterfaceMock_GetGroupListByOUIDs_Call) Run(run func(ctx con
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroupListByOUIDs_Call) Return(groupBasicDAOs []group.GroupBasicDAO, err error) *groupStoreInterfaceMock_GetGroupListByOUIDs_Call {
+func (_c *groupStoreInterfaceMock_GetGroupListByOUIDs_Call) Return(groupBasicDAOs []group0.GroupBasicDAO, err error) *groupStoreInterfaceMock_GetGroupListByOUIDs_Call {
 	_c.Call.Return(groupBasicDAOs, err)
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroupListByOUIDs_Call) RunAndReturn(run func(ctx context.Context, ouIDs []string, limit int, offset int) ([]group.GroupBasicDAO, error)) *groupStoreInterfaceMock_GetGroupListByOUIDs_Call {
+func (_c *groupStoreInterfaceMock_GetGroupListByOUIDs_Call) RunAndReturn(run func(ctx context.Context, ouIDs []string, limit int, offset int) ([]group0.GroupBasicDAO, error)) *groupStoreInterfaceMock_GetGroupListByOUIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetGroupListByProject provides a mock function for the type groupStoreInterfaceMock
-func (_mock *groupStoreInterfaceMock) GetGroupListByProject(ctx context.Context, projectID string, ouIDs []string, limit int, offset int) ([]group.GroupBasicDAO, error) {
+func (_mock *groupStoreInterfaceMock) GetGroupListByProject(ctx context.Context, projectID string, ouIDs []string, limit int, offset int) ([]group0.GroupBasicDAO, error) {
 	ret := _mock.Called(ctx, projectID, ouIDs, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroupListByProject")
 	}
 
-	var r0 []group.GroupBasicDAO
+	var r0 []group0.GroupBasicDAO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string, int, int) ([]group.GroupBasicDAO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string, int, int) ([]group0.GroupBasicDAO, error)); ok {
 		return returnFunc(ctx, projectID, ouIDs, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string, int, int) []group.GroupBasicDAO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string, int, int) []group0.GroupBasicDAO); ok {
 		r0 = returnFunc(ctx, projectID, ouIDs, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]group.GroupBasicDAO)
+			r0 = ret.Get(0).([]group0.GroupBasicDAO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []string, int, int) error); ok {
@@ -793,12 +794,12 @@ func (_c *groupStoreInterfaceMock_GetGroupListByProject_Call) Run(run func(ctx c
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroupListByProject_Call) Return(groupBasicDAOs []group.GroupBasicDAO, err error) *groupStoreInterfaceMock_GetGroupListByProject_Call {
+func (_c *groupStoreInterfaceMock_GetGroupListByProject_Call) Return(groupBasicDAOs []group0.GroupBasicDAO, err error) *groupStoreInterfaceMock_GetGroupListByProject_Call {
 	_c.Call.Return(groupBasicDAOs, err)
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroupListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, ouIDs []string, limit int, offset int) ([]group.GroupBasicDAO, error)) *groupStoreInterfaceMock_GetGroupListByProject_Call {
+func (_c *groupStoreInterfaceMock_GetGroupListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, ouIDs []string, limit int, offset int) ([]group0.GroupBasicDAO, error)) *groupStoreInterfaceMock_GetGroupListByProject_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1222,23 +1223,23 @@ func (_c *groupStoreInterfaceMock_GetGroupMembers_Call) RunAndReturn(run func(ct
 }
 
 // GetGroupsByIDs provides a mock function for the type groupStoreInterfaceMock
-func (_mock *groupStoreInterfaceMock) GetGroupsByIDs(ctx context.Context, groupIDs []string) ([]group.GroupBasicDAO, error) {
+func (_mock *groupStoreInterfaceMock) GetGroupsByIDs(ctx context.Context, groupIDs []string) ([]group0.GroupBasicDAO, error) {
 	ret := _mock.Called(ctx, groupIDs)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroupsByIDs")
 	}
 
-	var r0 []group.GroupBasicDAO
+	var r0 []group0.GroupBasicDAO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) ([]group.GroupBasicDAO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) ([]group0.GroupBasicDAO, error)); ok {
 		return returnFunc(ctx, groupIDs)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) []group.GroupBasicDAO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) []group0.GroupBasicDAO); ok {
 		r0 = returnFunc(ctx, groupIDs)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]group.GroupBasicDAO)
+			r0 = ret.Get(0).([]group0.GroupBasicDAO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []string) error); ok {
@@ -1279,34 +1280,34 @@ func (_c *groupStoreInterfaceMock_GetGroupsByIDs_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroupsByIDs_Call) Return(groupBasicDAOs []group.GroupBasicDAO, err error) *groupStoreInterfaceMock_GetGroupsByIDs_Call {
+func (_c *groupStoreInterfaceMock_GetGroupsByIDs_Call) Return(groupBasicDAOs []group0.GroupBasicDAO, err error) *groupStoreInterfaceMock_GetGroupsByIDs_Call {
 	_c.Call.Return(groupBasicDAOs, err)
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroupsByIDs_Call) RunAndReturn(run func(ctx context.Context, groupIDs []string) ([]group.GroupBasicDAO, error)) *groupStoreInterfaceMock_GetGroupsByIDs_Call {
+func (_c *groupStoreInterfaceMock_GetGroupsByIDs_Call) RunAndReturn(run func(ctx context.Context, groupIDs []string) ([]group0.GroupBasicDAO, error)) *groupStoreInterfaceMock_GetGroupsByIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetGroupsByNames provides a mock function for the type groupStoreInterfaceMock
-func (_mock *groupStoreInterfaceMock) GetGroupsByNames(ctx context.Context, names []string) ([]group.GroupBasicDAO, error) {
+func (_mock *groupStoreInterfaceMock) GetGroupsByNames(ctx context.Context, names []string) ([]group0.GroupBasicDAO, error) {
 	ret := _mock.Called(ctx, names)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroupsByNames")
 	}
 
-	var r0 []group.GroupBasicDAO
+	var r0 []group0.GroupBasicDAO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) ([]group.GroupBasicDAO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) ([]group0.GroupBasicDAO, error)); ok {
 		return returnFunc(ctx, names)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) []group.GroupBasicDAO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) []group0.GroupBasicDAO); ok {
 		r0 = returnFunc(ctx, names)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]group.GroupBasicDAO)
+			r0 = ret.Get(0).([]group0.GroupBasicDAO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []string) error); ok {
@@ -1347,34 +1348,34 @@ func (_c *groupStoreInterfaceMock_GetGroupsByNames_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroupsByNames_Call) Return(groupBasicDAOs []group.GroupBasicDAO, err error) *groupStoreInterfaceMock_GetGroupsByNames_Call {
+func (_c *groupStoreInterfaceMock_GetGroupsByNames_Call) Return(groupBasicDAOs []group0.GroupBasicDAO, err error) *groupStoreInterfaceMock_GetGroupsByNames_Call {
 	_c.Call.Return(groupBasicDAOs, err)
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroupsByNames_Call) RunAndReturn(run func(ctx context.Context, names []string) ([]group.GroupBasicDAO, error)) *groupStoreInterfaceMock_GetGroupsByNames_Call {
+func (_c *groupStoreInterfaceMock_GetGroupsByNames_Call) RunAndReturn(run func(ctx context.Context, names []string) ([]group0.GroupBasicDAO, error)) *groupStoreInterfaceMock_GetGroupsByNames_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetGroupsByOrganizationUnit provides a mock function for the type groupStoreInterfaceMock
-func (_mock *groupStoreInterfaceMock) GetGroupsByOrganizationUnit(ctx context.Context, oUID string, limit int, offset int) ([]group.GroupBasicDAO, error) {
+func (_mock *groupStoreInterfaceMock) GetGroupsByOrganizationUnit(ctx context.Context, oUID string, limit int, offset int) ([]group0.GroupBasicDAO, error) {
 	ret := _mock.Called(ctx, oUID, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroupsByOrganizationUnit")
 	}
 
-	var r0 []group.GroupBasicDAO
+	var r0 []group0.GroupBasicDAO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]group.GroupBasicDAO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]group0.GroupBasicDAO, error)); ok {
 		return returnFunc(ctx, oUID, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []group.GroupBasicDAO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []group0.GroupBasicDAO); ok {
 		r0 = returnFunc(ctx, oUID, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]group.GroupBasicDAO)
+			r0 = ret.Get(0).([]group0.GroupBasicDAO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) error); ok {
@@ -1427,12 +1428,12 @@ func (_c *groupStoreInterfaceMock_GetGroupsByOrganizationUnit_Call) Run(run func
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroupsByOrganizationUnit_Call) Return(groupBasicDAOs []group.GroupBasicDAO, err error) *groupStoreInterfaceMock_GetGroupsByOrganizationUnit_Call {
+func (_c *groupStoreInterfaceMock_GetGroupsByOrganizationUnit_Call) Return(groupBasicDAOs []group0.GroupBasicDAO, err error) *groupStoreInterfaceMock_GetGroupsByOrganizationUnit_Call {
 	_c.Call.Return(groupBasicDAOs, err)
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroupsByOrganizationUnit_Call) RunAndReturn(run func(ctx context.Context, oUID string, limit int, offset int) ([]group.GroupBasicDAO, error)) *groupStoreInterfaceMock_GetGroupsByOrganizationUnit_Call {
+func (_c *groupStoreInterfaceMock_GetGroupsByOrganizationUnit_Call) RunAndReturn(run func(ctx context.Context, oUID string, limit int, offset int) ([]group0.GroupBasicDAO, error)) *groupStoreInterfaceMock_GetGroupsByOrganizationUnit_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1915,7 +1916,7 @@ func (_c *groupStoreInterfaceMock_RemoveGroupMembers_Call) RunAndReturn(run func
 }
 
 // UpdateGroup provides a mock function for the type groupStoreInterfaceMock
-func (_mock *groupStoreInterfaceMock) UpdateGroup(ctx context.Context, group1 group.GroupDAO) error {
+func (_mock *groupStoreInterfaceMock) UpdateGroup(ctx context.Context, group1 group0.GroupDAO) error {
 	ret := _mock.Called(ctx, group1)
 
 	if len(ret) == 0 {
@@ -1923,7 +1924,7 @@ func (_mock *groupStoreInterfaceMock) UpdateGroup(ctx context.Context, group1 gr
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, group.GroupDAO) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, group0.GroupDAO) error); ok {
 		r0 = returnFunc(ctx, group1)
 	} else {
 		r0 = ret.Error(0)
@@ -1938,20 +1939,20 @@ type groupStoreInterfaceMock_UpdateGroup_Call struct {
 
 // UpdateGroup is a helper method to define mock.On call
 //   - ctx context.Context
-//   - group1 group.GroupDAO
+//   - group1 group0.GroupDAO
 func (_e *groupStoreInterfaceMock_Expecter) UpdateGroup(ctx any, group1 any) *groupStoreInterfaceMock_UpdateGroup_Call {
 	return &groupStoreInterfaceMock_UpdateGroup_Call{Call: _e.mock.On("UpdateGroup", ctx, group1)}
 }
 
-func (_c *groupStoreInterfaceMock_UpdateGroup_Call) Run(run func(ctx context.Context, group1 group.GroupDAO)) *groupStoreInterfaceMock_UpdateGroup_Call {
+func (_c *groupStoreInterfaceMock_UpdateGroup_Call) Run(run func(ctx context.Context, group1 group0.GroupDAO)) *groupStoreInterfaceMock_UpdateGroup_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 group.GroupDAO
+		var arg1 group0.GroupDAO
 		if args[1] != nil {
-			arg1 = args[1].(group.GroupDAO)
+			arg1 = args[1].(group0.GroupDAO)
 		}
 		run(
 			arg0,
@@ -1966,7 +1967,7 @@ func (_c *groupStoreInterfaceMock_UpdateGroup_Call) Return(err error) *groupStor
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_UpdateGroup_Call) RunAndReturn(run func(ctx context.Context, group1 group.GroupDAO) error) *groupStoreInterfaceMock_UpdateGroup_Call {
+func (_c *groupStoreInterfaceMock_UpdateGroup_Call) RunAndReturn(run func(ctx context.Context, group1 group0.GroupDAO) error) *groupStoreInterfaceMock_UpdateGroup_Call {
 	_c.Call.Return(run)
 	return _c
 }

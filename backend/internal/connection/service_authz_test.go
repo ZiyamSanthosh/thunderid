@@ -15,14 +15,14 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/connection/authzenpdp"
-	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
-	"github.com/thunder-id/thunderid/internal/idp"
-	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
-	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tididp "github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/connection/authzenpdpmock"
@@ -81,7 +81,7 @@ func (s *ConnectionAuthzTestSuite) SetupTest() {
 
 func (s *ConnectionAuthzTestSuite) storedHTTP(id, ouID string) {
 	s.http.On("GetHTTPConnection", mock.Anything, id).
-		Return(&httpconnection.HTTPConnection{ID: id, OUID: ouID}, (*tidcommon.ServiceError)(nil)).Maybe()
+		Return(&tidhttpconnection.HTTPConnection{ID: id, OUID: ouID}, (*tidcommon.ServiceError)(nil)).Maybe()
 }
 
 func (s *ConnectionAuthzTestSuite) TestGetHTTP_OtherOU() {
@@ -106,7 +106,7 @@ func (s *ConnectionAuthzTestSuite) TestDeleteHTTP_OtherOU() {
 
 func (s *ConnectionAuthzTestSuite) TestCreateHTTP_OtherOU() {
 	expectOwnOUOnly(s.authz, security.ActionCreateConnection)
-	_, svcErr := s.svc.createHTTP(context.Background(), httpconnection.HTTPConnection{OUID: authzOtherOU})
+	_, svcErr := s.svc.createHTTP(context.Background(), tidhttpconnection.HTTPConnection{OUID: authzOtherOU})
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
 	s.http.AssertNotCalled(s.T(), "CreateHTTPConnection", mock.Anything, mock.Anything)
@@ -114,7 +114,7 @@ func (s *ConnectionAuthzTestSuite) TestCreateHTTP_OtherOU() {
 
 func (s *ConnectionAuthzTestSuite) TestListHTTP_OwnOUOnly() {
 	expectOwnOUOnly(s.authz, security.ActionListConnections)
-	s.http.On("ListHTTPConnections", mock.Anything).Return([]httpconnection.HTTPConnection{
+	s.http.On("ListHTTPConnections", mock.Anything).Return([]tidhttpconnection.HTTPConnection{
 		{ID: "http-own", OUID: authzOwnOU}, {ID: "http-other", OUID: authzOtherOU},
 	}, (*tidcommon.ServiceError)(nil))
 	sharingSvc := sharingmock.NewSharingServiceInterfaceMock(s.T())
@@ -131,11 +131,11 @@ func (s *ConnectionAuthzTestSuite) TestListHTTP_OwnOUOnly() {
 func (s *ConnectionAuthzTestSuite) TestListInstances_HTTPAndPDPSharedIntoOwnOU() {
 	expectOwnOUOnly(s.authz, security.ActionListConnections)
 	pdp := authzenpdpmock.NewAuthZENPDPServiceInterfaceMock(s.T())
-	pdp.On("ListAuthZENPDPs", mock.Anything).Return([]authzenpdp.AuthZENPDPConnection{
+	pdp.On("ListAuthZENPDPs", mock.Anything).Return([]tidauthzenpdp.AuthZENPDPConnection{
 		{ID: "pdp-own", OUID: authzOwnOU}, {ID: "pdp-shared", OUID: authzOtherOU},
 	}, (*tidcommon.ServiceError)(nil))
 	s.svc.authZENPDPService = pdp
-	s.http.On("ListHTTPConnections", mock.Anything).Return([]httpconnection.HTTPConnection{
+	s.http.On("ListHTTPConnections", mock.Anything).Return([]tidhttpconnection.HTTPConnection{
 		{ID: "http-own", OUID: authzOwnOU}, {ID: "http-shared", OUID: authzOtherOU},
 		{ID: "http-other", OUID: authzOtherOU},
 	}, (*tidcommon.ServiceError)(nil))
@@ -179,7 +179,7 @@ func (s *ConnectionAuthzTestSuite) TestCreateSharingPolicy_InitiatedByOtherOU() 
 	s.storedHTTP("http-own", authzOwnOU)
 
 	_, svcErr := s.svc.createSharingPolicy(context.Background(), s.svc.httpOwner, "http-own",
-		sharing.PolicyRequest{InitiatingOUID: authzOtherOU})
+		tidsharing.PolicyRequest{InitiatingOUID: authzOtherOU})
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
 }
@@ -215,51 +215,53 @@ func (s *ConnectionAuthzTestSuite) confineToOwnOU() *sharingmock.SharingServiceI
 		}
 		return authzOtherOU
 	}
-	idps := make([]idp.BasicIDPDTO, 0, 4)
-	sms := make([]ncommon.NotificationSenderDTO, 0)
-	smtp := make([]ncommon.NotificationSenderDTO, 0)
-	pdps := make([]authzenpdp.AuthZENPDPConnection, 0, 3)
-	https := make([]httpconnection.HTTPConnection, 0, 3)
+	idps := make([]tididp.BasicIDPDTO, 0, 4)
+	sms := make([]tidnotificationsender.NotificationSenderDTO, 0)
+	smtp := make([]tidnotificationsender.NotificationSenderDTO, 0)
+	pdps := make([]tidauthzenpdp.AuthZENPDPConnection, 0, 3)
+	https := make([]tidhttpconnection.HTTPConnection, 0, 3)
 	notif := notificationmock.NewNotificationSenderMgtSvcInterfaceMock(s.T())
 	pdp := authzenpdpmock.NewAuthZENPDPServiceInterfaceMock(s.T())
 	for _, suffix := range []string{"-own", "-shared", "-other"} {
 		id := kindIDP + suffix
-		idps = append(idps, idp.BasicIDPDTO{ID: id, Name: id, Type: providers.IDPTypeGoogle, OUID: ouOf(id)})
+		idps = append(idps, tididp.BasicIDPDTO{ID: id, Name: id, Type: providers.IDPTypeGoogle, OUID: ouOf(id)})
 		s.idps.On("GetIdentityProvider", mock.Anything, id).Return(&providers.IDPDTO{
 			ID: id, Name: id, Type: providers.IDPTypeGoogle, OUID: ouOf(id)}, (*tidcommon.ServiceError)(nil)).Maybe()
 
 		for _, sender := range []struct {
 			kind         string
-			senderType   ncommon.NotificationSenderType
-			provider     ncommon.NotificationProviderType
-			listedSender *[]ncommon.NotificationSenderDTO
+			senderType   tidnotificationsender.NotificationSenderType
+			provider     tidnotificationsender.NotificationProviderType
+			listedSender *[]tidnotificationsender.NotificationSenderDTO
 		}{
-			{kindSMS, ncommon.NotificationSenderTypeMessage, ncommon.NotificationProviderTypeTwilio, &sms},
-			{kindSMTP, ncommon.NotificationSenderTypeEmail, ncommon.NotificationProviderTypeSMTP, &smtp},
+			{kindSMS, tidnotificationsender.NotificationSenderTypeMessage,
+				tidnotificationsender.NotificationProviderTypeTwilio, &sms},
+			{kindSMTP, tidnotificationsender.NotificationSenderTypeEmail,
+				tidnotificationsender.NotificationProviderTypeSMTP, &smtp},
 		} {
-			dto := ncommon.NotificationSenderDTO{ID: sender.kind + suffix, Name: sender.kind + suffix,
+			dto := tidnotificationsender.NotificationSenderDTO{ID: sender.kind + suffix, Name: sender.kind + suffix,
 				Type: sender.senderType, Provider: sender.provider, OUID: ouOf(suffix)}
 			*sender.listedSender = append(*sender.listedSender, dto)
 			notif.On("GetSender", mock.Anything, dto.ID).Return(&dto, (*tidcommon.ServiceError)(nil)).Maybe()
 		}
 
 		pdpID := kindPDP + suffix
-		pdpConnection := authzenpdp.AuthZENPDPConnection{ID: pdpID, Name: pdpID, OUID: ouOf(suffix)}
+		pdpConnection := tidauthzenpdp.AuthZENPDPConnection{ID: pdpID, Name: pdpID, OUID: ouOf(suffix)}
 		pdps = append(pdps, pdpConnection)
 		pdp.On("GetAuthZENPDP", mock.Anything, pdpConnection.ID).
 			Return(&pdpConnection, (*tidcommon.ServiceError)(nil)).Maybe()
 
 		httpID := kindHTTP + suffix
-		httpConnection := httpconnection.HTTPConnection{ID: httpID, Name: httpID, OUID: ouOf(suffix)}
+		httpConnection := tidhttpconnection.HTTPConnection{ID: httpID, Name: httpID, OUID: ouOf(suffix)}
 		https = append(https, httpConnection)
 		s.storedHTTP(httpConnection.ID, httpConnection.OUID)
 	}
 	// A connection of another vendor shared into the unit is left out of a vendor's list.
-	idps = append(idps, idp.BasicIDPDTO{ID: "github-shared", Type: providers.IDPTypeGitHub, OUID: authzOtherOU})
+	idps = append(idps, tididp.BasicIDPDTO{ID: "github-shared", Type: providers.IDPTypeGitHub, OUID: authzOtherOU})
 	s.idps.On("GetIdentityProviderList", mock.Anything).Return(idps, (*tidcommon.ServiceError)(nil)).Maybe()
-	notif.On("ListSendersByType", mock.Anything, ncommon.NotificationSenderTypeMessage).
+	notif.On("ListSendersByType", mock.Anything, tidnotificationsender.NotificationSenderTypeMessage).
 		Return(sms, (*tidcommon.ServiceError)(nil)).Maybe()
-	notif.On("ListSendersByType", mock.Anything, ncommon.NotificationSenderTypeEmail).
+	notif.On("ListSendersByType", mock.Anything, tidnotificationsender.NotificationSenderTypeEmail).
 		Return(smtp, (*tidcommon.ServiceError)(nil)).Maybe()
 	pdp.On("ListAuthZENPDPs", mock.Anything).Return(pdps, (*tidcommon.ServiceError)(nil)).Maybe()
 	s.http.On("ListHTTPConnections", mock.Anything).Return(https, (*tidcommon.ServiceError)(nil)).Maybe()
@@ -271,7 +273,7 @@ func (s *ConnectionAuthzTestSuite) confineToOwnOU() *sharingmock.SharingServiceI
 		Return([]string{"github-shared", "http-shared", "idp-shared", "pdp-shared", "sms-shared", "smtp-shared"},
 			(*tidcommon.ServiceError)(nil)).Maybe()
 	sharingSvc.On("IsVisible", mock.MatchedBy(security.IsRuntimeContext), ConnectionSharingType, mock.Anything,
-		authzOwnOU).Return(func(_ context.Context, _ sharing.ResourceType, id, _ string) (bool,
+		authzOwnOU).Return(func(_ context.Context, _ tidsharing.ResourceType, id, _ string) (bool,
 		*tidcommon.ServiceError) {
 		return strings.HasSuffix(id, "-shared"), nil
 	}).Maybe()
@@ -286,11 +288,11 @@ func (s *ConnectionAuthzTestSuite) listKind(kind string) ([]connectionInstance, 
 	case kindIDP:
 		return s.svc.listByType(ctx, providers.IDPTypeGoogle)
 	case kindSMS:
-		return s.svc.listSendersByProvider(ctx, ncommon.NotificationSenderTypeMessage,
-			ncommon.NotificationProviderTypeTwilio)
+		return s.svc.listSendersByProvider(ctx, tidnotificationsender.NotificationSenderTypeMessage,
+			tidnotificationsender.NotificationProviderTypeTwilio)
 	case kindSMTP:
-		return s.svc.listSendersByProvider(ctx, ncommon.NotificationSenderTypeEmail,
-			ncommon.NotificationProviderTypeSMTP)
+		return s.svc.listSendersByProvider(ctx, tidnotificationsender.NotificationSenderTypeEmail,
+			tidnotificationsender.NotificationProviderTypeSMTP)
 	case kindPDP:
 		return s.svc.listAuthZENPDP(ctx)
 	default:
@@ -310,9 +312,11 @@ func (s *ConnectionAuthzTestSuite) getKind(kind, id string) (string, bool, *tidc
 		}
 		return dto.OUID, owned, nil
 	case kindSMS, kindSMTP:
-		senderType, provider := ncommon.NotificationSenderTypeMessage, ncommon.NotificationProviderTypeTwilio
+		senderType := tidnotificationsender.NotificationSenderTypeMessage
+		provider := tidnotificationsender.NotificationProviderTypeTwilio
 		if kind == kindSMTP {
-			senderType, provider = ncommon.NotificationSenderTypeEmail, ncommon.NotificationProviderTypeSMTP
+			senderType = tidnotificationsender.NotificationSenderTypeEmail
+			provider = tidnotificationsender.NotificationProviderTypeSMTP
 		}
 		dto, owned, svcErr := s.svc.getSenderByProvider(ctx, senderType, provider, id)
 		if svcErr != nil {
@@ -345,26 +349,28 @@ func (s *ConnectionAuthzTestSuite) writeKind(kind, id string, remove bool) *tidc
 		_, svcErr := s.svc.update(ctx, providers.IDPTypeGoogle, id, &providers.IDPDTO{})
 		return svcErr
 	case kindSMS, kindSMTP:
-		senderType, provider := ncommon.NotificationSenderTypeMessage, ncommon.NotificationProviderTypeTwilio
+		senderType := tidnotificationsender.NotificationSenderTypeMessage
+		provider := tidnotificationsender.NotificationProviderTypeTwilio
 		if kind == kindSMTP {
-			senderType, provider = ncommon.NotificationSenderTypeEmail, ncommon.NotificationProviderTypeSMTP
+			senderType = tidnotificationsender.NotificationSenderTypeEmail
+			provider = tidnotificationsender.NotificationProviderTypeSMTP
 		}
 		if remove {
 			return s.svc.deleteSenderByProvider(ctx, senderType, provider, id)
 		}
-		_, svcErr := s.svc.updateSender(ctx, senderType, provider, id, ncommon.NotificationSenderDTO{})
+		_, svcErr := s.svc.updateSender(ctx, senderType, provider, id, tidnotificationsender.NotificationSenderDTO{})
 		return svcErr
 	case kindPDP:
 		if remove {
 			return s.svc.deleteAuthZENPDP(ctx, id)
 		}
-		_, svcErr := s.svc.updateAuthZENPDP(ctx, id, authzenpdp.ConnectionRequest{})
+		_, svcErr := s.svc.updateAuthZENPDP(ctx, id, tidauthzenpdp.ConnectionRequest{})
 		return svcErr
 	default:
 		if remove {
 			return s.svc.deleteHTTP(ctx, id)
 		}
-		_, svcErr := s.svc.updateHTTP(ctx, id, httpconnection.HTTPConnection{})
+		_, svcErr := s.svc.updateHTTP(ctx, id, tidhttpconnection.HTTPConnection{})
 		return svcErr
 	}
 }
@@ -389,7 +395,7 @@ func (s *ConnectionAuthzTestSuite) TestVendorListsOwnedThenShared() {
 }
 
 func (s *ConnectionAuthzTestSuite) TestVendorListsEveryConnectionAsOwnedWhenNotConfined() {
-	s.idps.On("GetIdentityProviderList", mock.Anything).Return([]idp.BasicIDPDTO{
+	s.idps.On("GetIdentityProviderList", mock.Anything).Return([]tididp.BasicIDPDTO{
 		{ID: "idp-own", Type: providers.IDPTypeGoogle, OUID: authzOwnOU},
 		{ID: "idp-other", Type: providers.IDPTypeGoogle, OUID: authzOtherOU},
 	}, (*tidcommon.ServiceError)(nil))

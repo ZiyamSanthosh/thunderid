@@ -10,6 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
+
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 )
 
 func viewDocument(t *testing.T, content string) *yaml.Node {
@@ -22,11 +24,11 @@ func viewDocument(t *testing.T, content string) *yaml.Node {
 // An exported credential configuration is shown as a read returns it, with its references as they are.
 func TestViewResourceShowsAnExportedConfigurationAsItsRead(t *testing.T) {
 	validity := 3600
-	dto := &CredentialConfigurationDTO{
+	dto := &tidcredential.CredentialConfigurationDTO{
 		ID: "cc-1", Handle: "employee", OUID: "ou-1", Name: "Employee", Description: "Staff badge",
 		Format: "dc+sd-jwt", VCT: "var:CREDENTIAL_CONFIGURATION_EMPLOYEE_VCT",
-		Claims:          []ClaimMapping{{Name: "email", DisplayName: "Email"}},
-		Display:         &CredentialDisplay{Locale: "en", LogoURI: "https://example.com/logo.png"},
+		Claims:          []tidcredential.ClaimMapping{{Name: "email", DisplayName: "Email"}},
+		Display:         &tidcredential.CredentialDisplay{Locale: "en", LogoURI: "https://example.com/logo.png"},
 		ValiditySeconds: &validity,
 	}
 	exported, err := yaml.Marshal(dto)

@@ -15,17 +15,27 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidconsent "github.com/thunder-id/thunderid/pkg/thunderid/services/consent"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // ConsentServiceInterface defines the business operations for managing consents and their purposes.
 type ConsentServiceInterface interface {
-	ListPurposes(ctx context.Context, filters PurposeFilter) ([]ConsentPurpose, *tidcommon.ServiceError)
-	CreateConsent(ctx context.Context, consent *ConsentRequest) (*Consent, *tidcommon.ServiceError)
-	UpdateConsent(ctx context.Context, consentID string, consent *ConsentRequest) (
-		*Consent, *tidcommon.ServiceError)
-	SearchConsents(ctx context.Context, filters ConsentFilter) ([]*Consent, *tidcommon.ServiceError)
+	ListPurposes(
+		ctx context.Context,
+		filters tidconsent.PurposeFilter,
+	) ([]tidconsent.ConsentPurpose, *tidcommon.ServiceError)
+	CreateConsent(
+		ctx context.Context,
+		consent *tidconsent.ConsentRequest,
+	) (*tidconsent.Consent, *tidcommon.ServiceError)
+	UpdateConsent(ctx context.Context, consentID string, consent *tidconsent.ConsentRequest) (
+		*tidconsent.Consent, *tidcommon.ServiceError)
+	SearchConsents(
+		ctx context.Context,
+		filters tidconsent.ConsentFilter,
+	) ([]*tidconsent.Consent, *tidcommon.ServiceError)
 }
 
 // InboundClientProvider supplies the inbound client attribute data from which consent purposes are
@@ -71,8 +81,8 @@ func newConsentService(
 
 // ListPurposes derives the consent purposes matching the given filters.
 func (c *consentService) ListPurposes(
-	ctx context.Context, filters PurposeFilter,
-) ([]ConsentPurpose, *tidcommon.ServiceError) {
+	ctx context.Context, filters tidconsent.PurposeFilter,
+) ([]tidconsent.ConsentPurpose, *tidcommon.ServiceError) {
 	if filters.GroupID != "" {
 		inboundClient, err := c.inboundClientProvider.GetInboundClientAttributes(ctx, filters.GroupID)
 		if err != nil {
@@ -82,9 +92,9 @@ func (c *consentService) ListPurposes(
 		}
 		purpose := buildAttributePurpose(inboundClient.InboundClientID, inboundClient.Attributes)
 		if purpose == nil {
-			return []ConsentPurpose{}, nil
+			return []tidconsent.ConsentPurpose{}, nil
 		}
-		return []ConsentPurpose{*purpose}, nil
+		return []tidconsent.ConsentPurpose{*purpose}, nil
 	}
 
 	inboundClients, err := c.inboundClientProvider.ListInboundClientAttributes(ctx)
@@ -93,7 +103,7 @@ func (c *consentService) ListPurposes(
 		return nil, &tidcommon.InternalServerError
 	}
 
-	purposes := make([]ConsentPurpose, 0, len(inboundClients))
+	purposes := make([]tidconsent.ConsentPurpose, 0, len(inboundClients))
 	for i := range inboundClients {
 		purpose := buildAttributePurpose(inboundClients[i].InboundClientID, inboundClients[i].Attributes)
 		if purpose != nil {
@@ -130,12 +140,12 @@ func AuthorizationDetailPurposeName(appID string) string {
 
 // buildAttributePurpose constructs the attribute consent purpose from an application's configured
 // user attributes. Returns nil when no attributes are configured.
-func buildAttributePurpose(appID string, attributes []string) *ConsentPurpose {
+func buildAttributePurpose(appID string, attributes []string) *tidconsent.ConsentPurpose {
 	if len(attributes) == 0 {
 		return nil
 	}
 	purposeName := AttributePurposeName(appID)
-	return &ConsentPurpose{
+	return &tidconsent.ConsentPurpose{
 		ID:          purposeName,
 		Name:        purposeName,
 		Description: "Attribute consent purpose for application " + appID,
@@ -146,14 +156,14 @@ func buildAttributePurpose(appID string, attributes []string) *ConsentPurpose {
 
 // attributesToPurposeElements maps attribute names to attribute-namespace purpose elements, ordered
 // by name for stable output.
-func attributesToPurposeElements(attributes []string) []PurposeElement {
+func attributesToPurposeElements(attributes []string) []tidconsent.PurposeElement {
 	names := slices.Clone(attributes)
 	slices.Sort(names)
-	elements := make([]PurposeElement, 0, len(names))
+	elements := make([]tidconsent.PurposeElement, 0, len(names))
 	for _, name := range names {
-		elements = append(elements, PurposeElement{
+		elements = append(elements, tidconsent.PurposeElement{
 			Name:        name,
-			Namespace:   NamespaceAttribute,
+			Namespace:   tidconsent.NamespaceAttribute,
 			IsMandatory: false,
 		})
 	}
@@ -162,8 +172,8 @@ func attributesToPurposeElements(attributes []string) []PurposeElement {
 
 // CreateConsent creates a new consent record together with its authorization records.
 func (c *consentService) CreateConsent(
-	ctx context.Context, consent *ConsentRequest,
-) (*Consent, *tidcommon.ServiceError) {
+	ctx context.Context, consent *tidconsent.ConsentRequest,
+) (*tidconsent.Consent, *tidcommon.ServiceError) {
 	created, svcErr := c.createConsent(ctx, consent)
 	var consentID string
 	if svcErr == nil {
@@ -175,8 +185,8 @@ func (c *consentService) CreateConsent(
 
 // UpdateConsent updates an existing consent record and replaces its authorization records.
 func (c *consentService) UpdateConsent(
-	ctx context.Context, consentID string, consent *ConsentRequest,
-) (*Consent, *tidcommon.ServiceError) {
+	ctx context.Context, consentID string, consent *tidconsent.ConsentRequest,
+) (*tidconsent.Consent, *tidcommon.ServiceError) {
 	updated, svcErr := c.updateConsent(ctx, consentID, consent)
 	c.publishConsentEvent(ctx, consentUpdate, consentID, consent, svcErr)
 	return updated, svcErr
@@ -189,8 +199,8 @@ func (c *consentService) UpdateConsent(
 // evaluated here against each consent's effective status rather than pushed down to the store, and
 // the returned records carry their effective status.
 func (c *consentService) SearchConsents(
-	ctx context.Context, filters ConsentFilter,
-) ([]*Consent, *tidcommon.ServiceError) {
+	ctx context.Context, filters tidconsent.ConsentFilter,
+) ([]*tidconsent.Consent, *tidcommon.ServiceError) {
 	if filters.ConsentStatus != "" && !filters.ConsentStatus.IsValid() {
 		c.logger.Debug(ctx, "Invalid consent status filter", log.String("status", string(filters.ConsentStatus)))
 		return nil, &ErrorInvalidConsentStatus
@@ -203,7 +213,7 @@ func (c *consentService) SearchConsents(
 	}
 
 	now := time.Now().Unix()
-	filtered := make([]*Consent, 0, len(consents))
+	filtered := make([]*tidconsent.Consent, 0, len(consents))
 	for _, consent := range consents {
 		consent.Status = effectiveStatus(consent.Status, consent.ValidityTime, now)
 		if filters.ConsentStatus != "" && consent.Status != filters.ConsentStatus {
@@ -217,8 +227,8 @@ func (c *consentService) SearchConsents(
 
 // createConsent creates a consent record without publishing its audit event.
 func (c *consentService) createConsent(
-	ctx context.Context, consent *ConsentRequest,
-) (*Consent, *tidcommon.ServiceError) {
+	ctx context.Context, consent *tidconsent.ConsentRequest,
+) (*tidconsent.Consent, *tidcommon.ServiceError) {
 	if svcErr := validateConsentRequest(consent); svcErr != nil {
 		return nil, svcErr
 	}
@@ -235,10 +245,10 @@ func (c *consentService) createConsent(
 		return nil, &tidcommon.InternalServerError
 	}
 
-	newConsent := &Consent{
+	newConsent := &tidconsent.Consent{
 		ID:             id,
 		GroupID:        consent.GroupID,
-		Status:         ConsentStatusActive,
+		Status:         tidconsent.ConsentStatusActive,
 		ValidityTime:   consent.ValidityTime,
 		Purposes:       consent.Purposes,
 		Properties:     consent.Properties,
@@ -259,8 +269,8 @@ func (c *consentService) createConsent(
 
 // updateConsent updates a consent record without publishing its audit event.
 func (c *consentService) updateConsent(
-	ctx context.Context, consentID string, consent *ConsentRequest,
-) (*Consent, *tidcommon.ServiceError) {
+	ctx context.Context, consentID string, consent *tidconsent.ConsentRequest,
+) (*tidconsent.Consent, *tidcommon.ServiceError) {
 	if consentID == "" {
 		return nil, &ErrorMissingConsentID
 	}
@@ -268,7 +278,7 @@ func (c *consentService) updateConsent(
 		return nil, svcErr
 	}
 
-	var updatedConsent *Consent
+	var updatedConsent *tidconsent.Consent
 	err := c.transactioner.Transact(ctx, func(txCtx context.Context) error {
 		existing, err := c.consentStore.GetConsent(txCtx, consentID)
 		if err != nil {
@@ -280,7 +290,7 @@ func (c *consentService) updateConsent(
 			return err
 		}
 
-		updatedConsent = &Consent{
+		updatedConsent = &tidconsent.Consent{
 			ID:             consentID,
 			GroupID:        existing.GroupID,
 			Status:         existing.Status,
@@ -312,7 +322,7 @@ func (c *consentService) updateConsent(
 // path lets anyone's bearer token be. Its actor is therefore set explicitly: the user who gave the
 // consent, or anonymous when it was not recorded.
 func (c *consentService) publishConsentEvent(ctx context.Context, change auditedChange, consentID string,
-	consent *ConsentRequest, svcErr *tidcommon.ServiceError) {
+	consent *tidconsent.ConsentRequest, svcErr *tidcommon.ServiceError) {
 	// A failed create has no ID, and a failed update keeps the one it was called with, even one that
 	// matches no consent, as forensic evidence of what was probed.
 	target := audit.Ref{Type: audit.TargetTypeConsent, ID: consentID}
@@ -335,15 +345,15 @@ func (c *consentService) publishConsentEvent(ctx context.Context, change audited
 // effectiveStatus returns the status a consent presents at the given Unix time. A consent whose
 // validity time has elapsed is reported as expired even if its stored status has not been updated.
 // A non-positive validity time means the consent never expires.
-func effectiveStatus(status ConsentStatus, validityTime, now int64) ConsentStatus {
+func effectiveStatus(status tidconsent.ConsentStatus, validityTime, now int64) tidconsent.ConsentStatus {
 	if validityTime <= 0 || now < validityTime {
 		return status
 	}
-	return ConsentStatusExpired
+	return tidconsent.ConsentStatusExpired
 }
 
 // validateConsentRequest validates the fields of a consent create or update request.
-func validateConsentRequest(consent *ConsentRequest) *tidcommon.ServiceError {
+func validateConsentRequest(consent *tidconsent.ConsentRequest) *tidcommon.ServiceError {
 	if consent == nil || consent.GroupID == "" {
 		return &ErrorInvalidRequestFormat
 	}
@@ -361,7 +371,7 @@ func validateConsentRequest(consent *ConsentRequest) *tidcommon.ServiceError {
 }
 
 // validatePurposeItem validates a single purpose item and its element approvals.
-func validatePurposeItem(purpose ConsentPurposeItem) *tidcommon.ServiceError {
+func validatePurposeItem(purpose tidconsent.ConsentPurposeItem) *tidcommon.ServiceError {
 	if purpose.Name == "" {
 		return &ErrorInvalidRequestFormat
 	}
@@ -377,7 +387,7 @@ func validatePurposeItem(purpose ConsentPurposeItem) *tidcommon.ServiceError {
 }
 
 // validateAuthorizationRequest validates a single authorization payload of a consent request.
-func validateAuthorizationRequest(authorization ConsentAuthorizationRequest) *tidcommon.ServiceError {
+func validateAuthorizationRequest(authorization tidconsent.ConsentAuthorizationRequest) *tidcommon.ServiceError {
 	if authorization.UserID == "" {
 		return &ErrorInvalidRequestFormat
 	}
@@ -392,15 +402,15 @@ func validateAuthorizationRequest(authorization ConsentAuthorizationRequest) *ti
 
 // buildAuthorizations converts the authorization payloads into persistable authorization records,
 // generating an identifier and stamping the current time on each.
-func buildAuthorizations(requests []ConsentAuthorizationRequest) ([]ConsentAuthorization, error) {
+func buildAuthorizations(requests []tidconsent.ConsentAuthorizationRequest) ([]tidconsent.ConsentAuthorization, error) {
 	now := time.Now().Unix()
-	authorizations := make([]ConsentAuthorization, 0, len(requests))
+	authorizations := make([]tidconsent.ConsentAuthorization, 0, len(requests))
 	for _, request := range requests {
 		id, err := utils.GenerateUUIDv7()
 		if err != nil {
 			return nil, err
 		}
-		authorizations = append(authorizations, ConsentAuthorization{
+		authorizations = append(authorizations, tidconsent.ConsentAuthorization{
 			ID:          id,
 			UserID:      request.UserID,
 			Type:        request.Type,

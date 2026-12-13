@@ -17,6 +17,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
 )
 
@@ -106,20 +107,20 @@ func adminContext() context.Context {
 }
 
 // auditedCreateRequest is a request for an email template with a subject and a body.
-func auditedCreateRequest() CreateTemplateRequest {
-	return CreateTemplateRequest{
+func auditedCreateRequest() tidnotificationtemplate.CreateTemplateRequest {
+	return tidnotificationtemplate.CreateTemplateRequest{
 		Handle:      testAuditTemplateHandle,
 		DisplayName: testAuditDisplayName,
 		Description: "Sent when an account is created",
-		Content:     TemplateContent{Subject: testAuditSubject, Body: testAuditBody},
+		Content:     tidnotificationtemplate.TemplateContent{Subject: testAuditSubject, Body: testAuditBody},
 	}
 }
 
 // auditedUpdateRequest is a request that rewrites the template's content.
-func auditedUpdateRequest() UpdateTemplateRequest {
-	return UpdateTemplateRequest{
+func auditedUpdateRequest() tidnotificationtemplate.UpdateTemplateRequest {
+	return tidnotificationtemplate.UpdateTemplateRequest{
 		DisplayName: testAuditDisplayName,
-		Content:     TemplateContent{Subject: testAuditSubject, Body: testAuditBody},
+		Content:     tidnotificationtemplate.TemplateContent{Subject: testAuditSubject, Body: testAuditBody},
 	}
 }
 
@@ -127,11 +128,11 @@ func auditedUpdateRequest() UpdateTemplateRequest {
 func storedTemplate() templateDAO {
 	return templateDAO{
 		ID:          testAuditTemplateID,
-		Channel:     ChannelTypeEmail,
+		Channel:     tidnotificationtemplate.ChannelTypeEmail,
 		Handle:      testAuditTemplateHandle,
 		OUID:        "ou-1",
 		DisplayName: testAuditDisplayName,
-		Content:     TemplateContent{Subject: testAuditSubject, Body: testAuditBody},
+		Content:     tidnotificationtemplate.TemplateContent{Subject: testAuditSubject, Body: testAuditBody},
 	}
 }
 
@@ -190,11 +191,17 @@ func (suite *NotificationTemplateServiceAuditTestSuite) requireOnlyEvent(events 
 func (suite *NotificationTemplateServiceAuditTestSuite) TestCreateTemplate_PublishesTheCreatedTemplate() {
 	bus, published := newRecordingBus(suite.T())
 	suite.service.bus = bus
-	suite.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, testAuditTemplateHandle).
-		Return(false, nil).Once()
+	suite.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+		testAuditTemplateHandle).
+		Return(false, nil).
+		Once()
 	suite.mockStore.On("CreateTemplate", mock.Anything, mock.Anything).Return(nil).Once()
 
-	created, svcErr := suite.service.CreateTemplate(adminContext(), ChannelTypeEmail, auditedCreateRequest())
+	created, svcErr := suite.service.CreateTemplate(
+		adminContext(),
+		tidnotificationtemplate.ChannelTypeEmail,
+		auditedCreateRequest(),
+	)
 
 	suite.Require().Nil(svcErr)
 	suite.Require().NotEmpty(created.ID)
@@ -205,13 +212,13 @@ func (suite *NotificationTemplateServiceAuditTestSuite) TestCreateTemplate_Publi
 func (suite *NotificationTemplateServiceAuditTestSuite) TestCreateTemplate_PublishesAFailure() {
 	cases := []struct {
 		name    string
-		request func() CreateTemplateRequest
+		request func() tidnotificationtemplate.CreateTemplateRequest
 		arrange func()
 		outcome audit.Outcome
 	}{
 		{
 			name: "the request has no handle",
-			request: func() CreateTemplateRequest {
+			request: func() tidnotificationtemplate.CreateTemplateRequest {
 				request := auditedCreateRequest()
 				request.Handle = ""
 				return request
@@ -222,8 +229,10 @@ func (suite *NotificationTemplateServiceAuditTestSuite) TestCreateTemplate_Publi
 			name:    "a template with the handle exists",
 			request: auditedCreateRequest,
 			arrange: func() {
-				suite.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, testAuditTemplateHandle).
-					Return(true, nil).Once()
+				suite.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+					testAuditTemplateHandle).
+					Return(true, nil).
+					Once()
 			},
 			outcome: audit.OutcomeFailed("ntm_1009"),
 		},
@@ -231,8 +240,10 @@ func (suite *NotificationTemplateServiceAuditTestSuite) TestCreateTemplate_Publi
 			name:    "the store fails",
 			request: auditedCreateRequest,
 			arrange: func() {
-				suite.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, testAuditTemplateHandle).
-					Return(false, nil).Once()
+				suite.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+					testAuditTemplateHandle).
+					Return(false, nil).
+					Once()
 				suite.mockStore.On("CreateTemplate", mock.Anything, mock.Anything).
 					Return(errors.New("store failure")).Once()
 			},
@@ -247,7 +258,11 @@ func (suite *NotificationTemplateServiceAuditTestSuite) TestCreateTemplate_Publi
 				tc.arrange()
 			}
 
-			created, svcErr := suite.service.CreateTemplate(adminContext(), ChannelTypeEmail, tc.request())
+			created, svcErr := suite.service.CreateTemplate(
+				adminContext(),
+				tidnotificationtemplate.ChannelTypeEmail,
+				tc.request(),
+			)
 
 			suite.Nil(created)
 			suite.Require().NotNil(svcErr)
@@ -266,8 +281,10 @@ func (suite *NotificationTemplateServiceAuditTestSuite) TestUpdateTemplate_Publi
 		{
 			name: "the template is updated",
 			arrange: func() {
-				suite.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, testAuditTemplateID).
-					Return(storedTemplate(), nil).Once()
+				suite.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+					testAuditTemplateID).
+					Return(storedTemplate(), nil).
+					Once()
 				suite.mockStore.On("UpdateTemplate", mock.Anything, mock.Anything).Return(nil).Once()
 			},
 			outcome: audit.OutcomeSucceeded,
@@ -275,8 +292,10 @@ func (suite *NotificationTemplateServiceAuditTestSuite) TestUpdateTemplate_Publi
 		{
 			name: "the template does not exist",
 			arrange: func() {
-				suite.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, testAuditTemplateID).
-					Return(templateDAO{}, errTemplateNotFound).Once()
+				suite.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+					testAuditTemplateID).
+					Return(templateDAO{}, errTemplateNotFound).
+					Once()
 			},
 			outcome: audit.OutcomeFailed("ntm_1004"),
 		},
@@ -285,8 +304,10 @@ func (suite *NotificationTemplateServiceAuditTestSuite) TestUpdateTemplate_Publi
 			arrange: func() {
 				declared := storedTemplate()
 				declared.IsReadOnly = true
-				suite.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, testAuditTemplateID).
-					Return(declared, nil).Once()
+				suite.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+					testAuditTemplateID).
+					Return(declared, nil).
+					Once()
 			},
 			outcome: audit.OutcomeFailed("ntm_1022"),
 		},
@@ -297,8 +318,12 @@ func (suite *NotificationTemplateServiceAuditTestSuite) TestUpdateTemplate_Publi
 			suite.service.bus = bus
 			tc.arrange()
 
-			_, svcErr := suite.service.UpdateTemplate(adminContext(), ChannelTypeEmail, testAuditTemplateID,
-				auditedUpdateRequest())
+			_, svcErr := suite.service.UpdateTemplate(
+				adminContext(),
+				tidnotificationtemplate.ChannelTypeEmail,
+				testAuditTemplateID,
+				auditedUpdateRequest(),
+			)
 
 			suite.Equal(tc.outcome == audit.OutcomeSucceeded, svcErr == nil)
 			suite.requireOnlyEvent(published(), audit.EventNotificationTemplateUpdate, audit.ActionUpdate,
@@ -316,10 +341,14 @@ func (suite *NotificationTemplateServiceAuditTestSuite) TestDeleteTemplate_Publi
 		{
 			name: "the template is deleted",
 			arrange: func() {
-				suite.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, testAuditTemplateID).
-					Return(storedTemplate(), nil).Once()
-				suite.mockStore.On("DeleteTemplate", mock.Anything, ChannelTypeEmail, testAuditTemplateID).
-					Return(nil).Once()
+				suite.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+					testAuditTemplateID).
+					Return(storedTemplate(), nil).
+					Once()
+				suite.mockStore.On("DeleteTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+					testAuditTemplateID).
+					Return(nil).
+					Once()
 			},
 			outcome: audit.OutcomeSucceeded,
 		},
@@ -328,18 +357,24 @@ func (suite *NotificationTemplateServiceAuditTestSuite) TestDeleteTemplate_Publi
 			arrange: func() {
 				declared := storedTemplate()
 				declared.IsReadOnly = true
-				suite.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, testAuditTemplateID).
-					Return(declared, nil).Once()
+				suite.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+					testAuditTemplateID).
+					Return(declared, nil).
+					Once()
 			},
 			outcome: audit.OutcomeFailed("ntm_1022"),
 		},
 		{
 			name: "the store fails",
 			arrange: func() {
-				suite.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, testAuditTemplateID).
-					Return(storedTemplate(), nil).Once()
-				suite.mockStore.On("DeleteTemplate", mock.Anything, ChannelTypeEmail, testAuditTemplateID).
-					Return(errors.New("store failure")).Once()
+				suite.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+					testAuditTemplateID).
+					Return(storedTemplate(), nil).
+					Once()
+				suite.mockStore.On("DeleteTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+					testAuditTemplateID).
+					Return(errors.New("store failure")).
+					Once()
 			},
 			outcome: audit.OutcomeFailed("sse_5000"),
 		},
@@ -350,7 +385,11 @@ func (suite *NotificationTemplateServiceAuditTestSuite) TestDeleteTemplate_Publi
 			suite.service.bus = bus
 			tc.arrange()
 
-			svcErr := suite.service.DeleteTemplate(adminContext(), ChannelTypeEmail, testAuditTemplateID)
+			svcErr := suite.service.DeleteTemplate(
+				adminContext(),
+				tidnotificationtemplate.ChannelTypeEmail,
+				testAuditTemplateID,
+			)
 
 			suite.Equal(tc.outcome == audit.OutcomeSucceeded, svcErr == nil)
 			suite.requireOnlyEvent(published(), audit.EventNotificationTemplateDelete, audit.ActionDelete,
@@ -364,10 +403,14 @@ func (suite *NotificationTemplateServiceAuditTestSuite) TestDeleteTemplate_Publi
 func (suite *NotificationTemplateServiceAuditTestSuite) TestDeleteTemplate_PublishesNothingForAMissingTemplate() {
 	bus, published := newRecordingBus(suite.T())
 	suite.service.bus = bus
-	suite.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, testAuditTemplateID).
+	suite.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, testAuditTemplateID).
 		Return(templateDAO{}, errTemplateNotFound).Once()
 
-	svcErr := suite.service.DeleteTemplate(adminContext(), ChannelTypeEmail, testAuditTemplateID)
+	svcErr := suite.service.DeleteTemplate(
+		adminContext(),
+		tidnotificationtemplate.ChannelTypeEmail,
+		testAuditTemplateID,
+	)
 
 	suite.Nil(svcErr)
 	suite.Empty(published())
@@ -381,20 +424,33 @@ func (suite *NotificationTemplateServiceAuditTestSuite) TestEveryChangeIsPublish
 	bus := &commitCheckingBus{t: suite.T(), tx: tx}
 	suite.service.transactioner = tx
 	suite.service.bus = bus
-	suite.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, testAuditTemplateHandle).
-		Return(false, nil).Once()
+	suite.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+		testAuditTemplateHandle).
+		Return(false, nil).
+		Once()
 	suite.mockStore.On("CreateTemplate", mock.Anything, mock.Anything).Return(nil).Once()
-	suite.mockStore.On("GetTemplate", mock.Anything, ChannelTypeEmail, testAuditTemplateID).
+	suite.mockStore.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, testAuditTemplateID).
 		Return(storedTemplate(), nil).Twice()
 	suite.mockStore.On("UpdateTemplate", mock.Anything, mock.Anything).Return(nil).Once()
-	suite.mockStore.On("DeleteTemplate", mock.Anything, ChannelTypeEmail, testAuditTemplateID).Return(nil).Once()
+	suite.mockStore.On("DeleteTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, testAuditTemplateID).
+		Return(nil).
+		Once()
 
-	_, svcErr := suite.service.CreateTemplate(adminContext(), ChannelTypeEmail, auditedCreateRequest())
+	_, svcErr := suite.service.CreateTemplate(
+		adminContext(),
+		tidnotificationtemplate.ChannelTypeEmail,
+		auditedCreateRequest(),
+	)
 	suite.Require().Nil(svcErr)
-	_, svcErr = suite.service.UpdateTemplate(adminContext(), ChannelTypeEmail, testAuditTemplateID,
-		auditedUpdateRequest())
+	_, svcErr = suite.service.UpdateTemplate(
+		adminContext(),
+		tidnotificationtemplate.ChannelTypeEmail,
+		testAuditTemplateID,
+		auditedUpdateRequest(),
+	)
 	suite.Require().Nil(svcErr)
-	suite.Require().Nil(suite.service.DeleteTemplate(adminContext(), ChannelTypeEmail, testAuditTemplateID))
+	suite.Require().
+		Nil(suite.service.DeleteTemplate(adminContext(), tidnotificationtemplate.ChannelTypeEmail, testAuditTemplateID))
 
 	suite.Equal(3, bus.published)
 }
@@ -404,11 +460,17 @@ func (suite *NotificationTemplateServiceAuditTestSuite) TestCreateTemplate_Succe
 	failing := eventbusmock.NewEventBusInterfaceMock(suite.T())
 	failing.EXPECT().Publish(mock.Anything, mock.Anything).Return(errors.New("audit queue is full")).Once()
 	suite.service.bus = failing
-	suite.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, testAuditTemplateHandle).
-		Return(false, nil).Once()
+	suite.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+		testAuditTemplateHandle).
+		Return(false, nil).
+		Once()
 	suite.mockStore.On("CreateTemplate", mock.Anything, mock.Anything).Return(nil).Once()
 
-	created, svcErr := suite.service.CreateTemplate(adminContext(), ChannelTypeEmail, auditedCreateRequest())
+	created, svcErr := suite.service.CreateTemplate(
+		adminContext(),
+		tidnotificationtemplate.ChannelTypeEmail,
+		auditedCreateRequest(),
+	)
 
 	suite.Nil(svcErr)
 	suite.NotEmpty(created.ID)

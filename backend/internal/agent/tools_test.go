@@ -12,13 +12,15 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/agent/model"
 	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/flow/executormeta"
-	flowmgt "github.com/thunder-id/thunderid/internal/flow/mgt"
-	inboundmodel "github.com/thunder-id/thunderid/internal/inboundclient/model"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidinboundclient "github.com/thunder-id/thunderid/pkg/thunderid/services/inboundclient"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/agentmock"
@@ -69,11 +71,11 @@ func (s *AgentToolsTestSuite) connect(caller string, withOnboard bool) {
 	s.flows = flowmgtmock.NewFlowMgtServiceInterfaceMock(s.T())
 	s.flows.On("GetFlow", mock.Anything, "ciba-flow").Return(cibaFlow(), (*tidcommon.ServiceError)(nil)).Maybe()
 	s.flows.On("ListFlows", mock.Anything, 100, 0, providers.FlowTypeAuthentication).Return(
-		&flowmgt.FlowListResponse{Flows: []flowmgt.BasicFlowDefinition{{ID: "ciba-flow", Handle: "ciba-email"}}},
+		&tidflow.FlowListResponse{Flows: []tidflow.BasicFlowDefinition{{ID: "ciba-flow", Handle: "ciba-email"}}},
 		(*tidcommon.ServiceError)(nil)).Maybe()
-	s.entityTypes.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryAgent,
-		entitytype.DefaultAgentTypeHandle).Return(&entitytype.EntityType{
-		Handle: entitytype.DefaultAgentTypeHandle, SystemAttributes: &entitytype.SystemAttributes{Display: "name"},
+	s.entityTypes.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryAgent,
+		entitytype.DefaultAgentTypeHandle).Return(&tidentitytype.EntityType{
+		Handle: entitytype.DefaultAgentTypeHandle, SystemAttributes: &tidentitytype.SystemAttributes{Display: "name"},
 	}, (*tidcommon.ServiceError)(nil)).Maybe()
 
 	server := mcp.NewServer(&mcp.Implementation{Name: "test-server", Version: "1.0.0"}, nil)
@@ -107,7 +109,7 @@ func (s *AgentToolsTestSuite) agentSchema(attributes ...entitytype.AttributeInfo
 	if len(attributes) == 0 {
 		attributes = []entitytype.AttributeInfo{{Attribute: "name", Type: "string", Required: true, Unique: true}}
 	}
-	s.entityTypes.On("GetAttributes", mock.Anything, entitytype.TypeCategoryAgent,
+	s.entityTypes.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryAgent,
 		entitytype.DefaultAgentTypeHandle, mock.Anything).Return(attributes, (*tidcommon.ServiceError)(nil))
 }
 
@@ -138,13 +140,13 @@ func (s *AgentToolsTestSuite) errorText(result *mcp.CallToolResult) string {
 	return text.Text
 }
 
-func toolAgent(cfg *providers.OAuthConfigWithSecret) *model.AgentGetResponse {
-	agent := &model.AgentGetResponse{
+func toolAgent(cfg *providers.OAuthConfigWithSecret) *tidagent.AgentGetResponse {
+	agent := &tidagent.AgentGetResponse{
 		ID: toolAgentID, OUID: "ou-1", Type: entitytype.DefaultAgentTypeHandle, Display: "support-agent",
 		Description: "Helps customers", Owner: &providers.AgentOwner{ID: toolOwnerID}, ClientID: toolClientID,
 		Attributes: json.RawMessage(`{"name":"support-agent","model":"gpt"}`),
 		Status:     &providers.AccessStatusReport{Value: providers.AccessStatusActive},
-		InboundAuthProfileReq: inboundmodel.InboundAuthProfileReq{
+		InboundAuthProfileReq: tidinboundclient.InboundAuthProfileReq{
 			AuthFlowID: "flow-1", ThemeID: "theme-1", AllowedUserTypes: []string{"customer"}},
 	}
 	if cfg != nil {
@@ -155,8 +157,8 @@ func toolAgent(cfg *providers.OAuthConfigWithSecret) *model.AgentGetResponse {
 	return agent
 }
 
-func completeOf(agent *model.AgentGetResponse, secret string) *model.AgentCompleteResponse {
-	complete := &model.AgentCompleteResponse{
+func completeOf(agent *tidagent.AgentGetResponse, secret string) *tidagent.AgentCompleteResponse {
+	complete := &tidagent.AgentCompleteResponse{
 		ID: agent.ID, OUID: agent.OUID, Type: agent.Type, Description: agent.Description, Owner: agent.Owner,
 		Attributes: agent.Attributes, Status: agent.Status, InboundAuthProfileReq: agent.InboundAuthProfileReq,
 	}
@@ -240,7 +242,7 @@ func (s *AgentToolsTestSuite) TestRegisterMCPTools_WithoutOnboard() {
 }
 
 func (s *AgentToolsTestSuite) TestListAgents() {
-	page := &model.AgentListResponse{TotalResults: 1, Agents: []model.BasicAgentResponse{{
+	page := &tidagent.AgentListResponse{TotalResults: 1, Agents: []tidagent.BasicAgentResponse{{
 		ID: toolAgentID, Display: "support-agent", ClientID: toolClientID,
 		Owner: &providers.AgentOwner{ID: toolOwnerID}, OUID: "ou-1",
 		Status: &providers.AccessStatusReport{Value: providers.AccessStatusSuspended},
@@ -277,7 +279,7 @@ func (s *AgentToolsTestSuite) TestListAgents() {
 		s.Contains(text, "ouId can't be combined")
 	})
 
-	inProject := &model.AgentListResponse{TotalResults: 1, Agents: []model.BasicAgentResponse{{
+	inProject := &tidagent.AgentListResponse{TotalResults: 1, Agents: []tidagent.BasicAgentResponse{{
 		ID: toolAgentID, Display: "support-agent", OUID: "ou-1", ProjectID: toolProject,
 	}}}
 
@@ -307,14 +309,14 @@ func (s *AgentToolsTestSuite) TestListAgents() {
 
 	s.Run("project service error", func() {
 		s.agents.On("GetAgentListByProject", mock.Anything, "project-2", mock.Anything, 0,
-			map[string]interface{}{}, true).Return((*model.AgentListResponse)(nil), &ErrorInvalidFilter).Once()
+			map[string]interface{}{}, true).Return((*tidagent.AgentListResponse)(nil), &ErrorInvalidFilter).Once()
 		s.Contains(s.errorText(s.call("list_agents", map[string]any{"projectId": "project-2"})),
 			"failed to list agents")
 	})
 
 	s.Run("service error", func() {
 		s.agents.On("GetAgentList", mock.Anything, mock.Anything, 0, map[string]interface{}{}, true).
-			Return((*model.AgentListResponse)(nil), &ErrorInvalidLimit).Once()
+			Return((*tidagent.AgentListResponse)(nil), &ErrorInvalidLimit).Once()
 		s.Contains(s.errorText(s.call("list_agents", map[string]any{})), "failed to list agents")
 	})
 }
@@ -384,7 +386,7 @@ func (s *AgentToolsTestSuite) TestGetAgent() {
 			Return([]string{"Order Viewer"}, (*tidcommon.ServiceError)(nil)).Once()
 		s.roles.On("GetUserRoles", mock.Anything, toolAgentID, []string{"g1", "g2"}, "").
 			Return([]string{"Order Viewer", "Order Support"}, (*tidcommon.ServiceError)(nil)).Once()
-		permissions := security.PermissionSet{"rs-1": {"orders:update", "orders:read"}}
+		permissions := tidservices.PermissionSet{"rs-1": {"orders:update", "orders:read"}}
 		s.roles.On("GetUsablePermissions", mock.Anything, toolAgentID, []string{"g1", "g2"}).
 			Return(permissions, (*tidcommon.ServiceError)(nil)).Once()
 		s.resources.On("GetResourceServer", mock.Anything, "rs-1").Return(&providers.ResourceServer{
@@ -412,7 +414,7 @@ func (s *AgentToolsTestSuite) TestGetAgent() {
 
 	s.Run("service error", func() {
 		s.agents.On("GetAgent", mock.Anything, "missing", true).
-			Return((*model.AgentGetResponse)(nil), &ErrorAgentNotFound).Once()
+			Return((*tidagent.AgentGetResponse)(nil), &ErrorAgentNotFound).Once()
 		s.Contains(s.errorText(s.call("get_agent", map[string]any{"agentId": "missing"})), "does not exist")
 	})
 }
@@ -459,7 +461,7 @@ func (s *AgentToolsTestSuite) TestOnboardAgent_KeyAgentActingForUsers() {
 	var created *providers.Agent
 	s.agents.On("CreateAgent", mock.Anything, mock.Anything).
 		Run(func(args mock.Arguments) { created = args.Get(1).(*providers.Agent) }).
-		Return(func(_ context.Context, agent *providers.Agent) *model.AgentCompleteResponse {
+		Return(func(_ context.Context, agent *providers.Agent) *tidagent.AgentCompleteResponse {
 			view := toolAgent(oauthConfigOf(agent.InboundAuthConfig))
 			return completeOf(view, "")
 		}, (*tidcommon.ServiceError)(nil)).Once()
@@ -554,7 +556,7 @@ func (s *AgentToolsTestSuite) TestOnboardAgent_InAProject() {
 		var created *providers.Agent
 		s.agents.On("CreateAgent", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) { created = args.Get(1).(*providers.Agent) }).
-			Return(func(_ context.Context, agent *providers.Agent) *model.AgentCompleteResponse {
+			Return(func(_ context.Context, agent *providers.Agent) *tidagent.AgentCompleteResponse {
 				complete := completeOf(toolAgent(secretConfig()), "s3cret")
 				complete.OUID = "ou-system"
 				complete.ProjectID = agent.ProjectID
@@ -593,7 +595,7 @@ func (s *AgentToolsTestSuite) TestOnboardAgent_InAProject() {
 		s.agentSchema()
 		s.ownerExists()
 		s.agents.On("CreateAgent", mock.Anything, mock.Anything).
-			Return((*model.AgentCompleteResponse)(nil), &ErrorOUNotInProject).Once()
+			Return((*tidagent.AgentCompleteResponse)(nil), &ErrorOUNotInProject).Once()
 		text := s.errorText(s.call("onboard_agent", map[string]any{"name": "a", "owner": toolOwnerID,
 			"projectId": toolProject, "ouId": "ou-other"}))
 		s.Contains(text, "failed to onboard agent: "+ErrorOUNotInProject.ErrorDescription.DefaultValue)
@@ -604,7 +606,7 @@ func (s *AgentToolsTestSuite) TestOnboardAgent_InAProject() {
 		s.agentSchema()
 		s.ownerExists()
 		s.agents.On("CreateAgent", mock.Anything, mock.Anything).
-			Return((*model.AgentCompleteResponse)(nil), &ErrorOrganizationUnitNotFound).Once()
+			Return((*tidagent.AgentCompleteResponse)(nil), &ErrorOrganizationUnitNotFound).Once()
 		text := s.errorText(s.call("onboard_agent", map[string]any{"name": "a", "owner": toolOwnerID,
 			"projectId": toolProject}))
 		s.NotContains(text, "Default organization unit")
@@ -616,7 +618,7 @@ func (s *AgentToolsTestSuite) TestOnboardAgent_ServiceErrors() {
 		s.agentSchema()
 		s.ownerExists()
 		s.agents.On("CreateAgent", mock.Anything, mock.Anything).
-			Return((*model.AgentCompleteResponse)(nil), &ErrorOrganizationUnitNotFound).Once()
+			Return((*tidagent.AgentCompleteResponse)(nil), &ErrorOrganizationUnitNotFound).Once()
 		s.Contains(s.errorText(s.call("onboard_agent", map[string]any{"name": "a", "owner": toolOwnerID})),
 			"give ouId")
 	})
@@ -645,9 +647,9 @@ func (s *AgentToolsTestSuite) TestUpdateAgent_AddsApprovalAndKeepsTheRest() {
 	}
 	s.agents.On("GetAgent", mock.Anything, toolAgentID, false).
 		Return(toolAgent(current), (*tidcommon.ServiceError)(nil)).Once()
-	var req *model.UpdateAgentRequest
+	var req *tidagent.UpdateAgentRequest
 	s.agents.On("UpdateAgent", mock.Anything, toolAgentID, mock.Anything).
-		Run(func(args mock.Arguments) { req = args.Get(2).(*model.UpdateAgentRequest) }).
+		Run(func(args mock.Arguments) { req = args.Get(2).(*tidagent.UpdateAgentRequest) }).
 		Return(completeOf(toolAgent(secretConfig()), ""), (*tidcommon.ServiceError)(nil)).Once()
 
 	var out updateAgentMCPResponse
@@ -682,9 +684,9 @@ func (s *AgentToolsTestSuite) TestUpdateAgent_RenameAndMergeAttributes() {
 	current := secretConfig()
 	s.agents.On("GetAgent", mock.Anything, toolAgentID, false).
 		Return(toolAgent(current), (*tidcommon.ServiceError)(nil)).Once()
-	var req *model.UpdateAgentRequest
+	var req *tidagent.UpdateAgentRequest
 	s.agents.On("UpdateAgent", mock.Anything, toolAgentID, mock.Anything).
-		Run(func(args mock.Arguments) { req = args.Get(2).(*model.UpdateAgentRequest) }).
+		Run(func(args mock.Arguments) { req = args.Get(2).(*tidagent.UpdateAgentRequest) }).
 		Return(completeOf(toolAgent(secretConfig()), ""), (*tidcommon.ServiceError)(nil)).Once()
 
 	s.structured(s.call("update_agent", map[string]any{"agentId": toolAgentID, "name": "renamed",
@@ -732,7 +734,7 @@ func (s *AgentToolsTestSuite) TestUpdateAgent_Refusals() {
 	s.Run("agent not found", func() {
 		s.connect("", false)
 		s.agents.On("GetAgent", mock.Anything, "missing", false).
-			Return((*model.AgentGetResponse)(nil), &ErrorAgentNotFound).Once()
+			Return((*tidagent.AgentGetResponse)(nil), &ErrorAgentNotFound).Once()
 		s.Contains(s.errorText(s.call("update_agent", map[string]any{"agentId": "missing", "name": "x"})),
 			"failed to update agent")
 	})
@@ -747,9 +749,9 @@ func (s *AgentToolsTestSuite) TestUpdateAgent_SwitchToSecretReturnsIt() {
 	}
 	s.agents.On("GetAgent", mock.Anything, toolAgentID, false).
 		Return(toolAgent(keyed), (*tidcommon.ServiceError)(nil)).Once()
-	var req *model.UpdateAgentRequest
+	var req *tidagent.UpdateAgentRequest
 	s.agents.On("UpdateAgent", mock.Anything, toolAgentID, mock.Anything).
-		Run(func(args mock.Arguments) { req = args.Get(2).(*model.UpdateAgentRequest) }).
+		Run(func(args mock.Arguments) { req = args.Get(2).(*tidagent.UpdateAgentRequest) }).
 		Return(completeOf(toolAgent(secretConfig()), "new-secret"), (*tidcommon.ServiceError)(nil)).Once()
 
 	var out updateAgentMCPResponse
@@ -768,7 +770,8 @@ func (s *AgentToolsTestSuite) TestRotateAgentCredentials_Secret() {
 	s.agents.On("GetAgent", mock.Anything, toolAgentID, false).
 		Return(toolAgent(secretConfig()), (*tidcommon.ServiceError)(nil))
 	s.agents.On("RegenerateAgentSecret", mock.Anything, toolAgentID).
-		Return(&model.ClientSecretResponse{ClientSecret: "fresh", Revoked: true}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(&tidagent.ClientSecretResponse{ClientSecret: "fresh", Revoked: true}, (*tidcommon.ServiceError)(nil)).
+		Once()
 
 	var out rotateAgentCredentialsMCPResponse
 	s.structured(s.call("rotate_agent_credentials", map[string]any{"agentId": toolAgentID}), &out)
@@ -778,7 +781,7 @@ func (s *AgentToolsTestSuite) TestRotateAgentCredentials_Secret() {
 
 	// A revocation that failed after the write is reported, with the secret.
 	s.agents.On("RegenerateAgentSecret", mock.Anything, toolAgentID).
-		Return(&model.ClientSecretResponse{ClientSecret: "fresher", RevocationIncomplete: true},
+		Return(&tidagent.ClientSecretResponse{ClientSecret: "fresher", RevocationIncomplete: true},
 			(*tidcommon.ServiceError)(nil)).Once()
 	out = rotateAgentCredentialsMCPResponse{}
 	s.structured(s.call("rotate_agent_credentials", map[string]any{"agentId": toolAgentID}), &out)
@@ -787,7 +790,7 @@ func (s *AgentToolsTestSuite) TestRotateAgentCredentials_Secret() {
 
 	// Where nothing is revoked, as on a control plane, the notice does not claim that anything was.
 	s.agents.On("RegenerateAgentSecret", mock.Anything, toolAgentID).
-		Return(&model.ClientSecretResponse{ClientSecret: "freshest"}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(&tidagent.ClientSecretResponse{ClientSecret: "freshest"}, (*tidcommon.ServiceError)(nil)).Once()
 	out = rotateAgentCredentialsMCPResponse{}
 	s.structured(s.call("rotate_agent_credentials", map[string]any{"agentId": toolAgentID}), &out)
 	s.Equal("freshest", out.ClientSecret)
@@ -813,9 +816,9 @@ func (s *AgentToolsTestSuite) TestRotateAgentCredentials_KeySet() {
 	s.Run("adds a key next to the current one", func() {
 		s.agents.On("GetAgent", mock.Anything, toolAgentID, false).
 			Return(toolAgent(keyed()), (*tidcommon.ServiceError)(nil)).Once()
-		var req *model.UpdateAgentRequest
+		var req *tidagent.UpdateAgentRequest
 		s.agents.On("UpdateAgent", mock.Anything, toolAgentID, mock.Anything).
-			Run(func(args mock.Arguments) { req = args.Get(2).(*model.UpdateAgentRequest) }).
+			Run(func(args mock.Arguments) { req = args.Get(2).(*tidagent.UpdateAgentRequest) }).
 			Return(completeOf(toolAgent(keyed()), ""), (*tidcommon.ServiceError)(nil)).Once()
 
 		var out rotateAgentCredentialsMCPResponse
@@ -974,7 +977,7 @@ func (s *AgentToolsTestSuite) TestApprovalFlowChecks() {
 		s.flows.On("GetFlow", mock.Anything, "flow-1").Return(signInFlow(),
 			(*tidcommon.ServiceError)(nil)).Twice()
 		s.flows.On("ListFlows", mock.Anything, 100, 0, providers.FlowTypeAuthentication).Return(
-			&flowmgt.FlowListResponse{Flows: []flowmgt.BasicFlowDefinition{{ID: "flow-1", Handle: "default-flow"}}},
+			&tidflow.FlowListResponse{Flows: []tidflow.BasicFlowDefinition{{ID: "flow-1", Handle: "default-flow"}}},
 			(*tidcommon.ServiceError)(nil)).Once()
 		text := s.errorText(s.call("onboard_agent", map[string]any{"name": "a", "owner": toolOwnerID,
 			"actsForUsers": []string{"approval"}, "authFlowId": "flow-1"}))
@@ -989,7 +992,7 @@ func (s *AgentToolsTestSuite) TestApprovalFlowProblems_ReadsFlowsAsTheRuntime() 
 	runtime := mock.MatchedBy(security.IsRuntimeContext)
 	flows.On("GetFlow", runtime, "ciba-flow").Return(cibaFlow(), (*tidcommon.ServiceError)(nil))
 	flows.On("ListFlows", runtime, 100, 0, providers.FlowTypeAuthentication).Return(
-		&flowmgt.FlowListResponse{Flows: []flowmgt.BasicFlowDefinition{{ID: "ciba-flow", Handle: "ciba-email"}}},
+		&tidflow.FlowListResponse{Flows: []tidflow.BasicFlowDefinition{{ID: "ciba-flow", Handle: "ciba-email"}}},
 		(*tidcommon.ServiceError)(nil))
 	tools := &agentTools{logger: log.GetLogger(), flowService: flows}
 
@@ -1029,9 +1032,9 @@ func (s *AgentToolsTestSuite) TestOnboardAgent_TokenGuideOnlyWhenAsked() {
 // agent types can still onboard one.
 func (s *AgentToolsTestSuite) TestNameAttribute_ReadsTheAgentTypeWithServerAuthority() {
 	entityTypes := entitytypemock.NewEntityTypeServiceInterfaceMock(s.T())
-	entityTypes.On("GetEntityTypeByHandle", mock.MatchedBy(security.IsRuntimeContext), entitytype.TypeCategoryAgent,
-		entitytype.DefaultAgentTypeHandle).Return(&entitytype.EntityType{
-		Handle: entitytype.DefaultAgentTypeHandle, SystemAttributes: &entitytype.SystemAttributes{Display: "label"},
+	entityTypes.On("GetEntityTypeByHandle", mock.MatchedBy(security.IsRuntimeContext), tidentitytype.TypeCategoryAgent,
+		entitytype.DefaultAgentTypeHandle).Return(&tidentitytype.EntityType{
+		Handle: entitytype.DefaultAgentTypeHandle, SystemAttributes: &tidentitytype.SystemAttributes{Display: "label"},
 	}, (*tidcommon.ServiceError)(nil)).Once()
 	tools := &agentTools{entityTypeService: entityTypes}
 

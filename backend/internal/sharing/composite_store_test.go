@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 )
 
 // CompositeStoreTestSuite covers the store that puts the declared policies and the stored ones
@@ -37,7 +38,7 @@ func (s *CompositeStoreTestSuite) SetupTest() {
 
 // storedPolicy builds a database-backed policy for the test resource, held by one organization unit.
 // The id is fixed, because what these tests read off an answer is which half it came from.
-func storedPolicy(initiatingOUID string) Policy {
+func storedPolicy(initiatingOUID string) tidsharing.Policy {
 	p := declaredPolicy("stored", testResource, initiatingOUID)
 	p.Declared = false
 	return p
@@ -70,7 +71,7 @@ func (s *CompositeStoreTestSuite) TestAStoredPolicyAnswersBeforeADeclaredOne() {
 func (s *CompositeStoreTestSuite) TestADeclaredPolicyAnswersWhenNothingIsStored() {
 	ctx := context.Background()
 	s.file.seed(declaredPolicy("declared", testResource, rootOU))
-	s.db.EXPECT().GetPolicy(ctx, "declared").Return(Policy{}, errPolicyNotFound).Once()
+	s.db.EXPECT().GetPolicy(ctx, "declared").Return(tidsharing.Policy{}, errPolicyNotFound).Once()
 
 	got, err := s.store.GetPolicy(ctx, "declared")
 
@@ -86,7 +87,7 @@ func (s *CompositeStoreTestSuite) TestADatabaseFailureIsNotAFallback() {
 	ctx := context.Background()
 	unreachable := errors.New("connection refused")
 	s.file.seed(declaredPolicy("declared", testResource, rootOU))
-	s.db.EXPECT().GetPolicy(ctx, "declared").Return(Policy{}, unreachable).Once()
+	s.db.EXPECT().GetPolicy(ctx, "declared").Return(tidsharing.Policy{}, unreachable).Once()
 
 	_, err := s.store.GetPolicy(ctx, "declared")
 
@@ -109,7 +110,7 @@ func (s *CompositeStoreTestSuite) TestTheInitiatorLookupFallsBackTheSameWay() {
 
 	s.Run("declared answers when nothing is stored", func() {
 		s.db.EXPECT().GetPolicyByInitiator(ctx, testType, testResource, otherOU).
-			Return(Policy{}, errPolicyNotFound).Once()
+			Return(tidsharing.Policy{}, errPolicyNotFound).Once()
 
 		got, err := s.store.GetPolicyByInitiator(ctx, testType, testResource, otherOU)
 		s.Require().NoError(err)
@@ -118,7 +119,7 @@ func (s *CompositeStoreTestSuite) TestTheInitiatorLookupFallsBackTheSameWay() {
 
 	s.Run("neither half holds one", func() {
 		s.db.EXPECT().GetPolicyByInitiator(ctx, testType, testResource, childOU).
-			Return(Policy{}, errPolicyNotFound).Once()
+			Return(tidsharing.Policy{}, errPolicyNotFound).Once()
 
 		_, err := s.store.GetPolicyByInitiator(ctx, testType, testResource, childOU)
 		s.ErrorIs(err, errPolicyNotFound)
@@ -131,7 +132,7 @@ func (s *CompositeStoreTestSuite) TestListingAResourceReturnsBothHalves() {
 	ctx := context.Background()
 	s.file.seed(declaredPolicy("declared", testResource, otherOU))
 	s.db.EXPECT().ListAllPoliciesForResource(ctx, testType, testResource).
-		Return([]Policy{storedPolicy(rootOU)}, nil).Once()
+		Return([]tidsharing.Policy{storedPolicy(rootOU)}, nil).Once()
 
 	held, err := s.store.ListAllPoliciesForResource(ctx, testType, testResource)
 
@@ -148,7 +149,7 @@ func (s *CompositeStoreTestSuite) TestADeclaredPolicyIsDroppedWhenARowGovernsThe
 	ctx := context.Background()
 	s.file.seed(declaredPolicy("declared", testResource, rootOU))
 	s.db.EXPECT().ListAllPoliciesForResource(ctx, testType, testResource).
-		Return([]Policy{storedPolicy(rootOU)}, nil).Once()
+		Return([]tidsharing.Policy{storedPolicy(rootOU)}, nil).Once()
 
 	held, err := s.store.ListAllPoliciesForResource(ctx, testType, testResource)
 
@@ -164,7 +165,7 @@ func (s *CompositeStoreTestSuite) TestTheChainScopedReadMergesAndPassesTheChainD
 	chain := []string{rootOU, childOU}
 	s.file.seed(declaredPolicy("declared", testResource, otherOU))
 	s.db.EXPECT().ListPoliciesRelevantToChain(ctx, testType, testResource, chain).
-		Return([]Policy{storedPolicy(childOU)}, nil).Once()
+		Return([]tidsharing.Policy{storedPolicy(childOU)}, nil).Once()
 
 	held, err := s.store.ListPoliciesRelevantToChain(ctx, testType, testResource, chain)
 
@@ -227,7 +228,7 @@ func (s *CompositeStoreTestSuite) TestOverlayValuesNeverConsultTheDeclarations()
 func (s *CompositeStoreTestSuite) TestTheDeclaredHalfIsOnlyAskedWhenItHasTo() {
 	ctx := context.Background()
 	asked := newSharingPolicyStoreInterfaceMock(s.T())
-	asked.EXPECT().GetPolicy(mock.Anything, mock.Anything).Return(Policy{}, errPolicyNotFound).Maybe()
+	asked.EXPECT().GetPolicy(mock.Anything, mock.Anything).Return(tidsharing.Policy{}, errPolicyNotFound).Maybe()
 	store := newCompositeStore(asked, s.db)
 	s.db.EXPECT().GetPolicy(ctx, "stored").Return(storedPolicy(rootOU), nil).Once()
 
@@ -244,7 +245,7 @@ func (s *CompositeStoreTestSuite) TestAPageIsCutFromTheMergedSet() {
 	s.file.seed(declaredPolicy("declared", testResource, otherOU))
 	s.db.EXPECT().CountPoliciesForResource(ctx, testType, testResource).Return(1, nil)
 	s.db.EXPECT().ListPoliciesForResource(ctx, testType, testResource, mock.Anything, 0).
-		Return([]Policy{storedPolicy(rootOU)}, nil)
+		Return([]tidsharing.Policy{storedPolicy(rootOU)}, nil)
 
 	first, err := s.store.ListPoliciesForResource(ctx, testType, testResource, 1, 0)
 	s.Require().NoError(err)
@@ -264,7 +265,7 @@ func (s *CompositeStoreTestSuite) TestTheCountIsOfTheMergedSet() {
 	s.file.seed(declaredPolicy("declared", testResource, rootOU))
 	s.db.EXPECT().CountPoliciesForResource(ctx, testType, testResource).Return(1, nil)
 	s.db.EXPECT().ListPoliciesForResource(ctx, testType, testResource, mock.Anything, 0).
-		Return([]Policy{storedPolicy(rootOU)}, nil)
+		Return([]tidsharing.Policy{storedPolicy(rootOU)}, nil)
 
 	count, err := s.store.CountPoliciesForResource(ctx, testType, testResource)
 
@@ -317,7 +318,7 @@ func (s *CompositeStoreTestSuite) TestADatabaseAloneCanExceedTheMergeLimit() {
 // fail, which is a sharing outage rather than a listing that needs narrowing.
 func (s *CompositeStoreTestSuite) TestTheWholeSetReadIsNotCapped() {
 	ctx := context.Background()
-	stored := make([]Policy, 0, serverconst.MaxCompositeStoreRecords+500)
+	stored := make([]tidsharing.Policy, 0, serverconst.MaxCompositeStoreRecords+500)
 	for i := range serverconst.MaxCompositeStoreRecords + 500 {
 		stored = append(stored, declaredPolicy(fmt.Sprintf("p-%04d", i), testResource,
 			fmt.Sprintf("ou-%04d", i)))
@@ -340,7 +341,7 @@ func (s *CompositeStoreTestSuite) TestEitherHalfFailingFailsTheWholeSetRead() {
 	file.EXPECT().ListAllPoliciesForResource(ctx, testType, testResource).
 		Return(nil, unreachable).Once()
 	s.db.EXPECT().ListAllPoliciesForResource(ctx, testType, testResource).
-		Return([]Policy{storedPolicy(rootOU)}, nil).Once()
+		Return([]tidsharing.Policy{storedPolicy(rootOU)}, nil).Once()
 
 	_, err := newCompositeStore(file, s.db).ListAllPoliciesForResource(ctx, testType, testResource)
 
@@ -352,7 +353,7 @@ func (s *CompositeStoreTestSuite) TestEitherHalfFailingFailsTheWholeSetRead() {
 func (s *CompositeStoreTestSuite) TestIssuedByReadsBothHalves() {
 	ctx := context.Background()
 	s.file.seed(declaredPolicy("declared", testResource, rootOU))
-	s.db.EXPECT().ListPoliciesIssuedBy(ctx, rootOU).Return([]Policy{storedPolicy(rootOU)}, nil).Once()
+	s.db.EXPECT().ListPoliciesIssuedBy(ctx, rootOU).Return([]tidsharing.Policy{storedPolicy(rootOU)}, nil).Once()
 
 	got, err := s.store.ListPoliciesIssuedBy(ctx, rootOU)
 
@@ -380,7 +381,7 @@ func (s *CompositeStoreTestSuite) TestATypeWideReadKeepsDeclarationsForOtherReso
 	chain := []string{rootOU, childOU}
 	s.file.seed(declaredPolicy("declared", "resource-2", rootOU))
 	s.db.EXPECT().ListPoliciesRelevantToChain(ctx, testType, "", chain).
-		Return([]Policy{storedPolicy(rootOU)}, nil).Once()
+		Return([]tidsharing.Policy{storedPolicy(rootOU)}, nil).Once()
 
 	held, err := s.store.ListPoliciesRelevantToChain(ctx, testType, "", chain)
 

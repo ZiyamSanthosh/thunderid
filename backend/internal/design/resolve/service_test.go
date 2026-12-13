@@ -4,6 +4,8 @@
 package resolve
 
 import (
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -161,7 +163,7 @@ func (suite *ResolveServiceTestSuite) TestResolveDesign_SuccessWithThemeOnly() {
 			LayoutID: "",
 		},
 	}
-	themeConfig := &thememgt.Theme{
+	themeConfig := &tidtheme.Theme{
 		ID:          "theme-123",
 		DisplayName: "Test Theme",
 		Theme:       json.RawMessage(`{"colors": {"primary": "#007bff"}}`),
@@ -191,7 +193,7 @@ func (suite *ResolveServiceTestSuite) TestResolveDesign_SuccessWithLayoutOnly() 
 			LayoutID: "layout-123",
 		},
 	}
-	layoutConfig := &layoutmgt.Layout{
+	layoutConfig := &tidlayout.Layout{
 		ID:          "layout-123",
 		DisplayName: "Test Layout",
 		Layout:      json.RawMessage(`{"structure": "centered"}`),
@@ -219,12 +221,12 @@ func (suite *ResolveServiceTestSuite) TestResolveDesign_SuccessWithBoth() {
 			LayoutID: "layout-123",
 		},
 	}
-	themeConfig := &thememgt.Theme{
+	themeConfig := &tidtheme.Theme{
 		ID:          "theme-123",
 		DisplayName: "Test Theme",
 		Theme:       json.RawMessage(`{"colors": {"primary": "#007bff"}}`),
 	}
-	layoutConfig := &layoutmgt.Layout{
+	layoutConfig := &tidlayout.Layout{
 		ID:          "layout-123",
 		DisplayName: "Test Layout",
 		Layout:      json.RawMessage(`{"structure": "centered"}`),
@@ -384,7 +386,7 @@ func (suite *ResolveServiceTestSuite) TestResolveDesign_NilLayoutService() {
 // Test ResolveDesignContent - Placeholders replaced with resolved token values
 func (suite *ResolveServiceTestSuite) TestResolveDesignContent_Success() {
 	suite.mockThemeService.On("GetTheme", mock.Anything, "t1").Return(
-		&thememgt.Theme{ID: "t1", Theme: json.RawMessage(designTestTheme)}, nil)
+		&tidtheme.Theme{ID: "t1", Theme: json.RawMessage(designTestTheme)}, nil)
 
 	out, err := suite.service.ResolveDesignContent(context.Background(), "t1", "light",
 		`<span style="color: {{design(palette.primary.main)}}">hi</span>`)
@@ -399,7 +401,7 @@ func (suite *ResolveServiceTestSuite) TestResolveDesignContent_EscapesResolvedVa
 	theme := `{"defaultColorScheme": "light", "colorSchemes": {"light": {"palette": {` +
 		`"primary": {"main": "#fff\" onmouseover=\"alert(1)"}}}}}`
 	suite.mockThemeService.On("GetTheme", mock.Anything, "t1").Return(
-		&thememgt.Theme{ID: "t1", Theme: json.RawMessage(theme)}, nil)
+		&tidtheme.Theme{ID: "t1", Theme: json.RawMessage(theme)}, nil)
 
 	out, err := suite.service.ResolveDesignContent(context.Background(), "t1", "light",
 		`<span style="color: {{design(palette.primary.main)}}">hi</span>`)
@@ -415,7 +417,7 @@ func (suite *ResolveServiceTestSuite) TestResolveDesignContent_EscapesMarkupValu
 	theme := `{"defaultColorScheme": "light", "colorSchemes": {"light": {"palette": {` +
 		`"primary": {"main": "<script>alert(1)</script>"}}}}}`
 	suite.mockThemeService.On("GetTheme", mock.Anything, "t1").Return(
-		&thememgt.Theme{ID: "t1", Theme: json.RawMessage(theme)}, nil)
+		&tidtheme.Theme{ID: "t1", Theme: json.RawMessage(theme)}, nil)
 
 	out, err := suite.service.ResolveDesignContent(context.Background(), "t1", "light",
 		"color: {{design(palette.primary.main)}};")
@@ -450,7 +452,7 @@ func (suite *ResolveServiceTestSuite) TestResolveDesignContent_ThemeNotFound() {
 // it fails closed with InternalServerError rather than resolving against no tokens.
 func (suite *ResolveServiceTestSuite) TestResolveDesignContent_NoApplicableColorScheme() {
 	suite.mockThemeService.On("GetTheme", mock.Anything, "t1").Return(
-		&thememgt.Theme{ID: "t1", Theme: json.RawMessage(`{"foo": "bar"}`)}, nil)
+		&tidtheme.Theme{ID: "t1", Theme: json.RawMessage(`{"foo": "bar"}`)}, nil)
 
 	out, err := suite.service.ResolveDesignContent(context.Background(), "t1", "light",
 		"{{design(palette.primary.main)}}")

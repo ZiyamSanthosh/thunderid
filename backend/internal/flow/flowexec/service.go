@@ -12,6 +12,9 @@ import (
 	"strconv"
 	"time"
 
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/actorprovider"
@@ -108,22 +111,22 @@ func newFlowExecService(flowProvider providers.FlowProvider,
 func (s *flowExecService) Execute(ctx context.Context,
 	appID, executionID, flowType, handle string, verbose bool,
 	action string, inputs map[string]string, challengeToken, flowSecret, attestationToken string,
-	sessionData []SessionData) (*FlowStep, *tidcommon.ServiceError) {
+	sessionData []tidflowexec.SessionData) (*tidflowexec.FlowStep, *tidcommon.ServiceError) {
 	return s.execute(ctx, "", appID, executionID, flowType, handle, verbose, action, inputs,
 		challengeToken, flowSecret, attestationToken, sessionData)
 }
 
 // ExecuteByID starts or continues an administrator-selected flow by its immutable flow ID.
 func (s *flowExecService) ExecuteByID(ctx context.Context, flowID, executionID string, verbose bool,
-	action string, inputs map[string]string, challengeToken string, sessionData []SessionData) (
-	*FlowStep, *tidcommon.ServiceError) {
+	action string, inputs map[string]string, challengeToken string, sessionData []tidflowexec.SessionData) (
+	*tidflowexec.FlowStep, *tidcommon.ServiceError) {
 	return s.execute(ctx, flowID, "", executionID, "", "", verbose, action, inputs, challengeToken, "", "",
 		sessionData)
 }
 
 func (s *flowExecService) execute(ctx context.Context, flowID, appID, executionID, flowType, handle string,
 	verbose bool, action string, inputs map[string]string, challengeToken, flowSecret, attestationToken string,
-	sessionData []SessionData) (*FlowStep, *tidcommon.ServiceError) {
+	sessionData []tidflowexec.SessionData) (*tidflowexec.FlowStep, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "FlowExecService"))
 
 	// Get trace ID from context
@@ -214,8 +217,8 @@ func (s *flowExecService) execute(ctx context.Context, flowID, appID, executionI
 		}
 		if assertion := s.buildErrorAssertion(ctx, engineCtx, errorType,
 			flowErr.ErrorDescription.String(), logger); assertion != "" {
-			return &FlowStep{ErrorAssertion: assertion,
-				Data: FlowData{AdditionalData: flowErrorCallbackData(engineCtx)}}, flowErr
+			return &tidflowexec.FlowStep{ErrorAssertion: assertion,
+				Data: tidflowexec.FlowData{AdditionalData: flowErrorCallbackData(engineCtx)}}, flowErr
 		}
 		return nil, flowErr
 	}
@@ -459,7 +462,7 @@ func (s *flowExecService) validateSelfFlowCaller(ctx context.Context) *tidcommon
 // applyInboundSSO selects the SSO handle carried for this flow and stashes it on the engine context
 // for the SSO-Check node to consume. A handle the caller sent in the request body wins over the
 // request-scoped transport inputs. It is a no-op when neither carries one.
-func applyInboundSSO(engineCtx *EngineContext, ctx context.Context, sessionData []SessionData) {
+func applyInboundSSO(engineCtx *EngineContext, ctx context.Context, sessionData []tidflowexec.SessionData) {
 	if engineCtx == nil || engineCtx.Graph == nil {
 		return
 	}
@@ -485,10 +488,10 @@ func applyInboundSSO(engineCtx *EngineContext, ctx context.Context, sessionData 
 
 // applyOutboundSSO adds the SSO session this step started, reused or ended to the step, keyed by flow
 // identifier, for the response body to return to a caller that holds its handles itself.
-func (s *flowExecService) applyOutboundSSO(ctx context.Context, flowStep *FlowStep) {
+func (s *flowExecService) applyOutboundSSO(ctx context.Context, flowStep *tidflowexec.FlowStep) {
 	if flowStep.SSOHandleOut != "" && flowStep.SSOFlowID != "" {
-		flowStep.SessionData = []IssuedSessionData{{
-			SessionData: SessionData{
+		flowStep.SessionData = []tidflowexec.IssuedSessionData{{
+			SessionData: tidflowexec.SessionData{
 				FlowIdentifier: session.FlowIdentifier(flowStep.SSOFlowID),
 				SessionHandle:  flowStep.SSOHandleOut,
 			},
@@ -752,10 +755,10 @@ func (s *flowExecService) resolveFlowInitiationMode(
 
 	rawAppType, _ := client.Properties[applicationTypePropertyKey].(string)
 	switch appmodel.ResolveApplicationType(rawAppType) {
-	case appmodel.ApplicationTypeM2M, appmodel.ApplicationTypeBrowser:
+	case tidapplication.ApplicationTypeM2M, tidapplication.ApplicationTypeBrowser:
 		// M2M apps get tokens directly; browser apps are public redirect clients. Neither runs flows.
 		return flowInitiationNotPermitted, nil, nil
-	case appmodel.ApplicationTypeMobile:
+	case tidapplication.ApplicationTypeMobile:
 		// Dev mode lets a mobile app initiate flows without a platform attestation, for testing or
 		// trying out sample/development clients. Disabled by default.
 		if client.Attestation != nil && client.Attestation.DevMode {
@@ -1121,7 +1124,7 @@ func (s *flowExecService) removeContext(ctx context.Context, executionID string,
 
 // updateContext updates the flow context in the store based on the flow step status.
 func (s *flowExecService) updateContext(ctx context.Context, engineCtx *EngineContext,
-	flowStep *FlowStep, logger *log.Logger) error {
+	flowStep *tidflowexec.FlowStep, logger *log.Logger) error {
 	if flowStep.Status == providers.FlowStatusComplete {
 		return s.removeContext(ctx, engineCtx.ExecutionID, logger)
 	} else {
@@ -1325,7 +1328,7 @@ func (s *flowExecService) getSystemFlowGraph(ctx context.Context, flowType provi
 }
 
 // isComplete checks if the flow step status indicates completion.
-func isComplete(step FlowStep) bool {
+func isComplete(step tidflowexec.FlowStep) bool {
 	return step.Status == providers.FlowStatusComplete
 }
 
@@ -1379,7 +1382,7 @@ func setChallengeTokenInCtx(ctx *EngineContext, challengeTokenIn string) {
 // InitiateFlow initiates a new flow with the provided context and returns the flowID without executing the flow.
 // This allows external components to pre-initialize a flow with runtime data before actual execution begins.
 func (s *flowExecService) InitiateFlow(ctx context.Context,
-	initContext *FlowInitContext) (string, *tidcommon.ServiceError) {
+	initContext *tidflowexec.FlowInitContext) (string, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "FlowExecService"))
 
 	if initContext == nil || initContext.FlowType == "" {
@@ -1450,7 +1453,7 @@ func (s *flowExecService) InitiateFlow(ctx context.Context,
 // read from ctx.UserInputs (e.g. the identifying executor) can resolve data without requiring
 // an interactive input step from the user. An input the flow holds constant is left out.
 func (s *flowExecService) InitiateAndExecute(ctx context.Context,
-	initContext *FlowInitContext) (*FlowStep, *tidcommon.ServiceError) {
+	initContext *tidflowexec.FlowInitContext) (*tidflowexec.FlowStep, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "FlowExecService"))
 
 	if initContext == nil || initContext.FlowType == "" {
@@ -1510,8 +1513,8 @@ func (s *flowExecService) InitiateAndExecute(ctx context.Context,
 // ExecuteSystemFlow runs the system flow sysCtx names to completion, with its inputs as the user
 // inputs and its runtime data as what the steps share, and returns what the steps shared. A step's
 // refusal is returned as it is. The context is never stored, since a system flow cannot pause.
-func (s *flowExecService) ExecuteSystemFlow(ctx context.Context, sysCtx *common.SystemFlowContext) (
-	*common.SystemFlowResult, *tidcommon.ServiceError) {
+func (s *flowExecService) ExecuteSystemFlow(ctx context.Context, sysCtx *tidflow.SystemFlowContext) (
+	*tidflow.SystemFlowResult, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "FlowExecService"),
 		log.String("handle", sysCtx.Handle))
 	flow, svcErr := s.flowProvider.GetSystemFlow(ctx, sysCtx.Handle)
@@ -1536,7 +1539,7 @@ func (s *flowExecService) ExecuteSystemFlow(ctx context.Context, sysCtx *common.
 	}
 	switch flowStep.Status {
 	case providers.FlowStatusComplete:
-		return &common.SystemFlowResult{ExecutionID: engineCtx.ExecutionID,
+		return &tidflow.SystemFlowResult{ExecutionID: engineCtx.ExecutionID,
 			RuntimeData: engineCtx.sharedRuntimeData}, nil
 	case providers.FlowStatusError:
 		if flowStep.Error != nil {

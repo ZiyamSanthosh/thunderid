@@ -10,6 +10,7 @@ import (
 
 	authnprovidercm "github.com/thunder-id/thunderid/internal/authnprovider/common"
 	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -153,23 +154,10 @@ func ToValidationRules(defs []providers.ValidationRuleDefinition) ([]providers.V
 	return rules, nil
 }
 
-// FieldError represents a single validation rule failure for a specific input field.
-type FieldError struct {
-	Identifier string `json:"identifier"`
-	Message    string `json:"message"`
-}
-
-// Action represents an action to be executed in a flow step
-type Action struct {
-	Ref      string `json:"ref,omitempty"`
-	Type     string `json:"type,omitempty"`
-	NextNode string `json:"nextNode,omitempty"`
-}
-
 // Prompt groups inputs with an action for prompt nodes.
 type Prompt struct {
 	Inputs []providers.Input `json:"inputs,omitempty"`
-	Action *Action           `json:"action,omitempty"`
+	Action *tidflow.Action   `json:"action,omitempty"`
 }
 
 // NodeResponse represents the response from a node execution
@@ -180,14 +168,14 @@ type NodeResponse struct {
 	Inputs            []providers.Input       `json:"inputs,omitempty"`
 	AdditionalData    map[string]string       `json:"additionalData,omitempty"`
 	RedirectURL       string                  `json:"redirectUrl,omitempty"`
-	Actions           []Action                `json:"actions,omitempty"`
+	Actions           []tidflow.Action        `json:"actions,omitempty"`
 	Meta              interface{}             `json:"meta,omitempty"`
 	NextNodeID        string                  `json:"nextNodeId,omitempty"`
 	RuntimeData       map[string]string       `json:"runtimeData,omitempty"`
 	SharedRuntimeData map[string]string       `json:"-"`
 	ForwardedData     map[string]interface{}  `json:"forwardedData,omitempty"`
 	Assertion         string                  `json:"assertion,omitempty"`
-	FieldErrors       []FieldError            `json:"fieldErrors,omitempty"`
+	FieldErrors       []tidflow.FieldError    `json:"fieldErrors,omitempty"`
 	AuthUser          providers.AuthUser      `json:"-"`
 	// EngineData carries executor output the engine consumes internally; never serialized to the client.
 	EngineData       map[string]string `json:"-"`
@@ -203,28 +191,8 @@ type InterceptorResponse struct {
 	EngineOutputs map[string]string `json:"engineOutputs,omitempty"`
 
 	// Flow step data returned to the client.
-	ChallengeToken string       `json:"challengeToken,omitempty"`
-	FieldErrors    []FieldError `json:"fieldErrors,omitempty"`
-}
-
-// SystemFlowContext is a request to run a system flow.
-type SystemFlowContext struct {
-	// Handle names the system flow.
-	Handle string
-	// Inputs are the flow's user inputs.
-	Inputs map[string]string
-	// RuntimeData seeds what the flow's steps share. It must be what an earlier run of a pre flow
-	// returned, unchanged: the post flow that follows a change reads the revocation plan from it.
-	RuntimeData map[string]string
-}
-
-// SystemFlowResult is the outcome of a system flow that ran to completion.
-type SystemFlowResult struct {
-	// ExecutionID identifies the run in the logs.
-	ExecutionID string
-	// RuntimeData is what the run's steps shared, for the caller to hand to the flow that runs after the
-	// change.
-	RuntimeData map[string]string
+	ChallengeToken string               `json:"challengeToken,omitempty"`
+	FieldErrors    []tidflow.FieldError `json:"fieldErrors,omitempty"`
 }
 
 // RuntimeDataOrShared returns a frame-local runtime value when it is present, otherwise the

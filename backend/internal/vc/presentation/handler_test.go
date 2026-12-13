@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -39,8 +40,8 @@ func (s *DefinitionHandlerTestSuite) TestNewDefinitionHandler() {
 func (s *DefinitionHandlerTestSuite) TestHandleCreateSuccess() {
 	body := `{"handle":"eudi-pid","vct":"urn:eudi:pid:1","ouId":"ou-1"}`
 	s.service.EXPECT().CreatePresentationDefinition(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, dto *PresentationDefinitionDTO) (
-			*PresentationDefinitionDTO, *tidcommon.ServiceError,
+		func(_ context.Context, dto *tidpresentation.PresentationDefinitionDTO) (
+			*tidpresentation.PresentationDefinitionDTO, *tidcommon.ServiceError,
 		) {
 			dto.ID = "def-1"
 			return dto, nil
@@ -67,7 +68,9 @@ func (s *DefinitionHandlerTestSuite) TestHandleCreateInvalidBody() {
 // unit and refuses one outside a project.
 func (s *DefinitionHandlerTestSuite) TestHandleCreateWithoutOUIDIsLeftToTheService() {
 	s.service.EXPECT().CreatePresentationDefinition(mock.Anything,
-		mock.MatchedBy(func(dto *PresentationDefinitionDTO) bool { return dto.OUID == "" && dto.ProjectID == "" })).
+		mock.MatchedBy(func(dto *tidpresentation.PresentationDefinitionDTO) bool {
+			return dto.OUID == "" && dto.ProjectID == ""
+		})).
 		Return(nil, &ErrorDefinitionInvalidOU)
 
 	req := httptest.NewRequest(http.MethodPost, definitionsPath,
@@ -81,8 +84,8 @@ func (s *DefinitionHandlerTestSuite) TestHandleCreateWithoutOUIDIsLeftToTheServi
 
 func (s *DefinitionHandlerTestSuite) TestHandleCreatePassesTheProject() {
 	s.service.EXPECT().CreatePresentationDefinition(mock.Anything,
-		mock.MatchedBy(func(dto *PresentationDefinitionDTO) bool { return dto.ProjectID == "proj-1" })).
-		Return(&PresentationDefinitionDTO{ID: "def-1", Handle: "h", VCT: "v", ProjectID: "proj-1"}, nil)
+		mock.MatchedBy(func(dto *tidpresentation.PresentationDefinitionDTO) bool { return dto.ProjectID == "proj-1" })).
+		Return(&tidpresentation.PresentationDefinitionDTO{ID: "def-1", Handle: "h", VCT: "v", ProjectID: "proj-1"}, nil)
 
 	req := httptest.NewRequest(http.MethodPost, definitionsPath,
 		strings.NewReader(`{"handle":"h","vct":"v","projectId":"proj-1"}`))
@@ -95,7 +98,7 @@ func (s *DefinitionHandlerTestSuite) TestHandleCreatePassesTheProject() {
 
 func (s *DefinitionHandlerTestSuite) TestHandleListByProject() {
 	s.service.EXPECT().ListPresentationDefinitionSummariesByProject(mock.Anything, "proj-1").
-		Return([]PresentationDefinitionList{{ID: "def-1", Handle: "h", ProjectID: "proj-1"}}, nil)
+		Return([]tidpresentation.PresentationDefinitionList{{ID: "def-1", Handle: "h", ProjectID: "proj-1"}}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, definitionsPath+"?projectId=proj-1", nil)
 	rec := httptest.NewRecorder()
@@ -120,7 +123,7 @@ func (s *DefinitionHandlerTestSuite) TestHandleCreateServiceError() {
 
 func (s *DefinitionHandlerTestSuite) TestHandleListSuccess() {
 	s.service.EXPECT().ListPresentationDefinitionSummaries(mock.Anything).
-		Return([]PresentationDefinitionList{{ID: "def-1", Handle: "h"}}, nil)
+		Return([]tidpresentation.PresentationDefinitionList{{ID: "def-1", Handle: "h"}}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, definitionsPath, nil)
 	rec := httptest.NewRecorder()
@@ -143,7 +146,7 @@ func (s *DefinitionHandlerTestSuite) TestHandleListServiceError() {
 
 func (s *DefinitionHandlerTestSuite) TestHandleGetSuccess() {
 	s.service.EXPECT().GetPresentationDefinition(mock.Anything, "def-1").
-		Return(&PresentationDefinitionDTO{ID: "def-1", Handle: "h", VCT: "v"}, nil)
+		Return(&tidpresentation.PresentationDefinitionDTO{ID: "def-1", Handle: "h", VCT: "v"}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, definitionsPath+"/def-1", nil)
 	req.SetPathValue("id", "def-1")
@@ -177,8 +180,8 @@ func (s *DefinitionHandlerTestSuite) TestHandleGetNotFound() {
 
 func (s *DefinitionHandlerTestSuite) TestHandleUpdateSuccess() {
 	s.service.EXPECT().UpdatePresentationDefinition(mock.Anything, "def-1", mock.Anything).RunAndReturn(
-		func(_ context.Context, id string, dto *PresentationDefinitionDTO) (
-			*PresentationDefinitionDTO, *tidcommon.ServiceError) {
+		func(_ context.Context, id string, dto *tidpresentation.PresentationDefinitionDTO) (
+			*tidpresentation.PresentationDefinitionDTO, *tidcommon.ServiceError) {
 			dto.ID = id
 			return dto, nil
 		})
@@ -257,15 +260,18 @@ func (s *DefinitionHandlerTestSuite) TestHandleDeleteServiceError() {
 
 func (s *DefinitionHandlerTestSuite) TestRequestToDTOSanitizes() {
 	dto := requestToDTO(&presentationDefinitionRequest{
-		Handle:             "  eudi-pid  ",
-		OUID:               "ou-1",
-		Name:               "  EUDI  ",
-		VCT:                " v ",
-		Format:             DefaultCredentialFormat,
-		RequestedClaims:    []string{" given_name ", "family_name"},
-		MandatoryClaims:    []string{"given_name"},
-		ClaimValues:        map[string][]string{" address.country ": {" DE ", "", "AT"}, "  ": {"x"}, "empty": {""}},
-		TrustedAuthorities: []TrustedAuthority{{Name: " root-a ", Certificate: " pem\r\n "}, {Name: "root-b"}},
+		Handle:          "  eudi-pid  ",
+		OUID:            "ou-1",
+		Name:            "  EUDI  ",
+		VCT:             " v ",
+		Format:          DefaultCredentialFormat,
+		RequestedClaims: []string{" given_name ", "family_name"},
+		MandatoryClaims: []string{"given_name"},
+		ClaimValues:     map[string][]string{" address.country ": {" DE ", "", "AT"}, "  ": {"x"}, "empty": {""}},
+		TrustedAuthorities: []tidpresentation.TrustedAuthority{
+			{Name: " root-a ", Certificate: " pem\r\n "},
+			{Name: "root-b"},
+		},
 	})
 
 	s.Equal("eudi-pid", dto.Handle)
@@ -275,7 +281,10 @@ func (s *DefinitionHandlerTestSuite) TestRequestToDTOSanitizes() {
 	s.Equal([]string{"DE", "AT"}, dto.ClaimValues["address.country"])
 	// Entry with blank path is dropped; entry with only-empty values is dropped.
 	s.Len(dto.ClaimValues, 1)
-	s.Equal([]TrustedAuthority{{Name: "root-a", Certificate: "pem"}, {Name: "root-b"}}, dto.TrustedAuthorities)
+	s.Equal(
+		[]tidpresentation.TrustedAuthority{{Name: "root-a", Certificate: "pem"}, {Name: "root-b"}},
+		dto.TrustedAuthorities,
+	)
 }
 
 func (s *DefinitionHandlerTestSuite) TestSanitizeStrings() {

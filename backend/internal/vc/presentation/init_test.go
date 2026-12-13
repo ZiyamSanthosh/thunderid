@@ -14,6 +14,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/config"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 )
 
 func setupDefinitionConfig(t *testing.T, store string, declarativeEnabled bool) {
@@ -100,7 +101,7 @@ func TestDeclarativeModeRejectsCreate(t *testing.T) {
 	require.NoError(t, err)
 
 	svc := newPresentationDefinitionService(store, ouSvc, allowAllAuthz(t), nil, false)
-	_, svcErr := svc.CreatePresentationDefinition(context.Background(), &PresentationDefinitionDTO{
+	_, svcErr := svc.CreatePresentationDefinition(context.Background(), &tidpresentation.PresentationDefinitionDTO{
 		Handle: "decl-mode-create",
 		OUID:   "ou-1",
 		VCT:    "urn:example:vct",

@@ -13,6 +13,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/managedresource"
 	"github.com/thunder-id/thunderid/internal/system/middleware"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -23,7 +24,7 @@ import (
 // is published as an administration event. bus is required: the service publishes the audit event of
 // every section write on it.
 func Initialize(mux *http.ServeMux, cacheManager cache.CacheManagerInterface,
-	handlers map[ConfigName]ServerConfigHandlerInterface, observability providers.ObservabilityProvider,
+	handlers map[tidserverconfig.ConfigName]ServerConfigHandlerInterface, observability providers.ObservabilityProvider,
 	bus eventbus.EventBusInterface, authzService sysauthz.SystemAuthorizationServiceInterface) (
 	ServerConfigService, declarativeresource.ResourceExporter, error) {
 	if bus == nil {
@@ -51,7 +52,7 @@ func Initialize(mux *http.ServeMux, cacheManager cache.CacheManagerInterface,
 // and composite modes selected by getServerConfigStoreMode. Declarative resources are loaded into the
 // file store in the declarative and composite modes.
 func initializeStore(mode serverconst.StoreMode, cacheManager cache.CacheManagerInterface,
-	handlers map[ConfigName]ServerConfigHandlerInterface) (serverConfigStoreInterface, error) {
+	handlers map[tidserverconfig.ConfigName]ServerConfigHandlerInterface) (serverConfigStoreInterface, error) {
 	cachedDB := func() serverConfigStoreInterface {
 		configCache := cache.GetCacheWithTTL[*ServerConfig](cacheManager, serverConfigCacheName, serverConfigCacheTTL)
 		return newCachedBackStore(newServerConfigStore(), configCache)

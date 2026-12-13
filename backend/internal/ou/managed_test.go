@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/thunder-id/thunderid/internal/system/managedresource"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/managedresourcemock"
 )
@@ -54,22 +55,22 @@ func TestADeployedUnitReadsAsReadOnly(t *testing.T) {
 
 	ouStore.On("IsOrganizationUnitDeclarative", mock.Anything, "ou-declared").Return(true).Once()
 	store.EXPECT().IsManaged(ctx, "ou-declared", managedresource.TypeOrganizationUnit).Return(false, nil).Once()
-	declared, svcErr := svc.withManaged(ctx, OrganizationUnit{ID: "ou-declared"})
+	declared, svcErr := svc.withManaged(ctx, tidou.OrganizationUnit{ID: "ou-declared"})
 	require.Nil(t, svcErr)
 	assert.True(t, declared.IsReadOnly)
 
 	ouStore.On("IsOrganizationUnitDeclarative", mock.Anything, "ou-1").Return(false)
 	store.EXPECT().IsManaged(ctx, "ou-1", managedresource.TypeOrganizationUnit).Return(true, nil).Once()
-	unit, svcErr := svc.withManaged(ctx, OrganizationUnit{ID: "ou-1"})
+	unit, svcErr := svc.withManaged(ctx, tidou.OrganizationUnit{ID: "ou-1"})
 	require.Nil(t, svcErr)
 	assert.True(t, unit.IsReadOnly)
 	store.EXPECT().IsManaged(ctx, "ou-1", managedresource.TypeOrganizationUnit).
 		Return(false, errors.New("marker store unavailable")).Once()
-	unit, svcErr = svc.withManaged(ctx, OrganizationUnit{ID: "ou-1"})
+	unit, svcErr = svc.withManaged(ctx, tidou.OrganizationUnit{ID: "ou-1"})
 	require.Nil(t, svcErr)
 	assert.False(t, unit.IsReadOnly)
 
-	units := []OrganizationUnitBasic{{ID: "ou-1"}, {ID: "ou-2"}}
+	units := []tidou.OrganizationUnitBasic{{ID: "ou-1"}, {ID: "ou-2"}}
 	store.EXPECT().ManagedIDs(ctx, []string{"ou-1", "ou-2"}, managedresource.TypeOrganizationUnit).
 		Return(map[string]bool{"ou-1": true}, nil).Once()
 	svc.markManaged(ctx, units)
@@ -77,5 +78,5 @@ func TestADeployedUnitReadsAsReadOnly(t *testing.T) {
 	assert.False(t, units[1].IsReadOnly)
 	store.EXPECT().ManagedIDs(ctx, mock.Anything, managedresource.TypeOrganizationUnit).
 		Return(nil, errors.New("marker store unavailable")).Once()
-	svc.markManaged(ctx, []OrganizationUnitBasic{{ID: "ou-2"}})
+	svc.markManaged(ctx, []tidou.OrganizationUnitBasic{{ID: "ou-2"}})
 }

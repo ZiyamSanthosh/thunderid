@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
@@ -15,7 +16,7 @@ import (
 )
 
 // RoleSharingType is the sharing framework's identifier for roles.
-const RoleSharingType sharing.ResourceType = resourceTypeRole
+const RoleSharingType tidsharing.ResourceType = resourceTypeRole
 
 // roleAssignmentsFieldKey is the field governing whether an organization unit a role reaches may
 // assign the role to its own members.
@@ -41,7 +42,7 @@ func newRoleSharingDeclaration(
 }
 
 // ResourceType identifies roles to the sharing framework.
-func (d *roleSharingDeclaration) ResourceType() sharing.ResourceType {
+func (d *roleSharingDeclaration) ResourceType() tidsharing.ResourceType {
 	return RoleSharingType
 }
 
@@ -65,7 +66,7 @@ func (d *roleSharingDeclaration) Fields() []sharing.FieldDeclaration {
 		Key:          roleAssignmentsFieldKey,
 		Kind:         sharing.FieldReferenceSet,
 		EditableOnly: true,
-		Default:      &sharing.OverlayRule{Editable: true},
+		Default:      &tidsharing.OverlayRule{Editable: true},
 	}}
 }
 

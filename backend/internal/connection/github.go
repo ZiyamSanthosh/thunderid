@@ -5,7 +5,6 @@ package connection //nolint:dupl // github mirrors google's identical shape, kep
 
 import (
 	"github.com/thunder-id/thunderid/internal/idp"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -43,7 +42,7 @@ type githubConnectionResponse struct {
 }
 
 func githubToIDPDTO(req githubConnectionRequest) (*providers.IDPDTO, error) {
-	var props []cmodels.Property
+	var props []providers.Property
 	var err error
 	if props, err = appendProperty(props, idp.PropClientID, req.ClientID, false); err != nil {
 		return nil, err

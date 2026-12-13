@@ -8,8 +8,8 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/identitygovernance"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -341,19 +341,19 @@ func (_c *IdentityGovernanceServiceInterfaceMock_EvaluateAccess_Call) RunAndRetu
 }
 
 // ReadAccess provides a mock function for the type IdentityGovernanceServiceInterfaceMock
-func (_mock *IdentityGovernanceServiceInterfaceMock) ReadAccess(ctx context.Context, entities []providers.Entity) []identitygovernance.AccessRead {
+func (_mock *IdentityGovernanceServiceInterfaceMock) ReadAccess(ctx context.Context, entities []providers.Entity) []governance.AccessRead {
 	ret := _mock.Called(ctx, entities)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ReadAccess")
 	}
 
-	var r0 []identitygovernance.AccessRead
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []providers.Entity) []identitygovernance.AccessRead); ok {
+	var r0 []governance.AccessRead
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []providers.Entity) []governance.AccessRead); ok {
 		r0 = returnFunc(ctx, entities)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]identitygovernance.AccessRead)
+			r0 = ret.Get(0).([]governance.AccessRead)
 		}
 	}
 	return r0
@@ -389,29 +389,29 @@ func (_c *IdentityGovernanceServiceInterfaceMock_ReadAccess_Call) Run(run func(c
 	return _c
 }
 
-func (_c *IdentityGovernanceServiceInterfaceMock_ReadAccess_Call) Return(accessReads []identitygovernance.AccessRead) *IdentityGovernanceServiceInterfaceMock_ReadAccess_Call {
+func (_c *IdentityGovernanceServiceInterfaceMock_ReadAccess_Call) Return(accessReads []governance.AccessRead) *IdentityGovernanceServiceInterfaceMock_ReadAccess_Call {
 	_c.Call.Return(accessReads)
 	return _c
 }
 
-func (_c *IdentityGovernanceServiceInterfaceMock_ReadAccess_Call) RunAndReturn(run func(ctx context.Context, entities []providers.Entity) []identitygovernance.AccessRead) *IdentityGovernanceServiceInterfaceMock_ReadAccess_Call {
+func (_c *IdentityGovernanceServiceInterfaceMock_ReadAccess_Call) RunAndReturn(run func(ctx context.Context, entities []providers.Entity) []governance.AccessRead) *IdentityGovernanceServiceInterfaceMock_ReadAccess_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ReadEntityAccess provides a mock function for the type IdentityGovernanceServiceInterfaceMock
-func (_mock *IdentityGovernanceServiceInterfaceMock) ReadEntityAccess(ctx context.Context, entity providers.Entity) identitygovernance.AccessRead {
+func (_mock *IdentityGovernanceServiceInterfaceMock) ReadEntityAccess(ctx context.Context, entity providers.Entity) governance.AccessRead {
 	ret := _mock.Called(ctx, entity)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ReadEntityAccess")
 	}
 
-	var r0 identitygovernance.AccessRead
-	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.Entity) identitygovernance.AccessRead); ok {
+	var r0 governance.AccessRead
+	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.Entity) governance.AccessRead); ok {
 		r0 = returnFunc(ctx, entity)
 	} else {
-		r0 = ret.Get(0).(identitygovernance.AccessRead)
+		r0 = ret.Get(0).(governance.AccessRead)
 	}
 	return r0
 }
@@ -446,12 +446,12 @@ func (_c *IdentityGovernanceServiceInterfaceMock_ReadEntityAccess_Call) Run(run 
 	return _c
 }
 
-func (_c *IdentityGovernanceServiceInterfaceMock_ReadEntityAccess_Call) Return(accessRead identitygovernance.AccessRead) *IdentityGovernanceServiceInterfaceMock_ReadEntityAccess_Call {
+func (_c *IdentityGovernanceServiceInterfaceMock_ReadEntityAccess_Call) Return(accessRead governance.AccessRead) *IdentityGovernanceServiceInterfaceMock_ReadEntityAccess_Call {
 	_c.Call.Return(accessRead)
 	return _c
 }
 
-func (_c *IdentityGovernanceServiceInterfaceMock_ReadEntityAccess_Call) RunAndReturn(run func(ctx context.Context, entity providers.Entity) identitygovernance.AccessRead) *IdentityGovernanceServiceInterfaceMock_ReadEntityAccess_Call {
+func (_c *IdentityGovernanceServiceInterfaceMock_ReadEntityAccess_Call) RunAndReturn(run func(ctx context.Context, entity providers.Entity) governance.AccessRead) *IdentityGovernanceServiceInterfaceMock_ReadEntityAccess_Call {
 	_c.Call.Return(run)
 	return _c
 }

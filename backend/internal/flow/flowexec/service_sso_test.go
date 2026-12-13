@@ -16,6 +16,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/session"
 	"github.com/thunder-id/thunderid/internal/system/cache"
 	"github.com/thunder-id/thunderid/internal/system/config"
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -68,21 +69,31 @@ func (s *ServiceSSOTestSuite) TestApplyInboundSSO_SelectsHandleForFlow() {
 func (s *ServiceSSOTestSuite) TestApplyInboundSSO_PrefersTheRequestBody() {
 	cases := []struct {
 		name        string
-		sessionData []SessionData
+		sessionData []tidflowexec.SessionData
 		cookie      bool
 		want        string
 	}{
-		{"a body handle for the flow wins over the cookie",
-			[]SessionData{{FlowIdentifier: session.FlowIdentifier(testFlowID), SessionHandle: "body-handle"}},
-			true, "body-handle"},
-		{"a body handle without a cookie is used",
-			[]SessionData{{FlowIdentifier: session.FlowIdentifier(testFlowID), SessionHandle: "body-handle"}},
-			false, "body-handle"},
+		{
+			"a body handle for the flow wins over the cookie",
+			[]tidflowexec.SessionData{
+				{FlowIdentifier: session.FlowIdentifier(testFlowID), SessionHandle: "body-handle"},
+			},
+			true,
+			"body-handle",
+		},
+		{
+			"a body handle without a cookie is used",
+			[]tidflowexec.SessionData{
+				{FlowIdentifier: session.FlowIdentifier(testFlowID), SessionHandle: "body-handle"},
+			},
+			false,
+			"body-handle",
+		},
 		{"a body handle sent only for another flow leaves the cookie",
-			[]SessionData{{FlowIdentifier: session.FlowIdentifier("flow-2"), SessionHandle: "body-handle"}},
+			[]tidflowexec.SessionData{{FlowIdentifier: session.FlowIdentifier("flow-2"), SessionHandle: "body-handle"}},
 			true, "cookie-handle"},
 		{"an empty body handle leaves the cookie",
-			[]SessionData{{FlowIdentifier: session.FlowIdentifier(testFlowID)}},
+			[]tidflowexec.SessionData{{FlowIdentifier: session.FlowIdentifier(testFlowID)}},
 			true, "cookie-handle"},
 	}
 
@@ -104,7 +115,7 @@ func (s *ServiceSSOTestSuite) TestApplyInboundSSO_PrefersTheRequestBody() {
 func (s *ServiceSSOTestSuite) TestApplyInboundSSO_SignOutSelectsBodyHandleOfLoginFlow() {
 	engineCtx := &EngineContext{Graph: s.newTestGraph(), SessionFlowID: "login-flow"}
 
-	applyInboundSSO(engineCtx, context.Background(), []SessionData{
+	applyInboundSSO(engineCtx, context.Background(), []tidflowexec.SessionData{
 		{FlowIdentifier: session.FlowIdentifier(testFlowID), SessionHandle: "signout-flow-handle"},
 		{FlowIdentifier: session.FlowIdentifier("login-flow"), SessionHandle: "login-flow-handle"},
 	})
@@ -123,35 +134,35 @@ func (s *ServiceSSOTestSuite) TestApplyInboundSSO_NoInbound() {
 func (s *ServiceSSOTestSuite) TestApplyOutboundSSO() {
 	cases := []struct {
 		name        string
-		step        FlowStep
-		wantData    []IssuedSessionData
+		step        tidflowexec.FlowStep
+		wantData    []tidflowexec.IssuedSessionData
 		wantCleared []string
 	}{
 		{"a started session is returned keyed by flow identifier",
-			FlowStep{SSOHandleOut: "minted-handle", SSOFlowID: testFlowID},
-			[]IssuedSessionData{{
-				SessionData: SessionData{
+			tidflowexec.FlowStep{SSOHandleOut: "minted-handle", SSOFlowID: testFlowID},
+			[]tidflowexec.IssuedSessionData{{
+				SessionData: tidflowexec.SessionData{
 					FlowIdentifier: session.FlowIdentifier(testFlowID),
 					SessionHandle:  "minted-handle",
 				},
 				ExpiresIn: int64(time.Hour.Seconds()),
 			}}, nil},
 		{"a reused session is returned, never with more than the configured lifetime",
-			FlowStep{SSOHandleOut: "reused-handle", SSOFlowID: testFlowID, SSOHandleReused: true,
+			tidflowexec.FlowStep{SSOHandleOut: "reused-handle", SSOFlowID: testFlowID, SSOHandleReused: true,
 				SSOHandleExpiresAt: time.Now().Add(2 * time.Hour)},
-			[]IssuedSessionData{{
-				SessionData: SessionData{
+			[]tidflowexec.IssuedSessionData{{
+				SessionData: tidflowexec.SessionData{
 					FlowIdentifier: session.FlowIdentifier(testFlowID),
 					SessionHandle:  "reused-handle",
 				},
 				ExpiresIn: int64(time.Hour.Seconds()),
 			}}, nil},
 		{"an ended session is listed as cleared",
-			FlowStep{SSOClearFlowID: testFlowID},
+			tidflowexec.FlowStep{SSOClearFlowID: testFlowID},
 			nil, []string{session.FlowIdentifier(testFlowID)}},
 		{"a handle without its flow is not returned",
-			FlowStep{SSOHandleOut: "minted-handle"}, nil, nil},
-		{"a step that neither started nor ended a session returns none", FlowStep{}, nil, nil},
+			tidflowexec.FlowStep{SSOHandleOut: "minted-handle"}, nil, nil},
+		{"a step that neither started nor ended a session returns none", tidflowexec.FlowStep{}, nil, nil},
 	}
 
 	service := &flowExecService{sessions: hourLongSessions(s.T())}
@@ -193,7 +204,7 @@ func (s *ServiceSSOTestSuite) TestApplyInboundSSO_NilGraph() {
 	engineCtx := &EngineContext{}
 	ctx := session.WithInbound(context.Background(), issuedCookieInbound(testFlowID, "handle-1"))
 
-	applyInboundSSO(engineCtx, ctx, []SessionData{
+	applyInboundSSO(engineCtx, ctx, []tidflowexec.SessionData{
 		{FlowIdentifier: session.FlowIdentifier(testFlowID), SessionHandle: "body-handle"},
 	})
 

@@ -6,6 +6,7 @@ package resource
 import (
 	"context"
 
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/sharing"
@@ -13,7 +14,7 @@ import (
 )
 
 // ResourceServerSharingType is the sharing framework's identifier for resource servers.
-const ResourceServerSharingType sharing.ResourceType = resourceTypeResourceServer
+const ResourceServerSharingType tidsharing.ResourceType = resourceTypeResourceServer
 
 // permissionsFieldKey is the sharing field holding the permissions of a resource server a policy shares.
 const permissionsFieldKey = "permissions"
@@ -40,7 +41,7 @@ func newResourceServerSharingDeclaration(service *resourceService) *resourceServ
 }
 
 // ResourceType identifies resource servers to the sharing framework.
-func (d *resourceServerSharingDeclaration) ResourceType() sharing.ResourceType {
+func (d *resourceServerSharingDeclaration) ResourceType() tidsharing.ResourceType {
 	return ResourceServerSharingType
 }
 
@@ -53,7 +54,7 @@ func (d *resourceServerSharingDeclaration) Fields() []sharing.FieldDeclaration {
 	return []sharing.FieldDeclaration{{
 		Key:     permissionsFieldKey,
 		Kind:    sharing.FieldHierarchy,
-		Default: &sharing.OverlayRule{Editable: false},
+		Default: &tidsharing.OverlayRule{Editable: false},
 	}}
 }
 
@@ -71,8 +72,8 @@ func (d *resourceServerSharingDeclaration) FieldDelimiter(
 // OnPolicyWritten refuses a permissions rule naming what it shares or withholds, on every path a policy is written
 // by. A resource server keeps no state per organization unit, so the change needs no revocation.
 func (d *resourceServerSharingDeclaration) OnPolicyWritten(
-	_ context.Context, p sharing.Policy,
-) ([]sharing.Revocation, *tidcommon.ServiceError) {
+	_ context.Context, p tidsharing.Policy,
+) ([]tidsharing.Revocation, *tidcommon.ServiceError) {
 	for _, r := range p.Rules {
 		if r.FieldKey == permissionsFieldKey && (r.Requested.Value != nil || r.Requested.ExcludedValues != nil) {
 			return nil, &ErrorPermissionsRuleNotSupported
@@ -93,8 +94,8 @@ func (d *resourceServerSharingDeclaration) DeleteOverlayValues(
 
 // OnPolicyRemoved has nothing to undo: a resource server keeps no state per organization unit.
 func (d *resourceServerSharingDeclaration) OnPolicyRemoved(
-	context.Context, sharing.Policy,
-) ([]sharing.Revocation, *tidcommon.ServiceError) {
+	context.Context, tidsharing.Policy,
+) ([]tidsharing.Revocation, *tidcommon.ServiceError) {
 	return nil, nil
 }
 

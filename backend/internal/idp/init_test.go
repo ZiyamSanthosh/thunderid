@@ -16,7 +16,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/system/cache"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
@@ -30,7 +29,7 @@ const (
 	testCryptoKey = "0579f866ac7c9273580d0ff163fa01a7b2401a7ff3ddc3e3b14ae3136fa6025e"
 )
 
-// TestMain wires cmodels' package-level config crypto provider once for the whole test
+// TestMain wires providers' package-level config crypto provider once for the whole test
 // binary, so secret Property encryption works regardless of which test's SetupTest last
 // reset the server runtime.
 func TestMain(m *testing.M) {
@@ -46,7 +45,7 @@ func TestMain(m *testing.M) {
 		fmt.Fprintf(os.Stderr, "failed to initialize default crypto provider: %v\n", err)
 		os.Exit(1)
 	}
-	cmodels.SetConfigCryptoProvider(cfgCryptoSvc)
+	providers.SetConfigCryptoProvider(cfgCryptoSvc)
 	config.ResetServerRuntime()
 	os.Exit(m.Run())
 }
@@ -116,16 +115,16 @@ func (s *IDPInitTestSuite) TestNewIDPService() {
 }
 
 func (suite *IDPInitTestSuite) TestValidateIDPForInit_Valid() {
-	prop1, _ := cmodels.NewProperty("client_id", "test_value", false)
-	prop2, _ := cmodels.NewProperty("client_secret", "test_secret", false)
-	prop3, _ := cmodels.NewProperty("redirect_uri", "http://localhost:3000/callback", false)
+	prop1, _ := providers.NewProperty("client_id", "test_value", false)
+	prop2, _ := providers.NewProperty("client_secret", "test_secret", false)
+	prop3, _ := providers.NewProperty("redirect_uri", "http://localhost:3000/callback", false)
 
 	idp := &providers.IDPDTO{
 		ID:          "test-idp-1",
 		Name:        "Test IDP",
 		Description: "Test",
 		Type:        providers.IDPTypeGoogle,
-		Properties:  []cmodels.Property{*prop1, *prop2, *prop3},
+		Properties:  []providers.Property{*prop1, *prop2, *prop3},
 	}
 
 	logger := log.GetLogger()

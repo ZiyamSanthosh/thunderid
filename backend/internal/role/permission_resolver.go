@@ -11,6 +11,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/group"
 	resourcepkg "github.com/thunder-id/thunderid/internal/resource"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 )
 
 // EffectivePermissionResolver enumerates the permissions a principal effectively holds. It
@@ -51,7 +53,7 @@ func (r *EffectivePermissionResolver) ResolveDelimiters(
 // each organization unit its roles are assigned in, only those of the resource servers that unit may use.
 func (r *EffectivePermissionResolver) ResolveForEntity(
 	ctx context.Context, entityID string,
-) (security.PermissionSet, error) {
+) (tidservices.PermissionSet, error) {
 	return r.resolveEntity(ctx, entityID, true)
 }
 
@@ -59,16 +61,16 @@ func (r *EffectivePermissionResolver) ResolveForEntity(
 // they are assigned.
 func (r *EffectivePermissionResolver) ResolveHeldByEntity(
 	ctx context.Context, entityID string,
-) (security.PermissionSet, error) {
+) (tidservices.PermissionSet, error) {
 	return r.resolveEntity(ctx, entityID, false)
 }
 
 // resolveEntity resolves the permissions of an entity and its groups, only those it may use when usableOnly is set.
 func (r *EffectivePermissionResolver) resolveEntity(
 	ctx context.Context, entityID string, usableOnly bool,
-) (security.PermissionSet, error) {
+) (tidservices.PermissionSet, error) {
 	if entityID == "" {
-		return security.PermissionSet{}, nil
+		return tidservices.PermissionSet{}, nil
 	}
 
 	entityGroups, err := r.entityService.GetTransitiveEntityGroups(ctx, entityID)
@@ -107,9 +109,9 @@ func (r *EffectivePermissionResolver) GetEntityPermissions(
 // privileged one.
 func (r *EffectivePermissionResolver) ResolveForGroup(
 	ctx context.Context, groupID string,
-) (security.PermissionSet, error) {
+) (tidservices.PermissionSet, error) {
 	if groupID == "" {
-		return security.PermissionSet{}, nil
+		return tidservices.PermissionSet{}, nil
 	}
 
 	ancestors, svcErr := r.groupService.GetTransitiveAncestorGroups(ctx, groupID)
@@ -133,9 +135,9 @@ func (r *EffectivePermissionResolver) ResolveForGroup(
 // ResolveForRole returns the permissions a role confers on its assignees.
 func (r *EffectivePermissionResolver) ResolveForRole(
 	ctx context.Context, roleID string,
-) (security.PermissionSet, error) {
+) (tidservices.PermissionSet, error) {
 	if roleID == "" {
-		return security.PermissionSet{}, nil
+		return tidservices.PermissionSet{}, nil
 	}
 
 	// What a role confers is resolved for the server's own checks, whichever organization unit holds it.
@@ -145,7 +147,7 @@ func (r *EffectivePermissionResolver) ResolveForRole(
 			svcErr.Error.DefaultValue)
 	}
 
-	permissions := make(security.PermissionSet, len(role.Permissions))
+	permissions := make(tidservices.PermissionSet, len(role.Permissions))
 	for _, rp := range role.Permissions {
 		permissions[rp.ResourceServerID] = append(
 			permissions[rp.ResourceServerID], rp.Permissions...)
@@ -155,8 +157,8 @@ func (r *EffectivePermissionResolver) ResolveForRole(
 }
 
 // toPermissionSet converts per-resource-server slices into the map form Covers expects.
-func toPermissionSet(resourcePermissions []ResourcePermissions) security.PermissionSet {
-	permissionSet := make(security.PermissionSet, len(resourcePermissions))
+func toPermissionSet(resourcePermissions []tidrole.ResourcePermissions) tidservices.PermissionSet {
+	permissionSet := make(tidservices.PermissionSet, len(resourcePermissions))
 	for _, rp := range resourcePermissions {
 		permissionSet[rp.ResourceServerID] = append(
 			permissionSet[rp.ResourceServerID], rp.Permissions...)

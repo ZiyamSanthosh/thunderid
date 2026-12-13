@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -31,12 +32,12 @@ func newFileBasedStore() (organizationUnitStoreInterface, providers.Transactione
 
 // Create implements declarativeresource.Storer interface for resource loader
 func (f *fileBasedStore) Create(id string, data interface{}) error {
-	ou := data.(*OrganizationUnit)
+	ou := data.(*tidou.OrganizationUnit)
 	return f.CreateOrganizationUnit(context.Background(), *ou)
 }
 
 // CreateOrganizationUnit implements organizationUnitStoreInterface.
-func (f *fileBasedStore) CreateOrganizationUnit(ctx context.Context, ou OrganizationUnit) error {
+func (f *fileBasedStore) CreateOrganizationUnit(ctx context.Context, ou tidou.OrganizationUnit) error {
 	return f.GenericFileBasedStore.Create(ou.ID, &ou)
 }
 
@@ -46,15 +47,15 @@ func (f *fileBasedStore) DeleteOrganizationUnit(ctx context.Context, id string) 
 }
 
 // GetOrganizationUnit implements organizationUnitStoreInterface.
-func (f *fileBasedStore) GetOrganizationUnit(ctx context.Context, id string) (OrganizationUnit, error) {
+func (f *fileBasedStore) GetOrganizationUnit(ctx context.Context, id string) (tidou.OrganizationUnit, error) {
 	data, err := f.GenericFileBasedStore.Get(id)
 	if err != nil {
-		return OrganizationUnit{}, ErrOrganizationUnitNotFound
+		return tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound
 	}
-	ou, ok := data.(*OrganizationUnit)
+	ou, ok := data.(*tidou.OrganizationUnit)
 	if !ok {
 		declarativeresource.LogTypeAssertionError("organization unit", id)
-		return OrganizationUnit{}, errors.New("organization unit data corrupted")
+		return tidou.OrganizationUnit{}, errors.New("organization unit data corrupted")
 	}
 	return *ou, nil
 }
@@ -62,14 +63,14 @@ func (f *fileBasedStore) GetOrganizationUnit(ctx context.Context, id string) (Or
 // GetOrganizationUnitByHandle implements organizationUnitStoreInterface.
 func (f *fileBasedStore) GetOrganizationUnitByHandle(
 	ctx context.Context, handle string, parent *string,
-) (OrganizationUnit, error) {
+) (tidou.OrganizationUnit, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
-		return OrganizationUnit{}, err
+		return tidou.OrganizationUnit{}, err
 	}
 
 	for _, item := range list {
-		ou, ok := item.Data.(*OrganizationUnit)
+		ou, ok := item.Data.(*tidou.OrganizationUnit)
 		if !ok {
 			continue
 		}
@@ -81,21 +82,21 @@ func (f *fileBasedStore) GetOrganizationUnitByHandle(
 		}
 	}
 
-	return OrganizationUnit{}, ErrOrganizationUnitNotFound
+	return tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound
 }
 
 // GetOrganizationUnitByPath implements organizationUnitStoreInterface.
 func (f *fileBasedStore) GetOrganizationUnitByPath(
 	ctx context.Context,
 	handles []string,
-) (OrganizationUnit, error) {
-	var currentOU *OrganizationUnit
+) (tidou.OrganizationUnit, error) {
+	var currentOU *tidou.OrganizationUnit
 	var currentParent *string
 
 	for _, handle := range handles {
 		ou, err := f.GetOrganizationUnitByHandle(ctx, handle, currentParent)
 		if err != nil {
-			return OrganizationUnit{}, ErrOrganizationUnitNotFound
+			return tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound
 		}
 
 		currentOU = &ou
@@ -103,7 +104,7 @@ func (f *fileBasedStore) GetOrganizationUnitByPath(
 	}
 
 	if currentOU == nil {
-		return OrganizationUnit{}, ErrOrganizationUnitNotFound
+		return tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound
 	}
 
 	return *currentOU, nil
@@ -112,17 +113,17 @@ func (f *fileBasedStore) GetOrganizationUnitByPath(
 // GetOrganizationUnitList implements organizationUnitStoreInterface.
 func (f *fileBasedStore) GetOrganizationUnitList(
 	ctx context.Context, limit, offset int, fe *tidcommon.FilterGroup,
-) ([]OrganizationUnitBasic, error) {
+) ([]tidou.OrganizationUnitBasic, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
 	}
 
-	var ouList []OrganizationUnitBasic
+	var ouList []tidou.OrganizationUnitBasic
 	for _, item := range list {
-		if ou, ok := item.Data.(*OrganizationUnit); ok {
+		if ou, ok := item.Data.(*tidou.OrganizationUnit); ok {
 			if ou.Parent == nil && matchesOUFilter(ou, fe) {
-				ouList = append(ouList, OrganizationUnitBasic{
+				ouList = append(ouList, tidou.OrganizationUnitBasic{
 					ID:          ou.ID,
 					Handle:      ou.Handle,
 					Name:        ou.Name,
@@ -137,7 +138,7 @@ func (f *fileBasedStore) GetOrganizationUnitList(
 
 	start := offset
 	if start > len(ouList) {
-		return []OrganizationUnitBasic{}, nil
+		return []tidou.OrganizationUnitBasic{}, nil
 	}
 	end := start + limit
 	if end > len(ouList) {
@@ -156,7 +157,7 @@ func (f *fileBasedStore) GetOrganizationUnitListCount(ctx context.Context, fe *t
 
 	count := 0
 	for _, item := range list {
-		if ou, ok := item.Data.(*OrganizationUnit); ok {
+		if ou, ok := item.Data.(*tidou.OrganizationUnit); ok {
 			if ou.Parent == nil && matchesOUFilter(ou, fe) {
 				count++
 			}
@@ -169,15 +170,15 @@ func (f *fileBasedStore) GetOrganizationUnitListCount(ctx context.Context, fe *t
 // GetOrganizationUnitListByProject implements organizationUnitStoreInterface.
 func (f *fileBasedStore) GetOrganizationUnitListByProject(
 	ctx context.Context, projectID string, limit, offset int, fe *tidcommon.FilterGroup,
-) ([]OrganizationUnitBasic, error) {
+) ([]tidou.OrganizationUnitBasic, error) {
 	ous, err := f.projectTopOUs(projectID, fe)
 	if err != nil {
 		return nil, err
 	}
 
-	ouList := make([]OrganizationUnitBasic, 0, len(ous))
+	ouList := make([]tidou.OrganizationUnitBasic, 0, len(ous))
 	for _, ou := range ous {
-		ouList = append(ouList, OrganizationUnitBasic{
+		ouList = append(ouList, tidou.OrganizationUnitBasic{
 			ID:          ou.ID,
 			Handle:      ou.Handle,
 			Name:        ou.Name,
@@ -191,7 +192,7 @@ func (f *fileBasedStore) GetOrganizationUnitListByProject(
 
 	start := offset
 	if start > len(ouList) {
-		return []OrganizationUnitBasic{}, nil
+		return []tidou.OrganizationUnitBasic{}, nil
 	}
 	end := start + limit
 	if end > len(ouList) {
@@ -214,7 +215,7 @@ func (f *fileBasedStore) GetOrganizationUnitListCountByProject(
 
 // projectTopOUs returns the organization units of a project whose parent is not in the project, matching the
 // filter.
-func (f *fileBasedStore) projectTopOUs(projectID string, fe *tidcommon.FilterGroup) ([]*OrganizationUnit, error) {
+func (f *fileBasedStore) projectTopOUs(projectID string, fe *tidcommon.FilterGroup) ([]*tidou.OrganizationUnit, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
@@ -222,14 +223,14 @@ func (f *fileBasedStore) projectTopOUs(projectID string, fe *tidcommon.FilterGro
 
 	projectOf := make(map[string]string, len(list))
 	for _, item := range list {
-		if ou, ok := item.Data.(*OrganizationUnit); ok {
+		if ou, ok := item.Data.(*tidou.OrganizationUnit); ok {
 			projectOf[ou.ID] = ou.ProjectID
 		}
 	}
 
-	var ous []*OrganizationUnit
+	var ous []*tidou.OrganizationUnit
 	for _, item := range list {
-		ou, ok := item.Data.(*OrganizationUnit)
+		ou, ok := item.Data.(*tidou.OrganizationUnit)
 		if !ok || ou.ProjectID != projectID {
 			continue
 		}
@@ -247,9 +248,9 @@ func (f *fileBasedStore) projectTopOUs(projectID string, fe *tidcommon.FilterGro
 func (f *fileBasedStore) GetOrganizationUnitsByIDs(
 	ctx context.Context,
 	ids []string,
-) ([]OrganizationUnitBasic, error) {
+) ([]tidou.OrganizationUnitBasic, error) {
 	if len(ids) == 0 {
-		return []OrganizationUnitBasic{}, nil
+		return []tidou.OrganizationUnitBasic{}, nil
 	}
 
 	idSet := make(map[string]struct{}, len(ids))
@@ -262,11 +263,11 @@ func (f *fileBasedStore) GetOrganizationUnitsByIDs(
 		return nil, err
 	}
 
-	var result []OrganizationUnitBasic
+	var result []tidou.OrganizationUnitBasic
 	for _, item := range list {
-		if ou, ok := item.Data.(*OrganizationUnit); ok {
+		if ou, ok := item.Data.(*tidou.OrganizationUnit); ok {
 			if _, found := idSet[ou.ID]; found {
-				result = append(result, OrganizationUnitBasic{
+				result = append(result, tidou.OrganizationUnitBasic{
 					ID:          ou.ID,
 					Handle:      ou.Handle,
 					Name:        ou.Name,
@@ -312,7 +313,7 @@ func (f *fileBasedStore) CheckOrganizationUnitNameConflict(
 	}
 
 	for _, item := range list {
-		if ou, ok := item.Data.(*OrganizationUnit); ok {
+		if ou, ok := item.Data.(*tidou.OrganizationUnit); ok {
 			parentMatch := (parent == nil && ou.Parent == nil) ||
 				(parent != nil && ou.Parent != nil && *parent == *ou.Parent)
 
@@ -335,7 +336,7 @@ func (f *fileBasedStore) CheckOrganizationUnitHandleConflict(
 	}
 
 	for _, item := range list {
-		if ou, ok := item.Data.(*OrganizationUnit); ok {
+		if ou, ok := item.Data.(*tidou.OrganizationUnit); ok {
 			parentMatch := (parent == nil && ou.Parent == nil) ||
 				(parent != nil && ou.Parent != nil && *parent == *ou.Parent)
 
@@ -349,7 +350,7 @@ func (f *fileBasedStore) CheckOrganizationUnitHandleConflict(
 }
 
 // UpdateOrganizationUnit implements organizationUnitStoreInterface.
-func (f *fileBasedStore) UpdateOrganizationUnit(ctx context.Context, ou OrganizationUnit) error {
+func (f *fileBasedStore) UpdateOrganizationUnit(ctx context.Context, ou tidou.OrganizationUnit) error {
 	return errors.New("UpdateOrganizationUnit is not supported in file-based store")
 }
 
@@ -371,7 +372,7 @@ func (f *fileBasedStore) GetOrganizationUnitChildrenCount(
 
 	count := 0
 	for _, item := range list {
-		if ou, ok := item.Data.(*OrganizationUnit); ok {
+		if ou, ok := item.Data.(*tidou.OrganizationUnit); ok {
 			if ou.Parent != nil && *ou.Parent == id && matchesOUFilter(ou, fe) {
 				count++
 			}
@@ -395,7 +396,7 @@ func (f *fileBasedStore) GetOrganizationUnitChildrenCountInProject(
 // GetOrganizationUnitChildrenListInProject implements organizationUnitStoreInterface.
 func (f *fileBasedStore) GetOrganizationUnitChildrenListInProject(
 	ctx context.Context, id, projectID string, limit, offset int,
-) ([]OrganizationUnitBasic, error) {
+) ([]tidou.OrganizationUnitBasic, error) {
 	children, err := f.childrenInProject(id, projectID)
 	if err != nil {
 		return nil, err
@@ -405,19 +406,19 @@ func (f *fileBasedStore) GetOrganizationUnitChildrenListInProject(
 }
 
 // childrenInProject returns the child organization units of a parent that belong to the given project.
-func (f *fileBasedStore) childrenInProject(id, projectID string) ([]OrganizationUnitBasic, error) {
+func (f *fileBasedStore) childrenInProject(id, projectID string) ([]tidou.OrganizationUnitBasic, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
 	}
 
-	children := make([]OrganizationUnitBasic, 0)
+	children := make([]tidou.OrganizationUnitBasic, 0)
 	for _, item := range list {
-		ou, ok := item.Data.(*OrganizationUnit)
+		ou, ok := item.Data.(*tidou.OrganizationUnit)
 		if !ok || ou.Parent == nil || *ou.Parent != id || ou.ProjectID != projectID {
 			continue
 		}
-		children = append(children, OrganizationUnitBasic{
+		children = append(children, tidou.OrganizationUnitBasic{
 			ID:          ou.ID,
 			Handle:      ou.Handle,
 			Name:        ou.Name,
@@ -434,17 +435,17 @@ func (f *fileBasedStore) childrenInProject(id, projectID string) ([]Organization
 // GetOrganizationUnitChildrenList implements organizationUnitStoreInterface.
 func (f *fileBasedStore) GetOrganizationUnitChildrenList(
 	ctx context.Context, id string, limit, offset int, fe *tidcommon.FilterGroup,
-) ([]OrganizationUnitBasic, error) {
+) ([]tidou.OrganizationUnitBasic, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
 	}
 
-	var children []OrganizationUnitBasic
+	var children []tidou.OrganizationUnitBasic
 	for _, item := range list {
-		if ou, ok := item.Data.(*OrganizationUnit); ok {
+		if ou, ok := item.Data.(*tidou.OrganizationUnit); ok {
 			if ou.Parent != nil && *ou.Parent == id && matchesOUFilter(ou, fe) {
-				children = append(children, OrganizationUnitBasic{
+				children = append(children, tidou.OrganizationUnitBasic{
 					ID:          ou.ID,
 					Handle:      ou.Handle,
 					Name:        ou.Name,
@@ -459,7 +460,7 @@ func (f *fileBasedStore) GetOrganizationUnitChildrenList(
 
 	start := offset
 	if start > len(children) {
-		return []OrganizationUnitBasic{}, nil
+		return []tidou.OrganizationUnitBasic{}, nil
 	}
 	end := start + limit
 	if end > len(children) {
@@ -472,7 +473,7 @@ func (f *fileBasedStore) GetOrganizationUnitChildrenList(
 // matchesOUFilter reports whether an OU satisfies all clauses in the filter group.
 // Returns true when g is nil (no filter applied).
 // AND has higher precedence than OR, matching standard SQL behavior.
-func matchesOUFilter(ou *OrganizationUnit, g *tidcommon.FilterGroup) bool {
+func matchesOUFilter(ou *tidou.OrganizationUnit, g *tidcommon.FilterGroup) bool {
 	if g == nil || len(g.Clauses) == 0 {
 		return true
 	}
@@ -497,8 +498,8 @@ func matchesOUFilter(ou *OrganizationUnit, g *tidcommon.FilterGroup) bool {
 
 // matchesOUBasicFilter reports whether an OrganizationUnitBasic satisfies all clauses in the filter group.
 // Used by the service layer when filtering the authorization-restricted ID set in memory.
-func matchesOUBasicFilter(ou OrganizationUnitBasic, g *tidcommon.FilterGroup) bool {
-	ouFull := &OrganizationUnit{
+func matchesOUBasicFilter(ou tidou.OrganizationUnitBasic, g *tidcommon.FilterGroup) bool {
+	ouFull := &tidou.OrganizationUnit{
 		Handle:      ou.Handle,
 		Name:        ou.Name,
 		Description: ou.Description,
@@ -509,7 +510,7 @@ func matchesOUBasicFilter(ou OrganizationUnitBasic, g *tidcommon.FilterGroup) bo
 }
 
 // evaluateSingleClause tests one FilterExpression against an OU.
-func evaluateSingleClause(ou *OrganizationUnit, expr *tidcommon.FilterExpression) bool {
+func evaluateSingleClause(ou *tidou.OrganizationUnit, expr *tidcommon.FilterExpression) bool {
 	var fieldVal string
 	switch expr.Attribute {
 	case "name":

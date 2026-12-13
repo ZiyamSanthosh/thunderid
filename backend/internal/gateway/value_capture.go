@@ -17,6 +17,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/variablestore"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -264,7 +265,7 @@ func (c *ValueCapture) set(ctx context.Context, gatewayID, collection, name, val
 		}
 		return answer.Refusal, nil
 	}
-	answer, svcErr := c.store.SetVariable(ctx, gatewayID, name, variablestore.VariableUpdateRequest{Value: value})
+	answer, svcErr := c.store.SetVariable(ctx, gatewayID, name, tidvariable.VariableUpdateRequest{Value: value})
 	if svcErr != nil {
 		return nil, svcErr
 	}

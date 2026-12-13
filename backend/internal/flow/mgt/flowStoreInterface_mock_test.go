@@ -8,6 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -48,8 +49,8 @@ func (_m *flowStoreInterfaceMock) EXPECT() *flowStoreInterfaceMock_Expecter {
 }
 
 // CreateFlow provides a mock function for the type flowStoreInterfaceMock
-func (_mock *flowStoreInterfaceMock) CreateFlow(ctx context.Context, flowID string, flow *FlowDefinition) (*providers.CompleteFlowDefinition, error) {
-	ret := _mock.Called(ctx, flowID, flow)
+func (_mock *flowStoreInterfaceMock) CreateFlow(ctx context.Context, flowID string, flow1 *flow.FlowDefinition) (*providers.CompleteFlowDefinition, error) {
+	ret := _mock.Called(ctx, flowID, flow1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateFlow")
@@ -57,18 +58,18 @@ func (_mock *flowStoreInterfaceMock) CreateFlow(ctx context.Context, flowID stri
 
 	var r0 *providers.CompleteFlowDefinition
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *FlowDefinition) (*providers.CompleteFlowDefinition, error)); ok {
-		return returnFunc(ctx, flowID, flow)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *flow.FlowDefinition) (*providers.CompleteFlowDefinition, error)); ok {
+		return returnFunc(ctx, flowID, flow1)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *FlowDefinition) *providers.CompleteFlowDefinition); ok {
-		r0 = returnFunc(ctx, flowID, flow)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *flow.FlowDefinition) *providers.CompleteFlowDefinition); ok {
+		r0 = returnFunc(ctx, flowID, flow1)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*providers.CompleteFlowDefinition)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *FlowDefinition) error); ok {
-		r1 = returnFunc(ctx, flowID, flow)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *flow.FlowDefinition) error); ok {
+		r1 = returnFunc(ctx, flowID, flow1)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -83,12 +84,12 @@ type flowStoreInterfaceMock_CreateFlow_Call struct {
 // CreateFlow is a helper method to define mock.On call
 //   - ctx context.Context
 //   - flowID string
-//   - flow *FlowDefinition
-func (_e *flowStoreInterfaceMock_Expecter) CreateFlow(ctx any, flowID any, flow any) *flowStoreInterfaceMock_CreateFlow_Call {
-	return &flowStoreInterfaceMock_CreateFlow_Call{Call: _e.mock.On("CreateFlow", ctx, flowID, flow)}
+//   - flow1 *flow.FlowDefinition
+func (_e *flowStoreInterfaceMock_Expecter) CreateFlow(ctx any, flowID any, flow1 any) *flowStoreInterfaceMock_CreateFlow_Call {
+	return &flowStoreInterfaceMock_CreateFlow_Call{Call: _e.mock.On("CreateFlow", ctx, flowID, flow1)}
 }
 
-func (_c *flowStoreInterfaceMock_CreateFlow_Call) Run(run func(ctx context.Context, flowID string, flow *FlowDefinition)) *flowStoreInterfaceMock_CreateFlow_Call {
+func (_c *flowStoreInterfaceMock_CreateFlow_Call) Run(run func(ctx context.Context, flowID string, flow1 *flow.FlowDefinition)) *flowStoreInterfaceMock_CreateFlow_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -98,9 +99,9 @@ func (_c *flowStoreInterfaceMock_CreateFlow_Call) Run(run func(ctx context.Conte
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 *FlowDefinition
+		var arg2 *flow.FlowDefinition
 		if args[2] != nil {
-			arg2 = args[2].(*FlowDefinition)
+			arg2 = args[2].(*flow.FlowDefinition)
 		}
 		run(
 			arg0,
@@ -116,7 +117,7 @@ func (_c *flowStoreInterfaceMock_CreateFlow_Call) Return(completeFlowDefinition 
 	return _c
 }
 
-func (_c *flowStoreInterfaceMock_CreateFlow_Call) RunAndReturn(run func(ctx context.Context, flowID string, flow *FlowDefinition) (*providers.CompleteFlowDefinition, error)) *flowStoreInterfaceMock_CreateFlow_Call {
+func (_c *flowStoreInterfaceMock_CreateFlow_Call) RunAndReturn(run func(ctx context.Context, flowID string, flow1 *flow.FlowDefinition) (*providers.CompleteFlowDefinition, error)) *flowStoreInterfaceMock_CreateFlow_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -321,23 +322,23 @@ func (_c *flowStoreInterfaceMock_GetFlowByID_Call) RunAndReturn(run func(ctx con
 }
 
 // GetFlowVersion provides a mock function for the type flowStoreInterfaceMock
-func (_mock *flowStoreInterfaceMock) GetFlowVersion(ctx context.Context, flowID string, version int) (*FlowVersion, error) {
+func (_mock *flowStoreInterfaceMock) GetFlowVersion(ctx context.Context, flowID string, version int) (*flow.FlowVersion, error) {
 	ret := _mock.Called(ctx, flowID, version)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetFlowVersion")
 	}
 
-	var r0 *FlowVersion
+	var r0 *flow.FlowVersion
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) (*FlowVersion, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) (*flow.FlowVersion, error)); ok {
 		return returnFunc(ctx, flowID, version)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) *FlowVersion); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) *flow.FlowVersion); ok {
 		r0 = returnFunc(ctx, flowID, version)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*FlowVersion)
+			r0 = ret.Get(0).(*flow.FlowVersion)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int) error); ok {
@@ -384,12 +385,12 @@ func (_c *flowStoreInterfaceMock_GetFlowVersion_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *flowStoreInterfaceMock_GetFlowVersion_Call) Return(flowVersion *FlowVersion, err error) *flowStoreInterfaceMock_GetFlowVersion_Call {
+func (_c *flowStoreInterfaceMock_GetFlowVersion_Call) Return(flowVersion *flow.FlowVersion, err error) *flowStoreInterfaceMock_GetFlowVersion_Call {
 	_c.Call.Return(flowVersion, err)
 	return _c
 }
 
-func (_c *flowStoreInterfaceMock_GetFlowVersion_Call) RunAndReturn(run func(ctx context.Context, flowID string, version int) (*FlowVersion, error)) *flowStoreInterfaceMock_GetFlowVersion_Call {
+func (_c *flowStoreInterfaceMock_GetFlowVersion_Call) RunAndReturn(run func(ctx context.Context, flowID string, version int) (*flow.FlowVersion, error)) *flowStoreInterfaceMock_GetFlowVersion_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -587,23 +588,23 @@ func (_c *flowStoreInterfaceMock_ListActiveFlowsWithNodes_Call) RunAndReturn(run
 }
 
 // ListFlowVersions provides a mock function for the type flowStoreInterfaceMock
-func (_mock *flowStoreInterfaceMock) ListFlowVersions(ctx context.Context, flowID string) ([]BasicFlowVersion, error) {
+func (_mock *flowStoreInterfaceMock) ListFlowVersions(ctx context.Context, flowID string) ([]flow.BasicFlowVersion, error) {
 	ret := _mock.Called(ctx, flowID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListFlowVersions")
 	}
 
-	var r0 []BasicFlowVersion
+	var r0 []flow.BasicFlowVersion
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]BasicFlowVersion, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]flow.BasicFlowVersion, error)); ok {
 		return returnFunc(ctx, flowID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []BasicFlowVersion); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []flow.BasicFlowVersion); ok {
 		r0 = returnFunc(ctx, flowID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]BasicFlowVersion)
+			r0 = ret.Get(0).([]flow.BasicFlowVersion)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -644,35 +645,35 @@ func (_c *flowStoreInterfaceMock_ListFlowVersions_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *flowStoreInterfaceMock_ListFlowVersions_Call) Return(basicFlowVersions []BasicFlowVersion, err error) *flowStoreInterfaceMock_ListFlowVersions_Call {
+func (_c *flowStoreInterfaceMock_ListFlowVersions_Call) Return(basicFlowVersions []flow.BasicFlowVersion, err error) *flowStoreInterfaceMock_ListFlowVersions_Call {
 	_c.Call.Return(basicFlowVersions, err)
 	return _c
 }
 
-func (_c *flowStoreInterfaceMock_ListFlowVersions_Call) RunAndReturn(run func(ctx context.Context, flowID string) ([]BasicFlowVersion, error)) *flowStoreInterfaceMock_ListFlowVersions_Call {
+func (_c *flowStoreInterfaceMock_ListFlowVersions_Call) RunAndReturn(run func(ctx context.Context, flowID string) ([]flow.BasicFlowVersion, error)) *flowStoreInterfaceMock_ListFlowVersions_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListFlows provides a mock function for the type flowStoreInterfaceMock
-func (_mock *flowStoreInterfaceMock) ListFlows(ctx context.Context, limit int, offset int, flowType string) ([]BasicFlowDefinition, int, error) {
+func (_mock *flowStoreInterfaceMock) ListFlows(ctx context.Context, limit int, offset int, flowType string) ([]flow.BasicFlowDefinition, int, error) {
 	ret := _mock.Called(ctx, limit, offset, flowType)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListFlows")
 	}
 
-	var r0 []BasicFlowDefinition
+	var r0 []flow.BasicFlowDefinition
 	var r1 int
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, string) ([]BasicFlowDefinition, int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, string) ([]flow.BasicFlowDefinition, int, error)); ok {
 		return returnFunc(ctx, limit, offset, flowType)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, string) []BasicFlowDefinition); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, string) []flow.BasicFlowDefinition); ok {
 		r0 = returnFunc(ctx, limit, offset, flowType)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]BasicFlowDefinition)
+			r0 = ret.Get(0).([]flow.BasicFlowDefinition)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, int, int, string) int); ok {
@@ -730,34 +731,34 @@ func (_c *flowStoreInterfaceMock_ListFlows_Call) Run(run func(ctx context.Contex
 	return _c
 }
 
-func (_c *flowStoreInterfaceMock_ListFlows_Call) Return(basicFlowDefinitions []BasicFlowDefinition, n int, err error) *flowStoreInterfaceMock_ListFlows_Call {
+func (_c *flowStoreInterfaceMock_ListFlows_Call) Return(basicFlowDefinitions []flow.BasicFlowDefinition, n int, err error) *flowStoreInterfaceMock_ListFlows_Call {
 	_c.Call.Return(basicFlowDefinitions, n, err)
 	return _c
 }
 
-func (_c *flowStoreInterfaceMock_ListFlows_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int, flowType string) ([]BasicFlowDefinition, int, error)) *flowStoreInterfaceMock_ListFlows_Call {
+func (_c *flowStoreInterfaceMock_ListFlows_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int, flowType string) ([]flow.BasicFlowDefinition, int, error)) *flowStoreInterfaceMock_ListFlows_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListFlowsByIDs provides a mock function for the type flowStoreInterfaceMock
-func (_mock *flowStoreInterfaceMock) ListFlowsByIDs(ctx context.Context, ids []string, flowType string) ([]BasicFlowDefinition, error) {
+func (_mock *flowStoreInterfaceMock) ListFlowsByIDs(ctx context.Context, ids []string, flowType string) ([]flow.BasicFlowDefinition, error) {
 	ret := _mock.Called(ctx, ids, flowType)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListFlowsByIDs")
 	}
 
-	var r0 []BasicFlowDefinition
+	var r0 []flow.BasicFlowDefinition
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, string) ([]BasicFlowDefinition, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, string) ([]flow.BasicFlowDefinition, error)); ok {
 		return returnFunc(ctx, ids, flowType)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, string) []BasicFlowDefinition); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, string) []flow.BasicFlowDefinition); ok {
 		r0 = returnFunc(ctx, ids, flowType)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]BasicFlowDefinition)
+			r0 = ret.Get(0).([]flow.BasicFlowDefinition)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []string, string) error); ok {
@@ -804,35 +805,35 @@ func (_c *flowStoreInterfaceMock_ListFlowsByIDs_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *flowStoreInterfaceMock_ListFlowsByIDs_Call) Return(basicFlowDefinitions []BasicFlowDefinition, err error) *flowStoreInterfaceMock_ListFlowsByIDs_Call {
+func (_c *flowStoreInterfaceMock_ListFlowsByIDs_Call) Return(basicFlowDefinitions []flow.BasicFlowDefinition, err error) *flowStoreInterfaceMock_ListFlowsByIDs_Call {
 	_c.Call.Return(basicFlowDefinitions, err)
 	return _c
 }
 
-func (_c *flowStoreInterfaceMock_ListFlowsByIDs_Call) RunAndReturn(run func(ctx context.Context, ids []string, flowType string) ([]BasicFlowDefinition, error)) *flowStoreInterfaceMock_ListFlowsByIDs_Call {
+func (_c *flowStoreInterfaceMock_ListFlowsByIDs_Call) RunAndReturn(run func(ctx context.Context, ids []string, flowType string) ([]flow.BasicFlowDefinition, error)) *flowStoreInterfaceMock_ListFlowsByIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListFlowsByOU provides a mock function for the type flowStoreInterfaceMock
-func (_mock *flowStoreInterfaceMock) ListFlowsByOU(ctx context.Context, ouID string, limit int, offset int, flowType string) ([]BasicFlowDefinition, int, error) {
+func (_mock *flowStoreInterfaceMock) ListFlowsByOU(ctx context.Context, ouID string, limit int, offset int, flowType string) ([]flow.BasicFlowDefinition, int, error) {
 	ret := _mock.Called(ctx, ouID, limit, offset, flowType)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListFlowsByOU")
 	}
 
-	var r0 []BasicFlowDefinition
+	var r0 []flow.BasicFlowDefinition
 	var r1 int
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, string) ([]BasicFlowDefinition, int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, string) ([]flow.BasicFlowDefinition, int, error)); ok {
 		return returnFunc(ctx, ouID, limit, offset, flowType)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, string) []BasicFlowDefinition); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, string) []flow.BasicFlowDefinition); ok {
 		r0 = returnFunc(ctx, ouID, limit, offset, flowType)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]BasicFlowDefinition)
+			r0 = ret.Get(0).([]flow.BasicFlowDefinition)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int, string) int); ok {
@@ -896,35 +897,35 @@ func (_c *flowStoreInterfaceMock_ListFlowsByOU_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *flowStoreInterfaceMock_ListFlowsByOU_Call) Return(basicFlowDefinitions []BasicFlowDefinition, n int, err error) *flowStoreInterfaceMock_ListFlowsByOU_Call {
+func (_c *flowStoreInterfaceMock_ListFlowsByOU_Call) Return(basicFlowDefinitions []flow.BasicFlowDefinition, n int, err error) *flowStoreInterfaceMock_ListFlowsByOU_Call {
 	_c.Call.Return(basicFlowDefinitions, n, err)
 	return _c
 }
 
-func (_c *flowStoreInterfaceMock_ListFlowsByOU_Call) RunAndReturn(run func(ctx context.Context, ouID string, limit int, offset int, flowType string) ([]BasicFlowDefinition, int, error)) *flowStoreInterfaceMock_ListFlowsByOU_Call {
+func (_c *flowStoreInterfaceMock_ListFlowsByOU_Call) RunAndReturn(run func(ctx context.Context, ouID string, limit int, offset int, flowType string) ([]flow.BasicFlowDefinition, int, error)) *flowStoreInterfaceMock_ListFlowsByOU_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListFlowsByProject provides a mock function for the type flowStoreInterfaceMock
-func (_mock *flowStoreInterfaceMock) ListFlowsByProject(ctx context.Context, projectID string, ouID string, limit int, offset int, flowType string) ([]BasicFlowDefinition, int, error) {
+func (_mock *flowStoreInterfaceMock) ListFlowsByProject(ctx context.Context, projectID string, ouID string, limit int, offset int, flowType string) ([]flow.BasicFlowDefinition, int, error) {
 	ret := _mock.Called(ctx, projectID, ouID, limit, offset, flowType)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListFlowsByProject")
 	}
 
-	var r0 []BasicFlowDefinition
+	var r0 []flow.BasicFlowDefinition
 	var r1 int
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int, int, string) ([]BasicFlowDefinition, int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int, int, string) ([]flow.BasicFlowDefinition, int, error)); ok {
 		return returnFunc(ctx, projectID, ouID, limit, offset, flowType)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int, int, string) []BasicFlowDefinition); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int, int, string) []flow.BasicFlowDefinition); ok {
 		r0 = returnFunc(ctx, projectID, ouID, limit, offset, flowType)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]BasicFlowDefinition)
+			r0 = ret.Get(0).([]flow.BasicFlowDefinition)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, int, int, string) int); ok {
@@ -994,12 +995,12 @@ func (_c *flowStoreInterfaceMock_ListFlowsByProject_Call) Run(run func(ctx conte
 	return _c
 }
 
-func (_c *flowStoreInterfaceMock_ListFlowsByProject_Call) Return(basicFlowDefinitions []BasicFlowDefinition, n int, err error) *flowStoreInterfaceMock_ListFlowsByProject_Call {
+func (_c *flowStoreInterfaceMock_ListFlowsByProject_Call) Return(basicFlowDefinitions []flow.BasicFlowDefinition, n int, err error) *flowStoreInterfaceMock_ListFlowsByProject_Call {
 	_c.Call.Return(basicFlowDefinitions, n, err)
 	return _c
 }
 
-func (_c *flowStoreInterfaceMock_ListFlowsByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, ouID string, limit int, offset int, flowType string) ([]BasicFlowDefinition, int, error)) *flowStoreInterfaceMock_ListFlowsByProject_Call {
+func (_c *flowStoreInterfaceMock_ListFlowsByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, ouID string, limit int, offset int, flowType string) ([]flow.BasicFlowDefinition, int, error)) *flowStoreInterfaceMock_ListFlowsByProject_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1079,8 +1080,8 @@ func (_c *flowStoreInterfaceMock_RestoreFlowVersion_Call) RunAndReturn(run func(
 }
 
 // UpdateFlow provides a mock function for the type flowStoreInterfaceMock
-func (_mock *flowStoreInterfaceMock) UpdateFlow(ctx context.Context, flowID string, flow *FlowDefinition) (*providers.CompleteFlowDefinition, error) {
-	ret := _mock.Called(ctx, flowID, flow)
+func (_mock *flowStoreInterfaceMock) UpdateFlow(ctx context.Context, flowID string, flow1 *flow.FlowDefinition) (*providers.CompleteFlowDefinition, error) {
+	ret := _mock.Called(ctx, flowID, flow1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateFlow")
@@ -1088,18 +1089,18 @@ func (_mock *flowStoreInterfaceMock) UpdateFlow(ctx context.Context, flowID stri
 
 	var r0 *providers.CompleteFlowDefinition
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *FlowDefinition) (*providers.CompleteFlowDefinition, error)); ok {
-		return returnFunc(ctx, flowID, flow)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *flow.FlowDefinition) (*providers.CompleteFlowDefinition, error)); ok {
+		return returnFunc(ctx, flowID, flow1)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *FlowDefinition) *providers.CompleteFlowDefinition); ok {
-		r0 = returnFunc(ctx, flowID, flow)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *flow.FlowDefinition) *providers.CompleteFlowDefinition); ok {
+		r0 = returnFunc(ctx, flowID, flow1)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*providers.CompleteFlowDefinition)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *FlowDefinition) error); ok {
-		r1 = returnFunc(ctx, flowID, flow)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *flow.FlowDefinition) error); ok {
+		r1 = returnFunc(ctx, flowID, flow1)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1114,12 +1115,12 @@ type flowStoreInterfaceMock_UpdateFlow_Call struct {
 // UpdateFlow is a helper method to define mock.On call
 //   - ctx context.Context
 //   - flowID string
-//   - flow *FlowDefinition
-func (_e *flowStoreInterfaceMock_Expecter) UpdateFlow(ctx any, flowID any, flow any) *flowStoreInterfaceMock_UpdateFlow_Call {
-	return &flowStoreInterfaceMock_UpdateFlow_Call{Call: _e.mock.On("UpdateFlow", ctx, flowID, flow)}
+//   - flow1 *flow.FlowDefinition
+func (_e *flowStoreInterfaceMock_Expecter) UpdateFlow(ctx any, flowID any, flow1 any) *flowStoreInterfaceMock_UpdateFlow_Call {
+	return &flowStoreInterfaceMock_UpdateFlow_Call{Call: _e.mock.On("UpdateFlow", ctx, flowID, flow1)}
 }
 
-func (_c *flowStoreInterfaceMock_UpdateFlow_Call) Run(run func(ctx context.Context, flowID string, flow *FlowDefinition)) *flowStoreInterfaceMock_UpdateFlow_Call {
+func (_c *flowStoreInterfaceMock_UpdateFlow_Call) Run(run func(ctx context.Context, flowID string, flow1 *flow.FlowDefinition)) *flowStoreInterfaceMock_UpdateFlow_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1129,9 +1130,9 @@ func (_c *flowStoreInterfaceMock_UpdateFlow_Call) Run(run func(ctx context.Conte
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 *FlowDefinition
+		var arg2 *flow.FlowDefinition
 		if args[2] != nil {
-			arg2 = args[2].(*FlowDefinition)
+			arg2 = args[2].(*flow.FlowDefinition)
 		}
 		run(
 			arg0,
@@ -1147,7 +1148,7 @@ func (_c *flowStoreInterfaceMock_UpdateFlow_Call) Return(completeFlowDefinition 
 	return _c
 }
 
-func (_c *flowStoreInterfaceMock_UpdateFlow_Call) RunAndReturn(run func(ctx context.Context, flowID string, flow *FlowDefinition) (*providers.CompleteFlowDefinition, error)) *flowStoreInterfaceMock_UpdateFlow_Call {
+func (_c *flowStoreInterfaceMock_UpdateFlow_Call) RunAndReturn(run func(ctx context.Context, flowID string, flow1 *flow.FlowDefinition) (*providers.CompleteFlowDefinition, error)) *flowStoreInterfaceMock_UpdateFlow_Call {
 	_c.Call.Return(run)
 	return _c
 }

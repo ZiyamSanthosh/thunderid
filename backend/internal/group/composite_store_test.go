@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -197,24 +198,24 @@ func (suite *CompositeGroupStoreTestSuite) TestGetGroupList_FileListError() {
 
 func (suite *CompositeGroupStoreTestSuite) TestGetGroupMember_PrefersTheDBStore() {
 	suite.mockDBStore.On("GetGroupMember", mock.Anything, "grp1", "usr1").
-		Return(&Member{ID: "usr1", Type: memberTypeEntity}, nil)
+		Return(&tidgroup.Member{ID: "usr1", Type: tidgroup.MemberTypeEntity}, nil)
 
 	member, err := suite.store.GetGroupMember(context.Background(), "grp1", "usr1")
 
 	suite.NoError(err)
-	suite.Equal(&Member{ID: "usr1", Type: memberTypeEntity}, member)
+	suite.Equal(&tidgroup.Member{ID: "usr1", Type: tidgroup.MemberTypeEntity}, member)
 	suite.mockFileStore.AssertNotCalled(suite.T(), "GetGroupMember", mock.Anything, mock.Anything, mock.Anything)
 }
 
 func (suite *CompositeGroupStoreTestSuite) TestGetGroupMember_FallsBackToTheFileStore() {
 	suite.mockDBStore.On("GetGroupMember", mock.Anything, "grp1", "grp2").Return(nil, nil)
 	suite.mockFileStore.On("GetGroupMember", mock.Anything, "grp1", "grp2").
-		Return(&Member{ID: "grp2", Type: MemberTypeGroup}, nil)
+		Return(&tidgroup.Member{ID: "grp2", Type: tidgroup.MemberTypeGroup}, nil)
 
 	member, err := suite.store.GetGroupMember(context.Background(), "grp1", "grp2")
 
 	suite.NoError(err)
-	suite.Equal(&Member{ID: "grp2", Type: MemberTypeGroup}, member)
+	suite.Equal(&tidgroup.Member{ID: "grp2", Type: tidgroup.MemberTypeGroup}, member)
 }
 
 func (suite *CompositeGroupStoreTestSuite) TestGetGroupMember_NilWhenNeitherStoreHasIt() {
@@ -350,7 +351,7 @@ func (suite *CompositeGroupStoreTestSuite) TestGetTransitiveGroupsForEntity_Both
 
 // expectNoDBMembershipsBeyondLookup makes the entity's database memberships those the lookups found.
 func (suite *CompositeGroupStoreTestSuite) expectNoDBMembershipsBeyondLookup() {
-	suite.mockDBStore.On("GetMemberGroupIDs", mock.Anything, string(memberTypeEntity), "user1").
+	suite.mockDBStore.On("GetMemberGroupIDs", mock.Anything, string(tidgroup.MemberTypeEntity), "user1").
 		Return([]string{}, nil).Once()
 }
 
@@ -359,7 +360,7 @@ func (suite *CompositeGroupStoreTestSuite) TestGetTransitiveGroupsForEntity_Decl
 	suite.mockDBStore.On("GetTransitiveGroupsForEntity", mock.Anything, "user1").Return([]providers.EntityGroup{}, nil)
 	suite.mockFileStore.On("GetTransitiveGroupsForEntity", mock.Anything, "user1").
 		Return([]providers.EntityGroup{}, nil)
-	suite.mockDBStore.On("GetMemberGroupIDs", mock.Anything, string(memberTypeEntity), "user1").
+	suite.mockDBStore.On("GetMemberGroupIDs", mock.Anything, string(tidgroup.MemberTypeEntity), "user1").
 		Return([]string{"yaml-grp"}, nil).Once()
 	suite.mockDBStore.On("GetDirectGroupParents", mock.Anything, []string{"yaml-grp"}).
 		Return([]string{"db-parent"}, nil).Once()
@@ -389,7 +390,7 @@ func (suite *CompositeGroupStoreTestSuite) TestGetTransitiveGroupsForEntity_Decl
 	suite.mockDBStore.On("GetTransitiveGroupsForEntity", mock.Anything, "user1").Return([]providers.EntityGroup{}, nil)
 	suite.mockFileStore.On("GetTransitiveGroupsForEntity", mock.Anything, "user1").
 		Return([]providers.EntityGroup{{ID: "yaml-grp", Name: "Declared", OUID: "ou1"}}, nil)
-	suite.mockDBStore.On("GetMemberGroupIDs", mock.Anything, string(memberTypeEntity), "user1").
+	suite.mockDBStore.On("GetMemberGroupIDs", mock.Anything, string(tidgroup.MemberTypeEntity), "user1").
 		Return([]string{"yaml-grp"}, nil).Once()
 	suite.mockDBStore.On("GetDirectGroupParents", mock.Anything, []string{"yaml-grp"}).
 		Return([]string{"db-parent"}, nil).Once()
@@ -416,7 +417,7 @@ func (suite *CompositeGroupStoreTestSuite) TestGetTransitiveGroupsForEntity_Memb
 	suite.mockDBStore.On("GetTransitiveGroupsForEntity", mock.Anything, "user1").Return([]providers.EntityGroup{}, nil)
 	suite.mockFileStore.On("GetTransitiveGroupsForEntity", mock.Anything, "user1").
 		Return([]providers.EntityGroup{}, nil)
-	suite.mockDBStore.On("GetMemberGroupIDs", mock.Anything, string(memberTypeEntity), "user1").
+	suite.mockDBStore.On("GetMemberGroupIDs", mock.Anything, string(tidgroup.MemberTypeEntity), "user1").
 		Return(nil, testErr).Once()
 
 	_, err := suite.store.GetTransitiveGroupsForEntity(context.Background(), "user1")
@@ -528,10 +529,10 @@ func (suite *CompositeGroupStoreTestSuite) TestGetGroupsByOrganizationUnit_OneSt
 
 func (suite *CompositeGroupStoreTestSuite) TestGetMemberGroupIDs_DelegatesToDBStore() {
 	ctx := context.Background()
-	suite.mockDBStore.On("GetMemberGroupIDs", ctx, string(memberTypeEntity), "user1").
+	suite.mockDBStore.On("GetMemberGroupIDs", ctx, string(tidgroup.MemberTypeEntity), "user1").
 		Return([]string{"grp1"}, nil).Once()
 
-	groupIDs, err := suite.store.GetMemberGroupIDs(ctx, string(memberTypeEntity), "user1")
+	groupIDs, err := suite.store.GetMemberGroupIDs(ctx, string(tidgroup.MemberTypeEntity), "user1")
 	suite.NoError(err)
 	suite.Equal([]string{"grp1"}, groupIDs)
 	suite.mockFileStore.AssertNotCalled(suite.T(), "GetMemberGroupIDs", mock.Anything, mock.Anything, mock.Anything)

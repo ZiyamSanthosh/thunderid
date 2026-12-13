@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -36,7 +38,7 @@ const maxCallDepth = 10
 
 // flowEngineInterface defines the interface for the flow engine.
 type flowEngineInterface interface {
-	Execute(ctx *EngineContext) (FlowStep, *tidcommon.ServiceError)
+	Execute(ctx *EngineContext) (tidflowexec.FlowStep, *tidcommon.ServiceError)
 }
 
 // variableValueProvider supplies the values the variables of a flow hold for an organization unit it was shared with,
@@ -80,7 +82,7 @@ func newFlowEngine(
 }
 
 // Execute executes a step in the flow
-func (fe *flowEngine) Execute(ctx *EngineContext) (FlowStep, *tidcommon.ServiceError) {
+func (fe *flowEngine) Execute(ctx *EngineContext) (tidflowexec.FlowStep, *tidcommon.ServiceError) {
 	flowStep, svcErr := fe.executeRequest(ctx)
 	if svcErr == nil && flowStep.Status != providers.FlowStatusComplete {
 		requested := fe.pausedStepInputs(ctx, &flowStep)
@@ -91,10 +93,10 @@ func (fe *flowEngine) Execute(ctx *EngineContext) (FlowStep, *tidcommon.ServiceE
 }
 
 // executeRequest runs the flow from the current node until it needs the user, ends, or fails.
-func (fe *flowEngine) executeRequest(ctx *EngineContext) (FlowStep, *tidcommon.ServiceError) {
+func (fe *flowEngine) executeRequest(ctx *EngineContext) (tidflowexec.FlowStep, *tidcommon.ServiceError) {
 	logger := fe.logger.With(log.String(log.LoggerKeyExecutionID, ctx.ExecutionID))
 
-	flowStep := FlowStep{
+	flowStep := tidflowexec.FlowStep{
 		ExecutionID: ctx.ExecutionID,
 	}
 
@@ -180,7 +182,7 @@ func (fe *flowEngine) executeRequest(ctx *EngineContext) (FlowStep, *tidcommon.S
 // flow loop should exit (in which case the caller should return without treating it as an
 // error), and any service error.
 func (fe *flowEngine) executeNodePackage(ctx *EngineContext,
-	currentNode core.NodeInterface, flowStep *FlowStep, flowStartTime int64) (
+	currentNode core.NodeInterface, flowStep *tidflowexec.FlowStep, flowStartTime int64) (
 	core.NodeInterface, bool, *tidcommon.ServiceError) {
 	logger := fe.logger.With(log.String(log.LoggerKeyExecutionID, ctx.ExecutionID),
 		log.String(log.LoggerKeyNodeID, currentNode.GetID()), log.String("nodeType", string(currentNode.GetType())))
@@ -380,7 +382,7 @@ func (fe *flowEngine) executeNodePackage(ctx *EngineContext,
 // (INCOMPLETE), or (false, svcErr) on failure.
 func (fe *flowEngine) runInterceptors(
 	mode providers.InterceptorMode, ctx *EngineContext, node core.NodeInterface,
-	flowStep *FlowStep) (bool, *tidcommon.ServiceError) {
+	flowStep *tidflowexec.FlowStep) (bool, *tidcommon.ServiceError) {
 	if ctx.Graph == nil {
 		return true, nil
 	}
@@ -469,7 +471,7 @@ func extractSkipInterceptors(node core.NodeInterface) []string {
 // Returns (true, nil) if execution should continue, (false, nil) if the flow should stop,
 // or (false, svcErr) on interceptor failure.
 func (fe *flowEngine) runPostRequestInterceptorsOnExit(
-	ctx *EngineContext, flowStep *FlowStep, flowStartTime int64) (bool, *tidcommon.ServiceError) {
+	ctx *EngineContext, flowStep *tidflowexec.FlowStep, flowStartTime int64) (bool, *tidcommon.ServiceError) {
 	interceptorExecSuccess, svcErr := fe.runInterceptors(
 		providers.InterceptorModePostRequest, ctx, nil, flowStep)
 
@@ -728,7 +730,7 @@ func (fe *flowEngine) clearSensitiveInputs(ctx *EngineContext, node core.NodeInt
 
 // pausedStepInputs returns the inputs the step the flow pauses on asks for: those of the step's response,
 // of its node package, and of the request interceptors.
-func (fe *flowEngine) pausedStepInputs(ctx *EngineContext, flowStep *FlowStep) map[string]struct{} {
+func (fe *flowEngine) pausedStepInputs(ctx *EngineContext, flowStep *tidflowexec.FlowStep) map[string]struct{} {
 	requested := make(map[string]struct{})
 	addInputs(requested, flowStep.Data.Inputs)
 	if ctx.CurrentNode != nil {
@@ -779,9 +781,9 @@ func (fe *flowEngine) dropUnusedInputs(ctx *EngineContext, requested map[string]
 // reaches past the paused step. A calling flow's POST_REQUEST interceptors count too, since they run when the
 // called flow returns in that request. A
 // redirection step is not limited, since its callback carries the external party's parameters.
-func (fe *flowEngine) recordRequestedInputs(ctx *EngineContext, flowStep *FlowStep,
+func (fe *flowEngine) recordRequestedInputs(ctx *EngineContext, flowStep *tidflowexec.FlowStep,
 	requested map[string]struct{}) {
-	if flowStep.Type == common.StepTypeRedirection {
+	if flowStep.Type == tidflow.StepTypeRedirection {
 		ctx.requestedInputs = nil
 		return
 	}
@@ -941,7 +943,7 @@ func (fe *flowEngine) updateContextWithInterceptorResponse(
 // processInterceptorResponse processes the interceptor response and determines whether to continue
 // execution. Returns true if execution should continue, false if it should stop.
 func (fe *flowEngine) processInterceptorResponse(resp *common.InterceptorResponse,
-	flowStep *FlowStep) bool {
+	flowStep *tidflowexec.FlowStep) bool {
 	if resp == nil {
 		return true
 	}
@@ -965,7 +967,10 @@ func (fe *flowEngine) processInterceptorResponse(resp *common.InterceptorRespons
 
 // updateFlowStepWithInterceptorResponse updates the FlowStep with relevant information from the interceptor response,
 // such as errors, field errors, and challenge tokens.
-func (fe *flowEngine) updateFlowStepWithInterceptorResponse(flowStep *FlowStep, resp *common.InterceptorResponse) {
+func (fe *flowEngine) updateFlowStepWithInterceptorResponse(
+	flowStep *tidflowexec.FlowStep,
+	resp *common.InterceptorResponse,
+) {
 	if resp == nil {
 		return
 	}
@@ -986,7 +991,7 @@ func (fe *flowEngine) updateFlowStepWithInterceptorResponse(flowStep *FlowStep, 
 // - Whether to continue execution.
 // - Any service error.
 func (fe *flowEngine) processNodeResponse(ctx *EngineContext, nodeResp *common.NodeResponse,
-	flowStep *FlowStep, logger *log.Logger) (
+	flowStep *tidflowexec.FlowStep, logger *log.Logger) (
 	core.NodeInterface, bool, *tidcommon.ServiceError) {
 	if nodeResp.Status == "" {
 		logger.Error(ctx.Context, "Node response status not found in the flow graph")
@@ -1073,7 +1078,7 @@ func isSignInBoundaryRefusal(err *tidcommon.ServiceError) bool {
 
 // dropRefusedSignIn drops the user, assertion and session handle of a refused sign-in, so none of them
 // reaches the client or a calling flow.
-func dropRefusedSignIn(ctx *EngineContext, flowStep *FlowStep) {
+func dropRefusedSignIn(ctx *EngineContext, flowStep *tidflowexec.FlowStep) {
 	ctx.AuthUser = providers.AuthUser{}
 	ctx.Assertion = ""
 	flowStep.SSOHandleOut = ""
@@ -1091,7 +1096,7 @@ func (fe *flowEngine) isDisplayOnlyPromptNode(node core.NodeInterface) bool {
 // handleDisplayOnlyPromptResponse handles the response for display-only prompt nodes.
 // It checks the next node and updates the flow step accordingly.
 func (fe *flowEngine) handleDisplayOnlyPromptResponse(ctx *EngineContext,
-	nodeResp *common.NodeResponse, flowStep *FlowStep, logger *log.Logger) (
+	nodeResp *common.NodeResponse, flowStep *tidflowexec.FlowStep, logger *log.Logger) (
 	core.NodeInterface, bool, *tidcommon.ServiceError) {
 	promptNode := ctx.CurrentNode.(core.PromptNodeInterface)
 	nextNodeID := promptNode.GetNextNode()
@@ -1112,7 +1117,7 @@ func (fe *flowEngine) handleDisplayOnlyPromptResponse(ctx *EngineContext,
 		// Set current node to the next node so that flow can be resumed from there in the next execution
 		ctx.CurrentNode = nextNode
 		flowStep.Status = providers.FlowStatusIncomplete
-		flowStep.Type = common.StepTypeView
+		flowStep.Type = tidflow.StepTypeView
 
 		// Set current segment to the next node's segment if segments are defined in the graph
 		if ctx.Graph.HasSegments() {
@@ -1166,7 +1171,7 @@ func (fe *flowEngine) handleCompletedResponse(ctx *EngineContext,
 // It resolves the flow step details based on the type of node response. The same node will be executed again
 // in the next request with the required data.
 func (fe *flowEngine) handleIncompleteResponse(ctx *EngineContext, nodeResp *common.NodeResponse,
-	flowStep *FlowStep, logger *log.Logger) *tidcommon.ServiceError {
+	flowStep *tidflowexec.FlowStep, logger *log.Logger) *tidcommon.ServiceError {
 	switch nodeResp.Type {
 	case common.NodeResponseTypeRedirection:
 		err := fe.resolveStepForRedirection(ctx, nodeResp, flowStep)
@@ -1347,7 +1352,7 @@ func (fe *flowEngine) handleCalleeReturn(ctx *EngineContext, logger *log.Logger)
 // there is a caller frame on the stack. It pops the frame and either routes to the caller
 // call node's onFailure (forwarding the error) or terminates the whole flow.
 func (fe *flowEngine) handleCalleeFailure(ctx *EngineContext, nodeResp *common.NodeResponse,
-	flowStep *FlowStep, logger *log.Logger) (
+	flowStep *tidflowexec.FlowStep, logger *log.Logger) (
 	core.NodeInterface, bool, *tidcommon.ServiceError) {
 	savedFrame := ctx.popFrame()
 	if savedFrame == nil {
@@ -1443,7 +1448,7 @@ func (fe *flowEngine) resolveToNextNode(engineCtx *EngineContext, nodeResp *comm
 
 // resolveStepForRedirection resolves the flow step details for a redirection response.
 func (fe *flowEngine) resolveStepForRedirection(ctx *EngineContext, nodeResp *common.NodeResponse,
-	flowStep *FlowStep) error {
+	flowStep *tidflowexec.FlowStep) error {
 	if nodeResp == nil {
 		return errors.New("node response is nil")
 	}
@@ -1467,7 +1472,7 @@ func (fe *flowEngine) resolveStepForRedirection(ctx *EngineContext, nodeResp *co
 	}
 
 	flowStep.Status = providers.FlowStatusIncomplete
-	flowStep.Type = common.StepTypeRedirection
+	flowStep.Type = tidflow.StepTypeRedirection
 	return nil
 }
 
@@ -1501,7 +1506,7 @@ func (fe *flowEngine) replayPromptInputs(ctx *EngineContext) {
 
 // resolveStepDetailsForPrompt resolves the step details for a user prompt response.
 func (fe *flowEngine) resolveStepDetailsForPrompt(ctx *EngineContext, nodeResp *common.NodeResponse,
-	flowStep *FlowStep) error {
+	flowStep *tidflowexec.FlowStep) error {
 	if nodeResp == nil {
 		return errors.New("node response is nil")
 	}
@@ -1521,7 +1526,7 @@ func (fe *flowEngine) resolveStepDetailsForPrompt(ctx *EngineContext, nodeResp *
 
 	if len(nodeResp.Actions) > 0 {
 		if flowStep.Data.Actions == nil {
-			flowStep.Data.Actions = make([]common.Action, 0)
+			flowStep.Data.Actions = make([]tidflow.Action, 0)
 		}
 		flowStep.Data.Actions = nodeResp.Actions
 	}
@@ -1562,7 +1567,7 @@ func (fe *flowEngine) resolveStepDetailsForPrompt(ctx *EngineContext, nodeResp *
 	}
 
 	flowStep.Status = providers.FlowStatusIncomplete
-	flowStep.Type = common.StepTypeView
+	flowStep.Type = tidflow.StepTypeView
 	return nil
 }
 

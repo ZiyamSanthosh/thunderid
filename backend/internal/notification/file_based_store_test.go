@@ -7,13 +7,13 @@ import (
 	"context"
 	"testing"
 
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 
-	"github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/stretchr/testify/suite"
 )
@@ -60,21 +60,21 @@ func (suite *FileBasedStoreTestSuite) SetupTest() {
 	}
 }
 
-func (suite *FileBasedStoreTestSuite) createTestSender(id, name string) *common.NotificationSenderDTO {
-	properties := make([]cmodels.Property, 0, 3)
-	prop, _ := cmodels.NewProperty("account_sid", "test_account_sid", false)
+func (suite *FileBasedStoreTestSuite) createTestSender(id, name string) *tidnotificationsender.NotificationSenderDTO {
+	properties := make([]providers.Property, 0, 3)
+	prop, _ := providers.NewProperty("account_sid", "test_account_sid", false)
 	properties = append(properties, *prop)
-	prop2, _ := cmodels.NewProperty("auth_token", "test_auth_token", true)
+	prop2, _ := providers.NewProperty("auth_token", "test_auth_token", true)
 	properties = append(properties, *prop2)
-	prop3, _ := cmodels.NewProperty("sender_id", "test_sender_id", false)
+	prop3, _ := providers.NewProperty("sender_id", "test_sender_id", false)
 	properties = append(properties, *prop3)
 
-	return &common.NotificationSenderDTO{
+	return &tidnotificationsender.NotificationSenderDTO{
 		ID:          id,
 		Name:        name,
 		Description: "Test notification sender",
-		Type:        common.NotificationSenderTypeMessage,
-		Provider:    common.NotificationProviderTypeTwilio,
+		Type:        tidnotificationsender.NotificationSenderTypeMessage,
+		Provider:    tidnotificationsender.NotificationProviderTypeTwilio,
 		Properties:  properties,
 	}
 }
@@ -95,13 +95,13 @@ func (suite *FileBasedStoreTestSuite) TestCreateSender_Success() {
 	suite.NotNil(actualSender)
 	suite.Equal("sender-001", actualSender.ID)
 	suite.Equal("Twilio Test Sender", actualSender.Name)
-	suite.Equal(common.NotificationProviderTypeTwilio, actualSender.Provider)
+	suite.Equal(tidnotificationsender.NotificationProviderTypeTwilio, actualSender.Provider)
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetSenderByID_Success() {
 	// Arrange
 	sender := suite.createTestSender("sender-002", "Vonage Test Sender")
-	sender.Provider = common.NotificationProviderTypeVonage
+	sender.Provider = tidnotificationsender.NotificationProviderTypeVonage
 	_ = suite.store.createSender(context.Background(), *sender)
 
 	// Act
@@ -112,7 +112,7 @@ func (suite *FileBasedStoreTestSuite) TestGetSenderByID_Success() {
 	suite.NotNil(retrieved)
 	suite.Equal("sender-002", retrieved.ID)
 	suite.Equal("Vonage Test Sender", retrieved.Name)
-	suite.Equal(common.NotificationProviderTypeVonage, retrieved.Provider)
+	suite.Equal(tidnotificationsender.NotificationProviderTypeVonage, retrieved.Provider)
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetSenderByID_NotFound() {
@@ -127,7 +127,7 @@ func (suite *FileBasedStoreTestSuite) TestGetSenderByID_NotFound() {
 func (suite *FileBasedStoreTestSuite) TestGetSenderByName_Success() {
 	// Arrange
 	sender := suite.createTestSender("sender-003", "Custom SMS Sender")
-	sender.Provider = common.NotificationProviderTypeCustom
+	sender.Provider = tidnotificationsender.NotificationProviderTypeCustom
 	_ = suite.store.createSender(context.Background(), *sender)
 
 	// Act
@@ -138,7 +138,7 @@ func (suite *FileBasedStoreTestSuite) TestGetSenderByName_Success() {
 	suite.NotNil(retrieved)
 	suite.Equal("sender-003", retrieved.ID)
 	suite.Equal("Custom SMS Sender", retrieved.Name)
-	suite.Equal(common.NotificationProviderTypeCustom, retrieved.Provider)
+	suite.Equal(tidnotificationsender.NotificationProviderTypeCustom, retrieved.Provider)
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetSenderByName_NotFound() {
@@ -192,24 +192,30 @@ func (suite *FileBasedStoreTestSuite) TestListSendersByType_FiltersByType() {
 	// Arrange
 	messageSender := suite.createTestSender("sender-007", "Message Sender")
 	emailSender := suite.createTestSender("sender-008", "Email Sender")
-	emailSender.Type = common.NotificationSenderTypeEmail
+	emailSender.Type = tidnotificationsender.NotificationSenderTypeEmail
 
 	_ = suite.store.createSender(context.Background(), *messageSender)
 	_ = suite.store.createSender(context.Background(), *emailSender)
 
 	// Act
-	senders, err := suite.store.listSendersByType(context.Background(), common.NotificationSenderTypeMessage)
+	senders, err := suite.store.listSendersByType(
+		context.Background(),
+		tidnotificationsender.NotificationSenderTypeMessage,
+	)
 
 	// Assert
 	suite.NoError(err)
 	suite.Require().Len(senders, 1)
 	suite.Equal("Message Sender", senders[0].Name)
-	suite.Equal(common.NotificationSenderTypeMessage, senders[0].Type)
+	suite.Equal(tidnotificationsender.NotificationSenderTypeMessage, senders[0].Type)
 }
 
 func (suite *FileBasedStoreTestSuite) TestListSendersByType_Empty() {
 	// Act
-	senders, err := suite.store.listSendersByType(context.Background(), common.NotificationSenderTypeMessage)
+	senders, err := suite.store.listSendersByType(
+		context.Background(),
+		tidnotificationsender.NotificationSenderTypeMessage,
+	)
 
 	// Assert
 	suite.NoError(err)
@@ -219,7 +225,7 @@ func (suite *FileBasedStoreTestSuite) TestListSendersByType_Empty() {
 
 func (suite *FileBasedStoreTestSuite) TestUpdateSender_ReturnsError() {
 	// Act
-	err := suite.store.updateSender(context.Background(), "any-id", common.NotificationSenderDTO{})
+	err := suite.store.updateSender(context.Background(), "any-id", tidnotificationsender.NotificationSenderDTO{})
 
 	// Assert
 	suite.Error(err)
@@ -240,20 +246,20 @@ func (suite *FileBasedStoreTestSuite) TestCreateMultipleSenders_WithProperties()
 	twilioSender := suite.createTestSender("twilio-001", "Twilio Production")
 
 	// Vonage sender with different properties
-	vonageProps := make([]cmodels.Property, 0, 3)
-	prop1, _ := cmodels.NewProperty("api_key", "test_api_key", false)
+	vonageProps := make([]providers.Property, 0, 3)
+	prop1, _ := providers.NewProperty("api_key", "test_api_key", false)
 	vonageProps = append(vonageProps, *prop1)
-	prop2, _ := cmodels.NewProperty("api_secret", "test_api_secret", true)
+	prop2, _ := providers.NewProperty("api_secret", "test_api_secret", true)
 	vonageProps = append(vonageProps, *prop2)
-	prop3, _ := cmodels.NewProperty("sender_id", "vonage_sender", false)
+	prop3, _ := providers.NewProperty("sender_id", "vonage_sender", false)
 	vonageProps = append(vonageProps, *prop3)
 
-	vonageSender := &common.NotificationSenderDTO{
+	vonageSender := &tidnotificationsender.NotificationSenderDTO{
 		ID:          "vonage-001",
 		Name:        "Vonage Production",
 		Description: "Vonage notification sender",
-		Type:        common.NotificationSenderTypeMessage,
-		Provider:    common.NotificationProviderTypeVonage,
+		Type:        tidnotificationsender.NotificationSenderTypeMessage,
+		Provider:    tidnotificationsender.NotificationProviderTypeVonage,
 		Properties:  vonageProps,
 	}
 

@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
+
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 )
 
 type HierarchyEnumeratorTestSuite struct {
@@ -24,10 +26,10 @@ func TestHierarchyEnumeratorTestSuite(t *testing.T) {
 }
 
 // basics returns a one-page listing of organization units with the given ids.
-func basics(ids ...string) []OrganizationUnitBasic {
-	out := make([]OrganizationUnitBasic, 0, len(ids))
+func basics(ids ...string) []tidou.OrganizationUnitBasic {
+	out := make([]tidou.OrganizationUnitBasic, 0, len(ids))
 	for _, id := range ids {
-		out = append(out, OrganizationUnitBasic{ID: id})
+		out = append(out, tidou.OrganizationUnitBasic{ID: id})
 	}
 	return out
 }

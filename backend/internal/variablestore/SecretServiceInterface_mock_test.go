@@ -9,6 +9,7 @@ import (
 	"time"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -324,7 +325,7 @@ func (_c *SecretServiceInterfaceMock_GetSecret_Call) RunAndReturn(run func(ctx c
 }
 
 // ListSecrets provides a mock function for the type SecretServiceInterfaceMock
-func (_mock *SecretServiceInterfaceMock) ListSecrets(ctx context.Context, q listQuery) (*SecretListResponse, *common.ServiceError) {
+func (_mock *SecretServiceInterfaceMock) ListSecrets(ctx context.Context, q variable.ListQuery) (*SecretListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, q)
 
 	if len(ret) == 0 {
@@ -333,17 +334,17 @@ func (_mock *SecretServiceInterfaceMock) ListSecrets(ctx context.Context, q list
 
 	var r0 *SecretListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, listQuery) (*SecretListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, variable.ListQuery) (*SecretListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, q)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, listQuery) *SecretListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, variable.ListQuery) *SecretListResponse); ok {
 		r0 = returnFunc(ctx, q)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*SecretListResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, listQuery) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, variable.ListQuery) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, q)
 	} else {
 		if ret.Get(1) != nil {
@@ -360,20 +361,20 @@ type SecretServiceInterfaceMock_ListSecrets_Call struct {
 
 // ListSecrets is a helper method to define mock.On call
 //   - ctx context.Context
-//   - q listQuery
+//   - q variable.ListQuery
 func (_e *SecretServiceInterfaceMock_Expecter) ListSecrets(ctx any, q any) *SecretServiceInterfaceMock_ListSecrets_Call {
 	return &SecretServiceInterfaceMock_ListSecrets_Call{Call: _e.mock.On("ListSecrets", ctx, q)}
 }
 
-func (_c *SecretServiceInterfaceMock_ListSecrets_Call) Run(run func(ctx context.Context, q listQuery)) *SecretServiceInterfaceMock_ListSecrets_Call {
+func (_c *SecretServiceInterfaceMock_ListSecrets_Call) Run(run func(ctx context.Context, q variable.ListQuery)) *SecretServiceInterfaceMock_ListSecrets_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 listQuery
+		var arg1 variable.ListQuery
 		if args[1] != nil {
-			arg1 = args[1].(listQuery)
+			arg1 = args[1].(variable.ListQuery)
 		}
 		run(
 			arg0,
@@ -388,7 +389,7 @@ func (_c *SecretServiceInterfaceMock_ListSecrets_Call) Return(secretListResponse
 	return _c
 }
 
-func (_c *SecretServiceInterfaceMock_ListSecrets_Call) RunAndReturn(run func(ctx context.Context, q listQuery) (*SecretListResponse, *common.ServiceError)) *SecretServiceInterfaceMock_ListSecrets_Call {
+func (_c *SecretServiceInterfaceMock_ListSecrets_Call) RunAndReturn(run func(ctx context.Context, q variable.ListQuery) (*SecretListResponse, *common.ServiceError)) *SecretServiceInterfaceMock_ListSecrets_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -11,6 +11,7 @@ import (
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -20,72 +21,72 @@ type entityTypeFileBasedStore struct {
 
 // Create implements declarative_resource.Storer interface for resource loader
 func (f *entityTypeFileBasedStore) Create(id string, data interface{}) error {
-	schema := data.(*EntityType)
+	schema := data.(*tidentitytype.EntityType)
 	return f.CreateEntityType(context.Background(), *schema)
 }
 
 // CreateEntityType implements entityTypeStoreInterface.
-func (f *entityTypeFileBasedStore) CreateEntityType(ctx context.Context, schema EntityType) error {
+func (f *entityTypeFileBasedStore) CreateEntityType(ctx context.Context, schema tidentitytype.EntityType) error {
 	return f.GenericFileBasedStore.Create(schema.ID, &schema)
 }
 
 // DeleteEntityTypeByID implements entityTypeStoreInterface.
-func (f *entityTypeFileBasedStore) DeleteEntityTypeByID(ctx context.Context, category TypeCategory,
+func (f *entityTypeFileBasedStore) DeleteEntityTypeByID(ctx context.Context, category tidentitytype.TypeCategory,
 	id string) error {
 	return errors.New("DeleteEntityTypeByID is not supported in file-based store")
 }
 
 // GetEntityTypeByID implements entityTypeStoreInterface.
-func (f *entityTypeFileBasedStore) GetEntityTypeByID(ctx context.Context, category TypeCategory,
-	schemaID string) (EntityType, error) {
+func (f *entityTypeFileBasedStore) GetEntityTypeByID(ctx context.Context, category tidentitytype.TypeCategory,
+	schemaID string) (tidentitytype.EntityType, error) {
 	data, err := f.GenericFileBasedStore.Get(schemaID)
 	if err != nil {
-		return EntityType{}, ErrEntityTypeNotFound
+		return tidentitytype.EntityType{}, ErrEntityTypeNotFound
 	}
-	schema, ok := data.(*EntityType)
+	schema, ok := data.(*tidentitytype.EntityType)
 	if !ok {
 		declarativeresource.LogTypeAssertionError("entity type", schemaID)
-		return EntityType{}, errors.New("entity type data corrupted")
+		return tidentitytype.EntityType{}, errors.New("entity type data corrupted")
 	}
 	if schema.Category != category {
-		return EntityType{}, ErrEntityTypeNotFound
+		return tidentitytype.EntityType{}, ErrEntityTypeNotFound
 	}
 	return *schema, nil
 }
 
 // GetEntityTypeByHandle implements entityTypeStoreInterface.
-func (f *entityTypeFileBasedStore) GetEntityTypeByHandle(ctx context.Context, category TypeCategory,
-	handle string) (EntityType, error) {
+func (f *entityTypeFileBasedStore) GetEntityTypeByHandle(ctx context.Context, category tidentitytype.TypeCategory,
+	handle string) (tidentitytype.EntityType, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
-		return EntityType{}, ErrEntityTypeNotFound
+		return tidentitytype.EntityType{}, ErrEntityTypeNotFound
 	}
 	for _, item := range list {
-		if schema, ok := item.Data.(*EntityType); ok {
+		if schema, ok := item.Data.(*tidentitytype.EntityType); ok {
 			if schema.Handle == handle && schema.Category == category {
 				return *schema, nil
 			}
 		}
 	}
-	return EntityType{}, ErrEntityTypeNotFound
+	return tidentitytype.EntityType{}, ErrEntityTypeNotFound
 }
 
 // GetEntityTypeList implements entityTypeStoreInterface.
 func (f *entityTypeFileBasedStore) GetEntityTypeList(
-	ctx context.Context, category TypeCategory, limit, offset int,
-) ([]EntityTypeListItem, error) {
+	ctx context.Context, category tidentitytype.TypeCategory, limit, offset int,
+) ([]tidentitytype.EntityTypeListItem, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
 	}
 
-	var schemaList []EntityTypeListItem
+	var schemaList []tidentitytype.EntityTypeListItem
 	for _, item := range list {
-		if schema, ok := item.Data.(*EntityType); ok {
+		if schema, ok := item.Data.(*tidentitytype.EntityType); ok {
 			if schema.Category != category {
 				continue
 			}
-			schemaList = append(schemaList, EntityTypeListItem{
+			schemaList = append(schemaList, tidentitytype.EntityTypeListItem{
 				ID:                    schema.ID,
 				Category:              schema.Category,
 				Handle:                schema.Handle,
@@ -107,7 +108,7 @@ func (f *entityTypeFileBasedStore) GetEntityTypeList(
 	start := offset
 	end := offset + limit
 	if start > len(schemaList) {
-		return []EntityTypeListItem{}, nil
+		return []tidentitytype.EntityTypeListItem{}, nil
 	}
 	if end > len(schemaList) {
 		end = len(schemaList)
@@ -118,14 +119,14 @@ func (f *entityTypeFileBasedStore) GetEntityTypeList(
 
 // GetEntityTypeListCount implements entityTypeStoreInterface.
 func (f *entityTypeFileBasedStore) GetEntityTypeListCount(ctx context.Context,
-	category TypeCategory) (int, error) {
+	category tidentitytype.TypeCategory) (int, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return 0, err
 	}
 	count := 0
 	for _, item := range list {
-		if schema, ok := item.Data.(*EntityType); ok {
+		if schema, ok := item.Data.(*tidentitytype.EntityType); ok {
 			if schema.Category == category {
 				count++
 			}
@@ -136,8 +137,8 @@ func (f *entityTypeFileBasedStore) GetEntityTypeListCount(ctx context.Context,
 
 // GetEntityTypeListByOUIDs implements entityTypeStoreInterface.
 func (f *entityTypeFileBasedStore) GetEntityTypeListByOUIDs(
-	ctx context.Context, category TypeCategory, ouIDs []string, limit, offset int,
-) ([]EntityTypeListItem, error) {
+	ctx context.Context, category tidentitytype.TypeCategory, ouIDs []string, limit, offset int,
+) ([]tidentitytype.EntityTypeListItem, error) {
 	ouIDSet := make(map[string]struct{}, len(ouIDs))
 	for _, id := range ouIDs {
 		ouIDSet[id] = struct{}{}
@@ -148,14 +149,14 @@ func (f *entityTypeFileBasedStore) GetEntityTypeListByOUIDs(
 		return nil, err
 	}
 
-	var filtered []EntityTypeListItem
+	var filtered []tidentitytype.EntityTypeListItem
 	for _, item := range list {
-		if schema, ok := item.Data.(*EntityType); ok {
+		if schema, ok := item.Data.(*tidentitytype.EntityType); ok {
 			if schema.Category != category {
 				continue
 			}
 			if _, exists := ouIDSet[schema.OUID]; exists {
-				filtered = append(filtered, EntityTypeListItem{
+				filtered = append(filtered, tidentitytype.EntityTypeListItem{
 					ID:                    schema.ID,
 					Category:              schema.Category,
 					Handle:                schema.Handle,
@@ -178,7 +179,7 @@ func (f *entityTypeFileBasedStore) GetEntityTypeListByOUIDs(
 	start := offset
 	end := offset + limit
 	if start > len(filtered) {
-		return []EntityTypeListItem{}, nil
+		return []tidentitytype.EntityTypeListItem{}, nil
 	}
 	if end > len(filtered) {
 		end = len(filtered)
@@ -189,7 +190,7 @@ func (f *entityTypeFileBasedStore) GetEntityTypeListByOUIDs(
 
 // GetEntityTypeListCountByOUIDs implements entityTypeStoreInterface.
 func (f *entityTypeFileBasedStore) GetEntityTypeListCountByOUIDs(ctx context.Context,
-	category TypeCategory, ouIDs []string) (int, error) {
+	category tidentitytype.TypeCategory, ouIDs []string) (int, error) {
 	ouIDSet := make(map[string]struct{}, len(ouIDs))
 	for _, id := range ouIDs {
 		ouIDSet[id] = struct{}{}
@@ -202,7 +203,7 @@ func (f *entityTypeFileBasedStore) GetEntityTypeListCountByOUIDs(ctx context.Con
 
 	count := 0
 	for _, item := range list {
-		if schema, ok := item.Data.(*EntityType); ok {
+		if schema, ok := item.Data.(*tidentitytype.EntityType); ok {
 			if schema.Category != category {
 				continue
 			}
@@ -216,19 +217,19 @@ func (f *entityTypeFileBasedStore) GetEntityTypeListCountByOUIDs(ctx context.Con
 }
 
 // UpdateEntityTypeByID implements entityTypeStoreInterface.
-func (f *entityTypeFileBasedStore) UpdateEntityTypeByID(ctx context.Context, category TypeCategory,
-	schemaID string, schema EntityType) error {
+func (f *entityTypeFileBasedStore) UpdateEntityTypeByID(ctx context.Context, category tidentitytype.TypeCategory,
+	schemaID string, schema tidentitytype.EntityType) error {
 	return errors.New("UpdateEntityTypeByID is not supported in file-based store")
 }
 
 // IsEntityTypeDeclarative returns true if the given schema id is present in the file-based
 // store under the given category.
-func (f *entityTypeFileBasedStore) IsEntityTypeDeclarative(category TypeCategory, schemaID string) bool {
+func (f *entityTypeFileBasedStore) IsEntityTypeDeclarative(category tidentitytype.TypeCategory, schemaID string) bool {
 	data, err := f.GenericFileBasedStore.Get(schemaID)
 	if err != nil {
 		return false
 	}
-	schema, ok := data.(*EntityType)
+	schema, ok := data.(*tidentitytype.EntityType)
 	if !ok {
 		return false
 	}
@@ -237,7 +238,7 @@ func (f *entityTypeFileBasedStore) IsEntityTypeDeclarative(category TypeCategory
 
 // GetDisplayAttributesByHandles retrieves display attributes for a list of entity type handles within a category.
 func (f *entityTypeFileBasedStore) GetDisplayAttributesByHandles(
-	ctx context.Context, category TypeCategory, handles []string,
+	ctx context.Context, category tidentitytype.TypeCategory, handles []string,
 ) (map[string]string, error) {
 	if len(handles) == 0 {
 		return map[string]string{}, nil
@@ -255,7 +256,7 @@ func (f *entityTypeFileBasedStore) GetDisplayAttributesByHandles(
 
 	displayAttrs := make(map[string]string, len(handles))
 	for _, item := range list {
-		if schema, ok := item.Data.(*EntityType); ok {
+		if schema, ok := item.Data.(*tidentitytype.EntityType); ok {
 			if schema.Category != category {
 				continue
 			}

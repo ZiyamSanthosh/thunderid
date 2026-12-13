@@ -15,10 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/agent/model"
 	"github.com/thunder-id/thunderid/internal/entity"
 	"github.com/thunder-id/thunderid/internal/entitytype"
-	"github.com/thunder-id/thunderid/internal/identitygovernance"
 	"github.com/thunder-id/thunderid/internal/inboundclient"
 	inboundmodel "github.com/thunder-id/thunderid/internal/inboundclient/model"
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
@@ -26,6 +24,9 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
@@ -121,9 +122,9 @@ func (s *AgentServiceAuditTestSuite) reset() {
 	s.governance = identitygovernancemock.NewIdentityGovernanceServiceInterfaceMock(s.T())
 	// The agent's type sits in the agent's organization unit, so the placement check passes.
 	s.types = entitytypemock.NewEntityTypeServiceInterfaceMock(s.T())
-	s.types.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryAgent, mock.Anything).
-		Maybe().Return(&entitytype.EntityType{Handle: testAgentType, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
-	s.types.On("GetAttributes", mock.Anything, entitytype.TypeCategoryAgent, mock.Anything, mock.Anything).
+	s.types.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything).
+		Maybe().Return(&tidentitytype.EntityType{Handle: testAgentType, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
+	s.types.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything, mock.Anything).
 		Maybe().Return([]entitytype.AttributeInfo{}, (*tidcommon.ServiceError)(nil))
 	s.service = &agentService{
 		logger:               log.GetLogger().With(log.String(log.LoggerKeyComponentName, "AgentService")),
@@ -219,9 +220,9 @@ func confidentialAgent() *providers.Agent {
 }
 
 // updateRequest is a full replacement of the agent that keeps it confidential with a new client secret.
-func updateRequest() *model.UpdateAgentRequest {
+func updateRequest() *tidagent.UpdateAgentRequest {
 	agent := confidentialAgent()
-	return &model.UpdateAgentRequest{
+	return &tidagent.UpdateAgentRequest{
 		Type:              agent.Type,
 		OUID:              agent.OUID,
 		Attributes:        agent.Attributes,
@@ -349,7 +350,7 @@ func (s *AgentServiceAuditTestSuite) TestUpdateAgent_PublishesOneEventPerAttempt
 				s.entities.On("UpdateSystemCredentials", mock.Anything, testAgentID, mock.Anything).
 					Return(nil).Once()
 				s.governance.EXPECT().ReadEntityAccess(mock.Anything, mock.Anything).
-					Return(identitygovernance.AccessRead{
+					Return(tidgovernance.AccessRead{
 						Status: providers.AccessStatusReport{Value: providers.AccessStatusActive},
 					}).Once()
 				s.ouHandleRead()

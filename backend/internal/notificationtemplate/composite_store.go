@@ -9,6 +9,7 @@ import (
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 )
 
 // compositeStore merges file-declared and DB templates. Reads merge; writes hit the DB; declared
@@ -30,7 +31,11 @@ func (c *compositeStore) CreateTemplate(ctx context.Context, t templateDAO) erro
 }
 
 // GetTemplate checks the database store first, then falls back to the file store.
-func (c *compositeStore) GetTemplate(ctx context.Context, channel ChannelType, id string) (templateDAO, error) {
+func (c *compositeStore) GetTemplate(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	id string,
+) (templateDAO, error) {
 	return declarativeresource.CompositeGetHelper(
 		func() (templateDAO, error) { return c.dbStore.GetTemplate(ctx, channel, id) },
 		func() (templateDAO, error) { return c.fileStore.GetTemplate(ctx, channel, id) },
@@ -40,7 +45,11 @@ func (c *compositeStore) GetTemplate(ctx context.Context, channel ChannelType, i
 
 // GetTemplateByHandle checks the file store first so a declared template wins on a duplicate handle,
 // matching the merged list; it then falls back to the database store.
-func (c *compositeStore) GetTemplateByHandle(ctx context.Context, channel ChannelType, handle string) (
+func (c *compositeStore) GetTemplateByHandle(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	handle string,
+) (
 	templateDAO, error) {
 	return declarativeresource.CompositeGetHelper(
 		func() (templateDAO, error) { return c.fileStore.GetTemplateByHandle(ctx, channel, handle) },
@@ -50,7 +59,11 @@ func (c *compositeStore) GetTemplateByHandle(ctx context.Context, channel Channe
 }
 
 // ListTemplates returns a page over the merged set, rejecting a source that exceeds the composite cap.
-func (c *compositeStore) ListTemplates(ctx context.Context, channel ChannelType, limit, offset int) (
+func (c *compositeStore) ListTemplates(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	limit, offset int,
+) (
 	[]templateDAO, error) {
 	merged, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		cappedCount(ctx, channel, c.fileStore.CountTemplates),
@@ -72,7 +85,7 @@ func (c *compositeStore) ListTemplates(ctx context.Context, channel ChannelType,
 }
 
 // CountTemplates returns the merged count, rejecting a source that exceeds the composite cap.
-func (c *compositeStore) CountTemplates(ctx context.Context, channel ChannelType) (int, error) {
+func (c *compositeStore) CountTemplates(ctx context.Context, channel tidnotificationtemplate.ChannelType) (int, error) {
 	merged, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		cappedCount(ctx, channel, c.fileStore.CountTemplates),
 		cappedCount(ctx, channel, c.dbStore.CountTemplates),
@@ -94,28 +107,44 @@ func (c *compositeStore) CountTemplates(ctx context.Context, channel ChannelType
 
 // ListTemplatesByOUIDs returns a page over the merged set of templates the given organization units own,
 // rejecting a source that exceeds the composite cap.
-func (c *compositeStore) ListTemplatesByOUIDs(ctx context.Context, channel ChannelType, ouIDs []string,
-	limit, offset int) ([]templateDAO, error) {
+func (c *compositeStore) ListTemplatesByOUIDs(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	ouIDs []string,
+	limit, offset int,
+) ([]templateDAO, error) {
 	return mergedPage(c.ouSources(ctx, channel, ouIDs), limit, offset)
 }
 
 // CountTemplatesByOUIDs returns the merged count of templates the given organization units own, rejecting a
 // source that exceeds the composite cap.
-func (c *compositeStore) CountTemplatesByOUIDs(ctx context.Context, channel ChannelType, ouIDs []string) (
+func (c *compositeStore) CountTemplatesByOUIDs(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	ouIDs []string,
+) (
 	int, error) {
 	return mergedCount(c.ouSources(ctx, channel, ouIDs))
 }
 
 // ListTemplatesByProject returns a page over the merged set of templates in a project, rejecting a
 // source that exceeds the composite cap.
-func (c *compositeStore) ListTemplatesByProject(ctx context.Context, channel ChannelType, projectID string,
-	limit, offset int) ([]templateDAO, error) {
+func (c *compositeStore) ListTemplatesByProject(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	projectID string,
+	limit, offset int,
+) ([]templateDAO, error) {
 	return mergedPage(c.projectSources(ctx, channel, projectID), limit, offset)
 }
 
 // CountTemplatesByProject returns the merged count of templates in a project, rejecting a source that
 // exceeds the composite cap.
-func (c *compositeStore) CountTemplatesByProject(ctx context.Context, channel ChannelType, projectID string) (
+func (c *compositeStore) CountTemplatesByProject(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	projectID string,
+) (
 	int, error) {
 	return mergedCount(c.projectSources(ctx, channel, projectID))
 }
@@ -127,7 +156,11 @@ type templateSources struct {
 }
 
 // ouSources reads the templates of a channel the given organization units own.
-func (c *compositeStore) ouSources(ctx context.Context, channel ChannelType, ouIDs []string) templateSources {
+func (c *compositeStore) ouSources(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	ouIDs []string,
+) templateSources {
 	return templateSources{
 		countFile: func() (int, error) { return c.fileStore.CountTemplatesByOUIDs(ctx, channel, ouIDs) },
 		countDB:   func() (int, error) { return c.dbStore.CountTemplatesByOUIDs(ctx, channel, ouIDs) },
@@ -141,7 +174,7 @@ func (c *compositeStore) ouSources(ctx context.Context, channel ChannelType, ouI
 }
 
 // projectSources reads the templates of a channel in a project.
-func (c *compositeStore) projectSources(ctx context.Context, channel ChannelType,
+func (c *compositeStore) projectSources(ctx context.Context, channel tidnotificationtemplate.ChannelType,
 	projectID string) templateSources {
 	return templateSources{
 		countFile: func() (int, error) { return c.fileStore.CountTemplatesByProject(ctx, channel, projectID) },
@@ -195,7 +228,11 @@ func (c *compositeStore) UpdateTemplate(ctx context.Context, t templateDAO) erro
 // DeleteTemplate refuses a declared template and otherwise deletes from the DB. Only a not-found
 // file-store lookup falls through to the DB delete; any other error is returned so a transient
 // file-store failure is not misread as "not declared".
-func (c *compositeStore) DeleteTemplate(ctx context.Context, channel ChannelType, id string) error {
+func (c *compositeStore) DeleteTemplate(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	id string,
+) error {
 	_, err := c.fileStore.GetTemplate(ctx, channel, id)
 	if err == nil {
 		return errDeclarativeTemplate
@@ -207,7 +244,11 @@ func (c *compositeStore) DeleteTemplate(ctx context.Context, channel ChannelType
 }
 
 // IsHandleExists checks both stores.
-func (c *compositeStore) IsHandleExists(ctx context.Context, channel ChannelType, handle string) (bool, error) {
+func (c *compositeStore) IsHandleExists(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	handle string,
+) (bool, error) {
 	return declarativeresource.CompositeBooleanCheckHelper(
 		func() (bool, error) { return c.fileStore.IsHandleExists(ctx, channel, handle) },
 		func() (bool, error) { return c.dbStore.IsHandleExists(ctx, channel, handle) },
@@ -234,8 +275,8 @@ func mergeTemplatesByHandle(declared, dbItems []templateDAO) []templateDAO {
 }
 
 // cappedCount wraps a channel count, capping it at MaxCompositeStoreRecords.
-func cappedCount(ctx context.Context, channel ChannelType,
-	fn func(context.Context, ChannelType) (int, error)) func() (int, error) {
+func cappedCount(ctx context.Context, channel tidnotificationtemplate.ChannelType,
+	fn func(context.Context, tidnotificationtemplate.ChannelType) (int, error)) func() (int, error) {
 	return func() (int, error) {
 		count, err := fn(ctx, channel)
 		if err != nil {

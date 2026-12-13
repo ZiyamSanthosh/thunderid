@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/application/model"
 	"github.com/thunder-id/thunderid/internal/entity"
 	"github.com/thunder-id/thunderid/internal/inboundclient"
 	"github.com/thunder-id/thunderid/internal/sharing"
@@ -21,6 +20,9 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
@@ -87,9 +89,9 @@ func adminContext() context.Context {
 }
 
 // confidentialApplication is an application whose OAuth client authenticates with a client secret.
-func confidentialApplication() *model.ApplicationDTO {
-	return &model.ApplicationDTO{
-		Type: model.ApplicationTypeFullStack,
+func confidentialApplication() *tidapplication.ApplicationDTO {
+	return &tidapplication.ApplicationDTO{
+		Type: tidapplication.ApplicationTypeFullStack,
 		Name: "Audited App",
 		OUID: testOUID,
 		InboundAuthProfile: providers.InboundAuthProfile{
@@ -159,13 +161,13 @@ func (suite *ServiceTestSuite) TestCreateApplication_PublishesTheCreatedApplicat
 func (suite *ServiceTestSuite) TestCreateApplication_PublishesTheSameNameWhenItFails() {
 	cases := []struct {
 		name    string
-		app     func() *model.ApplicationDTO
+		app     func() *tidapplication.ApplicationDTO
 		arrange func(service *applicationService)
 		outcome audit.Outcome
 	}{
 		{
 			name: "the request has no name",
-			app: func() *model.ApplicationDTO {
+			app: func() *tidapplication.ApplicationDTO {
 				app := confidentialApplication()
 				app.Name = ""
 				return app
@@ -400,7 +402,7 @@ const testRegeneratedSecret = "regenerated-client-secret-0123456789"
 func regeneratesThroughTheHolder(service *applicationService, entities *entitymock.EntityServiceInterfaceMock) {
 	entities.EXPECT().RegenerateClientSecret(mock.Anything, providers.EntityCategoryApp, mock.Anything).
 		RunAndReturn(func(ctx context.Context, _ providers.EntityCategory, appID string) (
-			*entity.ClientSecretRegeneration, *tidcommon.ServiceError) {
+			*tidentity.ClientSecretRegeneration, *tidcommon.ServiceError) {
 			if svcErr := service.ValidateClientSecretRegeneration(ctx, appID); svcErr != nil {
 				return nil, svcErr
 			}
@@ -408,7 +410,7 @@ func regeneratesThroughTheHolder(service *applicationService, entities *entitymo
 				[]byte(`{"clientSecret":"`+testRegeneratedSecret+`"}`)); err != nil {
 				return nil, &tidcommon.InternalServerError
 			}
-			return &entity.ClientSecretRegeneration{ClientSecret: testRegeneratedSecret}, nil
+			return &tidentity.ClientSecretRegeneration{ClientSecret: testRegeneratedSecret}, nil
 		}).Maybe()
 }
 
@@ -493,8 +495,8 @@ func (suite *ServiceTestSuite) requireOnlySharingPolicyEvent(events []publishedE
 }
 
 // ownPolicy is a policy of the application under test.
-func ownPolicy() sharing.Policy {
-	return sharing.Policy{ID: "p1", ResourceType: ApplicationSharingType, ResourceID: testServiceAppID}
+func ownPolicy() tidsharing.Policy {
+	return tidsharing.Policy{ID: "p1", ResourceType: ApplicationSharingType, ResourceID: testServiceAppID}
 }
 
 func (suite *ServiceTestSuite) TestCreateSharingPolicy_PublishesOneEventPerAttempt() {
@@ -516,7 +518,7 @@ func (suite *ServiceTestSuite) TestCreateSharingPolicy_PublishesOneEventPerAttem
 			name: "the framework refuses a second policy for the unit",
 			arrange: func(sharingMock *sharingmock.SharingServiceInterfaceMock) {
 				sharingMock.EXPECT().CreatePolicy(mock.Anything, ApplicationSharingType, testServiceAppID,
-					"owner-ou", mock.Anything).Return(sharing.Policy{}, &sharing.ErrorPolicyExists).Once()
+					"owner-ou", mock.Anything).Return(tidsharing.Policy{}, &sharing.ErrorPolicyExists).Once()
 			},
 			outcome: audit.OutcomeFailed("app_1053"),
 		},
@@ -528,7 +530,7 @@ func (suite *ServiceTestSuite) TestCreateSharingPolicy_PublishesOneEventPerAttem
 			service.bus = bus
 			tc.arrange(sharingMock)
 
-			_, svcErr := service.CreateSharingPolicy(adminContext(), testServiceAppID, sharing.PolicyRequest{})
+			_, svcErr := service.CreateSharingPolicy(adminContext(), testServiceAppID, tidsharing.PolicyRequest{})
 
 			suite.Equal(tc.outcome == audit.OutcomeSucceeded, svcErr == nil)
 			suite.requireOnlySharingPolicyEvent(published(), audit.EventApplicationSharingPolicyCreate,
@@ -540,7 +542,7 @@ func (suite *ServiceTestSuite) TestCreateSharingPolicy_PublishesOneEventPerAttem
 func (suite *ServiceTestSuite) TestUpdateSharingPolicy_PublishesOneEventPerAttempt() {
 	cases := []struct {
 		name    string
-		policy  sharing.Policy
+		policy  tidsharing.Policy
 		arrange func(*sharingmock.SharingServiceInterfaceMock)
 		outcome audit.Outcome
 	}{
@@ -554,7 +556,7 @@ func (suite *ServiceTestSuite) TestUpdateSharingPolicy_PublishesOneEventPerAttem
 		},
 		{
 			name:    "the policy belongs to another application",
-			policy:  sharing.Policy{ID: "p1", ResourceType: ApplicationSharingType, ResourceID: "other"},
+			policy:  tidsharing.Policy{ID: "p1", ResourceType: ApplicationSharingType, ResourceID: "other"},
 			arrange: func(*sharingmock.SharingServiceInterfaceMock) {},
 			outcome: audit.OutcomeFailed("app_1052"),
 		},
@@ -567,7 +569,7 @@ func (suite *ServiceTestSuite) TestUpdateSharingPolicy_PublishesOneEventPerAttem
 			sharingMock.EXPECT().GetPolicy(mock.Anything, "p1").Return(tc.policy, nil).Once()
 			tc.arrange(sharingMock)
 
-			_, svcErr := service.UpdateSharingPolicy(adminContext(), testServiceAppID, "p1", sharing.PolicyRequest{})
+			_, svcErr := service.UpdateSharingPolicy(adminContext(), testServiceAppID, "p1", tidsharing.PolicyRequest{})
 
 			suite.Equal(tc.outcome == audit.OutcomeSucceeded, svcErr == nil)
 			suite.requireOnlySharingPolicyEvent(published(), audit.EventApplicationSharingPolicyUpdate,
@@ -581,7 +583,7 @@ func (suite *ServiceTestSuite) TestDeleteSharingPolicy_PublishesOneEventPerAttem
 	declared.Declared = true
 	cases := []struct {
 		name    string
-		policy  sharing.Policy
+		policy  tidsharing.Policy
 		arrange func(*sharingmock.SharingServiceInterfaceMock)
 		outcome audit.Outcome
 	}{
@@ -622,12 +624,12 @@ func (suite *ServiceTestSuite) TestDeleteSharingPolicy_PublishesOneEventPerAttem
 func (suite *ServiceTestSuite) TestDeleteSharingPolicy_PublishesNothingForAMissingPolicy() {
 	for _, tc := range []struct {
 		name   string
-		policy sharing.Policy
+		policy tidsharing.Policy
 		err    *tidcommon.ServiceError
 	}{
 		{name: "no policy has the ID", err: &sharing.ErrorPolicyNotFound},
 		{name: "the policy belongs to another application",
-			policy: sharing.Policy{ID: "p1", ResourceType: ApplicationSharingType, ResourceID: "other"}},
+			policy: tidsharing.Policy{ID: "p1", ResourceType: ApplicationSharingType, ResourceID: "other"}},
 	} {
 		suite.Run(tc.name, func() {
 			service, sharingMock := suite.sharingTestService()
@@ -659,7 +661,7 @@ func (suite *ServiceTestSuite) TestRegenerateClientSecret_RecordsAnAccessDenialW
 }
 
 // regeneratedSecret reads the secret out of a regeneration's result, empty when it failed.
-func regeneratedSecret(regenerated *model.ClientSecretResponse, svcErr *tidcommon.ServiceError) (
+func regeneratedSecret(regenerated *tidapplication.ClientSecretResponse, svcErr *tidcommon.ServiceError) (
 	string, *tidcommon.ServiceError) {
 	if regenerated == nil {
 		return "", svcErr

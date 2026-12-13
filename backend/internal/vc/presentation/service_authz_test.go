@@ -13,6 +13,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/sysauthzmock"
 )
@@ -61,7 +62,9 @@ func (s *DefinitionAuthzTestSuite) SetupTest() {
 
 func (s *DefinitionAuthzTestSuite) stored(ouID string) {
 	s.store.On("GetPresentationDefinitionByID", mock.Anything, authzConfigID).
-		Return(&PresentationDefinitionDTO{ID: authzConfigID, Handle: "cfg", VCT: "vct", OUID: ouID}, nil).Maybe()
+		Return(&tidpresentation.PresentationDefinitionDTO{ID: authzConfigID, Handle: "cfg", VCT: "vct", OUID: ouID},
+			nil).
+		Maybe()
 }
 
 func (s *DefinitionAuthzTestSuite) TestGet_OtherOU() {
@@ -77,8 +80,16 @@ func (s *DefinitionAuthzTestSuite) TestUpdate_MoveToOtherOU() {
 	expectOwnOUOnly(s.authz, security.ActionUpdateVC)
 	s.stored(authzOwnOU)
 
-	_, svcErr := s.svc.UpdatePresentationDefinition(context.Background(), authzConfigID,
-		&PresentationDefinitionDTO{Handle: "cfg", VCT: "vct", OUID: authzOtherOU, TrustedAuthorities: testCA(s.T())})
+	_, svcErr := s.svc.UpdatePresentationDefinition(
+		context.Background(),
+		authzConfigID,
+		&tidpresentation.PresentationDefinitionDTO{
+			Handle:             "cfg",
+			VCT:                "vct",
+			OUID:               authzOtherOU,
+			TrustedAuthorities: testCA(s.T()),
+		},
+	)
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
 	s.store.AssertNotCalled(s.T(), "UpdatePresentationDefinition", mock.Anything, mock.Anything)
@@ -97,7 +108,7 @@ func (s *DefinitionAuthzTestSuite) TestDelete_OtherOU() {
 func (s *DefinitionAuthzTestSuite) TestListSummaries_OwnOUOnly() {
 	expectOwnOUOnly(s.authz, security.ActionListVCs)
 	s.store.On("ListPresentationDefinitionSummariesByOUID", mock.Anything, authzOwnOU).
-		Return([]PresentationDefinitionList{
+		Return([]tidpresentation.PresentationDefinitionList{
 			{ID: "cfg-own", OUID: authzOwnOU},
 		}, nil)
 
@@ -111,7 +122,7 @@ func (s *DefinitionAuthzTestSuite) TestListSummaries_OwnOUOnly() {
 func (s *DefinitionAuthzTestSuite) TestGetByHandle_OtherOU() {
 	expectOwnOUOnly(s.authz, security.ActionReadVC)
 	s.store.On("GetPresentationDefinitionByHandle", mock.Anything, "cfg").
-		Return(&PresentationDefinitionDTO{ID: authzConfigID, OUID: authzOtherOU}, nil)
+		Return(&tidpresentation.PresentationDefinitionDTO{ID: authzConfigID, OUID: authzOtherOU}, nil)
 
 	_, svcErr := s.svc.GetPresentationDefinitionByHandle(context.Background(), "cfg")
 	s.Require().NotNil(svcErr)
@@ -121,7 +132,7 @@ func (s *DefinitionAuthzTestSuite) TestGetByHandle_OtherOU() {
 func (s *DefinitionAuthzTestSuite) TestGetByHandle_OtherOUInRuntimeContext() {
 	expectOwnOUOnly(s.authz, security.ActionReadVC)
 	s.store.On("GetPresentationDefinitionByHandle", mock.Anything, "cfg").
-		Return(&PresentationDefinitionDTO{ID: authzConfigID, OUID: authzOtherOU}, nil)
+		Return(&tidpresentation.PresentationDefinitionDTO{ID: authzConfigID, OUID: authzOtherOU}, nil)
 
 	dto, svcErr := s.svc.GetPresentationDefinitionByHandle(security.WithRuntimeContext(context.Background()), "cfg")
 	s.Require().Nil(svcErr)
@@ -132,7 +143,7 @@ func (s *DefinitionAuthzTestSuite) TestListSummaries_OwnAndParentOUs() {
 	s.authz.On("GetAccessibleResources", mock.Anything, security.ActionListVCs, security.ResourceTypeOU).
 		Return(&sysauthz.AccessibleResources{IDs: []string{authzOwnOU, "ou-parent"}}, nil)
 	s.store.On("ListPresentationDefinitionSummaries", mock.Anything).
-		Return([]PresentationDefinitionList{
+		Return([]tidpresentation.PresentationDefinitionList{
 			{ID: "cfg-own", OUID: authzOwnOU},
 			{ID: "cfg-parent", OUID: "ou-parent"},
 			{ID: "cfg-other", OUID: authzOtherOU},

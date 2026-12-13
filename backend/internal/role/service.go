@@ -14,6 +14,11 @@ import (
 	"slices"
 	"strings"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidrevocation "github.com/thunder-id/thunderid/pkg/thunderid/services/revocation"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -42,36 +47,43 @@ const loggerComponentName = "RoleMgtService"
 // RoleServiceInterface defines the interface for the role service.
 type RoleServiceInterface interface {
 	GetRoleList(ctx context.Context, limit, offset int, filters map[string]interface{}) (
-		*RoleList, *tidcommon.ServiceError)
+		*tidrole.RoleList, *tidcommon.ServiceError)
 	GetRoleListByProject(ctx context.Context, projectID string, limit, offset int,
-		filters map[string]interface{}) (*RoleList, *tidcommon.ServiceError)
+		filters map[string]interface{}) (*tidrole.RoleList, *tidcommon.ServiceError)
 	// ProjectHasRoles reports whether any role, runtime or declared, belongs to the project.
 	ProjectHasRoles(ctx context.Context, projectID string) (bool, *tidcommon.ServiceError)
-	CreateRole(ctx context.Context, role RoleCreationDetail) (
-		*RoleWithPermissionsAndAssignments, *tidcommon.ServiceError)
-	GetRoleWithPermissions(ctx context.Context, id string) (*RoleWithPermissions, *tidcommon.ServiceError)
-	GetRoleInOU(ctx context.Context, id, ouID string) (*RoleWithPermissions, *tidcommon.ServiceError)
+	CreateRole(ctx context.Context, role tidrole.RoleCreationDetail) (
+		*tidrole.RoleWithPermissionsAndAssignments, *tidcommon.ServiceError)
+	GetRoleWithPermissions(ctx context.Context, id string) (*tidrole.RoleWithPermissions, *tidcommon.ServiceError)
+	GetRoleInOU(ctx context.Context, id, ouID string) (*tidrole.RoleWithPermissions, *tidcommon.ServiceError)
 	// GetRolesByIDs reads the roles with the given IDs, keyed by ID. An ID naming no role is left out.
-	GetRolesByIDs(ctx context.Context, ids []string) (map[string]*Role, *tidcommon.ServiceError)
-	GetRolesByNames(ctx context.Context, names []string, ouID string) (map[string][]*Role, *tidcommon.ServiceError)
-	GetRolesByPermission(ctx context.Context, resourceServerID, permission string) ([]Role, *tidcommon.ServiceError)
-	UpdateRoleWithPermissions(ctx context.Context, id string, role RoleUpdateDetail) (
-		*RoleWithPermissions, *tidcommon.ServiceError)
+	GetRolesByIDs(ctx context.Context, ids []string) (map[string]*tidrole.Role, *tidcommon.ServiceError)
+	GetRolesByNames(
+		ctx context.Context,
+		names []string,
+		ouID string,
+	) (map[string][]*tidrole.Role, *tidcommon.ServiceError)
+	GetRolesByPermission(
+		ctx context.Context,
+		resourceServerID, permission string,
+	) ([]tidrole.Role, *tidcommon.ServiceError)
+	UpdateRoleWithPermissions(ctx context.Context, id string, role tidrole.RoleUpdateDetail) (
+		*tidrole.RoleWithPermissions, *tidcommon.ServiceError)
 	DeleteRole(ctx context.Context, id string) *tidcommon.ServiceError
 	// ValidateDeleteRole reports whether the role may be deleted and returns what the deletion revokes.
-	ValidateDeleteRole(ctx context.Context, id string) (*revocation.AccessRevocationTarget, *tidcommon.ServiceError)
+	ValidateDeleteRole(ctx context.Context, id string) (*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError)
 	// ValidateUpdateRolePermissions reports whether the permissions may be replaced and what that revokes.
-	ValidateUpdateRolePermissions(ctx context.Context, id string, permissions []ResourcePermissions) (
-		*revocation.AccessRevocationTarget, *tidcommon.ServiceError)
+	ValidateUpdateRolePermissions(ctx context.Context, id string, permissions []tidrole.ResourcePermissions) (
+		*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError)
 	// ValidateGroupDeletion reports whether the group may be deleted and returns what the deletion revokes.
 	ValidateGroupDeletion(ctx context.Context, groupID string) (
-		*revocation.AccessRevocationTarget, *tidcommon.ServiceError)
+		*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError)
 	// ValidateGroupMembershipRemoval reports whether the member may be removed and returns what that revokes.
 	ValidateGroupMembershipRemoval(ctx context.Context, groupID, memberID string) (
-		*revocation.AccessRevocationTarget, *tidcommon.ServiceError)
+		*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError)
 	// GetUnshareRevocationTarget returns what unsharing the role from the organization unit revokes.
 	GetUnshareRevocationTarget(ctx context.Context, id, ouID string) (
-		*revocation.AccessRevocationTarget, *tidcommon.ServiceError)
+		*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError)
 	IsRoleDeclarative(ctx context.Context, id string) (bool, *tidcommon.ServiceError)
 	// GetAuthorizedPermissionsByResourceServer counts only the assignments made in assignmentOUID
 	// when one is given, and assignments made anywhere otherwise.
@@ -90,12 +102,12 @@ type RoleServiceInterface interface {
 	// than checks.
 	GetAllPermissions(
 		ctx context.Context, entityID string, groupIDs []string,
-	) (security.PermissionSet, *tidcommon.ServiceError)
+	) (tidservices.PermissionSet, *tidcommon.ServiceError)
 	// GetUsablePermissions returns the permissions GetAllPermissions does, counting for each organization unit the
 	// roles are assigned in only those of the resource servers that unit may use.
 	GetUsablePermissions(
 		ctx context.Context, entityID string, groupIDs []string,
-	) (security.PermissionSet, *tidcommon.ServiceError)
+	) (tidservices.PermissionSet, *tidcommon.ServiceError)
 	// GetUserRoles returns the names of the roles assigned to the entity directly or through its
 	// groups, counting only the assignments made in assignmentOUID when one is given, or else in the
 	// sign-in boundary's organization unit when the context carries one.
@@ -103,24 +115,24 @@ type RoleServiceInterface interface {
 		ctx context.Context, entityID string, groupIDs []string, assignmentOUID string,
 	) ([]string, *tidcommon.ServiceError)
 	ResolveRoleOUHandle(
-		ctx context.Context, role *RoleWithPermissionsAndAssignments,
+		ctx context.Context, role *tidrole.RoleWithPermissionsAndAssignments,
 	) *tidcommon.ServiceError
 	GetResourceDependencies(
-		ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error)
+		ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error)
 	CascadeDeleteDependencies(ctx context.Context, resourceType, id string) (int, error)
 
 	// Sharing policies decide which organization units a role is shared with.
-	CreateSharingPolicy(ctx context.Context, roleID string, req sharing.PolicyRequest) (
-		sharing.Policy, *tidcommon.ServiceError)
+	CreateSharingPolicy(ctx context.Context, roleID string, req tidsharing.PolicyRequest) (
+		tidsharing.Policy, *tidcommon.ServiceError)
 	GetSharingPolicy(ctx context.Context, roleID, policyID string) (
-		sharing.Policy, *tidcommon.ServiceError)
+		tidsharing.Policy, *tidcommon.ServiceError)
 	ListSharingPolicies(ctx context.Context, roleID string, limit, offset int) (
-		sharing.PolicyList, *tidcommon.ServiceError)
-	UpdateSharingPolicy(ctx context.Context, roleID, policyID string, req sharing.PolicyRequest) (
-		sharing.Policy, *tidcommon.ServiceError)
+		tidsharing.PolicyList, *tidcommon.ServiceError)
+	UpdateSharingPolicy(ctx context.Context, roleID, policyID string, req tidsharing.PolicyRequest) (
+		tidsharing.Policy, *tidcommon.ServiceError)
 	DeleteSharingPolicy(ctx context.Context, roleID, policyID string) *tidcommon.ServiceError
 	ResolveSharingOverlay(ctx context.Context, roleID, ouID string) (
-		sharing.ResolvedOverlay, *tidcommon.ServiceError)
+		tidsharing.ResolvedOverlay, *tidcommon.ServiceError)
 }
 
 // roleService is the default implementation of the RoleServiceInterface.
@@ -183,7 +195,7 @@ func newRoleService(
 // owns, followed by the ones shared with it.
 func (rs *roleService) GetRoleList(
 	ctx context.Context, limit, offset int, filters map[string]interface{},
-) (*RoleList, *tidcommon.ServiceError) {
+) (*tidrole.RoleList, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
 	if err := validatePaginationParams(limit, offset); err != nil {
@@ -199,14 +211,14 @@ func (rs *roleService) GetRoleList(
 		return nil, svcErr
 	}
 	if !visible {
-		return &RoleList{
-			Roles:      []Role{},
+		return &tidrole.RoleList{
+			Roles:      []tidrole.Role{},
 			StartIndex: offset + 1,
 			Links:      utils.BuildPaginationLinks("/roles", limit, offset, 0, utils.FilterQueryParam(filters)),
 		}, nil
 	}
 
-	var roles []Role
+	var roles []tidrole.Role
 	var totalCount int
 	if ouID != "" {
 		// With a filter, or without one for a caller confined to an organization unit, the list is what that
@@ -241,7 +253,7 @@ func (rs *roleService) GetRoleList(
 	rs.resolveRoleOUHandles(ctx, roles)
 	rs.markManagedRoles(ctx, roles)
 
-	response := &RoleList{
+	response := &tidrole.RoleList{
 		TotalResults: totalCount,
 		Roles:        roles,
 		StartIndex:   offset + 1,
@@ -256,7 +268,7 @@ func (rs *roleService) GetRoleList(
 // when the filter names one. A project that does not exist has none.
 func (rs *roleService) GetRoleListByProject(
 	ctx context.Context, projectID string, limit, offset int, filters map[string]interface{},
-) (*RoleList, *tidcommon.ServiceError) {
+) (*tidrole.RoleList, *tidcommon.ServiceError) {
 	if err := validatePaginationParams(limit, offset); err != nil {
 		return nil, err
 	}
@@ -271,8 +283,8 @@ func (rs *roleService) GetRoleListByProject(
 		return nil, svcErr
 	}
 	if projectID == "" || !visible {
-		return &RoleList{
-			Roles:      []Role{},
+		return &tidrole.RoleList{
+			Roles:      []tidrole.Role{},
 			StartIndex: offset + 1,
 			Links:      utils.BuildPaginationLinks("/roles", limit, offset, 0, extraQuery),
 		}, nil
@@ -302,7 +314,7 @@ func (rs *roleService) GetRoleListByProject(
 	rs.resolveRoleOUHandles(ctx, roles)
 	rs.markManagedRoles(ctx, roles)
 
-	return &RoleList{
+	return &tidrole.RoleList{
 		TotalResults: totalCount,
 		Roles:        roles,
 		StartIndex:   offset + 1,
@@ -328,7 +340,7 @@ func (rs *roleService) ProjectHasRoles(ctx context.Context, projectID string) (b
 
 // resolveRoleOUHandles fills in the handle of each listed role's organization unit. A failure to read the
 // handles leaves them out rather than failing the listing.
-func (rs *roleService) resolveRoleOUHandles(ctx context.Context, roles []Role) {
+func (rs *roleService) resolveRoleOUHandles(ctx context.Context, roles []tidrole.Role) {
 	if len(roles) == 0 {
 		return
 	}
@@ -356,7 +368,7 @@ func (rs *roleService) resolveRoleOUHandles(ctx context.Context, roles []Role) {
 // returns the total across every page.
 func (rs *roleService) listRolesInOU(
 	ctx context.Context, ouID string, limit, offset int,
-) ([]Role, int, *tidcommon.ServiceError) {
+) ([]tidrole.Role, int, *tidcommon.ServiceError) {
 	ownedCount, err := rs.roleStore.GetRoleListCountByOUID(ctx, ouID)
 	if err != nil {
 		if errors.Is(err, errResultLimitExceededInCompositeMode) {
@@ -377,12 +389,12 @@ func (rs *roleService) listRolesInOU(
 
 	owned, shared, err := utils.PaginateOwnedThenShared(
 		ownedCount,
-		func(limit, offset int) ([]Role, error) {
+		func(limit, offset int) ([]tidrole.Role, error) {
 			return rs.roleStore.GetRoleListByOUID(ctx, ouID, limit, offset)
 		},
 		sharedIDs,
-		func(ids []string) ([]Role, error) { return rs.roleStore.GetRolesByIDs(ctx, ids) },
-		func(r Role) string { return r.ID },
+		func(ids []string) ([]tidrole.Role, error) { return rs.roleStore.GetRolesByIDs(ctx, ids) },
+		func(r tidrole.Role) string { return r.ID },
 		limit, offset,
 	)
 	if err != nil {
@@ -408,8 +420,8 @@ func (rs *roleService) listRolesInOU(
 
 // CreateRole creates a new role, assigned to the assignees it names.
 func (rs *roleService) CreateRole(
-	ctx context.Context, role RoleCreationDetail,
-) (*RoleWithPermissionsAndAssignments, *tidcommon.ServiceError) {
+	ctx context.Context, role tidrole.RoleCreationDetail,
+) (*tidrole.RoleWithPermissionsAndAssignments, *tidcommon.ServiceError) {
 	created, svcErr := rs.createRole(ctx, role)
 	var roleID string
 	if svcErr == nil {
@@ -425,8 +437,8 @@ func (rs *roleService) CreateRole(
 
 // createRole creates a new role without publishing its audit events.
 func (rs *roleService) createRole(
-	ctx context.Context, role RoleCreationDetail,
-) (*RoleWithPermissionsAndAssignments, *tidcommon.ServiceError) {
+	ctx context.Context, role tidrole.RoleCreationDetail,
+) (*tidrole.RoleWithPermissionsAndAssignments, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 	logger.Debug(ctx, "Creating role", log.String("name", role.Name))
 
@@ -521,7 +533,7 @@ func (rs *roleService) createRole(
 		}
 	}
 
-	serviceRole := &RoleWithPermissionsAndAssignments{
+	serviceRole := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:          id,
 		Name:        role.Name,
 		Description: role.Description,
@@ -550,7 +562,7 @@ func (rs *roleService) createRole(
 
 // GetRoleWithPermissions retrieves a specific role by its id.
 func (rs *roleService) GetRoleWithPermissions(ctx context.Context, id string) (
-	*RoleWithPermissions, *tidcommon.ServiceError) {
+	*tidrole.RoleWithPermissions, *tidcommon.ServiceError) {
 	role, svcErr := rs.getRoleWithPermissions(ctx, id)
 	if svcErr != nil {
 		return nil, svcErr
@@ -563,7 +575,7 @@ func (rs *roleService) GetRoleWithPermissions(ctx context.Context, id string) (
 
 // getRoleWithPermissions retrieves a role by its id without checking the caller.
 func (rs *roleService) getRoleWithPermissions(ctx context.Context, id string) (
-	*RoleWithPermissions, *tidcommon.ServiceError) {
+	*tidrole.RoleWithPermissions, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 	logger.Debug(ctx, "Retrieving role", log.String("id", id))
 
@@ -601,7 +613,7 @@ func (rs *roleService) getRoleWithPermissions(ctx context.Context, id string) (
 // unit that owns it, and the same role under an organization unit it is shared with. A role carries
 // nothing a shared organization unit sets for itself: its assignments there are read separately.
 func (rs *roleService) GetRoleInOU(ctx context.Context, id, ouID string) (
-	*RoleWithPermissions, *tidcommon.ServiceError) {
+	*tidrole.RoleWithPermissions, *tidcommon.ServiceError) {
 	role, svcErr := rs.getRoleWithPermissions(ctx, id)
 	if svcErr != nil {
 		return nil, svcErr
@@ -653,7 +665,7 @@ func (rs *roleService) GetRoleInOU(ctx context.Context, id, ouID string) (
 // getSharedRole answers a read refused in the role's owning organization unit with the role as the organization
 // unit the caller is confined to sees it, when the role is shared there, and with the refusal otherwise.
 func (rs *roleService) getSharedRole(ctx context.Context, id, ownerOUID string,
-	refusal *tidcommon.ServiceError) (*RoleWithPermissions, *tidcommon.ServiceError) {
+	refusal *tidcommon.ServiceError) (*tidrole.RoleWithPermissions, *tidcommon.ServiceError) {
 	ouID := sysauthz.SharedAccessOU(ctx, rs.authzService, ownerOUID, refusal)
 	if ouID == "" {
 		return nil, refusal
@@ -683,14 +695,14 @@ func (rs *roleService) sharedRoleRefusal(ctx context.Context, id, ownerOUID stri
 // GetRolesByIDs retrieves the roles with the given IDs in one read, keyed by ID. An ID naming no role is left out.
 func (rs *roleService) GetRolesByIDs(
 	ctx context.Context, ids []string,
-) (map[string]*Role, *tidcommon.ServiceError) {
+) (map[string]*tidrole.Role, *tidcommon.ServiceError) {
 	roles, err := rs.roleStore.GetRolesByIDs(ctx, utils.UniqueStrings(ids))
 	if err != nil {
 		rs.logger.Error(ctx, "Failed to get roles by IDs", log.Error(err))
 		return nil, &tidcommon.InternalServerError
 	}
 
-	result := make(map[string]*Role, len(roles))
+	result := make(map[string]*tidrole.Role, len(roles))
 	for i := range roles {
 		result[roles[i].ID] = &roles[i]
 	}
@@ -702,11 +714,11 @@ func (rs *roleService) GetRolesByIDs(
 // that ambiguity. An empty ouID matches roles in every organization unit.
 func (rs *roleService) GetRolesByNames(
 	ctx context.Context, names []string, ouID string,
-) (map[string][]*Role, *tidcommon.ServiceError) {
+) (map[string][]*tidrole.Role, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
 	if len(names) == 0 {
-		return map[string][]*Role{}, nil
+		return map[string][]*tidrole.Role{}, nil
 	}
 
 	seen := make(map[string]struct{}, len(names))
@@ -729,7 +741,7 @@ func (rs *roleService) GetRolesByNames(
 	}
 
 	shared := make(map[string]bool)
-	if ouID != "" && slices.ContainsFunc(roles, func(r Role) bool { return r.OUID != ouID }) {
+	if ouID != "" && slices.ContainsFunc(roles, func(r tidrole.Role) bool { return r.OUID != ouID }) {
 		sharedIDs, svcErr := rs.sharingService.ListVisibleResourceIDs(ctx, RoleSharingType, ouID)
 		// An organization unit that does not exist has nothing shared with it.
 		if svcErr != nil && svcErr.Code != oupkg.ErrorOrganizationUnitNotFound.Code {
@@ -740,7 +752,7 @@ func (rs *roleService) GetRolesByNames(
 		}
 	}
 
-	result := make(map[string][]*Role, len(roles))
+	result := make(map[string][]*tidrole.Role, len(roles))
 	for i := range roles {
 		if ouID == "" || roles[i].OUID == ouID || shared[roles[i].ID] {
 			result[roles[i].Name] = append(result[roles[i].Name], &roles[i])
@@ -754,7 +766,7 @@ func (rs *roleService) GetRolesByNames(
 // organization unit.
 func (rs *roleService) GetRolesByPermission(
 	ctx context.Context, resourceServerID, permission string,
-) ([]Role, *tidcommon.ServiceError) {
+) ([]tidrole.Role, *tidcommon.ServiceError) {
 	if resourceServerID == "" || permission == "" {
 		return nil, &ErrorInvalidRequestFormat
 	}
@@ -777,7 +789,10 @@ func (rs *roleService) GetRolesByPermission(
 
 // UpdateRoleWithPermissions updates an existing role.
 func (rs *roleService) UpdateRoleWithPermissions(
-	ctx context.Context, id string, role RoleUpdateDetail) (*RoleWithPermissions, *tidcommon.ServiceError) {
+	ctx context.Context,
+	id string,
+	role tidrole.RoleUpdateDetail,
+) (*tidrole.RoleWithPermissions, *tidcommon.ServiceError) {
 	updated, svcErr := rs.updateRoleWithPermissions(ctx, id, role)
 	rs.publishRoleEvent(ctx, audit.EventRoleUpdate, audit.ActionUpdate, id, svcErr)
 	return updated, svcErr
@@ -785,7 +800,10 @@ func (rs *roleService) UpdateRoleWithPermissions(
 
 // updateRoleWithPermissions updates an existing role without publishing its audit event.
 func (rs *roleService) updateRoleWithPermissions(
-	ctx context.Context, id string, role RoleUpdateDetail) (*RoleWithPermissions, *tidcommon.ServiceError) {
+	ctx context.Context,
+	id string,
+	role tidrole.RoleUpdateDetail,
+) (*tidrole.RoleWithPermissions, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 	logger.Debug(ctx, "Updating role", log.String("id", id), log.String("name", role.Name))
 
@@ -908,7 +926,7 @@ func (rs *roleService) updateRoleWithPermissions(
 	}
 
 	logger.Debug(ctx, "Successfully updated role", log.String("id", id), log.String("name", role.Name))
-	return &RoleWithPermissions{
+	return &tidrole.RoleWithPermissions{
 		ID:          id,
 		Name:        role.Name,
 		Description: role.Description,
@@ -972,7 +990,7 @@ func (rs *roleService) deleteRole(ctx context.Context, id string) *tidcommon.Ser
 	}
 
 	var capturedSvcErr, refusal *tidcommon.ServiceError
-	var removed []RoleAssignment
+	var removed []tidrole.RoleAssignment
 	err = rs.transactioner.Transact(ctx, func(txCtx context.Context) error {
 		if refusal = rs.requireRoleNotMandated(txCtx, id); refusal != nil {
 			return errors.New("rollback for a mandated role")
@@ -1027,7 +1045,7 @@ func (rs *roleService) deleteRole(ctx context.Context, id string) *tidcommon.Ser
 // withRemovedHolders adds to the post flow inputs the entities holding the removed assignments, with
 // groups expanded as the pre flow expands them, so the post flow revokes any it did not plan for.
 func (rs *roleService) withRemovedHolders(ctx context.Context, inputs map[string]string,
-	removed []RoleAssignment) (map[string]string, *tidcommon.ServiceError) {
+	removed []tidrole.RoleAssignment) (map[string]string, *tidcommon.ServiceError) {
 	if rs.systemFlows == nil || len(removed) == 0 {
 		return inputs, nil
 	}
@@ -1053,7 +1071,7 @@ func (rs *roleService) publishRoleEvent(ctx context.Context, name string, action
 
 // ValidateDeleteRole reports whether the role may be deleted and returns what the deletion revokes.
 func (rs *roleService) ValidateDeleteRole(ctx context.Context, id string) (
-	*revocation.AccessRevocationTarget, *tidcommon.ServiceError) {
+	*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError) {
 	role, svcErr := rs.getRoleWithPermissions(ctx, id)
 	if svcErr != nil {
 		return nil, svcErr
@@ -1081,7 +1099,7 @@ func (rs *roleService) ValidateDeleteRole(ctx context.Context, id string) (
 // GetUnshareRevocationTarget returns the role's scopes and the entities holding it through an assignment made in
 // the organization unit, which lose them there once the role is unshared from it.
 func (rs *roleService) GetUnshareRevocationTarget(ctx context.Context, id, ouID string) (
-	*revocation.AccessRevocationTarget, *tidcommon.ServiceError) {
+	*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError) {
 	// The sharing service has authorized the unshare; this only reads what it revokes.
 	ctx = security.WithRuntimeContext(ctx)
 	role, svcErr := rs.getRoleWithPermissions(ctx, id)
@@ -1111,7 +1129,7 @@ func (rs *roleService) requireRoleNotMandated(ctx context.Context, id string) *t
 
 // ValidateUpdateRolePermissions runs the checks UpdateRoleWithPermissions runs on the new permissions.
 func (rs *roleService) ValidateUpdateRolePermissions(ctx context.Context, id string,
-	permissions []ResourcePermissions) (*revocation.AccessRevocationTarget, *tidcommon.ServiceError) {
+	permissions []tidrole.ResourcePermissions) (*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError) {
 	role, svcErr := rs.getRoleWithPermissions(ctx, id)
 	if svcErr != nil {
 		return nil, svcErr
@@ -1137,7 +1155,7 @@ func (rs *roleService) ValidateUpdateRolePermissions(ctx context.Context, id str
 
 // ValidateGroupDeletion runs the group service's checks for the deletion and returns what it revokes.
 func (rs *roleService) ValidateGroupDeletion(ctx context.Context, groupID string) (
-	*revocation.AccessRevocationTarget, *tidcommon.ServiceError) {
+	*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError) {
 	if svcErr := rs.groupService.ValidateDeleteGroup(ctx, groupID); svcErr != nil {
 		return nil, svcErr
 	}
@@ -1149,12 +1167,12 @@ func (rs *roleService) ValidateGroupDeletion(ctx context.Context, groupID string
 	if svcErr != nil {
 		return nil, svcErr
 	}
-	return &revocation.AccessRevocationTarget{EntityIDs: entityIDs, Scopes: scopes}, nil
+	return &tidrevocation.AccessRevocationTarget{EntityIDs: entityIDs, Scopes: scopes}, nil
 }
 
 // ValidateGroupMembershipRemoval runs the group service's checks for the removal and returns what it revokes.
 func (rs *roleService) ValidateGroupMembershipRemoval(ctx context.Context, groupID, memberID string) (
-	*revocation.AccessRevocationTarget, *tidcommon.ServiceError) {
+	*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError) {
 	// A removal of a non-member changes nothing, so it must not revoke anything.
 	member, svcErr := rs.groupService.GetDirectGroupMember(ctx, groupID, memberID)
 	if svcErr != nil {
@@ -1163,7 +1181,7 @@ func (rs *roleService) ValidateGroupMembershipRemoval(ctx context.Context, group
 	if member == nil {
 		return nil, &group.ErrorInvalidMemberID
 	}
-	if svcErr := rs.groupService.ValidateRemoveGroupMembers(ctx, groupID, []group.Member{*member}); svcErr != nil {
+	if svcErr := rs.groupService.ValidateRemoveGroupMembers(ctx, groupID, []tidgroup.Member{*member}); svcErr != nil {
 		return nil, svcErr
 	}
 	scopes, svcErr := rs.groupScopes(ctx, groupID)
@@ -1172,13 +1190,13 @@ func (rs *roleService) ValidateGroupMembershipRemoval(ctx context.Context, group
 	}
 	// A group that grants nothing revokes nothing, so its departing member is not expanded.
 	if len(scopes) == 0 {
-		return &revocation.AccessRevocationTarget{AssigneeType: string(member.Type)}, nil
+		return &tidrevocation.AccessRevocationTarget{AssigneeType: string(member.Type)}, nil
 	}
-	entityIDs, svcErr := expandPrincipal(ctx, rs.groupService, memberID, member.Type == group.MemberTypeGroup)
+	entityIDs, svcErr := expandPrincipal(ctx, rs.groupService, memberID, member.Type == tidgroup.MemberTypeGroup)
 	if svcErr != nil {
 		return nil, svcErr
 	}
-	return &revocation.AccessRevocationTarget{
+	return &tidrevocation.AccessRevocationTarget{
 		EntityIDs: entityIDs, Scopes: scopes, AssigneeType: string(member.Type),
 	}, nil
 }
@@ -1370,7 +1388,7 @@ func resolveCoveredPermissions(
 // set of groups confers.
 func (rs *roleService) GetAllPermissions(
 	ctx context.Context, entityID string, groupIDs []string,
-) (security.PermissionSet, *tidcommon.ServiceError) {
+) (tidservices.PermissionSet, *tidcommon.ServiceError) {
 	return rs.enumeratePermissions(ctx, entityID, groupIDs, false)
 }
 
@@ -1378,21 +1396,21 @@ func (rs *roleService) GetAllPermissions(
 // roles are assigned in only those of the resource servers that unit may use.
 func (rs *roleService) GetUsablePermissions(
 	ctx context.Context, entityID string, groupIDs []string,
-) (security.PermissionSet, *tidcommon.ServiceError) {
+) (tidservices.PermissionSet, *tidcommon.ServiceError) {
 	return rs.enumeratePermissions(ctx, entityID, groupIDs, true)
 }
 
 // enumeratePermissions answers GetAllPermissions, and GetUsablePermissions when usableOnly is set.
 func (rs *roleService) enumeratePermissions(
 	ctx context.Context, entityID string, groupIDs []string, usableOnly bool,
-) (security.PermissionSet, *tidcommon.ServiceError) {
+) (tidservices.PermissionSet, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
 	if groupIDs == nil {
 		groupIDs = []string{}
 	}
 	if entityID == "" && len(groupIDs) == 0 {
-		return security.PermissionSet{}, nil
+		return tidservices.PermissionSet{}, nil
 	}
 
 	byOU, err := rs.roleStore.GetAllPermissionsForAssignees(ctx, entityID, groupIDs)
@@ -1404,7 +1422,7 @@ func (rs *roleService) enumeratePermissions(
 		return nil, &tidcommon.InternalServerError
 	}
 
-	permissionSet := security.PermissionSet{}
+	permissionSet := tidservices.PermissionSet{}
 	for _, ouID := range slices.Sorted(maps.Keys(byOU)) {
 		resourcePermissions := byOU[ouID]
 		if usableOnly {
@@ -1477,7 +1495,7 @@ func (rs *roleService) IsRoleDeclarative(ctx context.Context, id string) (bool, 
 // Called by the declarative loader validator so that file-based roles support ou_handle.
 // If both ou_id and ou_handle are provided, ou_id wins and a warning is logged.
 func (rs *roleService) ResolveRoleOUHandle(
-	ctx context.Context, role *RoleWithPermissionsAndAssignments,
+	ctx context.Context, role *tidrole.RoleWithPermissionsAndAssignments,
 ) *tidcommon.ServiceError {
 	if role.OUID != "" && role.OUHandle != "" {
 		logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
@@ -1500,7 +1518,7 @@ func (rs *roleService) ResolveRoleOUHandle(
 }
 
 // validateCreateRoleRequest validates the create role request.
-func (rs *roleService) validateCreateRoleRequest(role RoleCreationDetail) *tidcommon.ServiceError {
+func (rs *roleService) validateCreateRoleRequest(role tidrole.RoleCreationDetail) *tidcommon.ServiceError {
 	if role.Name == "" {
 		return &ErrorInvalidRequestFormat
 	}
@@ -1515,7 +1533,7 @@ func (rs *roleService) validateCreateRoleRequest(role RoleCreationDetail) *tidco
 }
 
 // validateUpdateRoleRequest validates the update role request.
-func (rs *roleService) validateUpdateRoleRequest(request RoleUpdateDetail) *tidcommon.ServiceError {
+func (rs *roleService) validateUpdateRoleRequest(request tidrole.RoleUpdateDetail) *tidcommon.ServiceError {
 	if request.Name == "" {
 		return &ErrorInvalidRequestFormat
 	}
@@ -1525,13 +1543,13 @@ func (rs *roleService) validateUpdateRoleRequest(request RoleUpdateDetail) *tidc
 
 // validateAssignmentsRequest validates the assignments request.
 // Accepts public types 'user', 'app', 'group'.
-func (rs *roleService) validateAssignmentsRequest(assignments []RoleAssignment) *tidcommon.ServiceError {
+func (rs *roleService) validateAssignmentsRequest(assignments []tidrole.RoleAssignment) *tidcommon.ServiceError {
 	if len(assignments) == 0 {
 		return &ErrorEmptyAssignments
 	}
 
 	for _, assignment := range assignments {
-		if !assignment.Type.IsEntityType() && assignment.Type != AssigneeTypeGroup {
+		if !assignment.Type.IsEntityType() && assignment.Type != tidrole.AssigneeTypeGroup {
 			return &ErrorInvalidAssigneeType
 		}
 		if assignment.ID == "" {
@@ -1556,7 +1574,7 @@ func validatePaginationParams(limit, offset int) *tidcommon.ServiceError {
 // validatePermissions validates that all permissions exist in the resource management system, on resource servers
 // the role's organization unit may use: ones it owns or is shared.
 func (rs *roleService) validatePermissions(
-	ctx context.Context, ouID string, permissions []ResourcePermissions,
+	ctx context.Context, ouID string, permissions []tidrole.ResourcePermissions,
 ) *tidcommon.ServiceError {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
@@ -1611,15 +1629,15 @@ func (rs *roleService) validatePermissions(
 // ouID or in any unit when it is empty; with none revoked it skips the holders, so a change that revokes nothing is
 // never refused over them.
 func (rs *roleService) roleAccessChangeTarget(ctx context.Context, id, ouID string,
-	scopes []revocation.AudienceScope) (*revocation.AccessRevocationTarget, *tidcommon.ServiceError) {
+	scopes []tidrevocation.AudienceScope) (*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError) {
 	if len(scopes) == 0 {
-		return &revocation.AccessRevocationTarget{}, nil
+		return &tidrevocation.AccessRevocationTarget{}, nil
 	}
 	entityIDs, svcErr := rs.roleAssigneeIDs(ctx, id, ouID)
 	if svcErr != nil {
 		return nil, svcErr
 	}
-	return &revocation.AccessRevocationTarget{EntityIDs: entityIDs, Scopes: scopes}, nil
+	return &tidrevocation.AccessRevocationTarget{EntityIDs: entityIDs, Scopes: scopes}, nil
 }
 
 // roleAssigneeIDs returns the distinct entities holding the role, directly or through a group, through the
@@ -1658,10 +1676,15 @@ func (rs *roleService) roleAssigneeIDs(ctx context.Context, id, ouID string) ([]
 // appendHolders appends to entityIDs the entities holding the assignments, a group expanded to its
 // transitive members, skipping each one seen already. The pre plan and the post flow's removed holders
 // both expand assignments this way, so they name the same entities.
-func appendHolders(ctx context.Context, groupService group.GroupServiceInterface, assignments []RoleAssignment,
+func appendHolders(ctx context.Context, groupService group.GroupServiceInterface, assignments []tidrole.RoleAssignment,
 	entityIDs []string, seen map[string]struct{}) ([]string, *tidcommon.ServiceError) {
 	for _, assignment := range assignments {
-		members, svcErr := expandPrincipal(ctx, groupService, assignment.ID, assignment.Type == AssigneeTypeGroup)
+		members, svcErr := expandPrincipal(
+			ctx,
+			groupService,
+			assignment.ID,
+			assignment.Type == tidrole.AssigneeTypeGroup,
+		)
 		if svcErr != nil {
 			return nil, svcErr
 		}
@@ -1678,7 +1701,7 @@ func appendHolders(ctx context.Context, groupService group.GroupServiceInterface
 
 // groupScopes returns the scopes membership of the group conveys, including through its ancestors.
 func (rs *roleService) groupScopes(ctx context.Context, groupID string) (
-	[]revocation.AudienceScope, *tidcommon.ServiceError) {
+	[]tidrevocation.AudienceScope, *tidcommon.ServiceError) {
 	ancestors, svcErr := rs.groupService.GetTransitiveAncestorGroups(ctx, groupID)
 	if svcErr != nil {
 		return nil, svcErr
@@ -1689,9 +1712,9 @@ func (rs *roleService) groupScopes(ctx context.Context, groupID string) (
 	}
 
 	resourceServerIDs := slices.Sorted(maps.Keys(permissionSet))
-	permissions := make([]ResourcePermissions, 0, len(resourceServerIDs))
+	permissions := make([]tidrole.ResourcePermissions, 0, len(resourceServerIDs))
 	for _, resourceServerID := range resourceServerIDs {
-		permissions = append(permissions, ResourcePermissions{
+		permissions = append(permissions, tidrole.ResourcePermissions{
 			ResourceServerID: resourceServerID,
 			Permissions:      permissionSet[resourceServerID],
 		})
@@ -1756,9 +1779,9 @@ func (rs *roleService) isReadOnlyRole(ctx context.Context, roleID string, logger
 }
 
 // markManagedRoles reports the listed roles a control plane deployed as read only.
-func (rs *roleService) markManagedRoles(ctx context.Context, roles []Role) {
+func (rs *roleService) markManagedRoles(ctx context.Context, roles []tidrole.Role) {
 	if err := managedresource.MarkDeployed(ctx, rs.managed, roles,
-		func(r *Role) string { return r.ID }, func(r *Role) { r.IsReadOnly = true },
+		func(r *tidrole.Role) string { return r.ID }, func(r *tidrole.Role) { r.IsReadOnly = true },
 		managedresource.TypeRole); err != nil {
 		// Every write to such a role is refused whatever the list says, so it is served without the flag.
 		rs.logger.Error(ctx, "Failed to read which roles a control plane deployed", log.Error(err))
@@ -1770,17 +1793,17 @@ func (rs *roleService) markManagedRoles(ctx context.Context, roles []Role) {
 // blocking usages, so nothing is reported for other resource types. The number of roles scanned is bounded
 // by MaxCompositeStoreRecords.
 func (rs *roleService) GetResourceDependencies(
-	ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error) {
 	if resourceType != resourcedependency.ResourceTypeOU {
-		return []resourcedependency.ResourceDependency{}, nil
+		return []tidservices.ResourceDependency{}, nil
 	}
 	roles, err := rs.roleStore.GetRoleListByOUID(ctx, id, serverconst.MaxCompositeStoreRecords, 0)
 	if err != nil {
 		return nil, err
 	}
-	deps := make([]resourcedependency.ResourceDependency, 0, len(roles))
+	deps := make([]tidservices.ResourceDependency, 0, len(roles))
 	for _, r := range roles {
-		deps = append(deps, resourcedependency.ResourceDependency{
+		deps = append(deps, tidservices.ResourceDependency{
 			ResourceType:     resourcedependency.ResourceTypeRole,
 			ID:               r.ID,
 			DisplayName:      r.Name,
@@ -1852,8 +1875,8 @@ func (rs *roleService) CascadeDeleteDependencies(
 // initiating organization unit's decision, so that unit is the one the caller must be allowed to act
 // for.
 func (rs *roleService) CreateSharingPolicy(
-	ctx context.Context, roleID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, roleID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	policy, svcErr := rs.createSharingPolicy(ctx, roleID, req)
 	var policyID string
 	if svcErr == nil {
@@ -1866,11 +1889,11 @@ func (rs *roleService) CreateSharingPolicy(
 
 // createSharingPolicy records a sharing policy of a role without publishing its audit event.
 func (rs *roleService) createSharingPolicy(
-	ctx context.Context, roleID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, roleID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	owningOUID, svcErr := rs.requireSharing(ctx, roleID)
 	if svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	initiatingOUID := req.InitiatingOUID
 	if initiatingOUID == "" {
@@ -1878,16 +1901,16 @@ func (rs *roleService) createSharingPolicy(
 	}
 	if svcErr := checkRoleAccess(ctx, rs.authzService, rs.logger, security.ActionUpdateRole,
 		initiatingOUID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	// Roles that load from resource files only have all their sharing declared there.
 	if isDeclarativeModeEnabled() {
-		return sharing.Policy{}, &ErrorImmutableRole
+		return tidsharing.Policy{}, &ErrorImmutableRole
 	}
 	// A declared role's own sharing is declared with it.
 	if req.InitiatingOUID == "" || req.InitiatingOUID == owningOUID {
 		if svcErr := rs.validateRoleMutable(ctx, roleID); svcErr != nil {
-			return sharing.Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 	}
 	// The framework drops the caller's id and version on an interactive create, so a request
@@ -1900,14 +1923,14 @@ func (rs *roleService) createSharingPolicy(
 // role; any other organization unit sees its own.
 func (rs *roleService) GetSharingPolicy(
 	ctx context.Context, roleID, policyID string,
-) (sharing.Policy, *tidcommon.ServiceError) {
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	owningOUID, policy, svcErr := rs.requireOwnPolicy(ctx, roleID, policyID)
 	if svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if svcErr := sysauthz.CheckActionInAnyOU(ctx, rs.authzService, rs.logger, security.ActionReadRole,
 		security.ResourceTypeRole, owningOUID, policy.InitiatingOUID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	return policy, nil
 }
@@ -1917,10 +1940,10 @@ func (rs *roleService) GetSharingPolicy(
 // units made.
 func (rs *roleService) ListSharingPolicies(
 	ctx context.Context, roleID string, limit, offset int,
-) (sharing.PolicyList, *tidcommon.ServiceError) {
+) (tidsharing.PolicyList, *tidcommon.ServiceError) {
 	owningOUID, svcErr := rs.requireSharing(ctx, roleID)
 	if svcErr != nil {
-		return sharing.PolicyList{}, svcErr
+		return tidsharing.PolicyList{}, svcErr
 	}
 	return sharing.ListReadablePolicies(ctx, rs.sharingService, RoleSharingType, roleID, owningOUID, limit,
 		offset, func(ouID string) *tidcommon.ServiceError {
@@ -1931,8 +1954,8 @@ func (rs *roleService) ListSharingPolicies(
 // UpdateSharingPolicy replaces a sharing policy's contents. Only the organization unit whose decision
 // it is may change it.
 func (rs *roleService) UpdateSharingPolicy(
-	ctx context.Context, roleID, policyID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, roleID, policyID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	updated, svcErr := rs.updateSharingPolicy(ctx, roleID, policyID, req)
 	rs.publishSharingPolicyEvent(ctx, audit.EventRoleSharingPolicyUpdate, audit.ActionUpdate, roleID, policyID,
 		svcErr)
@@ -1941,23 +1964,23 @@ func (rs *roleService) UpdateSharingPolicy(
 
 // updateSharingPolicy replaces a sharing policy of a role without publishing its audit event.
 func (rs *roleService) updateSharingPolicy(
-	ctx context.Context, roleID, policyID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, roleID, policyID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	owningOUID, policy, svcErr := rs.requireOwnPolicy(ctx, roleID, policyID)
 	if svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if svcErr := checkRoleAccess(ctx, rs.authzService, rs.logger, security.ActionUpdateRole,
 		policy.InitiatingOUID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if isDeclarativeModeEnabled() {
-		return sharing.Policy{}, &ErrorImmutableRole
+		return tidsharing.Policy{}, &ErrorImmutableRole
 	}
 	// A deployed role's own sharing is deployed with it.
 	if policy.InitiatingOUID == owningOUID {
 		if svcErr := rs.refuseManagedRole(ctx, roleID); svcErr != nil {
-			return sharing.Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 	}
 	updated, svcErr := rs.sharingService.UpdatePolicy(ctx, policyID, req)
@@ -2027,30 +2050,30 @@ func (rs *roleService) publishSharingPolicyEvent(ctx context.Context, name strin
 // which policies reached it.
 func (rs *roleService) ResolveSharingOverlay(
 	ctx context.Context, roleID, ouID string,
-) (sharing.ResolvedOverlay, *tidcommon.ServiceError) {
+) (tidsharing.ResolvedOverlay, *tidcommon.ServiceError) {
 	owningOUID, svcErr := rs.requireSharing(ctx, roleID)
 	if svcErr != nil {
-		return sharing.ResolvedOverlay{}, svcErr
+		return tidsharing.ResolvedOverlay{}, svcErr
 	}
 	if ouID == "" {
-		return sharing.ResolvedOverlay{}, &ErrorMissingOUIDParameter
+		return tidsharing.ResolvedOverlay{}, &ErrorMissingOUIDParameter
 	}
 	if svcErr := sysauthz.CheckActionInAnyOU(ctx, rs.authzService, rs.logger, security.ActionReadRole,
 		security.ResourceTypeRole, owningOUID, ouID); svcErr != nil {
-		return sharing.ResolvedOverlay{}, svcErr
+		return tidsharing.ResolvedOverlay{}, svcErr
 	}
 	overlay, svcErr := rs.sharingService.ResolveOverlayRules(ctx, RoleSharingType, roleID, ouID)
 	if svcErr != nil {
 		// An id naming no organization unit leaves nothing to resolve either, and answering it as
 		// a malformed policy would describe a mistake the caller did not make.
 		if svcErr.Code == oupkg.ErrorOrganizationUnitNotFound.Code {
-			return sharing.ResolvedOverlay{}, &ErrorRoleNotSharedToOU
+			return tidsharing.ResolvedOverlay{}, &ErrorRoleNotSharedToOU
 		}
-		return sharing.ResolvedOverlay{}, translateSharingError(svcErr)
+		return tidsharing.ResolvedOverlay{}, translateSharingError(svcErr)
 	}
 	// An organization unit the role never reached holds no terms to answer with.
 	if !overlay.Visible {
-		return sharing.ResolvedOverlay{}, &ErrorRoleNotSharedToOU
+		return tidsharing.ResolvedOverlay{}, &ErrorRoleNotSharedToOU
 	}
 	return overlay, nil
 }
@@ -2074,17 +2097,17 @@ func (rs *roleService) requireSharing(
 // policy id alone would reach any policy in the deployment through any role's path.
 func (rs *roleService) requireOwnPolicy(
 	ctx context.Context, roleID, policyID string,
-) (string, sharing.Policy, *tidcommon.ServiceError) {
+) (string, tidsharing.Policy, *tidcommon.ServiceError) {
 	owningOUID, svcErr := rs.requireSharing(ctx, roleID)
 	if svcErr != nil {
-		return "", sharing.Policy{}, svcErr
+		return "", tidsharing.Policy{}, svcErr
 	}
 	policy, svcErr := rs.sharingService.GetPolicy(ctx, policyID)
 	if svcErr != nil {
-		return "", sharing.Policy{}, translateSharingError(svcErr)
+		return "", tidsharing.Policy{}, translateSharingError(svcErr)
 	}
 	if policy.ResourceType != RoleSharingType || policy.ResourceID != roleID {
-		return "", sharing.Policy{}, &ErrorSharingPolicyNotFound
+		return "", tidsharing.Policy{}, &ErrorSharingPolicyNotFound
 	}
 	return owningOUID, policy, nil
 }
@@ -2175,7 +2198,7 @@ func (rs *roleService) requireRoleNameAvailable(
 // resolveUpdateTarget returns the organization unit owning a role, and whether the organization unit
 // an update names is one the role is shared with rather than its owner or somewhere to move it.
 func (rs *roleService) resolveUpdateTarget(
-	ctx context.Context, stored RoleWithPermissions, ouID string,
+	ctx context.Context, stored tidrole.RoleWithPermissions, ouID string,
 ) (string, bool, *tidcommon.ServiceError) {
 	if stored.OUID == ouID {
 		return stored.OUID, false, nil
@@ -2234,7 +2257,7 @@ func (rs *roleService) validateProjectOU(ctx context.Context, projectID, ouID st
 // once the update is written. An update that drops nothing, or a service with system flows off, runs no
 // flow and returns no inputs. A refusal leaves the role as it was.
 func (rs *roleService) revokeDroppedPermissions(ctx context.Context, id string,
-	current, permissions []ResourcePermissions, logger *log.Logger) (map[string]string, map[string]string,
+	current, permissions []tidrole.ResourcePermissions, logger *log.Logger) (map[string]string, map[string]string,
 	*tidcommon.ServiceError) {
 	if rs.systemFlows == nil {
 		return nil, nil, nil
@@ -2243,7 +2266,7 @@ func (rs *roleService) revokeDroppedPermissions(ctx context.Context, id string,
 		return nil, nil, nil
 	}
 	if permissions == nil {
-		permissions = []ResourcePermissions{}
+		permissions = []tidrole.ResourcePermissions{}
 	}
 	encoded, err := json.Marshal(permissions)
 	if err != nil {
@@ -2259,8 +2282,11 @@ func (rs *roleService) revokeDroppedPermissions(ctx context.Context, id string,
 }
 
 // readableRoles keeps the roles the caller may read.
-func (rs *roleService) readableRoles(ctx context.Context, roles []Role) ([]Role, *tidcommon.ServiceError) {
-	readable := make([]Role, 0, len(roles))
+func (rs *roleService) readableRoles(
+	ctx context.Context,
+	roles []tidrole.Role,
+) ([]tidrole.Role, *tidcommon.ServiceError) {
+	readable := make([]tidrole.Role, 0, len(roles))
 	for _, role := range roles {
 		svcErr := checkRoleAccess(ctx, rs.authzService, rs.logger, security.ActionReadRole, role.OUID)
 		if svcErr == nil {

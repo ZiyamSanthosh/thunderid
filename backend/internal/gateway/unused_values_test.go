@@ -18,10 +18,11 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
-	"github.com/thunder-id/thunderid/internal/system/export"
 	"github.com/thunder-id/thunderid/internal/system/varname"
 	"github.com/thunder-id/thunderid/internal/variablestore"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -74,13 +75,13 @@ func prune(versions *fakeVersionStore, seq int) {
 
 // currentExport is a configuration that holds the given applications, and an organization unit, so it is
 // never empty.
-func currentExport(ids ...string) *export.ExportResponse {
-	files := make([]export.ExportFile, 0, len(ids)+1)
-	files = append(files, export.ExportFile{Content: "resource_type: organization_unit\nid: ou-1\nname: Root"})
+func currentExport(ids ...string) *tidexport.ExportResponse {
+	files := make([]tidexport.ExportFile, 0, len(ids)+1)
+	files = append(files, tidexport.ExportFile{Content: "resource_type: organization_unit\nid: ou-1\nname: Root"})
 	for _, id := range ids {
-		files = append(files, export.ExportFile{Content: applicationUsing(id)})
+		files = append(files, tidexport.ExportFile{Content: applicationUsing(id)})
 	}
-	return &export.ExportResponse{Files: files}
+	return &tidexport.ExportResponse{Files: files}
 }
 
 // heldValues is what the gateway's store holds in a test, by name, each with when it was set. The
@@ -123,11 +124,11 @@ func (h *heldValues) page(held map[string]time.Time, query StoreListQuery) ([]st
 }
 
 func (h *heldValues) listVariables(_ context.Context, _ *Gateway, _ string,
-	query StoreListQuery) (*variablestore.VariableListResponse, error) {
+	query StoreListQuery) (*tidvariable.VariableListResponse, error) {
 	names, total := h.page(h.variables, query)
-	listing := &variablestore.VariableListResponse{TotalResults: total, Count: len(names)}
+	listing := &tidvariable.VariableListResponse{TotalResults: total, Count: len(names)}
 	for _, name := range names {
-		listing.Variables = append(listing.Variables, variablestore.Variable{Name: name,
+		listing.Variables = append(listing.Variables, tidvariable.Variable{Name: name,
 			UpdatedAt: storeTime(h.variables[name])})
 	}
 	return listing, nil
@@ -282,7 +283,7 @@ func (s *UnusedValueSweeperTestSuite) TestASweepKeepsAValueSetAgainAfterTheListi
 	s.expectListing()
 	// The export runs after the listing; the administrator sets appB's host again meanwhile.
 	s.current.EXPECT().exportConfiguration(mock.Anything).RunAndReturn(
-		func(context.Context) (*export.ExportResponse, *tidcommon.ServiceError) {
+		func(context.Context) (*tidexport.ExportResponse, *tidcommon.ServiceError) {
 			s.held.variables[hostOf(appB)] = time.Now()
 			return currentExport(), nil
 		})
@@ -307,7 +308,7 @@ func (s *UnusedValueSweeperTestSuite) TestASweepKeepsAValueSetAgainAfterTheListi
 	s.held.holdBoth(appC, longAgo)
 	s.expectListing()
 	s.current.EXPECT().exportConfiguration(mock.Anything).RunAndReturn(
-		func(context.Context) (*export.ExportResponse, *tidcommon.ServiceError) {
+		func(context.Context) (*tidexport.ExportResponse, *tidcommon.ServiceError) {
 			s.held.variables[hostOf(appB)] = time.Now()
 			s.held.secrets[secretOf(appB)] = time.Now()
 			// Longer than the one-second grace, as a long export would be.
@@ -562,7 +563,7 @@ func (s *UnusedValueSweeperTestSuite) TestAFailedApplyNeverSweeps() {
 // An apply refused for a value the gateway lacks never sweeps.
 func (s *UnusedValueSweeperTestSuite) TestARefusedApplyNeverSweeps() {
 	f := newVersionFixture(s.T())
-	f.exporter.response = &export.ExportResponse{Files: []export.ExportFile{{Content: applicationUsing(appA)}}}
+	f.exporter.response = &tidexport.ExportResponse{Files: []tidexport.ExportFile{{Content: applicationUsing(appA)}}}
 	_, svcErr := f.svc.Capture(context.Background(), CaptureRequest{})
 	s.Require().Nil(svcErr)
 	f.svc.(*versionService).unusedValues = newUnusedValueSweeperInterfaceMock(s.T())
@@ -593,7 +594,7 @@ func (s *UnusedValueSweeperTestSuite) TestASweepErrorDoesNotFailTheApply() {
 // refers to, and only that.
 func (s *UnusedValueSweeperTestSuite) TestAnApplySweepsTheGatewaysUnusedValues() {
 	f := newVersionFixture(s.T())
-	f.exporter.response = &export.ExportResponse{Files: []export.ExportFile{{Content: applicationUsing(appA)}}}
+	f.exporter.response = &tidexport.ExportResponse{Files: []tidexport.ExportFile{{Content: applicationUsing(appA)}}}
 	_, svcErr := f.svc.Capture(context.Background(), CaptureRequest{})
 	s.Require().Nil(svcErr)
 	f.client.held = map[string]bool{secretOf(appA): true, hostOf(appA): true}
@@ -635,7 +636,7 @@ func (s *UnusedValueSweeperTestSuite) TestASweepIsRunningUntilItEnds() {
 	var during gatewaySweep
 	s.store.EXPECT().ListVariables(mock.Anything, mock.Anything, sweepKey, mock.Anything).RunAndReturn(
 		func(ctx context.Context, gw *Gateway, key string,
-			query StoreListQuery) (*variablestore.VariableListResponse, error) {
+			query StoreListQuery) (*tidvariable.VariableListResponse, error) {
 			sweeper.mu.Lock()
 			during = *sweeper.gateways[sweepGateway.ID]
 			sweeper.mu.Unlock()
@@ -701,15 +702,15 @@ func (s *UnusedValueSweeperTestSuite) TestASweepKeepsADeletedResourcesValuesWhil
 // removes nothing: a value of a resource it missed would otherwise look unused.
 func (s *UnusedValueSweeperTestSuite) TestASweepThatCannotExportTheConfigurationRemovesNothing() {
 	leftOut := currentExport()
-	leftOut.Summary = &export.ExportSummary{Errors: []declarativeresource.ExportError{
+	leftOut.Summary = &tidexport.ExportSummary{Errors: []tidservices.ExportError{
 		{ResourceType: "application", ResourceID: appC}, {ResourceType: "user"}}}
 	cases := map[string]struct {
-		response *export.ExportResponse
+		response *tidexport.ExportResponse
 		err      *tidcommon.ServiceError
 	}{
 		"failed":                 {err: &tidcommon.InternalServerError},
 		"nil":                    {},
-		"empty":                  {response: &export.ExportResponse{}},
+		"empty":                  {response: &tidexport.ExportResponse{}},
 		"left out without an ID": {response: leftOut},
 	}
 	for name, tc := range cases {
@@ -878,7 +879,7 @@ func (s *UnusedValueSweeperTestSuite) TestStopCancelsARunningSweepAndStartsNoMor
 	var cancelled error
 	s.store.EXPECT().ListVariables(mock.Anything, mock.Anything, sweepKey, mock.Anything).RunAndReturn(
 		func(ctx context.Context, _ *Gateway, _ string,
-			_ StoreListQuery) (*variablestore.VariableListResponse, error) {
+			_ StoreListQuery) (*tidvariable.VariableListResponse, error) {
 			close(listing)
 			<-ctx.Done()
 			cancelled = ctx.Err()
@@ -951,7 +952,7 @@ func (s *UnusedValueSweeperTestSuite) TestASweepKeepsTheValuesOfAResourceTheExpo
 	s.held.holdBoth(appC, longAgo)
 	s.held.holdBoth(declaredID, longAgo)
 	current := currentExport(appA)
-	current.Summary = &export.ExportSummary{Errors: []declarativeresource.ExportError{
+	current.Summary = &tidexport.ExportSummary{Errors: []tidservices.ExportError{
 		{ResourceType: "agent", ResourceID: appB, Error: "Agent not found"},
 		{ResourceType: "application", ResourceID: declaredID, Error: "Application not found"},
 	}}

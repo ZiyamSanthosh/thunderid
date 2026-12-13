@@ -14,6 +14,8 @@ import (
 
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
@@ -79,7 +81,7 @@ func (s *GroupToolsTestSuite) errorText(result *mcp.CallToolResult) string {
 // readable makes the group readable by the caller.
 func (s *GroupToolsTestSuite) readable(id, name, ouID string) {
 	s.groups.On("GetGroup", mock.Anything, id, false).
-		Return(&Group{ID: id, Name: name, OUID: ouID}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(&tidgroup.Group{ID: id, Name: name, OUID: ouID}, (*tidcommon.ServiceError)(nil)).Once()
 }
 
 func (s *GroupToolsTestSuite) TestRegisterMCPTools() {
@@ -107,7 +109,7 @@ func (s *GroupToolsTestSuite) TestRegisterMCPTools() {
 func (s *GroupToolsTestSuite) TestListGroups() {
 	s.Run("by organization unit", func() {
 		s.groups.On("GetGroupList", mock.Anything, 30, 0, map[string]interface{}{"ouId": "ou-1"}, false).
-			Return(&GroupListResponse{TotalResults: 5, Groups: []GroupBasic{
+			Return(&tidgroup.GroupListResponse{TotalResults: 5, Groups: []tidgroup.GroupBasic{
 				{ID: "g1", Name: "Support", OUID: "ou-1", IsReadOnly: true}}}, (*tidcommon.ServiceError)(nil)).Once()
 		var out groupListMCPResponse
 		s.structured(s.call("list_groups", map[string]any{"ouId": "ou-1"}), &out)
@@ -118,7 +120,7 @@ func (s *GroupToolsTestSuite) TestListGroups() {
 
 	s.Run("by project", func() {
 		s.groups.On("GetGroupListByProject", mock.Anything, "project-1", 30, 0, map[string]interface{}(nil), false).
-			Return(&GroupListResponse{TotalResults: 1, Groups: []GroupBasic{
+			Return(&tidgroup.GroupListResponse{TotalResults: 1, Groups: []tidgroup.GroupBasic{
 				{ID: "g1", Name: "Shoppers", OUID: "ou-1", ProjectID: "project-1"}}},
 				(*tidcommon.ServiceError)(nil)).Once()
 		var out groupListMCPResponse
@@ -137,12 +139,12 @@ func (s *GroupToolsTestSuite) TestListGroups() {
 			{ID: "g1"}, {ID: "g2"}, {ID: "g3"}}, nil).Once()
 		s.readable("g1", "Support", "ou-1")
 		s.readable("g2", "Customer Care", "ou-1")
-		s.groups.On("GetGroup", mock.Anything, "g3", false).Return((*Group)(nil),
+		s.groups.On("GetGroup", mock.Anything, "g3", false).Return((*tidgroup.Group)(nil),
 			&tidcommon.ServiceError{Type: tidcommon.ClientErrorType, Code: "GRP-403"}).Once()
 		s.groups.On("GetDirectGroupMember", mock.Anything, "g1", "u1").
-			Return(&Member{ID: "u1", Type: MemberTypeUser}, (*tidcommon.ServiceError)(nil)).Once()
+			Return(&tidgroup.Member{ID: "u1", Type: tidgroup.MemberTypeUser}, (*tidcommon.ServiceError)(nil)).Once()
 		s.groups.On("GetDirectGroupMember", mock.Anything, "g2", "u1").
-			Return((*Member)(nil), (*tidcommon.ServiceError)(nil)).Once()
+			Return((*tidgroup.Member)(nil), (*tidcommon.ServiceError)(nil)).Once()
 
 		var out groupListMCPResponse
 		s.structured(s.call("list_groups", map[string]any{"member": map[string]any{"id": "u1", "type": "user"}}),
@@ -155,14 +157,17 @@ func (s *GroupToolsTestSuite) TestListGroups() {
 	})
 
 	s.Run("a group member, narrowed by name and unit", func() {
-		s.groups.On("GetGroupsByNames", mock.Anything, []string{"Support"}, mock.Anything).Return(map[string][]*Group{
-			"Support": {{ID: "g1"}, {ID: "g4"}, {ID: "g5"}}}, (*tidcommon.ServiceError)(nil)).Once()
+		s.groups.On("GetGroupsByNames", mock.Anything, []string{"Support"}, mock.Anything).
+			Return(map[string][]*tidgroup.Group{
+				"Support": {{ID: "g1"}, {ID: "g4"}, {ID: "g5"}}}, (*tidcommon.ServiceError)(nil)).
+			Once()
 		s.groups.On("GetTransitiveAncestorGroups", mock.Anything, "team-a").
 			Return([]string{"g1", "g4"}, (*tidcommon.ServiceError)(nil)).Once()
 		s.readable("g1", "Support", "ou-1")
 		s.readable("g4", "Support", "ou-2")
 		s.groups.On("GetDirectGroupMember", mock.Anything, "g1", "team-a").
-			Return(&Member{ID: "team-a", Type: MemberTypeGroup}, (*tidcommon.ServiceError)(nil)).Once()
+			Return(&tidgroup.Member{ID: "team-a", Type: tidgroup.MemberTypeGroup}, (*tidcommon.ServiceError)(nil)).
+			Once()
 
 		var out groupListMCPResponse
 		s.structured(s.call("list_groups", map[string]any{"name": "Support", "ouId": "ou-1",
@@ -174,7 +179,7 @@ func (s *GroupToolsTestSuite) TestListGroups() {
 
 func (s *GroupToolsTestSuite) TestGetGroup() {
 	s.groups.On("GetGroup", mock.Anything, "g1", false).
-		Return(&Group{ID: "g1", Name: "Support", OUID: "ou-1"}, (*tidcommon.ServiceError)(nil)).Twice()
+		Return(&tidgroup.Group{ID: "g1", Name: "Support", OUID: "ou-1"}, (*tidcommon.ServiceError)(nil)).Twice()
 
 	var out groupMCPDetails
 	s.structured(s.call("get_group", map[string]any{"groupId": "g1"}), &out)
@@ -183,9 +188,9 @@ func (s *GroupToolsTestSuite) TestGetGroup() {
 	s.Nil(out.Members)
 
 	// Members come a page at a time: this page starts at the second member.
-	s.groups.On("GetGroupMembers", mock.Anything, "g1", 2, 1, true).Return(&MemberListResponse{
-		TotalResults: 3, Members: []Member{{ID: "u1", Type: MemberTypeUser, Display: "Bob"},
-			{ID: "team-a", Type: MemberTypeGroup, Display: "Team A"}}},
+	s.groups.On("GetGroupMembers", mock.Anything, "g1", 2, 1, true).Return(&tidgroup.MemberListResponse{
+		TotalResults: 3, Members: []tidgroup.Member{{ID: "u1", Type: tidgroup.MemberTypeUser, Display: "Bob"},
+			{ID: "team-a", Type: tidgroup.MemberTypeGroup, Display: "Team A"}}},
 		(*tidcommon.ServiceError)(nil)).Once()
 	var withMembers groupMCPDetails
 	s.structured(s.call("get_group", map[string]any{"groupId": "g1", "include": []string{"members"},
@@ -199,27 +204,33 @@ func (s *GroupToolsTestSuite) TestGetGroup() {
 func (s *GroupToolsTestSuite) TestCreateGroup() {
 	s.Run("in the Default organization unit, with first members", func() {
 		s.ous.On("GetOrganizationUnitByPath", mock.Anything, defaultOUHandle).
-			Return(oupkg.OrganizationUnit{ID: "ou-default"}, (*tidcommon.ServiceError)(nil)).Once()
-		var request CreateGroupRequest
+			Return(tidou.OrganizationUnit{ID: "ou-default"}, (*tidcommon.ServiceError)(nil)).Once()
+		var request tidgroup.CreateGroupRequest
 		s.groups.On("CreateGroup", mock.Anything, mock.Anything).
-			Run(func(args mock.Arguments) { request = args.Get(1).(CreateGroupRequest) }).
-			Return(&Group{ID: "g1", Name: "Booking", OUID: "ou-default",
-				Members: []Member{{ID: "u1", Type: MemberTypeUser}}}, (*tidcommon.ServiceError)(nil)).Once()
+			Run(func(args mock.Arguments) { request = args.Get(1).(tidgroup.CreateGroupRequest) }).
+			Return(&tidgroup.Group{
+				ID:   "g1",
+				Name: "Booking",
+				OUID: "ou-default",
+				Members: []tidgroup.Member{
+					{ID: "u1", Type: tidgroup.MemberTypeUser},
+				},
+			}, (*tidcommon.ServiceError)(nil)).Once()
 
 		var out groupMCPDetails
 		s.structured(s.call("create_group", map[string]any{"name": "Booking",
 			"members": []any{map[string]any{"id": "u1", "type": "user"}}}), &out)
 		s.Equal("ou-default", request.OUID)
-		s.Equal([]Member{{ID: "u1", Type: MemberTypeUser}}, request.Members)
+		s.Equal([]tidgroup.Member{{ID: "u1", Type: tidgroup.MemberTypeUser}}, request.Members)
 		s.Equal("g1", out.ID)
 		s.Equal(1, out.MembersTotal)
 	})
 
 	s.Run("in a project, leaving the organization unit to the service", func() {
-		var request CreateGroupRequest
+		var request tidgroup.CreateGroupRequest
 		s.groups.On("CreateGroup", mock.Anything, mock.Anything).
-			Run(func(args mock.Arguments) { request = args.Get(1).(CreateGroupRequest) }).
-			Return(&Group{ID: "g2", Name: "Shoppers", OUID: "ou-system", ProjectID: "project-1"},
+			Run(func(args mock.Arguments) { request = args.Get(1).(tidgroup.CreateGroupRequest) }).
+			Return(&tidgroup.Group{ID: "g2", Name: "Shoppers", OUID: "ou-system", ProjectID: "project-1"},
 				(*tidcommon.ServiceError)(nil)).Once()
 
 		var out groupMCPDetails
@@ -230,18 +241,26 @@ func (s *GroupToolsTestSuite) TestCreateGroup() {
 	})
 
 	s.Run("the name is taken in a project's system organization unit", func() {
-		s.groups.On("CreateGroup", mock.Anything, mock.Anything).Return((*Group)(nil), &ErrorGroupNameConflict).Once()
+		s.groups.On("CreateGroup", mock.Anything, mock.Anything).
+			Return((*tidgroup.Group)(nil), &ErrorGroupNameConflict).
+			Once()
 		s.ous.On("GetSystemOUID", mock.Anything).Return("ou-system", (*tidcommon.ServiceError)(nil)).Once()
-		s.groups.On("GetGroupsByNames", mock.Anything, []string{"Shoppers"}, mock.Anything).Return(map[string][]*Group{
-			"Shoppers": {{ID: "g8", OUID: "ou-system"}}}, (*tidcommon.ServiceError)(nil)).Once()
+		s.groups.On("GetGroupsByNames", mock.Anything, []string{"Shoppers"}, mock.Anything).
+			Return(map[string][]*tidgroup.Group{
+				"Shoppers": {{ID: "g8", OUID: "ou-system"}}}, (*tidcommon.ServiceError)(nil)).
+			Once()
 		text := s.errorText(s.call("create_group", map[string]any{"name": "Shoppers", "projectId": "project-1"}))
 		s.Contains(text, `a group named "Shoppers" already exists in this organization unit (g8)`)
 	})
 
 	s.Run("the name is taken in the unit", func() {
-		s.groups.On("CreateGroup", mock.Anything, mock.Anything).Return((*Group)(nil), &ErrorGroupNameConflict).Once()
-		s.groups.On("GetGroupsByNames", mock.Anything, []string{"Support"}, mock.Anything).Return(map[string][]*Group{
-			"Support": {{ID: "other", OUID: "ou-9"}, {ID: "g7", OUID: "ou-1"}}}, (*tidcommon.ServiceError)(nil)).Once()
+		s.groups.On("CreateGroup", mock.Anything, mock.Anything).
+			Return((*tidgroup.Group)(nil), &ErrorGroupNameConflict).
+			Once()
+		s.groups.On("GetGroupsByNames", mock.Anything, []string{"Support"}, mock.Anything).
+			Return(map[string][]*tidgroup.Group{
+				"Support": {{ID: "other", OUID: "ou-9"}, {ID: "g7", OUID: "ou-1"}}}, (*tidcommon.ServiceError)(nil)).
+			Once()
 		text := s.errorText(s.call("create_group", map[string]any{"name": "Support", "ouId": "ou-1"}))
 		s.Contains(text, `a group named "Support" already exists in this organization unit (g7)`)
 		s.Contains(text, "update_group_memberships")
@@ -249,7 +268,7 @@ func (s *GroupToolsTestSuite) TestCreateGroup() {
 
 	s.Run("Default organization unit missing", func() {
 		s.ous.On("GetOrganizationUnitByPath", mock.Anything, defaultOUHandle).
-			Return(oupkg.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound).Once()
+			Return(tidou.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound).Once()
 		s.Contains(s.errorText(s.call("create_group", map[string]any{"name": "Booking"})), "give ouId")
 	})
 }
@@ -259,11 +278,15 @@ func (s *GroupToolsTestSuite) TestUpdateGroupMemberships() {
 
 	s.Run("removes, then adds", func() {
 		s.groups.On("GetDirectGroupMember", mock.Anything, "booking", "u1").
-			Return(&Member{ID: "u1", Type: MemberTypeUser}, (*tidcommon.ServiceError)(nil)).Once()
-		s.groups.On("RemoveGroupMembers", mock.Anything, "booking", []Member{{ID: "u1", Type: MemberTypeUser}}).
-			Return(&Group{ID: "booking"}, (*tidcommon.ServiceError)(nil)).Once()
-		s.groups.On("AddGroupMembers", mock.Anything, "pricing", []Member{{ID: "u1", Type: MemberTypeUser}}).
-			Return(&Group{ID: "pricing"}, (*tidcommon.ServiceError)(nil)).Once()
+			Return(&tidgroup.Member{ID: "u1", Type: tidgroup.MemberTypeUser}, (*tidcommon.ServiceError)(nil)).Once()
+		s.groups.On("RemoveGroupMembers", mock.Anything, "booking",
+			[]tidgroup.Member{{ID: "u1", Type: tidgroup.MemberTypeUser}}).
+			Return(&tidgroup.Group{ID: "booking"}, (*tidcommon.ServiceError)(nil)).
+			Once()
+		s.groups.On("AddGroupMembers", mock.Anything, "pricing",
+			[]tidgroup.Member{{ID: "u1", Type: tidgroup.MemberTypeUser}}).
+			Return(&tidgroup.Group{ID: "pricing"}, (*tidcommon.ServiceError)(nil)).
+			Once()
 
 		var out updateGroupMembershipsMCPResponse
 		s.structured(s.call("update_group_memberships", map[string]any{"members": members,
@@ -276,9 +299,9 @@ func (s *GroupToolsTestSuite) TestUpdateGroupMemberships() {
 	s.Run("a refused removal adds nothing", func() {
 		s.connect(true)
 		s.groups.On("GetDirectGroupMember", mock.Anything, "booking", "u1").
-			Return(&Member{ID: "u1", Type: MemberTypeUser}, (*tidcommon.ServiceError)(nil)).Once()
+			Return(&tidgroup.Member{ID: "u1", Type: tidgroup.MemberTypeUser}, (*tidcommon.ServiceError)(nil)).Once()
 		s.groups.On("RemoveGroupMembers", mock.Anything, "booking", mock.Anything).
-			Return((*Group)(nil), &tidcommon.ServiceError{ErrorDescription: tidcommon.I18nMessage{
+			Return((*tidgroup.Group)(nil), &tidcommon.ServiceError{ErrorDescription: tidcommon.I18nMessage{
 				DefaultValue: "refused"}}).Once()
 		text := s.errorText(s.call("update_group_memberships", map[string]any{"members": members,
 			"add": []string{"pricing"}, "remove": []string{"booking"}}))
@@ -290,7 +313,7 @@ func (s *GroupToolsTestSuite) TestUpdateGroupMemberships() {
 	s.Run("a member who isn't directly in the group is refused before anything is removed", func() {
 		s.connect(true)
 		s.groups.On("GetDirectGroupMember", mock.Anything, "booking", "u1").
-			Return((*Member)(nil), (*tidcommon.ServiceError)(nil)).Once()
+			Return((*tidgroup.Member)(nil), (*tidcommon.ServiceError)(nil)).Once()
 		text := s.errorText(s.call("update_group_memberships", map[string]any{"members": members,
 			"add": []string{"pricing"}, "remove": []string{"booking"}}))
 		s.Contains(text, "no user with this ID is directly in the group")
@@ -302,7 +325,7 @@ func (s *GroupToolsTestSuite) TestUpdateGroupMemberships() {
 	s.Run("a membership that can't be read is refused before anything is removed", func() {
 		s.connect(true)
 		s.groups.On("GetDirectGroupMember", mock.Anything, "booking", "u1").
-			Return((*Member)(nil), &tidcommon.ServiceError{
+			Return((*tidgroup.Member)(nil), &tidcommon.ServiceError{
 				ErrorDescription: tidcommon.I18nMessage{DefaultValue: "group not found"}}).Once()
 		s.Contains(s.errorText(s.call("update_group_memberships", map[string]any{"members": members,
 			"remove": []string{"booking"}})), "group not found")
@@ -312,9 +335,11 @@ func (s *GroupToolsTestSuite) TestUpdateGroupMemberships() {
 	s.Run("a server that issues no tokens says removals are written directly", func() {
 		s.connect(false)
 		s.groups.On("GetDirectGroupMember", mock.Anything, "booking", "u1").
-			Return(&Member{ID: "u1", Type: MemberTypeUser}, (*tidcommon.ServiceError)(nil)).Once()
-		s.groups.On("RemoveGroupMembers", mock.Anything, "booking", []Member{{ID: "u1", Type: MemberTypeUser}}).
-			Return(&Group{ID: "booking"}, (*tidcommon.ServiceError)(nil)).Once()
+			Return(&tidgroup.Member{ID: "u1", Type: tidgroup.MemberTypeUser}, (*tidcommon.ServiceError)(nil)).Once()
+		s.groups.On("RemoveGroupMembers", mock.Anything, "booking",
+			[]tidgroup.Member{{ID: "u1", Type: tidgroup.MemberTypeUser}}).
+			Return(&tidgroup.Group{ID: "booking"}, (*tidcommon.ServiceError)(nil)).
+			Once()
 		var out updateGroupMembershipsMCPResponse
 		s.structured(s.call("update_group_memberships", map[string]any{"members": members,
 			"remove": []string{"booking"}}), &out)
@@ -326,7 +351,7 @@ func (s *GroupToolsTestSuite) TestUpdateGroupMemberships() {
 	s.Run("a member of another type with the same ID is refused", func() {
 		s.connect(true)
 		s.groups.On("GetDirectGroupMember", mock.Anything, "booking", "u1").
-			Return(&Member{ID: "u1", Type: MemberTypeGroup}, (*tidcommon.ServiceError)(nil)).Once()
+			Return(&tidgroup.Member{ID: "u1", Type: tidgroup.MemberTypeGroup}, (*tidcommon.ServiceError)(nil)).Once()
 		s.Contains(s.errorText(s.call("update_group_memberships", map[string]any{"members": members,
 			"remove": []string{"booking"}})), "no user with this ID is directly in the group")
 		s.groups.AssertNotCalled(s.T(), "RemoveGroupMembers", mock.Anything, mock.Anything, mock.Anything)
@@ -361,12 +386,14 @@ func (s *GroupToolsTestSuite) TestRemovalNoticeFollowsThePlane() {
 // A name or member search returns every match, since the services it reads don't page, and refuses
 // limit and offset.
 func (s *GroupToolsTestSuite) TestListGroups_SearchReturnsEveryMatch() {
-	s.groups.On("GetGroupsByNames", mock.Anything, []string{"Support"}, mock.Anything).Return(map[string][]*Group{
-		"Support": {{ID: "g1"}, {ID: "g2"}, {ID: "g3"}},
-	}, (*tidcommon.ServiceError)(nil)).Once()
+	s.groups.On("GetGroupsByNames", mock.Anything, []string{"Support"}, mock.Anything).
+		Return(map[string][]*tidgroup.Group{
+			"Support": {{ID: "g1"}, {ID: "g2"}, {ID: "g3"}},
+		}, (*tidcommon.ServiceError)(nil)).
+		Once()
 	for _, id := range []string{"g1", "g2", "g3"} {
 		s.groups.On("GetGroup", mock.Anything, id, false).
-			Return(&Group{ID: id, Name: "Support", OUID: "ou-" + id}, (*tidcommon.ServiceError)(nil)).Once()
+			Return(&tidgroup.Group{ID: id, Name: "Support", OUID: "ou-" + id}, (*tidcommon.ServiceError)(nil)).Once()
 	}
 
 	var out groupListMCPResponse

@@ -23,6 +23,7 @@ import (
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 	"github.com/thunder-id/thunderid/tests/mocks/sharingmock"
 )
@@ -266,12 +267,12 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestLoadDeclarativeResourcesVali
 	fileStore := &fileBasedStore{GenericFileBasedStore: genericStore, logger: log.GetLogger()}
 
 	// Test the validator function directly without mocks
-	testRole := &RoleWithPermissionsAndAssignments{
+	testRole := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:          "test-role",
 		Name:        "Test Role",
 		Description: "A test role",
 		OUID:        "ou-default",
-		Permissions: []ResourcePermissions{
+		Permissions: []tidrole.ResourcePermissions{
 			{
 				ResourceServerID: "rs-default",
 				Permissions:      []string{"read", "write"},
@@ -291,7 +292,7 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestLoadDeclarativeResourcesIDEx
 	fileStore := &fileBasedStore{GenericFileBasedStore: genericStore, logger: log.GetLogger()}
 
 	// Add a role with explicit ID
-	testRole := &RoleWithPermissionsAndAssignments{
+	testRole := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:   "extracted-id",
 		Name: "ID Test",
 		OUID: "ou-default",
@@ -333,7 +334,7 @@ assignments:
 	suite.NoError(err)
 	suite.NotNil(parsed)
 
-	role, ok := parsed.(*RoleWithPermissionsAndAssignments)
+	role, ok := parsed.(*tidrole.RoleWithPermissionsAndAssignments)
 	suite.True(ok)
 	suite.Equal("parser-test-role", role.ID)
 	suite.Equal("Parser Test Role", role.Name)
@@ -342,7 +343,7 @@ assignments:
 	suite.Equal("api-server", role.Permissions[0].ResourceServerID)
 	suite.Len(role.Assignments, 1)
 	suite.Equal("user1", role.Assignments[0].ID)
-	suite.Equal(assigneeTypeEntity, role.Assignments[0].Type)
+	suite.Equal(tidrole.AssigneeTypeEntity, role.Assignments[0].Type)
 }
 
 // TestLoadDeclarativeResourcesValidateRoleWrapperRequiredFields tests validation of required fields.
@@ -351,7 +352,7 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestLoadDeclarativeResourcesVali
 	fileStore := &fileBasedStore{GenericFileBasedStore: genericStore, logger: log.GetLogger()}
 
 	// Test missing ID
-	roleNoID := &RoleWithPermissionsAndAssignments{
+	roleNoID := &tidrole.RoleWithPermissionsAndAssignments{
 		Name: "No ID",
 		OUID: "ou1",
 	}
@@ -360,7 +361,7 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestLoadDeclarativeResourcesVali
 	suite.Contains(err.Error(), "role ID is required")
 
 	// Test missing Name
-	roleNoName := &RoleWithPermissionsAndAssignments{
+	roleNoName := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:   "role1",
 		OUID: "ou1",
 	}
@@ -369,7 +370,7 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestLoadDeclarativeResourcesVali
 	suite.Contains(err.Error(), "role name is required")
 
 	// Test missing OUID
-	roleNoOU := &RoleWithPermissionsAndAssignments{
+	roleNoOU := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:   "role1",
 		Name: "Test Role",
 	}
@@ -384,35 +385,35 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestLoadDeclarativeResourcesVali
 	fileStore := &fileBasedStore{GenericFileBasedStore: genericStore, logger: log.GetLogger()}
 
 	// Test role with valid user assignment
-	roleValidUser := &RoleWithPermissionsAndAssignments{
+	roleValidUser := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:   "role1",
 		Name: "Test Role",
 		OUID: "ou1",
-		Assignments: []RoleAssignment{
-			{ID: "user1", Type: assigneeTypeEntity},
+		Assignments: []tidrole.RoleAssignment{
+			{ID: "user1", Type: tidrole.AssigneeTypeEntity},
 		},
 	}
 	err := validateRoleWrapper(roleValidUser, fileStore, nil, nil, nil)
 	suite.NoError(err)
 
 	// Test role with valid group assignment
-	roleValidGroup := &RoleWithPermissionsAndAssignments{
+	roleValidGroup := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:   "role2",
 		Name: "Test Role 2",
 		OUID: "ou1",
-		Assignments: []RoleAssignment{
-			{ID: "group1", Type: AssigneeTypeGroup},
+		Assignments: []tidrole.RoleAssignment{
+			{ID: "group1", Type: tidrole.AssigneeTypeGroup},
 		},
 	}
 	err = validateRoleWrapper(roleValidGroup, fileStore, nil, nil, nil)
 	suite.NoError(err)
 
 	// Test role with invalid assignment type
-	roleInvalidType := &RoleWithPermissionsAndAssignments{
+	roleInvalidType := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:   "role3",
 		Name: "Test Role 3",
 		OUID: "ou1",
-		Assignments: []RoleAssignment{
+		Assignments: []tidrole.RoleAssignment{
 			{ID: "invalid1", Type: "invalid_type"},
 		},
 	}
@@ -421,12 +422,12 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestLoadDeclarativeResourcesVali
 	suite.Contains(err.Error(), "invalid assignment type")
 
 	// Test role with missing assignment ID
-	roleNoAssignmentID := &RoleWithPermissionsAndAssignments{
+	roleNoAssignmentID := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:   "role4",
 		Name: "Test Role 4",
 		OUID: "ou1",
-		Assignments: []RoleAssignment{
-			{Type: assigneeTypeEntity},
+		Assignments: []tidrole.RoleAssignment{
+			{Type: tidrole.AssigneeTypeEntity},
 		},
 	}
 	err = validateRoleWrapper(roleNoAssignmentID, fileStore, nil, nil, nil)
@@ -440,11 +441,11 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestLoadDeclarativeResourcesVali
 	fileStore := &fileBasedStore{GenericFileBasedStore: genericStore, logger: log.GetLogger()}
 
 	// Test role with missing resource_server_id
-	roleNoResourceServer := &RoleWithPermissionsAndAssignments{
+	roleNoResourceServer := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:   "role1",
 		Name: "Test Role",
 		OUID: "ou1",
-		Permissions: []ResourcePermissions{
+		Permissions: []tidrole.ResourcePermissions{
 			{Permissions: []string{"read"}},
 		},
 	}
@@ -453,11 +454,11 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestLoadDeclarativeResourcesVali
 	suite.Contains(err.Error(), "resource server ID is required")
 
 	// Test role with valid permission
-	roleValidPermission := &RoleWithPermissionsAndAssignments{
+	roleValidPermission := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:   "role2",
 		Name: "Test Role 2",
 		OUID: "ou1",
-		Permissions: []ResourcePermissions{
+		Permissions: []tidrole.ResourcePermissions{
 			{
 				ResourceServerID: "api-server",
 				Permissions:      []string{"read", "write"},
@@ -474,7 +475,7 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestLoadDeclarativeResourcesVali
 	fileStore := &fileBasedStore{GenericFileBasedStore: genericStore, logger: log.GetLogger()}
 
 	// Add a role to file store
-	existingRole := &RoleWithPermissionsAndAssignments{
+	existingRole := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:   "duplicate-role",
 		Name: "Existing",
 		OUID: "ou1",
@@ -495,7 +496,7 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestLoadDeclarativeResourcesVali
 	fileStore := &fileBasedStore{GenericFileBasedStore: genericStore, logger: log.GetLogger()}
 	mockDbStore := newRoleStoreInterfaceMock(suite.T())
 
-	role := &RoleWithPermissionsAndAssignments{
+	role := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:   "db-duplicate",
 		Name: "Test",
 		OUID: "ou1",
@@ -517,7 +518,7 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestLoadDeclarativeResourcesVali
 	fileStore := &fileBasedStore{GenericFileBasedStore: genericStore, logger: log.GetLogger()}
 	mockDbStore := newRoleStoreInterfaceMock(suite.T())
 
-	role := &RoleWithPermissionsAndAssignments{
+	role := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:   "db-error-role",
 		Name: "Test",
 		OUID: "ou1",
@@ -536,7 +537,7 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestLoadDeclarativeResourcesVali
 
 // TestRoleFromDeclarativeData tests roleFromDeclarativeData function with various type assertions.
 func (suite *LoadDeclarativeResourcesTestSuite) TestRoleFromDeclarativeDataPointerType() {
-	role := &RoleWithPermissionsAndAssignments{
+	role := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:   "test1",
 		Name: "Test",
 		OUID: "ou1",
@@ -551,7 +552,7 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestRoleFromDeclarativeDataPoint
 
 // TestRoleFromDeclarativeDataValueType tests rejection of value types.
 func (suite *LoadDeclarativeResourcesTestSuite) TestRoleFromDeclarativeDataValueType() {
-	role := RoleWithPermissionsAndAssignments{
+	role := tidrole.RoleWithPermissionsAndAssignments{
 		ID:   "test2",
 		Name: "Test Value",
 		OUID: "ou1",
@@ -583,9 +584,9 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestIsEntityNotFoundError() {
 
 // TestMatchesAssignee tests the role assignment matching logic.
 func (suite *LoadDeclarativeResourcesTestSuite) TestMatchesAssigneeUserMatch() {
-	assignments := []RoleAssignment{
-		{ID: "user1", Type: assigneeTypeEntity},
-		{ID: "group1", Type: AssigneeTypeGroup},
+	assignments := []tidrole.RoleAssignment{
+		{ID: "user1", Type: tidrole.AssigneeTypeEntity},
+		{ID: "group1", Type: tidrole.AssigneeTypeGroup},
 	}
 	groupSet := map[string]bool{
 		"group1": true,
@@ -598,9 +599,9 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestMatchesAssigneeUserMatch() {
 
 // TestMatchesAssigneeGroupMatch tests group assignment matching.
 func (suite *LoadDeclarativeResourcesTestSuite) TestMatchesAssigneeGroupMatch() {
-	assignments := []RoleAssignment{
-		{ID: "user1", Type: assigneeTypeEntity},
-		{ID: "group1", Type: AssigneeTypeGroup},
+	assignments := []tidrole.RoleAssignment{
+		{ID: "user1", Type: tidrole.AssigneeTypeEntity},
+		{ID: "group1", Type: tidrole.AssigneeTypeGroup},
 	}
 	groupSet := map[string]bool{
 		"group1": true,
@@ -612,9 +613,9 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestMatchesAssigneeGroupMatch() 
 
 // TestMatchesAssigneeNoMatch tests when no assignments match.
 func (suite *LoadDeclarativeResourcesTestSuite) TestMatchesAssigneeNoMatch() {
-	assignments := []RoleAssignment{
-		{ID: "user1", Type: assigneeTypeEntity},
-		{ID: "group1", Type: AssigneeTypeGroup},
+	assignments := []tidrole.RoleAssignment{
+		{ID: "user1", Type: tidrole.AssigneeTypeEntity},
+		{ID: "group1", Type: tidrole.AssigneeTypeGroup},
 	}
 	groupSet := map[string]bool{
 		"group2": true,
@@ -626,7 +627,7 @@ func (suite *LoadDeclarativeResourcesTestSuite) TestMatchesAssigneeNoMatch() {
 
 // TestMatchesAssigneeEmptyAssignments tests with empty assignments.
 func (suite *LoadDeclarativeResourcesTestSuite) TestMatchesAssigneeEmptyAssignments() {
-	assignments := []RoleAssignment{}
+	assignments := []tidrole.RoleAssignment{}
 	groupSet := map[string]bool{}
 
 	suite.False(matchesAssignee(assignments, "", groupSet))

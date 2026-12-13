@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -34,14 +35,14 @@ type channelRules interface {
 
 // channelRulesByChannel holds one evaluator per channel, built once at package initialization and
 // shared across requests rather than created per call.
-var channelRulesByChannel = map[ChannelType]channelRules{
-	ChannelTypeEmail: emailRules{},
-	ChannelTypeSMS:   smsRules{},
+var channelRulesByChannel = map[tidnotificationtemplate.ChannelType]channelRules{
+	tidnotificationtemplate.ChannelTypeEmail: emailRules{},
+	tidnotificationtemplate.ChannelTypeSMS:   smsRules{},
 }
 
 // rulesFor returns the rules for a channel. It is the single lookup over channels in the module;
 // an unknown channel is rejected here so every entry point validates the channel through one place.
-func rulesFor(channel ChannelType) (channelRules, *tidcommon.ServiceError) {
+func rulesFor(channel tidnotificationtemplate.ChannelType) (channelRules, *tidcommon.ServiceError) {
 	rules, ok := channelRulesByChannel[channel]
 	if !ok {
 		return nil, &ErrorInvalidChannel
@@ -51,7 +52,7 @@ func rulesFor(channel ChannelType) (channelRules, *tidcommon.ServiceError) {
 
 // validateChannel reports whether the channel is supported, reusing rulesFor's single lookup for
 // entry points that carry no content (list, get, delete).
-func validateChannel(channel ChannelType) *tidcommon.ServiceError {
+func validateChannel(channel tidnotificationtemplate.ChannelType) *tidcommon.ServiceError {
 	_, svcErr := rulesFor(channel)
 	return svcErr
 }
@@ -109,7 +110,7 @@ func (smsRules) validate(dao templateDAO) *tidcommon.ServiceError {
 }
 
 func (smsRules) normalize(dao templateDAO) templateDAO {
-	dao.Content = TemplateContent{Body: dao.Content.Body}
+	dao.Content = tidnotificationtemplate.TemplateContent{Body: dao.Content.Body}
 	dao.Design = nil
 	return dao
 }

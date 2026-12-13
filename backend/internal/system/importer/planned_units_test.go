@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
 )
 
 // A planned unit is found by its id, or by its handle when a resource names no id; outside a dry run, and for a
@@ -35,8 +37,8 @@ func TestPlannedUnitsResolveWhatTheDryRunCreates(t *testing.T) {
 func TestPlannedUnitsRecordTheProjectsTheDryRunCreates(t *testing.T) {
 	ctx := withPlannedUnits(context.Background(), newPlannedUnits())
 	doc := parsedDocument{ResourceType: resourceTypeProject}
-	plannedUnitsOf(ctx).record(doc, ImportItemOutcome{ResourceID: "project-1", Status: statusSuccess})
-	plannedUnitsOf(ctx).record(doc, ImportItemOutcome{ResourceID: "project-2", Status: statusFailed})
+	plannedUnitsOf(ctx).record(doc, tidimporter.ImportItemOutcome{ResourceID: "project-1", Status: statusSuccess})
+	plannedUnitsOf(ctx).record(doc, tidimporter.ImportItemOutcome{ResourceID: "project-2", Status: statusFailed})
 
 	assert.True(t, plannedUnitsOf(ctx).hasProject("project-1"))
 	assert.False(t, plannedUnitsOf(ctx).hasProject("project-2"))

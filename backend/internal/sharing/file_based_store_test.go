@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 )
 
 // FileBasedStoreTestSuite covers the store that holds the policies a resource file declares. It is
@@ -29,16 +31,16 @@ func (s *FileBasedStoreTestSuite) SetupTest() {
 }
 
 // declaredPolicy builds a declared policy for one (resource, initiating organization unit) pair.
-func declaredPolicy(id, resourceID, initiatingOUID string) Policy {
-	return Policy{
+func declaredPolicy(id, resourceID, initiatingOUID string) tidsharing.Policy {
+	return tidsharing.Policy{
 		ID:             id,
 		ResourceType:   testType,
 		ResourceID:     resourceID,
 		OwningOUID:     ownerOU,
 		InitiatingOUID: initiatingOUID,
-		Stage:          stageShare,
+		Stage:          tidsharing.StageShare,
 		Declared:       true,
-		OtherTreeRoots: &OtherTreeRoots{Mode: OtherTreeRootsSelected, Units: []string{rootOU}},
+		OtherTreeRoots: &tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsSelected, Units: []string{rootOU}},
 	}
 }
 
@@ -86,7 +88,7 @@ func (s *FileBasedStoreTestSuite) TestAnUndeclaredResourceReadsEmpty() {
 	s.store.seed(declaredPolicy("p1", testResource, rootOU))
 
 	s.Empty(s.store.listForResource(testType, "resource-unknown"))
-	s.Empty(s.store.listForType(ResourceType("application")))
+	s.Empty(s.store.listForType(tidsharing.ResourceType("application")))
 }
 
 // The store answers the interface the way a store does, so a composite can hold it and the database
@@ -112,7 +114,7 @@ func (s *FileBasedStoreTestSuite) TestInterfaceReadsReportAMissAsNotFound() {
 		_, err = s.store.GetPolicyByInitiator(ctx, testType, testResource, otherOU)
 		s.ErrorIs(err, errPolicyNotFound)
 
-		_, err = s.store.GetPolicyByInitiator(ctx, ResourceType("application"), testResource, rootOU)
+		_, err = s.store.GetPolicyByInitiator(ctx, tidsharing.ResourceType("application"), testResource, rootOU)
 		s.ErrorIs(err, errPolicyNotFound, "the resource type is part of the identity")
 	})
 

@@ -18,6 +18,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/observability/event"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/managedresourcemock"
@@ -41,9 +42,16 @@ func (suite *ServiceTestSuite) SetupTest() {
 	suite.ctx = context.Background()
 	suite.mockStore = newServerConfigStoreInterfaceMock(suite.T())
 	suite.mockHandler = NewServerConfigHandlerInterfaceMock(suite.T())
-	suite.service = newServerConfigService(suite.mockStore,
-		map[ConfigName]ServerConfigHandlerInterface{ConfigNameCORS: suite.mockHandler}, nil, discardingBus{},
-		allowingAuthz(suite.T()), false)
+	suite.service = newServerConfigService(
+		suite.mockStore,
+		map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{
+			tidserverconfig.ConfigNameCORS: suite.mockHandler,
+		},
+		nil,
+		discardingBus{},
+		allowingAuthz(suite.T()),
+		false,
+	)
 }
 
 // expectNoDefault expects the section's default to be read, and gives the section none.
@@ -58,7 +66,7 @@ func (suite *ServiceTestSuite) expectUnlocked() {
 
 // serviceWithoutHandlers builds a service with no registered handlers, sharing the suite store mock.
 func (suite *ServiceTestSuite) serviceWithoutHandlers() ServerConfigService {
-	return newServerConfigService(suite.mockStore, map[ConfigName]ServerConfigHandlerInterface{}, nil,
+	return newServerConfigService(suite.mockStore, map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{}, nil,
 		discardingBus{}, allowingAuthz(suite.T()), false)
 }
 
@@ -87,7 +95,7 @@ const (
 func (suite *ServiceTestSuite) TestListConfigNames() {
 	names, svcErr := suite.service.ListConfigNames(suite.ctx)
 	assert.Nil(suite.T(), svcErr)
-	assert.Equal(suite.T(), []ConfigName{ConfigNameCORS}, names)
+	assert.Equal(suite.T(), []tidserverconfig.ConfigName{tidserverconfig.ConfigNameCORS}, names)
 }
 
 func (suite *ServiceTestSuite) TestListConfigNames_NoHandlers() {
@@ -98,8 +106,8 @@ func (suite *ServiceTestSuite) TestListConfigNames_NoHandlers() {
 
 // A name registered with no handler is not listed either: every read of it would fail the same way.
 func (suite *ServiceTestSuite) TestListConfigNames_NilHandler() {
-	service := newServerConfigService(suite.mockStore, map[ConfigName]ServerConfigHandlerInterface{
-		ConfigNameCORS: nil,
+	service := newServerConfigService(suite.mockStore, map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{
+		tidserverconfig.ConfigNameCORS: nil,
 	}, nil, discardingBus{}, allowingAuthz(suite.T()), false)
 
 	names, svcErr := service.ListConfigNames(suite.ctx)
@@ -111,43 +119,43 @@ func (suite *ServiceTestSuite) TestListConfigNames_NilHandler() {
 // --- GetConfig ---
 
 func (suite *ServiceTestSuite) TestGetConfig_UnsupportedName() {
-	layers, svcErr := suite.service.GetConfig(suite.ctx, ConfigName("bogus"))
-	assert.Equal(suite.T(), ServerConfigLayers{}, layers)
+	layers, svcErr := suite.service.GetConfig(suite.ctx, tidserverconfig.ConfigName("bogus"))
+	assert.Equal(suite.T(), tidserverconfig.ServerConfigLayers{}, layers)
 	assert.Same(suite.T(), &ErrorUnsupportedConfigName, svcErr)
 }
 
 func (suite *ServiceTestSuite) TestGetConfig_NoHandlerRegistered_FailClosed() {
-	layers, svcErr := suite.serviceWithoutHandlers().GetConfig(suite.ctx, ConfigNameCORS)
-	assert.Equal(suite.T(), ServerConfigLayers{}, layers)
+	layers, svcErr := suite.serviceWithoutHandlers().GetConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
+	assert.Equal(suite.T(), tidserverconfig.ServerConfigLayers{}, layers)
 	assert.Same(suite.T(), &common.InternalServerError, svcErr)
 }
 
 func (suite *ServiceTestSuite) TestGetConfig_StoreError() {
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{}, errors.New("db error"))
-	layers, svcErr := suite.service.GetConfig(suite.ctx, ConfigNameCORS)
-	assert.Equal(suite.T(), ServerConfigLayers{}, layers)
+	layers, svcErr := suite.service.GetConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
+	assert.Equal(suite.T(), tidserverconfig.ServerConfigLayers{}, layers)
 	assert.Same(suite.T(), &common.InternalServerError, svcErr)
 }
 
 func (suite *ServiceTestSuite) TestGetConfig_DecodeError() {
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{ReadOnly: declarative, Writable: corsValue}, nil)
 	suite.mockHandler.EXPECT().Decode(declarative).Return(nil, errors.New("corrupt stored value"))
-	layers, svcErr := suite.service.GetConfig(suite.ctx, ConfigNameCORS)
-	assert.Equal(suite.T(), ServerConfigLayers{}, layers)
+	layers, svcErr := suite.service.GetConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
+	assert.Equal(suite.T(), tidserverconfig.ServerConfigLayers{}, layers)
 	assert.Same(suite.T(), &common.InternalServerError, svcErr)
 }
 
 func (suite *ServiceTestSuite) TestGetConfig_OK() {
 	suite.expectNoDefault()
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{ReadOnly: declarative, Writable: corsValue}, nil)
 	suite.mockHandler.EXPECT().Decode(declarative).Return(readOnlyVal, nil)
 	suite.mockHandler.EXPECT().Decode(corsValue).Return(writableVal, nil)
 	suite.mockHandler.EXPECT().Merge(readOnlyVal, writableVal).Return(mergedVal)
 
-	layers, svcErr := suite.service.GetConfig(suite.ctx, ConfigNameCORS)
+	layers, svcErr := suite.service.GetConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
 	assert.Nil(suite.T(), svcErr)
 	assert.Equal(suite.T(), readOnlyVal, layers.ReadOnly)
 	assert.Equal(suite.T(), writableVal, layers.Writable)
@@ -156,11 +164,11 @@ func (suite *ServiceTestSuite) TestGetConfig_OK() {
 
 func (suite *ServiceTestSuite) TestGetConfig_Unset() {
 	suite.expectNoDefault()
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).Return(storeLayers{}, nil)
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).Return(storeLayers{}, nil)
 	suite.mockHandler.EXPECT().Decode(json.RawMessage(nil)).Return(nil, nil)
 	suite.mockHandler.EXPECT().Merge(nil, nil).Return(mergedVal)
 
-	layers, svcErr := suite.service.GetConfig(suite.ctx, ConfigNameCORS)
+	layers, svcErr := suite.service.GetConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
 	assert.Nil(suite.T(), svcErr)
 	assert.Nil(suite.T(), layers.ReadOnly)
 	assert.Nil(suite.T(), layers.Writable)
@@ -170,13 +178,13 @@ func (suite *ServiceTestSuite) TestGetConfig_Unset() {
 // --- GetReadOnlyConfig / GetWritableConfig ---
 
 func (suite *ServiceTestSuite) TestGetReadOnlyConfig() {
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{ReadOnly: declarative, Writable: corsValue}, nil)
 	// Only the read-only layer is decoded; the absence of a Decode(corsValue) expectation asserts the
 	// writable layer is never touched (mockery fails on the unexpected call).
 	suite.mockHandler.EXPECT().Decode(declarative).Return(readOnlyVal, nil)
 
-	value, svcErr := suite.service.GetReadOnlyConfig(suite.ctx, string(ConfigNameCORS))
+	value, svcErr := suite.service.GetReadOnlyConfig(suite.ctx, string(tidserverconfig.ConfigNameCORS))
 	assert.Nil(suite.T(), svcErr)
 	assert.Equal(suite.T(), readOnlyVal, value)
 }
@@ -189,30 +197,30 @@ func (suite *ServiceTestSuite) TestGetReadOnlyConfig_UnsupportedName() {
 }
 
 func (suite *ServiceTestSuite) TestGetReadOnlyConfig_StoreError() {
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{}, errors.New("db error"))
-	value, svcErr := suite.service.GetReadOnlyConfig(suite.ctx, string(ConfigNameCORS))
+	value, svcErr := suite.service.GetReadOnlyConfig(suite.ctx, string(tidserverconfig.ConfigNameCORS))
 	assert.Nil(suite.T(), value)
 	assert.Same(suite.T(), &common.InternalServerError, svcErr)
 }
 
 func (suite *ServiceTestSuite) TestGetReadOnlyConfig_DecodeError() {
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{ReadOnly: declarative, Writable: corsValue}, nil)
 	suite.mockHandler.EXPECT().Decode(declarative).Return(nil, errors.New("corrupt stored value"))
-	value, svcErr := suite.service.GetReadOnlyConfig(suite.ctx, string(ConfigNameCORS))
+	value, svcErr := suite.service.GetReadOnlyConfig(suite.ctx, string(tidserverconfig.ConfigNameCORS))
 	assert.Nil(suite.T(), value)
 	assert.Same(suite.T(), &common.InternalServerError, svcErr)
 }
 
 func (suite *ServiceTestSuite) TestGetWritableConfig() {
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{ReadOnly: declarative, Writable: corsValue}, nil)
 	// Only the writable layer is decoded; the absence of a Decode(declarative) expectation guards against
 	// a regression to decoding both layers (decodeLayers) on the writable path.
 	suite.mockHandler.EXPECT().Decode(corsValue).Return(writableVal, nil)
 
-	value, svcErr := suite.service.GetWritableConfig(suite.ctx, string(ConfigNameCORS))
+	value, svcErr := suite.service.GetWritableConfig(suite.ctx, string(tidserverconfig.ConfigNameCORS))
 	assert.Nil(suite.T(), svcErr)
 	assert.Equal(suite.T(), writableVal, value)
 }
@@ -225,18 +233,18 @@ func (suite *ServiceTestSuite) TestGetWritableConfig_UnsupportedName() {
 }
 
 func (suite *ServiceTestSuite) TestGetWritableConfig_StoreError() {
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{}, errors.New("db error"))
-	value, svcErr := suite.service.GetWritableConfig(suite.ctx, string(ConfigNameCORS))
+	value, svcErr := suite.service.GetWritableConfig(suite.ctx, string(tidserverconfig.ConfigNameCORS))
 	assert.Nil(suite.T(), value)
 	assert.Same(suite.T(), &common.InternalServerError, svcErr)
 }
 
 func (suite *ServiceTestSuite) TestGetWritableConfig_DecodeError() {
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{ReadOnly: declarative, Writable: corsValue}, nil)
 	suite.mockHandler.EXPECT().Decode(corsValue).Return(nil, errors.New("corrupt stored value"))
-	value, svcErr := suite.service.GetWritableConfig(suite.ctx, string(ConfigNameCORS))
+	value, svcErr := suite.service.GetWritableConfig(suite.ctx, string(tidserverconfig.ConfigNameCORS))
 	assert.Nil(suite.T(), value)
 	assert.Same(suite.T(), &common.InternalServerError, svcErr)
 }
@@ -245,13 +253,13 @@ func (suite *ServiceTestSuite) TestGetWritableConfig_DecodeError() {
 
 func (suite *ServiceTestSuite) TestGetMergedConfig_OK() {
 	suite.expectNoDefault()
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{ReadOnly: declarative, Writable: corsValue}, nil)
 	suite.mockHandler.EXPECT().Decode(declarative).Return(readOnlyVal, nil)
 	suite.mockHandler.EXPECT().Decode(corsValue).Return(writableVal, nil)
 	suite.mockHandler.EXPECT().Merge(readOnlyVal, writableVal).Return(mergedVal)
 
-	merged, svcErr := suite.service.GetMergedConfig(suite.ctx, string(ConfigNameCORS))
+	merged, svcErr := suite.service.GetMergedConfig(suite.ctx, string(tidserverconfig.ConfigNameCORS))
 	assert.Nil(suite.T(), svcErr)
 	assert.Equal(suite.T(), mergedVal, merged)
 }
@@ -265,7 +273,7 @@ func (suite *ServiceTestSuite) TestGetMergedConfig_UnsupportedName() {
 // --- SetConfig ---
 
 func (suite *ServiceTestSuite) TestSetConfig_UnsupportedName() {
-	svcErr := suite.service.SetConfig(suite.ctx, ConfigName("bogus"), incomingRaw)
+	svcErr := suite.service.SetConfig(suite.ctx, tidserverconfig.ConfigName("bogus"), incomingRaw)
 	assert.Same(suite.T(), &ErrorUnsupportedConfigName, svcErr)
 	suite.mockStore.AssertNotCalled(suite.T(), "UpsertServerConfig", mock.Anything, mock.Anything)
 }
@@ -276,31 +284,35 @@ func (suite *ServiceTestSuite) TestSetConfig_ManagedSection() {
 	store := managedresourcemock.NewStoreInterfaceMock(suite.T())
 	suite.service.(*serverConfigService).managed = store
 
-	store.EXPECT().IsManaged(mock.Anything, string(ConfigNameCORS), managedresource.TypeServerConfig).
+	store.EXPECT().IsManaged(mock.Anything, string(tidserverconfig.ConfigNameCORS), managedresource.TypeServerConfig).
 		Return(true, nil).Once()
-	svcErr := suite.service.SetConfig(suite.ctx, ConfigNameCORS, incomingRaw)
+	svcErr := suite.service.SetConfig(suite.ctx, tidserverconfig.ConfigNameCORS, incomingRaw)
 	assert.Same(suite.T(), &ErrorManagedConfig, svcErr)
 
-	store.EXPECT().IsManaged(mock.Anything, string(ConfigNameCORS), managedresource.TypeServerConfig).
+	store.EXPECT().IsManaged(mock.Anything, string(tidserverconfig.ConfigNameCORS), managedresource.TypeServerConfig).
 		Return(false, errors.New("marker store unavailable")).Once()
-	svcErr = suite.service.SetConfig(suite.ctx, ConfigNameCORS, incomingRaw)
+	svcErr = suite.service.SetConfig(suite.ctx, tidserverconfig.ConfigNameCORS, incomingRaw)
 	assert.Same(suite.T(), &common.InternalServerError, svcErr)
 	suite.mockStore.AssertNotCalled(suite.T(), "UpsertServerConfig", mock.Anything, mock.Anything)
 
 	suite.mockHandler.EXPECT().Decode(incomingRaw).Return(nil, errors.New("bad shape"))
-	svcErr = suite.service.SetConfig(managedresource.WithManagedImport(suite.ctx), ConfigNameCORS, incomingRaw)
+	svcErr = suite.service.SetConfig(
+		managedresource.WithManagedImport(suite.ctx),
+		tidserverconfig.ConfigNameCORS,
+		incomingRaw,
+	)
 	assert.Same(suite.T(), &ErrorInvalidConfigValue, svcErr, "the managed import reached the write")
 }
 
 func (suite *ServiceTestSuite) TestSetConfig_NoHandlerRegistered_FailClosed() {
-	svcErr := suite.serviceWithoutHandlers().SetConfig(suite.ctx, ConfigNameCORS, incomingRaw)
+	svcErr := suite.serviceWithoutHandlers().SetConfig(suite.ctx, tidserverconfig.ConfigNameCORS, incomingRaw)
 	assert.Same(suite.T(), &common.InternalServerError, svcErr)
 	suite.mockStore.AssertNotCalled(suite.T(), "UpsertServerConfig", mock.Anything, mock.Anything)
 }
 
 func (suite *ServiceTestSuite) TestSetConfig_DecodeIncomingError() {
 	suite.mockHandler.EXPECT().Decode(incomingRaw).Return(nil, errors.New("bad shape"))
-	svcErr := suite.service.SetConfig(suite.ctx, ConfigNameCORS, incomingRaw)
+	svcErr := suite.service.SetConfig(suite.ctx, tidserverconfig.ConfigNameCORS, incomingRaw)
 	assert.Same(suite.T(), &ErrorInvalidConfigValue, svcErr)
 	suite.mockStore.AssertNotCalled(suite.T(), "GetServerConfig", mock.Anything, mock.Anything)
 	suite.mockStore.AssertNotCalled(suite.T(), "UpsertServerConfig", mock.Anything, mock.Anything)
@@ -308,9 +320,9 @@ func (suite *ServiceTestSuite) TestSetConfig_DecodeIncomingError() {
 
 func (suite *ServiceTestSuite) TestSetConfig_ReadError() {
 	suite.mockHandler.EXPECT().Decode(incomingRaw).Return(incomingVal, nil)
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{}, errors.New("db error"))
-	svcErr := suite.service.SetConfig(suite.ctx, ConfigNameCORS, incomingRaw)
+	svcErr := suite.service.SetConfig(suite.ctx, tidserverconfig.ConfigNameCORS, incomingRaw)
 	assert.Same(suite.T(), &common.InternalServerError, svcErr)
 	suite.mockStore.AssertNotCalled(suite.T(), "UpsertServerConfig", mock.Anything, mock.Anything)
 }
@@ -318,12 +330,12 @@ func (suite *ServiceTestSuite) TestSetConfig_ReadError() {
 func (suite *ServiceTestSuite) TestSetConfig_HandlerRejects() {
 	suite.expectUnlocked()
 	suite.mockHandler.EXPECT().Decode(incomingRaw).Return(incomingVal, nil)
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{ReadOnly: declarative}, nil)
 	suite.mockHandler.EXPECT().Decode(declarative).Return(readOnlyVal, nil)
 	suite.mockHandler.EXPECT().Decode(json.RawMessage(nil)).Return(nil, nil)
 	suite.mockHandler.EXPECT().Validate(mock.Anything, incomingVal, readOnlyVal, nil).Return(errors.New("bad value"))
-	svcErr := suite.service.SetConfig(suite.ctx, ConfigNameCORS, incomingRaw)
+	svcErr := suite.service.SetConfig(suite.ctx, tidserverconfig.ConfigNameCORS, incomingRaw)
 	assert.Same(suite.T(), &ErrorInvalidConfigValue, svcErr)
 	suite.mockStore.AssertNotCalled(suite.T(), "UpsertServerConfig", mock.Anything, mock.Anything)
 }
@@ -331,25 +343,26 @@ func (suite *ServiceTestSuite) TestSetConfig_HandlerRejects() {
 func (suite *ServiceTestSuite) TestSetConfig_OK() {
 	suite.expectUnlocked()
 	suite.mockHandler.EXPECT().Decode(incomingRaw).Return(incomingVal, nil)
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{ReadOnly: declarative}, nil)
 	suite.mockHandler.EXPECT().Decode(declarative).Return(readOnlyVal, nil)
 	suite.mockHandler.EXPECT().Decode(json.RawMessage(nil)).Return(nil, nil)
 	suite.mockHandler.EXPECT().Validate(mock.Anything, incomingVal, readOnlyVal, nil).Return(nil)
 	suite.mockStore.EXPECT().
-		UpsertServerConfig(mock.Anything, ServerConfig{Name: ConfigNameCORS, Value: incomingRaw}).Return(nil)
-	svcErr := suite.service.SetConfig(suite.ctx, ConfigNameCORS, incomingRaw)
+		UpsertServerConfig(mock.Anything, ServerConfig{Name: tidserverconfig.ConfigNameCORS, Value: incomingRaw}).
+		Return(nil)
+	svcErr := suite.service.SetConfig(suite.ctx, tidserverconfig.ConfigNameCORS, incomingRaw)
 	assert.Nil(suite.T(), svcErr)
 }
 
 func (suite *ServiceTestSuite) TestSetConfig_UpsertError() {
 	suite.expectUnlocked()
 	suite.mockHandler.EXPECT().Decode(incomingRaw).Return(incomingVal, nil)
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).Return(storeLayers{}, nil)
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).Return(storeLayers{}, nil)
 	suite.mockHandler.EXPECT().Decode(json.RawMessage(nil)).Return(nil, nil)
 	suite.mockHandler.EXPECT().Validate(mock.Anything, incomingVal, nil, nil).Return(nil)
 	suite.mockStore.EXPECT().UpsertServerConfig(mock.Anything, mock.Anything).Return(errors.New("db error"))
-	svcErr := suite.service.SetConfig(suite.ctx, ConfigNameCORS, incomingRaw)
+	svcErr := suite.service.SetConfig(suite.ctx, tidserverconfig.ConfigNameCORS, incomingRaw)
 	assert.Same(suite.T(), &common.InternalServerError, svcErr)
 }
 
@@ -360,9 +373,16 @@ func (suite *ServiceTestSuite) auditedService() (ServerConfigService, *[]*provid
 	obs.EXPECT().IsEnabled().Return(true)
 	obs.EXPECT().PublishEvent(mock.Anything, mock.Anything).
 		Run(func(_ context.Context, evt *providers.Event) { published = append(published, evt) })
-	return newServerConfigService(suite.mockStore,
-		map[ConfigName]ServerConfigHandlerInterface{ConfigNameCORS: suite.mockHandler}, obs,
-		discardingBus{}, allowingAuthz(suite.T()), false), &published
+	return newServerConfigService(
+		suite.mockStore,
+		map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{
+			tidserverconfig.ConfigNameCORS: suite.mockHandler,
+		},
+		obs,
+		discardingBus{},
+		allowingAuthz(suite.T()),
+		false,
+	), &published
 }
 
 // A write is recorded with the section and the outcome, never the value, which may hold secrets.
@@ -370,7 +390,7 @@ func (suite *ServiceTestSuite) TestSetConfig_PublishesTheChange() {
 	suite.expectUnlocked()
 	previous := json.RawMessage(`["https://old.example.com"]`)
 	suite.mockHandler.EXPECT().Decode(incomingRaw).Return(incomingVal, nil)
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{Writable: previous}, nil)
 	suite.mockHandler.EXPECT().Decode(json.RawMessage(nil)).Return(nil, nil)
 	suite.mockHandler.EXPECT().Decode(previous).Return(readOnlyVal, nil)
@@ -378,13 +398,13 @@ func (suite *ServiceTestSuite) TestSetConfig_PublishesTheChange() {
 	suite.mockStore.EXPECT().UpsertServerConfig(mock.Anything, mock.Anything).Return(nil)
 	svc, published := suite.auditedService()
 
-	suite.Nil(svc.SetConfig(suite.ctx, ConfigNameCORS, incomingRaw))
+	suite.Nil(svc.SetConfig(suite.ctx, tidserverconfig.ConfigNameCORS, incomingRaw))
 
 	suite.Require().Len(*published, 1)
 	evt := (*published)[0]
 	suite.Equal(string(event.EventTypeServerConfigUpdated), evt.Type)
 	suite.Equal(providers.StatusSuccess, evt.Status)
-	suite.Equal(string(ConfigNameCORS), evt.Data[event.DataKey.ConfigName])
+	suite.Equal(string(tidserverconfig.ConfigNameCORS), evt.Data[event.DataKey.ConfigName])
 	suite.assertCarriesNoValue(evt, previous, incomingRaw)
 }
 
@@ -393,7 +413,7 @@ func (suite *ServiceTestSuite) TestSetConfig_PublishesARejection() {
 	suite.mockHandler.EXPECT().Decode(incomingRaw).Return(nil, errors.New("bad shape"))
 	svc, published := suite.auditedService()
 
-	suite.NotNil(svc.SetConfig(suite.ctx, ConfigNameCORS, incomingRaw))
+	suite.NotNil(svc.SetConfig(suite.ctx, tidserverconfig.ConfigNameCORS, incomingRaw))
 
 	suite.Require().Len(*published, 1)
 	evt := (*published)[0]
@@ -405,18 +425,25 @@ func (suite *ServiceTestSuite) TestSetConfig_PublishesARejection() {
 // An unknown section name comes from the request path, so it is refused without an event.
 func (suite *ServiceTestSuite) TestSetConfig_UnknownNamePublishesNothing() {
 	obs := observabilityprovidermock.NewObservabilityProviderMock(suite.T())
-	svc := newServerConfigService(suite.mockStore,
-		map[ConfigName]ServerConfigHandlerInterface{ConfigNameCORS: suite.mockHandler}, obs, discardingBus{},
-		allowingAuthz(suite.T()), false)
+	svc := newServerConfigService(
+		suite.mockStore,
+		map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{
+			tidserverconfig.ConfigNameCORS: suite.mockHandler,
+		},
+		obs,
+		discardingBus{},
+		allowingAuthz(suite.T()),
+		false,
+	)
 
-	suite.NotNil(svc.SetConfig(suite.ctx, ConfigName("no-such-section"), incomingRaw))
+	suite.NotNil(svc.SetConfig(suite.ctx, tidserverconfig.ConfigName("no-such-section"), incomingRaw))
 }
 
 // expectSuccessfulWrite sets up the store and handler for a write that succeeds.
 func (suite *ServiceTestSuite) expectSuccessfulWrite() {
 	suite.expectUnlocked()
 	suite.mockHandler.EXPECT().Decode(incomingRaw).Return(incomingVal, nil)
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).Return(storeLayers{}, nil)
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).Return(storeLayers{}, nil)
 	suite.mockHandler.EXPECT().Decode(json.RawMessage(nil)).Return(nil, nil)
 	suite.mockHandler.EXPECT().Validate(mock.Anything, incomingVal, nil, nil).Return(nil)
 	suite.mockStore.EXPECT().UpsertServerConfig(mock.Anything, mock.Anything).Return(nil)
@@ -426,13 +453,13 @@ func (suite *ServiceTestSuite) expectSuccessfulWrite() {
 func (suite *ServiceTestSuite) TestSetConfig_PublishesAFailedUpsert() {
 	suite.expectUnlocked()
 	suite.mockHandler.EXPECT().Decode(incomingRaw).Return(incomingVal, nil)
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).Return(storeLayers{}, nil)
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).Return(storeLayers{}, nil)
 	suite.mockHandler.EXPECT().Decode(json.RawMessage(nil)).Return(nil, nil)
 	suite.mockHandler.EXPECT().Validate(mock.Anything, incomingVal, nil, nil).Return(nil)
 	suite.mockStore.EXPECT().UpsertServerConfig(mock.Anything, mock.Anything).Return(errors.New("db error"))
 	svc, published := suite.auditedService()
 
-	suite.Same(&common.InternalServerError, svc.SetConfig(suite.ctx, ConfigNameCORS, incomingRaw))
+	suite.Same(&common.InternalServerError, svc.SetConfig(suite.ctx, tidserverconfig.ConfigNameCORS, incomingRaw))
 
 	suite.Require().Len(*published, 1)
 	evt := (*published)[0]
@@ -458,7 +485,7 @@ func (suite *ServiceTestSuite) TestSetConfig_PublishesTheActorWhenThereIsOne() {
 			suite.expectSuccessfulWrite()
 			svc, published := suite.auditedService()
 
-			suite.Nil(svc.SetConfig(tc.ctx, ConfigNameCORS, incomingRaw))
+			suite.Nil(svc.SetConfig(tc.ctx, tidserverconfig.ConfigNameCORS, incomingRaw))
 
 			suite.Require().Len(*published, 1)
 			actor, recorded := (*published)[0].Data[event.DataKey.ActorSub]
@@ -477,18 +504,25 @@ func (suite *ServiceTestSuite) TestSetConfig_PublishesNothingWithoutObservabilit
 		suite.expectSuccessfulWrite()
 		obs := observabilityprovidermock.NewObservabilityProviderMock(suite.T())
 		obs.EXPECT().IsEnabled().Return(false).Once()
-		svc := newServerConfigService(suite.mockStore,
-			map[ConfigName]ServerConfigHandlerInterface{ConfigNameCORS: suite.mockHandler}, obs, discardingBus{},
-			allowingAuthz(suite.T()), false)
+		svc := newServerConfigService(
+			suite.mockStore,
+			map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{
+				tidserverconfig.ConfigNameCORS: suite.mockHandler,
+			},
+			obs,
+			discardingBus{},
+			allowingAuthz(suite.T()),
+			false,
+		)
 
-		suite.Nil(svc.SetConfig(suite.ctx, ConfigNameCORS, incomingRaw))
+		suite.Nil(svc.SetConfig(suite.ctx, tidserverconfig.ConfigNameCORS, incomingRaw))
 		obs.AssertNotCalled(suite.T(), "PublishEvent", mock.Anything, mock.Anything)
 	})
 	suite.Run("absent", func() {
 		suite.SetupTest()
 		suite.expectSuccessfulWrite()
 
-		suite.Nil(suite.service.SetConfig(suite.ctx, ConfigNameCORS, incomingRaw))
+		suite.Nil(suite.service.SetConfig(suite.ctx, tidserverconfig.ConfigNameCORS, incomingRaw))
 	})
 }
 
@@ -516,11 +550,21 @@ func (suite *ServiceTestSuite) TestSetConfig_RefusedWithoutWriteAccess() {
 			authz.On("IsActionAllowed", mock.Anything, security.ActionUpdateServerConfig,
 				&sysauthz.ActionContext{ResourceType: security.ResourceTypeServerConfig, ResourceID: "cors"}).
 				Return(false, tt.authzErr).Once()
-			service := newServerConfigService(newServerConfigStoreInterfaceMock(suite.T()),
-				map[ConfigName]ServerConfigHandlerInterface{ConfigNameCORS: objectSection(suite.T(), nil)}, nil,
-				discardingBus{}, authz, false)
+			service := newServerConfigService(
+				newServerConfigStoreInterfaceMock(suite.T()),
+				map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{
+					tidserverconfig.ConfigNameCORS: objectSection(suite.T(), nil),
+				},
+				nil,
+				discardingBus{},
+				authz,
+				false,
+			)
 
-			suite.Equal(tt.want, service.SetConfig(context.Background(), ConfigNameCORS, json.RawMessage(`{}`)))
+			suite.Equal(
+				tt.want,
+				service.SetConfig(context.Background(), tidserverconfig.ConfigNameCORS, json.RawMessage(`{}`)),
+			)
 		})
 	}
 }
@@ -537,8 +581,8 @@ func (suite *ServiceTestSuite) sessionService() ServerConfigService {
 	handler := objectSection(suite.T(), map[string]any{
 		"idleTimeoutSeconds": 7200, "absoluteTimeoutSeconds": 28800, "nested": map[string]any{"a": 1, "b": 2},
 	})
-	return newServerConfigService(suite.mockStore, map[ConfigName]ServerConfigHandlerInterface{
-		ConfigNameSession: handler,
+	return newServerConfigService(suite.mockStore, map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{
+		tidserverconfig.ConfigNameSession: handler,
 	}, nil, discardingBus{}, allowingAuthz(suite.T()), false)
 }
 
@@ -546,10 +590,10 @@ func (suite *ServiceTestSuite) sessionService() ServerConfigService {
 // unset keeps the default, and a nested object is laid over the default's the same way.
 func (suite *ServiceTestSuite) TestGetConfig_LaysTheConfiguredValueOverTheDefault() {
 	writable := json.RawMessage(`{"idleTimeoutSeconds":900,"nested":{"b":3}}`)
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameSession).
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameSession).
 		Return(storeLayers{Writable: writable}, nil)
 
-	layers, svcErr := suite.sessionService().GetConfig(suite.ctx, ConfigNameSession)
+	layers, svcErr := suite.sessionService().GetConfig(suite.ctx, tidserverconfig.ConfigNameSession)
 
 	suite.Require().Nil(svcErr)
 	out, err := json.Marshal(layers)
@@ -564,10 +608,10 @@ func (suite *ServiceTestSuite) TestGetConfig_LaysTheConfiguredValueOverTheDefaul
 
 // GetMergedConfig returns the same effective value, read on each call.
 func (suite *ServiceTestSuite) TestGetMergedConfig_LaysTheConfiguredValueOverTheDefault() {
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameSession).
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameSession).
 		Return(storeLayers{Writable: json.RawMessage(`{"absoluteTimeoutSeconds":3600}`)}, nil)
 
-	merged, svcErr := suite.sessionService().GetMergedConfig(suite.ctx, string(ConfigNameSession))
+	merged, svcErr := suite.sessionService().GetMergedConfig(suite.ctx, string(tidserverconfig.ConfigNameSession))
 
 	suite.Require().Nil(svcErr)
 	out, err := json.Marshal(merged)
@@ -582,29 +626,40 @@ func (suite *ServiceTestSuite) TestDeclarativeDocumentLocksTheSection() {
 		ReadOnly: json.RawMessage(`{"idleTimeoutSeconds":1800}`),
 		Writable: json.RawMessage(`{"idleTimeoutSeconds":900,"absoluteTimeoutSeconds":3600}`),
 	}
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameSession).Return(stored, nil)
+	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameSession).Return(stored, nil)
 	service := suite.sessionService()
 
-	layers, svcErr := service.GetConfig(suite.ctx, ConfigNameSession)
+	layers, svcErr := service.GetConfig(suite.ctx, tidserverconfig.ConfigNameSession)
 	suite.Require().Nil(svcErr)
 	out, err := json.Marshal(layers.Merged)
 	suite.Require().NoError(err)
 	suite.JSONEq(`{"idleTimeoutSeconds":1800,"absoluteTimeoutSeconds":28800,"nested":{"a":1,"b":2}}`,
 		string(out))
 
-	suite.Same(&ErrorDeclarativeConfig, service.SetConfig(suite.ctx, ConfigNameSession, json.RawMessage(`{}`)))
+	suite.Same(
+		&ErrorDeclarativeConfig,
+		service.SetConfig(suite.ctx, tidserverconfig.ConfigNameSession, json.RawMessage(`{}`)),
+	)
 	suite.mockStore.AssertNotCalled(suite.T(), "UpsertServerConfig", mock.Anything, mock.Anything)
 }
 
 // A server that keeps server configuration only in declarative documents refuses every write, as a
 // section a document locks.
 func (suite *ServiceTestSuite) TestDeclarativeOnlyStoreLocksEverySection() {
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameSession).Return(storeLayers{}, nil)
+	suite.mockStore.EXPECT().
+		GetServerConfig(mock.Anything, tidserverconfig.ConfigNameSession).
+		Return(storeLayers{}, nil)
 	service := suite.sessionService()
 	service.(*serverConfigService).declarativeOnly = true
 
-	suite.Same(&ErrorDeclarativeConfig, service.SetConfig(suite.ctx, ConfigNameSession, json.RawMessage(`{}`)))
-	suite.Same(&ErrorDeclarativeConfig, service.UpdateConfig(suite.ctx, ConfigNameSession, setKey{"a", "1"}))
+	suite.Same(
+		&ErrorDeclarativeConfig,
+		service.SetConfig(suite.ctx, tidserverconfig.ConfigNameSession, json.RawMessage(`{}`)),
+	)
+	suite.Same(
+		&ErrorDeclarativeConfig,
+		service.UpdateConfig(suite.ctx, tidserverconfig.ConfigNameSession, setKey{"a", "1"}),
+	)
 	suite.mockStore.AssertNotCalled(suite.T(), "UpsertServerConfig", mock.Anything, mock.Anything)
 	suite.mockStore.AssertNotCalled(suite.T(), "ReplaceServerConfigIf", mock.Anything, mock.Anything, mock.Anything)
 }

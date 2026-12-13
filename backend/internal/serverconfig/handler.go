@@ -11,6 +11,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/error/apierror"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -41,7 +42,7 @@ func (h *serverConfigHandler) HandleListServerConfigs(w http.ResponseWriter, r *
 // HandleGetServerConfig handles GET /server-config/{name}, returning the section's three layers.
 func (h *serverConfigHandler) HandleGetServerConfig(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	layers, svcErr := h.serverConfigService.GetConfig(ctx, ConfigName(r.PathValue("name")))
+	layers, svcErr := h.serverConfigService.GetConfig(ctx, tidserverconfig.ConfigName(r.PathValue("name")))
 	if svcErr != nil {
 		handleError(ctx, w, svcErr)
 		return
@@ -53,7 +54,7 @@ func (h *serverConfigHandler) HandleGetServerConfig(w http.ResponseWriter, r *ht
 // returning the recomputed layers.
 func (h *serverConfigHandler) HandleUpdateServerConfig(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	name := ConfigName(r.PathValue("name"))
+	name := tidserverconfig.ConfigName(r.PathValue("name"))
 
 	r.Body = http.MaxBytesReader(w, r.Body, maxServerConfigBodyBytes)
 	body, err := io.ReadAll(r.Body)

@@ -9,6 +9,12 @@ import (
 	"fmt"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidresource "github.com/thunder-id/thunderid/pkg/thunderid/services/resource"
+	tidrevocation "github.com/thunder-id/thunderid/pkg/thunderid/services/revocation"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -18,10 +24,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/connection/authzenpdp"
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
-	"github.com/thunder-id/thunderid/internal/revocation"
-	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/log"
@@ -50,7 +53,7 @@ var testParentResourceID = "parent-123"
 var testEmptyResourceID = ""
 
 type authZENPDPConnectionLookupStub struct {
-	connection *authzenpdp.AuthZENPDPConnection
+	connection *tidauthzenpdp.AuthZENPDPConnection
 	id         string
 	err        *tidcommon.ServiceError
 }
@@ -58,7 +61,7 @@ type authZENPDPConnectionLookupStub struct {
 func (s *authZENPDPConnectionLookupStub) GetAuthZENPDP(
 	_ context.Context,
 	id string,
-) (*authzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
+) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 	s.id = id
 	return s.connection, s.err
 }
@@ -108,8 +111,8 @@ type recordingCascadeDeleter struct {
 }
 
 func (r *recordingCascadeDeleter) GetResourceDependencies(
-	_ context.Context, _, _ string) ([]resourcedependency.ResourceDependency, error) {
-	return []resourcedependency.ResourceDependency{}, nil
+	_ context.Context, _, _ string) ([]tidservices.ResourceDependency, error) {
+	return []tidservices.ResourceDependency{}, nil
 }
 
 func (r *recordingCascadeDeleter) CascadeDeleteDependencies(
@@ -228,7 +231,7 @@ func (suite *ResourceServiceTestSuite) TestNewResourceService_InvalidDelimiter()
 
 func TestValidateAuthorizationEngine(t *testing.T) {
 	lookup := &authZENPDPConnectionLookupStub{
-		connection: &authzenpdp.AuthZENPDPConnection{ID: "pdp-1"},
+		connection: &tidauthzenpdp.AuthZENPDPConnection{ID: "pdp-1"},
 	}
 	service := &resourceService{
 		logger:            *log.GetLogger(),
@@ -271,7 +274,7 @@ func (suite *ResourceServiceTestSuite) TestCreateResourceServer_Success() {
 	}
 
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything,
 		"test-rs").
 		Return(false, nil)
@@ -302,7 +305,7 @@ func (suite *ResourceServiceTestSuite) TestCreateResourceServer_WithType() {
 	}
 
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything, "test-rs").Return(false, nil)
 	suite.mockStore.On("CheckResourceServerIdentifierExists", mock.Anything,
 		"https://mcp.example.com/mcp").Return(false, nil)
@@ -327,7 +330,7 @@ func (suite *ResourceServiceTestSuite) TestCreateResourceServer_DefaultsToCustom
 	}
 
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything, "test-rs").Return(false, nil)
 	suite.mockStore.On("CheckResourceServerIdentifierExists", mock.Anything, "test-identifier").Return(false, nil)
 	suite.mockStore.On("CreateResourceServer", mock.Anything,
@@ -420,7 +423,7 @@ func (suite *ResourceServiceTestSuite) TestCreateResourceServer_MCPIdentifierRef
 			suite.Require().NoError(err)
 			if tc.accepted {
 				mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-					Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+					Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 				mockStore.On("CheckResourceServerNameExists", mock.Anything, "test-rs").Return(false, nil)
 				mockStore.On("CheckResourceServerIdentifierExists", mock.Anything, tc.identifier).Return(false, nil)
 				mockStore.On("CreateResourceServer", mock.Anything, mock.AnythingOfType("string"),
@@ -462,7 +465,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_ControlPlaneMCPI
 	}, nil)
 	mockStore.On("IsResourceServerDeclarative", "rs-123").Return(false)
 	mockStore.On("CheckResourceServerIdentifierExists", mock.Anything, reference).Return(false, nil)
-	mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+	mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	mockStore.On("UpdateResourceServer", mock.Anything, "rs-123", mock.Anything).Return(nil)
 
 	result, svcErr := service.UpdateResourceServer(context.Background(), "rs-123", providers.ResourceServer{
@@ -495,7 +498,7 @@ func (suite *ResourceServiceTestSuite) TestCreateResourceServer_IdentifierRuleBy
 				OUID:       "ou-123",
 			}
 			suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-				Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+				Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 			suite.mockStore.On("CheckResourceServerNameExists", mock.Anything, "test-rs").Return(false, nil)
 			suite.mockStore.On("CheckResourceServerIdentifierExists", mock.Anything, tc.identifier).
 				Return(false, nil)
@@ -558,7 +561,7 @@ func (suite *ResourceServiceTestSuite) TestCreateResourceServer_OUNotFound() {
 	}
 
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound)
+		Return(tidou.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound)
 
 	result, err := suite.service.CreateResourceServer(context.Background(), rs)
 
@@ -576,7 +579,7 @@ func (suite *ResourceServiceTestSuite) TestCreateResourceServer_OUServiceError()
 	}
 
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{}, &tidcommon.InternalServerError)
+		Return(tidou.OrganizationUnit{}, &tidcommon.InternalServerError)
 
 	result, err := suite.service.CreateResourceServer(context.Background(), rs)
 
@@ -593,7 +596,7 @@ func (suite *ResourceServiceTestSuite) TestCreateResourceServer_NameConflict() {
 	}
 
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything,
 		"test-rs").
 		Return(true, nil)
@@ -613,7 +616,7 @@ func (suite *ResourceServiceTestSuite) TestCreateResourceServer_StoreError() {
 	}
 
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything,
 		"test-rs").
 		Return(false, nil)
@@ -639,7 +642,7 @@ func (suite *ResourceServiceTestSuite) TestCreateResourceServer_IdentifierConfli
 	}
 
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything,
 		"test-rs").
 		Return(false, nil)
@@ -662,7 +665,7 @@ func (suite *ResourceServiceTestSuite) TestCreateResourceServer_CheckNameError()
 	}
 
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything,
 		"test-rs").
 		Return(false, errors.New("database error"))
@@ -682,7 +685,7 @@ func (suite *ResourceServiceTestSuite) TestCreateResourceServer_CheckIdentifierE
 	}
 
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything,
 		"test-rs").
 		Return(false, nil)
@@ -793,7 +796,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_Success() {
 	suite.mockStore.On("CheckResourceServerIdentifierExists", mock.Anything,
 		"new-identifier").Return(false, nil)
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything,
 		"updated-rs").
 		Return(false, nil)
@@ -836,7 +839,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_PreservesType() 
 	suite.mockStore.On("IsResourceServerDeclarative", "rs-123").Return(false)
 	suite.mockStore.On("GetResourceServer", mock.Anything, "rs-123").Return(existingRS, nil)
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything, "updated-rs").Return(false, nil)
 	suite.mockStore.On("UpdateResourceServer", mock.Anything,
 		"rs-123", mock.MatchedBy(func(r providers.ResourceServer) bool {
@@ -930,7 +933,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_OUNotFound() {
 	suite.mockStore.On("GetResourceServer", mock.Anything,
 		"rs-123").Return(existingRS, nil)
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound)
+		Return(tidou.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound)
 
 	result, err := suite.service.UpdateResourceServer(context.Background(), "rs-123", rs)
 
@@ -961,9 +964,9 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_MoveWhileUsedInT
 			suite.mockStore.On("GetResourceServer", mock.Anything, "rs-123").Return(providers.ResourceServer{
 				ID: "rs-123", Name: "test-rs", Identifier: "test-identifier", OUID: "ou-old"}, nil)
 			suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-new").
-				Return(oupkg.OrganizationUnit{ID: "ou-new"}, (*tidcommon.ServiceError)(nil))
+				Return(tidou.OrganizationUnit{ID: "ou-new"}, (*tidcommon.ServiceError)(nil))
 			suite.mockSharing.On("ListPolicies", mock.Anything, ResourceServerSharingType, "rs-123").
-				Return([]sharing.Policy{}, (*tidcommon.ServiceError)(nil)).Once()
+				Return([]tidsharing.Policy{}, (*tidcommon.ServiceError)(nil)).Once()
 			registry := resourcedependencymock.NewRegistryMock(suite.T())
 			registry.EXPECT().HasDependenciesInOU(mock.Anything, resourcedependency.ResourceTypeResourceServer,
 				"rs-123", "ou-old").Return(tc.used, tc.err).Once()
@@ -987,9 +990,9 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_SharedMoveRefuse
 	suite.mockStore.On("GetResourceServer", mock.Anything, "rs-123").Return(providers.ResourceServer{
 		ID: "rs-123", Name: "test-rs", Identifier: "test-identifier", OUID: "ou-old"}, nil)
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-new").
-		Return(oupkg.OrganizationUnit{ID: "ou-new"}, (*tidcommon.ServiceError)(nil))
+		Return(tidou.OrganizationUnit{ID: "ou-new"}, (*tidcommon.ServiceError)(nil))
 	suite.mockSharing.On("ListPolicies", mock.Anything, ResourceServerSharingType, "rs-123").
-		Return([]sharing.Policy{{ID: "policy-1"}}, (*tidcommon.ServiceError)(nil)).Once()
+		Return([]tidsharing.Policy{{ID: "policy-1"}}, (*tidcommon.ServiceError)(nil)).Once()
 	registry := resourcedependencymock.NewRegistryMock(suite.T())
 	suite.service.SetDependencyRegistry(registry)
 
@@ -1021,7 +1024,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_OUServiceError()
 	suite.mockStore.On("GetResourceServer", mock.Anything,
 		"rs-123").Return(existingRS, nil)
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{}, &tidcommon.InternalServerError)
+		Return(tidou.OrganizationUnit{}, &tidcommon.InternalServerError)
 
 	result, err := suite.service.UpdateResourceServer(context.Background(), "rs-123", rs)
 
@@ -1048,7 +1051,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_NameConflict() {
 	suite.mockStore.On("GetResourceServer", mock.Anything,
 		"rs-123").Return(existingRS, nil)
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything,
 		"test-rs").
 		Return(true, nil)
@@ -1078,7 +1081,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_StoreError() {
 	suite.mockStore.On("GetResourceServer", mock.Anything,
 		"rs-123").Return(existingRS, nil)
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("UpdateResourceServer", mock.Anything,
 		"rs-123", mock.Anything).
 		Return(errors.New("database error"))
@@ -2469,7 +2472,7 @@ func (suite *ResourceServiceTestSuite) TestGetResourceList() {
 		setupMocks       func()
 		expectedError    *tidcommon.ServiceError
 		expectedCount    int
-		validateResponse func(*ResourceList)
+		validateResponse func(*tidresource.ResourceList)
 	}{
 		{
 			name:             "Success_NoFilter",
@@ -2490,7 +2493,7 @@ func (suite *ResourceServiceTestSuite) TestGetResourceList() {
 			},
 			expectedError: nil,
 			expectedCount: 2,
-			validateResponse: func(result *ResourceList) {
+			validateResponse: func(result *tidresource.ResourceList) {
 				suite.Equal(2, result.TotalResults)
 				suite.Equal(2, result.Count)
 				suite.Equal(2, len(result.Resources))
@@ -3349,7 +3352,7 @@ func (suite *ResourceServiceTestSuite) TestGetActionListAtResourceServer() {
 		setupMocks       func()
 		expectedError    *tidcommon.ServiceError
 		expectedCount    int
-		validateResponse func(*ActionList)
+		validateResponse func(*tidresource.ActionList)
 	}{
 		{
 			name:             "Success_AtResourceServer",
@@ -3370,7 +3373,7 @@ func (suite *ResourceServiceTestSuite) TestGetActionListAtResourceServer() {
 			},
 			expectedError: nil,
 			expectedCount: 2,
-			validateResponse: func(result *ActionList) {
+			validateResponse: func(result *tidresource.ActionList) {
 				suite.Equal(2, result.TotalResults)
 				suite.Equal(2, len(result.Actions))
 			},
@@ -4437,7 +4440,7 @@ func (suite *ResourceServiceTestSuite) TestGetActionListAtResource() {
 		setupMocks       func()
 		expectedError    *tidcommon.ServiceError
 		expectedCount    int
-		validateResponse func(*ActionList)
+		validateResponse func(*tidresource.ActionList)
 	}{
 		{
 			name:             "Success_AtResource",
@@ -4461,7 +4464,7 @@ func (suite *ResourceServiceTestSuite) TestGetActionListAtResource() {
 			},
 			expectedError: nil,
 			expectedCount: 2,
-			validateResponse: func(result *ActionList) {
+			validateResponse: func(result *tidresource.ActionList) {
 				suite.Equal(2, result.TotalResults)
 				suite.Equal(2, len(result.Actions))
 			},
@@ -4484,7 +4487,7 @@ func (suite *ResourceServiceTestSuite) TestGetActionListAtResource() {
 					"rs-123", &resID, providers.ActionKind(""), 30, 0).Return([]providers.Action{}, nil)
 			},
 			expectedError: nil,
-			validateResponse: func(result *ActionList) {
+			validateResponse: func(result *tidresource.ActionList) {
 				suite.Equal(0, result.TotalResults)
 				suite.Equal(0, len(result.Actions))
 			},
@@ -5216,7 +5219,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_MutableResource(
 	suite.mockStore.On("GetResourceServer", mock.Anything, resourceServerID).
 		Return(existingRS, nil)
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-1").
-		Return(oupkg.OrganizationUnit{ID: "ou-1"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-1"}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything, "Updated Name").
 		Return(false, nil)
 	suite.mockStore.On("UpdateResourceServer", mock.Anything, resourceServerID,
@@ -5387,7 +5390,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_IdentifierChange
 	suite.mockStore.On("CheckResourceServerIdentifierExists", mock.Anything,
 		"https://api.example.com/new/").Return(false, nil)
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("UpdateResourceServer", mock.Anything, "rs-123",
 		mock.MatchedBy(func(r providers.ResourceServer) bool {
 			return r.Identifier == "https://api.example.com/new/"
@@ -5421,7 +5424,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_EquivalentIdenti
 	suite.mockStore.On("GetResourceServerByIdentifier", mock.Anything, "https://API.example.com/").
 		Return(providers.ResourceServer{}, errResourceServerNotFound)
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("UpdateResourceServer", mock.Anything, "rs-123",
 		mock.MatchedBy(func(r providers.ResourceServer) bool {
 			return r.Identifier == "https://API.example.com/"
@@ -5528,7 +5531,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_ValidMCPIdentifi
 	suite.mockStore.On("CheckResourceServerIdentifierExists", mock.Anything,
 		"https://mcp.example.com/v2/mcp").Return(false, nil)
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("UpdateResourceServer", mock.Anything, "rs-123",
 		mock.MatchedBy(func(r providers.ResourceServer) bool {
 			return r.Identifier == "https://mcp.example.com/v2/mcp"
@@ -5561,7 +5564,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_MCPKeepsUnchange
 	suite.mockStore.On("IsResourceServerDeclarative", "rs-123").Return(false)
 	suite.mockStore.On("GetResourceServer", mock.Anything, "rs-123").Return(existingRS, nil)
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything, "renamed-rs").Return(false, nil)
 	suite.mockStore.On("UpdateResourceServer", mock.Anything, "rs-123", mock.Anything).Return(nil)
 
@@ -5632,7 +5635,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_IdentifierCheckS
 // it is resolved to ou_id via the OU service.
 func (suite *ResourceServiceTestSuite) TestResolveResourceServerOUHandle_OUHandleResolved() {
 	suite.mockOU.On("GetOrganizationUnitByPath", mock.Anything, "default").
-		Return(oupkg.OrganizationUnit{ID: "ou-resolved"}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(tidou.OrganizationUnit{ID: "ou-resolved"}, (*tidcommon.ServiceError)(nil)).Once()
 
 	rs := &providers.ResourceServer{OUHandle: "default"}
 	svcErr := suite.service.ResolveResourceServerOUHandle(context.Background(), rs)
@@ -5667,7 +5670,7 @@ func (suite *ResourceServiceTestSuite) TestResolveResourceServerOUHandle_BothPro
 // the OU service is surfaced as ErrorInvalidRequestFormat.
 func (suite *ResourceServiceTestSuite) TestResolveResourceServerOUHandle_OUHandleNotFound() {
 	suite.mockOU.On("GetOrganizationUnitByPath", mock.Anything, "missing").
-		Return(oupkg.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound).Once()
+		Return(tidou.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound).Once()
 
 	rs := &providers.ResourceServer{OUHandle: "missing"}
 	svcErr := suite.service.ResolveResourceServerOUHandle(context.Background(), rs)
@@ -5712,7 +5715,7 @@ func (suite *ResourceServiceTestSuite) TestCreateResourceServer_IDConflict() {
 	}
 
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything, "test-rs").
 		Return(false, nil)
 	suite.mockStore.On("CheckResourceServerIdentifierExists", mock.Anything, "test-identifier").
@@ -5762,7 +5765,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_CheckNameError()
 			ID: "rs-123", Name: testOriginalName, Identifier: "test-identifier", OUID: "ou-123",
 		}, nil)
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything, testUpdatedName).
 		Return(false, errors.New("database error"))
 
@@ -5794,7 +5797,7 @@ func (suite *ResourceServiceTestSuite) TestValidateDeleteAction_PairsThePermissi
 	target, err := suite.service.ValidateDeleteAction(context.Background(), "rs-123", &resID, "action-123")
 
 	suite.Require().Nil(err)
-	suite.Equal([]revocation.AudienceScope{{Audience: "https://api.dmv.ca.gov", Scope: "license:issue"}},
+	suite.Equal([]tidrevocation.AudienceScope{{Audience: "https://api.dmv.ca.gov", Scope: "license:issue"}},
 		target.Scopes)
 	suite.Empty(target.EntityIDs, "a retired scope is revoked deployment-wide, naming no principals")
 }
@@ -5894,7 +5897,7 @@ func (suite *ResourceServiceTestSuite) newProjectAwareService() (ResourceService
 
 // expectStoredCreate sets up the store calls of a create that passes validation, keeping the stored resource server.
 func (suite *ResourceServiceTestSuite) expectStoredCreate(stored *providers.ResourceServer, ouID string) {
-	suite.mockOU.On("GetOrganizationUnit", mock.Anything, ouID).Return(oupkg.OrganizationUnit{ID: ouID}, nil)
+	suite.mockOU.On("GetOrganizationUnit", mock.Anything, ouID).Return(tidou.OrganizationUnit{ID: ouID}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything, "test-rs").Return(false, nil)
 	suite.mockStore.On("CheckResourceServerIdentifierExists", mock.Anything, "test-identifier").Return(false, nil)
 	suite.mockStore.On("CreateResourceServer", mock.Anything, mock.AnythingOfType("string"),
@@ -6051,7 +6054,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_ProjectChanges()
 			if tc.checksProject {
 				validator.On("ValidateProjectOU", mock.Anything, tc.expectedProjectID, testSystemOUID).Return(nil)
 				suite.mockSharing.On("ListPolicies", mock.Anything, ResourceServerSharingType, "rs-123").
-					Return([]sharing.Policy{}, nil).Once()
+					Return([]tidsharing.Policy{}, nil).Once()
 			}
 			suite.mockStore.On("GetResourceServer", mock.Anything, "rs-123").Return(providers.ResourceServer{
 				ID: "rs-123", Name: "my-rs", Identifier: "test-identifier", OUID: testSystemOUID,
@@ -6059,7 +6062,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_ProjectChanges()
 			}, nil)
 			suite.mockStore.On("IsResourceServerDeclarative", "rs-123").Return(false)
 			suite.mockOU.On("GetOrganizationUnit", mock.Anything, testSystemOUID).
-				Return(oupkg.OrganizationUnit{ID: testSystemOUID}, nil)
+				Return(tidou.OrganizationUnit{ID: testSystemOUID}, nil)
 			suite.mockStore.On("UpdateResourceServer", mock.Anything, "rs-123",
 				mock.MatchedBy(func(r providers.ResourceServer) bool {
 					return r.ProjectID == tc.expectedProjectID && r.OUID == testSystemOUID
@@ -6090,7 +6093,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_ProjectGone() {
 	}, nil)
 	suite.mockStore.On("IsResourceServerDeclarative", "rs-123").Return(false)
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, testSystemOUID).
-		Return(oupkg.OrganizationUnit{ID: testSystemOUID}, nil)
+		Return(tidou.OrganizationUnit{ID: testSystemOUID}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything, "renamed-rs").Return(false, nil)
 	suite.mockStore.On("UpdateResourceServer", mock.Anything, "rs-123", mock.Anything).Return(nil)
 
@@ -6308,7 +6311,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_PreservesHierarc
 			suite.mockStore.On("IsResourceServerDeclarative", "rs-123").Return(false)
 			suite.mockStore.On("GetResourceServer", mock.Anything, "rs-123").Return(existingRS, nil).Once()
 			suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-				Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+				Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 			suite.mockStore.On("CheckResourceServerNameExists", mock.Anything, "updated-rs").Return(false, nil)
 			suite.mockStore.On("UpdateResourceServer", mock.Anything,
 				"rs-123", mock.MatchedBy(func(r providers.ResourceServer) bool {
@@ -6418,7 +6421,7 @@ func (suite *ResourceServiceTestSuite) TestGetResourceDependencies_OUReportsOwne
 		context.Background(), resourcedependency.ResourceTypeOU, "ou-1")
 
 	suite.NoError(err)
-	suite.Equal([]resourcedependency.ResourceDependency{
+	suite.Equal([]tidservices.ResourceDependency{
 		{
 			ResourceType:     resourcedependency.ResourceTypeResourceServer,
 			ID:               "rs-1",

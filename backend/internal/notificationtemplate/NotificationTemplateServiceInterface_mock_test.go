@@ -9,6 +9,8 @@ import (
 
 	mock "github.com/stretchr/testify/mock"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -49,26 +51,26 @@ func (_m *NotificationTemplateServiceInterfaceMock) EXPECT() *NotificationTempla
 }
 
 // CreateTemplate provides a mock function for the type NotificationTemplateServiceInterfaceMock
-func (_mock *NotificationTemplateServiceInterfaceMock) CreateTemplate(ctx context.Context, channel ChannelType, request CreateTemplateRequest) (*Template, *common.ServiceError) {
+func (_mock *NotificationTemplateServiceInterfaceMock) CreateTemplate(ctx context.Context, channel notificationtemplate.ChannelType, request notificationtemplate.CreateTemplateRequest) (*notificationtemplate.Template, *common.ServiceError) {
 	ret := _mock.Called(ctx, channel, request)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateTemplate")
 	}
 
-	var r0 *Template
+	var r0 *notificationtemplate.Template
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ChannelType, CreateTemplateRequest) (*Template, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, notificationtemplate.CreateTemplateRequest) (*notificationtemplate.Template, *common.ServiceError)); ok {
 		return returnFunc(ctx, channel, request)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ChannelType, CreateTemplateRequest) *Template); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, notificationtemplate.CreateTemplateRequest) *notificationtemplate.Template); ok {
 		r0 = returnFunc(ctx, channel, request)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Template)
+			r0 = ret.Get(0).(*notificationtemplate.Template)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ChannelType, CreateTemplateRequest) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, notificationtemplate.ChannelType, notificationtemplate.CreateTemplateRequest) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, channel, request)
 	} else {
 		if ret.Get(1) != nil {
@@ -85,25 +87,25 @@ type NotificationTemplateServiceInterfaceMock_CreateTemplate_Call struct {
 
 // CreateTemplate is a helper method to define mock.On call
 //   - ctx context.Context
-//   - channel ChannelType
-//   - request CreateTemplateRequest
+//   - channel notificationtemplate.ChannelType
+//   - request notificationtemplate.CreateTemplateRequest
 func (_e *NotificationTemplateServiceInterfaceMock_Expecter) CreateTemplate(ctx any, channel any, request any) *NotificationTemplateServiceInterfaceMock_CreateTemplate_Call {
 	return &NotificationTemplateServiceInterfaceMock_CreateTemplate_Call{Call: _e.mock.On("CreateTemplate", ctx, channel, request)}
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_CreateTemplate_Call) Run(run func(ctx context.Context, channel ChannelType, request CreateTemplateRequest)) *NotificationTemplateServiceInterfaceMock_CreateTemplate_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_CreateTemplate_Call) Run(run func(ctx context.Context, channel notificationtemplate.ChannelType, request notificationtemplate.CreateTemplateRequest)) *NotificationTemplateServiceInterfaceMock_CreateTemplate_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ChannelType
+		var arg1 notificationtemplate.ChannelType
 		if args[1] != nil {
-			arg1 = args[1].(ChannelType)
+			arg1 = args[1].(notificationtemplate.ChannelType)
 		}
-		var arg2 CreateTemplateRequest
+		var arg2 notificationtemplate.CreateTemplateRequest
 		if args[2] != nil {
-			arg2 = args[2].(CreateTemplateRequest)
+			arg2 = args[2].(notificationtemplate.CreateTemplateRequest)
 		}
 		run(
 			arg0,
@@ -114,18 +116,18 @@ func (_c *NotificationTemplateServiceInterfaceMock_CreateTemplate_Call) Run(run 
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_CreateTemplate_Call) Return(template *Template, serviceError *common.ServiceError) *NotificationTemplateServiceInterfaceMock_CreateTemplate_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_CreateTemplate_Call) Return(template *notificationtemplate.Template, serviceError *common.ServiceError) *NotificationTemplateServiceInterfaceMock_CreateTemplate_Call {
 	_c.Call.Return(template, serviceError)
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_CreateTemplate_Call) RunAndReturn(run func(ctx context.Context, channel ChannelType, request CreateTemplateRequest) (*Template, *common.ServiceError)) *NotificationTemplateServiceInterfaceMock_CreateTemplate_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_CreateTemplate_Call) RunAndReturn(run func(ctx context.Context, channel notificationtemplate.ChannelType, request notificationtemplate.CreateTemplateRequest) (*notificationtemplate.Template, *common.ServiceError)) *NotificationTemplateServiceInterfaceMock_CreateTemplate_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // DeleteTemplate provides a mock function for the type NotificationTemplateServiceInterfaceMock
-func (_mock *NotificationTemplateServiceInterfaceMock) DeleteTemplate(ctx context.Context, channel ChannelType, id string) *common.ServiceError {
+func (_mock *NotificationTemplateServiceInterfaceMock) DeleteTemplate(ctx context.Context, channel notificationtemplate.ChannelType, id string) *common.ServiceError {
 	ret := _mock.Called(ctx, channel, id)
 
 	if len(ret) == 0 {
@@ -133,7 +135,7 @@ func (_mock *NotificationTemplateServiceInterfaceMock) DeleteTemplate(ctx contex
 	}
 
 	var r0 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ChannelType, string) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, string) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, channel, id)
 	} else {
 		if ret.Get(0) != nil {
@@ -150,21 +152,21 @@ type NotificationTemplateServiceInterfaceMock_DeleteTemplate_Call struct {
 
 // DeleteTemplate is a helper method to define mock.On call
 //   - ctx context.Context
-//   - channel ChannelType
+//   - channel notificationtemplate.ChannelType
 //   - id string
 func (_e *NotificationTemplateServiceInterfaceMock_Expecter) DeleteTemplate(ctx any, channel any, id any) *NotificationTemplateServiceInterfaceMock_DeleteTemplate_Call {
 	return &NotificationTemplateServiceInterfaceMock_DeleteTemplate_Call{Call: _e.mock.On("DeleteTemplate", ctx, channel, id)}
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_DeleteTemplate_Call) Run(run func(ctx context.Context, channel ChannelType, id string)) *NotificationTemplateServiceInterfaceMock_DeleteTemplate_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_DeleteTemplate_Call) Run(run func(ctx context.Context, channel notificationtemplate.ChannelType, id string)) *NotificationTemplateServiceInterfaceMock_DeleteTemplate_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ChannelType
+		var arg1 notificationtemplate.ChannelType
 		if args[1] != nil {
-			arg1 = args[1].(ChannelType)
+			arg1 = args[1].(notificationtemplate.ChannelType)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -184,29 +186,29 @@ func (_c *NotificationTemplateServiceInterfaceMock_DeleteTemplate_Call) Return(s
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_DeleteTemplate_Call) RunAndReturn(run func(ctx context.Context, channel ChannelType, id string) *common.ServiceError) *NotificationTemplateServiceInterfaceMock_DeleteTemplate_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_DeleteTemplate_Call) RunAndReturn(run func(ctx context.Context, channel notificationtemplate.ChannelType, id string) *common.ServiceError) *NotificationTemplateServiceInterfaceMock_DeleteTemplate_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetResourceDependencies provides a mock function for the type NotificationTemplateServiceInterfaceMock
-func (_mock *NotificationTemplateServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error) {
+func (_mock *NotificationTemplateServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error) {
 	ret := _mock.Called(ctx, resourceType, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetResourceDependencies")
 	}
 
-	var r0 []resourcedependency.ResourceDependency
+	var r0 []services.ResourceDependency
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]resourcedependency.ResourceDependency, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]services.ResourceDependency, error)); ok {
 		return returnFunc(ctx, resourceType, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []resourcedependency.ResourceDependency); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []services.ResourceDependency); ok {
 		r0 = returnFunc(ctx, resourceType, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]resourcedependency.ResourceDependency)
+			r0 = ret.Get(0).([]services.ResourceDependency)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
@@ -253,37 +255,37 @@ func (_c *NotificationTemplateServiceInterfaceMock_GetResourceDependencies_Call)
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []resourcedependency.ResourceDependency, err error) *NotificationTemplateServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []services.ResourceDependency, err error) *NotificationTemplateServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(resourceDependencys, err)
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error)) *NotificationTemplateServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error)) *NotificationTemplateServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetTemplate provides a mock function for the type NotificationTemplateServiceInterfaceMock
-func (_mock *NotificationTemplateServiceInterfaceMock) GetTemplate(ctx context.Context, channel ChannelType, id string) (*Template, *common.ServiceError) {
+func (_mock *NotificationTemplateServiceInterfaceMock) GetTemplate(ctx context.Context, channel notificationtemplate.ChannelType, id string) (*notificationtemplate.Template, *common.ServiceError) {
 	ret := _mock.Called(ctx, channel, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetTemplate")
 	}
 
-	var r0 *Template
+	var r0 *notificationtemplate.Template
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ChannelType, string) (*Template, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, string) (*notificationtemplate.Template, *common.ServiceError)); ok {
 		return returnFunc(ctx, channel, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ChannelType, string) *Template); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, string) *notificationtemplate.Template); ok {
 		r0 = returnFunc(ctx, channel, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Template)
+			r0 = ret.Get(0).(*notificationtemplate.Template)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ChannelType, string) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, notificationtemplate.ChannelType, string) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, channel, id)
 	} else {
 		if ret.Get(1) != nil {
@@ -300,21 +302,21 @@ type NotificationTemplateServiceInterfaceMock_GetTemplate_Call struct {
 
 // GetTemplate is a helper method to define mock.On call
 //   - ctx context.Context
-//   - channel ChannelType
+//   - channel notificationtemplate.ChannelType
 //   - id string
 func (_e *NotificationTemplateServiceInterfaceMock_Expecter) GetTemplate(ctx any, channel any, id any) *NotificationTemplateServiceInterfaceMock_GetTemplate_Call {
 	return &NotificationTemplateServiceInterfaceMock_GetTemplate_Call{Call: _e.mock.On("GetTemplate", ctx, channel, id)}
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_GetTemplate_Call) Run(run func(ctx context.Context, channel ChannelType, id string)) *NotificationTemplateServiceInterfaceMock_GetTemplate_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_GetTemplate_Call) Run(run func(ctx context.Context, channel notificationtemplate.ChannelType, id string)) *NotificationTemplateServiceInterfaceMock_GetTemplate_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ChannelType
+		var arg1 notificationtemplate.ChannelType
 		if args[1] != nil {
-			arg1 = args[1].(ChannelType)
+			arg1 = args[1].(notificationtemplate.ChannelType)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -329,37 +331,37 @@ func (_c *NotificationTemplateServiceInterfaceMock_GetTemplate_Call) Run(run fun
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_GetTemplate_Call) Return(template *Template, serviceError *common.ServiceError) *NotificationTemplateServiceInterfaceMock_GetTemplate_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_GetTemplate_Call) Return(template *notificationtemplate.Template, serviceError *common.ServiceError) *NotificationTemplateServiceInterfaceMock_GetTemplate_Call {
 	_c.Call.Return(template, serviceError)
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_GetTemplate_Call) RunAndReturn(run func(ctx context.Context, channel ChannelType, id string) (*Template, *common.ServiceError)) *NotificationTemplateServiceInterfaceMock_GetTemplate_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_GetTemplate_Call) RunAndReturn(run func(ctx context.Context, channel notificationtemplate.ChannelType, id string) (*notificationtemplate.Template, *common.ServiceError)) *NotificationTemplateServiceInterfaceMock_GetTemplate_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetTemplateByHandle provides a mock function for the type NotificationTemplateServiceInterfaceMock
-func (_mock *NotificationTemplateServiceInterfaceMock) GetTemplateByHandle(ctx context.Context, channel ChannelType, handle string) (*Template, *common.ServiceError) {
+func (_mock *NotificationTemplateServiceInterfaceMock) GetTemplateByHandle(ctx context.Context, channel notificationtemplate.ChannelType, handle string) (*notificationtemplate.Template, *common.ServiceError) {
 	ret := _mock.Called(ctx, channel, handle)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetTemplateByHandle")
 	}
 
-	var r0 *Template
+	var r0 *notificationtemplate.Template
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ChannelType, string) (*Template, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, string) (*notificationtemplate.Template, *common.ServiceError)); ok {
 		return returnFunc(ctx, channel, handle)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ChannelType, string) *Template); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, string) *notificationtemplate.Template); ok {
 		r0 = returnFunc(ctx, channel, handle)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Template)
+			r0 = ret.Get(0).(*notificationtemplate.Template)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ChannelType, string) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, notificationtemplate.ChannelType, string) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, channel, handle)
 	} else {
 		if ret.Get(1) != nil {
@@ -376,21 +378,21 @@ type NotificationTemplateServiceInterfaceMock_GetTemplateByHandle_Call struct {
 
 // GetTemplateByHandle is a helper method to define mock.On call
 //   - ctx context.Context
-//   - channel ChannelType
+//   - channel notificationtemplate.ChannelType
 //   - handle string
 func (_e *NotificationTemplateServiceInterfaceMock_Expecter) GetTemplateByHandle(ctx any, channel any, handle any) *NotificationTemplateServiceInterfaceMock_GetTemplateByHandle_Call {
 	return &NotificationTemplateServiceInterfaceMock_GetTemplateByHandle_Call{Call: _e.mock.On("GetTemplateByHandle", ctx, channel, handle)}
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_GetTemplateByHandle_Call) Run(run func(ctx context.Context, channel ChannelType, handle string)) *NotificationTemplateServiceInterfaceMock_GetTemplateByHandle_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_GetTemplateByHandle_Call) Run(run func(ctx context.Context, channel notificationtemplate.ChannelType, handle string)) *NotificationTemplateServiceInterfaceMock_GetTemplateByHandle_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ChannelType
+		var arg1 notificationtemplate.ChannelType
 		if args[1] != nil {
-			arg1 = args[1].(ChannelType)
+			arg1 = args[1].(notificationtemplate.ChannelType)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -405,37 +407,37 @@ func (_c *NotificationTemplateServiceInterfaceMock_GetTemplateByHandle_Call) Run
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_GetTemplateByHandle_Call) Return(template *Template, serviceError *common.ServiceError) *NotificationTemplateServiceInterfaceMock_GetTemplateByHandle_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_GetTemplateByHandle_Call) Return(template *notificationtemplate.Template, serviceError *common.ServiceError) *NotificationTemplateServiceInterfaceMock_GetTemplateByHandle_Call {
 	_c.Call.Return(template, serviceError)
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_GetTemplateByHandle_Call) RunAndReturn(run func(ctx context.Context, channel ChannelType, handle string) (*Template, *common.ServiceError)) *NotificationTemplateServiceInterfaceMock_GetTemplateByHandle_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_GetTemplateByHandle_Call) RunAndReturn(run func(ctx context.Context, channel notificationtemplate.ChannelType, handle string) (*notificationtemplate.Template, *common.ServiceError)) *NotificationTemplateServiceInterfaceMock_GetTemplateByHandle_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListTemplates provides a mock function for the type NotificationTemplateServiceInterfaceMock
-func (_mock *NotificationTemplateServiceInterfaceMock) ListTemplates(ctx context.Context, channel ChannelType, limit int, offset int) (*TemplateListResponse, *common.ServiceError) {
+func (_mock *NotificationTemplateServiceInterfaceMock) ListTemplates(ctx context.Context, channel notificationtemplate.ChannelType, limit int, offset int) (*notificationtemplate.TemplateListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, channel, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListTemplates")
 	}
 
-	var r0 *TemplateListResponse
+	var r0 *notificationtemplate.TemplateListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ChannelType, int, int) (*TemplateListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, int, int) (*notificationtemplate.TemplateListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, channel, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ChannelType, int, int) *TemplateListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, int, int) *notificationtemplate.TemplateListResponse); ok {
 		r0 = returnFunc(ctx, channel, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*TemplateListResponse)
+			r0 = ret.Get(0).(*notificationtemplate.TemplateListResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ChannelType, int, int) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, notificationtemplate.ChannelType, int, int) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, channel, limit, offset)
 	} else {
 		if ret.Get(1) != nil {
@@ -452,22 +454,22 @@ type NotificationTemplateServiceInterfaceMock_ListTemplates_Call struct {
 
 // ListTemplates is a helper method to define mock.On call
 //   - ctx context.Context
-//   - channel ChannelType
+//   - channel notificationtemplate.ChannelType
 //   - limit int
 //   - offset int
 func (_e *NotificationTemplateServiceInterfaceMock_Expecter) ListTemplates(ctx any, channel any, limit any, offset any) *NotificationTemplateServiceInterfaceMock_ListTemplates_Call {
 	return &NotificationTemplateServiceInterfaceMock_ListTemplates_Call{Call: _e.mock.On("ListTemplates", ctx, channel, limit, offset)}
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_ListTemplates_Call) Run(run func(ctx context.Context, channel ChannelType, limit int, offset int)) *NotificationTemplateServiceInterfaceMock_ListTemplates_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_ListTemplates_Call) Run(run func(ctx context.Context, channel notificationtemplate.ChannelType, limit int, offset int)) *NotificationTemplateServiceInterfaceMock_ListTemplates_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ChannelType
+		var arg1 notificationtemplate.ChannelType
 		if args[1] != nil {
-			arg1 = args[1].(ChannelType)
+			arg1 = args[1].(notificationtemplate.ChannelType)
 		}
 		var arg2 int
 		if args[2] != nil {
@@ -487,37 +489,37 @@ func (_c *NotificationTemplateServiceInterfaceMock_ListTemplates_Call) Run(run f
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_ListTemplates_Call) Return(templateListResponse *TemplateListResponse, serviceError *common.ServiceError) *NotificationTemplateServiceInterfaceMock_ListTemplates_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_ListTemplates_Call) Return(templateListResponse *notificationtemplate.TemplateListResponse, serviceError *common.ServiceError) *NotificationTemplateServiceInterfaceMock_ListTemplates_Call {
 	_c.Call.Return(templateListResponse, serviceError)
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_ListTemplates_Call) RunAndReturn(run func(ctx context.Context, channel ChannelType, limit int, offset int) (*TemplateListResponse, *common.ServiceError)) *NotificationTemplateServiceInterfaceMock_ListTemplates_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_ListTemplates_Call) RunAndReturn(run func(ctx context.Context, channel notificationtemplate.ChannelType, limit int, offset int) (*notificationtemplate.TemplateListResponse, *common.ServiceError)) *NotificationTemplateServiceInterfaceMock_ListTemplates_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListTemplatesByOUID provides a mock function for the type NotificationTemplateServiceInterfaceMock
-func (_mock *NotificationTemplateServiceInterfaceMock) ListTemplatesByOUID(ctx context.Context, channel ChannelType, ouID string, limit int, offset int) (*TemplateListResponse, *common.ServiceError) {
+func (_mock *NotificationTemplateServiceInterfaceMock) ListTemplatesByOUID(ctx context.Context, channel notificationtemplate.ChannelType, ouID string, limit int, offset int) (*notificationtemplate.TemplateListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, channel, ouID, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListTemplatesByOUID")
 	}
 
-	var r0 *TemplateListResponse
+	var r0 *notificationtemplate.TemplateListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ChannelType, string, int, int) (*TemplateListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, string, int, int) (*notificationtemplate.TemplateListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, channel, ouID, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ChannelType, string, int, int) *TemplateListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, string, int, int) *notificationtemplate.TemplateListResponse); ok {
 		r0 = returnFunc(ctx, channel, ouID, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*TemplateListResponse)
+			r0 = ret.Get(0).(*notificationtemplate.TemplateListResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ChannelType, string, int, int) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, notificationtemplate.ChannelType, string, int, int) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, channel, ouID, limit, offset)
 	} else {
 		if ret.Get(1) != nil {
@@ -534,7 +536,7 @@ type NotificationTemplateServiceInterfaceMock_ListTemplatesByOUID_Call struct {
 
 // ListTemplatesByOUID is a helper method to define mock.On call
 //   - ctx context.Context
-//   - channel ChannelType
+//   - channel notificationtemplate.ChannelType
 //   - ouID string
 //   - limit int
 //   - offset int
@@ -542,15 +544,15 @@ func (_e *NotificationTemplateServiceInterfaceMock_Expecter) ListTemplatesByOUID
 	return &NotificationTemplateServiceInterfaceMock_ListTemplatesByOUID_Call{Call: _e.mock.On("ListTemplatesByOUID", ctx, channel, ouID, limit, offset)}
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_ListTemplatesByOUID_Call) Run(run func(ctx context.Context, channel ChannelType, ouID string, limit int, offset int)) *NotificationTemplateServiceInterfaceMock_ListTemplatesByOUID_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_ListTemplatesByOUID_Call) Run(run func(ctx context.Context, channel notificationtemplate.ChannelType, ouID string, limit int, offset int)) *NotificationTemplateServiceInterfaceMock_ListTemplatesByOUID_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ChannelType
+		var arg1 notificationtemplate.ChannelType
 		if args[1] != nil {
-			arg1 = args[1].(ChannelType)
+			arg1 = args[1].(notificationtemplate.ChannelType)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -575,37 +577,37 @@ func (_c *NotificationTemplateServiceInterfaceMock_ListTemplatesByOUID_Call) Run
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_ListTemplatesByOUID_Call) Return(templateListResponse *TemplateListResponse, serviceError *common.ServiceError) *NotificationTemplateServiceInterfaceMock_ListTemplatesByOUID_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_ListTemplatesByOUID_Call) Return(templateListResponse *notificationtemplate.TemplateListResponse, serviceError *common.ServiceError) *NotificationTemplateServiceInterfaceMock_ListTemplatesByOUID_Call {
 	_c.Call.Return(templateListResponse, serviceError)
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_ListTemplatesByOUID_Call) RunAndReturn(run func(ctx context.Context, channel ChannelType, ouID string, limit int, offset int) (*TemplateListResponse, *common.ServiceError)) *NotificationTemplateServiceInterfaceMock_ListTemplatesByOUID_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_ListTemplatesByOUID_Call) RunAndReturn(run func(ctx context.Context, channel notificationtemplate.ChannelType, ouID string, limit int, offset int) (*notificationtemplate.TemplateListResponse, *common.ServiceError)) *NotificationTemplateServiceInterfaceMock_ListTemplatesByOUID_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListTemplatesByProject provides a mock function for the type NotificationTemplateServiceInterfaceMock
-func (_mock *NotificationTemplateServiceInterfaceMock) ListTemplatesByProject(ctx context.Context, channel ChannelType, projectID string, limit int, offset int) (*TemplateListResponse, *common.ServiceError) {
+func (_mock *NotificationTemplateServiceInterfaceMock) ListTemplatesByProject(ctx context.Context, channel notificationtemplate.ChannelType, projectID string, limit int, offset int) (*notificationtemplate.TemplateListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, channel, projectID, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListTemplatesByProject")
 	}
 
-	var r0 *TemplateListResponse
+	var r0 *notificationtemplate.TemplateListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ChannelType, string, int, int) (*TemplateListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, string, int, int) (*notificationtemplate.TemplateListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, channel, projectID, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ChannelType, string, int, int) *TemplateListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, string, int, int) *notificationtemplate.TemplateListResponse); ok {
 		r0 = returnFunc(ctx, channel, projectID, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*TemplateListResponse)
+			r0 = ret.Get(0).(*notificationtemplate.TemplateListResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ChannelType, string, int, int) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, notificationtemplate.ChannelType, string, int, int) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, channel, projectID, limit, offset)
 	} else {
 		if ret.Get(1) != nil {
@@ -622,7 +624,7 @@ type NotificationTemplateServiceInterfaceMock_ListTemplatesByProject_Call struct
 
 // ListTemplatesByProject is a helper method to define mock.On call
 //   - ctx context.Context
-//   - channel ChannelType
+//   - channel notificationtemplate.ChannelType
 //   - projectID string
 //   - limit int
 //   - offset int
@@ -630,15 +632,15 @@ func (_e *NotificationTemplateServiceInterfaceMock_Expecter) ListTemplatesByProj
 	return &NotificationTemplateServiceInterfaceMock_ListTemplatesByProject_Call{Call: _e.mock.On("ListTemplatesByProject", ctx, channel, projectID, limit, offset)}
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_ListTemplatesByProject_Call) Run(run func(ctx context.Context, channel ChannelType, projectID string, limit int, offset int)) *NotificationTemplateServiceInterfaceMock_ListTemplatesByProject_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_ListTemplatesByProject_Call) Run(run func(ctx context.Context, channel notificationtemplate.ChannelType, projectID string, limit int, offset int)) *NotificationTemplateServiceInterfaceMock_ListTemplatesByProject_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ChannelType
+		var arg1 notificationtemplate.ChannelType
 		if args[1] != nil {
-			arg1 = args[1].(ChannelType)
+			arg1 = args[1].(notificationtemplate.ChannelType)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -663,12 +665,12 @@ func (_c *NotificationTemplateServiceInterfaceMock_ListTemplatesByProject_Call) 
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_ListTemplatesByProject_Call) Return(templateListResponse *TemplateListResponse, serviceError *common.ServiceError) *NotificationTemplateServiceInterfaceMock_ListTemplatesByProject_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_ListTemplatesByProject_Call) Return(templateListResponse *notificationtemplate.TemplateListResponse, serviceError *common.ServiceError) *NotificationTemplateServiceInterfaceMock_ListTemplatesByProject_Call {
 	_c.Call.Return(templateListResponse, serviceError)
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_ListTemplatesByProject_Call) RunAndReturn(run func(ctx context.Context, channel ChannelType, projectID string, limit int, offset int) (*TemplateListResponse, *common.ServiceError)) *NotificationTemplateServiceInterfaceMock_ListTemplatesByProject_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_ListTemplatesByProject_Call) RunAndReturn(run func(ctx context.Context, channel notificationtemplate.ChannelType, projectID string, limit int, offset int) (*notificationtemplate.TemplateListResponse, *common.ServiceError)) *NotificationTemplateServiceInterfaceMock_ListTemplatesByProject_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -782,26 +784,26 @@ func (_c *NotificationTemplateServiceInterfaceMock_SetDependencyRegistry_Call) R
 }
 
 // UpdateTemplate provides a mock function for the type NotificationTemplateServiceInterfaceMock
-func (_mock *NotificationTemplateServiceInterfaceMock) UpdateTemplate(ctx context.Context, channel ChannelType, id string, request UpdateTemplateRequest) (*Template, *common.ServiceError) {
+func (_mock *NotificationTemplateServiceInterfaceMock) UpdateTemplate(ctx context.Context, channel notificationtemplate.ChannelType, id string, request notificationtemplate.UpdateTemplateRequest) (*notificationtemplate.Template, *common.ServiceError) {
 	ret := _mock.Called(ctx, channel, id, request)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateTemplate")
 	}
 
-	var r0 *Template
+	var r0 *notificationtemplate.Template
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ChannelType, string, UpdateTemplateRequest) (*Template, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, string, notificationtemplate.UpdateTemplateRequest) (*notificationtemplate.Template, *common.ServiceError)); ok {
 		return returnFunc(ctx, channel, id, request)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ChannelType, string, UpdateTemplateRequest) *Template); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, string, notificationtemplate.UpdateTemplateRequest) *notificationtemplate.Template); ok {
 		r0 = returnFunc(ctx, channel, id, request)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Template)
+			r0 = ret.Get(0).(*notificationtemplate.Template)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ChannelType, string, UpdateTemplateRequest) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, notificationtemplate.ChannelType, string, notificationtemplate.UpdateTemplateRequest) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, channel, id, request)
 	} else {
 		if ret.Get(1) != nil {
@@ -818,30 +820,30 @@ type NotificationTemplateServiceInterfaceMock_UpdateTemplate_Call struct {
 
 // UpdateTemplate is a helper method to define mock.On call
 //   - ctx context.Context
-//   - channel ChannelType
+//   - channel notificationtemplate.ChannelType
 //   - id string
-//   - request UpdateTemplateRequest
+//   - request notificationtemplate.UpdateTemplateRequest
 func (_e *NotificationTemplateServiceInterfaceMock_Expecter) UpdateTemplate(ctx any, channel any, id any, request any) *NotificationTemplateServiceInterfaceMock_UpdateTemplate_Call {
 	return &NotificationTemplateServiceInterfaceMock_UpdateTemplate_Call{Call: _e.mock.On("UpdateTemplate", ctx, channel, id, request)}
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_UpdateTemplate_Call) Run(run func(ctx context.Context, channel ChannelType, id string, request UpdateTemplateRequest)) *NotificationTemplateServiceInterfaceMock_UpdateTemplate_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_UpdateTemplate_Call) Run(run func(ctx context.Context, channel notificationtemplate.ChannelType, id string, request notificationtemplate.UpdateTemplateRequest)) *NotificationTemplateServiceInterfaceMock_UpdateTemplate_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ChannelType
+		var arg1 notificationtemplate.ChannelType
 		if args[1] != nil {
-			arg1 = args[1].(ChannelType)
+			arg1 = args[1].(notificationtemplate.ChannelType)
 		}
 		var arg2 string
 		if args[2] != nil {
 			arg2 = args[2].(string)
 		}
-		var arg3 UpdateTemplateRequest
+		var arg3 notificationtemplate.UpdateTemplateRequest
 		if args[3] != nil {
-			arg3 = args[3].(UpdateTemplateRequest)
+			arg3 = args[3].(notificationtemplate.UpdateTemplateRequest)
 		}
 		run(
 			arg0,
@@ -853,18 +855,18 @@ func (_c *NotificationTemplateServiceInterfaceMock_UpdateTemplate_Call) Run(run 
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_UpdateTemplate_Call) Return(template *Template, serviceError *common.ServiceError) *NotificationTemplateServiceInterfaceMock_UpdateTemplate_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_UpdateTemplate_Call) Return(template *notificationtemplate.Template, serviceError *common.ServiceError) *NotificationTemplateServiceInterfaceMock_UpdateTemplate_Call {
 	_c.Call.Return(template, serviceError)
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_UpdateTemplate_Call) RunAndReturn(run func(ctx context.Context, channel ChannelType, id string, request UpdateTemplateRequest) (*Template, *common.ServiceError)) *NotificationTemplateServiceInterfaceMock_UpdateTemplate_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_UpdateTemplate_Call) RunAndReturn(run func(ctx context.Context, channel notificationtemplate.ChannelType, id string, request notificationtemplate.UpdateTemplateRequest) (*notificationtemplate.Template, *common.ServiceError)) *NotificationTemplateServiceInterfaceMock_UpdateTemplate_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ValidateTemplate provides a mock function for the type NotificationTemplateServiceInterfaceMock
-func (_mock *NotificationTemplateServiceInterfaceMock) ValidateTemplate(ctx context.Context, channel ChannelType, request CreateTemplateRequest) *common.ServiceError {
+func (_mock *NotificationTemplateServiceInterfaceMock) ValidateTemplate(ctx context.Context, channel notificationtemplate.ChannelType, request notificationtemplate.CreateTemplateRequest) *common.ServiceError {
 	ret := _mock.Called(ctx, channel, request)
 
 	if len(ret) == 0 {
@@ -872,7 +874,7 @@ func (_mock *NotificationTemplateServiceInterfaceMock) ValidateTemplate(ctx cont
 	}
 
 	var r0 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ChannelType, CreateTemplateRequest) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, notificationtemplate.CreateTemplateRequest) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, channel, request)
 	} else {
 		if ret.Get(0) != nil {
@@ -889,25 +891,25 @@ type NotificationTemplateServiceInterfaceMock_ValidateTemplate_Call struct {
 
 // ValidateTemplate is a helper method to define mock.On call
 //   - ctx context.Context
-//   - channel ChannelType
-//   - request CreateTemplateRequest
+//   - channel notificationtemplate.ChannelType
+//   - request notificationtemplate.CreateTemplateRequest
 func (_e *NotificationTemplateServiceInterfaceMock_Expecter) ValidateTemplate(ctx any, channel any, request any) *NotificationTemplateServiceInterfaceMock_ValidateTemplate_Call {
 	return &NotificationTemplateServiceInterfaceMock_ValidateTemplate_Call{Call: _e.mock.On("ValidateTemplate", ctx, channel, request)}
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_ValidateTemplate_Call) Run(run func(ctx context.Context, channel ChannelType, request CreateTemplateRequest)) *NotificationTemplateServiceInterfaceMock_ValidateTemplate_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_ValidateTemplate_Call) Run(run func(ctx context.Context, channel notificationtemplate.ChannelType, request notificationtemplate.CreateTemplateRequest)) *NotificationTemplateServiceInterfaceMock_ValidateTemplate_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ChannelType
+		var arg1 notificationtemplate.ChannelType
 		if args[1] != nil {
-			arg1 = args[1].(ChannelType)
+			arg1 = args[1].(notificationtemplate.ChannelType)
 		}
-		var arg2 CreateTemplateRequest
+		var arg2 notificationtemplate.CreateTemplateRequest
 		if args[2] != nil {
-			arg2 = args[2].(CreateTemplateRequest)
+			arg2 = args[2].(notificationtemplate.CreateTemplateRequest)
 		}
 		run(
 			arg0,
@@ -923,7 +925,7 @@ func (_c *NotificationTemplateServiceInterfaceMock_ValidateTemplate_Call) Return
 	return _c
 }
 
-func (_c *NotificationTemplateServiceInterfaceMock_ValidateTemplate_Call) RunAndReturn(run func(ctx context.Context, channel ChannelType, request CreateTemplateRequest) *common.ServiceError) *NotificationTemplateServiceInterfaceMock_ValidateTemplate_Call {
+func (_c *NotificationTemplateServiceInterfaceMock_ValidateTemplate_Call) RunAndReturn(run func(ctx context.Context, channel notificationtemplate.ChannelType, request notificationtemplate.CreateTemplateRequest) *common.ServiceError) *NotificationTemplateServiceInterfaceMock_ValidateTemplate_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	"github.com/thunder-id/thunderid/internal/idp"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -60,7 +59,7 @@ type oidcConnectionResponse struct {
 }
 
 func oidcToIDPDTO(req oidcConnectionRequest) (*providers.IDPDTO, error) {
-	var props []cmodels.Property
+	var props []providers.Property
 	var err error
 	fields := []struct {
 		name     string

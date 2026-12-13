@@ -15,6 +15,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/variablestore"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 )
 
 // The version and store services the tools call are generated mocks, each test setting what it expects.
@@ -171,7 +172,7 @@ func (s *GatewayToolsTestSuite) TestCurrentCaptureAndFilteredValuesPassThrough()
 	s.versions.EXPECT().Capture(mock.Anything, CaptureRequest{Current: true}).Return(captured, nil).Once()
 	query := StoreListQuery{Limit: "5", Filter: `name sw "APP_"`}
 	s.stores.EXPECT().ListVariables(mock.Anything, "dev", query).Return(
-		&StoreAnswer[variablestore.VariableListResponse]{Value: &variablestore.VariableListResponse{}}, nil).Once()
+		&StoreAnswer[tidvariable.VariableListResponse]{Value: &tidvariable.VariableListResponse{}}, nil).Once()
 	s.stores.EXPECT().ListSecrets(mock.Anything, "dev", query).Return(
 		&StoreAnswer[variablestore.SecretListResponse]{Value: &variablestore.SecretListResponse{}}, nil).Once()
 
@@ -225,17 +226,17 @@ func (s *GatewayToolsTestSuite) TestRollback() {
 // reported with its status and body.
 func (s *GatewayToolsTestSuite) TestGatewayValues() {
 	s.stores.EXPECT().ListVariables(mock.Anything, "dev", mock.Anything).Return(
-		&StoreAnswer[variablestore.VariableListResponse]{Value: &variablestore.VariableListResponse{
+		&StoreAnswer[tidvariable.VariableListResponse]{Value: &tidvariable.VariableListResponse{
 			TotalResults: 1, Count: 1,
-			Variables: []variablestore.Variable{{Name: "APP_URL", Value: "https://app.test"}},
+			Variables: []tidvariable.Variable{{Name: "APP_URL", Value: "https://app.test"}},
 		}}, nil)
 	s.stores.EXPECT().SetVariable(mock.Anything, "dev", "APP_OWNER",
-		variablestore.VariableUpdateRequest{Value: "user-1"}).Return(
-		&StoreAnswer[variablestore.Variable]{Value: &variablestore.Variable{Name: "APP_OWNER", Value: "user-1"}},
+		tidvariable.VariableUpdateRequest{Value: "user-1"}).Return(
+		&StoreAnswer[tidvariable.Variable]{Value: &tidvariable.Variable{Name: "APP_OWNER", Value: "user-1"}},
 		nil).Once()
 	s.stores.EXPECT().DeleteSecret(mock.Anything, "dev", "S").Return(&StoreAnswer[struct{}]{}, nil).Once()
 	s.stores.EXPECT().SetVariable(mock.Anything, "dev", "BAD NAME", mock.Anything).Return(
-		&StoreAnswer[variablestore.Variable]{Refusal: &StoreRefusal{Status: 400,
+		&StoreAnswer[tidvariable.Variable]{Refusal: &StoreRefusal{Status: 400,
 			Body: json.RawMessage(`{"code":"VAR-1001"}`)}}, nil).Once()
 
 	s.JSONEq(`{"totalResults":1,"startIndex":0,"count":1,"variables":[{"name":"APP_URL","value":"https://app.test"}],`+

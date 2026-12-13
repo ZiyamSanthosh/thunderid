@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/thunder-id/thunderid/internal/oauth/oauth2/constants"
+	tidtoken "github.com/thunder-id/thunderid/pkg/thunderid/services/token"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -137,7 +138,7 @@ func (s *TokenIntrospectionHandlerTestSuite) TestHandleIntrospect_Success_Active
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 	// Setup the mock to return a valid active token response
-	activeResponse := &IntrospectResponse{
+	activeResponse := &tidtoken.IntrospectResponse{
 		Active:    true,
 		Scope:     "openid profile",
 		ClientID:  "client123",
@@ -188,7 +189,7 @@ func (s *TokenIntrospectionHandlerTestSuite) TestHandleIntrospect_Success_Encode
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 	// Setup the mock to return a valid active token response
-	activeResponse := &IntrospectResponse{
+	activeResponse := &tidtoken.IntrospectResponse{
 		Active: true,
 	}
 	s.introspectionServiceMock.On("IntrospectToken", mock.Anything, "valid-token", "").Return(activeResponse, nil)
@@ -207,7 +208,7 @@ func (s *TokenIntrospectionHandlerTestSuite) TestHandleIntrospect_Success_Inacti
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 	// Setup the mock to return an inactive token response
-	inactiveResponse := &IntrospectResponse{
+	inactiveResponse := &tidtoken.IntrospectResponse{
 		Active: false,
 	}
 	s.introspectionServiceMock.On("IntrospectToken", mock.Anything, "invalid-token", "").Return(inactiveResponse, nil)

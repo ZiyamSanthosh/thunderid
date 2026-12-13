@@ -21,6 +21,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
@@ -166,7 +167,7 @@ func (s *ImportServiceAuditTestSuite) TestImportResources_PublishesOneEventPerRe
 			s.apps.updateErr = tc.updateErr
 			bus, published := newRecordingBus(s.T())
 
-			_, svcErr := s.service(bus).ImportResources(adminContext(), &ImportRequest{
+			_, svcErr := s.service(bus).ImportResources(adminContext(), &tidimporter.ImportRequest{
 				Content: tc.content,
 				DryRun:  tc.dryRun,
 			})
@@ -182,10 +183,10 @@ func (s *ImportServiceAuditTestSuite) TestImportResources_PublishesOneEventPerRe
 func (s *ImportServiceAuditTestSuite) TestImportResources_ADryRunWritesNothing() {
 	bus, published := newRecordingBus(s.T())
 
-	response, svcErr := s.service(bus).ImportResources(adminContext(), &ImportRequest{
+	response, svcErr := s.service(bus).ImportResources(adminContext(), &tidimporter.ImportRequest{
 		Content:   testAuditAppDocument,
 		DryRun:    true,
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeApplication, ID: "app-to-remove"}},
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeApplication, ID: "app-to-remove"}},
 	})
 
 	s.Require().Nil(svcErr)
@@ -201,7 +202,7 @@ func (s *ImportServiceAuditTestSuite) TestImportResources_ADryRunWritesNothing()
 func (s *ImportServiceAuditTestSuite) TestImportResources_RecordsNoCredential() {
 	bus, published := newRecordingBus(s.T())
 
-	_, svcErr := s.service(bus).ImportResources(adminContext(), &ImportRequest{
+	_, svcErr := s.service(bus).ImportResources(adminContext(), &tidimporter.ImportRequest{
 		Content: fmt.Sprintf("resource_type: user\nid: u-1\ntype: person\ncredentials:\n  password: %s\n",
 			testAuditPassword),
 	})
@@ -216,7 +217,7 @@ func (s *ImportServiceAuditTestSuite) TestImportResources_SucceedsWhenTheBusRefu
 	failing := eventbusmock.NewEventBusInterfaceMock(s.T())
 	failing.EXPECT().Publish(mock.Anything, mock.Anything).Return(errors.New("audit queue is full")).Once()
 
-	response, svcErr := s.service(failing).ImportResources(adminContext(), &ImportRequest{
+	response, svcErr := s.service(failing).ImportResources(adminContext(), &tidimporter.ImportRequest{
 		Content: testAuditAppDocument,
 	})
 
@@ -240,14 +241,14 @@ func (s *ImportServiceAuditTestSuite) TestDeleteResource_PublishesOneEventPerReq
 
 	cases := []struct {
 		name    string
-		request *DeleteResourceRequest
+		request *tidimporter.DeleteResourceRequest
 		outcome audit.Outcome
 	}{
-		{"a file that exists", &DeleteResourceRequest{ResourceType: resourceTypeApplication,
+		{"a file that exists", &tidimporter.DeleteResourceRequest{ResourceType: resourceTypeApplication,
 			ResourceKey: testAuditAppID}, audit.OutcomeSucceeded},
-		{"a file that does not exist", &DeleteResourceRequest{ResourceType: resourceTypeApplication,
+		{"a file that does not exist", &tidimporter.DeleteResourceRequest{ResourceType: resourceTypeApplication,
 			ResourceKey: testAuditAppID}, audit.OutcomeFailed("imp_1001")},
-		{"a request without a key", &DeleteResourceRequest{ResourceType: resourceTypeApplication},
+		{"a request without a key", &tidimporter.DeleteResourceRequest{ResourceType: resourceTypeApplication},
 			audit.OutcomeFailed("imp_1001")},
 	}
 	for _, tc := range cases {

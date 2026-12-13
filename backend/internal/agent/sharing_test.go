@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/agent/model"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
 	"github.com/thunder-id/thunderid/tests/mocks/agentmock"
 )
 
@@ -41,7 +41,7 @@ func (s *AgentSharingTestSuite) TestDeclaresNoFields() {
 // The owner is read as the server, so the answer does not depend on who asked.
 func (s *AgentSharingTestSuite) TestOwnerIsTheAgentsUnit() {
 	s.service.EXPECT().GetAgent(asRuntime, "agent-1", false).
-		Return(&model.AgentGetResponse{ID: "agent-1", OUID: "ou-1"}, nil).Once()
+		Return(&tidagent.AgentGetResponse{ID: "agent-1", OUID: "ou-1"}, nil).Once()
 
 	ouID, err := s.decl.OwningOUID(context.Background(), "agent-1")
 

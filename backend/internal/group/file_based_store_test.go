@@ -10,6 +10,7 @@ import (
 	entitypkg "github.com/thunder-id/thunderid/internal/entity"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	entitystore "github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 
 	"github.com/stretchr/testify/suite"
 )
@@ -67,8 +68,8 @@ func (suite *GroupFileBasedStoreTestSuite) TestGetGroupAndIsDeclarative() {
 		Name:        "Admins",
 		Description: "Admin group",
 		OUID:        "ou1",
-		Members: []Member{
-			{ID: "user1", Type: memberTypeEntity},
+		Members: []tidgroup.Member{
+			{ID: "user1", Type: tidgroup.MemberTypeEntity},
 		},
 	})
 
@@ -103,9 +104,9 @@ func (suite *GroupFileBasedStoreTestSuite) TestGetGroupMembers() {
 		ID:   "grp1",
 		Name: "Admins",
 		OUID: "ou1",
-		Members: []Member{
-			{ID: "user1", Type: memberTypeEntity},
-			{ID: "group2", Type: MemberTypeGroup},
+		Members: []tidgroup.Member{
+			{ID: "user1", Type: tidgroup.MemberTypeEntity},
+			{ID: "group2", Type: tidgroup.MemberTypeGroup},
 		},
 	})
 
@@ -141,15 +142,15 @@ func (suite *GroupFileBasedStoreTestSuite) TestGetGroupMember() {
 		ID:   "grp1",
 		Name: "Admins",
 		OUID: "ou1",
-		Members: []Member{
-			{ID: "user1", Type: memberTypeEntity},
-			{ID: "group2", Type: MemberTypeGroup},
+		Members: []tidgroup.Member{
+			{ID: "user1", Type: tidgroup.MemberTypeEntity},
+			{ID: "group2", Type: tidgroup.MemberTypeGroup},
 		},
 	})
 
 	member, err := suite.store.GetGroupMember(context.Background(), "grp1", "group2")
 	suite.NoError(err)
-	suite.Equal(&Member{ID: "group2", Type: MemberTypeGroup}, member)
+	suite.Equal(&tidgroup.Member{ID: "group2", Type: tidgroup.MemberTypeGroup}, member)
 
 	member, err = suite.store.GetGroupMember(context.Background(), "grp1", "user3")
 	suite.NoError(err)
@@ -168,7 +169,7 @@ func (suite *GroupFileBasedStoreTestSuite) TestIsGroupMemberDeclarative() {
 		ID:      "grp1",
 		Name:    "Admins",
 		OUID:    "ou1",
-		Members: []Member{{ID: "user1", Type: memberTypeEntity}},
+		Members: []tidgroup.Member{{ID: "user1", Type: tidgroup.MemberTypeEntity}},
 	})
 
 	declared, err := suite.store.IsGroupMemberDeclarative(context.Background(), "grp1", "user1")
@@ -306,13 +307,13 @@ func (suite *GroupFileBasedStoreTestSuite) TestImmutability() {
 	err = suite.store.DeleteGroup(context.Background(), "immutable-grp")
 	suite.Error(err)
 
-	err = suite.store.AddGroupMembers(context.Background(), "immutable-grp", []Member{
-		{ID: "user1", Type: MemberTypeUser},
+	err = suite.store.AddGroupMembers(context.Background(), "immutable-grp", []tidgroup.Member{
+		{ID: "user1", Type: tidgroup.MemberTypeUser},
 	})
 	suite.Error(err)
 
-	err = suite.store.RemoveGroupMembers(context.Background(), "immutable-grp", []Member{
-		{ID: "user1", Type: MemberTypeUser},
+	err = suite.store.RemoveGroupMembers(context.Background(), "immutable-grp", []tidgroup.Member{
+		{ID: "user1", Type: tidgroup.MemberTypeUser},
 	})
 	suite.Error(err)
 }
@@ -320,12 +321,12 @@ func (suite *GroupFileBasedStoreTestSuite) TestImmutability() {
 // Declared memberships are not writable, so the writable membership lookup leaves them out.
 func (suite *GroupFileBasedStoreTestSuite) TestGetMemberGroupIDs_IgnoresDeclaredMembers() {
 	suite.seedGroup(groupDeclarativeResource{ID: "declared-grp", Name: "Declared", OUID: "ou1",
-		Members: []Member{{ID: "user1", Type: MemberTypeUser}}})
+		Members: []tidgroup.Member{{ID: "user1", Type: tidgroup.MemberTypeUser}}})
 	declared, err := suite.store.GetTransitiveGroupsForEntity(context.Background(), "user1")
 	suite.Require().NoError(err)
 	suite.Len(declared, 1)
 
-	groupIDs, err := suite.store.GetMemberGroupIDs(context.Background(), string(memberTypeEntity), "user1")
+	groupIDs, err := suite.store.GetMemberGroupIDs(context.Background(), string(tidgroup.MemberTypeEntity), "user1")
 
 	suite.NoError(err)
 	suite.Empty(groupIDs)
@@ -369,15 +370,15 @@ func (suite *GroupFileBasedStoreTestSuite) TestCreate_SetsIDFromParameter() {
 }
 
 // Declarative resource loading (parseToGroup) translates public types user/app/agent to the
-// internal memberTypeEntity before storing. Tests seed with memberTypeEntity to match that flow.
+// internal MemberTypeEntity before storing. Tests seed with MemberTypeEntity to match that flow.
 
 func (suite *GroupFileBasedStoreTestSuite) TestGetTransitiveGroupsForEntity_SingleGroup() {
 	suite.seedGroup(groupDeclarativeResource{
 		ID:   "grp1",
 		Name: "Administrators",
 		OUID: "ou1",
-		Members: []Member{
-			{ID: "user1", Type: memberTypeEntity},
+		Members: []tidgroup.Member{
+			{ID: "user1", Type: tidgroup.MemberTypeEntity},
 		},
 	})
 
@@ -395,17 +396,17 @@ func (suite *GroupFileBasedStoreTestSuite) TestGetTransitiveGroupsForEntity_Mult
 		ID:   "grp1",
 		Name: "Administrators",
 		OUID: "ou1",
-		Members: []Member{
-			{ID: "user1", Type: memberTypeEntity},
+		Members: []tidgroup.Member{
+			{ID: "user1", Type: tidgroup.MemberTypeEntity},
 		},
 	})
 	suite.seedGroup(groupDeclarativeResource{
 		ID:   "grp2",
 		Name: "Engineers",
 		OUID: "ou1",
-		Members: []Member{
-			{ID: "user1", Type: memberTypeEntity},
-			{ID: "user2", Type: memberTypeEntity},
+		Members: []tidgroup.Member{
+			{ID: "user1", Type: tidgroup.MemberTypeEntity},
+			{ID: "user2", Type: tidgroup.MemberTypeEntity},
 		},
 	})
 
@@ -426,8 +427,8 @@ func (suite *GroupFileBasedStoreTestSuite) TestGetTransitiveGroupsForEntity_NotM
 		ID:   "grp1",
 		Name: "Administrators",
 		OUID: "ou1",
-		Members: []Member{
-			{ID: "user2", Type: memberTypeEntity},
+		Members: []tidgroup.Member{
+			{ID: "user2", Type: tidgroup.MemberTypeEntity},
 		},
 	})
 
@@ -451,9 +452,9 @@ func (suite *GroupFileBasedStoreTestSuite) TestGetTransitiveGroupsForEntity_Igno
 		ID:   "grp1",
 		Name: "Administrators",
 		OUID: "ou1",
-		Members: []Member{
-			{ID: "user1", Type: MemberTypeGroup}, // same ID but group type — must not match
-			{ID: "user2", Type: memberTypeEntity},
+		Members: []tidgroup.Member{
+			{ID: "user1", Type: tidgroup.MemberTypeGroup}, // same ID but group type — must not match
+			{ID: "user2", Type: tidgroup.MemberTypeEntity},
 		},
 	})
 
@@ -468,7 +469,7 @@ func (suite *GroupFileBasedStoreTestSuite) TestGetTransitiveGroupsForEntity_Grou
 		ID:      "grp1",
 		Name:    "Empty",
 		OUID:    "ou1",
-		Members: []Member{},
+		Members: []tidgroup.Member{},
 	})
 
 	groups, err := suite.store.GetTransitiveGroupsForEntity(context.Background(), "user1")
@@ -485,8 +486,8 @@ func (suite *GroupFileBasedStoreTestSuite) TestGetTransitiveGroupsForEntity_Tran
 		ID:   "groupA",
 		Name: "Child Group",
 		OUID: "ou1",
-		Members: []Member{
-			{ID: "user1", Type: memberTypeEntity},
+		Members: []tidgroup.Member{
+			{ID: "user1", Type: tidgroup.MemberTypeEntity},
 		},
 	})
 	// groupB contains groupA as a nested group member
@@ -494,8 +495,8 @@ func (suite *GroupFileBasedStoreTestSuite) TestGetTransitiveGroupsForEntity_Tran
 		ID:   "groupB",
 		Name: "Parent Group",
 		OUID: "ou1",
-		Members: []Member{
-			{ID: "groupA", Type: MemberTypeGroup},
+		Members: []tidgroup.Member{
+			{ID: "groupA", Type: tidgroup.MemberTypeGroup},
 		},
 	})
 
@@ -514,15 +515,15 @@ func (suite *GroupFileBasedStoreTestSuite) TestGetTransitiveGroupsForEntity_Tran
 func (suite *GroupFileBasedStoreTestSuite) TestGetTransitiveGroupsForEntity_DeepNesting() {
 	suite.seedGroup(groupDeclarativeResource{
 		ID: "g1", Name: "Level1", OUID: "ou1",
-		Members: []Member{{ID: "user1", Type: memberTypeEntity}},
+		Members: []tidgroup.Member{{ID: "user1", Type: tidgroup.MemberTypeEntity}},
 	})
 	suite.seedGroup(groupDeclarativeResource{
 		ID: "g2", Name: "Level2", OUID: "ou1",
-		Members: []Member{{ID: "g1", Type: MemberTypeGroup}},
+		Members: []tidgroup.Member{{ID: "g1", Type: tidgroup.MemberTypeGroup}},
 	})
 	suite.seedGroup(groupDeclarativeResource{
 		ID: "g3", Name: "Level3", OUID: "ou1",
-		Members: []Member{{ID: "g2", Type: MemberTypeGroup}},
+		Members: []tidgroup.Member{{ID: "g2", Type: tidgroup.MemberTypeGroup}},
 	})
 
 	groups, err := suite.store.GetTransitiveGroupsForEntity(context.Background(), "user1")
@@ -534,14 +535,14 @@ func (suite *GroupFileBasedStoreTestSuite) TestGetTransitiveGroupsForEntity_Deep
 func (suite *GroupFileBasedStoreTestSuite) TestGetTransitiveGroupsForEntity_NoCycleOnCircularGroups() {
 	suite.seedGroup(groupDeclarativeResource{
 		ID: "gA", Name: "A", OUID: "ou1",
-		Members: []Member{
-			{ID: "user1", Type: memberTypeEntity},
-			{ID: "gB", Type: MemberTypeGroup},
+		Members: []tidgroup.Member{
+			{ID: "user1", Type: tidgroup.MemberTypeEntity},
+			{ID: "gB", Type: tidgroup.MemberTypeGroup},
 		},
 	})
 	suite.seedGroup(groupDeclarativeResource{
 		ID: "gB", Name: "B", OUID: "ou1",
-		Members: []Member{{ID: "gA", Type: MemberTypeGroup}},
+		Members: []tidgroup.Member{{ID: "gA", Type: tidgroup.MemberTypeGroup}},
 	})
 
 	groups, err := suite.store.GetTransitiveGroupsForEntity(context.Background(), "user1")
@@ -566,7 +567,7 @@ func (suite *GroupFileBasedStoreTestSuite) TestGetDirectGroupParents_MalformedEn
 		ID:      "parent-grp",
 		Name:    "Parent",
 		OUID:    "ou1",
-		Members: []Member{{ID: "child-grp", Type: MemberTypeGroup}},
+		Members: []tidgroup.Member{{ID: "child-grp", Type: tidgroup.MemberTypeGroup}},
 	}
 	suite.Require().NoError(suite.store.GenericFileBasedStore.Create(parent.ID, &parent))
 	// Bypass the typed Create so a malformed entry lands in the store.
@@ -584,7 +585,7 @@ func (suite *GroupFileBasedStoreTestSuite) TestGetDirectGroupParents_ResolvesWhe
 		ID:      "ok-parent",
 		Name:    "Parent",
 		OUID:    "ou1",
-		Members: []Member{{ID: "ok-child", Type: MemberTypeGroup}},
+		Members: []tidgroup.Member{{ID: "ok-child", Type: tidgroup.MemberTypeGroup}},
 	}
 	suite.Require().NoError(suite.store.GenericFileBasedStore.Create(parent.ID, &parent))
 

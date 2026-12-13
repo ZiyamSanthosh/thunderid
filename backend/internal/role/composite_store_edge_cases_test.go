@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
+
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 )
 
 // CompositeRoleStoreEdgeCaseTestSuite contains edge case tests for the composite role store.
@@ -38,7 +40,7 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) SetupTest() {
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestCreateRole_DelegatesToDB() {
 	suite.mockDBStore.On("CreateRole", suite.ctx, "role1", mock.Anything).Return(nil)
 
-	err := suite.store.CreateRole(suite.ctx, "role1", RoleCreationDetail{
+	err := suite.store.CreateRole(suite.ctx, "role1", tidrole.RoleCreationDetail{
 		Name: "Test",
 		OUID: "ou1",
 	})
@@ -50,7 +52,7 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestCreateRole_DelegatesToDB()
 
 // Test GetRole from DB when found
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRole_FromDB() {
-	expectedRole := RoleWithPermissions{
+	expectedRole := tidrole.RoleWithPermissions{
 		ID:   "role1",
 		Name: "Admin",
 	}
@@ -66,11 +68,11 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRole_FromDB() {
 
 // Test GetRole falls back to file store when not in DB
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRole_FallbackToFile() {
-	expectedRole := RoleWithPermissions{
+	expectedRole := tidrole.RoleWithPermissions{
 		ID:   "role1",
 		Name: "Admin",
 	}
-	suite.mockDBStore.On("GetRole", suite.ctx, "role1").Return(RoleWithPermissions{}, ErrRoleNotFound)
+	suite.mockDBStore.On("GetRole", suite.ctx, "role1").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 	suite.mockFileStore.On("GetRole", suite.ctx, "role1").Return(expectedRole, nil)
 
 	result, err := suite.store.GetRole(suite.ctx, "role1")
@@ -83,25 +85,25 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRole_FallbackToFile() {
 
 // Test GetRole returns DB error when not found in either store
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRole_NotFound() {
-	suite.mockDBStore.On("GetRole", suite.ctx, "nonexistent").Return(RoleWithPermissions{}, ErrRoleNotFound)
-	suite.mockFileStore.On("GetRole", suite.ctx, "nonexistent").Return(RoleWithPermissions{}, ErrRoleNotFound)
+	suite.mockDBStore.On("GetRole", suite.ctx, "nonexistent").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
+	suite.mockFileStore.On("GetRole", suite.ctx, "nonexistent").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 
 	result, err := suite.store.GetRole(suite.ctx, "nonexistent")
 
 	assert.Error(suite.T(), err)
-	assert.Equal(suite.T(), RoleWithPermissions{}, result)
+	assert.Equal(suite.T(), tidrole.RoleWithPermissions{}, result)
 }
 
 // Test GetRole returns DB error when DB has error other than not found
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRole_DBError() {
 	dbErr := errors.New("database connection error")
-	suite.mockDBStore.On("GetRole", suite.ctx, "role1").Return(RoleWithPermissions{}, dbErr)
+	suite.mockDBStore.On("GetRole", suite.ctx, "role1").Return(tidrole.RoleWithPermissions{}, dbErr)
 
 	result, err := suite.store.GetRole(suite.ctx, "role1")
 
 	assert.Error(suite.T(), err)
 	assert.Equal(suite.T(), dbErr, err)
-	assert.Equal(suite.T(), RoleWithPermissions{}, result)
+	assert.Equal(suite.T(), tidrole.RoleWithPermissions{}, result)
 	suite.mockFileStore.AssertNotCalled(suite.T(), "GetRole")
 }
 
@@ -109,7 +111,7 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRole_DBError() {
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestUpdateRole_DelegatesToDB() {
 	suite.mockDBStore.On("UpdateRole", suite.ctx, "role1", mock.Anything).Return(nil)
 
-	err := suite.store.UpdateRole(suite.ctx, "role1", RoleUpdateDetail{
+	err := suite.store.UpdateRole(suite.ctx, "role1", tidrole.RoleUpdateDetail{
 		Name: "Updated",
 	})
 
@@ -133,8 +135,8 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestDeleteRole_DelegatesToDB()
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestAddAssignments_DelegatesToDB() {
 	suite.mockDBStore.On("AddAssignments", suite.ctx, "role1", mock.Anything).Return(nil)
 
-	err := suite.store.AddAssignments(suite.ctx, "role1", []RoleAssignment{
-		{ID: "user1", Type: assigneeTypeEntity},
+	err := suite.store.AddAssignments(suite.ctx, "role1", []tidrole.RoleAssignment{
+		{ID: "user1", Type: tidrole.AssigneeTypeEntity},
 	})
 
 	assert.NoError(suite.T(), err)
@@ -145,8 +147,8 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestAddAssignments_DelegatesTo
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestRemoveAssignments_DelegatesToDB() {
 	suite.mockDBStore.On("RemoveAssignments", suite.ctx, "role1", mock.Anything).Return(nil)
 
-	err := suite.store.RemoveAssignments(suite.ctx, "role1", []RoleAssignment{
-		{ID: "user1", Type: assigneeTypeEntity},
+	err := suite.store.RemoveAssignments(suite.ctx, "role1", []tidrole.RoleAssignment{
+		{ID: "user1", Type: tidrole.AssigneeTypeEntity},
 	})
 
 	assert.NoError(suite.T(), err)
@@ -241,11 +243,11 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestIsRoleExist_FoundInFile() 
 
 // Test GetRoleListCount merges and deduplicates
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRoleListCount_MergesAndDeduplicates() {
-	dbRoles := []Role{
+	dbRoles := []tidrole.Role{
 		{ID: "role1", Name: "Admin"},
 		{ID: "role2", Name: "Editor"},
 	}
-	fileRoles := []Role{
+	fileRoles := []tidrole.Role{
 		{ID: "role2", Name: "Editor"},
 		{ID: "role3", Name: "Viewer"},
 	}
@@ -265,11 +267,11 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRoleListCount_MergesAnd
 
 // Test GetRoleList merges and applies pagination
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRoleList_MergesAndPaginates() {
-	dbRoles := []Role{
+	dbRoles := []tidrole.Role{
 		{ID: "role1", Name: "Admin"},
 		{ID: "role2", Name: "Editor"},
 	}
-	fileRoles := []Role{
+	fileRoles := []tidrole.Role{
 		{ID: "role3", Name: "Viewer"},
 		{ID: "role4", Name: "Guest"},
 	}
@@ -316,14 +318,14 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRoleList_OffsetBeyondRe
 
 // Test GetRoleAssignmentsCount merges and deduplicates
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRoleAssignmentsCount_MergesAndDeduplicates() {
-	dbAssignments := []RoleAssignment{
-		{ID: "user1", Type: assigneeTypeEntity},
-		{ID: "group1", Type: AssigneeTypeGroup},
-		{ID: "user2", Type: assigneeTypeEntity},
+	dbAssignments := []tidrole.RoleAssignment{
+		{ID: "user1", Type: tidrole.AssigneeTypeEntity},
+		{ID: "group1", Type: tidrole.AssigneeTypeGroup},
+		{ID: "user2", Type: tidrole.AssigneeTypeEntity},
 	}
-	fileAssignments := []RoleAssignment{
-		{ID: "user2", Type: assigneeTypeEntity},
-		{ID: "group2", Type: AssigneeTypeGroup},
+	fileAssignments := []tidrole.RoleAssignment{
+		{ID: "user2", Type: tidrole.AssigneeTypeEntity},
+		{ID: "group2", Type: tidrole.AssigneeTypeGroup},
 	}
 
 	// GetRoleAssignmentsCount calls GetRoleAssignmentsCount first
@@ -341,13 +343,13 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRoleAssignmentsCount_Me
 
 // Test GetRoleAssignments merges and applies pagination
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRoleAssignments_MergesAndPaginates() {
-	dbAssignments := []RoleAssignment{
-		{ID: "user1", Type: assigneeTypeEntity},
-		{ID: "user2", Type: assigneeTypeEntity},
+	dbAssignments := []tidrole.RoleAssignment{
+		{ID: "user1", Type: tidrole.AssigneeTypeEntity},
+		{ID: "user2", Type: tidrole.AssigneeTypeEntity},
 	}
-	fileAssignments := []RoleAssignment{
-		{ID: "group1", Type: AssigneeTypeGroup},
-		{ID: "group2", Type: AssigneeTypeGroup},
+	fileAssignments := []tidrole.RoleAssignment{
+		{ID: "group1", Type: tidrole.AssigneeTypeGroup},
+		{ID: "group2", Type: tidrole.AssigneeTypeGroup},
 	}
 
 	// GetRoleAssignments calls GetRoleAssignmentsCount first
@@ -468,10 +470,11 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetUserRoles_NamesDeclarat
 	suite.mockFileStore.On("GetUserRoles", suite.ctx, "app1", []string(nil), "ou-owner").Return([]string{}, nil)
 	suite.mockDBStore.On("GetEntityRoleIDs", suite.ctx, "app1", []string(nil), "ou-owner").
 		Return([]string{"db-role-id", "decl-role-id", "removed-role-id"}, nil)
-	suite.mockFileStore.On("GetRole", suite.ctx, "db-role-id").Return(RoleWithPermissions{}, ErrRoleNotFound)
+	suite.mockFileStore.On("GetRole", suite.ctx, "db-role-id").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 	suite.mockFileStore.On("GetRole", suite.ctx, "decl-role-id").
-		Return(RoleWithPermissions{ID: "decl-role-id", Name: "decl-role"}, nil)
-	suite.mockFileStore.On("GetRole", suite.ctx, "removed-role-id").Return(RoleWithPermissions{}, ErrRoleNotFound)
+		Return(tidrole.RoleWithPermissions{ID: "decl-role-id", Name: "decl-role"}, nil)
+	suite.mockFileStore.On("GetRole", suite.ctx, "removed-role-id").
+		Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 
 	roles, err := suite.store.GetUserRoles(suite.ctx, "app1", nil, "ou-owner")
 
@@ -483,7 +486,8 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetUserRoles_DeclarativeRo
 	suite.mockDBStore.On("GetUserRoles", suite.ctx, "app1", []string(nil), "").Return([]string{}, nil)
 	suite.mockFileStore.On("GetUserRoles", suite.ctx, "app1", []string(nil), "").Return([]string{}, nil)
 	suite.mockDBStore.On("GetEntityRoleIDs", suite.ctx, "app1", []string(nil), "").Return([]string{"decl-role-id"}, nil)
-	suite.mockFileStore.On("GetRole", suite.ctx, "decl-role-id").Return(RoleWithPermissions{}, ErrRoleDataCorrupted)
+	suite.mockFileStore.On("GetRole", suite.ctx, "decl-role-id").
+		Return(tidrole.RoleWithPermissions{}, ErrRoleDataCorrupted)
 
 	_, err := suite.store.GetUserRoles(suite.ctx, "app1", nil, "")
 
@@ -535,9 +539,9 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetAuthorizedPermissions_D
 	).Return(true, nil)
 	suite.mockFileStore.On(
 		"GetRole", suite.ctx, declarativeRoleID,
-	).Return(RoleWithPermissions{
+	).Return(tidrole.RoleWithPermissions{
 		ID: declarativeRoleID, Name: "TenantInstanceAdmin",
-		Permissions: []ResourcePermissions{
+		Permissions: []tidrole.ResourcePermissions{
 			{ResourceServerID: "rs", Permissions: []string{"tenant_instance:system"}},
 		},
 	}, nil)
@@ -602,7 +606,7 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetAuthorizedPermissions_C
 	).Return(true, nil)
 	suite.mockFileStore.On(
 		"GetRole", suite.ctx, roleID,
-	).Return(RoleWithPermissions{}, storageErr)
+	).Return(tidrole.RoleWithPermissions{}, storageErr)
 
 	result, err := suite.store.GetAuthorizedPermissionsByResourceServer(
 		suite.ctx, "user1", []string{}, nil, "", "", requested)
@@ -648,7 +652,7 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetAuthorizedPermissions_C
 			).Return(true, nil)
 			suite.mockFileStore.On(
 				"GetRole", suite.ctx, roleID,
-			).Return(RoleWithPermissions{}, tc.err)
+			).Return(tidrole.RoleWithPermissions{}, tc.err)
 
 			result, err := suite.store.GetAuthorizedPermissionsByResourceServer(
 				suite.ctx, "user1", []string{}, nil, "", "",
@@ -680,9 +684,9 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetAuthorizedPermissions_C
 	).Return(true, nil)
 	suite.mockFileStore.On(
 		"GetRole", suite.ctx, roleID,
-	).Return(RoleWithPermissions{
+	).Return(tidrole.RoleWithPermissions{
 		ID: roleID,
-		Permissions: []ResourcePermissions{{
+		Permissions: []tidrole.ResourcePermissions{{
 			ResourceServerID: "rs",
 			Permissions:      []string{"tenant_instance:system", "system:user:view", "something_else"},
 		}},
@@ -697,10 +701,10 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetAuthorizedPermissions_C
 
 // Test DB precedence in deduplication
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestMergeAndDeduplicateRoles_DBPrecedence() {
-	dbRoles := []Role{
+	dbRoles := []tidrole.Role{
 		{ID: "role1", Name: "AdminDB"},
 	}
-	fileRoles := []Role{
+	fileRoles := []tidrole.Role{
 		{ID: "role1", Name: "AdminFile"},
 	}
 
@@ -949,8 +953,8 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetAuthorizedPermissions_C
 // cannot rule out a match in the other.
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRolesByNames_QueriesBothStoresInFull() {
 	names := []string{"admins"}
-	dbRoles := []Role{{ID: "role-db", Name: "admins", OUID: "ou1"}}
-	fileRoles := []Role{{ID: "role-file", Name: "admins", OUID: "ou2"}}
+	dbRoles := []tidrole.Role{{ID: "role-db", Name: "admins", OUID: "ou1"}}
+	fileRoles := []tidrole.Role{{ID: "role-file", Name: "admins", OUID: "ou2"}}
 
 	suite.mockDBStore.On("GetRolesByNames", suite.ctx, names).Return(dbRoles, nil)
 	suite.mockFileStore.On("GetRolesByNames", suite.ctx, names).Return(fileRoles, nil)
@@ -977,8 +981,8 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRolesByNames_DBError() 
 // GetRolesByIDs reads both stores, a declared role marked read-only.
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRolesByIDs_ReadsBothStores() {
 	ids := []string{"role-db", "role-file"}
-	suite.mockDBStore.On("GetRolesByIDs", suite.ctx, ids).Return([]Role{{ID: "role-db", OUID: "ou1"}}, nil)
-	suite.mockFileStore.On("GetRolesByIDs", suite.ctx, ids).Return([]Role{{ID: "role-file", OUID: "ou1"}}, nil)
+	suite.mockDBStore.On("GetRolesByIDs", suite.ctx, ids).Return([]tidrole.Role{{ID: "role-db", OUID: "ou1"}}, nil)
+	suite.mockFileStore.On("GetRolesByIDs", suite.ctx, ids).Return([]tidrole.Role{{ID: "role-file", OUID: "ou1"}}, nil)
 
 	result, err := suite.store.GetRolesByIDs(suite.ctx, ids)
 
@@ -996,7 +1000,7 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRolesByIDs_Errors() {
 	assert.Equal(suite.T(), dbErr, err)
 
 	fileErr := errors.New("file error")
-	suite.mockDBStore.On("GetRolesByIDs", suite.ctx, []string{"b"}).Return([]Role{}, nil).Once()
+	suite.mockDBStore.On("GetRolesByIDs", suite.ctx, []string{"b"}).Return([]tidrole.Role{}, nil).Once()
 	suite.mockFileStore.On("GetRolesByIDs", suite.ctx, []string{"b"}).Return(nil, fileErr).Once()
 	_, err = suite.store.GetRolesByIDs(suite.ctx, []string{"b"})
 	assert.Equal(suite.T(), fileErr, err)
@@ -1004,7 +1008,7 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestGetRolesByIDs_Errors() {
 
 // Only the database holds assignments an organization unit made through sharing.
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestDeleteAssignmentsInOU_DeletesFromTheDatabase() {
-	removed := []RoleAssignment{{ID: "user-1", Type: AssigneeTypeUser}}
+	removed := []tidrole.RoleAssignment{{ID: "user-1", Type: tidrole.AssigneeTypeUser}}
 	suite.mockDBStore.On("DeleteAssignmentsInOU", suite.ctx, "role1", "ou-child").Return(removed, nil)
 
 	got, err := suite.store.DeleteAssignmentsInOU(suite.ctx, "role1", "ou-child")
@@ -1015,7 +1019,9 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestDeleteAssignmentsInOU_Dele
 
 // Only the database holds the assignments sharing policies mandate.
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestListMandatedAssignmentsForRole_ReadsTheDatabase() {
-	rows := []RoleAssignment{{ID: "user1", Type: assigneeTypeEntity, OUID: "ou-child", PolicyID: "policy1"}}
+	rows := []tidrole.RoleAssignment{
+		{ID: "user1", Type: tidrole.AssigneeTypeEntity, OUID: "ou-child", PolicyID: "policy1"},
+	}
 	suite.mockDBStore.On("ListMandatedAssignmentsForRole", suite.ctx, "role1", "ou-child").Return(rows, nil)
 
 	got, err := suite.store.ListMandatedAssignmentsForRole(suite.ctx, "role1", "ou-child")
@@ -1041,27 +1047,32 @@ func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestListMandatedRoleUnits_Read
 // A mandated assignment in the database does not hide the declared direct assignment of the same
 // assignee, while a direct one in the database still does.
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestMergeAssignments_KeepsADeclaredAssignmentBesideAMandatedOne() {
-	declared := RoleAssignment{ID: "user1", Type: assigneeTypeEntity, OUID: "ou-child"}
-	mandatedRow := RoleAssignment{ID: "user1", Type: assigneeTypeEntity, OUID: "ou-child", PolicyID: "policy1"}
+	declared := tidrole.RoleAssignment{ID: "user1", Type: tidrole.AssigneeTypeEntity, OUID: "ou-child"}
+	mandatedRow := tidrole.RoleAssignment{
+		ID:       "user1",
+		Type:     tidrole.AssigneeTypeEntity,
+		OUID:     "ou-child",
+		PolicyID: "policy1",
+	}
 
-	assert.Equal(suite.T(), []RoleAssignment{mandatedRow, declared},
-		mergeAssignments([]RoleAssignment{mandatedRow}, []RoleAssignment{declared}))
-	assert.Equal(suite.T(), []RoleAssignment{declared},
-		mergeAssignments([]RoleAssignment{declared}, []RoleAssignment{declared}))
+	assert.Equal(suite.T(), []tidrole.RoleAssignment{mandatedRow, declared},
+		mergeAssignments([]tidrole.RoleAssignment{mandatedRow}, []tidrole.RoleAssignment{declared}))
+	assert.Equal(suite.T(), []tidrole.RoleAssignment{declared},
+		mergeAssignments([]tidrole.RoleAssignment{declared}, []tidrole.RoleAssignment{declared}))
 }
 
 // The same assignee assigned in two organization units is two assignments, not a duplicate.
 func (suite *CompositeRoleStoreEdgeCaseTestSuite) TestMergeAssignments_KeepsOneAssigneeInTwoOUs() {
 	merged := mergeAssignments(
-		[]RoleAssignment{{ID: "user1", Type: assigneeTypeEntity, OUID: "ou-child"}},
-		[]RoleAssignment{
-			{ID: "user1", Type: assigneeTypeEntity, OUID: "ou1"},
-			{ID: "user1", Type: assigneeTypeEntity, OUID: "ou-child"},
+		[]tidrole.RoleAssignment{{ID: "user1", Type: tidrole.AssigneeTypeEntity, OUID: "ou-child"}},
+		[]tidrole.RoleAssignment{
+			{ID: "user1", Type: tidrole.AssigneeTypeEntity, OUID: "ou1"},
+			{ID: "user1", Type: tidrole.AssigneeTypeEntity, OUID: "ou-child"},
 		},
 	)
 
-	assert.Equal(suite.T(), []RoleAssignment{
-		{ID: "user1", Type: assigneeTypeEntity, OUID: "ou-child"},
-		{ID: "user1", Type: assigneeTypeEntity, OUID: "ou1"},
+	assert.Equal(suite.T(), []tidrole.RoleAssignment{
+		{ID: "user1", Type: tidrole.AssigneeTypeEntity, OUID: "ou-child"},
+		{ID: "user1", Type: tidrole.AssigneeTypeEntity, OUID: "ou1"},
 	}, merged)
 }

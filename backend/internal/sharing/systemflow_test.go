@@ -12,7 +12,8 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	flowcommon "github.com/thunder-id/thunderid/internal/flow/common"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/sysauthzmock"
 )
@@ -76,7 +77,7 @@ func (s *SystemFlowTestSuite) SetupTest() {
 // expectFlows answers every pre flow with a plan naming its unit, and every post flow with nothing.
 func (s *SystemFlowTestSuite) expectFlows(preErr, postErr *tidcommon.ServiceError) {
 	s.flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+		func(_ context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 			*tidcommon.ServiceError) {
 			ouID := sysCtx.Inputs[systemFlowInputOU]
 			switch sysCtx.Handle {
@@ -86,13 +87,13 @@ func (s *SystemFlowTestSuite) expectFlows(preErr, postErr *tidcommon.ServiceErro
 				if preErr != nil {
 					return nil, preErr
 				}
-				return &flowcommon.SystemFlowResult{RuntimeData: map[string]string{"plan": ouID}}, nil
+				return &tidflow.SystemFlowResult{RuntimeData: map[string]string{"plan": ouID}}, nil
 			case systemFlowRevocationPost:
 				s.Equal(map[string]string{"plan": ouID}, sysCtx.RuntimeData, "the post flow continues its pre flow")
 				if postErr != nil {
 					return nil, postErr
 				}
-				return &flowcommon.SystemFlowResult{}, nil
+				return &tidflow.SystemFlowResult{}, nil
 			}
 			s.Failf("unexpected system flow", "%s", sysCtx.Handle)
 			return nil, nil
@@ -100,21 +101,21 @@ func (s *SystemFlowTestSuite) expectFlows(preErr, postErr *tidcommon.ServiceErro
 }
 
 // sharedWith has the owner share the test resource into the named tree roots, each with its subtree.
-func (s *SystemFlowTestSuite) sharedWith(rootOUIDs ...string) Policy {
-	named := make([]RootUnitRequest, 0, len(rootOUIDs))
+func (s *SystemFlowTestSuite) sharedWith(rootOUIDs ...string) tidsharing.Policy {
+	named := make([]tidsharing.RootUnitRequest, 0, len(rootOUIDs))
 	for _, ouID := range rootOUIDs {
 		named = append(named, root(ouID))
 	}
 	s.flows.AssertNotCalled(s.T(), "ExecuteSystemFlow", mock.Anything, mock.Anything)
 	p, svcErr := s.svc.CreatePolicy(context.Background(), testType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(named...)})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(named...)})
 	s.Require().Nil(svcErr)
 	return p
 }
 
 // lossOf is the policy a recorded loss names: one of the resource's, owned by the owner.
-func lossOf(rt ResourceType, resourceID string) Policy {
-	return Policy{ResourceType: rt, ResourceID: resourceID, OwningOUID: ownerOU}
+func lossOf(rt tidsharing.ResourceType, resourceID string) tidsharing.Policy {
+	return tidsharing.Policy{ResourceType: rt, ResourceID: resourceID, OwningOUID: ownerOU}
 }
 
 func (s *SystemFlowTestSuite) visible(ouID string) bool {
@@ -126,18 +127,18 @@ func (s *SystemFlowTestSuite) visible(ouID string) bool {
 func (s *SystemFlowTestSuite) TestDeleteRevokesInEveryUnitItTakesTheResourceFromBeforeDeleting() {
 	p := s.sharedWith(rootOU, otherOU)
 	s.flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+		func(_ context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 			*tidcommon.ServiceError) {
 			if sysCtx.Handle == testUnsharePreFlow {
 				_, stillThere := s.store.policies[p.ID]
 				s.True(stillThere, "a pre flow runs before the change is written")
 				s.preFlowOUs = append(s.preFlowOUs, sysCtx.Inputs[systemFlowInputOU])
-				return &flowcommon.SystemFlowResult{RuntimeData: map[string]string{
+				return &tidflow.SystemFlowResult{RuntimeData: map[string]string{
 					"plan": sysCtx.Inputs[systemFlowInputOU]}}, nil
 			}
 			_, stillThere := s.store.policies[p.ID]
 			s.False(stillThere, "a post flow runs after the change is written")
-			return &flowcommon.SystemFlowResult{}, nil
+			return &tidflow.SystemFlowResult{}, nil
 		})
 
 	s.Require().Nil(s.svc.DeletePolicy(context.Background(), p.ID))
@@ -153,7 +154,7 @@ func (s *SystemFlowTestSuite) TestANarrowingEditRevokesOnlyInTheUnitItDrops() {
 	p := s.sharedWith(rootOU, otherOU)
 	s.expectFlows(nil, nil)
 
-	_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, PolicyRequest{
+	_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, tidsharing.PolicyRequest{
 		Version: p.Version, OtherTreeRoots: roots(root(rootOU))})
 
 	s.Require().Nil(svcErr)
@@ -165,7 +166,7 @@ func (s *SystemFlowTestSuite) TestANarrowingEditRevokesOnlyInTheUnitItDrops() {
 func (s *SystemFlowTestSuite) TestAnEditThatTakesNothingAwayRunsNoFlow() {
 	p := s.sharedWith(rootOU)
 
-	_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, PolicyRequest{
+	_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, tidsharing.PolicyRequest{
 		Version: p.Version, OtherTreeRoots: roots(root(rootOU), root(otherOU))})
 
 	s.Require().Nil(svcErr)
@@ -200,7 +201,7 @@ func (s *SystemFlowTestSuite) TestAFailedPostFlowIsReportedAfterTheChange() {
 func (s *SystemFlowTestSuite) TestARefusedChangeRunsNoFlowAndIsReported() {
 	p := s.sharedWith(otherOU)
 
-	_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, PolicyRequest{
+	_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, tidsharing.PolicyRequest{
 		Version: p.Version + 1, OtherTreeRoots: roots(root(rootOU))})
 
 	s.Require().NotNil(svcErr)
@@ -211,7 +212,7 @@ func (s *SystemFlowTestSuite) TestARefusedChangeRunsNoFlowAndIsReported() {
 
 func (s *SystemFlowTestSuite) TestATypeThatRevokesNothingRunsNoFlow() {
 	p, svcErr := s.svc.CreatePolicy(context.Background(), fieldlessType, testResource, ownerOU,
-		PolicyRequest{OtherTreeRoots: roots(root(otherOU))})
+		tidsharing.PolicyRequest{OtherTreeRoots: roots(root(otherOU))})
 	s.Require().Nil(svcErr)
 
 	s.Require().Nil(s.svc.DeletePolicy(context.Background(), p.ID))
@@ -246,7 +247,7 @@ func (s *SystemFlowTestSuite) TestAnImportThatNarrowsRevokesWhatItDrops() {
 	s.expectFlows(nil, nil)
 
 	_, replayErr := s.svc.ReplacePoliciesForResource(context.Background(), testType, testResource, ownerOU,
-		[]PolicyRequest{{OtherTreeRoots: roots(root(rootOU))}})
+		[]tidsharing.PolicyRequest{{OtherTreeRoots: roots(root(rootOU))}})
 
 	s.Require().Nil(replayErr)
 	s.Equal([]string{otherOU}, s.preFlowOUs)
@@ -270,17 +271,17 @@ func (s *SystemFlowTestSuite) TestEveryPostFlowRunsWhenOneFails() {
 	p := s.sharedWith(rootOU, otherOU)
 	var postOUs []string
 	s.flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+		func(_ context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 			*tidcommon.ServiceError) {
 			ouID := sysCtx.Inputs[systemFlowInputOU]
 			if sysCtx.Handle == testUnsharePreFlow {
-				return &flowcommon.SystemFlowResult{}, nil
+				return &tidflow.SystemFlowResult{}, nil
 			}
 			postOUs = append(postOUs, ouID)
 			if ouID == otherOU {
 				return nil, &tidcommon.InternalServerError
 			}
-			return &flowcommon.SystemFlowResult{}, nil
+			return &tidflow.SystemFlowResult{}, nil
 		})
 
 	svcErr := s.svc.DeletePolicy(context.Background(), p.ID)
@@ -294,23 +295,23 @@ func (s *SystemFlowTestSuite) TestEveryPostFlowRunsWhenOneFails() {
 // back as it is: for an import, as a refusal of the change as a whole.
 func (s *SystemFlowTestSuite) TestARefusedPreFlowStopsEveryEntryPoint() {
 	refusal := &tidcommon.ServiceError{Type: tidcommon.ClientErrorType, Code: "RVS-1001"}
-	for name, change := range map[string]func(p Policy) *tidcommon.ServiceError{
-		"update": func(p Policy) *tidcommon.ServiceError {
-			_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, PolicyRequest{
+	for name, change := range map[string]func(p tidsharing.Policy) *tidcommon.ServiceError{
+		"update": func(p tidsharing.Policy) *tidcommon.ServiceError {
+			_, svcErr := s.svc.UpdatePolicy(context.Background(), p.ID, tidsharing.PolicyRequest{
 				Version: p.Version, OtherTreeRoots: roots(root(rootOU))})
 			return svcErr
 		},
-		"delete": func(p Policy) *tidcommon.ServiceError {
+		"delete": func(p tidsharing.Policy) *tidcommon.ServiceError {
 			return s.svc.DeletePolicy(context.Background(), p.ID)
 		},
-		"import replay": func(Policy) *tidcommon.ServiceError {
+		"import replay": func(tidsharing.Policy) *tidcommon.ServiceError {
 			_, replayErr := s.svc.ReplacePoliciesForResource(context.Background(), testType, testResource, ownerOU,
-				[]PolicyRequest{{OtherTreeRoots: roots(root(rootOU))}})
+				[]tidsharing.PolicyRequest{{OtherTreeRoots: roots(root(rootOU))}})
 			s.Require().NotNil(replayErr)
 			s.True(replayErr.Whole)
 			return replayErr.Err
 		},
-		"import removal": func(Policy) *tidcommon.ServiceError {
+		"import removal": func(tidsharing.Policy) *tidcommon.ServiceError {
 			_, replayErr := s.svc.RemovePolicies(context.Background(), testType, testResource, []string{""}, nil)
 			s.Require().NotNil(replayErr)
 			s.True(replayErr.Whole)
@@ -338,7 +339,7 @@ func (s *SystemFlowTestSuite) TestTheDryRunIsRolledBack() {
 	svcErr := s.svc.revokeAround(context.Background(), testType, testResource, func(ctx context.Context) bool {
 		runs++
 		s.Require().NoError(recordLoss(ctx, lossOf(testType, testResource), otherOU))
-		s.store.policies[fmt.Sprintf("written-%d", runs)] = Policy{ID: "written"}
+		s.store.policies[fmt.Sprintf("written-%d", runs)] = tidsharing.Policy{ID: "written"}
 		return true
 	})
 
@@ -356,7 +357,7 @@ func (s *SystemFlowTestSuite) TestAChangeThatTakesNothingAwayRunsOnce() {
 
 	svcErr := s.svc.revokeAround(ctx, testType, testResource, func(ctx context.Context) bool {
 		runs++
-		s.store.policies["written"] = Policy{ID: "written"}
+		s.store.policies["written"] = tidsharing.Policy{ID: "written"}
 		RecordRemoved(ctx, []RemovedPolicy{{PolicyID: "reshare"}})
 		return true
 	})
@@ -411,14 +412,14 @@ func (s *SystemFlowTestSuite) TestALossTheDryRunDidNotSeeRefusesTheChange() {
 func (s *SystemFlowTestSuite) TestAUnitAddedWhileTheDeleteRevokesRefusesTheDelete() {
 	p := s.sharedWith(otherOU)
 	s.flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+		func(_ context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 			*tidcommon.ServiceError) {
 			s.Require().Equal(testUnsharePreFlow, sysCtx.Handle, "no post flow runs for a refused change")
 			s.preFlowOUs = append(s.preFlowOUs, sysCtx.Inputs[systemFlowInputOU])
-			_, svcErr := s.svc.updatePolicy(context.Background(), p.ID, PolicyRequest{
+			_, svcErr := s.svc.updatePolicy(context.Background(), p.ID, tidsharing.PolicyRequest{
 				Version: p.Version, OtherTreeRoots: roots(root(otherOU), root(rootOU))}, false)
 			s.Require().Nil(svcErr)
-			return &flowcommon.SystemFlowResult{}, nil
+			return &tidflow.SystemFlowResult{}, nil
 		}).Once()
 
 	svcErr := s.svc.DeletePolicy(context.Background(), p.ID)
@@ -538,21 +539,24 @@ func (s *SystemFlowTestSuite) TestSetSystemFlowProviderRefusesAnotherImplementat
 }
 
 // testRequired is a revocation a hook of the test type requires.
-var testRequired = Revocation{PreFlow: "system-test-required-pre", Inputs: map[string]string{"targetTestId": "x"}}
+var testRequired = tidsharing.Revocation{
+	PreFlow: "system-test-required-pre",
+	Inputs:  map[string]string{"targetTestId": "x"},
+}
 
 // expectRequiredFlows answers the required pre flow and the post flow that follows it, counting the pre flow runs.
 func (s *SystemFlowTestSuite) expectRequiredFlows(preRuns *int) {
 	s.flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+		func(_ context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 			*tidcommon.ServiceError) {
 			switch sysCtx.Handle {
 			case testRequired.PreFlow:
 				*preRuns++
 				s.Equal(testRequired.Inputs, sysCtx.Inputs)
-				return &flowcommon.SystemFlowResult{RuntimeData: map[string]string{"plan": "required"}}, nil
+				return &tidflow.SystemFlowResult{RuntimeData: map[string]string{"plan": "required"}}, nil
 			case systemFlowRevocationPost:
 				s.Equal(map[string]string{"plan": "required"}, sysCtx.RuntimeData)
-				return &flowcommon.SystemFlowResult{}, nil
+				return &tidflow.SystemFlowResult{}, nil
 			}
 			s.Failf("unexpected system flow", "%s", sysCtx.Handle)
 			return nil, nil
@@ -566,8 +570,8 @@ func (s *SystemFlowTestSuite) TestARequiredRevocationRunsOnceBeforeTheChange() {
 	svcErr := s.svc.revokeAround(context.Background(), testType, testResource, func(ctx context.Context) bool {
 		runs++
 		s.Equal(runs-1, preRuns, "the pre flow runs between the dry run and the change")
-		s.Require().NoError(requireRevocations(ctx, []Revocation{testRequired}))
-		s.Require().NoError(requireRevocations(ctx, []Revocation{testRequired}),
+		s.Require().NoError(requireRevocations(ctx, []tidsharing.Revocation{testRequired}))
+		s.Require().NoError(requireRevocations(ctx, []tidsharing.Revocation{testRequired}),
 			"a repeated revocation is required once")
 		return true
 	})
@@ -584,10 +588,13 @@ func (s *SystemFlowTestSuite) TestARequiredRevocationTheDryRunDidNotSeeRefusesTh
 
 	svcErr := s.svc.revokeAround(context.Background(), testType, testResource, func(ctx context.Context) bool {
 		runs++
-		s.Require().NoError(requireRevocations(ctx, []Revocation{testRequired}))
+		s.Require().NoError(requireRevocations(ctx, []tidsharing.Revocation{testRequired}))
 		if runs == 2 {
-			other := Revocation{PreFlow: testRequired.PreFlow, Inputs: map[string]string{"targetTestId": "y"}}
-			s.Require().ErrorIs(requireRevocations(ctx, []Revocation{other}), errUnplannedLoss)
+			other := tidsharing.Revocation{
+				PreFlow: testRequired.PreFlow,
+				Inputs:  map[string]string{"targetTestId": "y"},
+			}
+			s.Require().ErrorIs(requireRevocations(ctx, []tidsharing.Revocation{other}), errUnplannedLoss)
 			return false
 		}
 		return true
@@ -598,7 +605,7 @@ func (s *SystemFlowTestSuite) TestARequiredRevocationTheDryRunDidNotSeeRefusesTh
 }
 
 func (s *SystemFlowTestSuite) TestARequiredRevocationOutsideARevokingChangeRecordsNothing() {
-	s.NoError(requireRevocations(context.Background(), []Revocation{testRequired}))
+	s.NoError(requireRevocations(context.Background(), []tidsharing.Revocation{testRequired}))
 }
 
 // requiringDeclaration is the test type with a write hook that answers a removal with testRequired.
@@ -606,12 +613,18 @@ type requiringDeclaration struct {
 	revokingDeclaration
 }
 
-func (d *requiringDeclaration) OnPolicyWritten(context.Context, Policy) ([]Revocation, *tidcommon.ServiceError) {
+func (d *requiringDeclaration) OnPolicyWritten(
+	context.Context,
+	tidsharing.Policy,
+) ([]tidsharing.Revocation, *tidcommon.ServiceError) {
 	return nil, nil
 }
 
-func (d *requiringDeclaration) OnPolicyRemoved(context.Context, Policy) ([]Revocation, *tidcommon.ServiceError) {
-	return []Revocation{testRequired}, nil
+func (d *requiringDeclaration) OnPolicyRemoved(
+	context.Context,
+	tidsharing.Policy,
+) ([]tidsharing.Revocation, *tidcommon.ServiceError) {
+	return []tidsharing.Revocation{testRequired}, nil
 }
 
 // A type whose pre flow covers every unit runs it once for all the units the change takes the resource from, and one
@@ -626,12 +639,12 @@ func (s *SystemFlowTestSuite) TestAFlowForEveryUnitRunsOnceForAllTheUnits() {
 	s.Require().NoError(SetSystemFlowProvider(svc, s.flows))
 	s.svc = svc.(*sharingService)
 	p := s.sharedWith(rootOU, otherOU)
-	var runs []*flowcommon.SystemFlowContext
+	var runs []*tidflow.SystemFlowContext
 	s.flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+		func(_ context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 			*tidcommon.ServiceError) {
 			runs = append(runs, sysCtx)
-			return &flowcommon.SystemFlowResult{}, nil
+			return &tidflow.SystemFlowResult{}, nil
 		})
 
 	s.Require().Nil(s.svc.DeletePolicy(context.Background(), p.ID))
@@ -666,10 +679,10 @@ func (s *SystemFlowTestSuite) TestTheHoldersACleanupRemovedReachTheUnitsPostFlow
 	p := s.sharedWith(otherOU)
 	inputs := map[string]map[string]string{}
 	s.flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+		func(_ context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 			*tidcommon.ServiceError) {
 			inputs[sysCtx.Handle] = sysCtx.Inputs
-			return &flowcommon.SystemFlowResult{}, nil
+			return &tidflow.SystemFlowResult{}, nil
 		})
 
 	s.Require().Nil(s.svc.DeletePolicy(context.Background(), p.ID))
@@ -692,10 +705,10 @@ func (s *SystemFlowTestSuite) TestTheRevocationsAHookAnswersWithRunBeforeTheChan
 	p := s.sharedWith(otherOU)
 	var handles []string
 	s.flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+		func(_ context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 			*tidcommon.ServiceError) {
 			handles = append(handles, sysCtx.Handle)
-			return &flowcommon.SystemFlowResult{}, nil
+			return &tidflow.SystemFlowResult{}, nil
 		})
 
 	s.Require().Nil(s.svc.DeletePolicy(context.Background(), p.ID))

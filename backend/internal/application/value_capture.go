@@ -6,7 +6,7 @@ package application
 import (
 	"context"
 
-	"github.com/thunder-id/thunderid/internal/application/model"
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -18,7 +18,11 @@ import (
 // holds a client secret: it is hashed when stored and no read gives it back. The same holds for the
 // Flow Secret, which is passed apart because a write does not return it beyond a create; it is empty
 // when the write set none.
-func (as *applicationService) captureValues(ctx context.Context, app *model.ApplicationDTO, flowSecret string) {
+func (as *applicationService) captureValues(
+	ctx context.Context,
+	app *tidapplication.ApplicationDTO,
+	flowSecret string,
+) {
 	if as.valueCapturer == nil || app == nil {
 		return
 	}

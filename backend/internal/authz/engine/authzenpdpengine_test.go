@@ -30,6 +30,9 @@ import (
 	httpservice "github.com/thunder-id/thunderid/internal/system/http"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth/httpauth"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/groupmock"
 	"github.com/thunder-id/thunderid/tests/mocks/httpmock"
@@ -112,12 +115,12 @@ func (suite *AuthZENPDPEngineTestSuite) TestAuthZENPDPPostAppliesAuthentication(
 type legacyAuthZENPDPService struct {
 	authzenpdp.AuthZENPDPServiceInterface
 	mu          sync.RWMutex
-	connections map[string]authzenpdp.AuthZENPDPConnection
+	connections map[string]tidauthzenpdp.AuthZENPDPConnection
 }
 
 func (s *legacyAuthZENPDPService) GetAuthZENPDP(
 	_ context.Context, id string,
-) (*authzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
+) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	connection := s.connections[id]
@@ -133,7 +136,7 @@ func newLegacyAuthZENPDPWithMemberships(
 	roleService role.RoleServiceInterface,
 	groupService group.GroupServiceInterface,
 ) *legacyAuthZENPDP {
-	service := &legacyAuthZENPDPService{connections: map[string]authzenpdp.AuthZENPDPConnection{}}
+	service := &legacyAuthZENPDPService{connections: map[string]tidauthzenpdp.AuthZENPDPConnection{}}
 	pdpEngine, ok := newAuthZENPDPEngine(service, roleService, groupService, client).(*authZENPDPEngine)
 	if !ok {
 		panic("unexpected AuthZEN PDP engine type")
@@ -162,7 +165,7 @@ func (p *legacyAuthZENPDP) configure(config AuthZENPDPConfig, resourceServer *Re
 	if connectionID == "" {
 		connectionID = "test-pdp"
 	}
-	connection := authzenpdp.AuthZENPDPConnection{
+	connection := tidauthzenpdp.AuthZENPDPConnection{
 		ID: connectionID, Endpoint: config.Endpoint, BatchEndpoint: config.BatchEndpoint,
 		TimeoutMS: int(config.Timeout.Milliseconds()), RetryCount: config.RetryCount,
 		SubjectAttributeMappings: config.SubjectAttributeMappings,
@@ -223,9 +226,9 @@ func (suite *AuthZENPDPEngineTestSuite) TestAuthZENPDPConcurrentConfigurations()
 				Endpoint:      server.URL + "/" + name,
 				BatchEndpoint: server.URL + "/" + name,
 				Timeout:       time.Second,
-				SubjectAttributeMappings: []authzenpdp.SubjectAttributeMapping{{
+				SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 					EntityType: "user",
-					Attributes: []authzenpdp.SubjectAttributeRow{{Attribute: "department", PDPAttribute: name}},
+					Attributes: []tidauthzenpdp.SubjectAttributeRow{{Attribute: "department", PDPAttribute: name}},
 				}},
 			}
 			for i := 0; i < 10; i++ {
@@ -276,16 +279,16 @@ func (suite *AuthZENPDPEngineTestSuite) TestAuthZENPDPEvaluateAccess() {
 		ResourceType:  "external-resource",
 		Endpoint:      evaluationEndpoint(server),
 		BatchEndpoint: batchEndpoint(server),
-		SubjectAttributeMappings: []authzenpdp.SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "user",
-			Attributes: []authzenpdp.SubjectAttributeRow{
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{
 				{Attribute: "department", PDPAttribute: "department_name"},
 				{Attribute: subjectGroupsProperty, PDPAttribute: "group_names"},
 			},
 		}},
 	}
 	groupService := groupmock.NewGroupServiceInterfaceMock(t)
-	groupService.EXPECT().GetGroupsByIDs(mock.Anything, []string{"travel-agent"}).Return(map[string]*group.Group{
+	groupService.EXPECT().GetGroupsByIDs(mock.Anything, []string{"travel-agent"}).Return(map[string]*tidgroup.Group{
 		"travel-agent": {ID: "travel-agent", Name: "Travel Agents"},
 	}, nil).Once()
 	engine := newLegacyAuthZENPDPWithMemberships(server.Client(), nil, groupService)
@@ -385,9 +388,9 @@ func (suite *AuthZENPDPEngineTestSuite) TestAuthZENPDPEvaluateAccessUsesEntityTy
 
 	settings := AuthZENPDPConfig{
 		Endpoint: evaluationEndpoint(server),
-		SubjectAttributeMappings: []authzenpdp.SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "Customer",
-			Attributes: []authzenpdp.SubjectAttributeRow{{
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{{
 				Attribute: "status", PDPAttribute: "customer_status",
 			}},
 		}},
@@ -655,16 +658,16 @@ func (suite *AuthZENPDPEngineTestSuite) TestAuthZENPDPSendsRoleNames() {
 
 	settings := AuthZENPDPConfig{
 		Endpoint: evaluationEndpoint(server),
-		SubjectAttributeMappings: []authzenpdp.SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "Customer",
-			Attributes: []authzenpdp.SubjectAttributeRow{{Attribute: subjectRolesProperty}},
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{{Attribute: subjectRolesProperty}},
 		}},
 	}
 	roleService := rolemock.NewRoleServiceInterfaceMock(t)
 	roleService.EXPECT().GetUserRoles(mock.Anything, "user-1", []string{"group-1"}, "ou-1").
 		Return([]string{"editor", "admin", "editor"}, nil).Once()
 	roleService.EXPECT().GetRolesByIDs(mock.Anything, []string{"role-3", "role-4"}).
-		Return(map[string]*role.Role{"role-3": {ID: "role-3", Name: "auditor", OUID: "ou-2"}}, nil).Once()
+		Return(map[string]*tidrole.Role{"role-3": {ID: "role-3", Name: "auditor", OUID: "ou-2"}}, nil).Once()
 	engine := newLegacyAuthZENPDPWithMemberships(server.Client(), roleService, nil)
 
 	response, err := engine.EvaluateAccess(context.Background(), settings, AccessEvaluationRequest{
@@ -697,9 +700,9 @@ func (suite *AuthZENPDPEngineTestSuite) TestAuthZENPDPResolvesRoleNamesPerOrgani
 	settings := AuthZENPDPConfig{
 		Endpoint:      evaluationEndpoint(server),
 		BatchEndpoint: batchEndpoint(server),
-		SubjectAttributeMappings: []authzenpdp.SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "Customer",
-			Attributes: []authzenpdp.SubjectAttributeRow{{Attribute: subjectRolesProperty}},
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{{Attribute: subjectRolesProperty}},
 		}},
 	}
 	roleService := rolemock.NewRoleServiceInterfaceMock(t)
@@ -737,14 +740,14 @@ func (suite *AuthZENPDPEngineTestSuite) TestAuthZENPDPSendsOnlyGroupsInTheEvalua
 
 	settings := AuthZENPDPConfig{
 		Endpoint: evaluationEndpoint(server),
-		SubjectAttributeMappings: []authzenpdp.SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "Customer",
-			Attributes: []authzenpdp.SubjectAttributeRow{{Attribute: subjectGroupsProperty}},
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{{Attribute: subjectGroupsProperty}},
 		}},
 	}
 	groupIDs := []string{"group-1", "group-2", "group-3"}
 	groupService := groupmock.NewGroupServiceInterfaceMock(t)
-	groupService.EXPECT().GetGroupsByIDs(mock.Anything, groupIDs).Return(map[string]*group.Group{
+	groupService.EXPECT().GetGroupsByIDs(mock.Anything, groupIDs).Return(map[string]*tidgroup.Group{
 		"group-1": {ID: "group-1", Name: "Admins", OUID: "ou-1"},
 		"group-2": {ID: "group-2", Name: "Auditors", OUID: "ou-2"},
 		"group-3": {ID: "group-3", Name: "Travel Agents", OUID: "ou-1"},
@@ -775,14 +778,14 @@ func (suite *AuthZENPDPEngineTestSuite) TestAuthZENPDPScopesGroupsToTheSignInBou
 
 	settings := AuthZENPDPConfig{
 		Endpoint: evaluationEndpoint(server),
-		SubjectAttributeMappings: []authzenpdp.SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "Customer",
-			Attributes: []authzenpdp.SubjectAttributeRow{{Attribute: subjectGroupsProperty}},
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{{Attribute: subjectGroupsProperty}},
 		}},
 	}
 	groupIDs := []string{"group-1", "group-2"}
 	groupService := groupmock.NewGroupServiceInterfaceMock(t)
-	groupService.EXPECT().GetGroupsByIDs(mock.Anything, groupIDs).Return(map[string]*group.Group{
+	groupService.EXPECT().GetGroupsByIDs(mock.Anything, groupIDs).Return(map[string]*tidgroup.Group{
 		"group-1": {ID: "group-1", Name: "Admins", OUID: "ou-1"},
 		"group-2": {ID: "group-2", Name: "Auditors", OUID: "ou-2"},
 	}, nil).Once()
@@ -817,19 +820,22 @@ func (suite *AuthZENPDPEngineTestSuite) TestAuthZENPDPResolvesMembershipsOncePer
 	settings := AuthZENPDPConfig{
 		Endpoint:      evaluationEndpoint(server),
 		BatchEndpoint: batchEndpoint(server),
-		SubjectAttributeMappings: []authzenpdp.SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "Customer",
-			Attributes: []authzenpdp.SubjectAttributeRow{
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{
 				{Attribute: subjectGroupsProperty, PDPAttribute: "memberOf"},
 				{Attribute: subjectRolesProperty},
 			},
 		}},
 	}
 	groupService := groupmock.NewGroupServiceInterfaceMock(t)
-	groupService.EXPECT().GetGroupsByIDs(mock.Anything, []string{"group-2", "group-1"}).Return(map[string]*group.Group{
-		"group-1": {ID: "group-1", Name: "Travel Agents"},
-		"group-2": {ID: "group-2", Name: "Admins"},
-	}, nil).Once()
+	groupService.EXPECT().
+		GetGroupsByIDs(mock.Anything, []string{"group-2", "group-1"}).
+		Return(map[string]*tidgroup.Group{
+			"group-1": {ID: "group-1", Name: "Travel Agents"},
+			"group-2": {ID: "group-2", Name: "Admins"},
+		}, nil).
+		Once()
 	roleService := rolemock.NewRoleServiceInterfaceMock(t)
 	roleService.EXPECT().GetUserRoles(mock.Anything, "user-1", []string{"group-2", "group-1"}, "").
 		Return([]string{"editor"}, nil).Once()
@@ -862,9 +868,9 @@ func (suite *AuthZENPDPEngineTestSuite) TestAuthZENPDPSendsEmptyMembershipsAsEmp
 
 	settings := AuthZENPDPConfig{
 		Endpoint: evaluationEndpoint(server),
-		SubjectAttributeMappings: []authzenpdp.SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "Customer",
-			Attributes: []authzenpdp.SubjectAttributeRow{
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{
 				{Attribute: subjectGroupsProperty},
 				{Attribute: subjectRolesProperty, PDPAttribute: "roleNames"},
 			},
@@ -895,9 +901,9 @@ func (suite *AuthZENPDPEngineTestSuite) TestMapAuthZENSubjectPropertiesMembershi
 				"title":  "entity-title",
 			},
 		},
-		[]authzenpdp.SubjectAttributeMapping{{
+		[]tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "Customer",
-			Attributes: []authzenpdp.SubjectAttributeRow{
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{
 				{Attribute: "title", PDPAttribute: "roles"},
 				{Attribute: subjectGroupsProperty, PDPAttribute: subjectGroupsProperty},
 				{Attribute: subjectRolesProperty, PDPAttribute: subjectRolesProperty},
@@ -919,9 +925,9 @@ func (suite *AuthZENPDPEngineTestSuite) TestMapAuthZENSubjectPropertiesReleasesM
 			Type:       "Customer",
 			Properties: map[string]interface{}{"ouId": "ou-1", "email": "user@example.com"},
 		},
-		[]authzenpdp.SubjectAttributeMapping{{
+		[]tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "Customer",
-			Attributes: []authzenpdp.SubjectAttributeRow{{Attribute: "ouId", PDPAttribute: "organization"}},
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{{Attribute: "ouId", PDPAttribute: "organization"}},
 		}},
 		subjectMemberships{},
 	)
@@ -943,9 +949,9 @@ func (suite *AuthZENPDPEngineTestSuite) TestAuthZENPDPSkipsMembershipLookupsForU
 
 	settings := AuthZENPDPConfig{
 		Endpoint: evaluationEndpoint(server),
-		SubjectAttributeMappings: []authzenpdp.SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "Customer",
-			Attributes: []authzenpdp.SubjectAttributeRow{
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{
 				{Attribute: subjectGroupsProperty},
 				{Attribute: subjectRolesProperty},
 			},
@@ -966,9 +972,9 @@ func (suite *AuthZENPDPEngineTestSuite) TestAuthZENPDPSkipsMembershipLookupsForU
 func (suite *AuthZENPDPEngineTestSuite) TestAuthZENPDPFailsWhenMembershipLookupFails() {
 	settings := AuthZENPDPConfig{
 		Endpoint: "http://127.0.0.1:1/access/v1/evaluation",
-		SubjectAttributeMappings: []authzenpdp.SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "Customer",
-			Attributes: []authzenpdp.SubjectAttributeRow{
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{
 				{Attribute: subjectGroupsProperty},
 				{Attribute: subjectRolesProperty},
 			},
@@ -994,7 +1000,7 @@ func (suite *AuthZENPDPEngineTestSuite) TestAuthZENPDPFailsWhenMembershipLookupF
 	suite.Run("roles", func() {
 		groupService := groupmock.NewGroupServiceInterfaceMock(suite.T())
 		groupService.EXPECT().GetGroupsByIDs(mock.Anything, []string{"group-1"}).
-			Return(map[string]*group.Group{}, nil).Once()
+			Return(map[string]*tidgroup.Group{}, nil).Once()
 		roleService := rolemock.NewRoleServiceInterfaceMock(suite.T())
 		roleService.EXPECT().GetUserRoles(mock.Anything, "user-1", []string{"group-1"}, "").
 			Return(nil, &tidcommon.InternalServerError).Once()
@@ -1014,18 +1020,18 @@ func (suite *AuthZENPDPEngineTestSuite) TestAuthZENPDPFailsWhenMembershipLookupF
 
 func (suite *AuthZENPDPEngineTestSuite) TestNormalizeSubjectAttributeMappings() {
 	t := suite.T()
-	result := normalizeSubjectAttributeMappings([]authzenpdp.SubjectAttributeMapping{
-		{EntityType: " Customer ", Attributes: []authzenpdp.SubjectAttributeRow{
+	result := normalizeSubjectAttributeMappings([]tidauthzenpdp.SubjectAttributeMapping{
+		{EntityType: " Customer ", Attributes: []tidauthzenpdp.SubjectAttributeRow{
 			{Attribute: " email ", PDPAttribute: " mail "},
 			{Attribute: " groups "},
 			{Attribute: "   "},
 		}},
-		{EntityType: "Empty", Attributes: []authzenpdp.SubjectAttributeRow{{Attribute: " "}}},
+		{EntityType: "Empty", Attributes: []tidauthzenpdp.SubjectAttributeRow{{Attribute: " "}}},
 	})
 
-	require.Equal(t, []authzenpdp.SubjectAttributeMapping{{
+	require.Equal(t, []tidauthzenpdp.SubjectAttributeMapping{{
 		EntityType: "Customer",
-		Attributes: []authzenpdp.SubjectAttributeRow{
+		Attributes: []tidauthzenpdp.SubjectAttributeRow{
 			{Attribute: "email", PDPAttribute: "mail"},
 			{Attribute: "groups", PDPAttribute: "groups"},
 		},

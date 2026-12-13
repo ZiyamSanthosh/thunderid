@@ -12,6 +12,7 @@ import (
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	entitystore "github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -270,7 +271,7 @@ func (s *FileBasedStoreTestSuite) TestGetEntityListBySystemAttributes() {
 	schemaOwner.Attributes, _ = json.Marshal(map[string]interface{}{"owner": "user-1"})
 	s.seedEntity(schemaOwner)
 
-	byOwner := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "user-1"}}
+	byOwner := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "user-1"}}
 	count, err := s.store.GetEntityListCountBySystemAttributes(s.ctx, "agent", byOwner)
 	s.NoError(err)
 	s.Equal(2, count)
@@ -286,7 +287,7 @@ func (s *FileBasedStoreTestSuite) TestGetEntityListBySystemAttributes() {
 	s.Require().Len(list, 1)
 	s.Equal("own1", list[0].ID)
 
-	count, err = s.store.GetEntityListCountBySystemAttributes(s.ctx, "agent", SystemAttributeQuery{})
+	count, err = s.store.GetEntityListCountBySystemAttributes(s.ctx, "agent", tidentity.SystemAttributeQuery{})
 	s.NoError(err)
 	s.Zero(count, "no system attribute filter matches nothing")
 }
@@ -300,7 +301,7 @@ func (s *FileBasedStoreTestSuite) TestGetEntityListBySystemAttributesAndOUIDs() 
 	s.seedEntity(withOwner(makeTestEntity("ouB1", "agent", "ou-B"), "user-1"))
 	s.seedEntity(withOwner(makeTestEntity("ouB2", "agent", "ou-B"), "user-2"))
 
-	byOwner := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "user-1"}}
+	byOwner := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "user-1"}}
 	count, err := s.store.GetEntityListCountBySystemAttributesAndOUIDs(s.ctx, "agent", byOwner, []string{"ou-B"})
 	s.NoError(err)
 	s.Equal(1, count)

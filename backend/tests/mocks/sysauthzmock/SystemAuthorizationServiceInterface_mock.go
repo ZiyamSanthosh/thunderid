@@ -10,6 +10,7 @@ import (
 	mock "github.com/stretchr/testify/mock"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -174,7 +175,7 @@ func (_c *SystemAuthorizationServiceInterfaceMock_CanGrantMembership_Call) RunAn
 }
 
 // CanGrantPermissions provides a mock function for the type SystemAuthorizationServiceInterfaceMock
-func (_mock *SystemAuthorizationServiceInterfaceMock) CanGrantPermissions(ctx context.Context, granted security.PermissionSet) *common.ServiceError {
+func (_mock *SystemAuthorizationServiceInterfaceMock) CanGrantPermissions(ctx context.Context, granted services.PermissionSet) *common.ServiceError {
 	ret := _mock.Called(ctx, granted)
 
 	if len(ret) == 0 {
@@ -182,7 +183,7 @@ func (_mock *SystemAuthorizationServiceInterfaceMock) CanGrantPermissions(ctx co
 	}
 
 	var r0 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, security.PermissionSet) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, services.PermissionSet) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, granted)
 	} else {
 		if ret.Get(0) != nil {
@@ -199,20 +200,20 @@ type SystemAuthorizationServiceInterfaceMock_CanGrantPermissions_Call struct {
 
 // CanGrantPermissions is a helper method to define mock.On call
 //   - ctx context.Context
-//   - granted security.PermissionSet
+//   - granted services.PermissionSet
 func (_e *SystemAuthorizationServiceInterfaceMock_Expecter) CanGrantPermissions(ctx any, granted any) *SystemAuthorizationServiceInterfaceMock_CanGrantPermissions_Call {
 	return &SystemAuthorizationServiceInterfaceMock_CanGrantPermissions_Call{Call: _e.mock.On("CanGrantPermissions", ctx, granted)}
 }
 
-func (_c *SystemAuthorizationServiceInterfaceMock_CanGrantPermissions_Call) Run(run func(ctx context.Context, granted security.PermissionSet)) *SystemAuthorizationServiceInterfaceMock_CanGrantPermissions_Call {
+func (_c *SystemAuthorizationServiceInterfaceMock_CanGrantPermissions_Call) Run(run func(ctx context.Context, granted services.PermissionSet)) *SystemAuthorizationServiceInterfaceMock_CanGrantPermissions_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 security.PermissionSet
+		var arg1 services.PermissionSet
 		if args[1] != nil {
-			arg1 = args[1].(security.PermissionSet)
+			arg1 = args[1].(services.PermissionSet)
 		}
 		run(
 			arg0,
@@ -227,7 +228,7 @@ func (_c *SystemAuthorizationServiceInterfaceMock_CanGrantPermissions_Call) Retu
 	return _c
 }
 
-func (_c *SystemAuthorizationServiceInterfaceMock_CanGrantPermissions_Call) RunAndReturn(run func(ctx context.Context, granted security.PermissionSet) *common.ServiceError) *SystemAuthorizationServiceInterfaceMock_CanGrantPermissions_Call {
+func (_c *SystemAuthorizationServiceInterfaceMock_CanGrantPermissions_Call) RunAndReturn(run func(ctx context.Context, granted services.PermissionSet) *common.ServiceError) *SystemAuthorizationServiceInterfaceMock_CanGrantPermissions_Call {
 	_c.Call.Return(run)
 	return _c
 }

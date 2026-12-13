@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"testing"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/stretchr/testify/assert"
@@ -30,8 +31,8 @@ func (s *FileBasedStoreTestSuite) SetupTest() {
 	s.store, _ = newFileBasedStore()
 }
 
-func (s *FileBasedStoreTestSuite) createTestFlow(handle string) *FlowDefinition {
-	return &FlowDefinition{
+func (s *FileBasedStoreTestSuite) createTestFlow(handle string) *tidflow.FlowDefinition {
+	return &tidflow.FlowDefinition{
 		Handle:   handle,
 		Name:     "Test Flow",
 		FlowType: testFlowTypeAuthentication,

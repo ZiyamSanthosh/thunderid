@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 
-	"github.com/thunder-id/thunderid/internal/agent/model"
 	"github.com/thunder-id/thunderid/internal/entity"
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
 )
@@ -29,10 +29,10 @@ func (r *recordingCapturer) CaptureValues(_ context.Context, resourceType string
 }
 
 // captured returns the one agent handed to the capturer, in the shape its exporter reads back.
-func (r *recordingCapturer) captured(suite *AgentServiceTestSuite) *model.AgentGetResponse {
+func (r *recordingCapturer) captured(suite *AgentServiceTestSuite) *tidagent.AgentGetResponse {
 	suite.Require().Len(r.resources, 1)
 	assert.Equal(suite.T(), resourceTypeAgent, r.resourceTypes[0])
-	agent, ok := r.resources[0].(*model.AgentGetResponse)
+	agent, ok := r.resources[0].(*tidagent.AgentGetResponse)
 	suite.Require().True(ok, "the capture was not handed the shape the exporter reads back")
 	return agent
 }
@@ -108,7 +108,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_CapturesTheUpdatedAgent() {
 	mockEntity.On("GetEntityProfile", mock.Anything, testAgentID).
 		Return(buildAgentEntityFixture("old-name", "", "", ""), nil)
 
-	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, Attributes: json.RawMessage(`{"name":"test-agent"}`),
 	})
 	suite.Require().Nil(svcErr)
@@ -129,7 +129,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_SameOwnerIsNotCaptured() {
 	mockEntity.On("GetEntityProfile", mock.Anything, testAgentID).
 		Return(buildAgentEntityFixture("old-name", "", "current-owner", ""), nil)
 
-	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, Attributes: json.RawMessage(`{"name":"test-agent"}`),
 		Owner: localOwner("current-owner"),
 	})
@@ -149,7 +149,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_ChangedOwnerIsCaptured() {
 		Return(buildAgentEntityFixture("old-name", "", "current-owner", ""), nil)
 	owner := externalOwner("alice@example.com", providers.AgentOwnerIDTypeEmail)
 
-	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, Attributes: json.RawMessage(`{"name":"test-agent"}`), Owner: owner,
 	})
 	suite.Require().Nil(svcErr)
@@ -164,7 +164,7 @@ func (suite *AgentServiceTestSuite) TestCapture_FallsBackToTheIDWithoutADisplayA
 	svc.valueCapturer = capturer
 	suite.withDisplayPaths(svc, "")
 
-	svc.captureValues(context.Background(), &model.AgentCompleteResponse{
+	svc.captureValues(context.Background(), &tidagent.AgentCompleteResponse{
 		ID: testAgentID, Type: testAgentType, Attributes: json.RawMessage(`{"name":"test-agent"}`),
 	}, nil, false)
 
@@ -188,7 +188,7 @@ func (suite *AgentServiceTestSuite) TestCaptureWithoutACapturerDoesNothing() {
 	svc, _, _, _, _ := suite.setupService()
 
 	assert.NotPanics(suite.T(), func() {
-		svc.captureValues(context.Background(), &model.AgentCompleteResponse{ID: testAgentID}, nil, false)
+		svc.captureValues(context.Background(), &tidagent.AgentCompleteResponse{ID: testAgentID}, nil, false)
 	})
 }
 
@@ -245,7 +245,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_CapturesTheSubmittedCredenti
 	mockEntity.On("GetEntityProfile", mock.Anything, testAgentID).
 		Return(buildAgentEntityFixture(testAgentName, "", "", ""), nil)
 
-	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, Attributes: json.RawMessage(`{"name":"test-agent","password":"rotated"}`),
 	})
 	suite.Require().Nil(svcErr)
@@ -264,7 +264,7 @@ func (suite *AgentServiceTestSuite) TestCapture_CredentialLookupFailureStillCapt
 	mockEntity.On("GetDeclaredCredentialValues", mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(nil, assert.AnError)
 
-	svc.captureValues(context.Background(), &model.AgentCompleteResponse{
+	svc.captureValues(context.Background(), &tidagent.AgentCompleteResponse{
 		ID: testAgentID, Type: testAgentType, Attributes: json.RawMessage(`{"name":"test-agent"}`),
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{{
 			Type:        providers.OAuthInboundAuthType,

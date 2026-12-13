@@ -8,6 +8,7 @@ import (
 	"errors"
 	"time"
 
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
@@ -41,7 +42,7 @@ func (c *compositeOUStore) GetOrganizationUnitListCount(ctx context.Context, f *
 		func() (int, error) { return c.dbStore.GetOrganizationUnitListCount(ctx, f) },
 		c.fileOUsNotInDatabase(ctx, isRootParent,
 			func() (int, error) { return c.fileStore.GetOrganizationUnitListCount(ctx, f) },
-			func(limit, offset int) ([]OrganizationUnitBasic, error) {
+			func(limit, offset int) ([]tidou.OrganizationUnitBasic, error) {
 				return c.fileStore.GetOrganizationUnitList(ctx, limit, offset, f)
 			},
 		),
@@ -52,16 +53,16 @@ func (c *compositeOUStore) GetOrganizationUnitListCount(ctx context.Context, f *
 // GetOrganizationUnitChildrenList pages children.
 func (c *compositeOUStore) GetOrganizationUnitList(
 	ctx context.Context, limit, offset int, f *tidcommon.FilterGroup,
-) ([]OrganizationUnitBasic, error) {
+) ([]tidou.OrganizationUnitBasic, error) {
 	return pageDatabaseThenFile(
 		limit, offset,
 		func() (int, error) { return c.dbStore.GetOrganizationUnitListCount(ctx, f) },
-		func(limit, offset int) ([]OrganizationUnitBasic, error) {
+		func(limit, offset int) ([]tidou.OrganizationUnitBasic, error) {
 			return c.dbStore.GetOrganizationUnitList(ctx, limit, offset, f)
 		},
 		c.fileOUsNotInDatabase(ctx, isRootParent,
 			func() (int, error) { return c.fileStore.GetOrganizationUnitListCount(ctx, f) },
-			func(limit, offset int) ([]OrganizationUnitBasic, error) {
+			func(limit, offset int) ([]tidou.OrganizationUnitBasic, error) {
 				return c.fileStore.GetOrganizationUnitList(ctx, limit, offset, f)
 			},
 		),
@@ -84,13 +85,13 @@ func (c *compositeOUStore) GetOrganizationUnitListCountByProject(
 // pagination. Applies the 1000-record limit in composite mode.
 func (c *compositeOUStore) GetOrganizationUnitListByProject(
 	ctx context.Context, projectID string, limit, offset int, f *tidcommon.FilterGroup,
-) ([]OrganizationUnitBasic, error) {
+) ([]tidou.OrganizationUnitBasic, error) {
 	tops, err := c.projectTopOUs(ctx, projectID, f)
 	if err != nil {
 		return nil, err
 	}
 	if offset >= len(tops) {
-		return []OrganizationUnitBasic{}, nil
+		return []tidou.OrganizationUnitBasic{}, nil
 	}
 	return tops[offset:min(offset+limit, len(tops))], nil
 }
@@ -100,7 +101,7 @@ func (c *compositeOUStore) GetOrganizationUnitListByProject(
 // database unit under a declared unit of the same project, or the reverse. Those are listed under their parent.
 func (c *compositeOUStore) projectTopOUs(
 	ctx context.Context, projectID string, f *tidcommon.FilterGroup,
-) ([]OrganizationUnitBasic, error) {
+) ([]tidou.OrganizationUnitBasic, error) {
 	dbCount, err := c.dbStore.GetOrganizationUnitListCountByProject(ctx, projectID, f)
 	if err != nil {
 		return nil, err
@@ -113,7 +114,7 @@ func (c *compositeOUStore) projectTopOUs(
 		return nil, ErrResultLimitExceededInCompositeMode
 	}
 
-	var dbOUs, fileOUs []OrganizationUnitBasic
+	var dbOUs, fileOUs []tidou.OrganizationUnitBasic
 	if dbCount > 0 {
 		if dbOUs, err = c.dbStore.GetOrganizationUnitListByProject(ctx, projectID, dbCount, 0, f); err != nil {
 			return nil, err
@@ -126,7 +127,7 @@ func (c *compositeOUStore) projectTopOUs(
 	}
 
 	candidates := mergeAndDeduplicateOUs(dbOUs, fileOUs)
-	tops := make([]OrganizationUnitBasic, 0, len(candidates))
+	tops := make([]tidou.OrganizationUnitBasic, 0, len(candidates))
 	for _, candidate := range candidates {
 		if candidate.Parent != nil {
 			parent, err := c.GetOrganizationUnit(ctx, *candidate.Parent)
@@ -145,9 +146,9 @@ func (c *compositeOUStore) projectTopOUs(
 // GetOrganizationUnitsByIDs retrieves organization units matching the given IDs from both stores.
 func (c *compositeOUStore) GetOrganizationUnitsByIDs(
 	ctx context.Context, ids []string,
-) ([]OrganizationUnitBasic, error) {
+) ([]tidou.OrganizationUnitBasic, error) {
 	if len(ids) == 0 {
-		return []OrganizationUnitBasic{}, nil
+		return []tidou.OrganizationUnitBasic{}, nil
 	}
 
 	dbOUs, err := c.dbStore.GetOrganizationUnitsByIDs(ctx, ids)
@@ -165,16 +166,16 @@ func (c *compositeOUStore) GetOrganizationUnitsByIDs(
 
 // CreateOrganizationUnit creates a new organization unit in the database store only.
 // Conflict checking and parent validation are handled at the service layer.
-func (c *compositeOUStore) CreateOrganizationUnit(ctx context.Context, ou OrganizationUnit) error {
+func (c *compositeOUStore) CreateOrganizationUnit(ctx context.Context, ou tidou.OrganizationUnit) error {
 	return c.dbStore.CreateOrganizationUnit(ctx, ou)
 }
 
 // GetOrganizationUnit retrieves an organization unit by ID from either store.
 // Checks database store first, then falls back to file store.
-func (c *compositeOUStore) GetOrganizationUnit(ctx context.Context, id string) (OrganizationUnit, error) {
+func (c *compositeOUStore) GetOrganizationUnit(ctx context.Context, id string) (tidou.OrganizationUnit, error) {
 	return declarativeresource.CompositeGetHelper(
-		func() (OrganizationUnit, error) { return c.dbStore.GetOrganizationUnit(ctx, id) },
-		func() (OrganizationUnit, error) { return c.fileStore.GetOrganizationUnit(ctx, id) },
+		func() (tidou.OrganizationUnit, error) { return c.dbStore.GetOrganizationUnit(ctx, id) },
+		func() (tidou.OrganizationUnit, error) { return c.fileStore.GetOrganizationUnit(ctx, id) },
 		ErrOrganizationUnitNotFound,
 	)
 }
@@ -183,12 +184,12 @@ func (c *compositeOUStore) GetOrganizationUnit(ctx context.Context, id string) (
 // Checks database store first, then falls back to file store.
 func (c *compositeOUStore) GetOrganizationUnitByHandle(
 	ctx context.Context, handle string, parent *string,
-) (OrganizationUnit, error) {
+) (tidou.OrganizationUnit, error) {
 	return declarativeresource.CompositeGetHelper(
-		func() (OrganizationUnit, error) {
+		func() (tidou.OrganizationUnit, error) {
 			return c.dbStore.GetOrganizationUnitByHandle(ctx, handle, parent)
 		},
-		func() (OrganizationUnit, error) {
+		func() (tidou.OrganizationUnit, error) {
 			return c.fileStore.GetOrganizationUnitByHandle(ctx, handle, parent)
 		},
 		ErrOrganizationUnitNotFound,
@@ -199,33 +200,33 @@ func (c *compositeOUStore) GetOrganizationUnitByHandle(
 func (c *compositeOUStore) GetOrganizationUnitByPath(
 	ctx context.Context,
 	handles []string,
-) (OrganizationUnit, error) {
+) (tidou.OrganizationUnit, error) {
 	if len(handles) == 0 {
-		return OrganizationUnit{}, ErrOrganizationUnitNotFound
+		return tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound
 	}
 
 	current, err := c.findRootByHandle(ctx, handles[0])
 	if err != nil {
-		return OrganizationUnit{}, err
+		return tidou.OrganizationUnit{}, err
 	}
 
 	for i := 1; i < len(handles); i++ {
 		current, err = c.findChildByHandle(ctx, current.ID, handles[i])
 		if err != nil {
-			return OrganizationUnit{}, err
+			return tidou.OrganizationUnit{}, err
 		}
 	}
 
 	return current, nil
 }
 
-func (c *compositeOUStore) findRootByHandle(ctx context.Context, handle string) (OrganizationUnit, error) {
+func (c *compositeOUStore) findRootByHandle(ctx context.Context, handle string) (tidou.OrganizationUnit, error) {
 	return c.GetOrganizationUnitByHandle(ctx, handle, nil)
 }
 
 func (c *compositeOUStore) findChildByHandle(
 	ctx context.Context, parentID, handle string,
-) (OrganizationUnit, error) {
+) (tidou.OrganizationUnit, error) {
 	return c.GetOrganizationUnitByHandle(ctx, handle, &parentID)
 }
 
@@ -267,7 +268,7 @@ func (c *compositeOUStore) CheckOrganizationUnitHandleConflict(
 
 // UpdateOrganizationUnit updates an organization unit in the database store only.
 // Immutability checks and parent validation are handled at the service layer.
-func (c *compositeOUStore) UpdateOrganizationUnit(ctx context.Context, ou OrganizationUnit) error {
+func (c *compositeOUStore) UpdateOrganizationUnit(ctx context.Context, ou tidou.OrganizationUnit) error {
 	return c.dbStore.UpdateOrganizationUnit(ctx, ou)
 }
 
@@ -294,7 +295,7 @@ func (c *compositeOUStore) GetOrganizationUnitChildrenCount(
 		func() (int, error) { return c.dbStore.GetOrganizationUnitChildrenCount(ctx, id, f) },
 		c.fileOUsNotInDatabase(ctx, isChildOf(id),
 			func() (int, error) { return c.fileStore.GetOrganizationUnitChildrenCount(ctx, id, f) },
-			func(limit, offset int) ([]OrganizationUnitBasic, error) {
+			func(limit, offset int) ([]tidou.OrganizationUnitBasic, error) {
 				return c.fileStore.GetOrganizationUnitChildrenList(ctx, id, limit, offset, f)
 			},
 		),
@@ -305,16 +306,16 @@ func (c *compositeOUStore) GetOrganizationUnitChildrenCount(
 // 1000 file items is refused with ErrResultLimitExceededInCompositeMode.
 func (c *compositeOUStore) GetOrganizationUnitChildrenList(ctx context.Context,
 	id string, limit, offset int, f *tidcommon.FilterGroup,
-) ([]OrganizationUnitBasic, error) {
+) ([]tidou.OrganizationUnitBasic, error) {
 	return pageDatabaseThenFile(
 		limit, offset,
 		func() (int, error) { return c.dbStore.GetOrganizationUnitChildrenCount(ctx, id, f) },
-		func(limit, offset int) ([]OrganizationUnitBasic, error) {
+		func(limit, offset int) ([]tidou.OrganizationUnitBasic, error) {
 			return c.dbStore.GetOrganizationUnitChildrenList(ctx, id, limit, offset, f)
 		},
 		c.fileOUsNotInDatabase(ctx, isChildOf(id),
 			func() (int, error) { return c.fileStore.GetOrganizationUnitChildrenCount(ctx, id, f) },
-			func(limit, offset int) ([]OrganizationUnitBasic, error) {
+			func(limit, offset int) ([]tidou.OrganizationUnitBasic, error) {
 				return c.fileStore.GetOrganizationUnitChildrenList(ctx, id, limit, offset, f)
 			},
 		),
@@ -330,7 +331,7 @@ func (c *compositeOUStore) GetOrganizationUnitChildrenCountInProject(
 		func() (int, error) { return c.dbStore.GetOrganizationUnitChildrenCountInProject(ctx, id, projectID) },
 		c.fileOUsNotInDatabase(ctx, isChildOf(id),
 			func() (int, error) { return c.fileStore.GetOrganizationUnitChildrenCountInProject(ctx, id, projectID) },
-			func(limit, offset int) ([]OrganizationUnitBasic, error) {
+			func(limit, offset int) ([]tidou.OrganizationUnitBasic, error) {
 				return c.fileStore.GetOrganizationUnitChildrenListInProject(ctx, id, projectID, limit, offset)
 			},
 		),
@@ -341,16 +342,16 @@ func (c *compositeOUStore) GetOrganizationUnitChildrenCountInProject(
 // stores with pagination. The page is read as GetOrganizationUnitChildrenList reads it.
 func (c *compositeOUStore) GetOrganizationUnitChildrenListInProject(
 	ctx context.Context, id, projectID string, limit, offset int,
-) ([]OrganizationUnitBasic, error) {
+) ([]tidou.OrganizationUnitBasic, error) {
 	return pageDatabaseThenFile(
 		limit, offset,
 		func() (int, error) { return c.dbStore.GetOrganizationUnitChildrenCountInProject(ctx, id, projectID) },
-		func(limit, offset int) ([]OrganizationUnitBasic, error) {
+		func(limit, offset int) ([]tidou.OrganizationUnitBasic, error) {
 			return c.dbStore.GetOrganizationUnitChildrenListInProject(ctx, id, projectID, limit, offset)
 		},
 		c.fileOUsNotInDatabase(ctx, isChildOf(id),
 			func() (int, error) { return c.fileStore.GetOrganizationUnitChildrenCountInProject(ctx, id, projectID) },
-			func(limit, offset int) ([]OrganizationUnitBasic, error) {
+			func(limit, offset int) ([]tidou.OrganizationUnitBasic, error) {
 				return c.fileStore.GetOrganizationUnitChildrenListInProject(ctx, id, projectID, limit, offset)
 			},
 		),
@@ -370,9 +371,9 @@ func isRootParent(parent *string) bool { return parent == nil }
 func (c *compositeOUStore) fileOUsNotInDatabase(
 	ctx context.Context, isSameLevel func(parent *string) bool,
 	countFile func() (int, error),
-	listFile func(limit, offset int) ([]OrganizationUnitBasic, error),
-) func() ([]OrganizationUnitBasic, error) {
-	return func() ([]OrganizationUnitBasic, error) {
+	listFile func(limit, offset int) ([]tidou.OrganizationUnitBasic, error),
+) func() ([]tidou.OrganizationUnitBasic, error) {
+	return func() ([]tidou.OrganizationUnitBasic, error) {
 		fileCount, err := countFile()
 		if err != nil || fileCount == 0 {
 			return nil, err
@@ -402,7 +403,7 @@ func (c *compositeOUStore) fileOUsNotInDatabase(
 			}
 		}
 
-		unique := make([]OrganizationUnitBasic, 0, len(files)-len(inDatabase))
+		unique := make([]tidou.OrganizationUnitBasic, 0, len(files)-len(inDatabase))
 		for i := range files {
 			if _, dup := inDatabase[files[i].ID]; !dup {
 				unique = append(unique, files[i])
@@ -414,7 +415,7 @@ func (c *compositeOUStore) fileOUsNotInDatabase(
 
 // countDatabaseAndFileOUs adds the database's count to the number of file units it does not hold.
 func (c *compositeOUStore) countDatabaseAndFileOUs(
-	countDB func() (int, error), fileChildren func() ([]OrganizationUnitBasic, error),
+	countDB func() (int, error), fileChildren func() ([]tidou.OrganizationUnitBasic, error),
 ) (int, error) {
 	dbCount, err := countDB()
 	if err != nil {
@@ -432,15 +433,15 @@ func (c *compositeOUStore) countDatabaseAndFileOUs(
 func pageDatabaseThenFile(
 	limit, offset int,
 	countDB func() (int, error),
-	listDB func(limit, offset int) ([]OrganizationUnitBasic, error),
-	fileChildren func() ([]OrganizationUnitBasic, error),
-) ([]OrganizationUnitBasic, error) {
+	listDB func(limit, offset int) ([]tidou.OrganizationUnitBasic, error),
+	fileChildren func() ([]tidou.OrganizationUnitBasic, error),
+) ([]tidou.OrganizationUnitBasic, error) {
 	dbCount, err := countDB()
 	if err != nil {
 		return nil, err
 	}
 
-	page := make([]OrganizationUnitBasic, 0)
+	page := make([]tidou.OrganizationUnitBasic, 0)
 
 	dbTake := 0
 	if offset < dbCount {
@@ -478,9 +479,9 @@ func pageDatabaseThenFile(
 // mergeAndDeduplicateOUs merges root-level OUs from both stores and removes duplicates by ID.
 // While duplicates shouldn't exist by design (an OU exists in only one store), this provides
 // defensive programming against misconfigurations or bugs.
-func mergeAndDeduplicateOUs(dbOUs, fileOUs []OrganizationUnitBasic) []OrganizationUnitBasic {
+func mergeAndDeduplicateOUs(dbOUs, fileOUs []tidou.OrganizationUnitBasic) []tidou.OrganizationUnitBasic {
 	seen := make(map[string]bool)
-	result := make([]OrganizationUnitBasic, 0, len(dbOUs)+len(fileOUs))
+	result := make([]tidou.OrganizationUnitBasic, 0, len(dbOUs)+len(fileOUs))
 
 	// Add DB OUs first (they take precedence) - mark as mutable (isReadOnly=false)
 	for i := range dbOUs {

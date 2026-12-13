@@ -6,6 +6,7 @@ package sharing
 import (
 	"context"
 
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -24,7 +25,7 @@ import (
 // declares none and onboards for visibility alone.
 type ResourceOverlayFieldDeclaration interface {
 	// ResourceType returns the type's identifier.
-	ResourceType() ResourceType
+	ResourceType() tidsharing.ResourceType
 	// Fields returns the fields a policy may carry overlay rules for.
 	Fields() []FieldDeclaration
 }
@@ -103,10 +104,10 @@ type PolicyWriteHooks interface {
 	// OnPolicyWritten is called once per policy created or rewritten, with the policy as stored. It returns the
 	// revocations the change needs for state it removed in a unit that keeps the resource, which a change that revokes
 	// runs before it is made.
-	OnPolicyWritten(ctx context.Context, p Policy) ([]Revocation, *tidcommon.ServiceError)
+	OnPolicyWritten(ctx context.Context, p tidsharing.Policy) ([]tidsharing.Revocation, *tidcommon.ServiceError)
 	// OnPolicyRemoved is called once per policy removed, with the policy as it stood before, and returns the
 	// revocations the change needs as OnPolicyWritten does.
-	OnPolicyRemoved(ctx context.Context, p Policy) ([]Revocation, *tidcommon.ServiceError)
+	OnPolicyRemoved(ctx context.Context, p tidsharing.Policy) ([]tidsharing.Revocation, *tidcommon.ServiceError)
 }
 
 // UnshareRevoker is an optional capability for a resource type whose tokens are revoked in the organization units

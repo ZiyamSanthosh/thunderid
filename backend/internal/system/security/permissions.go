@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/thunder-id/thunderid/internal/system/constants"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 )
 
 // publicPaths defines the list of public paths using glob patterns.
@@ -1164,14 +1165,11 @@ func HasSufficientPermission(userPermissions []string, required string) bool {
 
 // ---- Permission set coverage ----
 
-// PermissionSet maps a resource server ID to the permissions granted on that resource server.
-type PermissionSet map[string][]string
-
 // Covers reports whether actor may grant every required permission on the same resource server.
 // Custom permissions use their resolved administrative delimiter. System permissions on the
 // built-in System resource server retain fixed colon coverage. Empty required sets are covered;
 // empty permission names and resource-server IDs are refused.
-func Covers(actor, required PermissionSet, delimiters map[string]string) bool {
+func Covers(actor, required tidservices.PermissionSet, delimiters map[string]string) bool {
 	for resourceServerID, requiredPerms := range required {
 		if len(requiredPerms) == 0 {
 			continue
@@ -1199,7 +1197,7 @@ func Covers(actor, required PermissionSet, delimiters map[string]string) bool {
 
 // HeldPermissions returns the recorded permissions that current still covers on some resource server. A
 // permission revoked since it was recorded is left out, and so is a scope no resource server holds.
-func HeldPermissions(recorded []string, current PermissionSet) []string {
+func HeldPermissions(recorded []string, current tidservices.PermissionSet) []string {
 	held := make([]string, 0, len(recorded))
 	for _, permission := range recorded {
 		for _, onServer := range current {

@@ -14,11 +14,12 @@ import (
 	"github.com/stretchr/testify/suite"
 	"gopkg.in/yaml.v3"
 
-	"github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/tests/mocks/oumock"
@@ -43,12 +44,13 @@ func (s *DefinitionExporterTestSuite) SetupTest() {
 }
 
 func (s *DefinitionExporterTestSuite) seed(id, handle, vct string) {
-	s.Require().NoError(s.store.CreatePresentationDefinition(context.Background(), PresentationDefinitionDTO{
-		ID:     id,
-		Handle: handle,
-		VCT:    vct,
-		Format: DefaultCredentialFormat,
-	}))
+	s.Require().
+		NoError(s.store.CreatePresentationDefinition(context.Background(), tidpresentation.PresentationDefinitionDTO{
+			ID:     id,
+			Handle: handle,
+			VCT:    vct,
+			Format: DefaultCredentialFormat,
+		}))
 }
 
 func (s *DefinitionExporterTestSuite) TestGetResourceType() {
@@ -84,7 +86,7 @@ func (s *DefinitionExporterTestSuite) TestGetResourceByID_Success() {
 
 	s.Nil(err)
 	s.Equal("handle-1", name)
-	dto, ok := resource.(*PresentationDefinitionDTO)
+	dto, ok := resource.(*tidpresentation.PresentationDefinitionDTO)
 	s.Require().True(ok)
 	s.Equal("def1", dto.ID)
 	s.Equal("urn:eudi:pid:1", dto.VCT)
@@ -104,7 +106,12 @@ func (s *DefinitionExporterTestSuite) TestGetResourceByID_NotFound() {
 }
 
 func (s *DefinitionExporterTestSuite) TestValidateResource_Success() {
-	dto := &PresentationDefinitionDTO{ID: "def1", Handle: "handle-1", VCT: "v", TrustedAuthorities: testCA(s.T())}
+	dto := &tidpresentation.PresentationDefinitionDTO{
+		ID:                 "def1",
+		Handle:             "handle-1",
+		VCT:                "v",
+		TrustedAuthorities: testCA(s.T()),
+	}
 
 	name, err := s.exporter.ValidateResource(context.Background(), dto, "def1", s.logger)
 
@@ -123,7 +130,12 @@ func (s *DefinitionExporterTestSuite) TestValidateResource_InvalidType() {
 }
 
 func (s *DefinitionExporterTestSuite) TestValidateResource_EmptyHandle() {
-	dto := &PresentationDefinitionDTO{ID: "def1", Handle: "", VCT: "v", TrustedAuthorities: testCA(s.T())}
+	dto := &tidpresentation.PresentationDefinitionDTO{
+		ID:                 "def1",
+		Handle:             "",
+		VCT:                "v",
+		TrustedAuthorities: testCA(s.T()),
+	}
 
 	name, err := s.exporter.ValidateResource(context.Background(), dto, "def1", s.logger)
 
@@ -144,7 +156,7 @@ func (s *DefinitionExporterTestSuite) TestGetResourceRules() {
 // testCAYAML is testCA as the trustedAuthorities of a declarative definition.
 func testCAYAML(t *testing.T) string {
 	t.Helper()
-	out, err := yaml.Marshal(map[string][]TrustedAuthority{"trustedAuthorities": testCA(t)})
+	out, err := yaml.Marshal(map[string][]tidpresentation.TrustedAuthority{"trustedAuthorities": testCA(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +198,7 @@ trustedAuthorities:
 	s.Equal(DefaultCredentialFormat, dto.Format)
 	s.Equal([]string{"given_name", "family_name"}, dto.MandatoryClaims)
 	s.Equal([]string{"DE", "AT"}, dto.ClaimValues["address.country"])
-	s.Equal([]TrustedAuthority{
+	s.Equal([]tidpresentation.TrustedAuthority{
 		{Name: "root-a", Certificate: "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"},
 		{Name: "root-b", Certificate: "pem-b"},
 	}, dto.TrustedAuthorities)
@@ -215,7 +227,7 @@ func (s *DefinitionExporterTestSuite) TestExportImportRoundTrip() {
 	// the result through the loader parser must reproduce the definition exactly —
 	// proving the exported keys match the keys the importer expects. Without yaml tags
 	// on the DTO, every field would be dropped and this fails.
-	original := &PresentationDefinitionDTO{
+	original := &tidpresentation.PresentationDefinitionDTO{
 		ID:              "def-1",
 		Handle:          "eudi-pid",
 		Name:            "EUDI PID",
@@ -225,7 +237,7 @@ func (s *DefinitionExporterTestSuite) TestExportImportRoundTrip() {
 		MandatoryClaims: []string{"given_name", "family_name"},
 		OptionalClaims:  []string{"birthdate"},
 		ClaimValues:     map[string][]string{"address.country": {"DE", "AT"}},
-		TrustedAuthorities: []TrustedAuthority{
+		TrustedAuthorities: []tidpresentation.TrustedAuthority{
 			{Name: "root-a", Certificate: "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"},
 			{Name: "root-b", Certificate: "pem-b"},
 		},
@@ -240,14 +252,19 @@ func (s *DefinitionExporterTestSuite) TestExportImportRoundTrip() {
 }
 
 func (s *DefinitionExporterTestSuite) TestValidateDefinitionWrapperRejectsMissingID() {
-	dto := &PresentationDefinitionDTO{Handle: "h", VCT: "v", TrustedAuthorities: testCA(s.T())}
+	dto := &tidpresentation.PresentationDefinitionDTO{Handle: "h", VCT: "v", TrustedAuthorities: testCA(s.T())}
 	s.Error(validateDefinitionWrapper(dto, nil, nil, nil))
 }
 
 func (s *DefinitionExporterTestSuite) TestValidateDefinitionWrapperRejectsInvalidDefinition() {
 	// ID is present, so the wrapper proceeds to validateDefinition, which rejects
 	// the missing VCT.
-	dto := &PresentationDefinitionDTO{ID: "def-1", Handle: "h", VCT: "", TrustedAuthorities: testCA(s.T())}
+	dto := &tidpresentation.PresentationDefinitionDTO{
+		ID:                 "def-1",
+		Handle:             "h",
+		VCT:                "",
+		TrustedAuthorities: testCA(s.T()),
+	}
 	s.Error(validateDefinitionWrapper(dto, nil, nil, nil))
 }
 
@@ -270,7 +287,7 @@ func (s *DefinitionExporterTestSuite) TestGetAllResourceIDsListError() {
 func (s *DefinitionExporterTestSuite) TestGetAllResourceIDsIsDeclarativeError() {
 	store := newDefinitionStoreInterfaceMock(s.T())
 	store.EXPECT().ListPresentationDefinitions(mock.Anything).Return(
-		[]PresentationDefinitionDTO{{ID: "def-1", Handle: "h", VCT: "v"}}, nil)
+		[]tidpresentation.PresentationDefinitionDTO{{ID: "def-1", Handle: "h", VCT: "v"}}, nil)
 	store.EXPECT().IsPresentationDefinitionDeclarative(mock.Anything, mock.Anything).Return(
 		false, errors.New("db boom"))
 	svc := newPresentationDefinitionService(store, nil, allowAllAuthz(s.T()), nil, false)
@@ -284,7 +301,7 @@ func (s *DefinitionExporterTestSuite) TestGetAllResourceIDsIsDeclarativeError() 
 func (s *DefinitionExporterTestSuite) TestGetAllResourceIDsExcludesDeclarative() {
 	store := newDefinitionStoreInterfaceMock(s.T())
 	store.EXPECT().ListPresentationDefinitions(mock.Anything).Return(
-		[]PresentationDefinitionDTO{
+		[]tidpresentation.PresentationDefinitionDTO{
 			{ID: "mutable", Handle: "h1", VCT: "v"},
 			{ID: "declarative", Handle: "h2", VCT: "v"},
 		}, nil)
@@ -305,7 +322,7 @@ func (s *DefinitionExporterTestSuite) TestValidateDefinitionWrapperRejectsWrongT
 func (s *DefinitionExporterTestSuite) TestParseToDefinitionDTOWrapper() {
 	parsed, err := parseToDefinitionDTOWrapper([]byte("id: def-1\nhandle: h\nvct: v\n"))
 	s.Require().NoError(err)
-	dto, ok := parsed.(*PresentationDefinitionDTO)
+	dto, ok := parsed.(*tidpresentation.PresentationDefinitionDTO)
 	s.Require().True(ok)
 	s.Equal("def-1", dto.ID)
 	s.Equal("h", dto.Handle)
@@ -342,7 +359,7 @@ func (s *DefinitionExporterTestSuite) TestValidateResolvesOUHandle() {
 	ouSvc := newOUServiceMock(s.T(), map[string]bool{"ou-123": true},
 		map[string]string{"root/eng": "ou-123"}, map[string]string{"ou-123": "root/eng"})
 
-	dto := &PresentationDefinitionDTO{
+	dto := &tidpresentation.PresentationDefinitionDTO{
 		ID: "def-1", Handle: "h", VCT: "v", OUHandle: "root/eng", TrustedAuthorities: testCA(s.T()),
 	}
 	s.Require().NoError(validateDefinitionWrapper(dto, nil, nil,
@@ -355,7 +372,7 @@ func (s *DefinitionExporterTestSuite) TestValidateResolvesOUHandle() {
 func (s *DefinitionExporterTestSuite) TestValidateRejectsUnknownOUHandle() {
 	ouSvc := newOUServiceMock(s.T(), map[string]bool{}, map[string]string{}, map[string]string{})
 
-	dto := &PresentationDefinitionDTO{
+	dto := &tidpresentation.PresentationDefinitionDTO{
 		ID: "def-1", Handle: "h", VCT: "v", OUHandle: "no/such/ou", TrustedAuthorities: testCA(s.T()),
 	}
 	err := validateDefinitionWrapper(dto, nil, nil, newPresentationDefinitionService(
@@ -373,10 +390,10 @@ func (s *DefinitionExporterTestSuite) TestValidateResolvesOUHandleUsesRuntimeCon
 	ouSvc := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
 	ouSvc.EXPECT().
 		GetOrganizationUnitByPath(mock.MatchedBy(security.IsRuntimeContext), "root/eng").
-		Return(ou.OrganizationUnit{ID: "ou-123"}, nil).Once()
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil).Once()
 	ouSvc.EXPECT().IsOrganizationUnitExists(mock.Anything, "ou-123").Return(true, nil).Once()
 
-	dto := &PresentationDefinitionDTO{
+	dto := &tidpresentation.PresentationDefinitionDTO{
 		ID: "def-1", Handle: "h", VCT: "v", OUHandle: "root/eng", TrustedAuthorities: testCA(s.T()),
 	}
 	s.Require().NoError(validateDefinitionWrapper(dto, nil, nil,
@@ -390,7 +407,7 @@ func (s *DefinitionExporterTestSuite) TestValidateOUIDWinsOverOUHandle() {
 	ouSvc := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
 	ouSvc.EXPECT().IsOrganizationUnitExists(mock.Anything, "ou-123").Return(true, nil).Once()
 
-	dto := &PresentationDefinitionDTO{
+	dto := &tidpresentation.PresentationDefinitionDTO{
 		ID: "def-1", Handle: "h", VCT: "v", OUID: "ou-123", OUHandle: "wrong/path",
 		TrustedAuthorities: testCA(s.T()),
 	}
@@ -402,7 +419,12 @@ func (s *DefinitionExporterTestSuite) TestValidateOUIDWinsOverOUHandle() {
 // TestValidateRejectsMissingOU verifies a declarative definition without an organization
 // unit is rejected, matching what the management API enforces on create.
 func (s *DefinitionExporterTestSuite) TestValidateRejectsMissingOU() {
-	dto := &PresentationDefinitionDTO{ID: "def-1", Handle: "h", VCT: "v", TrustedAuthorities: testCA(s.T())}
+	dto := &tidpresentation.PresentationDefinitionDTO{
+		ID:                 "def-1",
+		Handle:             "h",
+		VCT:                "v",
+		TrustedAuthorities: testCA(s.T()),
+	}
 	err := validateDefinitionWrapper(dto, nil, nil, nil)
 	s.Require().Error(err)
 	s.Contains(err.Error(), "ouId or ouHandle is required")
@@ -413,7 +435,7 @@ func (s *DefinitionExporterTestSuite) TestValidateRejectsMissingOU() {
 func (s *DefinitionExporterTestSuite) TestValidateRejectsUnknownExplicitOUID() {
 	ouSvc := newOUServiceMock(s.T(), map[string]bool{}, map[string]string{}, map[string]string{})
 
-	dto := &PresentationDefinitionDTO{
+	dto := &tidpresentation.PresentationDefinitionDTO{
 		ID: "def-1", Handle: "h", VCT: "v", OUID: "no-such-ou", TrustedAuthorities: testCA(s.T()),
 	}
 	err := validateDefinitionWrapper(dto, nil, nil, newPresentationDefinitionService(
@@ -429,20 +451,20 @@ func (s *DefinitionExporterTestSuite) TestValidateRejectsDuplicateIDAndHandle() 
 	s.Require().NoError(fileStore.GenericFileBasedStore.ClearByType())
 	storer := &definitionStorer{store: fileStore}
 
-	first := &PresentationDefinitionDTO{
+	first := &tidpresentation.PresentationDefinitionDTO{
 		ID: "def-1", Handle: "h", VCT: "v", OUID: "ou-1", TrustedAuthorities: testCA(s.T()),
 	}
 	s.Require().NoError(validateDefinitionWrapper(first, fileStore, nil, nil))
 	s.Require().NoError(storer.Create(first.ID, first))
 
-	dupID := &PresentationDefinitionDTO{
+	dupID := &tidpresentation.PresentationDefinitionDTO{
 		ID: "def-1", Handle: "other", VCT: "v", OUID: "ou-1", TrustedAuthorities: testCA(s.T()),
 	}
 	err := validateDefinitionWrapper(dupID, fileStore, nil, nil)
 	s.Require().Error(err)
 	s.Contains(err.Error(), "duplicate presentation definition ID")
 
-	dupHandle := &PresentationDefinitionDTO{
+	dupHandle := &tidpresentation.PresentationDefinitionDTO{
 		ID: "def-2", Handle: "h", VCT: "v", OUID: "ou-1", TrustedAuthorities: testCA(s.T()),
 	}
 	err = validateDefinitionWrapper(dupHandle, fileStore, nil, nil)
@@ -457,9 +479,9 @@ func (s *DefinitionExporterTestSuite) TestValidateRejectsDuplicateIDAndHandle() 
 func (s *DefinitionExporterTestSuite) TestValidateRejectsHandleAlreadyInDatabase() {
 	dbStore := newStatefulDefinitionStore(s.T())
 	s.Require().NoError(dbStore.CreatePresentationDefinition(context.Background(),
-		PresentationDefinitionDTO{ID: "def-db", Handle: "shared_handle", VCT: "v", OUID: "ou-1"}))
+		tidpresentation.PresentationDefinitionDTO{ID: "def-db", Handle: "shared_handle", VCT: "v", OUID: "ou-1"}))
 
-	dto := &PresentationDefinitionDTO{
+	dto := &tidpresentation.PresentationDefinitionDTO{
 		ID: "def-decl", Handle: "shared_handle", VCT: "v", OUID: "ou-1", TrustedAuthorities: testCA(s.T()),
 	}
 	err := validateDefinitionWrapper(dto, nil, dbStore, nil)
@@ -474,9 +496,9 @@ func (s *DefinitionExporterTestSuite) TestValidateRejectsHandleAlreadyInDatabase
 func (s *DefinitionExporterTestSuite) TestValidateRejectsIDAlreadyInDatabase() {
 	dbStore := newStatefulDefinitionStore(s.T())
 	s.Require().NoError(dbStore.CreatePresentationDefinition(context.Background(),
-		PresentationDefinitionDTO{ID: "def-db", Handle: "runtime_handle", VCT: "v", OUID: "ou-1"}))
+		tidpresentation.PresentationDefinitionDTO{ID: "def-db", Handle: "runtime_handle", VCT: "v", OUID: "ou-1"}))
 
-	dto := &PresentationDefinitionDTO{
+	dto := &tidpresentation.PresentationDefinitionDTO{
 		ID: "def-db", Handle: "declarative_handle", VCT: "v", OUID: "ou-1", TrustedAuthorities: testCA(s.T()),
 	}
 	err := validateDefinitionWrapper(dto, nil, dbStore, nil)
@@ -489,7 +511,7 @@ func (s *DefinitionExporterTestSuite) TestValidateRejectsIDAlreadyInDatabase() {
 func (s *DefinitionExporterTestSuite) TestValidateAllowsUnusedIDWithDatabaseStore() {
 	dbStore := newStatefulDefinitionStore(s.T())
 
-	dto := &PresentationDefinitionDTO{
+	dto := &tidpresentation.PresentationDefinitionDTO{
 		ID: "def-fresh", Handle: "fresh_handle", VCT: "v", OUID: "ou-1", TrustedAuthorities: testCA(s.T()),
 	}
 	s.NoError(validateDefinitionWrapper(dto, nil, dbStore, nil))
@@ -502,7 +524,7 @@ func (s *DefinitionExporterTestSuite) TestValidateSurfacesDatabaseLookupFailure(
 	dbStore.EXPECT().GetPresentationDefinitionByID(mock.Anything, mock.Anything).
 		Return(nil, errors.New("db boom"))
 
-	dto := &PresentationDefinitionDTO{
+	dto := &tidpresentation.PresentationDefinitionDTO{
 		ID: "def-x", Handle: "h", VCT: "v", OUID: "ou-1", TrustedAuthorities: testCA(s.T()),
 	}
 	err := validateDefinitionWrapper(dto, nil, dbStore, nil)
@@ -519,7 +541,7 @@ func (s *DefinitionExporterTestSuite) TestValidateSurfacesDatabaseHandleLookupFa
 	dbStore.EXPECT().GetPresentationDefinitionByHandle(mock.Anything, mock.Anything).
 		Return(nil, errors.New("db boom"))
 
-	dto := &PresentationDefinitionDTO{
+	dto := &tidpresentation.PresentationDefinitionDTO{
 		ID: "def-x", Handle: "h", VCT: "v", OUID: "ou-1", TrustedAuthorities: testCA(s.T()),
 	}
 	err := validateDefinitionWrapper(dto, nil, dbStore, nil)

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -158,7 +159,7 @@ func (t *applicationTools) listApplications(
 		filters = map[string]interface{}{filter.AttributeOUID: input.OUID}
 	}
 
-	var listResponse *model.ApplicationListResponse
+	var listResponse *tidapplication.ApplicationListResponse
 	var svcErr *tidcommon.ServiceError
 	if input.ProjectID != "" {
 		listResponse, svcErr = t.appService.GetApplicationListByProject(ctx, input.ProjectID, filters)
@@ -223,8 +224,8 @@ func toolView(app *providers.Application) *providers.Application {
 func (t *applicationTools) createApplication(
 	ctx context.Context,
 	req *mcp.CallToolRequest,
-	input model.ApplicationDTO,
-) (*mcp.CallToolResult, *model.ApplicationDTO, error) {
+	input tidapplication.ApplicationDTO,
+) (*mcp.CallToolResult, *tidapplication.ApplicationDTO, error) {
 	// Not part of the tool input; see getCommonSchemaModifiers.
 	input.SubjectAttribute = nil
 	createdApp, svcErr := t.appService.CreateApplication(ctx, &input)
@@ -239,8 +240,8 @@ func (t *applicationTools) createApplication(
 func (t *applicationTools) updateApplication(
 	ctx context.Context,
 	req *mcp.CallToolRequest,
-	input model.ApplicationDTO,
-) (*mcp.CallToolResult, *model.ApplicationDTO, error) {
+	input tidapplication.ApplicationDTO,
+) (*mcp.CallToolResult, *tidapplication.ApplicationDTO, error) {
 	// Not part of the tool input; see getCommonSchemaModifiers.
 	input.SubjectAttribute = nil
 	updatedApp, svcErr := t.appService.UpdateApplication(ctx, input.ID, &input)
@@ -283,12 +284,12 @@ func (t *applicationTools) getApplicationTemplates(
 	ctx context.Context,
 	req *mcp.CallToolRequest,
 	_ any,
-) (*mcp.CallToolResult, map[string]model.ApplicationDTO, error) {
-	templates := map[string]model.ApplicationDTO{
+) (*mcp.CallToolResult, map[string]tidapplication.ApplicationDTO, error) {
+	templates := map[string]tidapplication.ApplicationDTO{
 		"spa": {
 			OUID: "<OU_ID>",
 			Name: "<APP_NAME>",
-			Type: model.ApplicationTypeBrowser,
+			Type: tidapplication.ApplicationTypeBrowser,
 			InboundAuthProfile: providers.InboundAuthProfile{
 				ThemeID: "<THEME_ID>",
 			},
@@ -321,7 +322,7 @@ func (t *applicationTools) getApplicationTemplates(
 		"mobile": {
 			OUID: "<OU_ID>",
 			Name: "<APP_NAME>",
-			Type: model.ApplicationTypeMobile,
+			Type: tidapplication.ApplicationTypeMobile,
 			InboundAuthProfile: providers.InboundAuthProfile{
 				ThemeID: "<THEME_ID>",
 			},
@@ -354,7 +355,7 @@ func (t *applicationTools) getApplicationTemplates(
 		"server": {
 			OUID: "<OU_ID>",
 			Name: "<APP_NAME>",
-			Type: model.ApplicationTypeFullStack,
+			Type: tidapplication.ApplicationTypeFullStack,
 			InboundAuthProfile: providers.InboundAuthProfile{
 				ThemeID: "<THEME_ID>",
 			},
@@ -386,7 +387,7 @@ func (t *applicationTools) getApplicationTemplates(
 		"m2m": {
 			OUID: "<OU_ID>",
 			Name: "<APP_NAME>",
-			Type: model.ApplicationTypeM2M,
+			Type: tidapplication.ApplicationTypeM2M,
 			InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
 				{
 					Type: providers.OAuthInboundAuthType,
@@ -421,7 +422,7 @@ func getCommonSchemaModifiers() []func(*jsonschema.Schema) {
 func getCreateAppSchema() *jsonschema.Schema {
 	modifiers := getCommonSchemaModifiers()
 	modifiers = append(modifiers, tool.WithRemove("", "id"))
-	return tool.GenerateSchema[model.ApplicationDTO](modifiers...)
+	return tool.GenerateSchema[tidapplication.ApplicationDTO](modifiers...)
 }
 
 // getUpdateAppSchema generates the schema for update_application tool. It also accepts the read-only
@@ -429,7 +430,7 @@ func getCreateAppSchema() *jsonschema.Schema {
 func getUpdateAppSchema() *jsonschema.Schema {
 	modifiers := getCommonSchemaModifiers()
 	modifiers = append(modifiers, tool.WithRequired("", "id"), withReadOnlyStatus)
-	return tool.GenerateSchema[model.ApplicationDTO](modifiers...)
+	return tool.GenerateSchema[tidapplication.ApplicationDTO](modifiers...)
 }
 
 // withReadOnlyStatus adds the read-only status property to the update_application schema.

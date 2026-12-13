@@ -8,6 +8,7 @@ import (
 	"errors"
 	"testing"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/stretchr/testify/mock"
@@ -130,7 +131,7 @@ func (s *CacheBackedFlowStoreTestSuite) createTestFlow() *providers.CompleteFlow
 }
 
 func (s *CacheBackedFlowStoreTestSuite) TestListFlows() {
-	flows := []BasicFlowDefinition{
+	flows := []tidflow.BasicFlowDefinition{
 		{
 			ID:            "flow-1",
 			Handle:        "flow-1-handle",
@@ -168,7 +169,7 @@ func (s *CacheBackedFlowStoreTestSuite) TestListFlowsError() {
 }
 
 func (s *CacheBackedFlowStoreTestSuite) TestCreateFlowSuccess() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Test Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -192,7 +193,7 @@ func (s *CacheBackedFlowStoreTestSuite) TestCreateFlowSuccess() {
 }
 
 func (s *CacheBackedFlowStoreTestSuite) TestCreateFlowError() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Test Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -328,7 +329,7 @@ func (s *CacheBackedFlowStoreTestSuite) TestUpdateFlowSuccess() {
 	pre := s.createTestFlow()
 	s.cacheData["flow-1"] = pre
 
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Updated Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -354,7 +355,7 @@ func (s *CacheBackedFlowStoreTestSuite) TestUpdateFlowSuccess() {
 }
 
 func (s *CacheBackedFlowStoreTestSuite) TestUpdateFlowError() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Updated Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -531,7 +532,7 @@ func (s *CacheBackedFlowStoreTestSuite) TestIsFlowExistsByHandleCompositeKey() {
 }
 
 func (s *CacheBackedFlowStoreTestSuite) TestListFlowVersions() {
-	versions := []BasicFlowVersion{
+	versions := []tidflow.BasicFlowVersion{
 		{Version: 3, CreatedAt: "2025-01-03T00:00:00Z", IsActive: true},
 		{Version: 2, CreatedAt: "2025-01-02T00:00:00Z", IsActive: false},
 		{Version: 1, CreatedAt: "2025-01-01T00:00:00Z", IsActive: false},
@@ -557,7 +558,7 @@ func (s *CacheBackedFlowStoreTestSuite) TestListFlowVersionsError() {
 }
 
 func (s *CacheBackedFlowStoreTestSuite) TestGetFlowVersion() {
-	version := &FlowVersion{
+	version := &tidflow.FlowVersion{
 		ID:        "flow-1",
 		Handle:    "test-handle",
 		Name:      "Test Flow",
@@ -685,7 +686,7 @@ func (s *CacheBackedFlowStoreTestSuite) TestInvalidateFlowCacheError() {
 }
 
 func (s *CacheBackedFlowStoreTestSuite) TestListFlowsByOUAndByIDsAreNotCached() {
-	flows := []BasicFlowDefinition{{ID: "flow-1", OUID: "ou-1"}}
+	flows := []tidflow.BasicFlowDefinition{{ID: "flow-1", OUID: "ou-1"}}
 	s.mockStore.EXPECT().ListFlowsByOU(mock.Anything, "ou-1", 10, 0, "").Return(flows, 1, nil)
 	s.mockStore.EXPECT().ListFlowsByIDs(mock.Anything, []string{"flow-1"}, "").Return(flows, nil)
 
@@ -700,7 +701,7 @@ func (s *CacheBackedFlowStoreTestSuite) TestListFlowsByOUAndByIDsAreNotCached() 
 }
 
 func (s *CacheBackedFlowStoreTestSuite) TestListFlowsByProjectIsNotCached() {
-	flows := []BasicFlowDefinition{{ID: "flow-1", OUID: "ou-1", ProjectID: "project-1"}}
+	flows := []tidflow.BasicFlowDefinition{{ID: "flow-1", OUID: "ou-1", ProjectID: "project-1"}}
 	s.mockStore.EXPECT().ListFlowsByProject(mock.Anything, "project-1", "", 10, 0, "").Return(flows, 1, nil)
 
 	page, total, err := s.cachedStore.ListFlowsByProject(context.Background(), "project-1", "", 10, 0, "")

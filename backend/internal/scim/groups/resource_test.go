@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/group"
 	scim "github.com/thunder-id/thunderid/internal/scim/common"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 )
 
 // ResourceTestSuite groups the tests in resource_test.go.
@@ -26,10 +26,10 @@ func TestResourceTestSuite(t *testing.T) {
 // TestThunderIDMemberTypeToSCIM tests Thunder ID Member Type To SCIM.
 func (suite *ResourceTestSuite) TestThunderIDMemberTypeToSCIM() {
 	t := suite.T()
-	require.Equal(t, "Group", thunderIDMemberTypeToSCIM(group.MemberTypeGroup))
-	require.Equal(t, "User", thunderIDMemberTypeToSCIM(group.MemberTypeUser))
-	require.Equal(t, "App", thunderIDMemberTypeToSCIM(group.MemberTypeApp))
-	require.Equal(t, "Agent", thunderIDMemberTypeToSCIM(group.MemberTypeAgent))
+	require.Equal(t, "Group", thunderIDMemberTypeToSCIM(tidgroup.MemberTypeGroup))
+	require.Equal(t, "User", thunderIDMemberTypeToSCIM(tidgroup.MemberTypeUser))
+	require.Equal(t, "App", thunderIDMemberTypeToSCIM(tidgroup.MemberTypeApp))
+	require.Equal(t, "Agent", thunderIDMemberTypeToSCIM(tidgroup.MemberTypeAgent))
 }
 
 // TestBuildSCIMGroupMember tests Build SCIM Group Member.
@@ -38,9 +38,9 @@ func (suite *ResourceTestSuite) TestBuildSCIMGroupMember() {
 	baseURL := testAPIBaseURL
 
 	// Group type member
-	mGroup := group.Member{
+	mGroup := tidgroup.Member{
 		ID:      "group-123",
-		Type:    group.MemberTypeGroup,
+		Type:    tidgroup.MemberTypeGroup,
 		Display: "Subgroup",
 	}
 	scimMGroup := buildSCIMGroupMember(mGroup, baseURL)
@@ -50,9 +50,9 @@ func (suite *ResourceTestSuite) TestBuildSCIMGroupMember() {
 	require.Equal(t, "Group", scimMGroup.Type)
 
 	// User type member
-	mUser := group.Member{
+	mUser := tidgroup.Member{
 		ID:      "user-456",
-		Type:    group.MemberTypeUser,
+		Type:    tidgroup.MemberTypeUser,
 		Display: "John Doe",
 	}
 	scimMUser := buildSCIMGroupMember(mUser, baseURL)
@@ -62,8 +62,9 @@ func (suite *ResourceTestSuite) TestBuildSCIMGroupMember() {
 	require.Equal(t, "User", scimMUser.Type)
 
 	// App and agent members carry no $ref
-	for typ, want := range map[group.MemberType]string{group.MemberTypeApp: "App", group.MemberTypeAgent: "Agent"} {
-		scimM := buildSCIMGroupMember(group.Member{ID: "entity-789", Type: typ}, baseURL)
+	for typ, want := range map[tidgroup.MemberType]string{tidgroup.MemberTypeApp: "App",
+		tidgroup.MemberTypeAgent: "Agent"} {
+		scimM := buildSCIMGroupMember(tidgroup.Member{ID: "entity-789", Type: typ}, baseURL)
 		require.Equal(t, "entity-789", scimM.Value)
 		require.Equal(t, want, scimM.Type)
 		require.Empty(t, scimM.Ref)

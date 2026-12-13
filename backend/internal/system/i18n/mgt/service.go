@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	tidi18n "github.com/thunder-id/thunderid/pkg/thunderid/services/i18n"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -33,9 +34,9 @@ type I18nServiceInterface interface {
 		*providers.LanguageTranslationsResponse, *tidcommon.ServiceError)
 	ClearTranslationOverrides(ctx context.Context, language string) *tidcommon.ServiceError
 	ResolveTranslationsForKey(ctx context.Context, language string, namespace string, key string) (
-		*TranslationResponse, *tidcommon.ServiceError)
+		*tidi18n.TranslationResponse, *tidcommon.ServiceError)
 	SetTranslationOverrideForKey(ctx context.Context, language string, namespace string, key string, value string) (
-		*TranslationResponse, *tidcommon.ServiceError)
+		*tidi18n.TranslationResponse, *tidcommon.ServiceError)
 	SetTranslationOverridesForNamespace(ctx context.Context, namespace string,
 		entries map[string]map[string]string) *tidcommon.ServiceError
 	ClearTranslationOverrideForKey(ctx context.Context,
@@ -101,7 +102,7 @@ func (s *i18nService) ListLanguages(ctx context.Context) ([]string, *tidcommon.S
 // ResolveTranslationsForKey resolves a single translation by language, namespace, and key.
 // It merges custom overrides with default values.
 func (s *i18nService) ResolveTranslationsForKey(ctx context.Context,
-	language string, namespace string, key string) (*TranslationResponse, *tidcommon.ServiceError) {
+	language string, namespace string, key string) (*tidi18n.TranslationResponse, *tidcommon.ServiceError) {
 	if err := validate(language, namespace, key); err != nil {
 		return nil, err
 	}
@@ -132,7 +133,7 @@ func (s *i18nService) ResolveTranslationsForKey(ctx context.Context,
 	bestTranslation := selectBestTranslation(trans, requestedLang)
 
 	if bestTranslation.Value != "" {
-		return &TranslationResponse{
+		return &tidi18n.TranslationResponse{
 			Language:  language,
 			Namespace: bestTranslation.Namespace,
 			Key:       bestTranslation.Key,
@@ -146,7 +147,7 @@ func (s *i18nService) ResolveTranslationsForKey(ctx context.Context,
 // SetTranslationOverrideForKey creates or updates a custom override for a single translation.
 func (s *i18nService) SetTranslationOverrideForKey(ctx context.Context,
 	language string, namespace string, key string, value string) (
-	*TranslationResponse, *tidcommon.ServiceError) {
+	*tidi18n.TranslationResponse, *tidcommon.ServiceError) {
 	if svcErr := s.checkWriteAccess(ctx, security.ActionUpdateI18n); svcErr != nil {
 		return nil, svcErr
 	}
@@ -176,7 +177,7 @@ func (s *i18nService) SetTranslationOverrideForKey(ctx context.Context,
 		return nil, &tidcommon.InternalServerError
 	}
 
-	return &TranslationResponse{
+	return &tidi18n.TranslationResponse{
 		Language:  language,
 		Namespace: namespace,
 		Key:       key,

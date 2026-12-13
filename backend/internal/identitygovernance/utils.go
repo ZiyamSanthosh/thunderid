@@ -14,29 +14,33 @@ import (
 	"unicode/utf8"
 
 	authnprovidercm "github.com/thunder-id/thunderid/internal/authnprovider/common"
-	"github.com/thunder-id/thunderid/internal/serverconfig"
 	sysconfig "github.com/thunder-id/thunderid/internal/system/config"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // isLockable reports whether failures at a method are counted and may form a lock. An unregistered
 // method is not lockable.
+// lockReasonPostSuspension marks the account-wide lock written on unsuspend.
+const lockReasonPostSuspension tidgovernance.LockReason = "POST_SUSPENDED"
+
 func isLockable(method providers.AuthenticationMethod) bool {
 	return lockableMethods[method]
 }
 
 // isSuspended reports a suspension by the organization, by the identity's owner, or carried from the identity it
 // depends on.
-func isSuspended(state providers.EntityState, accessState AccessState) bool {
+func isSuspended(state providers.EntityState, accessState tidgovernance.AccessState) bool {
 	return isSuspendedByOrganization(state, accessState) || accessState.OwnerSuspend != nil ||
 		accessState.CascadeSuspend != nil
 }
 
 // isSuspendedByOrganization reports the organization's suspension, recorded in either the state column or
 // the access-state document.
-func isSuspendedByOrganization(state providers.EntityState, accessState AccessState) bool {
+func isSuspendedByOrganization(state providers.EntityState, accessState tidgovernance.AccessState) bool {
 	return state == providers.EntityStateSuspended || accessState.Suspend != nil
 }
 
@@ -60,7 +64,7 @@ func suspensionApplier(ctx context.Context) providers.SuspensionAppliedBy {
 }
 
 // hasLockEntries reports whether the entity has any recorded lock entry, live or lapsed.
-func hasLockEntries(entity GovernedEntity) bool {
+func hasLockEntries(entity tidgovernance.GovernedEntity) bool {
 	return entity.AccessState.Lock.Account != nil || len(entity.AccessState.Lock.AuthenticationMethods) > 0
 }
 
@@ -78,7 +82,7 @@ func isLockLive(unlockAt string, now time.Time) bool {
 // lockFor reports whether anything holds method, ignoring configured granularity: a live account-wide
 // lock holds every method, else a live lock on method holds it. The first return is true when the
 // account-wide entry holds.
-func lockFor(a AccessState, method providers.AuthenticationMethod, now time.Time) (bool, bool) {
+func lockFor(a tidgovernance.AccessState, method providers.AuthenticationMethod, now time.Time) (bool, bool) {
 	if a.Lock.Account != nil && isLockLive(a.Lock.Account.UnlockAt, now) {
 		return true, true
 	}
@@ -91,7 +95,7 @@ func lockFor(a AccessState, method providers.AuthenticationMethod, now time.Time
 
 // shouldFormLock reports whether the observed counters reach the threshold or the consecutive-failure
 // ceiling. No lock forms while one is live, so failures during a lock cannot escalate it.
-func shouldFormLock(policy lockoutPolicy, observed LockEntry, now time.Time) bool {
+func shouldFormLock(policy lockoutPolicy, observed tidgovernance.LockEntry, now time.Time) bool {
 	if !policy.enabled || policy.threshold <= 0 || len(policy.lockDurations) == 0 {
 		return false
 	}
@@ -103,13 +107,13 @@ func shouldFormLock(policy lockoutPolicy, observed LockEntry, now time.Time) boo
 
 // reachesCeiling reports whether the failures since the entry was last cleared reach the policy's
 // consecutive-failure ceiling.
-func reachesCeiling(policy lockoutPolicy, observed LockEntry) bool {
+func reachesCeiling(policy lockoutPolicy, observed tidgovernance.LockEntry) bool {
 	return policy.maxConsecutiveFailures > 0 && observed.ConsecutiveFailures >= policy.maxConsecutiveFailures
 }
 
 // nextLockEpisode returns the lock count and unlockAt for a lock about to form. A zero duration means
 // a permanent lock. Call it only after shouldFormLock returns true, which guarantees a duration.
-func nextLockEpisode(policy lockoutPolicy, observed LockEntry, now time.Time) LockEpisode {
+func nextLockEpisode(policy lockoutPolicy, observed tidgovernance.LockEntry, now time.Time) tidgovernance.LockEpisode {
 	lockCount := nextLockCount(policy, observed, now)
 
 	// lockCount is one-based; the last duration repeats.
@@ -128,12 +132,12 @@ func nextLockEpisode(policy lockoutPolicy, observed LockEntry, now time.Time) Lo
 		unlockAt = now.UTC().Add(duration).Format(time.RFC3339)
 	}
 
-	return LockEpisode{LockCount: lockCount, UnlockAt: unlockAt, Duration: duration}
+	return tidgovernance.LockEpisode{LockCount: lockCount, UnlockAt: unlockAt, Duration: duration}
 }
 
 // nextLockCount returns the consecutive lockout number. It resets to 1 once lockDecay has passed
 // since the previous lock ended.
-func nextLockCount(policy lockoutPolicy, observed LockEntry, now time.Time) int {
+func nextLockCount(policy lockoutPolicy, observed tidgovernance.LockEntry, now time.Time) int {
 	if observed.UnlockAt == "" {
 		return 1
 	}
@@ -328,11 +332,11 @@ func lockEnforcementFor(cfg accountAccessValue, category providers.EntityCategor
 // accessReadFor derives what a management read reports for one entity at now. An unreadable document
 // reports suspended. An ended lifespan reports EXPIRED over everything but a suspension, and a lifespan
 // end that does not parse reports expired, as the access checks refuse it.
-func accessReadFor(entity *providers.Entity, enforcement lockEnforcement, now time.Time) AccessRead {
+func accessReadFor(entity *providers.Entity, enforcement lockEnforcement, now time.Time) tidgovernance.AccessRead {
 	var stored RuntimeAttributes
 	if len(entity.RuntimeAttributes) > 0 {
 		if err := json.Unmarshal(entity.RuntimeAttributes, &stored); err != nil {
-			return AccessRead{Status: providers.AccessStatusReport{
+			return tidgovernance.AccessRead{Status: providers.AccessStatusReport{
 				Value: providers.AccessStatusSuspended,
 				Details: &providers.AccessStatusDetails{Reason: providers.AccessHoldReasonAdministrativeSuspension,
 					AppliedBy: []providers.SuspensionAppliedBy{providers.SuspensionAppliedByOrganization}},
@@ -346,7 +350,7 @@ func accessReadFor(entity *providers.Entity, enforcement lockEnforcement, now ti
 			status = expiredReport(validUntil)
 		}
 	}
-	return AccessRead{
+	return tidgovernance.AccessRead{
 		Status:      status,
 		LastLoginAt: stored.AccessState.LastLoginAt,
 	}
@@ -364,7 +368,7 @@ func expiredReport(validUntil time.Time) providers.AccessStatusReport {
 // reportFor derives the status a management read reports, and what produced it. Precedence is
 // SUSPENDED, then LOCKED, then ACTIVE; accessReadFor places EXPIRED after SUSPENDED. Method locks that
 // enforcement no longer applies are skipped.
-func reportFor(state providers.EntityState, accessState AccessState, now time.Time,
+func reportFor(state providers.EntityState, accessState tidgovernance.AccessState, now time.Time,
 	enforcement lockEnforcement) providers.AccessStatusReport {
 	if isSuspended(state, accessState) {
 		return suspendedReport(state, accessState)
@@ -388,7 +392,7 @@ func reportFor(state providers.EntityState, accessState AccessState, now time.Ti
 // suspendedReport builds the SUSPENDED report with any recorded details. It names every party holding the
 // identity suspended; the reason, time and note are the organization's when it holds one, otherwise the
 // owner's, otherwise the cascaded one's.
-func suspendedReport(state providers.EntityState, accessState AccessState) providers.AccessStatusReport {
+func suspendedReport(state providers.EntityState, accessState tidgovernance.AccessState) providers.AccessStatusReport {
 	details := providers.AccessStatusDetails{}
 	if isSuspendedByOrganization(state, accessState) {
 		details.Reason = providers.AccessHoldReasonAdministrativeSuspension
@@ -427,7 +431,7 @@ func lockedReport(reason providers.AccessHoldReason,
 
 // liveAuthenticationMethodLocks returns every live, enforced lock on a lockable method, in
 // AllAuthenticationMethods order.
-func liveAuthenticationMethodLocks(accessState AccessState, now time.Time,
+func liveAuthenticationMethodLocks(accessState tidgovernance.AccessState, now time.Time,
 	enforcement lockEnforcement) []providers.AccessLockedMethod {
 	locked := make([]providers.AccessLockedMethod, 0, len(accessState.Lock.AuthenticationMethods))
 	for _, method := range AllAuthenticationMethods {
@@ -448,7 +452,7 @@ func liveAuthenticationMethodLocks(accessState AccessState, now time.Time,
 
 // accountHoldReason maps the stored reason to the published one. Anything other than the
 // post-suspension hold reports as failed attempts.
-func accountHoldReason(stored LockReason) providers.AccessHoldReason {
+func accountHoldReason(stored tidgovernance.LockReason) providers.AccessHoldReason {
 	if stored == lockReasonPostSuspension {
 		return providers.AccessHoldReasonSuspensionReleaseLock
 	}
@@ -513,7 +517,7 @@ func validateLockEmail(path string, email *accountAccessLockEmail) error {
 		methodPath := path + ".methods." + method
 		if !slices.Contains(allowed, method) {
 			return fmt.Errorf("%s: %s is not a lockable authentication method; use %s",
-				serverconfig.ConfigNameAccountAccess, methodPath, strings.Join(allowed, " or "))
+				tidserverconfig.ConfigNameAccountAccess, methodPath, strings.Join(allowed, " or "))
 		}
 		if err := validateTemplatePair(methodPath, templates.Methods[method]); err != nil {
 			return err
@@ -540,7 +544,7 @@ func validateTemplatePair(path string, pair lockEmailTemplatePair) error {
 		{"temporary", pair.Temporary}, {"permanent", pair.Permanent},
 	} {
 		if field.handle != "" && !sysutils.IsValidHandle(field.handle) {
-			return fmt.Errorf("%s: %s.%s is not a valid handle", serverconfig.ConfigNameAccountAccess, path,
+			return fmt.Errorf("%s: %s.%s is not a valid handle", tidserverconfig.ConfigNameAccountAccess, path,
 				field.name)
 		}
 	}
@@ -559,10 +563,10 @@ func validateLastLoginResolution(category string, value *int) error {
 // clamps such values; a write is refused instead.
 func validateSeconds(path string, value int) error {
 	if value < 0 {
-		return fmt.Errorf("%s: %s must be >= 0", serverconfig.ConfigNameAccountAccess, path)
+		return fmt.Errorf("%s: %s must be >= 0", tidserverconfig.ConfigNameAccountAccess, path)
 	}
 	if value > maxDurationSeconds {
-		return fmt.Errorf("%s: %s must be <= %d", serverconfig.ConfigNameAccountAccess, path, maxDurationSeconds)
+		return fmt.Errorf("%s: %s must be <= %d", tidserverconfig.ConfigNameAccountAccess, path, maxDurationSeconds)
 	}
 	return nil
 }
@@ -577,7 +581,7 @@ func validateGranularity(category string, value *granularity) error {
 		return nil
 	default:
 		return fmt.Errorf("%s: %s.lockGranularity must be %q or %q",
-			serverconfig.ConfigNameAccountAccess, category, granularityAuthenticationMethod, granularityAccount)
+			tidserverconfig.ConfigNameAccountAccess, category, granularityAuthenticationMethod, granularityAccount)
 	}
 }
 
@@ -587,10 +591,10 @@ func validatePolicyStructure(path string, policy *accountAccessPolicy) error {
 		return nil
 	}
 	if policy.Threshold != nil && *policy.Threshold < 0 {
-		return fmt.Errorf("%s: %s.threshold must be >= 0", serverconfig.ConfigNameAccountAccess, path)
+		return fmt.Errorf("%s: %s.threshold must be >= 0", tidserverconfig.ConfigNameAccountAccess, path)
 	}
 	if policy.MaxConsecutiveFailures != nil && *policy.MaxConsecutiveFailures < 0 {
-		return fmt.Errorf("%s: %s.maxConsecutiveFailures must be >= 0", serverconfig.ConfigNameAccountAccess, path)
+		return fmt.Errorf("%s: %s.maxConsecutiveFailures must be >= 0", tidserverconfig.ConfigNameAccountAccess, path)
 	}
 	if policy.FailureWindowSeconds != nil {
 		if err := validateSeconds(path+".failureWindowSeconds", *policy.FailureWindowSeconds); err != nil {
@@ -651,12 +655,12 @@ func validateMergedPolicy(path string, policy *accountAccessPolicy) error {
 	if len(missing) > 0 {
 		return fmt.Errorf(
 			"%s: %s is enabled but cannot form a lock; %s must be set, or set enabled to false",
-			serverconfig.ConfigNameAccountAccess, path, strings.Join(missing, ", "))
+			tidserverconfig.ConfigNameAccountAccess, path, strings.Join(missing, ", "))
 	}
 	// A ceiling below the threshold would make the first lock permanent.
 	if ceiling := sysutils.DerefOr(policy.MaxConsecutiveFailures, 0); ceiling > 0 && ceiling < *policy.Threshold {
 		return fmt.Errorf("%s: %s.maxConsecutiveFailures must be 0 or at least the threshold",
-			serverconfig.ConfigNameAccountAccess, path)
+			tidserverconfig.ConfigNameAccountAccess, path)
 	}
 	return nil
 }
@@ -808,7 +812,7 @@ func lockEmailFor(cfg accountAccessValue, category providers.EntityCategory) *ac
 // lockTemplateFor selects the lock email template and its render context.
 // Account-wide locks use the account override and omit the authentication method.
 func lockTemplateFor(email *accountAccessLockEmail, method providers.AuthenticationMethod,
-	episode LockEpisode) (string, map[string]string) {
+	episode tidgovernance.LockEpisode) (string, map[string]string) {
 	var pair lockEmailTemplatePair
 	if templates := email.Templates; templates != nil {
 		override := templates.Methods[string(method)]

@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"unicode/utf8"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -34,61 +36,61 @@ const (
 
 // AttributeInfo is an alias for model.AttributeInfo, exported at the entitytype package
 // level so callers do not need to import the internal model package directly.
-type AttributeInfo = model.AttributeInfo
+type AttributeInfo = tidentitytype.AttributeInfo
 
 // AttributeFilter is an alias for model.AttributeFilter, exported at the entitytype package
 // level so callers do not need to import the internal model package directly.
-type AttributeFilter = model.AttributeFilter
+type AttributeFilter = tidentitytype.AttributeFilter
 
 // EntityTypeServiceInterface defines the interface for the entity type service.
 type EntityTypeServiceInterface interface {
-	GetEntityTypeList(ctx context.Context, category TypeCategory, limit, offset int,
-		includeDisplay bool) (*EntityTypeListResponse, *tidcommon.ServiceError)
+	GetEntityTypeList(ctx context.Context, category tidentitytype.TypeCategory, limit, offset int,
+		includeDisplay bool) (*tidentitytype.EntityTypeListResponse, *tidcommon.ServiceError)
 	CreateEntityType(
-		ctx context.Context, category TypeCategory, request CreateEntityTypeRequestWithID,
-	) (*EntityType, *tidcommon.ServiceError)
-	GetEntityType(ctx context.Context, category TypeCategory, schemaID string,
-		includeDisplay bool) (*EntityType, *tidcommon.ServiceError)
+		ctx context.Context, category tidentitytype.TypeCategory, request tidentitytype.CreateEntityTypeRequestWithID,
+	) (*tidentitytype.EntityType, *tidcommon.ServiceError)
+	GetEntityType(ctx context.Context, category tidentitytype.TypeCategory, schemaID string,
+		includeDisplay bool) (*tidentitytype.EntityType, *tidcommon.ServiceError)
 	GetEntityTypeByHandle(
-		ctx context.Context, category TypeCategory, handle string,
-	) (*EntityType, *tidcommon.ServiceError)
-	UpdateEntityType(ctx context.Context, category TypeCategory, schemaID string,
-		request UpdateEntityTypeRequest) (
-		*EntityType, *tidcommon.ServiceError)
-	DeleteEntityType(ctx context.Context, category TypeCategory,
+		ctx context.Context, category tidentitytype.TypeCategory, handle string,
+	) (*tidentitytype.EntityType, *tidcommon.ServiceError)
+	UpdateEntityType(ctx context.Context, category tidentitytype.TypeCategory, schemaID string,
+		request tidentitytype.UpdateEntityTypeRequest) (
+		*tidentitytype.EntityType, *tidcommon.ServiceError)
+	DeleteEntityType(ctx context.Context, category tidentitytype.TypeCategory,
 		schemaID string) *tidcommon.ServiceError
 	ValidateEntity(
-		ctx context.Context, category TypeCategory, entityType string, attributes json.RawMessage,
+		ctx context.Context, category tidentitytype.TypeCategory, entityType string, attributes json.RawMessage,
 		skipCredentialRequired bool,
 	) (bool, *tidcommon.ServiceError)
 	ValidateEntityValues(
-		ctx context.Context, category TypeCategory, entityType string, attributes json.RawMessage,
+		ctx context.Context, category tidentitytype.TypeCategory, entityType string, attributes json.RawMessage,
 	) (bool, *tidcommon.ServiceError)
 	ValidateEntityUniqueness(
 		ctx context.Context,
-		category TypeCategory,
+		category tidentitytype.TypeCategory,
 		entityType string,
 		attributes json.RawMessage,
 		exists func(map[string]interface{}) (bool, error),
 	) (bool, *tidcommon.ServiceError)
 	GetAttributes(
-		ctx context.Context, category TypeCategory, entityType string, filter AttributeFilter,
+		ctx context.Context, category tidentitytype.TypeCategory, entityType string, filter AttributeFilter,
 	) ([]AttributeInfo, *tidcommon.ServiceError)
 	GetAttributesForEntityType(
 		ctx context.Context, entityType string, filter AttributeFilter,
-	) (map[TypeCategory][]AttributeInfo, *tidcommon.ServiceError)
+	) (map[tidentitytype.TypeCategory][]AttributeInfo, *tidcommon.ServiceError)
 	GetUniqueAttributes(
-		ctx context.Context, category TypeCategory, entityType string,
+		ctx context.Context, category tidentitytype.TypeCategory, entityType string,
 	) ([]string, *tidcommon.ServiceError)
 	GetDisplayAttributesByHandles(
-		ctx context.Context, category TypeCategory, handles []string,
+		ctx context.Context, category tidentitytype.TypeCategory, handles []string,
 	) (map[string]string, *tidcommon.ServiceError)
-	ResolveEntityTypeHandles(ctx context.Context, entityType *EntityType) *tidcommon.ServiceError
+	ResolveEntityTypeHandles(ctx context.Context, entityType *tidentitytype.EntityType) *tidcommon.ServiceError
 	GetEntityTypeSchema(
-		ctx context.Context, category TypeCategory, handle string,
-	) (*EntityType, *tidcommon.ServiceError)
+		ctx context.Context, category tidentitytype.TypeCategory, handle string,
+	) (*tidentitytype.EntityType, *tidcommon.ServiceError)
 	GetResourceDependencies(
-		ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error)
+		ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error)
 	SetDependencyRegistry(r resourcedependency.Registry)
 }
 
@@ -113,8 +115,8 @@ func setManagedStore(service EntityTypeServiceInterface, managed managedresource
 }
 
 // managedType is the type a control plane marks the types of a category with.
-func managedType(category TypeCategory) string {
-	if category == TypeCategoryAgent {
+func managedType(category tidentitytype.TypeCategory) string {
+	if category == tidentitytype.TypeCategoryAgent {
 		return managedresource.TypeAgentType
 	}
 	return managedresource.TypeUserType
@@ -123,7 +125,7 @@ func managedType(category TypeCategory) string {
 // refuseManaged refuses a change to a type a control plane deployed, unless the change is the managed
 // import's: only a deploy from the control plane changes or removes it.
 func (us *entityTypeService) refuseManaged(
-	ctx context.Context, category TypeCategory, schemaID string) *tidcommon.ServiceError {
+	ctx context.Context, category tidentitytype.TypeCategory, schemaID string) *tidcommon.ServiceError {
 	managed, err := managedresource.IsReadOnly(ctx, us.managed, schemaID, managedType(category))
 	if err != nil {
 		log.GetLogger().Error(ctx, "Failed to read whether a control plane deployed the type",
@@ -138,7 +140,11 @@ func (us *entityTypeService) refuseManaged(
 
 // withManaged reports a type a control plane deployed as read only. A failed read of that is logged and
 // taken as not: every write to such a type is refused whatever the read says.
-func (us *entityTypeService) withManaged(ctx context.Context, category TypeCategory, entityType *EntityType) {
+func (us *entityTypeService) withManaged(
+	ctx context.Context,
+	category tidentitytype.TypeCategory,
+	entityType *tidentitytype.EntityType,
+) {
 	deployed, err := managedresource.IsDeployed(ctx, us.managed, entityType.ID, managedType(category))
 	if err != nil {
 		log.GetLogger().Error(ctx, "Failed to read whether a control plane deployed the type",
@@ -165,9 +171,9 @@ func newEntityTypeService(
 }
 
 // GetEntityTypeList lists entity types for the given category with pagination.
-func (us *entityTypeService) GetEntityTypeList(ctx context.Context, category TypeCategory,
+func (us *entityTypeService) GetEntityTypeList(ctx context.Context, category tidentitytype.TypeCategory,
 	limit, offset int, includeDisplay bool) (
-	*EntityTypeListResponse, *tidcommon.ServiceError) {
+	*tidentitytype.EntityTypeListResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, entityTypeLoggerComponentName))
 
 	if svcErr := validateCategory(category); svcErr != nil {
@@ -183,7 +189,7 @@ func (us *entityTypeService) GetEntityTypeList(ctx context.Context, category Typ
 		return nil, svcErr
 	}
 
-	var list *EntityTypeListResponse
+	var list *tidentitytype.EntityTypeListResponse
 	if accessible.AllAllowed {
 		logger.Debug(ctx, "Caller has access to all entity types, retrieving without OU filtering",
 			log.String("category", string(category)))
@@ -194,8 +200,8 @@ func (us *entityTypeService) GetEntityTypeList(ctx context.Context, category Typ
 	}
 	if list != nil {
 		if err := managedresource.MarkDeployed(ctx, us.managed, list.Types,
-			func(t *EntityTypeListItem) string { return t.ID },
-			func(t *EntityTypeListItem) { t.IsReadOnly = true }, managedType(category)); err != nil {
+			func(t *tidentitytype.EntityTypeListItem) string { return t.ID },
+			func(t *tidentitytype.EntityTypeListItem) { t.IsReadOnly = true }, managedType(category)); err != nil {
 			// Every write to such a type is refused whatever the list says, so it is served without the flag.
 			logger.Error(ctx, "Failed to read which types a control plane deployed", log.Error(err))
 		}
@@ -205,8 +211,12 @@ func (us *entityTypeService) GetEntityTypeList(ctx context.Context, category Typ
 
 // listAllEntityTypes retrieves entity types without authorization filtering.
 func (us *entityTypeService) listAllEntityTypes(
-	ctx context.Context, category TypeCategory, limit, offset int, includeDisplay bool, logger *log.Logger,
-) (*EntityTypeListResponse, *tidcommon.ServiceError) {
+	ctx context.Context,
+	category tidentitytype.TypeCategory,
+	limit, offset int,
+	includeDisplay bool,
+	logger *log.Logger,
+) (*tidentitytype.EntityTypeListResponse, *tidcommon.ServiceError) {
 	totalCount, err := us.entityTypeStore.GetEntityTypeListCount(ctx, category)
 	if err != nil {
 		return nil, logAndReturnServerError(ctx, logger, "Failed to get entity type list count", err)
@@ -221,7 +231,7 @@ func (us *entityTypeService) listAllEntityTypes(
 		us.populateEntityTypeOUHandles(ctx, entityTypes, logger)
 	}
 
-	return &EntityTypeListResponse{
+	return &tidentitytype.EntityTypeListResponse{
 		TotalResults: totalCount,
 		StartIndex:   offset + 1,
 		Count:        len(entityTypes),
@@ -233,17 +243,17 @@ func (us *entityTypeService) listAllEntityTypes(
 
 // listAccessibleEntityTypes retrieves only the entity types belonging to the caller's accessible OUs.
 func (us *entityTypeService) listAccessibleEntityTypes(
-	ctx context.Context, category TypeCategory, ouIDs []string, limit, offset int,
+	ctx context.Context, category tidentitytype.TypeCategory, ouIDs []string, limit, offset int,
 	includeDisplay bool, logger *log.Logger,
-) (*EntityTypeListResponse, *tidcommon.ServiceError) {
+) (*tidentitytype.EntityTypeListResponse, *tidcommon.ServiceError) {
 	displayQuery := utils.DisplayQueryParam(includeDisplay)
 
 	if len(ouIDs) == 0 {
-		return &EntityTypeListResponse{
+		return &tidentitytype.EntityTypeListResponse{
 			TotalResults: 0,
 			StartIndex:   offset + 1,
 			Count:        0,
-			Types:        []EntityTypeListItem{},
+			Types:        []tidentitytype.EntityTypeListItem{},
 			Links:        buildPaginationLinks(category, limit, offset, 0, displayQuery),
 		}, nil
 	}
@@ -262,7 +272,7 @@ func (us *entityTypeService) listAccessibleEntityTypes(
 		us.populateEntityTypeOUHandles(ctx, entityTypes, logger)
 	}
 
-	return &EntityTypeListResponse{
+	return &tidentitytype.EntityTypeListResponse{
 		TotalResults: totalCount,
 		StartIndex:   offset + 1,
 		Count:        len(entityTypes),
@@ -273,8 +283,8 @@ func (us *entityTypeService) listAccessibleEntityTypes(
 
 // CreateEntityType creates a new entity type in the given category.
 func (us *entityTypeService) CreateEntityType(
-	ctx context.Context, category TypeCategory, request CreateEntityTypeRequestWithID,
-) (*EntityType, *tidcommon.ServiceError) {
+	ctx context.Context, category tidentitytype.TypeCategory, request tidentitytype.CreateEntityTypeRequestWithID,
+) (*tidentitytype.EntityType, *tidcommon.ServiceError) {
 	created, svcErr := us.createEntityType(ctx, category, request)
 	var id string
 	if svcErr == nil {
@@ -286,8 +296,8 @@ func (us *entityTypeService) CreateEntityType(
 
 // createEntityType creates a new entity type in the given category without publishing its audit event.
 func (us *entityTypeService) createEntityType(
-	ctx context.Context, category TypeCategory, request CreateEntityTypeRequestWithID,
-) (*EntityType, *tidcommon.ServiceError) {
+	ctx context.Context, category tidentitytype.TypeCategory, request tidentitytype.CreateEntityTypeRequestWithID,
+) (*tidentitytype.EntityType, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, entityTypeLoggerComponentName))
 
 	if svcErr := validateCategory(category); svcErr != nil {
@@ -298,7 +308,12 @@ func (us *entityTypeService) createEntityType(
 		return nil, &ErrorCannotModifyDeclarativeResource
 	}
 
-	ouOnly := &EntityType{ID: request.ID, Handle: request.Handle, OUID: request.OUID, OUHandle: request.OUHandle}
+	ouOnly := &tidentitytype.EntityType{
+		ID:       request.ID,
+		Handle:   request.Handle,
+		OUID:     request.OUID,
+		OUHandle: request.OUHandle,
+	}
 	if svcErr := us.resolveEntityTypeOUHandle(ctx, ouOnly); svcErr != nil {
 		return nil, invalidEntityTypeRequestErr(category, "organization unit with handle not found")
 	}
@@ -309,7 +324,7 @@ func (us *entityTypeService) createEntityType(
 		return nil, &ErrorInvalidEntityTypeHandle
 	}
 
-	schemaToValidate := EntityType{
+	schemaToValidate := tidentitytype.EntityType{
 		Category:         category,
 		Handle:           request.Handle,
 		DisplayName:      request.DisplayName,
@@ -348,7 +363,7 @@ func (us *entityTypeService) createEntityType(
 		}
 	}
 
-	entityType := EntityType{
+	entityType := tidentitytype.EntityType{
 		ID:                    id,
 		Category:              category,
 		Handle:                request.Handle,
@@ -360,7 +375,7 @@ func (us *entityTypeService) createEntityType(
 	}
 
 	if err := us.transactioner.Transact(ctx, func(txCtx context.Context) error {
-		if category == TypeCategoryAgent {
+		if category == tidentitytype.TypeCategoryAgent {
 			if err := us.ensureOUHasNoAgentType(txCtx, request.OUID); err != nil {
 				return err
 			}
@@ -378,8 +393,8 @@ func (us *entityTypeService) createEntityType(
 
 // GetEntityType retrieves an entity type by its ID within the given category.
 func (us *entityTypeService) GetEntityType(
-	ctx context.Context, category TypeCategory, schemaID string, includeDisplay bool,
-) (*EntityType, *tidcommon.ServiceError) {
+	ctx context.Context, category tidentitytype.TypeCategory, schemaID string, includeDisplay bool,
+) (*tidentitytype.EntityType, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, entityTypeLoggerComponentName))
 
 	if svcErr := validateCategory(category); svcErr != nil {
@@ -420,8 +435,8 @@ func (us *entityTypeService) GetEntityType(
 
 // GetEntityTypeSchema retrieves the schema config by handle without admin access check
 func (us *entityTypeService) GetEntityTypeSchema(
-	ctx context.Context, category TypeCategory, handle string,
-) (*EntityType, *tidcommon.ServiceError) {
+	ctx context.Context, category tidentitytype.TypeCategory, handle string,
+) (*tidentitytype.EntityType, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, entityTypeLoggerComponentName))
 
 	if svcErr := validateCategory(category); svcErr != nil {
@@ -445,8 +460,8 @@ func (us *entityTypeService) GetEntityTypeSchema(
 
 // GetEntityTypeByHandle retrieves an entity type by its handle within the given category.
 func (us *entityTypeService) GetEntityTypeByHandle(
-	ctx context.Context, category TypeCategory, handle string,
-) (*EntityType, *tidcommon.ServiceError) {
+	ctx context.Context, category tidentitytype.TypeCategory, handle string,
+) (*tidentitytype.EntityType, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, entityTypeLoggerComponentName))
 
 	if svcErr := validateCategory(category); svcErr != nil {
@@ -475,9 +490,9 @@ func (us *entityTypeService) GetEntityTypeByHandle(
 }
 
 // UpdateEntityType updates an entity type by its ID within the given category.
-func (us *entityTypeService) UpdateEntityType(ctx context.Context, category TypeCategory,
-	schemaID string, request UpdateEntityTypeRequest) (
-	*EntityType, *tidcommon.ServiceError) {
+func (us *entityTypeService) UpdateEntityType(ctx context.Context, category tidentitytype.TypeCategory,
+	schemaID string, request tidentitytype.UpdateEntityTypeRequest) (
+	*tidentitytype.EntityType, *tidcommon.ServiceError) {
 	updated, svcErr := us.updateEntityType(ctx, category, schemaID, request)
 	us.publishEntityTypeEvent(ctx, category, updateEventForCategory(category), audit.ActionUpdate, schemaID,
 		svcErr)
@@ -486,9 +501,9 @@ func (us *entityTypeService) UpdateEntityType(ctx context.Context, category Type
 
 // updateEntityType updates an entity type by its ID within the given category without publishing its
 // audit event.
-func (us *entityTypeService) updateEntityType(ctx context.Context, category TypeCategory,
-	schemaID string, request UpdateEntityTypeRequest) (
-	*EntityType, *tidcommon.ServiceError) {
+func (us *entityTypeService) updateEntityType(ctx context.Context, category tidentitytype.TypeCategory,
+	schemaID string, request tidentitytype.UpdateEntityTypeRequest) (
+	*tidentitytype.EntityType, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, entityTypeLoggerComponentName))
 
 	if svcErr := validateCategory(category); svcErr != nil {
@@ -503,13 +518,18 @@ func (us *entityTypeService) updateEntityType(ctx context.Context, category Type
 		return nil, &ErrorCannotModifyDeclarativeResource
 	}
 
-	ouOnly := &EntityType{ID: schemaID, Handle: request.Handle, OUID: request.OUID, OUHandle: request.OUHandle}
+	ouOnly := &tidentitytype.EntityType{
+		ID:       schemaID,
+		Handle:   request.Handle,
+		OUID:     request.OUID,
+		OUHandle: request.OUHandle,
+	}
 	if svcErr := us.resolveEntityTypeOUHandle(ctx, ouOnly); svcErr != nil {
 		return nil, invalidEntityTypeRequestErr(category, "organization unit with handle not found")
 	}
 	request.OUID = ouOnly.OUID
 
-	schemaToValidate := EntityType{
+	schemaToValidate := tidentitytype.EntityType{
 		Category:         category,
 		Handle:           request.Handle,
 		DisplayName:      request.DisplayName,
@@ -554,7 +574,7 @@ func (us *entityTypeService) updateEntityType(ctx context.Context, category Type
 		return nil, &ErrorEntityTypeHandleUpdateNotAllowed
 	}
 
-	entityType := EntityType{
+	entityType := tidentitytype.EntityType{
 		ID:                    schemaID,
 		Category:              category,
 		Handle:                existingSchema.Handle,
@@ -566,7 +586,7 @@ func (us *entityTypeService) updateEntityType(ctx context.Context, category Type
 	}
 
 	if err := us.transactioner.Transact(ctx, func(txCtx context.Context) error {
-		if category == TypeCategoryAgent && request.OUID != existingSchema.OUID {
+		if category == tidentitytype.TypeCategoryAgent && request.OUID != existingSchema.OUID {
 			if err := us.ensureOUHasNoAgentType(txCtx, request.OUID); err != nil {
 				return err
 			}
@@ -583,7 +603,7 @@ func (us *entityTypeService) updateEntityType(ctx context.Context, category Type
 }
 
 // DeleteEntityType deletes an entity type by its ID within the given category.
-func (us *entityTypeService) DeleteEntityType(ctx context.Context, category TypeCategory,
+func (us *entityTypeService) DeleteEntityType(ctx context.Context, category tidentitytype.TypeCategory,
 	schemaID string) *tidcommon.ServiceError {
 	svcErr := us.deleteEntityType(ctx, category, schemaID)
 	// A delete that found nothing to remove succeeds without an event, so no caller can record a
@@ -598,7 +618,7 @@ func (us *entityTypeService) DeleteEntityType(ctx context.Context, category Type
 
 // deleteEntityType deletes an entity type by its ID within the given category without publishing its
 // audit event.
-func (us *entityTypeService) deleteEntityType(ctx context.Context, category TypeCategory,
+func (us *entityTypeService) deleteEntityType(ctx context.Context, category tidentitytype.TypeCategory,
 	schemaID string) *tidcommon.ServiceError {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, entityTypeLoggerComponentName))
 
@@ -634,7 +654,7 @@ func (us *entityTypeService) deleteEntityType(ctx context.Context, category Type
 		return svcErr
 	}
 
-	if category == TypeCategoryAgent {
+	if category == tidentitytype.TypeCategoryAgent {
 		if svcErr := us.ensureAgentTypeNotInUse(ctx, existingSchema.Handle, logger); svcErr != nil {
 			return svcErr
 		}
@@ -652,8 +672,14 @@ func (us *entityTypeService) deleteEntityType(ctx context.Context, category Type
 // publishEntityTypeEvent publishes the audit event of an attempt on the entity type with id, after the
 // change committed or was refused. The category picks the target type, a user type or an agent type.
 // Neither the schema nor any other part of the type is recorded.
-func (us *entityTypeService) publishEntityTypeEvent(ctx context.Context, category TypeCategory, name string,
-	action audit.Action, id string, svcErr *tidcommon.ServiceError) {
+func (us *entityTypeService) publishEntityTypeEvent(
+	ctx context.Context,
+	category tidentitytype.TypeCategory,
+	name string,
+	action audit.Action,
+	id string,
+	svcErr *tidcommon.ServiceError,
+) {
 	// A failed attempt keeps the ID the caller asked for, even one that matches no entity type, as
 	// forensic evidence of what was probed; the payload caps it and the sink escapes it.
 	target := audit.Ref{Type: auditTargetTypeForCategory(category), ID: id}
@@ -673,20 +699,20 @@ func (us *entityTypeService) SetDependencyRegistry(r resourcedependency.Registry
 // other resource types have no entity type dependencies. The number of entity types scanned per
 // category is bounded by MaxCompositeStoreRecords.
 func (us *entityTypeService) GetResourceDependencies(
-	ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error) {
 	if resourceType != resourcedependency.ResourceTypeOU {
-		return []resourcedependency.ResourceDependency{}, nil
+		return []tidservices.ResourceDependency{}, nil
 	}
 
 	categoryResourceTypes := []struct {
-		category     TypeCategory
+		category     tidentitytype.TypeCategory
 		resourceType string
 	}{
-		{TypeCategoryUser, resourcedependency.ResourceTypeUserType},
-		{TypeCategoryAgent, resourcedependency.ResourceTypeAgentType},
+		{tidentitytype.TypeCategoryUser, resourcedependency.ResourceTypeUserType},
+		{tidentitytype.TypeCategoryAgent, resourcedependency.ResourceTypeAgentType},
 	}
 
-	deps := make([]resourcedependency.ResourceDependency, 0)
+	deps := make([]tidservices.ResourceDependency, 0)
 	for _, c := range categoryResourceTypes {
 		entityTypes, err := us.entityTypeStore.GetEntityTypeListByOUIDs(
 			ctx, c.category, []string{id}, serverconst.MaxCompositeStoreRecords, 0)
@@ -694,7 +720,7 @@ func (us *entityTypeService) GetResourceDependencies(
 			return nil, err
 		}
 		for _, et := range entityTypes {
-			deps = append(deps, resourcedependency.ResourceDependency{
+			deps = append(deps, tidservices.ResourceDependency{
 				ResourceType:     c.resourceType,
 				ID:               et.ID,
 				DisplayName:      et.DisplayName,
@@ -707,7 +733,7 @@ func (us *entityTypeService) GetResourceDependencies(
 
 // ValidateEntity validates entity attributes against the schema for the given category and entity type.
 func (us *entityTypeService) ValidateEntity(
-	ctx context.Context, category TypeCategory, entityType string, attributes json.RawMessage,
+	ctx context.Context, category tidentitytype.TypeCategory, entityType string, attributes json.RawMessage,
 	skipCredentialRequired bool,
 ) (bool, *tidcommon.ServiceError) {
 	return us.validateAgainstSchema(ctx, category, entityType,
@@ -719,7 +745,7 @@ func (us *entityTypeService) ValidateEntity(
 // ValidateEntityValues validates only the given attributes against the schema for the given category and
 // entity type, without requiring the attributes the payload leaves out.
 func (us *entityTypeService) ValidateEntityValues(
-	ctx context.Context, category TypeCategory, entityType string, attributes json.RawMessage,
+	ctx context.Context, category tidentitytype.TypeCategory, entityType string, attributes json.RawMessage,
 ) (bool, *tidcommon.ServiceError) {
 	return us.validateAgainstSchema(ctx, category, entityType,
 		func(schema *model.Schema, logger *log.Logger) (bool, error) {
@@ -730,7 +756,7 @@ func (us *entityTypeService) ValidateEntityValues(
 // validateAgainstSchema loads the compiled schema for the given category and entity type and runs
 // validate against it.
 func (us *entityTypeService) validateAgainstSchema(
-	ctx context.Context, category TypeCategory, entityType string,
+	ctx context.Context, category tidentitytype.TypeCategory, entityType string,
 	validate func(schema *model.Schema, logger *log.Logger) (bool, error),
 ) (bool, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, entityTypeLoggerComponentName))
@@ -765,7 +791,7 @@ func (us *entityTypeService) validateAgainstSchema(
 // ValidateEntityUniqueness validates the uniqueness constraints of entity attributes.
 func (us *entityTypeService) ValidateEntityUniqueness(
 	ctx context.Context,
-	category TypeCategory,
+	category tidentitytype.TypeCategory,
 	entityType string,
 	attributes json.RawMessage,
 	exists func(map[string]interface{}) (bool, error),
@@ -808,7 +834,7 @@ func (us *entityTypeService) ValidateEntityUniqueness(
 
 // GetAttributes returns schema properties matching the given filter for the given entity type.
 func (us *entityTypeService) GetAttributes(
-	ctx context.Context, category TypeCategory, entityType string, filter AttributeFilter,
+	ctx context.Context, category tidentitytype.TypeCategory, entityType string, filter AttributeFilter,
 ) ([]AttributeInfo, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, entityTypeLoggerComponentName))
 
@@ -830,9 +856,10 @@ func (us *entityTypeService) GetAttributes(
 // GetAttributesForEntityType returns matching attributes for every category containing an entity type.
 func (us *entityTypeService) GetAttributesForEntityType(
 	ctx context.Context, entityType string, filter AttributeFilter,
-) (map[TypeCategory][]AttributeInfo, *tidcommon.ServiceError) {
-	attributesByCategory := make(map[TypeCategory][]AttributeInfo)
-	for _, category := range []TypeCategory{TypeCategoryUser, TypeCategoryAgent} {
+) (map[tidentitytype.TypeCategory][]AttributeInfo, *tidcommon.ServiceError) {
+	attributesByCategory := make(map[tidentitytype.TypeCategory][]AttributeInfo)
+	for _, category := range []tidentitytype.TypeCategory{tidentitytype.TypeCategoryUser,
+		tidentitytype.TypeCategoryAgent} {
 		attributes, svcErr := us.GetAttributes(ctx, category, entityType, filter)
 		if svcErr == nil {
 			attributesByCategory[category] = attributes
@@ -850,7 +877,7 @@ func (us *entityTypeService) GetAttributesForEntityType(
 
 // GetUniqueAttributes returns the names of schema properties marked as unique for a given entity type.
 func (us *entityTypeService) GetUniqueAttributes(
-	ctx context.Context, category TypeCategory, entityType string,
+	ctx context.Context, category tidentitytype.TypeCategory, entityType string,
 ) ([]string, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, entityTypeLoggerComponentName))
 
@@ -872,7 +899,7 @@ func (us *entityTypeService) GetUniqueAttributes(
 // GetDisplayAttributesByHandles returns display attributes for multiple entity types by handle within a
 // category.
 func (us *entityTypeService) GetDisplayAttributesByHandles(
-	ctx context.Context, category TypeCategory, handles []string,
+	ctx context.Context, category tidentitytype.TypeCategory, handles []string,
 ) (map[string]string, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, entityTypeLoggerComponentName))
 
@@ -896,7 +923,13 @@ func (us *entityTypeService) GetDisplayAttributesByHandles(
 // agent type being written is never already in the organization unit: a create adds a new one, and an
 // update checks only an organization unit it moves the agent type into.
 func (us *entityTypeService) ensureOUHasNoAgentType(ctx context.Context, ouID string) error {
-	existing, err := us.entityTypeStore.GetEntityTypeListByOUIDs(ctx, TypeCategoryAgent, []string{ouID}, 1, 0)
+	existing, err := us.entityTypeStore.GetEntityTypeListByOUIDs(
+		ctx,
+		tidentitytype.TypeCategoryAgent,
+		[]string{ouID},
+		1,
+		0,
+	)
 	if err != nil {
 		return err
 	}
@@ -938,7 +971,7 @@ func (us *entityTypeService) ensureAgentTypeNotInUse(
 
 func (us *entityTypeService) getCompiledSchemaForEntityType(
 	ctx context.Context,
-	category TypeCategory,
+	category tidentitytype.TypeCategory,
 	entityType string,
 	logger *log.Logger,
 ) (*model.Schema, error) {
@@ -965,7 +998,7 @@ func (us *entityTypeService) getCompiledSchemaForEntityType(
 // an entity type in the given category. Pass the schema's OU ID to scope the check to the
 // caller's organization unit membership.
 func (us *entityTypeService) checkEntityTypeAccess(
-	ctx context.Context, category TypeCategory, action security.Action, ouID string,
+	ctx context.Context, category tidentitytype.TypeCategory, action security.Action, ouID string,
 ) *tidcommon.ServiceError {
 	if us.authzService == nil {
 		return nil
@@ -1005,7 +1038,7 @@ func (us *entityTypeService) getAccessibleResources(
 // Called by the declarative loader validator (startup, no user context) so that file-based
 // entity types support ou_handle. It elevates to runtime context internally.
 func (us *entityTypeService) ResolveEntityTypeHandles(
-	ctx context.Context, entityType *EntityType,
+	ctx context.Context, entityType *tidentitytype.EntityType,
 ) *tidcommon.ServiceError {
 	return us.resolveEntityTypeOUHandle(security.WithRuntimeContext(ctx), entityType)
 }
@@ -1015,7 +1048,7 @@ func (us *entityTypeService) ResolveEntityTypeHandles(
 // underlying OU lookup is still subject to the caller's ou:read authorization.
 // If both ou_id and ou_handle are provided, ou_id wins and a warning is logged.
 func (us *entityTypeService) resolveEntityTypeOUHandle(
-	ctx context.Context, entityType *EntityType,
+	ctx context.Context, entityType *tidentitytype.EntityType,
 ) *tidcommon.ServiceError {
 	if entityType.OUID != "" && entityType.OUHandle != "" {
 		logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, entityTypeLoggerComponentName))
@@ -1040,7 +1073,7 @@ func (us *entityTypeService) resolveEntityTypeOUHandle(
 func (us *entityTypeService) ensureOrganizationUnitExists(
 	ctx context.Context,
 	oUID string,
-	category TypeCategory,
+	category tidentitytype.TypeCategory,
 	logger *log.Logger,
 ) *tidcommon.ServiceError {
 	if us.ouService == nil {
@@ -1077,7 +1110,7 @@ func validatePaginationParams(limit, offset int) *tidcommon.ServiceError {
 
 // populateEntityTypeOUHandles resolves OU handles for a slice of entity types in-place.
 func (us *entityTypeService) populateEntityTypeOUHandles(
-	ctx context.Context, schemas []EntityTypeListItem, logger *log.Logger,
+	ctx context.Context, schemas []tidentitytype.EntityTypeListItem, logger *log.Logger,
 ) {
 	ouIDs := make([]string, 0, len(schemas))
 	seen := make(map[string]bool, len(schemas))
@@ -1102,15 +1135,15 @@ func (us *entityTypeService) populateEntityTypeOUHandles(
 }
 
 // pathForCategory returns the public API base path for a given schema category.
-func pathForCategory(category TypeCategory) string {
-	if category == TypeCategoryAgent {
+func pathForCategory(category tidentitytype.TypeCategory) string {
+	if category == tidentitytype.TypeCategoryAgent {
 		return "/agent-types"
 	}
 	return "/user-types"
 }
 
 // validateCategory ensures the supplied category is one of the supported values.
-func validateCategory(category TypeCategory) *tidcommon.ServiceError {
+func validateCategory(category tidentitytype.TypeCategory) *tidcommon.ServiceError {
 	if !category.IsValid() {
 		return invalidEntityTypeRequestErr(category, "invalid schema category")
 	}
@@ -1119,48 +1152,48 @@ func validateCategory(category TypeCategory) *tidcommon.ServiceError {
 
 // listActionForCategory returns the sysauthz list action that gates listing schemas of the given
 // category.
-func listActionForCategory(category TypeCategory) security.Action {
-	if category == TypeCategoryAgent {
+func listActionForCategory(category tidentitytype.TypeCategory) security.Action {
+	if category == tidentitytype.TypeCategoryAgent {
 		return security.ActionListAgentTypes
 	}
 	return security.ActionListUserTypes
 }
 
 // createActionForCategory returns the sysauthz create action for the given category.
-func createActionForCategory(category TypeCategory) security.Action {
-	if category == TypeCategoryAgent {
+func createActionForCategory(category tidentitytype.TypeCategory) security.Action {
+	if category == tidentitytype.TypeCategoryAgent {
 		return security.ActionCreateAgentType
 	}
 	return security.ActionCreateUserType
 }
 
 // readActionForCategory returns the sysauthz read action for the given category.
-func readActionForCategory(category TypeCategory) security.Action {
-	if category == TypeCategoryAgent {
+func readActionForCategory(category tidentitytype.TypeCategory) security.Action {
+	if category == tidentitytype.TypeCategoryAgent {
 		return security.ActionReadAgentType
 	}
 	return security.ActionReadUserType
 }
 
 // updateActionForCategory returns the sysauthz update action for the given category.
-func updateActionForCategory(category TypeCategory) security.Action {
-	if category == TypeCategoryAgent {
+func updateActionForCategory(category tidentitytype.TypeCategory) security.Action {
+	if category == tidentitytype.TypeCategoryAgent {
 		return security.ActionUpdateAgentType
 	}
 	return security.ActionUpdateUserType
 }
 
 // deleteActionForCategory returns the sysauthz delete action for the given category.
-func deleteActionForCategory(category TypeCategory) security.Action {
-	if category == TypeCategoryAgent {
+func deleteActionForCategory(category tidentitytype.TypeCategory) security.Action {
+	if category == tidentitytype.TypeCategoryAgent {
 		return security.ActionDeleteAgentType
 	}
 	return security.ActionDeleteUserType
 }
 
 // resourceTypeForCategory returns the sysauthz resource type for the given category.
-func resourceTypeForCategory(category TypeCategory) security.ResourceType {
-	if category == TypeCategoryAgent {
+func resourceTypeForCategory(category tidentitytype.TypeCategory) security.ResourceType {
+	if category == tidentitytype.TypeCategoryAgent {
 		return security.ResourceTypeAgentType
 	}
 	return security.ResourceTypeUserType
@@ -1168,8 +1201,8 @@ func resourceTypeForCategory(category TypeCategory) security.ResourceType {
 
 // createEventForCategory returns the audit event of an attempt to create an entity type of the given
 // category.
-func createEventForCategory(category TypeCategory) string {
-	if category == TypeCategoryAgent {
+func createEventForCategory(category tidentitytype.TypeCategory) string {
+	if category == tidentitytype.TypeCategoryAgent {
 		return audit.EventAgentTypeCreate
 	}
 	return audit.EventUserTypeCreate
@@ -1177,8 +1210,8 @@ func createEventForCategory(category TypeCategory) string {
 
 // updateEventForCategory returns the audit event of an attempt to change an entity type of the given
 // category.
-func updateEventForCategory(category TypeCategory) string {
-	if category == TypeCategoryAgent {
+func updateEventForCategory(category tidentitytype.TypeCategory) string {
+	if category == tidentitytype.TypeCategoryAgent {
 		return audit.EventAgentTypeUpdate
 	}
 	return audit.EventUserTypeUpdate
@@ -1186,28 +1219,32 @@ func updateEventForCategory(category TypeCategory) string {
 
 // deleteEventForCategory returns the audit event of an attempt to delete an entity type of the given
 // category.
-func deleteEventForCategory(category TypeCategory) string {
-	if category == TypeCategoryAgent {
+func deleteEventForCategory(category tidentitytype.TypeCategory) string {
+	if category == tidentitytype.TypeCategoryAgent {
 		return audit.EventAgentTypeDelete
 	}
 	return audit.EventUserTypeDelete
 }
 
 // auditTargetTypeForCategory returns the audit target type of an entity type of the given category.
-func auditTargetTypeForCategory(category TypeCategory) string {
-	if category == TypeCategoryAgent {
+func auditTargetTypeForCategory(category tidentitytype.TypeCategory) string {
+	if category == tidentitytype.TypeCategoryAgent {
 		return audit.TargetTypeAgentType
 	}
 	return audit.TargetTypeUserType
 }
 
 // buildPaginationLinks builds pagination links for the response.
-func buildPaginationLinks(category TypeCategory, limit, offset, totalCount int, displayQuery string) []Link {
-	links := make([]Link, 0)
+func buildPaginationLinks(
+	category tidentitytype.TypeCategory,
+	limit, offset, totalCount int,
+	displayQuery string,
+) []tidentitytype.Link {
+	links := make([]tidentitytype.Link, 0)
 	base := pathForCategory(category)
 
 	if offset > 0 {
-		links = append(links, Link{
+		links = append(links, tidentitytype.Link{
 			Href: fmt.Sprintf("%s?offset=0&limit=%d%s", base, limit, displayQuery),
 			Rel:  "first",
 		})
@@ -1216,7 +1253,7 @@ func buildPaginationLinks(category TypeCategory, limit, offset, totalCount int, 
 		if prevOffset < 0 {
 			prevOffset = 0
 		}
-		links = append(links, Link{
+		links = append(links, tidentitytype.Link{
 			Href: fmt.Sprintf("%s?offset=%d&limit=%d%s", base, prevOffset, limit, displayQuery),
 			Rel:  "prev",
 		})
@@ -1224,7 +1261,7 @@ func buildPaginationLinks(category TypeCategory, limit, offset, totalCount int, 
 
 	if offset+limit < totalCount {
 		nextOffset := offset + limit
-		links = append(links, Link{
+		links = append(links, tidentitytype.Link{
 			Href: fmt.Sprintf("%s?offset=%d&limit=%d%s", base, nextOffset, limit, displayQuery),
 			Rel:  "next",
 		})
@@ -1232,7 +1269,7 @@ func buildPaginationLinks(category TypeCategory, limit, offset, totalCount int, 
 
 	lastPageOffset := ((totalCount - 1) / limit) * limit
 	if offset < lastPageOffset {
-		links = append(links, Link{
+		links = append(links, tidentitytype.Link{
 			Href: fmt.Sprintf("%s?offset=%d&limit=%d%s", base, lastPageOffset, limit, displayQuery),
 			Rel:  "last",
 		})
@@ -1255,7 +1292,10 @@ func logAndReturnServerError(ctx context.Context,
 // without checking OU existence.
 // Omitted primary contact mappings are defaulted in place.
 func validateEntityTypeDefinition(
-	ctx context.Context, category TypeCategory, schema *EntityType) *tidcommon.ServiceError {
+	ctx context.Context,
+	category tidentitytype.TypeCategory,
+	schema *tidentitytype.EntityType,
+) *tidcommon.ServiceError {
 	logger := log.GetLogger()
 
 	if schema.DisplayName == "" {
@@ -1297,9 +1337,9 @@ func validateEntityTypeDefinition(
 // validateSystemAttributes validates the system attributes against the compiled schema and returns
 // them with omitted primary contacts defaulted for user types.
 func validateSystemAttributes(
-	category TypeCategory, compiledSchema *model.Schema, systemAttrs *SystemAttributes,
-) (*SystemAttributes, *tidcommon.ServiceError) {
-	var attrs SystemAttributes
+	category tidentitytype.TypeCategory, compiledSchema *model.Schema, systemAttrs *tidentitytype.SystemAttributes,
+) (*tidentitytype.SystemAttributes, *tidcommon.ServiceError) {
+	var attrs tidentitytype.SystemAttributes
 	if systemAttrs != nil {
 		attrs = *systemAttrs
 	}
@@ -1308,7 +1348,7 @@ func validateSystemAttributes(
 		return nil, svcErr
 	}
 
-	if category == TypeCategoryAgent {
+	if category == tidentitytype.TypeCategoryAgent {
 		if attrs.PrimaryEmail != "" || attrs.PrimaryMobile != "" {
 			return nil, &ErrorPrimaryContactNotSupported
 		}
@@ -1325,7 +1365,7 @@ func validateSystemAttributes(
 		return nil, svcErr
 	}
 
-	if systemAttrs == nil && attrs == (SystemAttributes{}) {
+	if systemAttrs == nil && attrs == (tidentitytype.SystemAttributes{}) {
 		return nil, nil
 	}
 	return &attrs, nil
@@ -1360,7 +1400,7 @@ func resolvePrimaryContact(
 ) (string, *tidcommon.ServiceError) {
 	if name == "" {
 		candidates := compiledSchema.GetAttributes(
-			model.AttributeFilter{AllowNonCredential: true, Type: contactType})
+			tidentitytype.AttributeFilter{AllowNonCredential: true, Type: contactType})
 		if len(candidates) == 1 {
 			return candidates[0].Attribute, nil
 		}

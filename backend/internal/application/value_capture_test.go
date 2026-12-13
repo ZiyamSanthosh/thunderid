@@ -11,9 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/thunder-id/thunderid/internal/application/model"
-	"github.com/thunder-id/thunderid/internal/identitygovernance"
 	inboundmodel "github.com/thunder-id/thunderid/internal/inboundclient/model"
 	"github.com/thunder-id/thunderid/internal/system/config"
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/identitygovernancemock"
 	"github.com/thunder-id/thunderid/tests/mocks/inboundclientmock"
@@ -49,8 +50,8 @@ func (r *recordingCapturer) capturedDocument(suite *ServiceTestSuite) *applicati
 }
 
 // embeddedAppDTO is an application with no OAuth configuration, which holds a Flow Secret.
-func embeddedAppDTO(name string) *model.ApplicationDTO {
-	return &model.ApplicationDTO{Type: model.ApplicationTypeCustom, Name: name, OUID: testOUID}
+func embeddedAppDTO(name string) *tidapplication.ApplicationDTO {
+	return &tidapplication.ApplicationDTO{Type: tidapplication.ApplicationTypeCustom, Name: name, OUID: testOUID}
 }
 
 // mockLoadForUpdate makes stored the application an update replaces.
@@ -62,9 +63,9 @@ func mockLoadForUpdate(service *applicationService,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 }
 
-func confidentialClientDTO(name string) *model.ApplicationDTO {
-	return &model.ApplicationDTO{
-		Type: model.ApplicationTypeM2M,
+func confidentialClientDTO(name string) *tidapplication.ApplicationDTO {
+	return &tidapplication.ApplicationDTO{
+		Type: tidapplication.ApplicationTypeM2M,
 		Name: name,
 		OUID: testOUID,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{{
@@ -130,7 +131,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_CapturesTheUpdatedApplicati
 	mockLoadFullApplication(mockStore, service, &model.ApplicationProcessedDTO{
 		ID:   testServiceAppID,
 		Name: "My App",
-		Type: model.ApplicationTypeM2M,
+		Type: tidapplication.ApplicationTypeM2M,
 		InboundAuthConfig: []inboundmodel.InboundAuthConfigProcessed{{
 			Type: providers.OAuthInboundAuthType,
 			OAuthConfig: &providers.OAuthClient{
@@ -160,7 +161,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_CapturesTheUpdatedApplicati
 func (suite *ServiceTestSuite) TestCreateApplication_CapturesTheIssuedFlowSecret() {
 	cases := []struct {
 		name           string
-		app            *model.ApplicationDTO
+		app            *tidapplication.ApplicationDTO
 		wantFlowSecret bool
 	}{
 		{name: "an application that holds one", app: embeddedAppDTO("My App"), wantFlowSecret: true},
@@ -194,12 +195,12 @@ func (suite *ServiceTestSuite) TestCreateApplication_CapturesTheIssuedFlowSecret
 // and a Flow Secret supplied for an application that cannot hold one is neither stored nor captured.
 func (suite *ServiceTestSuite) TestUpdateApplication_CapturesTheFlowSecretItSets() {
 	embedded := &model.ApplicationProcessedDTO{
-		ID: testServiceAppID, Name: "My App", Type: model.ApplicationTypeCustom, OUID: testOUID,
+		ID: testServiceAppID, Name: "My App", Type: tidapplication.ApplicationTypeCustom, OUID: testOUID,
 	}
 	confidential := &model.ApplicationProcessedDTO{
 		ID:   testServiceAppID,
 		Name: "My App",
-		Type: model.ApplicationTypeM2M,
+		Type: tidapplication.ApplicationTypeM2M,
 		InboundAuthConfig: []inboundmodel.InboundAuthConfigProcessed{{
 			Type: providers.OAuthInboundAuthType,
 			OAuthConfig: &providers.OAuthClient{
@@ -212,7 +213,7 @@ func (suite *ServiceTestSuite) TestUpdateApplication_CapturesTheFlowSecretItSets
 	cases := []struct {
 		name           string
 		stored         *model.ApplicationProcessedDTO
-		update         *model.ApplicationDTO
+		update         *tidapplication.ApplicationDTO
 		flowSecret     string
 		wantFlowSecret string
 	}{
@@ -261,13 +262,13 @@ func (suite *ServiceTestSuite) TestRegenerateClientSecret_CapturesTheNewSecret()
 	service.valueCapturer = capturer
 	governance := identitygovernancemock.NewIdentityGovernanceServiceInterfaceMock(suite.T())
 	governance.EXPECT().ReadEntityAccess(mock.Anything, mock.Anything).
-		Return(identitygovernance.AccessRead{}).Maybe()
+		Return(tidgovernance.AccessRead{}).Maybe()
 	service.governance = governance
 	mockLoadFullApplication(service.inboundClientService.(*inboundclientmock.InboundClientServiceInterfaceMock),
 		service, &model.ApplicationProcessedDTO{
 			ID:   testServiceAppID,
 			Name: "My App",
-			Type: model.ApplicationTypeM2M,
+			Type: tidapplication.ApplicationTypeM2M,
 			InboundAuthConfig: []inboundmodel.InboundAuthConfigProcessed{{
 				Type: providers.OAuthInboundAuthType,
 				OAuthConfig: &providers.OAuthClient{

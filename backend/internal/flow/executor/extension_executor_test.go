@@ -27,6 +27,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth/httpauth"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/connection/httpconnectionmock"
@@ -139,7 +140,7 @@ func (s *ExtensionExecutorTestSuite) resolveTo(url string, timeout time.Duration
 	req.Header = headers
 	s.Require().NoError(authenticator.Authenticate(context.Background(), req))
 	s.connections.EXPECT().GetResolvedConnection(mock.Anything, testExtensionConnectionID).
-		Return(&httpconnection.ResolvedHTTPConnection{URL: url, Timeout: timeout, Headers: headers}, nil)
+		Return(&tidhttpconnection.ResolvedHTTPConnection{URL: url, Timeout: timeout, Headers: headers}, nil)
 }
 
 // nodeContext is a sign-in step after password authentication, holding a password input and a mix
@@ -264,7 +265,7 @@ func (s *ExtensionExecutorTestSuite) TestExecute_SendsTheFlowTraceIDAsCorrelatio
 func (s *ExtensionExecutorTestSuite) TestExecute_KeepsACorrelationIDTheConnectionSets() {
 	s.answer(http.StatusOK, `{"actionStatus":"SUCCESS"}`)
 	s.connections.EXPECT().GetResolvedConnection(mock.Anything, testExtensionConnectionID).
-		Return(&httpconnection.ResolvedHTTPConnection{URL: s.server.URL, Timeout: time.Second,
+		Return(&tidhttpconnection.ResolvedHTTPConnection{URL: s.server.URL, Timeout: time.Second,
 			Headers: http.Header{"X-Correlation-Id": {"fixed"}}}, nil)
 
 	_, err := s.executor.Execute(s.nodeContext())
@@ -997,7 +998,7 @@ func (s *ExtensionExecutorTestSuite) TestExecute_AuditEventCarriesNoSensitiveVal
 	s.answer(http.StatusOK, `{"actionStatus":"INCOMPLETE","failureReason":"otp_required",`+
 		`"failureDescription":"DESCRIPTION-MARKER","bodyField":"RESPONSE-MARKER"}`)
 	s.connections.EXPECT().GetResolvedConnection(mock.Anything, testExtensionConnectionID).
-		Return(&httpconnection.ResolvedHTTPConnection{URL: s.server.URL + "/URL-MARKER?q=QUERY-MARKER",
+		Return(&tidhttpconnection.ResolvedHTTPConnection{URL: s.server.URL + "/URL-MARKER?q=QUERY-MARKER",
 			Timeout: time.Second, Headers: http.Header{"X-Api-Key": {"HEADER-MARKER"}}}, nil)
 	ctx := s.nodeContext()
 	ctx.UserInputs["password"] = "INPUT-MARKER"

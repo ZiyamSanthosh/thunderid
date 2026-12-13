@@ -19,6 +19,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidconsent "github.com/thunder-id/thunderid/pkg/thunderid/services/consent"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
 	"github.com/thunder-id/thunderid/tests/mocks/transactionmock"
 )
@@ -77,18 +78,22 @@ func newDiscardingBus(t *testing.T) eventbus.EventBusInterface {
 
 // signInConsentRequest is the request the consent enforcer sends when a user approves what an
 // application asked for during sign-in.
-func signInConsentRequest() *ConsentRequest {
-	return &ConsentRequest{
+func signInConsentRequest() *tidconsent.ConsentRequest {
+	return &tidconsent.ConsentRequest{
 		GroupID: testAuditAppID,
-		Purposes: []ConsentPurposeItem{{
+		Purposes: []tidconsent.ConsentPurposeItem{{
 			Name: AttributePurposeName(testAuditAppID),
-			Elements: []ConsentElementApproval{
-				{Name: testAuditElement, Namespace: NamespaceAttribute, IsUserApproved: true},
+			Elements: []tidconsent.ConsentElementApproval{
+				{Name: testAuditElement, Namespace: tidconsent.NamespaceAttribute, IsUserApproved: true},
 			},
 		}},
-		Authorizations: []ConsentAuthorizationRequest{{
-			UserID: testAuditUserID, Type: AuthorizationTypeAuthorization, Status: AuthorizationStatusApproved,
-		}},
+		Authorizations: []tidconsent.ConsentAuthorizationRequest{
+			{
+				UserID: testAuditUserID,
+				Type:   tidconsent.AuthorizationTypeAuthorization,
+				Status: tidconsent.AuthorizationStatusApproved,
+			},
+		},
 	}
 }
 
@@ -161,19 +166,19 @@ func (s *ConsentServiceAuditTestSuite) TestCreateConsent_PublishesTheConsentOfTh
 func (s *ConsentServiceAuditTestSuite) TestCreateConsent_PublishesAFailure() {
 	cases := []struct {
 		name    string
-		request func() *ConsentRequest
+		request func() *tidconsent.ConsentRequest
 		arrange func()
 		outcome audit.Outcome
 	}{
 		{
 			name:    "the request is missing",
-			request: func() *ConsentRequest { return nil },
+			request: func() *tidconsent.ConsentRequest { return nil },
 			arrange: func() {},
 			outcome: audit.OutcomeFailed("cns_1001"),
 		},
 		{
 			name: "the request names no application",
-			request: func() *ConsentRequest {
+			request: func() *tidconsent.ConsentRequest {
 				request := signInConsentRequest()
 				request.GroupID = ""
 				return request
@@ -183,9 +188,9 @@ func (s *ConsentServiceAuditTestSuite) TestCreateConsent_PublishesAFailure() {
 		},
 		{
 			name: "an element has an unknown namespace",
-			request: func() *ConsentRequest {
+			request: func() *tidconsent.ConsentRequest {
 				request := signInConsentRequest()
-				request.Purposes[0].Elements[0].Namespace = Namespace("unknown")
+				request.Purposes[0].Elements[0].Namespace = tidconsent.Namespace("unknown")
 				return request
 			},
 			arrange: func() {},
@@ -193,9 +198,9 @@ func (s *ConsentServiceAuditTestSuite) TestCreateConsent_PublishesAFailure() {
 		},
 		{
 			name: "the authorization has an unknown type",
-			request: func() *ConsentRequest {
+			request: func() *tidconsent.ConsentRequest {
 				request := signInConsentRequest()
-				request.Authorizations[0].Type = ConsentAuthorizationType("unknown")
+				request.Authorizations[0].Type = tidconsent.ConsentAuthorizationType("unknown")
 				return request
 			},
 			arrange: func() {},
@@ -203,9 +208,9 @@ func (s *ConsentServiceAuditTestSuite) TestCreateConsent_PublishesAFailure() {
 		},
 		{
 			name: "the authorization has an unknown status",
-			request: func() *ConsentRequest {
+			request: func() *tidconsent.ConsentRequest {
 				request := signInConsentRequest()
-				request.Authorizations[0].Status = ConsentAuthorizationStatus("unknown")
+				request.Authorizations[0].Status = tidconsent.ConsentAuthorizationStatus("unknown")
 				return request
 			},
 			arrange: func() {},
@@ -213,7 +218,7 @@ func (s *ConsentServiceAuditTestSuite) TestCreateConsent_PublishesAFailure() {
 		},
 		{
 			name: "the authorization names no user",
-			request: func() *ConsentRequest {
+			request: func() *tidconsent.ConsentRequest {
 				request := signInConsentRequest()
 				request.Authorizations[0].UserID = ""
 				return request
@@ -252,7 +257,7 @@ func (s *ConsentServiceAuditTestSuite) TestUpdateConsent_PublishesOneEventPerAtt
 	cases := []struct {
 		name      string
 		consentID string
-		request   func() *ConsentRequest
+		request   func() *tidconsent.ConsentRequest
 		arrange   func()
 		outcome   audit.Outcome
 	}{
@@ -261,7 +266,9 @@ func (s *ConsentServiceAuditTestSuite) TestUpdateConsent_PublishesOneEventPerAtt
 			consentID: testAuditConsentID,
 			arrange: func() {
 				s.mockStore.EXPECT().GetConsent(mock.Anything, testAuditConsentID).
-					Return(&Consent{ID: testAuditConsentID, GroupID: testAuditAppID, Status: ConsentStatusActive}, nil).
+					Return(&tidconsent.Consent{ID: testAuditConsentID, GroupID: testAuditAppID,
+						Status: tidconsent.ConsentStatusActive},
+						nil).
 					Once()
 				s.mockStore.EXPECT().UpdateConsent(mock.Anything, mock.Anything).Return(nil).Once()
 			},
@@ -279,16 +286,16 @@ func (s *ConsentServiceAuditTestSuite) TestUpdateConsent_PublishesOneEventPerAtt
 		{
 			name:      "the request is missing",
 			consentID: testAuditConsentID,
-			request:   func() *ConsentRequest { return nil },
+			request:   func() *tidconsent.ConsentRequest { return nil },
 			arrange:   func() {},
 			outcome:   audit.OutcomeFailed("cns_1001"),
 		},
 		{
 			name:      "an element has an unknown namespace",
 			consentID: testAuditConsentID,
-			request: func() *ConsentRequest {
+			request: func() *tidconsent.ConsentRequest {
 				request := signInConsentRequest()
-				request.Purposes[0].Elements[0].Namespace = Namespace("unknown")
+				request.Purposes[0].Elements[0].Namespace = tidconsent.Namespace("unknown")
 				return request
 			},
 			arrange: func() {},
@@ -297,9 +304,9 @@ func (s *ConsentServiceAuditTestSuite) TestUpdateConsent_PublishesOneEventPerAtt
 		{
 			name:      "the authorization has an unknown type",
 			consentID: testAuditConsentID,
-			request: func() *ConsentRequest {
+			request: func() *tidconsent.ConsentRequest {
 				request := signInConsentRequest()
-				request.Authorizations[0].Type = ConsentAuthorizationType("unknown")
+				request.Authorizations[0].Type = tidconsent.ConsentAuthorizationType("unknown")
 				return request
 			},
 			arrange: func() {},
@@ -308,9 +315,9 @@ func (s *ConsentServiceAuditTestSuite) TestUpdateConsent_PublishesOneEventPerAtt
 		{
 			name:      "the authorization has an unknown status",
 			consentID: testAuditConsentID,
-			request: func() *ConsentRequest {
+			request: func() *tidconsent.ConsentRequest {
 				request := signInConsentRequest()
-				request.Authorizations[0].Status = ConsentAuthorizationStatus("unknown")
+				request.Authorizations[0].Status = tidconsent.ConsentAuthorizationStatus("unknown")
 				return request
 			},
 			arrange: func() {},
@@ -327,7 +334,9 @@ func (s *ConsentServiceAuditTestSuite) TestUpdateConsent_PublishesOneEventPerAtt
 			consentID: testAuditConsentID,
 			arrange: func() {
 				s.mockStore.EXPECT().GetConsent(mock.Anything, testAuditConsentID).
-					Return(&Consent{ID: testAuditConsentID, GroupID: testAuditAppID, Status: ConsentStatusActive}, nil).
+					Return(&tidconsent.Consent{ID: testAuditConsentID, GroupID: testAuditAppID,
+						Status: tidconsent.ConsentStatusActive},
+						nil).
 					Once()
 				s.mockStore.EXPECT().UpdateConsent(mock.Anything, mock.Anything).
 					Return(errors.New("deadlock detected")).Once()
@@ -406,7 +415,10 @@ func (s *ConsentServiceAuditTestSuite) TestUpdateConsent_PublishesTheUserAsActor
 	bus, published := newRecordingBus(s.T())
 	s.service.bus = bus
 	s.mockStore.EXPECT().GetConsent(mock.Anything, testAuditConsentID).
-		Return(&Consent{ID: testAuditConsentID, GroupID: testAuditAppID, Status: ConsentStatusActive}, nil).Once()
+		Return(&tidconsent.Consent{ID: testAuditConsentID, GroupID: testAuditAppID,
+			Status: tidconsent.ConsentStatusActive},
+			nil).
+		Once()
 	s.mockStore.EXPECT().UpdateConsent(mock.Anything, mock.Anything).Return(nil).Once()
 	ctx := security.WithRuntimeContext(security.WithSecurityContextTest(context.Background(),
 		security.NewSecurityContextForTest(testAuditAdminID, "ou-1", "", nil, nil)))
@@ -443,7 +455,10 @@ func (s *ConsentServiceAuditTestSuite) TestEveryChangeIsPublishedAfterItsTransac
 	s.service.bus = bus
 	s.mockStore.EXPECT().CreateConsent(mock.Anything, mock.Anything).Return(nil).Once()
 	s.mockStore.EXPECT().GetConsent(mock.Anything, testAuditConsentID).
-		Return(&Consent{ID: testAuditConsentID, GroupID: testAuditAppID, Status: ConsentStatusActive}, nil).Once()
+		Return(&tidconsent.Consent{ID: testAuditConsentID, GroupID: testAuditAppID,
+			Status: tidconsent.ConsentStatusActive},
+			nil).
+		Once()
 	s.mockStore.EXPECT().UpdateConsent(mock.Anything, mock.Anything).Return(nil).Once()
 
 	_, svcErr := s.service.CreateConsent(context.Background(), signInConsentRequest())

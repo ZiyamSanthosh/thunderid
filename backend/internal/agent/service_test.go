@@ -22,7 +22,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/cert"
 	"github.com/thunder-id/thunderid/internal/entity"
 	"github.com/thunder-id/thunderid/internal/entitytype"
-	"github.com/thunder-id/thunderid/internal/identitygovernance"
 	"github.com/thunder-id/thunderid/internal/inboundclient"
 	inboundmodel "github.com/thunder-id/thunderid/internal/inboundclient/model"
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
@@ -37,6 +36,13 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
+	tidinboundclient "github.com/thunder-id/thunderid/pkg/thunderid/services/inboundclient"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
@@ -154,7 +160,7 @@ func (suite *AgentServiceTestSuite) setupService() (
 	mockOU.On("IsOrganizationUnitExists", mock.Anything, mock.Anything).
 		Maybe().Return(true, (*tidcommon.ServiceError)(nil))
 	mockOU.On("GetOrganizationUnitByPath", mock.Anything, mock.Anything).
-		Maybe().Return(oupkg.OrganizationUnit{ID: testOUID}, (*tidcommon.ServiceError)(nil))
+		Maybe().Return(tidou.OrganizationUnit{ID: testOUID}, (*tidcommon.ServiceError)(nil))
 	mockOU.On("GetOrganizationUnitHandlesByIDs", mock.Anything, mock.Anything).
 		Maybe().Return(map[string]string{}, (*tidcommon.ServiceError)(nil))
 	mockOU.On("IsParent", mock.Anything, mock.Anything, mock.Anything).
@@ -165,7 +171,7 @@ func (suite *AgentServiceTestSuite) setupService() (
 	governance := identitygovernancemock.NewIdentityGovernanceServiceInterfaceMock(suite.T())
 	governance.EXPECT().ReadAccess(mock.Anything, mock.Anything).RunAndReturn(activeReads).Maybe()
 	governance.EXPECT().ReadEntityAccess(mock.Anything, mock.Anything).
-		Return(identitygovernance.AccessRead{
+		Return(tidgovernance.AccessRead{
 			Status: providers.AccessStatusReport{Value: providers.AccessStatusActive},
 		}).Maybe()
 	governance.EXPECT().AccessHold(mock.Anything, mock.Anything).Return(providers.AccessRefusalReason(""), nil).Maybe()
@@ -196,7 +202,7 @@ const testRegeneratedSecret = "regenerated-client-secret-0123456789"
 func regeneratesThroughTheHolder(svc *agentService, entities *entitymock.EntityServiceInterfaceMock) {
 	entities.EXPECT().RegenerateClientSecret(mock.Anything, providers.EntityCategoryAgent, mock.Anything).
 		RunAndReturn(func(ctx context.Context, _ providers.EntityCategory, agentID string) (
-			*entity.ClientSecretRegeneration, *tidcommon.ServiceError) {
+			*tidentity.ClientSecretRegeneration, *tidcommon.ServiceError) {
 			if svcErr := svc.ValidateClientSecretRegeneration(ctx, agentID); svcErr != nil {
 				return nil, svcErr
 			}
@@ -204,7 +210,7 @@ func regeneratesThroughTheHolder(svc *agentService, entities *entitymock.EntityS
 				json.RawMessage(`{"`+fieldClientSecret+`":"`+testRegeneratedSecret+`"}`)); err != nil {
 				return nil, &tidcommon.InternalServerError
 			}
-			return &entity.ClientSecretRegeneration{ClientSecret: testRegeneratedSecret}, nil
+			return &tidentity.ClientSecretRegeneration{ClientSecret: testRegeneratedSecret}, nil
 		}).Maybe()
 }
 
@@ -212,18 +218,18 @@ func regeneratesThroughTheHolder(svc *agentService, entities *entitymock.EntityS
 // declares no display attribute. Tests narrow it as needed.
 func (suite *AgentServiceTestSuite) newEntityTypeMock() *entitytypemock.EntityTypeServiceInterfaceMock {
 	mockType := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	mockType.On("GetAttributes", mock.Anything, entitytype.TypeCategoryAgent, mock.Anything, mock.Anything).
+	mockType.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything, mock.Anything).
 		Maybe().Return([]entitytype.AttributeInfo{}, (*tidcommon.ServiceError)(nil))
-	mockType.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryAgent, mock.Anything).
-		Maybe().Return(&entitytype.EntityType{Handle: testAgentType, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
-	mockType.On("GetDisplayAttributesByHandles", mock.Anything, entitytype.TypeCategoryAgent, mock.Anything).
+	mockType.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything).
+		Maybe().Return(&tidentitytype.EntityType{Handle: testAgentType, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
+	mockType.On("GetDisplayAttributesByHandles", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything).
 		Maybe().Return(map[string]string{}, (*tidcommon.ServiceError)(nil))
 	return mockType
 }
 
 // activeReads answers a governance read with ACTIVE for every entity.
-func activeReads(_ context.Context, entities []providers.Entity) []identitygovernance.AccessRead {
-	reads := make([]identitygovernance.AccessRead, len(entities))
+func activeReads(_ context.Context, entities []providers.Entity) []tidgovernance.AccessRead {
+	reads := make([]tidgovernance.AccessRead, len(entities))
 	for i := range reads {
 		reads[i].Status.Value = providers.AccessStatusActive
 	}
@@ -236,8 +242,8 @@ type noopDepRegistry struct{ cascadeErr error }
 func (noopDepRegistry) RegisterProvider(resourcedependency.Provider) {}
 
 func (noopDepRegistry) GetDependencies(
-	context.Context, string, string) (*resourcedependency.DependenciesResponse, error) {
-	return &resourcedependency.DependenciesResponse{}, nil
+	context.Context, string, string) (*tidservices.DependenciesResponse, error) {
+	return &tidservices.DependenciesResponse{}, nil
 }
 
 func (r noopDepRegistry) CascadeDelete(context.Context, string, string) (int, error) {
@@ -348,11 +354,13 @@ func (suite *AgentServiceTestSuite) TestUpdateNeedsInboundClient_NilRequest() {
 }
 
 func (suite *AgentServiceTestSuite) TestUpdateNeedsInboundClient_EmptyRequest() {
-	assert.False(suite.T(), updateNeedsInboundClient(&model.UpdateAgentRequest{}))
+	assert.False(suite.T(), updateNeedsInboundClient(&tidagent.UpdateAgentRequest{}))
 }
 
 func (suite *AgentServiceTestSuite) TestUpdateNeedsInboundClient_WithThemeID() {
-	req := &model.UpdateAgentRequest{InboundAuthProfileReq: inboundmodel.InboundAuthProfileReq{ThemeID: "theme-abc"}}
+	req := &tidagent.UpdateAgentRequest{
+		InboundAuthProfileReq: tidinboundclient.InboundAuthProfileReq{ThemeID: "theme-abc"},
+	}
 	assert.True(suite.T(), updateNeedsInboundClient(req))
 }
 
@@ -1304,7 +1312,7 @@ func (suite *AgentServiceTestSuite) TestGetAgentRoles_OffsetBeyondTotal() {
 
 func (suite *AgentServiceTestSuite) TestUpdateAgent_EmptyID() {
 	svc, _, _, _, _ := suite.setupService()
-	resp, svcErr := svc.UpdateAgent(context.Background(), "", &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), "", &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 	})
 	assert.Nil(suite.T(), resp)
@@ -1322,7 +1330,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_NilRequest() {
 
 func (suite *AgentServiceTestSuite) TestUpdateAgent_AgentNotFound() {
 	svc, _, _, _, _ := suite.setupService()
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 	})
 	assert.Nil(suite.T(), resp)
@@ -1341,7 +1349,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_Success_EntityOnly() {
 	mockEntity.On("UpdateEntity", mock.Anything, testAgentID, mock.Anything).
 		Return(&providers.Entity{}, nil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, Attributes: json.RawMessage(`{"name":"test-agent"}`),
 	})
 	suite.Require().Nil(svcErr)
@@ -1373,7 +1381,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_FlowIDResolvedToDefault() {
 			client.RegistrationFlowID = "default-reg-flow-id"
 		}).Return(nil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
 			{
@@ -1423,9 +1431,9 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_ResolvesAuthFlowHandle() {
 			capturedAuthFlowID = client.AuthFlowID
 		}).Return(nil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
-		InboundAuthProfileReq: inboundmodel.InboundAuthProfileReq{
+		InboundAuthProfileReq: tidinboundclient.InboundAuthProfileReq{
 			AuthFlowHandle: "wayfinder-agent-auth-flow",
 		},
 	})
@@ -1451,9 +1459,9 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_ResolveHandlesFails_NonFKErr
 	mockInbound.On("ResolveInboundAuthProfileHandles", mock.Anything, mock.Anything).
 		Return(errors.New("resolve boom"))
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
-		InboundAuthProfileReq: inboundmodel.InboundAuthProfileReq{
+		InboundAuthProfileReq: tidinboundclient.InboundAuthProfileReq{
 			AuthFlowHandle: "wayfinder-agent-auth-flow",
 		},
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1801,7 +1809,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_OwnerChanged_OwnerNotFound()
 	mockEntity.On("GetEntityProfile", mock.Anything, "new-owner").
 		Return((*providers.Entity)(nil), entity.ErrEntityNotFound)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, Owner: localOwner("new-owner"),
 	})
 	assert.Nil(suite.T(), resp)
@@ -1822,7 +1830,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_OwnerChanged_Success() {
 	mockEntity.On("UpdateEntity", mock.Anything, testAgentID, mock.Anything).
 		Return(&providers.Entity{}, nil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, Owner: localOwner("new-owner"),
 	})
 	suite.Require().Nil(svcErr)
@@ -2143,7 +2151,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_OwnerUnchanged_SkipsLookup()
 	mockEntity.On("UpdateEntity", mock.Anything, testAgentID, mock.Anything).
 		Return(&providers.Entity{}, nil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, Owner: localOwner("current-owner"),
 	})
 	suite.Require().Nil(svcErr)
@@ -2162,7 +2170,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_ExternalOwner_SkipsLookup() 
 		Return(&providers.Entity{}, nil)
 
 	owner := externalOwner("alice@example.com", providers.AgentOwnerIDTypeEmail)
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, Owner: owner,
 	})
 	suite.Require().Nil(svcErr)
@@ -2183,7 +2191,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_ExternalUUIDOwner_SkipsLooku
 		Return(&providers.Entity{}, nil)
 
 	owner := externalOwner("user-1", providers.AgentOwnerIDTypeUUID)
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, Owner: owner,
 	})
 	suite.Require().Nil(svcErr)
@@ -2198,7 +2206,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_InvalidOwner() {
 	clearMockCalls(mockEntity, "GetEntityProfile")
 	mockEntity.On("GetEntityProfile", mock.Anything, testAgentID).Return(agentEntity, nil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, Owner: externalOwner("x", "username"),
 	})
 	suite.Nil(resp)
@@ -2224,7 +2232,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_CarriesKindForward() {
 		return true
 	})).Return(&providers.Entity{}, nil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 	})
 	suite.Require().Nil(svcErr)
@@ -2246,7 +2254,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_PersonalAgentOwnerCannotChan
 			mockEntity.On("GetEntityProfile", mock.Anything, testAgentID).Return(withKind(
 				buildAgentEntityFixture(testAgentName, "", "owner-1", ""), providers.AgentKindPersonalAssistant), nil)
 
-			resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+			resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 				Type: testAgentType, Owner: owner,
 			})
 			assert.Nil(suite.T(), resp)
@@ -2277,7 +2285,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_PersonalAgentKeepsItsOwner()
 				return true
 			})).Return(&providers.Entity{}, nil)
 
-			resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+			resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 				Type: testAgentType, Owner: owner,
 			})
 			suite.Require().Nil(svcErr)
@@ -2748,7 +2756,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_NoInboundWanted_DeleteNotFou
 	mockInbound.On("DeleteInboundClient", mock.Anything, testAgentID).
 		Return(inboundclient.ErrInboundClientNotFound)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 	})
 	suite.Require().Nil(svcErr)
@@ -2971,7 +2979,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_EntityStoreError() {
 	mockEntity.On("GetEntityProfile", mock.Anything, testAgentID).
 		Return((*providers.Entity)(nil), errors.New("db error"))
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 	})
 	assert.Nil(suite.T(), resp)
@@ -2987,7 +2995,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_WrongCategory() {
 	clearMockCalls(mockEntity, "GetEntityProfile")
 	mockEntity.On("GetEntityProfile", mock.Anything, testAgentID).Return(wrongCatEntity, nil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 	})
 	assert.Nil(suite.T(), resp)
@@ -3003,7 +3011,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_IsReadOnly() {
 	clearMockCalls(mockEntity, "GetEntityProfile")
 	mockEntity.On("GetEntityProfile", mock.Anything, testAgentID).Return(agentEntity, nil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 	})
 	assert.Nil(suite.T(), resp)
@@ -3025,9 +3033,9 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_OUHandleResolution() {
 	newOUID := "new-ou-id"
 	clearMockCalls(mockOU, "GetOrganizationUnitByPath")
 	mockOU.On("GetOrganizationUnitByPath", mock.Anything, "new-handle").
-		Return(oupkg.OrganizationUnit{ID: newOUID}, (*tidcommon.ServiceError)(nil))
+		Return(tidou.OrganizationUnit{ID: newOUID}, (*tidcommon.ServiceError)(nil))
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, OUHandle: "new-handle",
 	})
 	suite.Require().Nil(svcErr)
@@ -3049,7 +3057,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_ExplicitOUIDChanged() {
 	newOUID := "different-ou-id"
 	// Default IsOrganizationUnitExists mock returns true for any ID.
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, OUID: newOUID,
 	})
 	suite.Require().Nil(svcErr)
@@ -3076,9 +3084,9 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_WantsInbound_NoExisting_Crea
 			client.AuthFlowID = "new-flow-id"
 		}).Return(nil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type:                  testAgentType,
-		InboundAuthProfileReq: inboundmodel.InboundAuthProfileReq{AuthFlowID: "new-flow-id"},
+		InboundAuthProfileReq: tidinboundclient.InboundAuthProfileReq{AuthFlowID: "new-flow-id"},
 	})
 	suite.Require().Nil(svcErr)
 	suite.Require().NotNil(resp)
@@ -3112,7 +3120,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_DelegatedGetsTheDefaultGrant
 	svc, mockEntity, mockInbound, _, _ := suite.setupService()
 	profile := suite.captureUpdatedOAuthProfile(mockEntity, mockInbound)
 
-	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type:      testAgentType,
 		Delegated: true,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -3135,7 +3143,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_NotDelegatedAlwaysHoldsClien
 	svc, mockEntity, mockInbound, _, _ := suite.setupService()
 	profile := suite.captureUpdatedOAuthProfile(mockEntity, mockInbound)
 
-	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
 			{
@@ -3159,7 +3167,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_DelegatedWithoutADelegationG
 	mockEntity.On("GetEntityProfile", mock.Anything, testAgentID).
 		Return(buildAgentEntityFixture("old-name", "", "", ""), nil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type:      testAgentType,
 		Delegated: true,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -3201,10 +3209,10 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_SetsLogoProperty() {
 			capturedClient = args.Get(1).(*inboundmodel.InboundClient)
 		}).Return(nil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type:                  testAgentType,
 		LogoURL:               testAgentLogo,
-		InboundAuthProfileReq: inboundmodel.InboundAuthProfileReq{AuthFlowID: "new-flow-id"},
+		InboundAuthProfileReq: tidinboundclient.InboundAuthProfileReq{AuthFlowID: "new-flow-id"},
 	})
 	suite.Require().Nil(svcErr)
 	suite.Require().NotNil(resp)
@@ -3225,7 +3233,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_PopulatesOUHandle_SkipsWhenO
 	mockEntity.On("UpdateEntity", mock.Anything, testAgentID, mock.Anything).
 		Return(&providers.Entity{}, nil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 	})
 	suite.Require().Nil(svcErr)
@@ -3418,14 +3426,14 @@ func (suite *AgentServiceTestSuite) TestIsClientIDTaken_Taken() {
 
 func (suite *AgentServiceTestSuite) TestPopulateOUHandlesForList_Empty() {
 	svc, _, _, mockOU, _ := suite.setupService()
-	agents := []model.BasicAgentResponse{}
+	agents := []tidagent.BasicAgentResponse{}
 	svc.populateOUHandlesForList(context.Background(), agents)
 	mockOU.AssertNotCalled(suite.T(), "GetOrganizationUnitHandlesByIDs")
 }
 
 func (suite *AgentServiceTestSuite) TestPopulateOUHandlesForList_AllEmptyOUIDs() {
 	svc, _, _, mockOU, _ := suite.setupService()
-	agents := []model.BasicAgentResponse{
+	agents := []tidagent.BasicAgentResponse{
 		{ID: "a1", OUID: ""},
 		{ID: "a2", OUID: ""},
 	}
@@ -3441,7 +3449,7 @@ func (suite *AgentServiceTestSuite) TestPopulateOUHandlesForList_LookupError() {
 	mockOU.On("GetOrganizationUnitHandlesByIDs", mock.Anything, mock.Anything).
 		Return(map[string]string(nil), ouErr)
 
-	agents := []model.BasicAgentResponse{{ID: "a1", OUID: testOUID}}
+	agents := []tidagent.BasicAgentResponse{{ID: "a1", OUID: testOUID}}
 	svc.populateOUHandlesForList(context.Background(), agents)
 	assert.Empty(suite.T(), agents[0].OUHandle)
 }
@@ -3453,7 +3461,7 @@ func (suite *AgentServiceTestSuite) TestPopulateOUHandlesForList_Success() {
 	mockOU.On("GetOrganizationUnitHandlesByIDs", mock.Anything, []string{testOUID}).
 		Return(map[string]string{testOUID: "my-ou"}, (*tidcommon.ServiceError)(nil))
 
-	agents := []model.BasicAgentResponse{{ID: "a1", OUID: testOUID}}
+	agents := []tidagent.BasicAgentResponse{{ID: "a1", OUID: testOUID}}
 	svc.populateOUHandlesForList(context.Background(), agents)
 	assert.Equal(suite.T(), "my-ou", agents[0].OUHandle)
 }
@@ -3596,7 +3604,7 @@ func (suite *AgentServiceTestSuite) TestValidateAgent_OUHandleNotFound() {
 	notFound := &oupkg.ErrorOrganizationUnitNotFound
 	clearMockCalls(mockOU, "GetOrganizationUnitByPath")
 	mockOU.On("GetOrganizationUnitByPath", mock.Anything, "missing-handle").
-		Return(oupkg.OrganizationUnit{}, notFound)
+		Return(tidou.OrganizationUnit{}, notFound)
 
 	req := &providers.Agent{
 		Type: testAgentType, OUHandle: "missing-handle",
@@ -3612,7 +3620,7 @@ func (suite *AgentServiceTestSuite) TestValidateAgent_OUHandleInternalError() {
 	internalErr := &tidcommon.ServiceError{Code: "SOME_OTHER_ERROR"}
 	clearMockCalls(mockOU, "GetOrganizationUnitByPath")
 	mockOU.On("GetOrganizationUnitByPath", mock.Anything, "bad-handle").
-		Return(oupkg.OrganizationUnit{}, internalErr)
+		Return(tidou.OrganizationUnit{}, internalErr)
 
 	req := &providers.Agent{
 		Type: testAgentType, OUHandle: "bad-handle",
@@ -3627,7 +3635,7 @@ func (suite *AgentServiceTestSuite) TestValidateAgent_OUHandleInternalError() {
 func (suite *AgentServiceTestSuite) TestValidateAgent_OutsideAgentTypeTree() {
 	svc, _, _, mockOU, _ := suite.setupService()
 	svc.entityTypeService = suite.placementTypeMock(
-		&entitytype.EntityType{Handle: testAgentType, OUID: "type-ou"}, nil, nil)
+		&tidentitytype.EntityType{Handle: testAgentType, OUID: "type-ou"}, nil, nil)
 	clearMockCalls(mockOU, "IsParent")
 	mockOU.On("IsParent", mock.Anything, "type-ou", testOUID).Return(false, (*tidcommon.ServiceError)(nil))
 
@@ -3651,9 +3659,9 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_OUHandleResolution_OUNotFoun
 	notFound := &oupkg.ErrorOrganizationUnitNotFound
 	clearMockCalls(mockOU, "GetOrganizationUnitByPath")
 	mockOU.On("GetOrganizationUnitByPath", mock.Anything, "missing-handle").
-		Return(oupkg.OrganizationUnit{}, notFound)
+		Return(tidou.OrganizationUnit{}, notFound)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, OUHandle: "missing-handle",
 	})
 	suite.Require().NotNil(svcErr)
@@ -3671,9 +3679,9 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_OUHandleResolution_InternalE
 	internalErr := &tidcommon.ServiceError{Code: "SOME_OTHER_ERROR"}
 	clearMockCalls(mockOU, "GetOrganizationUnitByPath")
 	mockOU.On("GetOrganizationUnitByPath", mock.Anything, "bad-handle").
-		Return(oupkg.OrganizationUnit{}, internalErr)
+		Return(tidou.OrganizationUnit{}, internalErr)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, OUHandle: "bad-handle",
 	})
 	suite.Require().NotNil(svcErr)
@@ -3693,7 +3701,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_ExplicitOUIDChanged_Validate
 	mockOU.On("IsOrganizationUnitExists", mock.Anything, "nonexistent-ou").
 		Return(false, ouNotFound)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, OUID: "nonexistent-ou",
 	})
 	suite.Require().NotNil(svcErr)
@@ -3776,8 +3784,8 @@ func (suite *AgentServiceTestSuite) TestGetResourceDependencies_FiltersOutNonAge
 }
 
 // ownerQuery is the system attribute query that finds the agents a user owns.
-func ownerQuery(ownerID string) entity.SystemAttributeQuery {
-	return entity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner.id": ownerID}}
+func ownerQuery(ownerID string) tidentity.SystemAttributeQuery {
+	return tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner.id": ownerID}}
 }
 
 // Owner dependencies are resolved through the owner in the agents' system attributes.
@@ -3970,12 +3978,12 @@ func (suite *AgentServiceTestSuite) TestGetResourceDependencies_ByOU_Error() {
 // placementTypeMock returns an entity type service that answers the agent type lookup made with the server's
 // authority with the given type or error, and the lookup made with the caller's access with callerErr.
 func (suite *AgentServiceTestSuite) placementTypeMock(
-	agentType *entitytype.EntityType, svcErr, callerErr *tidcommon.ServiceError,
+	agentType *tidentitytype.EntityType, svcErr, callerErr *tidcommon.ServiceError,
 ) *entitytypemock.EntityTypeServiceInterfaceMock {
 	mockType := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	mockType.On("GetAttributes", mock.Anything, entitytype.TypeCategoryAgent, mock.Anything, mock.Anything).
+	mockType.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything, mock.Anything).
 		Maybe().Return([]entitytype.AttributeInfo{}, (*tidcommon.ServiceError)(nil))
-	mockType.On("GetEntityTypeByHandle", mock.MatchedBy(security.IsRuntimeContext), entitytype.TypeCategoryAgent,
+	mockType.On("GetEntityTypeByHandle", mock.MatchedBy(security.IsRuntimeContext), tidentitytype.TypeCategoryAgent,
 		testAgentType).Return(agentType, svcErr)
 	callerType := agentType
 	if callerErr != nil {
@@ -3983,17 +3991,17 @@ func (suite *AgentServiceTestSuite) placementTypeMock(
 	}
 	mockType.On("GetEntityTypeByHandle", mock.MatchedBy(func(ctx context.Context) bool {
 		return !security.IsRuntimeContext(ctx)
-	}), entitytype.TypeCategoryAgent, testAgentType).Return(callerType, callerErr).Maybe()
-	mockType.On("GetDisplayAttributesByHandles", mock.Anything, entitytype.TypeCategoryAgent, mock.Anything).
+	}), tidentitytype.TypeCategoryAgent, testAgentType).Return(callerType, callerErr).Maybe()
+	mockType.On("GetDisplayAttributesByHandles", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything).
 		Maybe().Return(map[string]string{}, (*tidcommon.ServiceError)(nil))
 	return mockType
 }
 
 func (suite *AgentServiceTestSuite) TestCreateAgent_AgentTypePlacement() {
-	otherTreeType := &entitytype.EntityType{Handle: testAgentType, OUID: "type-ou"}
+	otherTreeType := &tidentitytype.EntityType{Handle: testAgentType, OUID: "type-ou"}
 	testCases := []struct {
 		name         string
-		agentType    *entitytype.EntityType
+		agentType    *tidentitytype.EntityType
 		lookupErr    *tidcommon.ServiceError
 		callerErr    *tidcommon.ServiceError
 		isParent     bool
@@ -4042,24 +4050,24 @@ func (suite *AgentServiceTestSuite) TestCreateAgent_AgentTypePlacement() {
 }
 
 func (suite *AgentServiceTestSuite) TestUpdateAgent_AgentTypePlacement() {
-	misplacedType := &entitytype.EntityType{Handle: testAgentType, OUID: "type-ou"}
+	misplacedType := &tidentitytype.EntityType{Handle: testAgentType, OUID: "type-ou"}
 	testCases := []struct {
 		name         string
-		request      model.UpdateAgentRequest
+		request      tidagent.UpdateAgentRequest
 		expectedCode string
 	}{
 		{
 			name:    "neither the organization unit nor the type changes",
-			request: model.UpdateAgentRequest{Type: testAgentType, OUID: testOUID},
+			request: tidagent.UpdateAgentRequest{Type: testAgentType, OUID: testOUID},
 		},
 		{
 			name:         "the organization unit changes",
-			request:      model.UpdateAgentRequest{Type: testAgentType, OUID: "moved-ou"},
+			request:      tidagent.UpdateAgentRequest{Type: testAgentType, OUID: "moved-ou"},
 			expectedCode: ErrorOrganizationUnitMismatch.Code,
 		},
 		{
 			name:         "the type changes",
-			request:      model.UpdateAgentRequest{Type: "other-type", OUID: testOUID},
+			request:      tidagent.UpdateAgentRequest{Type: "other-type", OUID: testOUID},
 			expectedCode: ErrorOrganizationUnitMismatch.Code,
 		},
 	}
@@ -4068,11 +4076,11 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_AgentTypePlacement() {
 		suite.Run(tc.name, func() {
 			svc, mockEntity, _, mockOU, _ := suite.setupService()
 			mockType := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-			mockType.On("GetAttributes", mock.Anything, entitytype.TypeCategoryAgent, mock.Anything, mock.Anything).
+			mockType.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything, mock.Anything).
 				Maybe().Return([]entitytype.AttributeInfo{}, (*tidcommon.ServiceError)(nil))
-			mockType.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryAgent, mock.Anything).
+			mockType.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything).
 				Return(misplacedType, (*tidcommon.ServiceError)(nil)).Maybe()
-			mockType.On("GetDisplayAttributesByHandles", mock.Anything, entitytype.TypeCategoryAgent,
+			mockType.On("GetDisplayAttributesByHandles", mock.Anything, tidentitytype.TypeCategoryAgent,
 				mock.Anything).Maybe().Return(map[string]string{}, (*tidcommon.ServiceError)(nil))
 			svc.entityTypeService = mockType
 			clearMockCalls(mockOU, "IsParent")
@@ -4184,7 +4192,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_ExistingOAuthProfileLoadErro
 	mockInbound.On("GetOAuthProfileByEntityID", mock.Anything, testAgentID).
 		Return((*providers.OAuthProfile)(nil), errors.New("db error"))
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 	})
 	assert.Nil(suite.T(), resp)
@@ -4203,7 +4211,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_UpdateEntityFails_NonMappabl
 	mockEntity.On("UpdateEntity", mock.Anything, testAgentID, mock.Anything).
 		Return((*providers.Entity)(nil), errors.New("db error"))
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 	})
 	assert.Nil(suite.T(), resp)
@@ -4224,7 +4232,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_UpdateEntityFails_MappedErro
 	mockEntity.On("UpdateEntity", mock.Anything, testAgentID, mock.Anything).
 		Return((*providers.Entity)(nil), entity.ErrSchemaValidationFailed)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 	})
 	assert.Nil(suite.T(), resp)
@@ -4246,7 +4254,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_MultipleOAuthConfigsRefused(
 			GrantTypes: []providers.GrantType{providers.GrantTypeClientCredentials},
 		},
 	}
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type:              testAgentType,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{oauth, oauth},
 	})
@@ -4279,7 +4287,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_UpdateSystemCredentialsFails
 	mockInbound.On("GetInboundClientByEntityID", mock.Anything, testAgentID).
 		Return(&inboundmodel.InboundClient{ID: testAgentID}, nil)
 
-	req := &model.UpdateAgentRequest{
+	req := &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
 			{
@@ -4302,7 +4310,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_UpdateSystemCredentialsFails
 // reconfiguration and the secret's write. The rotation answers with refusal before the change, or with
 // revocationErr after it.
 func (suite *AgentServiceTestSuite) secretRotationUpdate(refusal, revocationErr *tidcommon.ServiceError) (
-	*agentService, *model.UpdateAgentRequest, *[]string) {
+	*agentService, *tidagent.UpdateAgentRequest, *[]string) {
 	svc, mockEntity, mockInbound, _, _ := suite.setupService()
 	order := &[]string{}
 	clearMockCalls(mockEntity, "GetEntityProfile")
@@ -4323,7 +4331,7 @@ func (suite *AgentServiceTestSuite) secretRotationUpdate(refusal, revocationErr 
 		Run(func(mock.Arguments) { *order = append(*order, "secret") }).Return(nil).Maybe()
 	mockEntity.On("AuthenticateEntityByID", mock.Anything, testAgentID,
 		map[string]interface{}{fieldClientSecret: "a-new-secret"}).
-		Return((*entity.AuthenticateResult)(nil), testAgentID, entity.ErrAuthenticationFailed).Maybe()
+		Return((*tidentity.AuthenticateResult)(nil), testAgentID, entity.ErrAuthenticationFailed).Maybe()
 	mockEntity.EXPECT().RotateClientSecret(mock.Anything, testAgentID, mock.Anything).RunAndReturn(
 		func(_ context.Context, _ string, write func() *tidcommon.ServiceError) (*tidcommon.ServiceError,
 			*tidcommon.ServiceError) {
@@ -4337,7 +4345,7 @@ func (suite *AgentServiceTestSuite) secretRotationUpdate(refusal, revocationErr 
 			*order = append(*order, "revoke-after")
 			return nil, revocationErr
 		}).Maybe()
-	req := &model.UpdateAgentRequest{
+	req := &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{{
 			Type: providers.OAuthInboundAuthType,
@@ -4372,7 +4380,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_TheSameSecretRevokesNothing(
 	entities := svc.entityService.(*entitymock.EntityServiceInterfaceMock)
 	entities.On("AuthenticateEntityByID", mock.Anything, testAgentID,
 		map[string]interface{}{fieldClientSecret: "the-same-secret"}).
-		Return(&entity.AuthenticateResult{EntityID: testAgentID}, "", nil).Once()
+		Return(&tidentity.AuthenticateResult{EntityID: testAgentID}, "", nil).Once()
 
 	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, req)
 
@@ -4387,7 +4395,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_RefusedWhenTheSecretCannotBe
 	entities := svc.entityService.(*entitymock.EntityServiceInterfaceMock)
 	entities.On("AuthenticateEntityByID", mock.Anything, testAgentID,
 		map[string]interface{}{fieldClientSecret: "uncomparable-secret"}).
-		Return((*entity.AuthenticateResult)(nil), "", errors.New("store down")).Once()
+		Return((*tidentity.AuthenticateResult)(nil), "", errors.New("store down")).Once()
 
 	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, req)
 
@@ -4434,9 +4442,9 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_ReconcileUpdateInboundFails_
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(errors.New("update boom"))
 
-	req := &model.UpdateAgentRequest{
+	req := &tidagent.UpdateAgentRequest{
 		Type:                  testAgentType,
-		InboundAuthProfileReq: inboundmodel.InboundAuthProfileReq{AuthFlowID: "flow-1"},
+		InboundAuthProfileReq: tidinboundclient.InboundAuthProfileReq{AuthFlowID: "flow-1"},
 	}
 	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, req)
 	assert.Nil(suite.T(), resp)
@@ -4460,9 +4468,9 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_ReconcileCreateInboundFails_
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(errors.New("create boom"))
 
-	req := &model.UpdateAgentRequest{
+	req := &tidagent.UpdateAgentRequest{
 		Type:                  testAgentType,
-		InboundAuthProfileReq: inboundmodel.InboundAuthProfileReq{AuthFlowID: "flow-1"},
+		InboundAuthProfileReq: tidinboundclient.InboundAuthProfileReq{AuthFlowID: "flow-1"},
 	}
 	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, req)
 	assert.Nil(suite.T(), resp)
@@ -4485,7 +4493,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_ReconcileDeleteInboundFails_
 	mockInbound.On("DeleteInboundClient", mock.Anything, testAgentID).
 		Return(errors.New("delete boom"))
 
-	req := &model.UpdateAgentRequest{Type: testAgentType}
+	req := &tidagent.UpdateAgentRequest{Type: testAgentType}
 	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, req)
 	assert.Nil(suite.T(), resp)
 	suite.Require().NotNil(svcErr)
@@ -4824,7 +4832,7 @@ func (suite *AgentServiceTestSuite) TestSharedAgentIsReadOnlyToCallersOrganizati
 	writes := map[string]func(svc *agentService) *tidcommon.ServiceError{
 		"update": func(svc *agentService) *tidcommon.ServiceError {
 			_, svcErr := svc.UpdateAgent(context.Background(), testAgentID,
-				&model.UpdateAgentRequest{Type: testAgentType})
+				&tidagent.UpdateAgentRequest{Type: testAgentType})
 			return svcErr
 		},
 		"update credentials": func(svc *agentService) *tidcommon.ServiceError {
@@ -4862,7 +4870,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_AuthzDeniedOnExistingOU() {
 	mockEntity.On("GetEntityProfile", mock.Anything, testAgentID).
 		Return(buildAgentEntityFixture(testAgentName, "", "", ""), nil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 	})
 
@@ -4884,7 +4892,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_AuthzDeniedOnDestinationOU()
 	mockEntity.On("GetEntityProfile", mock.Anything, testAgentID).
 		Return(buildAgentEntityFixture(testAgentName, "", "", ""), nil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, OUID: destinationOUID,
 	})
 
@@ -4985,7 +4993,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgentCredentials_RefusesAPersonalA
 // credentialTypeMock returns an entity type service whose agent type declares a password credential.
 func (suite *AgentServiceTestSuite) credentialTypeMock() *entitytypemock.EntityTypeServiceInterfaceMock {
 	mockType := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	mockType.On("GetAttributes", mock.Anything, entitytype.TypeCategoryAgent, mock.Anything,
+	mockType.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything,
 		entitytype.AttributeFilter{AllowCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "password", Credential: true}},
 			(*tidcommon.ServiceError)(nil)).Maybe()
@@ -5000,7 +5008,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_RefusesACredentialAttribute(
 	mockEntity.On("GetEntityProfile", mock.Anything, testAgentID).
 		Return(buildAgentEntityFixture(testAgentName, "", "", ""), nil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type:       testAgentType,
 		Attributes: json.RawMessage(`{"name":"renamed","password":"s3cret"}`),
 	})
@@ -5039,7 +5047,7 @@ func (suite *AgentServiceTestSuite) TestRefuseCredentialAttributes_TypeLookupFai
 		suite.Run(tc.name, func() {
 			svc, _, _, _, _ := suite.setupService()
 			mockType := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-			mockType.On("GetAttributes", mock.Anything, entitytype.TypeCategoryAgent, mock.Anything, mock.Anything).
+			mockType.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything, mock.Anything).
 				Return(([]entitytype.AttributeInfo)(nil), tc.lookup)
 			svc.entityTypeService = mockType
 
@@ -5070,7 +5078,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_GrantNotPermitted() {
 	mockEntity.On("GetEntityProfile", mock.Anything, testAgentID).
 		Return(buildAgentEntityFixture(testAgentName, "", "", ""), nil)
 
-	req := &model.UpdateAgentRequest{
+	req := &tidagent.UpdateAgentRequest{
 		Type: testAgentType,
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
 			{
@@ -5155,8 +5163,8 @@ func (suite *AgentServiceTestSuite) TestGetAgentList_InCallersOnlyOrganizationUn
 		Return(&sysauthz.AccessibleResources{IDs: []string{testOUID}}, nil).Once()
 	svc, mockEntity := suite.setupServiceWithAuthz(authzMock)
 	mockEntity.On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryAgent, testOUID,
-		entity.OUEntityScopeAll, 10, 0, map[string]interface{}(nil)).
-		Return(&entity.OUEntityPage{
+		tidentity.OUEntityScopeAll, 10, 0, map[string]interface{}(nil)).
+		Return(&tidentity.OUEntityPage{
 			Owned:        []providers.Entity{*buildAgentEntityFixture(testAgentName, "", "", "")},
 			Shared:       []providers.Entity{*sharedAgentFixture()},
 			TotalResults: 2,
@@ -5223,8 +5231,8 @@ func (suite *AgentServiceTestSuite) TestGetAgentList_InOrganizationUnit() {
 	svc, mockEntity, _, _, _ := suite.setupService()
 
 	mockEntity.On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryAgent, testOUID,
-		entity.OUEntityScopeAll, 1, 0, map[string]interface{}(nil)).
-		Return(&entity.OUEntityPage{
+		tidentity.OUEntityScopeAll, 1, 0, map[string]interface{}(nil)).
+		Return(&tidentity.OUEntityPage{
 			Owned: []providers.Entity{{ID: "owned-agent", Category: providers.EntityCategoryAgent,
 				OUID: testOUID}},
 			Shared: []providers.Entity{{ID: "shared-agent", Category: providers.EntityCategoryAgent,
@@ -5258,7 +5266,7 @@ func (suite *AgentServiceTestSuite) TestGetAgentList_InOrganizationUnit() {
 func (suite *AgentServiceTestSuite) TestGetAgentList_FilterOnSystemAttributes() {
 	svc, mockEntity, _, _, _ := suite.setupService()
 	filters := map[string]interface{}{fieldKind: "personal-assistant", "name": "x"}
-	want := entity.SystemAttributeQuery{
+	want := tidentity.SystemAttributeQuery{
 		SystemAttributes: map[string]interface{}{fieldKind: "personal-assistant"},
 		Attributes:       map[string]interface{}{"name": "x"},
 	}
@@ -5302,8 +5310,8 @@ func (suite *AgentServiceTestSuite) TestGetAgentList_InAccessibleOrganizationUni
 	svc, mockEntity := suite.setupServiceWithAuthz(authzMock)
 
 	mockEntity.On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryAgent, testOUID,
-		entity.OUEntityScopeAll, 10, 0, map[string]interface{}(nil)).
-		Return(&entity.OUEntityPage{
+		tidentity.OUEntityScopeAll, 10, 0, map[string]interface{}(nil)).
+		Return(&tidentity.OUEntityPage{
 			Owned:        []providers.Entity{*buildAgentEntityFixture(testAgentName, "", "", "")},
 			TotalResults: 1,
 		}, nil)
@@ -5321,7 +5329,7 @@ func (suite *AgentServiceTestSuite) TestGetAgentList_InOrganizationUnitError() {
 	svc, mockEntity, _, _, _ := suite.setupService()
 
 	mockEntity.On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryAgent, testOUID,
-		entity.OUEntityScopeAll, mock.Anything, mock.Anything, mock.Anything).
+		tidentity.OUEntityScopeAll, mock.Anything, mock.Anything, mock.Anything).
 		Return(nil, errors.New("db error"))
 
 	resp, svcErr := svc.GetAgentList(context.Background(), 10, 0,
@@ -5356,7 +5364,7 @@ func (suite *AgentServiceTestSuite) TestGetAgentList_FilterOnSystemAttributesInA
 		security.ResourceTypeOU).
 		Return(&sysauthz.AccessibleResources{AllAllowed: false, IDs: accessibleOUIDs}, nil).Once()
 	svc, mockEntity := suite.setupServiceWithAuthz(authzMock)
-	want := entity.SystemAttributeQuery{
+	want := tidentity.SystemAttributeQuery{
 		SystemAttributes: map[string]interface{}{fieldOwnerID: "user-1"},
 		Attributes:       map[string]interface{}{},
 	}
@@ -5379,7 +5387,7 @@ func (suite *AgentServiceTestSuite) TestSystemAttributeQuery() {
 	assert.Nil(suite.T(), systemAttributeQuery(nil))
 	assert.Nil(suite.T(), systemAttributeQuery(map[string]interface{}{"name": "x"}),
 		"a filter on schema attributes only keeps the existing lookup")
-	assert.Equal(suite.T(), &entity.SystemAttributeQuery{
+	assert.Equal(suite.T(), &tidentity.SystemAttributeQuery{
 		SystemAttributes: map[string]interface{}{fieldKind: "personal-assistant", fieldOwnerID: "user-1"},
 		Attributes:       map[string]interface{}{"name": "x"},
 	}, systemAttributeQuery(map[string]interface{}{
@@ -5520,7 +5528,7 @@ func recentOwnerContext(authAgo time.Duration) context.Context {
 // /agents.
 func (suite *AgentServiceTestSuite) TestGetOwnedAgents() {
 	svc, mockEntity, _, _, _ := suite.setupService()
-	want := entity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{
+	want := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{
 		fieldOwnerID: "alice", fieldOwnerIsLocal: true, fieldKind: string(providers.AgentKindPersonalAssistant),
 	}}
 	mockEntity.On("GetEntityListCountBySystemAttributesAndOUIDs", mock.Anything, providers.EntityCategoryAgent,
@@ -5549,7 +5557,7 @@ func (suite *AgentServiceTestSuite) TestGetOwnedAgents() {
 // Without a kind, the owner's list holds every agent they own in the token's organization unit.
 func (suite *AgentServiceTestSuite) TestGetOwnedAgents_EveryKind() {
 	svc, mockEntity, _, _, _ := suite.setupService()
-	want := entity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{
+	want := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{
 		fieldOwnerID: "alice", fieldOwnerIsLocal: true,
 	}}
 	mockEntity.On("GetEntityListCountBySystemAttributesAndOUIDs", mock.Anything, providers.EntityCategoryAgent,
@@ -5624,8 +5632,8 @@ func (suite *AgentServiceTestSuite) setupOwnedAgentUpdate(certificate *inboundmo
 }
 
 // ownedAgentUpdate returns a full owner update with the given grant types and redirect URIs.
-func ownedAgentUpdate(grants []providers.GrantType, redirectURIs []string) *model.UpdateOwnedAgentRequest {
-	return &model.UpdateOwnedAgentRequest{
+func ownedAgentUpdate(grants []providers.GrantType, redirectURIs []string) *tidagent.UpdateOwnedAgentRequest {
+	return &tidagent.UpdateOwnedAgentRequest{
 		Description:  "new",
 		Attributes:   json.RawMessage(`{"name":"renamed"}`),
 		GrantTypes:   grants,
@@ -5663,7 +5671,7 @@ func (suite *AgentServiceTestSuite) TestUpdateOwnedAgent_ReplacesTheEditablePart
 	assert.Equal(suite.T(), providers.AgentKindPersonalAssistant, resp.Kind)
 	assert.Equal(suite.T(), "flow-1", resp.AuthFlowID)
 	suite.Require().NotNil(resp.Lifespan, "the response carries the lifespan, as an administrator's update does")
-	assert.Equal(suite.T(), model.LifespanPhaseUnbounded, resp.Lifespan.Phase)
+	assert.Equal(suite.T(), tidagent.LifespanPhaseUnbounded, resp.Lifespan.Phase)
 	suite.Require().Len(resp.InboundAuthConfig, 1)
 	suite.Require().NotNil(resp.InboundAuthConfig[0].OAuthConfig)
 	assert.Equal(suite.T(), "cid-123", resp.InboundAuthConfig[0].OAuthConfig.ClientID)
@@ -5706,18 +5714,18 @@ func (suite *AgentServiceTestSuite) TestUpdateOwnedAgent_AuthorizationCode() {
 func (suite *AgentServiceTestSuite) TestUpdateOwnedAgent_Refused() {
 	authCode := []providers.GrantType{providers.GrantTypeAuthorizationCode}
 	redirect := []string{"https://a.example.com/cb"}
-	withAttributes := func(attributes string) *model.UpdateOwnedAgentRequest {
+	withAttributes := func(attributes string) *tidagent.UpdateOwnedAgentRequest {
 		req := ownedAgentUpdate(authCode, redirect)
 		req.Attributes = json.RawMessage(attributes)
 		return req
 	}
 	cases := []struct {
 		name     string
-		req      *model.UpdateOwnedAgentRequest
+		req      *tidagent.UpdateOwnedAgentRequest
 		validate error
 		code     string
 	}{
-		{"an empty body", &model.UpdateOwnedAgentRequest{}, nil, ErrorInvalidRequestFormat.Code},
+		{"an empty body", &tidagent.UpdateOwnedAgentRequest{}, nil, ErrorInvalidRequestFormat.Code},
 		{"no attributes", withAttributes(""), nil, ErrorInvalidRequestFormat.Code},
 		{"null attributes", withAttributes("null"), nil, ErrorInvalidRequestFormat.Code},
 		{"no grant types", ownedAgentUpdate(nil, redirect), nil, ErrorInvalidRequestFormat.Code},
@@ -6253,12 +6261,12 @@ func (suite *AgentServiceTestSuite) TestGetAgent_AuthzCheckError() {
 // the test agent type; an empty path models a schema that has no display attribute.
 func (suite *AgentServiceTestSuite) withDisplayPaths(svc *agentService, path string) {
 	mockType := entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	mockType.On("GetAttributes", mock.Anything, entitytype.TypeCategoryAgent, mock.Anything, mock.Anything).
+	mockType.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything, mock.Anything).
 		Maybe().Return([]entitytype.AttributeInfo{}, (*tidcommon.ServiceError)(nil))
-	mockType.On("GetDisplayAttributesByHandles", mock.Anything, entitytype.TypeCategoryAgent,
+	mockType.On("GetDisplayAttributesByHandles", mock.Anything, tidentitytype.TypeCategoryAgent,
 		mock.Anything).Return(map[string]string{testAgentType: path}, (*tidcommon.ServiceError)(nil)).Maybe()
-	mockType.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryAgent, mock.Anything).
-		Maybe().Return(&entitytype.EntityType{Handle: testAgentType, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
+	mockType.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything).
+		Maybe().Return(&tidentitytype.EntityType{Handle: testAgentType, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
 	svc.entityTypeService = mockType
 }
 
@@ -6330,7 +6338,7 @@ func (suite *AgentServiceTestSuite) TestGetAgent_ReportsTheGovernedStatus() {
 
 	governance := identitygovernancemock.NewIdentityGovernanceServiceInterfaceMock(suite.T())
 	governance.EXPECT().ReadEntityAccess(mock.Anything, *agentEntity).
-		Return(identitygovernance.AccessRead{
+		Return(tidgovernance.AccessRead{
 			Status:      providers.AccessStatusReport{Value: providers.AccessStatusLocked},
 			LastLoginAt: "2026-09-09T18:22:04Z",
 		}).Once()
@@ -6356,7 +6364,7 @@ func (suite *AgentServiceTestSuite) TestGetAgentList_ReportsTheGovernedStatus() 
 	mockEntity.On("GetEntityListCount", mock.Anything, providers.EntityCategoryAgent, mock.Anything).
 		Return(2, nil)
 	governance := identitygovernancemock.NewIdentityGovernanceServiceInterfaceMock(suite.T())
-	governance.EXPECT().ReadAccess(mock.Anything, listed).Return([]identitygovernance.AccessRead{
+	governance.EXPECT().ReadAccess(mock.Anything, listed).Return([]tidgovernance.AccessRead{
 		{
 			Status:      providers.AccessStatusReport{Value: providers.AccessStatusLocked},
 			LastLoginAt: "2026-09-09T18:22:04Z",
@@ -6379,16 +6387,16 @@ func (suite *AgentServiceTestSuite) TestGetAgentList_ReportsTheGovernedStatus() 
 func (suite *AgentServiceTestSuite) TestUpdateAgent_ReportsTheGovernedStatus() {
 	cases := []struct {
 		name string
-		read identitygovernance.AccessRead
+		read tidgovernance.AccessRead
 	}{
-		{name: "a held agent", read: identitygovernance.AccessRead{
+		{name: "a held agent", read: tidgovernance.AccessRead{
 			Status: providers.AccessStatusReport{Value: providers.AccessStatusLocked,
 				Details: &providers.AccessStatusDetails{Reason: providers.AccessHoldReasonFailedAttempts,
 					LockedMethods: []providers.AccessLockedMethod{
 						{Method: "credential", ExpiresAt: "2026-10-21T09:00:00Z"}}}},
 			LastLoginAt: "2026-10-20T08:00:00Z",
 		}},
-		{name: "an active agent", read: identitygovernance.AccessRead{
+		{name: "an active agent", read: tidgovernance.AccessRead{
 			Status: providers.AccessStatusReport{Value: providers.AccessStatusActive}}},
 	}
 	for _, tc := range cases {
@@ -6405,7 +6413,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_ReportsTheGovernedStatus() {
 				Return(tc.read).Once()
 			svc.governance = governance
 
-			resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+			resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 				Type: testAgentType, Attributes: json.RawMessage(`{"name":"test-agent"}`),
 			})
 
@@ -6595,15 +6603,15 @@ func (suite *AgentServiceTestSuite) TestLifespanView() {
 
 	validUntil, lifespan := lifespanView(&lifespanEnd{}, now)
 	suite.Empty(validUntil)
-	suite.Equal(model.LifespanPhaseUnbounded, lifespan.Phase)
+	suite.Equal(tidagent.LifespanPhaseUnbounded, lifespan.Phase)
 
 	validUntil, lifespan = lifespanView(end(testFutureValidUntil), now)
 	suite.Equal(testFutureValidUntil, validUntil)
-	suite.Equal(model.LifespanPhaseActive, lifespan.Phase)
+	suite.Equal(tidagent.LifespanPhaseActive, lifespan.Phase)
 
 	validUntil, lifespan = lifespanView(end("2026-10-14T00:00:00Z"), now)
 	suite.Equal("2026-10-14T00:00:00Z", validUntil)
-	suite.Equal(model.LifespanPhaseExpired, lifespan.Phase, "the agent is expired from its validUntil instant")
+	suite.Equal(tidagent.LifespanPhaseExpired, lifespan.Phase, "the agent is expired from its validUntil instant")
 
 	validUntil, lifespan = lifespanView(nil, now)
 	suite.Empty(validUntil)
@@ -6649,7 +6657,7 @@ func (suite *AgentServiceTestSuite) TestCreateAgent_StoresLifespanAndPublishesSe
 	})
 	suite.Require().Nil(svcErr)
 	suite.Equal(testFutureValidUntil, resp.ValidUntil)
-	suite.Equal(model.LifespanPhaseActive, resp.Lifespan.Phase)
+	suite.Equal(tidagent.LifespanPhaseActive, resp.Lifespan.Phase)
 	suite.Equal(testFutureValidUntil, storedLifespanEnd(stored).String())
 	suite.Equal([]string{string(event.EventTypeAgentLifespanSet)}, *published)
 }
@@ -6667,7 +6675,7 @@ func (suite *AgentServiceTestSuite) TestCreateAgent_WithoutLifespanStoresSentine
 	resp, svcErr := svc.CreateAgent(context.Background(), &providers.Agent{OUID: testOUID, Type: testAgentType})
 	suite.Require().Nil(svcErr)
 	suite.Empty(resp.ValidUntil)
-	suite.Equal(model.LifespanPhaseUnbounded, resp.Lifespan.Phase)
+	suite.Equal(tidagent.LifespanPhaseUnbounded, resp.Lifespan.Phase)
 	var attrs map[string]interface{}
 	suite.Require().NoError(json.Unmarshal(stored, &attrs))
 	suite.Equal(authnprovidercm.UnboundedValidUntil, attrs[authnprovidercm.SystemAttrValidUntil])
@@ -6688,7 +6696,7 @@ func (suite *AgentServiceTestSuite) TestCreateAgent_RestoreAcceptsPastLifespan()
 		OUID: testOUID, Type: testAgentType, ValidUntil: &validUntil,
 	})
 	suite.Require().Nil(svcErr)
-	suite.Equal(model.LifespanPhaseExpired, resp.Lifespan.Phase)
+	suite.Equal(tidagent.LifespanPhaseExpired, resp.Lifespan.Phase)
 	suite.Equal(testPastValidUntil, storedLifespanEnd(stored).String())
 }
 
@@ -6699,9 +6707,9 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_RestoreAcceptsPastLifespan()
 	expectReread(mockEntity, testPastValidUntil)
 
 	resp, svcErr := svc.UpdateAgent(WithLifespanRestore(callerContext()), testAgentID,
-		&model.UpdateAgentRequest{Type: testAgentType, ValidUntil: json.RawMessage(`"` + testPastValidUntil + `"`)})
+		&tidagent.UpdateAgentRequest{Type: testAgentType, ValidUntil: json.RawMessage(`"` + testPastValidUntil + `"`)})
 	suite.Require().Nil(svcErr)
-	suite.Equal(model.LifespanPhaseExpired, resp.Lifespan.Phase)
+	suite.Equal(tidagent.LifespanPhaseExpired, resp.Lifespan.Phase)
 }
 
 // An import that restores an expired agent with a later but still past lifespan end extends it without
@@ -6713,9 +6721,9 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_RestoreToALaterPastEndDoesNo
 	expectReread(mockEntity, laterPast)
 
 	resp, svcErr := svc.UpdateAgent(WithLifespanRestore(callerContext()), testAgentID,
-		&model.UpdateAgentRequest{Type: testAgentType, ValidUntil: json.RawMessage(`"` + laterPast + `"`)})
+		&tidagent.UpdateAgentRequest{Type: testAgentType, ValidUntil: json.RawMessage(`"` + laterPast + `"`)})
 	suite.Require().Nil(svcErr)
-	suite.Equal(model.LifespanPhaseExpired, resp.Lifespan.Phase)
+	suite.Equal(tidagent.LifespanPhaseExpired, resp.Lifespan.Phase)
 	suite.Equal([]string{string(event.EventTypeAgentLifespanExtended)}, *published)
 }
 
@@ -6750,7 +6758,11 @@ func (suite *AgentServiceTestSuite) setupLifespanUpdate(stored string) (
 func (suite *AgentServiceTestSuite) TestUpdateAgent_LifespanAbsentLeavesItUnchanged() {
 	svc, mockEntity, published := suite.setupLifespanUpdate(testFutureValidUntil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{Type: testAgentType})
+	resp, svcErr := svc.UpdateAgent(
+		context.Background(),
+		testAgentID,
+		&tidagent.UpdateAgentRequest{Type: testAgentType},
+	)
 	suite.Require().Nil(svcErr)
 	suite.Equal(testFutureValidUntil, resp.ValidUntil)
 	mockEntity.AssertNotCalled(suite.T(), "SetValidUntil", mock.Anything, mock.Anything, mock.Anything)
@@ -6761,11 +6773,11 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_LifespanEqualIsNoChange() {
 	// Resending an expired agent's lifespan unchanged is not refused as a past value.
 	svc, mockEntity, published := suite.setupLifespanUpdate(testPastValidUntil)
 
-	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, ValidUntil: json.RawMessage(`"` + testPastValidUntil + `"`),
 	})
 	suite.Require().Nil(svcErr)
-	suite.Equal(model.LifespanPhaseExpired, resp.Lifespan.Phase)
+	suite.Equal(tidagent.LifespanPhaseExpired, resp.Lifespan.Phase)
 	mockEntity.AssertNotCalled(suite.T(), "SetValidUntil", mock.Anything, mock.Anything, mock.Anything)
 	suite.Empty(*published)
 }
@@ -6804,7 +6816,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_LifespanChanges() {
 			expectReread(mockEntity, tc.wantStored)
 			published := suite.withLifespanEvents(svc)
 
-			resp, svcErr := svc.UpdateAgent(callerContext(), testAgentID, &model.UpdateAgentRequest{
+			resp, svcErr := svc.UpdateAgent(callerContext(), testAgentID, &tidagent.UpdateAgentRequest{
 				Type: testAgentType, ValidUntil: json.RawMessage(tc.requested),
 			})
 			suite.Require().Nil(svcErr)
@@ -6825,17 +6837,17 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_ReactivationReportsTheNewSta
 	governance := identitygovernancemock.NewIdentityGovernanceServiceInterfaceMock(suite.T())
 	governance.EXPECT().ReadEntityAccess(mock.Anything, mock.MatchedBy(func(e providers.Entity) bool {
 		return strings.Contains(string(e.SystemAttributes), testFutureValidUntil)
-	})).Return(identitygovernance.AccessRead{
+	})).Return(tidgovernance.AccessRead{
 		Status: providers.AccessStatusReport{Value: providers.AccessStatusActive},
 	}).Once()
 	svc.governance = governance
 
-	resp, svcErr := svc.UpdateAgent(callerContext(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(callerContext(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, ValidUntil: json.RawMessage(`"` + testFutureValidUntil + `"`),
 	})
 	suite.Require().Nil(svcErr)
 	suite.Equal(providers.AccessStatusActive, resp.Status.Value)
-	suite.Equal(model.LifespanPhaseActive, resp.Lifespan.Phase)
+	suite.Equal(tidagent.LifespanPhaseActive, resp.Lifespan.Phase)
 }
 
 func (suite *AgentServiceTestSuite) TestUpdateAgent_UnreadableStoredLifespanIsReplaced() {
@@ -6844,11 +6856,11 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_UnreadableStoredLifespanIsRe
 		Return(nil).Once()
 	expectReread(mockEntity, authnprovidercm.UnboundedValidUntil)
 
-	resp, svcErr := svc.UpdateAgent(callerContext(), testAgentID, &model.UpdateAgentRequest{
+	resp, svcErr := svc.UpdateAgent(callerContext(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, ValidUntil: json.RawMessage(`null`),
 	})
 	suite.Require().Nil(svcErr)
-	suite.Equal(model.LifespanPhaseUnbounded, resp.Lifespan.Phase)
+	suite.Equal(tidagent.LifespanPhaseUnbounded, resp.Lifespan.Phase)
 	suite.Equal([]string{string(event.EventTypeAgentLifespanSet)}, *published)
 }
 
@@ -6870,7 +6882,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_LifespanRefused() {
 			stubAgentEntity(mockEntity, agentEntityWithValidUntil("2098-01-01T00:00:00Z"))
 			published := suite.withLifespanEvents(svc)
 
-			resp, svcErr := svc.UpdateAgent(tc.ctx, testAgentID, &model.UpdateAgentRequest{
+			resp, svcErr := svc.UpdateAgent(tc.ctx, testAgentID, &tidagent.UpdateAgentRequest{
 				Type: testAgentType, ValidUntil: json.RawMessage(tc.requested),
 			})
 			suite.Nil(resp)
@@ -6893,7 +6905,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_LifespanOnDeclarativeAgentRe
 	mockEntity.On("GetEntityProfile", mock.Anything, testAgentID).Return(readOnly, nil)
 	published := suite.withLifespanEvents(svc)
 
-	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, ValidUntil: json.RawMessage(`null`),
 	})
 	suite.Require().NotNil(svcErr)
@@ -6910,7 +6922,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_LifespanWriteFailure() {
 		Return(errors.New("db error")).Once()
 	published := suite.withLifespanEvents(svc)
 
-	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, ValidUntil: json.RawMessage(`null`),
 	})
 	suite.Require().NotNil(svcErr)
@@ -6941,7 +6953,7 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_LifespanRefusedOnDestination
 	stubAgentEntity(mockEntity, agentEntityWithValidUntil(testFutureValidUntil))
 	classes := suite.withLifespanFailureClasses(svc)
 
-	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &model.UpdateAgentRequest{
+	_, svcErr := svc.UpdateAgent(context.Background(), testAgentID, &tidagent.UpdateAgentRequest{
 		Type: testAgentType, OUID: destinationOUID, ValidUntil: json.RawMessage(`null`),
 	})
 
@@ -6954,13 +6966,13 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_LifespanRefusedOnDestination
 func (suite *AgentServiceTestSuite) TestUpdateAgent_LifespanFailsWithTheUpdate() {
 	cases := []struct {
 		name    string
-		req     model.UpdateAgentRequest
+		req     tidagent.UpdateAgentRequest
 		setup   func(*inboundclientmock.InboundClientServiceInterfaceMock, *oumock.OrganizationUnitServiceInterfaceMock)
 		wantErr string
 	}{
 		{
 			name: "destination OU not found",
-			req:  model.UpdateAgentRequest{OUID: "nonexistent-ou"},
+			req:  tidagent.UpdateAgentRequest{OUID: "nonexistent-ou"},
 			setup: func(_ *inboundclientmock.InboundClientServiceInterfaceMock,
 				mockOU *oumock.OrganizationUnitServiceInterfaceMock) {
 				clearMockCalls(mockOU, "IsOrganizationUnitExists")
@@ -6971,8 +6983,8 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_LifespanFailsWithTheUpdate()
 		},
 		{
 			name: "inbound client reconcile fails",
-			req: model.UpdateAgentRequest{
-				InboundAuthProfileReq: inboundmodel.InboundAuthProfileReq{AuthFlowID: "flow-1"},
+			req: tidagent.UpdateAgentRequest{
+				InboundAuthProfileReq: tidinboundclient.InboundAuthProfileReq{AuthFlowID: "flow-1"},
 			},
 			setup: func(mockInbound *inboundclientmock.InboundClientServiceInterfaceMock,
 				_ *oumock.OrganizationUnitServiceInterfaceMock) {
@@ -7015,7 +7027,7 @@ func (suite *AgentServiceTestSuite) TestGetAgent_ReportsLifespan() {
 	resp, svcErr := svc.GetAgent(context.Background(), testAgentID, false)
 	suite.Require().Nil(svcErr)
 	suite.Equal(testPastValidUntil, resp.ValidUntil)
-	assert.Equal(suite.T(), model.LifespanPhaseExpired, resp.Lifespan.Phase)
+	assert.Equal(suite.T(), tidagent.LifespanPhaseExpired, resp.Lifespan.Phase)
 }
 
 func (suite *AgentServiceTestSuite) TestPublishLifespanEvent_CarriesValues() {
@@ -7281,7 +7293,7 @@ func (suite *AgentServiceTestSuite) TestValidateAgent_Project() {
 
 func (suite *AgentServiceTestSuite) TestUpdateAgent_Project() {
 	for name, tc := range map[string]struct {
-		req             *model.UpdateAgentRequest
+		req             *tidagent.UpdateAgentRequest
 		storedProjectID string
 		resolver        projectOUValidator
 		ouID            string
@@ -7289,35 +7301,35 @@ func (suite *AgentServiceTestSuite) TestUpdateAgent_Project() {
 		expected        *tidcommon.ServiceError
 	}{
 		"the agent stays in its project": {
-			req:             &model.UpdateAgentRequest{Type: testAgentType},
+			req:             &tidagent.UpdateAgentRequest{Type: testAgentType},
 			storedProjectID: "project-1",
 			resolver:        suite.validating(testOUID, nil),
 			ouID:            testOUID,
 			projectID:       "project-1",
 		},
 		"the agent has no project": {
-			req:  &model.UpdateAgentRequest{Type: testAgentType},
+			req:  &tidagent.UpdateAgentRequest{Type: testAgentType},
 			ouID: testOUID,
 		},
 		"the agent stays in its organization unit": {
-			req:       &model.UpdateAgentRequest{Type: testAgentType, ProjectID: "project-1"},
+			req:       &tidagent.UpdateAgentRequest{Type: testAgentType, ProjectID: "project-1"},
 			resolver:  suite.validating(testOUID, nil),
 			ouID:      testOUID,
 			projectID: "project-1",
 		},
 		"the agent moves within the project": {
-			req:       &model.UpdateAgentRequest{Type: testAgentType, ProjectID: "project-1", OUID: "child-ou"},
+			req:       &tidagent.UpdateAgentRequest{Type: testAgentType, ProjectID: "project-1", OUID: "child-ou"},
 			resolver:  suite.validating("child-ou", nil),
 			ouID:      "child-ou",
 			projectID: "project-1",
 		},
 		"the agent is outside the project": {
-			req:      &model.UpdateAgentRequest{Type: testAgentType, ProjectID: "project-1"},
+			req:      &tidagent.UpdateAgentRequest{Type: testAgentType, ProjectID: "project-1"},
 			resolver: suite.validating(testOUID, &project.ErrorOUNotInProject),
 			expected: &ErrorOUNotInProject,
 		},
 		"an unknown project": {
-			req:      &model.UpdateAgentRequest{Type: testAgentType, ProjectID: "project-1"},
+			req:      &tidagent.UpdateAgentRequest{Type: testAgentType, ProjectID: "project-1"},
 			resolver: suite.validating(testOUID, &project.ErrorProjectNotFound),
 			expected: &ErrorInvalidProject,
 		},
@@ -7503,7 +7515,7 @@ func (suite *AgentServiceTestSuite) TestGetAgentByClientID() {
 }
 
 func (suite *AgentServiceTestSuite) TestGetAgentListByOwner() {
-	ownerQuery := entity.SystemAttributeQuery{
+	ownerQuery := tidentity.SystemAttributeQuery{
 		SystemAttributes: map[string]interface{}{fieldOwnerID: "owner-1"},
 		Attributes:       map[string]interface{}{"name": testAgentName},
 	}

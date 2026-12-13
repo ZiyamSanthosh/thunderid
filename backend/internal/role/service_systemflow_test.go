@@ -9,26 +9,27 @@ import (
 
 	"github.com/stretchr/testify/mock"
 
-	flowcommon "github.com/thunder-id/thunderid/internal/flow/common"
-	oupkg "github.com/thunder-id/thunderid/internal/ou"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
 // recordSystemFlows gives the service a provider that expects exactly times flow runs and records each in
 // order, failing the run of failing with err and sharing the handle of each run that succeeds.
 func (suite *RoleServiceTestSuite) recordSystemFlows(failing string, err *tidcommon.ServiceError,
-	order *[]string, times int) *[]*flowcommon.SystemFlowContext {
-	runs := &[]*flowcommon.SystemFlowContext{}
+	order *[]string, times int) *[]*tidflow.SystemFlowContext {
+	runs := &[]*tidflow.SystemFlowContext{}
 	flows := newSystemFlowProviderMock(suite.T())
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+		func(_ context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 			*tidcommon.ServiceError) {
 			*runs = append(*runs, sysCtx)
 			*order = append(*order, sysCtx.Handle)
 			if sysCtx.Handle == failing {
 				return nil, err
 			}
-			return &flowcommon.SystemFlowResult{RuntimeData: map[string]string{"plan": sysCtx.Handle}}, nil
+			return &tidflow.SystemFlowResult{RuntimeData: map[string]string{"plan": sysCtx.Handle}}, nil
 		}).Times(times)
 	suite.Require().NoError(SetSystemFlowProvider(suite.service, flows))
 	return runs
@@ -41,10 +42,10 @@ func (suite *RoleServiceTestSuite) expectRoleRemoval(order *[]string, deleteErr 
 
 // expectRoleRemovalOf sets up a role that exists and may be deleted with the given assignments, recording
 // its removal in order.
-func (suite *RoleServiceTestSuite) expectRoleRemovalOf(order *[]string, removed []RoleAssignment,
+func (suite *RoleServiceTestSuite) expectRoleRemovalOf(order *[]string, removed []tidrole.RoleAssignment,
 	deleteErr error) {
 	suite.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
 	suite.unmandated()
 	suite.mockSharingService.EXPECT().DeletePoliciesForResource(mock.Anything, RoleSharingType, "role1").
 		Return(nil).Once()
@@ -66,7 +67,7 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_RunsThePreAndPostFlowsAroundTh
 	suite.Nil(err)
 	suite.Equal([]string{systemFlowRoleDeletePre, "assignments", "role", systemFlowRevocationPost}, order)
 	inputs := map[string]string{systemFlowInputRole: "role1"}
-	suite.Equal([]*flowcommon.SystemFlowContext{
+	suite.Equal([]*tidflow.SystemFlowContext{
 		{Handle: systemFlowRoleDeletePre, Inputs: inputs},
 		{Handle: systemFlowRevocationPost, Inputs: inputs,
 			RuntimeData: map[string]string{"plan": systemFlowRoleDeletePre}},
@@ -78,10 +79,10 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_RunsThePreAndPostFlowsAroundTh
 func (suite *RoleServiceTestSuite) TestDeleteRole_HandsThePostFlowTheRemovedHolders() {
 	order := []string{}
 	runs := suite.recordSystemFlows("", nil, &order, 2)
-	suite.expectRoleRemovalOf(&order, []RoleAssignment{
-		{ID: "user-1", Type: assigneeTypeEntity},
-		{ID: "late-group", Type: AssigneeTypeGroup},
-		{ID: "user-2", Type: assigneeTypeEntity},
+	suite.expectRoleRemovalOf(&order, []tidrole.RoleAssignment{
+		{ID: "user-1", Type: tidrole.AssigneeTypeEntity},
+		{ID: "late-group", Type: tidrole.AssigneeTypeGroup},
+		{ID: "user-2", Type: tidrole.AssigneeTypeEntity},
 	}, nil)
 	suite.mockGroupService.On("GetTransitiveMemberEntities", mock.Anything, "late-group").
 		Return([]string{"user-2", "user-3"}, nil).Once()
@@ -102,9 +103,9 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_HandsThePostFlowTheRemovedHold
 // expanded and the delete reads no group's members.
 func (suite *RoleServiceTestSuite) TestDeleteRole_WithoutSystemFlowsExpandsNoRemovedGroup() {
 	order := []string{}
-	suite.expectRoleRemovalOf(&order, []RoleAssignment{
-		{ID: "user-1", Type: assigneeTypeEntity},
-		{ID: "late-group", Type: AssigneeTypeGroup},
+	suite.expectRoleRemovalOf(&order, []tidrole.RoleAssignment{
+		{ID: "user-1", Type: tidrole.AssigneeTypeEntity},
+		{ID: "late-group", Type: tidrole.AssigneeTypeGroup},
 	}, nil)
 
 	err := suite.service.DeleteRole(context.Background(), "role1")
@@ -119,7 +120,11 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_WithoutSystemFlowsExpandsNoRem
 func (suite *RoleServiceTestSuite) TestDeleteRole_UnexpandableRemovedGroupIsReported() {
 	order := []string{}
 	runs := suite.recordSystemFlows("", nil, &order, 2)
-	suite.expectRoleRemovalOf(&order, []RoleAssignment{{ID: "late-group", Type: AssigneeTypeGroup}}, nil)
+	suite.expectRoleRemovalOf(
+		&order,
+		[]tidrole.RoleAssignment{{ID: "late-group", Type: tidrole.AssigneeTypeGroup}},
+		nil,
+	)
 	suite.mockGroupService.On("GetTransitiveMemberEntities", mock.Anything, "late-group").
 		Return(nil, &tidcommon.InternalServerError).Once()
 
@@ -135,7 +140,11 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_UnexpandableRemovedGroupIsRepo
 func (suite *RoleServiceTestSuite) TestDeleteRole_UnexpandableRemovedGroupWithFailedPostFlow() {
 	order := []string{}
 	suite.recordSystemFlows(systemFlowRevocationPost, &tidcommon.InternalServerError, &order, 2)
-	suite.expectRoleRemovalOf(&order, []RoleAssignment{{ID: "late-group", Type: AssigneeTypeGroup}}, nil)
+	suite.expectRoleRemovalOf(
+		&order,
+		[]tidrole.RoleAssignment{{ID: "late-group", Type: tidrole.AssigneeTypeGroup}},
+		nil,
+	)
 	suite.mockGroupService.On("GetTransitiveMemberEntities", mock.Anything, "late-group").
 		Return(nil, &ErrorInvalidRequestFormat).Once()
 
@@ -150,7 +159,7 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_RefusedPreFlowRemovesNothing()
 	order := []string{}
 	suite.recordSystemFlows(systemFlowRoleDeletePre, &ErrorMandatedRoleCannotBeDeleted, &order, 1)
 	suite.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
 
 	err := suite.service.DeleteRole(context.Background(), "role1")
 
@@ -189,7 +198,9 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_FailedPostFlowIsReported() {
 // A role that is already gone runs no flow, so a retry after a partial delete revokes nothing again.
 func (suite *RoleServiceTestSuite) TestDeleteRole_MissingRoleRunsNoFlow() {
 	suite.Require().NoError(SetSystemFlowProvider(suite.service, newSystemFlowProviderMock(suite.T())))
-	suite.mockStore.On("GetRole", mock.Anything, "nonexistent").Return(RoleWithPermissions{}, ErrRoleNotFound).Once()
+	suite.mockStore.On("GetRole", mock.Anything, "nonexistent").
+		Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound).
+		Once()
 
 	err := suite.service.DeleteRole(context.Background(), "nonexistent")
 
@@ -200,20 +211,22 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_MissingRoleRunsNoFlow() {
 // to keep only the next permissions on rs1, while it currently holds the given ones, and returns the
 // provider and the update.
 func (suite *RoleServiceTestSuite) permissionUpdate(current, next []string) (*systemFlowProviderMock,
-	RoleUpdateDetail) {
+	tidrole.RoleUpdateDetail) {
 	flows := newSystemFlowProviderMock(suite.T())
 	suite.Require().NoError(SetSystemFlowProvider(suite.service, flows))
-	request := RoleUpdateDetail{Name: "Role", OUID: "ou1"}
+	request := tidrole.RoleUpdateDetail{Name: "Role", OUID: "ou1"}
 	if len(next) > 0 {
-		request.Permissions = []ResourcePermissions{{ResourceServerID: "rs1", Permissions: next}}
+		request.Permissions = []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: next}}
 		suite.mockResourceService.On("ValidatePermissions", mock.Anything, "rs1", next).
 			Return([]string{}, nil).Once()
 	}
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{
-		ID: "role1", OUID: "ou1", Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: current}},
+	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(tidrole.RoleWithPermissions{
+		ID:          "role1",
+		OUID:        "ou1",
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: current}},
 	}, nil).Once()
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-		Return(oupkg.OrganizationUnit{ID: "ou1"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou1"}, nil)
 	suite.mockStore.On("CheckRoleNameExistsExcludingID", mock.Anything, "ou1", "Role", "role1").Return(false, nil)
 	suite.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, "ou1").
 		Return(nil, nil).Once()
@@ -240,13 +253,13 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_DroppingAPermissionRunsThePreA
 	}
 	shared := map[string]string{"revocationPlan": "plan"}
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything,
-		&flowcommon.SystemFlowContext{Handle: systemFlowRolePermissionRemovalPre, Inputs: inputs}).
-		Run(func(context.Context, *flowcommon.SystemFlowContext) { order = append(order, "pre") }).
-		Return(&flowcommon.SystemFlowResult{RuntimeData: shared}, nil).Once()
+		&tidflow.SystemFlowContext{Handle: systemFlowRolePermissionRemovalPre, Inputs: inputs}).
+		Run(func(context.Context, *tidflow.SystemFlowContext) { order = append(order, "pre") }).
+		Return(&tidflow.SystemFlowResult{RuntimeData: shared}, nil).Once()
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything,
-		&flowcommon.SystemFlowContext{Handle: systemFlowRevocationPost, Inputs: inputs, RuntimeData: shared}).
-		Run(func(context.Context, *flowcommon.SystemFlowContext) { order = append(order, "post") }).
-		Return(&flowcommon.SystemFlowResult{}, nil).Once()
+		&tidflow.SystemFlowContext{Handle: systemFlowRevocationPost, Inputs: inputs, RuntimeData: shared}).
+		Run(func(context.Context, *tidflow.SystemFlowContext) { order = append(order, "post") }).
+		Return(&tidflow.SystemFlowResult{}, nil).Once()
 	suite.mockStore.On("UpdateRole", mock.Anything, "role1", request).
 		Run(func(mock.Arguments) { order = append(order, "write") }).Return(nil)
 
@@ -259,12 +272,12 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_DroppingAPermissionRunsThePreA
 // Dropping every permission hands the pre flow an empty set rather than none.
 func (suite *RoleServiceTestSuite) TestUpdateRole_DroppingEveryPermissionCarriesAnEmptySet() {
 	flows, request := suite.permissionUpdate([]string{"perm1"}, nil)
-	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *flowcommon.SystemFlowContext) bool {
+	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *tidflow.SystemFlowContext) bool {
 		return c.Handle == systemFlowRolePermissionRemovalPre && c.Inputs[systemFlowInputPermissions] == "[]"
-	})).Return(&flowcommon.SystemFlowResult{}, nil).Once()
-	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *flowcommon.SystemFlowContext) bool {
+	})).Return(&tidflow.SystemFlowResult{}, nil).Once()
+	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *tidflow.SystemFlowContext) bool {
 		return c.Handle == systemFlowRevocationPost
-	})).Return(&flowcommon.SystemFlowResult{}, nil).Once()
+	})).Return(&tidflow.SystemFlowResult{}, nil).Once()
 	suite.mockStore.On("UpdateRole", mock.Anything, "role1", request).Return(nil)
 
 	_, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1", request)
@@ -275,10 +288,10 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_DroppingEveryPermissionCarries
 // A post flow that fails after the update is written is reported, not passed over.
 func (suite *RoleServiceTestSuite) TestUpdateRole_FailedPostFlowIsReported() {
 	flows, request := suite.permissionUpdate([]string{"perm1", "perm2"}, []string{"perm1"})
-	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *flowcommon.SystemFlowContext) bool {
+	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *tidflow.SystemFlowContext) bool {
 		return c.Handle == systemFlowRolePermissionRemovalPre
-	})).Return(&flowcommon.SystemFlowResult{}, nil).Once()
-	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *flowcommon.SystemFlowContext) bool {
+	})).Return(&tidflow.SystemFlowResult{}, nil).Once()
+	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *tidflow.SystemFlowContext) bool {
 		return c.Handle == systemFlowRevocationPost
 	})).Return(nil, &tidcommon.InternalServerError).Once()
 	suite.mockStore.On("UpdateRole", mock.Anything, "role1", request).Return(nil)

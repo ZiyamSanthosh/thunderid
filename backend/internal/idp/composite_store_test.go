@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	tididp "github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -147,11 +148,11 @@ func (s *CompositeIDPStoreTestSuite) TestGetIdentityProviderByName_FallsBackToFi
 
 // TestGetIdentityProviderList_MergesAndDeduplicates verifies list merging from both stores
 func (s *CompositeIDPStoreTestSuite) TestGetIdentityProviderList_MergesAndDeduplicates() {
-	dbIDPs := []BasicIDPDTO{
+	dbIDPs := []tididp.BasicIDPDTO{
 		{ID: "db-1", Name: "DB IDP 1", Type: providers.IDPTypeOIDC},
 		{ID: "db-2", Name: "DB IDP 2", Type: providers.IDPTypeOIDC},
 	}
-	fileIDPs := []BasicIDPDTO{
+	fileIDPs := []tididp.BasicIDPDTO{
 		{ID: "file-1", Name: "File IDP 1", Type: providers.IDPTypeOIDC},
 		{ID: "file-2", Name: "File IDP 2", Type: providers.IDPTypeOIDC},
 	}
@@ -165,7 +166,7 @@ func (s *CompositeIDPStoreTestSuite) TestGetIdentityProviderList_MergesAndDedupl
 
 	s.NoError(err)
 	s.Len(result, 4)
-	resultByID := make(map[string]BasicIDPDTO, len(result))
+	resultByID := make(map[string]tididp.BasicIDPDTO, len(result))
 	for _, idp := range result {
 		resultByID[idp.ID] = idp
 	}
@@ -191,11 +192,11 @@ func (s *CompositeIDPStoreTestSuite) TestGetIdentityProviderList_MergesAndDedupl
 
 // TestGetIdentityProviderList_DeduplicatesOnIDConflict verifies deduplication of IDs
 func (s *CompositeIDPStoreTestSuite) TestGetIdentityProviderList_DeduplicatesOnIDConflict() {
-	dbIDPs := []BasicIDPDTO{
+	dbIDPs := []tididp.BasicIDPDTO{
 		{ID: "shared-id", Name: "DB IDP", Type: providers.IDPTypeOIDC},
 		{ID: "db-2", Name: "DB IDP 2", Type: providers.IDPTypeOIDC},
 	}
-	fileIDPs := []BasicIDPDTO{
+	fileIDPs := []tididp.BasicIDPDTO{
 		{ID: "shared-id", Name: "File IDP", Type: providers.IDPTypeOIDC},
 		{ID: "file-2", Name: "File IDP 2", Type: providers.IDPTypeOIDC},
 	}
@@ -209,7 +210,7 @@ func (s *CompositeIDPStoreTestSuite) TestGetIdentityProviderList_DeduplicatesOnI
 
 	s.NoError(err)
 	s.Len(result, 3) // Only 3 unique IDs
-	resultByID := make(map[string]BasicIDPDTO, len(result))
+	resultByID := make(map[string]tididp.BasicIDPDTO, len(result))
 	for _, idp := range result {
 		resultByID[idp.ID] = idp
 	}
@@ -260,13 +261,14 @@ func (s *CompositeIDPStoreTestSuite) TestGetIdentityProviderList_HandlesDBStoreE
 
 // TestGetIdentityProviderList_HandlesFileStoreError verifies error handling
 func (s *CompositeIDPStoreTestSuite) TestGetIdentityProviderList_HandlesFileStoreError() {
-	dbIDPs := []BasicIDPDTO{
+	dbIDPs := []tididp.BasicIDPDTO{
 		{ID: "db-1", Name: "DB IDP 1", Type: providers.IDPTypeOIDC},
 	}
 	s.dbStore.On("GetIdentityProviderListCount", context.Background()).Return(len(dbIDPs), nil)
 	s.fileStore.On("GetIdentityProviderListCount", context.Background()).Return(1, nil)
 	s.dbStore.On("GetIdentityProviderList", context.Background()).Return(dbIDPs, nil)
-	s.fileStore.On("GetIdentityProviderList", context.Background()).Return([]BasicIDPDTO{}, errors.New("File error"))
+	s.fileStore.On("GetIdentityProviderList", context.Background()).
+		Return([]tididp.BasicIDPDTO{}, errors.New("File error"))
 
 	result, err := s.compositeStore.GetIdentityProviderList(context.Background())
 
@@ -313,10 +315,10 @@ func (s *CompositeIDPStoreTestSuite) TestDeleteIdentityProvider_DeletesFromDBSto
 
 // TestMergeAndDeduplicateIDPs_CorrectlyMarksReadOnlyFlags verifies read-only flag assignment
 func (s *CompositeIDPStoreTestSuite) TestMergeAndDeduplicateIDPs_CorrectlyMarksReadOnlyFlags() {
-	dbIDPs := []BasicIDPDTO{
+	dbIDPs := []tididp.BasicIDPDTO{
 		{ID: "db-1", Name: "DB IDP", Type: providers.IDPTypeOIDC},
 	}
-	fileIDPs := []BasicIDPDTO{
+	fileIDPs := []tididp.BasicIDPDTO{
 		{ID: "file-1", Name: "File IDP", Type: providers.IDPTypeOIDC},
 	}
 
@@ -337,10 +339,10 @@ func (s *CompositeIDPStoreTestSuite) TestMergeAndDeduplicateIDPs_CorrectlyMarksR
 
 // TestMergeAndDeduplicateIDPs_PreservesDuplicatesPreference verifies DB precedence over file
 func (s *CompositeIDPStoreTestSuite) TestMergeAndDeduplicateIDPs_PreservesDuplicatesPreference() {
-	dbIDPs := []BasicIDPDTO{
+	dbIDPs := []tididp.BasicIDPDTO{
 		{ID: "shared", Name: "DB Name", Type: providers.IDPTypeOIDC},
 	}
-	fileIDPs := []BasicIDPDTO{
+	fileIDPs := []tididp.BasicIDPDTO{
 		{ID: "shared", Name: "File Name", Type: providers.IDPTypeOIDC},
 	}
 

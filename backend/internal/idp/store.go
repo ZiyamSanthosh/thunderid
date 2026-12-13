@@ -8,11 +8,11 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tididp "github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -21,7 +21,7 @@ var getDBProvider = provider.GetDBProvider
 // idpStoreInterface defines the interface for identity provider store operations.
 type idpStoreInterface interface {
 	CreateIdentityProvider(ctx context.Context, idp providers.IDPDTO) error
-	GetIdentityProviderList(ctx context.Context) ([]BasicIDPDTO, error)
+	GetIdentityProviderList(ctx context.Context) ([]tididp.BasicIDPDTO, error)
 	GetIdentityProviderListCount(ctx context.Context) (int, error)
 	GetIdentityProvider(ctx context.Context, idpID string) (*providers.IDPDTO, error)
 	GetIdentityProviderByName(ctx context.Context, idpName string) (*providers.IDPDTO, error)
@@ -66,7 +66,7 @@ func (s *idpStore) CreateIdentityProvider(ctx context.Context, idp providers.IDP
 
 	var propertiesJSON string
 	if len(idp.Properties) > 0 {
-		propertiesJSON, err = cmodels.SerializePropertiesToJSONObject(idp.Properties)
+		propertiesJSON, err = providers.SerializePropertiesToJSONObject(idp.Properties)
 		if err != nil {
 			return fmt.Errorf("failed to serialize properties to JSON: %w", err)
 		}
@@ -89,7 +89,7 @@ func (s *idpStore) CreateIdentityProvider(ctx context.Context, idp providers.IDP
 }
 
 // GetIdentityProviderList retrieves a list of IdPs from the database.
-func (s *idpStore) GetIdentityProviderList(ctx context.Context) ([]BasicIDPDTO, error) {
+func (s *idpStore) GetIdentityProviderList(ctx context.Context) ([]tididp.BasicIDPDTO, error) {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)
@@ -102,7 +102,7 @@ func (s *idpStore) GetIdentityProviderList(ctx context.Context) ([]BasicIDPDTO, 
 
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "IdPStore"))
 
-	idpList := make([]BasicIDPDTO, 0)
+	idpList := make([]tididp.BasicIDPDTO, 0)
 	for _, row := range results {
 		idp, err := buildIDPFromResultRow(row)
 		if err != nil {
@@ -182,7 +182,7 @@ func (s *idpStore) GetIdentityProvidersByProperty(ctx context.Context,
 			return nil, fmt.Errorf("failed to build idp from result row: %w", err)
 		}
 
-		var properties []cmodels.Property
+		var properties []providers.Property
 		var propertiesJSON string
 		switch v := row["properties"].(type) {
 		case string:
@@ -191,7 +191,7 @@ func (s *idpStore) GetIdentityProvidersByProperty(ctx context.Context,
 			propertiesJSON = string(v)
 		}
 		if propertiesJSON != "" {
-			properties, err = cmodels.DeserializePropertiesFromJSONObject(propertiesJSON)
+			properties, err = providers.DeserializePropertiesFromJSONObject(propertiesJSON)
 			if err != nil {
 				return nil, fmt.Errorf("failed to deserialize properties from JSON: %w", err)
 			}
@@ -240,7 +240,7 @@ func (s *idpStore) getIDP(ctx context.Context, query dbmodel.DBQuery, identifier
 		return nil, fmt.Errorf("failed to build idp from result row: %w", err)
 	}
 
-	var properties []cmodels.Property
+	var properties []providers.Property
 	var propertiesJSON string
 
 	// Handle both string and []byte types for properties
@@ -253,7 +253,7 @@ func (s *idpStore) getIDP(ctx context.Context, query dbmodel.DBQuery, identifier
 
 	if propertiesJSON != "" {
 		var err error
-		properties, err = cmodels.DeserializePropertiesFromJSONObject(propertiesJSON)
+		properties, err = providers.DeserializePropertiesFromJSONObject(propertiesJSON)
 		if err != nil {
 			return nil, fmt.Errorf("failed to deserialize properties from JSON: %w", err)
 		}
@@ -286,7 +286,7 @@ func (s *idpStore) UpdateIdentityProvider(ctx context.Context, idp *providers.ID
 
 	var propertiesJSON string
 	if len(idp.Properties) > 0 {
-		propertiesJSON, err = cmodels.SerializePropertiesToJSONObject(idp.Properties)
+		propertiesJSON, err = providers.SerializePropertiesToJSONObject(idp.Properties)
 		if err != nil {
 			return fmt.Errorf("failed to serialize properties to JSON: %w", err)
 		}
@@ -327,7 +327,7 @@ func (s *idpStore) DeleteIdentityProvider(ctx context.Context, id string) error 
 	return nil
 }
 
-func buildIDPFromResultRow(row map[string]interface{}) (*BasicIDPDTO, error) {
+func buildIDPFromResultRow(row map[string]interface{}) (*tididp.BasicIDPDTO, error) {
 	idpID, ok := row["id"].(string)
 	if !ok {
 		return nil, fmt.Errorf("failed to parse id as string")
@@ -353,7 +353,7 @@ func buildIDPFromResultRow(row map[string]interface{}) (*BasicIDPDTO, error) {
 		return nil, fmt.Errorf("failed to parse ou_id as string")
 	}
 
-	idp := BasicIDPDTO{
+	idp := tididp.BasicIDPDTO{
 		ID:          idpID,
 		Name:        idpName,
 		Description: idpDescription,
@@ -379,7 +379,7 @@ func idJagEnabledFromRow(ctx context.Context, logger *log.Logger, idpID string, 
 		return nil
 	}
 
-	properties, err := cmodels.DeserializePropertiesFromJSONObject(propertiesJSON)
+	properties, err := providers.DeserializePropertiesFromJSONObject(propertiesJSON)
 	if err != nil {
 		logger.Warn(ctx, "Failed to deserialize IDP properties; omitting idJagEnabled flag",
 			log.String(log.LoggerKeyIDPID, idpID), log.Error(err))

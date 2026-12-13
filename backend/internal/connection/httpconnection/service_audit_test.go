@@ -14,12 +14,14 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
 	"github.com/thunder-id/thunderid/tests/mocks/oumock"
@@ -105,7 +107,7 @@ func (s *HTTPConnectionServiceAuditTestSuite) newService(bus eventbus.EventBusIn
 	ouService.On("ResolveOwner", mock.Anything, "ou-1", "", mock.Anything).Return("ou-1", nil).Maybe()
 	ouService.EXPECT().ResolveOwnerForUpdate(mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything).RunAndReturn(func(
-		_ context.Context, _, _, currentID string, _ ou.OwnerErrors,
+		_ context.Context, _, _, currentID string, _ tidou.OwnerErrors,
 	) (string, *tidcommon.ServiceError) {
 		return currentID, nil
 	}).Maybe()
@@ -113,7 +115,7 @@ func (s *HTTPConnectionServiceAuditTestSuite) newService(bus eventbus.EventBusIn
 	total := 0
 	registry := resourcedependencymock.NewRegistryMock(s.T())
 	registry.EXPECT().GetDependencies(mock.Anything, resourcedependency.ResourceTypeHTTPConnection, mock.Anything).
-		Return(&resourcedependency.DependenciesResponse{TotalResults: &total, Summary: map[string]int{}}, nil).
+		Return(&tidservices.DependenciesResponse{TotalResults: &total, Summary: map[string]int{}}, nil).
 		Maybe()
 	service.SetDependencyRegistry(registry)
 	return service
@@ -126,10 +128,10 @@ func adminContext() context.Context {
 }
 
 // auditedConnection is a connection that authenticates with a password and sends a tenant header.
-func (s *HTTPConnectionServiceAuditTestSuite) auditedConnection() HTTPConnection {
-	return HTTPConnection{
+func (s *HTTPConnectionServiceAuditTestSuite) auditedConnection() tidhttpconnection.HTTPConnection {
+	return tidhttpconnection.HTTPConnection{
 		OUID: "ou-1", Name: testAuditName, URL: testAuditURL,
-		Headers:        []Header{{Name: "X-Tenant", Value: testAuditHeaderValue}},
+		Headers:        []tidhttpconnection.Header{{Name: "X-Tenant", Value: testAuditHeaderValue}},
 		AuthProperties: basicAuthProperties(s.T()),
 	}
 }
@@ -163,25 +165,25 @@ func (s *HTTPConnectionServiceAuditTestSuite) requireOnlyEvent(events []publishe
 func (s *HTTPConnectionServiceAuditTestSuite) TestCreateHTTPConnection_PublishesOneEventPerAttempt() {
 	cases := []struct {
 		name    string
-		mutate  func(*HTTPConnection)
+		mutate  func(*tidhttpconnection.HTTPConnection)
 		arrange func()
 		outcome audit.Outcome
 	}{
 		{
 			name:    "the connection is created",
-			mutate:  func(*HTTPConnection) {},
+			mutate:  func(*tidhttpconnection.HTTPConnection) {},
 			arrange: func() { s.store.On("CreateHTTPConnection", mock.Anything, mock.Anything).Return(nil).Once() },
 			outcome: audit.OutcomeSucceeded,
 		},
 		{
 			name:    "the request has no name",
-			mutate:  func(connection *HTTPConnection) { connection.Name = "" },
+			mutate:  func(connection *tidhttpconnection.HTTPConnection) { connection.Name = "" },
 			arrange: func() {},
 			outcome: audit.OutcomeFailed("con_1017"),
 		},
 		{
 			name:   "the name is taken",
-			mutate: func(*HTTPConnection) {},
+			mutate: func(*tidhttpconnection.HTTPConnection) {},
 			arrange: func() {
 				s.store.On("CreateHTTPConnection", mock.Anything, mock.Anything).Return(errNameConflict).Once()
 			},
@@ -231,7 +233,7 @@ func (s *HTTPConnectionServiceAuditTestSuite) TestUpdateHTTPConnection_Publishes
 			name: "the connection does not exist",
 			arrange: func() {
 				s.store.On("GetHTTPConnection", mock.Anything, testAuditConnectionID).
-					Return((*HTTPConnection)(nil), nil)
+					Return((*tidhttpconnection.HTTPConnection)(nil), nil)
 			},
 			outcome: audit.OutcomeFailed("con_1015"),
 		},

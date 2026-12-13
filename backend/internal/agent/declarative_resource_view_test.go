@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
-	"github.com/thunder-id/thunderid/internal/agent/model"
 	authnprovidercm "github.com/thunder-id/thunderid/internal/authnprovider/common"
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -25,7 +25,7 @@ func viewDocument(t *testing.T, content string) *yaml.Node {
 
 // An exported agent is shown as a read returns it, with its references as they are and no secret.
 func TestViewResourceShowsAnExportedAgentAsItsRead(t *testing.T) {
-	exported, err := yaml.Marshal(&model.AgentGetResponse{
+	exported, err := yaml.Marshal(&tidagent.AgentGetResponse{
 		ID: "agent-1", OUID: "ou-1", Type: "default",
 		AttributesYAML: map[string]interface{}{"name": "Planner", "team": "ops"},
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{{
@@ -42,7 +42,7 @@ func TestViewResourceShowsAnExportedAgentAsItsRead(t *testing.T) {
 		viewDocument(t, "resource_type: agent\n"+string(exported)))
 
 	require.NoError(t, err)
-	a, ok := view.(*model.AgentGetResponse)
+	a, ok := view.(*tidagent.AgentGetResponse)
 	require.True(t, ok)
 	assert.Equal(t, "agent-1", a.ID)
 	assert.Equal(t, "ou-1", a.OUID)
@@ -60,11 +60,11 @@ func TestViewResourceReportsTheLifespanAsItsRead(t *testing.T) {
 		name       string
 		validUntil string
 		wantDate   string
-		wantPhase  model.LifespanPhase
+		wantPhase  tidagent.LifespanPhase
 	}{
-		{"unbounded sentinel", authnprovidercm.UnboundedValidUntil, "", model.LifespanPhaseUnbounded},
-		{"future", "2099-01-01T00:00:00Z", "2099-01-01T00:00:00Z", model.LifespanPhaseActive},
-		{"past", "2020-01-01T00:00:00Z", "2020-01-01T00:00:00Z", model.LifespanPhaseExpired},
+		{"unbounded sentinel", authnprovidercm.UnboundedValidUntil, "", tidagent.LifespanPhaseUnbounded},
+		{"future", "2099-01-01T00:00:00Z", "2099-01-01T00:00:00Z", tidagent.LifespanPhaseActive},
+		{"past", "2020-01-01T00:00:00Z", "2020-01-01T00:00:00Z", tidagent.LifespanPhaseExpired},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -72,7 +72,7 @@ func TestViewResourceReportsTheLifespanAsItsRead(t *testing.T) {
 				"resource_type: agent\nid: agent-1\nvalidUntil: \""+tc.validUntil+"\"\n"))
 
 			require.NoError(t, err)
-			a := view.(*model.AgentGetResponse)
+			a := view.(*tidagent.AgentGetResponse)
 			assert.Equal(t, tc.wantDate, a.ValidUntil)
 			require.NotNil(t, a.Lifespan)
 			assert.Equal(t, tc.wantPhase, a.Lifespan.Phase)
@@ -86,7 +86,7 @@ func TestViewResourceWithoutALifespanReportsNone(t *testing.T) {
 		viewDocument(t, "resource_type: agent\nid: agent-1\n"))
 
 	require.NoError(t, err)
-	assert.Nil(t, view.(*model.AgentGetResponse).Lifespan)
+	assert.Nil(t, view.(*tidagent.AgentGetResponse).Lifespan)
 }
 
 // A document that is not an agent is refused.

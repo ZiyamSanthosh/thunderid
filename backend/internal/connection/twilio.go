@@ -5,7 +5,8 @@ package connection //nolint:dupl // twilio mirrors vonage's shape, kept distinct
 
 import (
 	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // twilioConnectionRequest is the create/update payload for a Twilio SMS connection.
@@ -32,8 +33,8 @@ type twilioConnectionResponse struct {
 	connectionOwnership
 }
 
-func twilioToSenderDTO(req twilioConnectionRequest) (*ncommon.NotificationSenderDTO, error) {
-	var props []cmodels.Property
+func twilioToSenderDTO(req twilioConnectionRequest) (*tidnotificationsender.NotificationSenderDTO, error) {
+	var props []providers.Property
 	var err error
 	if props, err = appendProperty(props, ncommon.TwilioPropKeyAccountSID, req.AccountSID, false); err != nil {
 		return nil, err
@@ -44,17 +45,17 @@ func twilioToSenderDTO(req twilioConnectionRequest) (*ncommon.NotificationSender
 	if props, err = appendProperty(props, ncommon.TwilioPropKeySenderID, req.SenderID, false); err != nil {
 		return nil, err
 	}
-	return &ncommon.NotificationSenderDTO{
+	return &tidnotificationsender.NotificationSenderDTO{
 		Name:        req.Name,
 		Description: req.Description,
 		OUID:        req.OUID,
-		Type:        ncommon.NotificationSenderTypeMessage,
-		Provider:    ncommon.NotificationProviderTypeTwilio,
+		Type:        tidnotificationsender.NotificationSenderTypeMessage,
+		Provider:    tidnotificationsender.NotificationProviderTypeTwilio,
 		Properties:  props,
 	}, nil
 }
 
-func twilioFromSenderDTO(dto ncommon.NotificationSenderDTO) (twilioConnectionResponse, error) {
+func twilioFromSenderDTO(dto tidnotificationsender.NotificationSenderDTO) (twilioConnectionResponse, error) {
 	values, err := propertyValues(dto.Properties)
 	if err != nil {
 		return twilioConnectionResponse{}, err
@@ -64,7 +65,7 @@ func twilioFromSenderDTO(dto ncommon.NotificationSenderDTO) (twilioConnectionRes
 		Name:        dto.Name,
 		Description: dto.Description,
 		OUID:        dto.OUID,
-		Type:        string(ncommon.NotificationProviderTypeTwilio),
+		Type:        string(tidnotificationsender.NotificationProviderTypeTwilio),
 		AccountSID:  values[ncommon.TwilioPropKeyAccountSID],
 		AuthToken:   values[ncommon.TwilioPropKeyAuthToken],
 		SenderID:    values[ncommon.TwilioPropKeySenderID],

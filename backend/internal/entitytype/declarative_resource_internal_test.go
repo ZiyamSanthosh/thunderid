@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/assert"
@@ -27,13 +28,13 @@ import (
 func TestValidateEntityType(t *testing.T) {
 	testCases := []struct {
 		name    string
-		schema  *EntityType
+		schema  *tidentitytype.EntityType
 		wantErr bool
 		errMsg  string
 	}{
 		{
 			name: "valid schema",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "valid-schema",
 				DisplayName: "Valid Schema",
@@ -44,7 +45,7 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "missing handle",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "",
 				DisplayName: "Valid Schema",
@@ -55,7 +56,7 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "whitespace only handle",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "   ",
 				DisplayName: "Valid Schema",
@@ -66,7 +67,7 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "uppercase handle",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "Employee",
 				DisplayName: "Employee",
@@ -77,7 +78,7 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "handle with space",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "my type",
 				DisplayName: "My Type",
@@ -88,7 +89,7 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "handle starting with a hyphen",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "-employee",
 				DisplayName: "Employee",
@@ -99,7 +100,7 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "handle ending with an underscore",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "employee_",
 				DisplayName: "Employee",
@@ -110,7 +111,7 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "handle longer than 100 characters",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      strings.Repeat("a", 101),
 				DisplayName: "Employee",
@@ -121,7 +122,7 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "single character handle",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "e",
 				DisplayName: "Employee",
@@ -132,7 +133,7 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "handle with hyphens and underscores",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "e-1_x",
 				DisplayName: "Employee",
@@ -143,7 +144,7 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "missing display name",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "valid-schema",
 				DisplayName: "",
@@ -154,7 +155,7 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "whitespace only display name",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "valid-schema",
 				DisplayName: "   ",
@@ -165,7 +166,7 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "missing ID",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "",
 				Handle:      "valid-schema",
 				DisplayName: "Valid Schema",
@@ -176,7 +177,7 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "whitespace only ID",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "   ",
 				Handle:      "valid-schema",
 				DisplayName: "Valid Schema",
@@ -187,7 +188,7 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "missing organization unit ID",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "valid-schema",
 				DisplayName: "Valid Schema",
@@ -198,7 +199,7 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "whitespace only organization unit ID",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "valid-schema",
 				DisplayName: "Valid Schema",
@@ -209,7 +210,7 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "invalid schema JSON",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "invalid-schema",
 				DisplayName: "Invalid Schema",
@@ -221,33 +222,33 @@ func TestValidateEntityType(t *testing.T) {
 		},
 		{
 			name: "multiple contacts without primary allowed",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "valid-schema",
 				DisplayName: "Valid Schema",
 				OUID:        "ou-1",
-				Category:    TypeCategoryUser,
+				Category:    tidentitytype.TypeCategoryUser,
 				Schema:      json.RawMessage(`{"work":{"type":"email"},"recovery":{"type":"email"}}`),
 			},
 			wantErr: false,
 		},
 		{
 			name: "agent primary contact rejected",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:               "schema-1",
 				Handle:           "valid-schema",
 				DisplayName:      "Valid Schema",
 				OUID:             "ou-1",
-				Category:         TypeCategoryAgent,
+				Category:         tidentitytype.TypeCategoryAgent,
 				Schema:           json.RawMessage(`{"work":{"type":"email"}}`),
-				SystemAttributes: &SystemAttributes{PrimaryEmail: "work"},
+				SystemAttributes: &tidentitytype.SystemAttributes{PrimaryEmail: "work"},
 			},
 			wantErr: true,
 			errMsg:  "invalid system attributes",
 		},
 		{
 			name: "empty schema definition rejected",
-			schema: &EntityType{
+			schema: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "valid-schema",
 				DisplayName: "Valid Schema",
@@ -277,7 +278,7 @@ func TestValidateEntityType(t *testing.T) {
 func TestValidateEntityTypeWrapper(t *testing.T) {
 	t.Run("valid type", func(t *testing.T) {
 		mockSvc := NewEntityTypeServiceInterfaceMock(t)
-		schema := &EntityType{
+		schema := &tidentitytype.EntityType{
 			ID:          "schema-1",
 			Handle:      "valid-schema",
 			DisplayName: "Valid Schema",
@@ -295,7 +296,7 @@ func TestValidateEntityTypeWrapper(t *testing.T) {
 
 	t.Run("ou_handle resolved by service", func(t *testing.T) {
 		mockSvc := NewEntityTypeServiceInterfaceMock(t)
-		schema := &EntityType{
+		schema := &tidentitytype.EntityType{
 			ID:          "schema-1",
 			Handle:      "valid-schema",
 			DisplayName: "Valid Schema",
@@ -304,7 +305,7 @@ func TestValidateEntityTypeWrapper(t *testing.T) {
 		}
 
 		mockSvc.EXPECT().ResolveEntityTypeHandles(mock.Anything, schema).
-			RunAndReturn(func(_ context.Context, et *EntityType) *tidcommon.ServiceError {
+			RunAndReturn(func(_ context.Context, et *tidentitytype.EntityType) *tidcommon.ServiceError {
 				et.OUID = "ou-resolved"
 				return nil
 			}).Once()
@@ -318,7 +319,7 @@ func TestValidateEntityTypeWrapper(t *testing.T) {
 
 	t.Run("ou_handle not found", func(t *testing.T) {
 		mockSvc := NewEntityTypeServiceInterfaceMock(t)
-		schema := &EntityType{
+		schema := &tidentitytype.EntityType{
 			ID:          "schema-1",
 			Handle:      "valid-schema",
 			DisplayName: "Valid Schema",
@@ -353,7 +354,7 @@ func TestParseToEntityTypeDTO(t *testing.T) {
 	testCases := []struct {
 		name           string
 		yaml           string
-		want           *EntityType
+		want           *tidentitytype.EntityType
 		wantErr        bool
 		errMsg         string
 		validateSchema bool
@@ -368,7 +369,7 @@ ouId: ou-1
 allowSelfRegistration: true
 schema: '{"type": "object"}'
 `,
-			want: &EntityType{
+			want: &tidentitytype.EntityType{
 				ID:                    "schema-1",
 				Handle:                "test-schema",
 				DisplayName:           "Test Schema",
@@ -387,7 +388,7 @@ displayName: Minimal Schema
 ouId: ou-1
 schema: '{}'
 `,
-			want: &EntityType{
+			want: &tidentitytype.EntityType{
 				ID:                    "schema-2",
 				Handle:                "minimal-schema",
 				DisplayName:           "Minimal Schema",
@@ -428,7 +429,7 @@ schema:
     type: string
     required: true
 `,
-			want: &EntityType{
+			want: &tidentitytype.EntityType{
 				ID:          "schema-1",
 				Handle:      "test-schema",
 				DisplayName: "Test Schema",
@@ -494,7 +495,7 @@ schema: '{"type": "object"}'
 	result, err := parseToEntityTypeDTOWrapper([]byte(yaml))
 
 	assert.NoError(t, err)
-	schema, ok := result.(*EntityType)
+	schema, ok := result.(*tidentitytype.EntityType)
 	assert.True(t, ok)
 	assert.Equal(t, "schema-1", schema.ID)
 	assert.Equal(t, "test-schema", schema.Handle)
@@ -568,10 +569,10 @@ func TestLoadDeclarativeResources(t *testing.T) {
 func TestGetAllResourceIDs_WithReadOnlyFilter(t *testing.T) {
 	mockService := NewEntityTypeServiceInterfaceMock(t)
 
-	exporter := newEntityTypeExporter(mockService, TypeCategoryUser)
+	exporter := newEntityTypeExporter(mockService, tidentitytype.TypeCategoryUser)
 
-	response := &EntityTypeListResponse{
-		Types: []EntityTypeListItem{
+	response := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{
 			// Mutable - should be included
 			{ID: "schema1", Handle: "schema-1", DisplayName: "Schema 1", IsReadOnly: false},
 			// Immutable - should be excluded
@@ -583,7 +584,7 @@ func TestGetAllResourceIDs_WithReadOnlyFilter(t *testing.T) {
 
 	mockService.On("GetEntityTypeList", mock.Anything, mock.Anything, 100, 0, false).Return(response, nil).Once()
 	mockService.On("GetEntityTypeList", mock.Anything, mock.Anything, 100, 3, false).
-		Return(&EntityTypeListResponse{Types: []EntityTypeListItem{}}, nil).Once()
+		Return(&tidentitytype.EntityTypeListResponse{Types: []tidentitytype.EntityTypeListItem{}}, nil).Once()
 
 	ids, err := exporter.GetAllResourceIDs(context.Background())
 
@@ -623,7 +624,7 @@ func TestLoadDeclarativeResources_WithNilService(t *testing.T) {
 
 // TestValidateUniqueDeclarativeHandles tests handle uniqueness across declarative entity types.
 func TestValidateUniqueDeclarativeHandles(t *testing.T) {
-	newStore := func(t *testing.T, types ...EntityType) *entityTypeFileBasedStore {
+	newStore := func(t *testing.T, types ...tidentitytype.EntityType) *entityTypeFileBasedStore {
 		store, ok := newEntityTypeFileBasedStoreForTest().(*entityTypeFileBasedStore)
 		assert.True(t, ok)
 		for _, et := range types {
@@ -637,26 +638,64 @@ func TestValidateUniqueDeclarativeHandles(t *testing.T) {
 	})
 
 	t.Run("distinct handles", func(t *testing.T) {
-		store := newStore(t,
-			EntityType{ID: "t1", Category: TypeCategoryUser, Handle: "employee", DisplayName: "Employee"},
-			EntityType{ID: "t2", Category: TypeCategoryUser, Handle: "customer", DisplayName: "Customer"},
-			EntityType{ID: "t3", Category: TypeCategoryAgent, Handle: "default", DisplayName: "Default"},
+		store := newStore(
+			t,
+			tidentitytype.EntityType{
+				ID:          "t1",
+				Category:    tidentitytype.TypeCategoryUser,
+				Handle:      "employee",
+				DisplayName: "Employee",
+			},
+			tidentitytype.EntityType{
+				ID:          "t2",
+				Category:    tidentitytype.TypeCategoryUser,
+				Handle:      "customer",
+				DisplayName: "Customer",
+			},
+			tidentitytype.EntityType{
+				ID:          "t3",
+				Category:    tidentitytype.TypeCategoryAgent,
+				Handle:      "default",
+				DisplayName: "Default",
+			},
 		)
 		assert.NoError(t, validateUniqueDeclarativeHandles(store, nil))
 	})
 
 	t.Run("same display name is allowed", func(t *testing.T) {
-		store := newStore(t,
-			EntityType{ID: "t1", Category: TypeCategoryUser, Handle: "employee", DisplayName: "Person"},
-			EntityType{ID: "t2", Category: TypeCategoryUser, Handle: "customer", DisplayName: "Person"},
+		store := newStore(
+			t,
+			tidentitytype.EntityType{
+				ID:          "t1",
+				Category:    tidentitytype.TypeCategoryUser,
+				Handle:      "employee",
+				DisplayName: "Person",
+			},
+			tidentitytype.EntityType{
+				ID:          "t2",
+				Category:    tidentitytype.TypeCategoryUser,
+				Handle:      "customer",
+				DisplayName: "Person",
+			},
 		)
 		assert.NoError(t, validateUniqueDeclarativeHandles(store, nil))
 	})
 
 	t.Run("duplicate handle in the same category", func(t *testing.T) {
-		store := newStore(t,
-			EntityType{ID: "t1", Category: TypeCategoryUser, Handle: "employee", DisplayName: "Employee"},
-			EntityType{ID: "t2", Category: TypeCategoryUser, Handle: "employee", DisplayName: "Employee 2"},
+		store := newStore(
+			t,
+			tidentitytype.EntityType{
+				ID:          "t1",
+				Category:    tidentitytype.TypeCategoryUser,
+				Handle:      "employee",
+				DisplayName: "Employee",
+			},
+			tidentitytype.EntityType{
+				ID:          "t2",
+				Category:    tidentitytype.TypeCategoryUser,
+				Handle:      "employee",
+				DisplayName: "Employee 2",
+			},
 		)
 		err := validateUniqueDeclarativeHandles(store, nil)
 		assert.Error(t, err)
@@ -664,39 +703,71 @@ func TestValidateUniqueDeclarativeHandles(t *testing.T) {
 	})
 
 	t.Run("same handle in user and agent categories is allowed", func(t *testing.T) {
-		store := newStore(t,
-			EntityType{ID: "t1", Category: TypeCategoryUser, Handle: "default", DisplayName: "Default User"},
-			EntityType{ID: "t2", Category: TypeCategoryAgent, Handle: "default", DisplayName: "Default Agent"},
+		store := newStore(
+			t,
+			tidentitytype.EntityType{
+				ID:          "t1",
+				Category:    tidentitytype.TypeCategoryUser,
+				Handle:      "default",
+				DisplayName: "Default User",
+			},
+			tidentitytype.EntityType{
+				ID:          "t2",
+				Category:    tidentitytype.TypeCategoryAgent,
+				Handle:      "default",
+				DisplayName: "Default Agent",
+			},
 		)
 		assert.NoError(t, validateUniqueDeclarativeHandles(store, nil))
 	})
 
 	t.Run("handle not used in the DB store", func(t *testing.T) {
-		store := newStore(t,
-			EntityType{ID: "t1", Category: TypeCategoryUser, Handle: "employee", DisplayName: "Employee"})
+		store := newStore(
+			t,
+			tidentitytype.EntityType{
+				ID:          "t1",
+				Category:    tidentitytype.TypeCategoryUser,
+				Handle:      "employee",
+				DisplayName: "Employee",
+			},
+		)
 		dbStore := newEntityTypeStoreInterfaceMock(t)
-		dbStore.On("GetEntityTypeByHandle", mock.Anything, TypeCategoryUser, "employee").
-			Return(EntityType{}, ErrEntityTypeNotFound).Once()
+		dbStore.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "employee").
+			Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
 		assert.NoError(t, validateUniqueDeclarativeHandles(store, dbStore))
 	})
 
 	t.Run("handle already used in the DB store", func(t *testing.T) {
-		store := newStore(t,
-			EntityType{ID: "t1", Category: TypeCategoryUser, Handle: "employee", DisplayName: "Employee"})
+		store := newStore(
+			t,
+			tidentitytype.EntityType{
+				ID:          "t1",
+				Category:    tidentitytype.TypeCategoryUser,
+				Handle:      "employee",
+				DisplayName: "Employee",
+			},
+		)
 		dbStore := newEntityTypeStoreInterfaceMock(t)
-		dbStore.On("GetEntityTypeByHandle", mock.Anything, TypeCategoryUser, "employee").
-			Return(EntityType{ID: "db-1", Handle: "employee"}, nil).Once()
+		dbStore.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "employee").
+			Return(tidentitytype.EntityType{ID: "db-1", Handle: "employee"}, nil).Once()
 		err := validateUniqueDeclarativeHandles(store, dbStore)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "handle already used in the database store")
 	})
 
 	t.Run("DB store lookup fails", func(t *testing.T) {
-		store := newStore(t,
-			EntityType{ID: "t1", Category: TypeCategoryUser, Handle: "employee", DisplayName: "Employee"})
+		store := newStore(
+			t,
+			tidentitytype.EntityType{
+				ID:          "t1",
+				Category:    tidentitytype.TypeCategoryUser,
+				Handle:      "employee",
+				DisplayName: "Employee",
+			},
+		)
 		dbStore := newEntityTypeStoreInterfaceMock(t)
-		dbStore.On("GetEntityTypeByHandle", mock.Anything, TypeCategoryUser, "employee").
-			Return(EntityType{}, errors.New("db error")).Once()
+		dbStore.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "employee").
+			Return(tidentitytype.EntityType{}, errors.New("db error")).Once()
 		err := validateUniqueDeclarativeHandles(store, dbStore)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to check for duplicate entity type handle")
@@ -745,7 +816,7 @@ func TestLoadDeclarativeResources_RejectsDuplicateHandlesAcrossFiles(t *testing.
 // TestValidateOneDeclarativeAgentTypePerOU tests that an organization unit holds at most one agent type
 // across declarative entity types and, in composite mode, the DB store.
 func TestValidateOneDeclarativeAgentTypePerOU(t *testing.T) {
-	newStore := func(t *testing.T, types ...EntityType) *entityTypeFileBasedStore {
+	newStore := func(t *testing.T, types ...tidentitytype.EntityType) *entityTypeFileBasedStore {
 		store, ok := newEntityTypeFileBasedStoreForTest().(*entityTypeFileBasedStore)
 		assert.True(t, ok)
 		for _, et := range types {
@@ -755,26 +826,64 @@ func TestValidateOneDeclarativeAgentTypePerOU(t *testing.T) {
 	}
 
 	t.Run("agent types in different organization units", func(t *testing.T) {
-		store := newStore(t,
-			EntityType{ID: "t1", Category: TypeCategoryAgent, Handle: "default", OUID: "ou-1"},
-			EntityType{ID: "t2", Category: TypeCategoryAgent, Handle: "tools", OUID: "ou-2"},
+		store := newStore(
+			t,
+			tidentitytype.EntityType{
+				ID:       "t1",
+				Category: tidentitytype.TypeCategoryAgent,
+				Handle:   "default",
+				OUID:     "ou-1",
+			},
+			tidentitytype.EntityType{
+				ID:       "t2",
+				Category: tidentitytype.TypeCategoryAgent,
+				Handle:   "tools",
+				OUID:     "ou-2",
+			},
 		)
 		assert.NoError(t, validateOneDeclarativeAgentTypePerOU(store, nil))
 	})
 
 	t.Run("user types share an organization unit with each other and an agent type", func(t *testing.T) {
-		store := newStore(t,
-			EntityType{ID: "t1", Category: TypeCategoryUser, Handle: "employee", OUID: "ou-1"},
-			EntityType{ID: "t2", Category: TypeCategoryUser, Handle: "customer", OUID: "ou-1"},
-			EntityType{ID: "t3", Category: TypeCategoryAgent, Handle: "default", OUID: "ou-1"},
+		store := newStore(
+			t,
+			tidentitytype.EntityType{
+				ID:       "t1",
+				Category: tidentitytype.TypeCategoryUser,
+				Handle:   "employee",
+				OUID:     "ou-1",
+			},
+			tidentitytype.EntityType{
+				ID:       "t2",
+				Category: tidentitytype.TypeCategoryUser,
+				Handle:   "customer",
+				OUID:     "ou-1",
+			},
+			tidentitytype.EntityType{
+				ID:       "t3",
+				Category: tidentitytype.TypeCategoryAgent,
+				Handle:   "default",
+				OUID:     "ou-1",
+			},
 		)
 		assert.NoError(t, validateOneDeclarativeAgentTypePerOU(store, nil))
 	})
 
 	t.Run("two agent types in the same organization unit", func(t *testing.T) {
-		store := newStore(t,
-			EntityType{ID: "t1", Category: TypeCategoryAgent, Handle: "default", OUID: "ou-1"},
-			EntityType{ID: "t2", Category: TypeCategoryAgent, Handle: "tools", OUID: "ou-1"},
+		store := newStore(
+			t,
+			tidentitytype.EntityType{
+				ID:       "t1",
+				Category: tidentitytype.TypeCategoryAgent,
+				Handle:   "default",
+				OUID:     "ou-1",
+			},
+			tidentitytype.EntityType{
+				ID:       "t2",
+				Category: tidentitytype.TypeCategoryAgent,
+				Handle:   "tools",
+				OUID:     "ou-1",
+			},
 		)
 		err := validateOneDeclarativeAgentTypePerOU(store, nil)
 		assert.Error(t, err)
@@ -782,30 +891,51 @@ func TestValidateOneDeclarativeAgentTypePerOU(t *testing.T) {
 	})
 
 	t.Run("organization unit has no agent type in the DB store", func(t *testing.T) {
-		store := newStore(t,
-			EntityType{ID: "t1", Category: TypeCategoryAgent, Handle: "tools", OUID: "ou-1"})
+		store := newStore(
+			t,
+			tidentitytype.EntityType{
+				ID:       "t1",
+				Category: tidentitytype.TypeCategoryAgent,
+				Handle:   "tools",
+				OUID:     "ou-1",
+			},
+		)
 		dbStore := newEntityTypeStoreInterfaceMock(t)
-		dbStore.On("GetEntityTypeListByOUIDs", mock.Anything, TypeCategoryAgent, []string{"ou-1"},
-			1, 0).Return([]EntityTypeListItem{}, nil).Once()
+		dbStore.On("GetEntityTypeListByOUIDs", mock.Anything, tidentitytype.TypeCategoryAgent, []string{"ou-1"},
+			1, 0).Return([]tidentitytype.EntityTypeListItem{}, nil).Once()
 		assert.NoError(t, validateOneDeclarativeAgentTypePerOU(store, dbStore))
 	})
 
 	t.Run("organization unit already has an agent type in the DB store", func(t *testing.T) {
-		store := newStore(t,
-			EntityType{ID: "t1", Category: TypeCategoryAgent, Handle: "tools", OUID: "ou-1"})
+		store := newStore(
+			t,
+			tidentitytype.EntityType{
+				ID:       "t1",
+				Category: tidentitytype.TypeCategoryAgent,
+				Handle:   "tools",
+				OUID:     "ou-1",
+			},
+		)
 		dbStore := newEntityTypeStoreInterfaceMock(t)
-		dbStore.On("GetEntityTypeListByOUIDs", mock.Anything, TypeCategoryAgent, []string{"ou-1"},
-			1, 0).Return([]EntityTypeListItem{{ID: "db-1", Handle: "default"}}, nil).Once()
+		dbStore.On("GetEntityTypeListByOUIDs", mock.Anything, tidentitytype.TypeCategoryAgent, []string{"ou-1"},
+			1, 0).Return([]tidentitytype.EntityTypeListItem{{ID: "db-1", Handle: "default"}}, nil).Once()
 		err := validateOneDeclarativeAgentTypePerOU(store, dbStore)
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), `already has agent type "default" in the database store`)
 	})
 
 	t.Run("DB store lookup fails", func(t *testing.T) {
-		store := newStore(t,
-			EntityType{ID: "t1", Category: TypeCategoryAgent, Handle: "tools", OUID: "ou-1"})
+		store := newStore(
+			t,
+			tidentitytype.EntityType{
+				ID:       "t1",
+				Category: tidentitytype.TypeCategoryAgent,
+				Handle:   "tools",
+				OUID:     "ou-1",
+			},
+		)
 		dbStore := newEntityTypeStoreInterfaceMock(t)
-		dbStore.On("GetEntityTypeListByOUIDs", mock.Anything, TypeCategoryAgent, []string{"ou-1"},
+		dbStore.On("GetEntityTypeListByOUIDs", mock.Anything, tidentitytype.TypeCategoryAgent, []string{"ou-1"},
 			1, 0).Return(nil, errors.New("db error")).Once()
 		err := validateOneDeclarativeAgentTypePerOU(store, dbStore)
 		assert.Error(t, err)
@@ -853,11 +983,15 @@ func TestLoadDeclarativeResources_RejectsAgentTypesSharingAnOUAcrossFiles(t *tes
 }
 
 func TestValidateEntityType_DefaultsPrimaryContacts(t *testing.T) {
-	entityType := &EntityType{
-		ID: "id", Handle: "contacts", DisplayName: "Contacts", OUID: "ou", Category: TypeCategoryUser,
+	entityType := &tidentitytype.EntityType{
+		ID: "id", Handle: "contacts", DisplayName: "Contacts", OUID: "ou", Category: tidentitytype.TypeCategoryUser,
 		Schema: json.RawMessage(`{"work":{"type":"email"},"phone":{"type":"mobile"}}`),
 	}
 
 	assert.NoError(t, validateEntityType(entityType))
-	assert.Equal(t, &SystemAttributes{PrimaryEmail: "work", PrimaryMobile: "phone"}, entityType.SystemAttributes)
+	assert.Equal(
+		t,
+		&tidentitytype.SystemAttributes{PrimaryEmail: "work", PrimaryMobile: "phone"},
+		entityType.SystemAttributes,
+	)
 }

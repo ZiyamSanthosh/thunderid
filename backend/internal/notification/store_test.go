@@ -8,14 +8,14 @@ import (
 	"errors"
 	"testing"
 
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 )
@@ -79,20 +79,20 @@ func (suite *StoreTestSuite) TestNewNotificationStore() {
 }
 
 func (suite *StoreTestSuite) TestCreateSender() {
-	p, err := cmodels.NewProperty("k", "v", false)
+	p, err := providers.NewProperty("k", "v", false)
 	suite.NoError(err)
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		ID:          "sender-123",
 		Name:        "Test Sender",
 		Description: "Test Description",
-		Type:        common.NotificationSenderTypeMessage,
+		Type:        tidnotificationsender.NotificationSenderTypeMessage,
 		OUID:        "ou-1",
-		Provider:    common.NotificationProviderTypeTwilio,
-		Properties:  []cmodels.Property{*p},
+		Provider:    tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties:  []providers.Property{*p},
 	}
 
 	suite.mockDBProvider.EXPECT().GetConfigDBClient().Return(suite.mockDBClient, nil).Once()
-	propsJSON, err := cmodels.SerializePropertiesToJSONArray([]cmodels.Property{*p})
+	propsJSON, err := providers.SerializePropertiesToJSONArray([]providers.Property{*p})
 	suite.NoError(err)
 	suite.mockDBClient.EXPECT().ExecuteContext(
 		context.Background(),
@@ -106,23 +106,23 @@ func (suite *StoreTestSuite) TestCreateSender() {
 
 func (suite *StoreTestSuite) TestCreateSender_GetConfigDBClientError() {
 	suite.mockDBProvider.EXPECT().GetConfigDBClient().Return(nil, errors.New("db err")).Once()
-	sender := common.NotificationSenderDTO{ID: "s1"}
+	sender := tidnotificationsender.NotificationSenderDTO{ID: "s1"}
 	err := suite.store.createSender(context.Background(), sender)
 	suite.Error(err)
 	suite.Contains(err.Error(), "failed to get database client")
 }
 
 func (suite *StoreTestSuite) TestCreateSender_DBExecuteError() {
-	p, err := cmodels.NewProperty("k", "v", false)
+	p, err := providers.NewProperty("k", "v", false)
 	suite.NoError(err)
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		ID:         "sender-err",
 		Name:       "Test",
-		Properties: []cmodels.Property{*p},
+		Properties: []providers.Property{*p},
 	}
 
 	suite.mockDBProvider.EXPECT().GetConfigDBClient().Return(suite.mockDBClient, nil).Once()
-	propsJSON, err := cmodels.SerializePropertiesToJSONArray([]cmodels.Property{*p})
+	propsJSON, err := providers.SerializePropertiesToJSONArray([]providers.Property{*p})
 	suite.NoError(err)
 	suite.mockDBClient.EXPECT().ExecuteContext(context.Background(), queryCreateNotificationSender,
 		sender.Name, sender.ID,
@@ -137,14 +137,14 @@ func (suite *StoreTestSuite) TestCreateSender_DBExecuteError() {
 func (suite *StoreTestSuite) TestCreateSender_SerializeError() {
 	// patch serializePropertiesToJSONArray to return error
 	orig := serializePropertiesToJSONArray
-	serializePropertiesToJSONArray = func(props []cmodels.Property) (string, error) {
+	serializePropertiesToJSONArray = func(props []providers.Property) (string, error) {
 		return "", errors.New("serialize fail")
 	}
 	defer func() { serializePropertiesToJSONArray = orig }()
 
-	p, err := cmodels.NewProperty("k", "v", false)
+	p, err := providers.NewProperty("k", "v", false)
 	suite.NoError(err)
-	sender := common.NotificationSenderDTO{ID: "s-ser", Name: "n", Properties: []cmodels.Property{*p}}
+	sender := tidnotificationsender.NotificationSenderDTO{ID: "s-ser", Name: "n", Properties: []providers.Property{*p}}
 
 	suite.mockDBProvider.EXPECT().GetConfigDBClient().Return(suite.mockDBClient, nil).Once()
 
@@ -155,10 +155,10 @@ func (suite *StoreTestSuite) TestCreateSender_SerializeError() {
 
 func (suite *StoreTestSuite) TestListSenders_WithPropertiesStringAndBytes() {
 	// prepare properties JSON
-	p2, err := cmodels.NewProperty("k", "v", false)
+	p2, err := providers.NewProperty("k", "v", false)
 	suite.NoError(err)
-	props := []cmodels.Property{*p2}
-	propsJSON, err := cmodels.SerializePropertiesToJSONArray(props)
+	props := []providers.Property{*p2}
+	propsJSON, err := providers.SerializePropertiesToJSONArray(props)
 	suite.NoError(err)
 
 	// two rows: one with string properties, one with []byte properties
@@ -209,19 +209,22 @@ func (suite *StoreTestSuite) TestListSendersByType_FiltersAtQueryLevel() {
 
 	suite.mockDBProvider.EXPECT().GetConfigDBClient().Return(suite.mockDBClient, nil).Once()
 	suite.mockDBClient.EXPECT().QueryContext(context.Background(), queryGetNotificationSendersByType,
-		string(common.NotificationSenderTypeMessage), testDeploymentID).
+		string(tidnotificationsender.NotificationSenderTypeMessage), testDeploymentID).
 		Return([]map[string]interface{}{row}, nil).Once()
 
-	senders, err := suite.store.listSendersByType(context.Background(), common.NotificationSenderTypeMessage)
+	senders, err := suite.store.listSendersByType(
+		context.Background(),
+		tidnotificationsender.NotificationSenderTypeMessage,
+	)
 	suite.NoError(err)
 	suite.Require().Len(senders, 1)
 	suite.Equal("s1", senders[0].ID)
-	suite.Equal(common.NotificationSenderTypeMessage, senders[0].Type)
+	suite.Equal(tidnotificationsender.NotificationSenderTypeMessage, senders[0].Type)
 }
 
 func (suite *StoreTestSuite) TestListSendersByType_GetConfigDBClientError() {
 	suite.mockDBProvider.EXPECT().GetConfigDBClient().Return(nil, errors.New("db err")).Once()
-	res, err := suite.store.listSendersByType(context.Background(), common.NotificationSenderTypeMessage)
+	res, err := suite.store.listSendersByType(context.Background(), tidnotificationsender.NotificationSenderTypeMessage)
 	suite.Error(err)
 	suite.Nil(res)
 	suite.Contains(err.Error(), "failed to get database client")
@@ -412,9 +415,9 @@ func (suite *StoreTestSuite) TestGetSender_WithError() {
 }
 
 func (suite *StoreTestSuite) TestGetSender_WithProperties() {
-	p, err := cmodels.NewProperty("k", "v", false)
+	p, err := providers.NewProperty("k", "v", false)
 	suite.NoError(err)
-	propsJSON, err := cmodels.SerializePropertiesToJSONArray([]cmodels.Property{*p})
+	propsJSON, err := providers.SerializePropertiesToJSONArray([]providers.Property{*p})
 	suite.NoError(err)
 
 	row := map[string]interface{}{
@@ -438,7 +441,11 @@ func (suite *StoreTestSuite) TestGetSender_WithProperties() {
 }
 
 func (suite *StoreTestSuite) TestUpdateSender() {
-	sender := common.NotificationSenderDTO{ID: "s1", Name: "n1", Provider: common.NotificationProviderTypeTwilio}
+	sender := tidnotificationsender.NotificationSenderDTO{
+		ID:       "s1",
+		Name:     "n1",
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+	}
 
 	suite.mockDBProvider.EXPECT().GetConfigDBClient().Return(suite.mockDBClient, nil).Once()
 	suite.mockDBClient.EXPECT().ExecuteContext(context.Background(), queryUpdateNotificationSender,
@@ -450,13 +457,13 @@ func (suite *StoreTestSuite) TestUpdateSender() {
 }
 
 func (suite *StoreTestSuite) TestUpdateSender_WithProperties() {
-	p, err := cmodels.NewProperty("k", "v", false)
+	p, err := providers.NewProperty("k", "v", false)
 	suite.NoError(err)
-	sender := common.NotificationSenderDTO{ID: "s1", Name: "n1",
-		Provider: common.NotificationProviderTypeTwilio, Properties: []cmodels.Property{*p}}
+	sender := tidnotificationsender.NotificationSenderDTO{ID: "s1", Name: "n1",
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio, Properties: []providers.Property{*p}}
 
 	suite.mockDBProvider.EXPECT().GetConfigDBClient().Return(suite.mockDBClient, nil).Once()
-	propsJSON, err := cmodels.SerializePropertiesToJSONArray([]cmodels.Property{*p})
+	propsJSON, err := providers.SerializePropertiesToJSONArray([]providers.Property{*p})
 	suite.NoError(err)
 	suite.mockDBClient.EXPECT().ExecuteContext(context.Background(), queryUpdateNotificationSender,
 		sender.Name, sender.Description,
@@ -468,7 +475,7 @@ func (suite *StoreTestSuite) TestUpdateSender_WithProperties() {
 
 func (suite *StoreTestSuite) TestUpdateSender_GetConfigDBClientError() {
 	suite.mockDBProvider.EXPECT().GetConfigDBClient().Return(nil, errors.New("db err")).Once()
-	err := suite.store.updateSender(context.Background(), "s1", common.NotificationSenderDTO{})
+	err := suite.store.updateSender(context.Background(), "s1", tidnotificationsender.NotificationSenderDTO{})
 	suite.Error(err)
 }
 
@@ -488,7 +495,10 @@ func (suite *StoreTestSuite) TestUpdateSender_WithError() {
 		{
 			name: "execute error",
 			setup: func(t *testing.T) {
-				sender := common.NotificationSenderDTO{Name: "n1", Provider: common.NotificationProviderTypeTwilio}
+				sender := tidnotificationsender.NotificationSenderDTO{
+					Name:     "n1",
+					Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+				}
 				suite.mockDBProvider.EXPECT().GetConfigDBClient().Return(suite.mockDBClient, nil).Once()
 				suite.mockDBClient.EXPECT().ExecuteContext(context.Background(), queryUpdateNotificationSender,
 					sender.Name,
@@ -503,8 +513,8 @@ func (suite *StoreTestSuite) TestUpdateSender_WithError() {
 		suite.T().Run(tc.name, func(t *testing.T) {
 			tc.setup(t)
 			// use a sender without properties for these failure-case checks
-			sender := common.NotificationSenderDTO{ID: "s1", Name: "n1",
-				Provider: common.NotificationProviderTypeTwilio}
+			sender := tidnotificationsender.NotificationSenderDTO{ID: "s1", Name: "n1",
+				Provider: tidnotificationsender.NotificationProviderTypeTwilio}
 			err := suite.store.updateSender(context.Background(), "s1", sender)
 			suite.Error(err)
 			suite.Contains(err.Error(), tc.wantErr)
@@ -513,7 +523,11 @@ func (suite *StoreTestSuite) TestUpdateSender_WithError() {
 }
 
 func (suite *StoreTestSuite) TestUpdateSender_ExecuteError() {
-	sender := common.NotificationSenderDTO{ID: "s1", Name: "n1", Provider: common.NotificationProviderTypeTwilio}
+	sender := tidnotificationsender.NotificationSenderDTO{
+		ID:       "s1",
+		Name:     "n1",
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+	}
 	suite.mockDBProvider.EXPECT().GetConfigDBClient().Return(suite.mockDBClient, nil).Once()
 	suite.mockDBClient.EXPECT().ExecuteContext(context.Background(), queryUpdateNotificationSender,
 		sender.Name, sender.Description,
@@ -527,15 +541,15 @@ func (suite *StoreTestSuite) TestUpdateSender_ExecuteError() {
 
 func (suite *StoreTestSuite) TestUpdateSender_SerializeError() {
 	orig := serializePropertiesToJSONArray
-	serializePropertiesToJSONArray = func(props []cmodels.Property) (string, error) {
+	serializePropertiesToJSONArray = func(props []providers.Property) (string, error) {
 		return "", errors.New("serialize fail")
 	}
 	defer func() { serializePropertiesToJSONArray = orig }()
 
-	p, err := cmodels.NewProperty("k", "v", false)
+	p, err := providers.NewProperty("k", "v", false)
 	suite.NoError(err)
-	sender := common.NotificationSenderDTO{ID: "s1", Name: "n1",
-		Provider: common.NotificationProviderTypeTwilio, Properties: []cmodels.Property{*p}}
+	sender := tidnotificationsender.NotificationSenderDTO{ID: "s1", Name: "n1",
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio, Properties: []providers.Property{*p}}
 
 	suite.mockDBProvider.EXPECT().GetConfigDBClient().Return(suite.mockDBClient, nil).Once()
 

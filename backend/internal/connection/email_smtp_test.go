@@ -15,9 +15,11 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/notification"
 	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/idp/idpmock"
 	"github.com/thunder-id/thunderid/tests/mocks/notification/notificationmock"
 )
@@ -39,25 +41,25 @@ func (s *SMTPTestSuite) SetupTest() {
 
 // basicAuthRequest builds the authentication block of a request. An empty password omits the
 // field, which is how an update asks to keep the stored secret.
-func basicAuthRequest(username, password string) *outboundauth.Authentication {
+func basicAuthRequest(username, password string) *tidservices.Authentication {
 	properties := map[string]string{outboundauth.FieldBasicUsername: username}
 	if password != "" {
 		properties[outboundauth.FieldBasicPassword] = password
 	}
-	return &outboundauth.Authentication{
+	return &tidservices.Authentication{
 		Type:       string(outboundauth.TypeBasic),
 		Properties: properties,
 	}
 }
 
 // storedSMTPSender is the sender the notification service would return for an SMTP connection.
-func (s *SMTPTestSuite) storedSMTPSender() *ncommon.NotificationSenderDTO {
-	return &ncommon.NotificationSenderDTO{
+func (s *SMTPTestSuite) storedSMTPSender() *tidnotificationsender.NotificationSenderDTO {
+	return &tidnotificationsender.NotificationSenderDTO{
 		ID:       "sm-1",
 		Name:     "Corp SMTP",
-		Type:     ncommon.NotificationSenderTypeEmail,
-		Provider: ncommon.NotificationProviderTypeSMTP,
-		Properties: []cmodels.Property{
+		Type:     tidnotificationsender.NotificationSenderTypeEmail,
+		Provider: tidnotificationsender.NotificationProviderTypeSMTP,
+		Properties: []providers.Property{
 			mustProperty(s.T(), ncommon.SMTPPropKeyHost, "smtp.example.com", false),
 			mustProperty(s.T(), ncommon.SMTPPropKeyPort, "587", false),
 			mustProperty(s.T(), ncommon.SMTPPropKeyFromAddress, "noreply@example.com", false),
@@ -76,8 +78,8 @@ func (s *SMTPTestSuite) TestToSenderDTOMapsFields() {
 		TLS: string(ncommon.TLSModeSTARTTLS), Authentication: basicAuthRequest("mailer", "s3cret"),
 	})
 	s.Require().NoError(err)
-	s.Equal(ncommon.NotificationSenderTypeEmail, dto.Type)
-	s.Equal(ncommon.NotificationProviderTypeSMTP, dto.Provider)
+	s.Equal(tidnotificationsender.NotificationSenderTypeEmail, dto.Type)
+	s.Equal(tidnotificationsender.NotificationProviderTypeSMTP, dto.Provider)
 	s.Equal("Transactional mail", dto.Description)
 
 	values, err := propertyValues(dto.Properties)
@@ -203,8 +205,8 @@ func (s *SMTPTestSuite) TestGetRoundTrip() {
 	req := httptest.NewRequest(http.MethodGet, "/connections/"+emailSMTPVendorName+"/sm-1", nil)
 	req.SetPathValue("id", "sm-1")
 	rr := httptest.NewRecorder()
-	getSenderHandler(s.handler, ncommon.NotificationSenderTypeEmail,
-		ncommon.NotificationProviderTypeSMTP, emailSMTPFromSenderDTO)(rr, req)
+	getSenderHandler(s.handler, tidnotificationsender.NotificationSenderTypeEmail,
+		tidnotificationsender.NotificationProviderTypeSMTP, emailSMTPFromSenderDTO)(rr, req)
 
 	s.Equal(http.StatusOK, rr.Code)
 	var resp emailSMTPConnectionResponse
@@ -217,17 +219,17 @@ func (s *SMTPTestSuite) TestGetRoundTrip() {
 // A message sender must not be readable through the email endpoint, even by ID.
 func (s *SMTPTestSuite) TestGetSenderTypeMismatchReturnsNotFound() {
 	s.mockNotif.On("GetSender", mock.Anything, "tw-1").
-		Return(&ncommon.NotificationSenderDTO{
+		Return(&tidnotificationsender.NotificationSenderDTO{
 			ID:       "tw-1",
-			Type:     ncommon.NotificationSenderTypeMessage,
-			Provider: ncommon.NotificationProviderTypeTwilio,
+			Type:     tidnotificationsender.NotificationSenderTypeMessage,
+			Provider: tidnotificationsender.NotificationProviderTypeTwilio,
 		}, (*tidcommon.ServiceError)(nil))
 
 	req := httptest.NewRequest(http.MethodGet, "/connections/"+emailSMTPVendorName+"/tw-1", nil)
 	req.SetPathValue("id", "tw-1")
 	rr := httptest.NewRecorder()
-	getSenderHandler(s.handler, ncommon.NotificationSenderTypeEmail,
-		ncommon.NotificationProviderTypeSMTP, emailSMTPFromSenderDTO)(rr, req)
+	getSenderHandler(s.handler, tidnotificationsender.NotificationSenderTypeEmail,
+		tidnotificationsender.NotificationProviderTypeSMTP, emailSMTPFromSenderDTO)(rr, req)
 
 	s.Equal(http.StatusNotFound, rr.Code)
 }
@@ -237,7 +239,7 @@ func (s *SMTPTestSuite) TestUpdateWithoutPasswordPreservesStoredSecret() {
 	s.mockNotif.On("GetSender", mock.Anything, "sm-1").
 		Return(s.storedSMTPSender(), (*tidcommon.ServiceError)(nil))
 	s.mockNotif.On("UpdateSender", mock.Anything, "sm-1",
-		mock.MatchedBy(func(dto ncommon.NotificationSenderDTO) bool {
+		mock.MatchedBy(func(dto tidnotificationsender.NotificationSenderDTO) bool {
 			for _, prop := range dto.Properties {
 				if prop.GetName() != "authentication_password" {
 					continue
@@ -256,8 +258,8 @@ func (s *SMTPTestSuite) TestUpdateWithoutPasswordPreservesStoredSecret() {
 	req := httptest.NewRequest(http.MethodPut, "/connections/"+emailSMTPVendorName+"/sm-1", bytes.NewReader(body))
 	req.SetPathValue("id", "sm-1")
 	rr := httptest.NewRecorder()
-	updateSenderHandler(s.handler, ncommon.NotificationSenderTypeEmail,
-		ncommon.NotificationProviderTypeSMTP, emailSMTPToSenderDTO, emailSMTPFromSenderDTO)(rr, req)
+	updateSenderHandler(s.handler, tidnotificationsender.NotificationSenderTypeEmail,
+		tidnotificationsender.NotificationProviderTypeSMTP, emailSMTPToSenderDTO, emailSMTPFromSenderDTO)(rr, req)
 
 	s.Equal(http.StatusOK, rr.Code)
 }
@@ -288,8 +290,16 @@ func (s *SMTPTestSuite) TestUpdateChangingCredentialTargetRequiresFreshCredentia
 				bytes.NewReader(body))
 			req.SetPathValue("id", "sm-1")
 			rr := httptest.NewRecorder()
-			updateSenderHandler(s.handler, ncommon.NotificationSenderTypeEmail,
-				ncommon.NotificationProviderTypeSMTP, emailSMTPToSenderDTO, emailSMTPFromSenderDTO)(rr, req)
+			updateSenderHandler(
+				s.handler,
+				tidnotificationsender.NotificationSenderTypeEmail,
+				tidnotificationsender.NotificationProviderTypeSMTP,
+				emailSMTPToSenderDTO,
+				emailSMTPFromSenderDTO,
+			)(
+				rr,
+				req,
+			)
 
 			s.Equal(http.StatusBadRequest, rr.Code)
 			s.mockNotif.AssertNotCalled(s.T(), "UpdateSender", mock.Anything, "sm-1", mock.Anything)
@@ -299,13 +309,13 @@ func (s *SMTPTestSuite) TestUpdateChangingCredentialTargetRequiresFreshCredentia
 
 func (s *SMTPTestSuite) TestDeleteMissingSenderReturnsNoContent() {
 	s.mockNotif.On("GetSender", mock.Anything, "missing").
-		Return((*ncommon.NotificationSenderDTO)(nil), &notification.ErrorSenderNotFound)
+		Return((*tidnotificationsender.NotificationSenderDTO)(nil), &notification.ErrorSenderNotFound)
 
 	req := httptest.NewRequest(http.MethodDelete, "/connections/"+emailSMTPVendorName+"/missing", nil)
 	req.SetPathValue("id", "missing")
 	rr := httptest.NewRecorder()
-	s.handler.deleteSenderInstance(ncommon.NotificationSenderTypeEmail,
-		ncommon.NotificationProviderTypeSMTP)(rr, req)
+	s.handler.deleteSenderInstance(tidnotificationsender.NotificationSenderTypeEmail,
+		tidnotificationsender.NotificationProviderTypeSMTP)(rr, req)
 
 	s.Equal(http.StatusNoContent, rr.Code)
 	s.mockNotif.AssertNotCalled(s.T(), "DeleteSender", mock.Anything, mock.Anything)
@@ -313,17 +323,17 @@ func (s *SMTPTestSuite) TestDeleteMissingSenderReturnsNoContent() {
 
 func (s *SMTPTestSuite) TestDeleteSenderTypeMismatchReturnsNotFound() {
 	s.mockNotif.On("GetSender", mock.Anything, "tw-1").
-		Return(&ncommon.NotificationSenderDTO{
+		Return(&tidnotificationsender.NotificationSenderDTO{
 			ID:       "tw-1",
-			Type:     ncommon.NotificationSenderTypeMessage,
-			Provider: ncommon.NotificationProviderTypeTwilio,
+			Type:     tidnotificationsender.NotificationSenderTypeMessage,
+			Provider: tidnotificationsender.NotificationProviderTypeTwilio,
 		}, (*tidcommon.ServiceError)(nil))
 
 	req := httptest.NewRequest(http.MethodDelete, "/connections/"+emailSMTPVendorName+"/tw-1", nil)
 	req.SetPathValue("id", "tw-1")
 	rr := httptest.NewRecorder()
-	s.handler.deleteSenderInstance(ncommon.NotificationSenderTypeEmail,
-		ncommon.NotificationProviderTypeSMTP)(rr, req)
+	s.handler.deleteSenderInstance(tidnotificationsender.NotificationSenderTypeEmail,
+		tidnotificationsender.NotificationProviderTypeSMTP)(rr, req)
 
 	s.Equal(http.StatusNotFound, rr.Code)
 	s.mockNotif.AssertNotCalled(s.T(), "DeleteSender", mock.Anything, "tw-1")

@@ -15,7 +15,6 @@ import (
 	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
 	"github.com/thunder-id/thunderid/internal/resource"
 	"github.com/thunder-id/thunderid/internal/sharing"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
@@ -28,6 +27,10 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -218,7 +221,10 @@ func (s *service) gatherInstances(ctx context.Context, category connectionCatego
 	}
 
 	if category == "" || category == categorySMSProvider {
-		senders, svcErr := s.notificationService.ListSendersByType(ctx, ncommon.NotificationSenderTypeMessage)
+		senders, svcErr := s.notificationService.ListSendersByType(
+			ctx,
+			tidnotificationsender.NotificationSenderTypeMessage,
+		)
 		if svcErr != nil {
 			return nil, svcErr
 		}
@@ -256,7 +262,10 @@ func (s *service) gatherInstances(ctx context.Context, category connectionCatego
 	}
 
 	if category == "" || category == categoryEmailProvider {
-		senders, svcErr := s.notificationService.ListSendersByType(ctx, ncommon.NotificationSenderTypeEmail)
+		senders, svcErr := s.notificationService.ListSendersByType(
+			ctx,
+			tidnotificationsender.NotificationSenderTypeEmail,
+		)
 		if svcErr != nil {
 			return nil, svcErr
 		}
@@ -449,9 +458,9 @@ func (s *service) deleteByType(ctx context.Context, idpType providers.IDPType, i
 }
 
 // listSendersByProvider returns the configured senders of the given type and provider.
-func (s *service) listSendersByProvider(ctx context.Context, senderType ncommon.NotificationSenderType,
-	provider ncommon.NotificationProviderType) ([]connectionInstance, *tidcommon.ServiceError) {
-	if senderType == ncommon.NotificationSenderTypeEmail {
+func (s *service) listSendersByProvider(ctx context.Context, senderType tidnotificationsender.NotificationSenderType,
+	provider tidnotificationsender.NotificationProviderType) ([]connectionInstance, *tidcommon.ServiceError) {
+	if senderType == tidnotificationsender.NotificationSenderTypeEmail {
 		vendor, _ := emailVendorName(provider)
 		return s.listVendorInstances(ctx, categoryEmailProvider, vendor)
 	}
@@ -463,9 +472,9 @@ func (s *service) listSendersByProvider(ctx context.Context, senderType ncommon.
 // provider, returning a not-found error on a mismatch so a vendor endpoint cannot read a
 // sender belonging to another vendor or channel. It also reports whether the organization unit
 // reading the sender owns it (see checkConnectionRead).
-func (s *service) getSenderByProvider(ctx context.Context, senderType ncommon.NotificationSenderType,
-	provider ncommon.NotificationProviderType, id string) (
-	*ncommon.NotificationSenderDTO, bool, *tidcommon.ServiceError) {
+func (s *service) getSenderByProvider(ctx context.Context, senderType tidnotificationsender.NotificationSenderType,
+	provider tidnotificationsender.NotificationProviderType, id string) (
+	*tidnotificationsender.NotificationSenderDTO, bool, *tidcommon.ServiceError) {
 	dto, svcErr := s.findSenderByProvider(ctx, senderType, provider, id)
 	if svcErr != nil {
 		return nil, false, svcErr
@@ -483,9 +492,9 @@ func (s *service) getSenderByProvider(ctx context.Context, senderType ncommon.No
 }
 
 // findSenderByProvider is getSenderByProvider without checking the caller.
-func (s *service) findSenderByProvider(ctx context.Context, senderType ncommon.NotificationSenderType,
-	provider ncommon.NotificationProviderType, id string) (
-	*ncommon.NotificationSenderDTO, *tidcommon.ServiceError) {
+func (s *service) findSenderByProvider(ctx context.Context, senderType tidnotificationsender.NotificationSenderType,
+	provider tidnotificationsender.NotificationProviderType, id string) (
+	*tidnotificationsender.NotificationSenderDTO, *tidcommon.ServiceError) {
 	dto, svcErr := s.notificationService.GetSender(ctx, id)
 	if svcErr != nil {
 		return nil, svcErr
@@ -497,8 +506,8 @@ func (s *service) findSenderByProvider(ctx context.Context, senderType ncommon.N
 }
 
 // createSender delegates creation to the notification-sender service.
-func (s *service) createSender(ctx context.Context, dto ncommon.NotificationSenderDTO) (
-	*ncommon.NotificationSenderDTO, *tidcommon.ServiceError) {
+func (s *service) createSender(ctx context.Context, dto tidnotificationsender.NotificationSenderDTO) (
+	*tidnotificationsender.NotificationSenderDTO, *tidcommon.ServiceError) {
 	if svcErr := s.checkConnectionAccess(ctx, security.ActionCreateConnection, dto.OUID); svcErr != nil {
 		return nil, svcErr
 	}
@@ -512,9 +521,13 @@ func (s *service) createSender(ctx context.Context, dto ncommon.NotificationSend
 // updateSender verifies the sender is of the expected type and provider, preserves any secret
 // the request omits (keeping the stored value) while its credential target is unchanged, then
 // delegates the update.
-func (s *service) updateSender(ctx context.Context, senderType ncommon.NotificationSenderType,
-	provider ncommon.NotificationProviderType, id string,
-	dto ncommon.NotificationSenderDTO) (*ncommon.NotificationSenderDTO, *tidcommon.ServiceError) {
+func (s *service) updateSender(
+	ctx context.Context,
+	senderType tidnotificationsender.NotificationSenderType,
+	provider tidnotificationsender.NotificationProviderType,
+	id string,
+	dto tidnotificationsender.NotificationSenderDTO,
+) (*tidnotificationsender.NotificationSenderDTO, *tidcommon.ServiceError) {
 	existing, svcErr := s.findSenderByProvider(ctx, senderType, provider, id)
 	if svcErr != nil {
 		return nil, svcErr
@@ -526,23 +539,27 @@ func (s *service) updateSender(ctx context.Context, senderType ncommon.Notificat
 		return nil, svcErr
 	}
 	storedProperties := existing.Properties
-	if senderType == ncommon.NotificationSenderTypeMessage && provider == ncommon.NotificationProviderTypeCustom {
+	if senderType == tidnotificationsender.NotificationSenderTypeMessage &&
+		provider == tidnotificationsender.NotificationProviderTypeCustom {
 		var err error
 		dto.Properties, err = mergeSMSGatewayProperties(dto.Properties, existing.Properties)
 		if err != nil {
 			return nil, &notification.ErrorInvalidRequestFormat
 		}
 	}
-	if senderType == ncommon.NotificationSenderTypeEmail && provider == ncommon.NotificationProviderTypeSMTP {
+	if senderType == tidnotificationsender.NotificationSenderTypeEmail &&
+		provider == tidnotificationsender.NotificationProviderTypeSMTP {
 		var err error
 		dto.Properties, err = mergeSMTPAuthentication(dto.Properties, existing.Properties)
 		if err != nil {
 			return nil, &notification.ErrorInvalidRequestFormat
 		}
 	}
-	if senderType == ncommon.NotificationSenderTypeMessage && provider == ncommon.NotificationProviderTypeCustom ||
-		senderType == ncommon.NotificationSenderTypeEmail && provider == ncommon.NotificationProviderTypeSMTP {
-		storedProperties = make([]cmodels.Property, 0, len(existing.Properties))
+	if senderType == tidnotificationsender.NotificationSenderTypeMessage &&
+		provider == tidnotificationsender.NotificationProviderTypeCustom ||
+		senderType == tidnotificationsender.NotificationSenderTypeEmail &&
+			provider == tidnotificationsender.NotificationProviderTypeSMTP {
+		storedProperties = make([]providers.Property, 0, len(existing.Properties))
 		for _, property := range existing.Properties {
 			if !outboundauth.OwnsPropertyKey(property.GetName()) &&
 				property.GetName() != ncommon.CustomPropKeyHTTPHeaders {
@@ -561,12 +578,13 @@ func (s *service) updateSender(ctx context.Context, senderType ncommon.Notificat
 
 // senderCredentialTargetKeys returns the transport properties that identify where a sender's
 // outbound authentication credential is presented.
-func senderCredentialTargetKeys(senderType ncommon.NotificationSenderType,
-	provider ncommon.NotificationProviderType) []string {
-	if senderType == ncommon.NotificationSenderTypeMessage && provider == ncommon.NotificationProviderTypeCustom {
+func senderCredentialTargetKeys(senderType tidnotificationsender.NotificationSenderType,
+	provider tidnotificationsender.NotificationProviderType) []string {
+	if senderType == tidnotificationsender.NotificationSenderTypeMessage &&
+		provider == tidnotificationsender.NotificationProviderTypeCustom {
 		return []string{ncommon.CustomPropKeyURL}
 	}
-	if senderType != ncommon.NotificationSenderTypeEmail {
+	if senderType != tidnotificationsender.NotificationSenderTypeEmail {
 		return nil
 	}
 	for _, vendor := range emailBackedVendors {
@@ -580,8 +598,8 @@ func senderCredentialTargetKeys(senderType ncommon.NotificationSenderType,
 // deleteSenderByProvider verifies the sender is of the expected type and provider, then deletes it.
 // A sender that does not exist is treated as already deleted, while one belonging to another
 // vendor or channel is reported as not found.
-func (s *service) deleteSenderByProvider(ctx context.Context, senderType ncommon.NotificationSenderType,
-	provider ncommon.NotificationProviderType, id string) *tidcommon.ServiceError {
+func (s *service) deleteSenderByProvider(ctx context.Context, senderType tidnotificationsender.NotificationSenderType,
+	provider tidnotificationsender.NotificationProviderType, id string) *tidcommon.ServiceError {
 	dto, svcErr := s.notificationService.GetSender(ctx, id)
 	if svcErr != nil {
 		if svcErr.Code == notification.ErrorSenderNotFound.Code {
@@ -607,8 +625,8 @@ func (s *service) deleteSenderByProvider(ctx context.Context, senderType ncommon
 // createAuthZENPDP validates and stores an AuthZEN PDP connection.
 func (s *service) createAuthZENPDP(
 	ctx context.Context,
-	request authzenpdp.ConnectionRequest,
-) (*authzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
+	request tidauthzenpdp.ConnectionRequest,
+) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 	if s.authZENPDPService == nil {
 		return nil, &tidcommon.InternalServerError
 	}
@@ -624,7 +642,7 @@ func (s *service) listAuthZENPDP(ctx context.Context) ([]connectionInstance, *ti
 }
 
 // allAuthZENPDPs lists every AuthZEN PDP connection, for a caller already allowed to list them.
-func (s *service) allAuthZENPDPs(ctx context.Context) ([]authzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
+func (s *service) allAuthZENPDPs(ctx context.Context) ([]tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 	if s.authZENPDPService == nil {
 		return nil, &tidcommon.InternalServerError
 	}
@@ -633,7 +651,7 @@ func (s *service) allAuthZENPDPs(ctx context.Context) ([]authzenpdp.AuthZENPDPCo
 
 // getAuthZENPDP returns an AuthZEN PDP connection by ID, and whether the organization unit reading it owns it (see
 // checkConnectionRead).
-func (s *service) getAuthZENPDP(ctx context.Context, id string) (*authzenpdp.AuthZENPDPConnection, bool,
+func (s *service) getAuthZENPDP(ctx context.Context, id string) (*tidauthzenpdp.AuthZENPDPConnection, bool,
 	*tidcommon.ServiceError) {
 	connection, svcErr := s.findAuthZENPDP(ctx, id)
 	if svcErr != nil {
@@ -652,7 +670,7 @@ func (s *service) getAuthZENPDP(ctx context.Context, id string) (*authzenpdp.Aut
 }
 
 // findAuthZENPDP is getAuthZENPDP without checking the caller.
-func (s *service) findAuthZENPDP(ctx context.Context, id string) (*authzenpdp.AuthZENPDPConnection,
+func (s *service) findAuthZENPDP(ctx context.Context, id string) (*tidauthzenpdp.AuthZENPDPConnection,
 	*tidcommon.ServiceError) {
 	if s.authZENPDPService == nil {
 		return nil, &tidcommon.InternalServerError
@@ -671,8 +689,8 @@ func (s *service) findAuthZENPDP(ctx context.Context, id string) (*authzenpdp.Au
 func (s *service) updateAuthZENPDP(
 	ctx context.Context,
 	id string,
-	request authzenpdp.ConnectionRequest,
-) (*authzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
+	request tidauthzenpdp.ConnectionRequest,
+) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 	// A connection that is not there is left to the update, which answers and records it.
 	existing, svcErr := s.findAuthZENPDP(ctx, id)
 	if svcErr == nil {
@@ -717,8 +735,8 @@ func (s *service) deleteAuthZENPDP(ctx context.Context, id string) *tidcommon.Se
 }
 
 // createHTTP validates and stores an HTTP connection.
-func (s *service) createHTTP(ctx context.Context, connection httpconnection.HTTPConnection) (
-	*httpconnection.HTTPConnection, *tidcommon.ServiceError) {
+func (s *service) createHTTP(ctx context.Context, connection tidhttpconnection.HTTPConnection) (
+	*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError) {
 	if s.httpService == nil {
 		return nil, &tidcommon.InternalServerError
 	}
@@ -738,7 +756,7 @@ func (s *service) listHTTP(ctx context.Context) ([]connectionInstance, *tidcommo
 }
 
 // allHTTP lists every HTTP connection, for a caller already allowed to list them.
-func (s *service) allHTTP(ctx context.Context) ([]httpconnection.HTTPConnection, *tidcommon.ServiceError) {
+func (s *service) allHTTP(ctx context.Context) ([]tidhttpconnection.HTTPConnection, *tidcommon.ServiceError) {
 	if s.httpService == nil {
 		return nil, &tidcommon.InternalServerError
 	}
@@ -747,7 +765,7 @@ func (s *service) allHTTP(ctx context.Context) ([]httpconnection.HTTPConnection,
 
 // getHTTP returns an HTTP connection by ID, and whether the organization unit reading it owns it (see
 // checkConnectionRead).
-func (s *service) getHTTP(ctx context.Context, id string) (*httpconnection.HTTPConnection, bool,
+func (s *service) getHTTP(ctx context.Context, id string) (*tidhttpconnection.HTTPConnection, bool,
 	*tidcommon.ServiceError) {
 	if s.httpService == nil {
 		return nil, false, &tidcommon.InternalServerError
@@ -770,7 +788,7 @@ func (s *service) getHTTP(ctx context.Context, id string) (*httpconnection.HTTPC
 
 // getOwnedHTTP returns an HTTP connection by ID for a caller that may read it in its owning organization unit. It
 // keeps the stored owner, so a write that follows is checked against it.
-func (s *service) getOwnedHTTP(ctx context.Context, id string) (*httpconnection.HTTPConnection,
+func (s *service) getOwnedHTTP(ctx context.Context, id string) (*tidhttpconnection.HTTPConnection,
 	*tidcommon.ServiceError) {
 	if s.httpService == nil {
 		return nil, &tidcommon.InternalServerError
@@ -787,8 +805,8 @@ func (s *service) getOwnedHTTP(ctx context.Context, id string) (*httpconnection.
 
 // updateHTTP resolves the request's authentication against the stored connection under the shared
 // retention rule, then delegates the update.
-func (s *service) updateHTTP(ctx context.Context, id string, connection httpconnection.HTTPConnection) (
-	*httpconnection.HTTPConnection, *tidcommon.ServiceError) {
+func (s *service) updateHTTP(ctx context.Context, id string, connection tidhttpconnection.HTTPConnection) (
+	*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError) {
 	if s.httpService == nil {
 		return nil, &tidcommon.InternalServerError
 	}
@@ -801,8 +819,8 @@ func (s *service) updateHTTP(ctx context.Context, id string, connection httpconn
 
 // updateStoredHTTP updates existing as updateHTTP does, for a caller that has already read it.
 // TODO: A concurrent write of the same connection can keep a stored secret the newer write discarded (#5840).
-func (s *service) updateStoredHTTP(ctx context.Context, existing *httpconnection.HTTPConnection,
-	connection httpconnection.HTTPConnection) (*httpconnection.HTTPConnection, *tidcommon.ServiceError) {
+func (s *service) updateStoredHTTP(ctx context.Context, existing *tidhttpconnection.HTTPConnection,
+	connection tidhttpconnection.HTTPConnection) (*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError) {
 	if svcErr := s.checkConnectionWrite(ctx, security.ActionUpdateConnection, existing.ID,
 		existing.OUID); svcErr != nil {
 		return nil, svcErr
@@ -825,7 +843,7 @@ func (s *service) updateStoredHTTP(ctx context.Context, existing *httpconnection
 // resolved against the stored connection under the shared retention rule. The credential target of an
 // HTTP connection is its URL origin, so pointing a connection at another server needs each secret
 // again.
-func keepStoredHTTPSecrets(update, existing httpconnection.HTTPConnection) ([]cmodels.Property,
+func keepStoredHTTPSecrets(update, existing tidhttpconnection.HTTPConnection) ([]providers.Property,
 	*tidcommon.ServiceError) {
 	request, err := outboundauth.FromProperties(update.AuthProperties)
 	if err != nil {
@@ -837,7 +855,7 @@ func keepStoredHTTPSecrets(update, existing httpconnection.HTTPConnection) ([]cm
 		nextTarget = previousTarget
 	}
 	properties, err := outboundauth.UpdateProperties(
-		&outboundauth.Authentication{Type: string(request.Type), Properties: request.Properties},
+		&tidservices.Authentication{Type: string(request.Type), Properties: request.Properties},
 		existing.AuthProperties, previousTarget, nextTarget, httpauth.SupportedTypes(),
 		httpauth.CanonicalizeForUpdate, httpauth.Canonicalize)
 	if err != nil {
@@ -874,7 +892,7 @@ func (s *service) deleteHTTP(ctx context.Context, id string) *tidcommon.ServiceE
 
 // usagesHTTP returns the resources that use an HTTP connection.
 func (s *service) usagesHTTP(ctx context.Context, id string) (
-	*resourcedependency.DependenciesResponse, *tidcommon.ServiceError) {
+	*tidservices.DependenciesResponse, *tidcommon.ServiceError) {
 	if _, svcErr := s.getOwnedHTTP(ctx, id); svcErr != nil {
 		return nil, svcErr
 	}
@@ -884,16 +902,19 @@ func (s *service) usagesHTTP(ctx context.Context, id string) (
 // HTTPConnectionWriterInterface writes HTTP connections under the rules the connection API applies:
 // the retention rule on update, and capturing the values an export refers to.
 type HTTPConnectionWriterInterface interface {
-	CreateHTTPConnection(ctx context.Context, connection httpconnection.HTTPConnection) (
-		*httpconnection.HTTPConnection, *tidcommon.ServiceError)
-	GetHTTPConnection(ctx context.Context, id string) (*httpconnection.HTTPConnection, *tidcommon.ServiceError)
-	UpdateHTTPConnection(ctx context.Context, existing *httpconnection.HTTPConnection,
-		connection httpconnection.HTTPConnection) (*httpconnection.HTTPConnection, *tidcommon.ServiceError)
+	CreateHTTPConnection(ctx context.Context, connection tidhttpconnection.HTTPConnection) (
+		*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError)
+	GetHTTPConnection(ctx context.Context, id string) (*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError)
+	UpdateHTTPConnection(ctx context.Context, existing *tidhttpconnection.HTTPConnection,
+		connection tidhttpconnection.HTTPConnection) (*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError)
 	DeleteHTTPConnection(ctx context.Context, id string) *tidcommon.ServiceError
-	ResolveConnectionOU(ctx context.Context, connection *httpconnection.HTTPConnection) *tidcommon.ServiceError
-	ValidateHTTPConnectionCreate(ctx context.Context, connection *httpconnection.HTTPConnection) *tidcommon.ServiceError
-	ValidateHTTPConnectionUpdate(ctx context.Context, existing *httpconnection.HTTPConnection,
-		connection httpconnection.HTTPConnection) *tidcommon.ServiceError
+	ResolveConnectionOU(ctx context.Context, connection *tidhttpconnection.HTTPConnection) *tidcommon.ServiceError
+	ValidateHTTPConnectionCreate(
+		ctx context.Context,
+		connection *tidhttpconnection.HTTPConnection,
+	) *tidcommon.ServiceError
+	ValidateHTTPConnectionUpdate(ctx context.Context, existing *tidhttpconnection.HTTPConnection,
+		connection tidhttpconnection.HTTPConnection) *tidcommon.ServiceError
 }
 
 // httpConnectionWriter implements HTTPConnectionWriterInterface over the connection service.
@@ -905,19 +926,19 @@ var _ HTTPConnectionWriterInterface = (*httpConnectionWriter)(nil)
 
 // CreateHTTPConnection creates a connection as the create route does.
 func (w *httpConnectionWriter) CreateHTTPConnection(ctx context.Context,
-	connection httpconnection.HTTPConnection) (*httpconnection.HTTPConnection, *tidcommon.ServiceError) {
+	connection tidhttpconnection.HTTPConnection) (*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError) {
 	return w.svc.createHTTP(ctx, connection)
 }
 
 // GetHTTPConnection returns a connection by ID.
 func (w *httpConnectionWriter) GetHTTPConnection(ctx context.Context, id string) (
-	*httpconnection.HTTPConnection, *tidcommon.ServiceError) {
+	*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError) {
 	return w.svc.getOwnedHTTP(ctx, id)
 }
 
 // UpdateHTTPConnection updates existing as the update route does, under the retention rule.
-func (w *httpConnectionWriter) UpdateHTTPConnection(ctx context.Context, existing *httpconnection.HTTPConnection,
-	connection httpconnection.HTTPConnection) (*httpconnection.HTTPConnection, *tidcommon.ServiceError) {
+func (w *httpConnectionWriter) UpdateHTTPConnection(ctx context.Context, existing *tidhttpconnection.HTTPConnection,
+	connection tidhttpconnection.HTTPConnection) (*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError) {
 	return w.svc.updateStoredHTTP(ctx, existing, connection)
 }
 
@@ -928,19 +949,19 @@ func (w *httpConnectionWriter) DeleteHTTPConnection(ctx context.Context, id stri
 
 // ResolveConnectionOU sets the organization unit the connection is owned by, resolving a handle to its id.
 func (w *httpConnectionWriter) ResolveConnectionOU(ctx context.Context,
-	connection *httpconnection.HTTPConnection) *tidcommon.ServiceError {
+	connection *tidhttpconnection.HTTPConnection) *tidcommon.ServiceError {
 	return w.svc.httpService.ResolveConnectionOU(ctx, connection)
 }
 
 // ValidateHTTPConnectionCreate reports what CreateHTTPConnection would refuse, without writing.
 func (w *httpConnectionWriter) ValidateHTTPConnectionCreate(ctx context.Context,
-	connection *httpconnection.HTTPConnection) *tidcommon.ServiceError {
+	connection *tidhttpconnection.HTTPConnection) *tidcommon.ServiceError {
 	return w.svc.httpService.ValidateHTTPConnectionCreate(ctx, connection)
 }
 
 // ValidateHTTPConnectionUpdate reports what UpdateHTTPConnection would refuse, without writing.
 func (w *httpConnectionWriter) ValidateHTTPConnectionUpdate(ctx context.Context,
-	existing *httpconnection.HTTPConnection, connection httpconnection.HTTPConnection) *tidcommon.ServiceError {
+	existing *tidhttpconnection.HTTPConnection, connection tidhttpconnection.HTTPConnection) *tidcommon.ServiceError {
 	var svcErr *tidcommon.ServiceError
 	if connection.AuthProperties, svcErr = keepStoredHTTPSecrets(connection, *existing); svcErr != nil {
 		return svcErr
@@ -951,7 +972,7 @@ func (w *httpConnectionWriter) ValidateHTTPConnectionUpdate(ctx context.Context,
 // usagesByType verifies the instance is of the expected type, then returns the resources that
 // reference it. Drives the pre-delete confirmation dialog.
 func (s *service) usagesByType(ctx context.Context, idpType providers.IDPType, id string) (
-	*resourcedependency.DependenciesResponse, *tidcommon.ServiceError) {
+	*tidservices.DependenciesResponse, *tidcommon.ServiceError) {
 	dto, svcErr := s.findByType(ctx, idpType, id)
 	if svcErr != nil {
 		return nil, svcErr
@@ -964,9 +985,9 @@ func (s *service) usagesByType(ctx context.Context, idpType providers.IDPType, i
 
 // usagesSenderByProvider verifies the sender is of the expected type and provider, then returns
 // the resources that reference it. Drives the pre-delete confirmation dialog.
-func (s *service) usagesSenderByProvider(ctx context.Context, senderType ncommon.NotificationSenderType,
-	provider ncommon.NotificationProviderType, id string) (
-	*resourcedependency.DependenciesResponse, *tidcommon.ServiceError) {
+func (s *service) usagesSenderByProvider(ctx context.Context, senderType tidnotificationsender.NotificationSenderType,
+	provider tidnotificationsender.NotificationProviderType, id string) (
+	*tidservices.DependenciesResponse, *tidcommon.ServiceError) {
 	dto, svcErr := s.findSenderByProvider(ctx, senderType, provider, id)
 	if svcErr != nil {
 		return nil, svcErr
@@ -979,7 +1000,7 @@ func (s *service) usagesSenderByProvider(ctx context.Context, senderType ncommon
 
 // usagesAuthZENPDP returns resources that reference an AuthZEN PDP connection.
 func (s *service) usagesAuthZENPDP(ctx context.Context, id string) (
-	*resourcedependency.DependenciesResponse, *tidcommon.ServiceError) {
+	*tidservices.DependenciesResponse, *tidcommon.ServiceError) {
 	connection, svcErr := s.findAuthZENPDP(ctx, id)
 	if svcErr != nil {
 		return nil, svcErr
@@ -994,13 +1015,13 @@ func (s *service) usagesAuthZENPDP(ctx context.Context, id string) (
 // resource server, whichever organization unit owns it, because a use by any of them blocks the
 // connection's delete.
 func (s *service) authZENPDPUsages(ctx context.Context, id string) (
-	*resourcedependency.DependenciesResponse, *tidcommon.ServiceError) {
+	*tidservices.DependenciesResponse, *tidcommon.ServiceError) {
 	ctx = security.WithRuntimeContext(ctx)
 	if s.resourceService == nil {
 		return nil, &tidcommon.InternalServerError
 	}
 
-	usages := make([]resourcedependency.ResourceDependency, 0)
+	usages := make([]tidservices.ResourceDependency, 0)
 	offset := 0
 	for {
 		list, svcErr := s.resourceService.GetResourceServerList(ctx, serverconst.MaxPageSize, offset)
@@ -1014,7 +1035,7 @@ func (s *service) authZENPDPUsages(ctx context.Context, id string) (
 			if strings.TrimSpace(resourceServer.AuthorizationEngine.Properties.PDPConnectionID) != id {
 				continue
 			}
-			usages = append(usages, resourcedependency.ResourceDependency{
+			usages = append(usages, tidservices.ResourceDependency{
 				ResourceType:     resourcedependency.ResourceTypeResourceServer,
 				ID:               resourceServer.ID,
 				DisplayName:      resourceServer.Name,
@@ -1028,7 +1049,7 @@ func (s *service) authZENPDPUsages(ctx context.Context, id string) (
 	}
 
 	total := len(usages)
-	return &resourcedependency.DependenciesResponse{
+	return &tidservices.DependenciesResponse{
 		TotalResults: &total,
 		Count:        total,
 		Summary:      map[string]int{resourcedependency.ResourceTypeResourceServer: total},

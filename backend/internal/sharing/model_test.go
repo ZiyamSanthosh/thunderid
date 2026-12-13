@@ -10,7 +10,8 @@ import (
 	"github.com/stretchr/testify/suite"
 	"gopkg.in/yaml.v3"
 
-	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -32,32 +33,32 @@ func members(v ...string) *[]string {
 // fullRequest exercises every tagged field, so a missing or misspelled tag shows up as a name the
 // expectations below do not contain. It is not a request the service would accept: every section is
 // stated, with the fields of both modes, because the wire names are all this is here to pin.
-func fullRequest() PolicyRequest {
-	rules := map[string]OverlayRule{
+func fullRequest() tidsharing.PolicyRequest {
+	rules := map[string]tidsharing.OverlayRule{
 		"permissions": {
 			Value:          members("billing"),
 			AllowedValues:  members("billing", "bookings"),
 			ExcludedValues: members("billing:refunds"),
 		},
 	}
-	return PolicyRequest{
+	return tidsharing.PolicyRequest{
 		ID:             "policy-1",
 		InitiatingOUID: "ou-1",
-		AllUnits:       &AllUnitsRequest{ExcludedOUIDs: []string{"ou-3"}, OverlayRules: rules},
-		ChildUnits: &ChildUnitsRequest{
-			Mode:          ChildUnitsSelected,
+		AllUnits:       &tidsharing.AllUnitsRequest{ExcludedOUIDs: []string{"ou-3"}, OverlayRules: rules},
+		ChildUnits: &tidsharing.ChildUnitsRequest{
+			Mode:          tidsharing.ChildUnitsSelected,
 			ExcludedOUIDs: []string{"ou-4"},
 			OverlayRules:  rules,
-			Units: []ChildUnitRequest{{
-				OUID: "ou-2", Reach: ReachSubtree,
-				OverlayRules: map[string]OverlayRule{"assignments": {Editable: true}},
+			Units: []tidsharing.ChildUnitRequest{{
+				OUID: "ou-2", Reach: tidsharing.ReachSubtree,
+				OverlayRules: map[string]tidsharing.OverlayRule{"assignments": {Editable: true}},
 			}},
 		},
-		OtherTreeRoots: &OtherTreeRootsRequest{
-			Mode:          OtherTreeRootsSelected,
+		OtherTreeRoots: &tidsharing.OtherTreeRootsRequest{
+			Mode:          tidsharing.OtherTreeRootsSelected,
 			ExcludedOUIDs: []string{"root-2"},
 			OverlayRules:  rules,
-			Units:         []RootUnitRequest{{OUID: "root-1", OverlayRules: rules}},
+			Units:         []tidsharing.RootUnitRequest{{OUID: "root-1", OverlayRules: rules}},
 		},
 		Version: 3,
 	}
@@ -117,7 +118,7 @@ func (s *ModelTestSuite) TestPolicyRequestUsesTheSameCamelCaseNamesInBothEncodin
 // A section the policy does not state is left off the wire altogether, which is what tells a reader
 // "not decided" apart from "decided, with nothing to add".
 func (s *ModelTestSuite) TestPolicyRequestLeavesAnUnstatedSectionOffTheWire() {
-	req := PolicyRequest{ChildUnits: &ChildUnitsRequest{Mode: ChildUnitsAll}}
+	req := tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll}}
 
 	asJSON, err := json.Marshal(req)
 	s.Require().NoError(err)
@@ -148,32 +149,32 @@ otherTreeRoots:
   excludedOuIds: [contoso]
 `)
 
-	var req PolicyRequest
+	var req tidsharing.PolicyRequest
 	s.Require().NoError(yaml.Unmarshal(document, &req))
 
 	s.Equal("storefront-policy", req.ID)
 	s.Nil(req.AllUnits)
 	s.Require().NotNil(req.ChildUnits)
-	s.Equal(ChildUnitsSelected, req.ChildUnits.Mode)
+	s.Equal(tidsharing.ChildUnitsSelected, req.ChildUnits.Mode)
 	s.Require().Len(req.ChildUnits.Units, 2)
-	s.Equal(ChildUnitRequest{
-		OUID: "acme-retail", Reach: ReachSubtree,
-		OverlayRules: map[string]OverlayRule{"tokenValidity": {Value: members("900")}},
+	s.Equal(tidsharing.ChildUnitRequest{
+		OUID: "acme-retail", Reach: tidsharing.ReachSubtree,
+		OverlayRules: map[string]tidsharing.OverlayRule{"tokenValidity": {Value: members("900")}},
 	}, req.ChildUnits.Units[0])
-	s.Equal(ChildUnitRequest{OUID: "acme-wholesale", Reach: ReachUnit}, req.ChildUnits.Units[1])
+	s.Equal(tidsharing.ChildUnitRequest{OUID: "acme-wholesale", Reach: tidsharing.ReachUnit}, req.ChildUnits.Units[1])
 	s.Require().NotNil(req.OtherTreeRoots)
-	s.Equal(OtherTreeRootsAll, req.OtherTreeRoots.Mode)
+	s.Equal(tidsharing.OtherTreeRootsAll, req.OtherTreeRoots.Mode)
 	s.Equal([]string{"contoso"}, req.OtherTreeRoots.ExcludedOUIDs)
 }
 
 // A bare "allUnits: {}" states the section with nothing to exclude, which is the whole of the
 // decision for a resource shared with everyone.
 func (s *ModelTestSuite) TestPolicyRequestReadsAnEmptyAllUnitsSectionAsStated() {
-	var fromYAML PolicyRequest
+	var fromYAML tidsharing.PolicyRequest
 	s.Require().NoError(yaml.Unmarshal([]byte("allUnits: {}\n"), &fromYAML))
 	s.NotNil(fromYAML.AllUnits)
 
-	var fromJSON PolicyRequest
+	var fromJSON tidsharing.PolicyRequest
 	s.Require().NoError(json.Unmarshal([]byte(`{"allUnits":{}}`), &fromJSON))
 	s.NotNil(fromJSON.AllUnits)
 }
@@ -211,28 +212,28 @@ func (s *ModelTestSuite) normalize(document []byte) map[string]interface{} {
 func (s *ModelTestSuite) TestOverlayRuleRoundTripsAbsentSeparatelyFromEmpty() {
 	tests := []struct {
 		name  string
-		rule  OverlayRule
-		check func(got OverlayRule)
+		rule  tidsharing.OverlayRule
+		check func(got tidsharing.OverlayRule)
 	}{
 		{
 			name: "omitted stays omitted",
-			rule: OverlayRule{Editable: true},
-			check: func(got OverlayRule) {
+			rule: tidsharing.OverlayRule{Editable: true},
+			check: func(got tidsharing.OverlayRule) {
 				s.Nil(got.AllowedValues, "an omitted bound must not come back as a constraint")
 			},
 		},
 		{
 			name: "explicitly empty stays empty",
-			rule: OverlayRule{Editable: true, AllowedValues: members()},
-			check: func(got OverlayRule) {
+			rule: tidsharing.OverlayRule{Editable: true, AllowedValues: members()},
+			check: func(got tidsharing.OverlayRule) {
 				s.Require().NotNil(got.AllowedValues, "an empty bound permits nothing and must survive")
 				s.Empty(*got.AllowedValues)
 			},
 		},
 		{
 			name: "a populated bound survives",
-			rule: OverlayRule{Editable: true, AllowedValues: members("a", "b")},
-			check: func(got OverlayRule) {
+			rule: tidsharing.OverlayRule{Editable: true, AllowedValues: members("a", "b")},
+			check: func(got tidsharing.OverlayRule) {
 				s.Require().NotNil(got.AllowedValues)
 				s.Equal([]string{"a", "b"}, *got.AllowedValues)
 			},
@@ -243,14 +244,14 @@ func (s *ModelTestSuite) TestOverlayRuleRoundTripsAbsentSeparatelyFromEmpty() {
 		s.Run(tt.name+" (json)", func() {
 			data, err := json.Marshal(tt.rule)
 			s.Require().NoError(err)
-			var got OverlayRule
+			var got tidsharing.OverlayRule
 			s.Require().NoError(json.Unmarshal(data, &got))
 			tt.check(got)
 		})
 		s.Run(tt.name+" (yaml)", func() {
 			data, err := yaml.Marshal(tt.rule)
 			s.Require().NoError(err)
-			var got OverlayRule
+			var got tidsharing.OverlayRule
 			s.Require().NoError(yaml.Unmarshal(data, &got))
 			tt.check(got)
 		})
@@ -276,16 +277,16 @@ func (s *ModelTestSuite) TestOverlayRuleDecodingKeepsAnOmittedEditableApart() {
 
 	for _, tt := range tests {
 		s.Run(tt.name+" (json)", func() {
-			var got OverlayRule
+			var got tidsharing.OverlayRule
 			s.Require().NoError(json.Unmarshal([]byte(tt.json), &got))
 			s.Equal(tt.editable, got.Editable)
-			s.Equal(tt.editableOnly, got.statesEditableOnly())
+			s.Equal(tt.editableOnly, got.StatesEditableOnly())
 		})
 		s.Run(tt.name+" (yaml)", func() {
-			var got OverlayRule
+			var got tidsharing.OverlayRule
 			s.Require().NoError(yaml.Unmarshal([]byte(tt.yaml), &got))
 			s.Equal(tt.editable, got.Editable)
-			s.Equal(tt.editableOnly, got.statesEditableOnly())
+			s.Equal(tt.editableOnly, got.StatesEditableOnly())
 		})
 	}
 }
@@ -293,9 +294,9 @@ func (s *ModelTestSuite) TestOverlayRuleDecodingKeepsAnOmittedEditableApart() {
 // A rule refuses a key it does not declare in both encodings, so a misspelled bound is not read as
 // no bound at all.
 func (s *ModelTestSuite) TestOverlayRuleDecodingRefusesAnUndeclaredKey() {
-	var fromJSON OverlayRule
+	var fromJSON tidsharing.OverlayRule
 	s.Error(json.Unmarshal([]byte(`{"editable": true, "allowedValue": ["a"]}`), &fromJSON))
-	var fromYAML OverlayRule
+	var fromYAML tidsharing.OverlayRule
 	s.Error(yaml.Unmarshal([]byte("editable: true\nallowedValue: [a]"), &fromYAML))
 }
 
@@ -311,17 +312,20 @@ func keysOf(m map[string]interface{}) []string {
 // A policy comes back with its sections in the shape a request states them in, so what a caller
 // reads is what it sends back to edit the policy. A section the policy does not state is left out.
 func (s *ModelTestSuite) TestPolicyResponseStatesTheSectionsAsARequestDoes() {
-	response := ToPolicyResponse(Policy{
-		ID: "p1", InitiatingOUID: "root", OwningOUID: "root", Stage: stageShare, Version: 2,
-		ChildUnits: &ChildUnits{Mode: ChildUnitsAll, ExcludedOUIDs: []string{"child-b"}},
-		OtherTreeRoots: &OtherTreeRoots{
-			Mode: OtherTreeRootsSelected, Units: []string{"other-root"},
+	response := ToPolicyResponse(tidsharing.Policy{
+		ID: "p1", InitiatingOUID: "root", OwningOUID: "root", Stage: tidsharing.StageShare, Version: 2,
+		ChildUnits: &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsAll, ExcludedOUIDs: []string{"child-b"}},
+		OtherTreeRoots: &tidsharing.OtherTreeRoots{
+			Mode: tidsharing.OtherTreeRootsSelected, Units: []string{"other-root"},
 		},
 	})
 
-	s.Equal(&ChildUnitsRequest{Mode: ChildUnitsAll, ExcludedOUIDs: []string{"child-b"}}, response.ChildUnits)
-	s.Equal(&OtherTreeRootsRequest{
-		Mode: OtherTreeRootsSelected, Units: []RootUnitRequest{{OUID: "other-root"}},
+	s.Equal(
+		&tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll, ExcludedOUIDs: []string{"child-b"}},
+		response.ChildUnits,
+	)
+	s.Equal(&tidsharing.OtherTreeRootsRequest{
+		Mode: tidsharing.OtherTreeRootsSelected, Units: []tidsharing.RootUnitRequest{{OUID: "other-root"}},
 	}, response.OtherTreeRoots)
 	s.Nil(response.AllUnits)
 	s.Equal("share", response.Stage)
@@ -339,18 +343,20 @@ func (s *ModelTestSuite) TestPolicyResponseStatesTheSectionsAsARequestDoes() {
 
 // A named child keeps its reach, and a policy reaching every organization unit names none.
 func (s *ModelTestSuite) TestPolicyResponseKeepsNamedUnitsAndTheirReach() {
-	named := ToPolicyResponse(Policy{
+	named := ToPolicyResponse(tidsharing.Policy{
 		ID: "p1",
-		ChildUnits: &ChildUnits{Mode: ChildUnitsSelected, Units: []ChildUnit{
-			{OUID: "child-a", Reach: ReachUnit}, {OUID: "child-b", Reach: ReachSubtree},
+		ChildUnits: &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsSelected, Units: []tidsharing.ChildUnit{
+			{OUID: "child-a", Reach: tidsharing.ReachUnit}, {OUID: "child-b", Reach: tidsharing.ReachSubtree},
 		}},
 	})
-	s.Equal([]ChildUnitRequest{
-		{OUID: "child-a", Reach: ReachUnit}, {OUID: "child-b", Reach: ReachSubtree},
+	s.Equal([]tidsharing.ChildUnitRequest{
+		{OUID: "child-a", Reach: tidsharing.ReachUnit}, {OUID: "child-b", Reach: tidsharing.ReachSubtree},
 	}, named.ChildUnits.Units)
 
-	everyone := ToPolicyResponse(Policy{ID: "p2", AllUnits: &AllUnits{ExcludedOUIDs: []string{"child-a"}}})
-	s.Equal(&AllUnitsRequest{ExcludedOUIDs: []string{"child-a"}}, everyone.AllUnits)
+	everyone := ToPolicyResponse(
+		tidsharing.Policy{ID: "p2", AllUnits: &tidsharing.AllUnits{ExcludedOUIDs: []string{"child-a"}}},
+	)
+	s.Equal(&tidsharing.AllUnitsRequest{ExcludedOUIDs: []string{"child-a"}}, everyone.AllUnits)
 	s.Nil(everyone.ChildUnits)
 	s.Nil(everyone.OtherTreeRoots)
 }
@@ -359,9 +365,9 @@ func (s *ModelTestSuite) TestPolicyResponseKeepsNamedUnitsAndTheirReach() {
 // for the same idea. What the caller can act on is that it cannot be changed, not where it came
 // from.
 func (s *ModelTestSuite) TestADeclaredPolicyIsAnsweredAsReadOnly() {
-	declared, err := json.Marshal(ToPolicyResponse(Policy{ID: "p1", Declared: true}))
+	declared, err := json.Marshal(ToPolicyResponse(tidsharing.Policy{ID: "p1", Declared: true}))
 	s.Require().NoError(err)
-	stored, err := json.Marshal(ToPolicyResponse(Policy{ID: "p2", Declared: false}))
+	stored, err := json.Marshal(ToPolicyResponse(tidsharing.Policy{ID: "p2", Declared: false}))
 	s.Require().NoError(err)
 
 	var asDeclared, asStored map[string]interface{}
@@ -377,7 +383,7 @@ func (s *ModelTestSuite) TestADeclaredPolicyIsAnsweredAsReadOnly() {
 // these endpoints are mounted under the resource that states it. Repeating it on each policy of a
 // page says nothing the caller did not already supply.
 func (s *ModelTestSuite) TestPolicyResponseDoesNotRepeatTheOwningUnit() {
-	encoded, err := json.Marshal(ToPolicyResponse(Policy{
+	encoded, err := json.Marshal(ToPolicyResponse(tidsharing.Policy{
 		ID: "p1", OwningOUID: "acme-root", InitiatingOUID: "acme-customer-a",
 	}))
 	s.Require().NoError(err)
@@ -391,24 +397,24 @@ func (s *ModelTestSuite) TestPolicyResponseDoesNotRepeatTheOwningUnit() {
 
 // A page keeps its counts, and every policy in it is shaped the same way.
 func (s *ModelTestSuite) TestPolicyListResponseShapesEveryPolicy() {
-	response := ToPolicyListResponse(PolicyList{
+	response := ToPolicyListResponse(tidsharing.PolicyList{
 		TotalResults: 7, StartIndex: 1, Count: 1,
-		Policies: []Policy{{ID: "p1", ChildUnits: &ChildUnits{Mode: ChildUnitsAll}}},
+		Policies: []tidsharing.Policy{{ID: "p1", ChildUnits: &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsAll}}},
 	}, "/things/t1/sharing-policies", 1, 0)
 
 	s.Equal(7, response.TotalResults)
 	s.Equal(1, response.StartIndex)
 	s.Require().Len(response.Policies, 1)
-	s.Equal(&ChildUnitsRequest{Mode: ChildUnitsAll}, response.Policies[0].ChildUnits)
+	s.Equal(&tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll}, response.Policies[0].ChildUnits)
 }
 
 // The page links point at the resource type's own listing, the way every other paginated list
 // in the API does.
 func (s *ModelTestSuite) TestPolicyListResponseLinksThePages() {
-	response := ToPolicyListResponse(PolicyList{TotalResults: 5, StartIndex: 3, Count: 2},
+	response := ToPolicyListResponse(tidsharing.PolicyList{TotalResults: 5, StartIndex: 3, Count: 2},
 		"/things/t1/sharing-policies", 2, 2)
 
-	s.Equal([]utils.Link{
+	s.Equal([]tidservices.Link{
 		{Href: "/things/t1/sharing-policies?offset=0&limit=2", Rel: "first"},
 		{Href: "/things/t1/sharing-policies?offset=0&limit=2", Rel: "prev"},
 		{Href: "/things/t1/sharing-policies?offset=4&limit=2", Rel: "next"},
@@ -418,7 +424,7 @@ func (s *ModelTestSuite) TestPolicyListResponseLinksThePages() {
 
 // A single page has nowhere to link to, and says so with an empty list rather than null.
 func (s *ModelTestSuite) TestPolicyListResponseOnOnePageHasNoLinks() {
-	encoded, err := json.Marshal(ToPolicyListResponse(PolicyList{TotalResults: 1, StartIndex: 1, Count: 1},
+	encoded, err := json.Marshal(ToPolicyListResponse(tidsharing.PolicyList{TotalResults: 1, StartIndex: 1, Count: 1},
 		"/things/t1/sharing-policies", 30, 0))
 	s.Require().NoError(err)
 
@@ -430,7 +436,7 @@ func (s *ModelTestSuite) TestPolicyListResponseOnOnePageHasNoLinks() {
 // The empty collections come back as collections rather than as null, so a caller reads them
 // without guarding against two different shapes.
 func (s *ModelTestSuite) TestResolvedOverlayResponseIsNeverNull() {
-	encoded, err := json.Marshal(ToResolvedOverlayResponse(ResolvedOverlay{
+	encoded, err := json.Marshal(ToResolvedOverlayResponse(tidsharing.ResolvedOverlay{
 		OUID: "child-a", Visible: true,
 	}))
 	s.Require().NoError(err)
@@ -455,10 +461,10 @@ func (s *ModelTestSuite) TestPolicyCreateBodyBecomesTheFrameworkRequest() {
 
 	s.Equal("child-a", req.InitiatingOUID)
 	s.Require().NotNil(req.ChildUnits)
-	s.Equal(ChildUnitsSelected, req.ChildUnits.Mode)
-	s.Equal([]ChildUnitRequest{{OUID: "grand-a", Reach: ReachSubtree}}, req.ChildUnits.Units)
+	s.Equal(tidsharing.ChildUnitsSelected, req.ChildUnits.Mode)
+	s.Equal([]tidsharing.ChildUnitRequest{{OUID: "grand-a", Reach: tidsharing.ReachSubtree}}, req.ChildUnits.Units)
 	s.Require().NotNil(req.OtherTreeRoots)
-	s.Equal([]RootUnitRequest{{OUID: "partner-root"}}, req.OtherTreeRoots.Units)
+	s.Equal([]tidsharing.RootUnitRequest{{OUID: "partner-root"}}, req.OtherTreeRoots.Units)
 	s.Nil(req.AllUnits)
 }
 
@@ -475,7 +481,7 @@ func (s *ModelTestSuite) TestPolicyBodyCarriesTheOverlayRules() {
 
 	req := body.ToPolicyRequest()
 
-	pinned := map[string]OverlayRule{"f": {Editable: false}}
+	pinned := map[string]tidsharing.OverlayRule{"f": {Editable: false}}
 	s.Equal(pinned, req.AllUnits.OverlayRules)
 	s.Equal(pinned, req.ChildUnits.OverlayRules)
 	s.Equal(pinned, req.ChildUnits.Units[0].OverlayRules)
@@ -530,17 +536,19 @@ func (s *ModelTestSuite) TestErrorTranslationAnswersInTheTypesOwnCodes() {
 }
 
 func (suite *ModelTestSuite) TestPolicyRequestIsDeploymentWide() {
-	everyOtherRoot := &OtherTreeRootsRequest{Mode: OtherTreeRootsAll}
-	namedRoots := &OtherTreeRootsRequest{Mode: OtherTreeRootsSelected}
+	everyOtherRoot := &tidsharing.OtherTreeRootsRequest{Mode: tidsharing.OtherTreeRootsAll}
+	namedRoots := &tidsharing.OtherTreeRootsRequest{Mode: tidsharing.OtherTreeRootsSelected}
 	for name, tc := range map[string]struct {
-		req  PolicyRequest
+		req  tidsharing.PolicyRequest
 		want bool
 	}{
-		"every organization unit":       {PolicyRequest{AllUnits: &AllUnitsRequest{}}, true},
-		"every other tree's root":       {PolicyRequest{OtherTreeRoots: everyOtherRoot}, true},
-		"named roots of other trees":    {PolicyRequest{OtherTreeRoots: namedRoots}, false},
-		"everything beneath the issuer": {PolicyRequest{ChildUnits: &ChildUnitsRequest{Mode: ChildUnitsAll}}, false},
-		"no section":                    {PolicyRequest{}, false},
+		"every organization unit":    {tidsharing.PolicyRequest{AllUnits: &tidsharing.AllUnitsRequest{}}, true},
+		"every other tree's root":    {tidsharing.PolicyRequest{OtherTreeRoots: everyOtherRoot}, true},
+		"named roots of other trees": {tidsharing.PolicyRequest{OtherTreeRoots: namedRoots}, false},
+		"everything beneath the issuer": {
+			tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll}}, false,
+		},
+		"no section": {tidsharing.PolicyRequest{}, false},
 	} {
 		suite.Run(name, func() {
 			suite.Equal(tc.want, tc.req.IsDeploymentWide())

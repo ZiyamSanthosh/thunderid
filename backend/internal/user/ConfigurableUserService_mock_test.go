@@ -9,10 +9,12 @@ import (
 	"encoding/json"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/role"
-	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/user"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -198,7 +200,7 @@ func (_c *ConfigurableUserServiceMock_CreateUser_Call) RunAndReturn(run func(ctx
 }
 
 // CreateUserByPath provides a mock function for the type ConfigurableUserServiceMock
-func (_mock *ConfigurableUserServiceMock) CreateUserByPath(ctx context.Context, handlePath string, request CreateUserByPathRequest) (*providers.User, *common.ServiceError) {
+func (_mock *ConfigurableUserServiceMock) CreateUserByPath(ctx context.Context, handlePath string, request user.CreateUserByPathRequest) (*providers.User, *common.ServiceError) {
 	ret := _mock.Called(ctx, handlePath, request)
 
 	if len(ret) == 0 {
@@ -207,17 +209,17 @@ func (_mock *ConfigurableUserServiceMock) CreateUserByPath(ctx context.Context, 
 
 	var r0 *providers.User
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, CreateUserByPathRequest) (*providers.User, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, user.CreateUserByPathRequest) (*providers.User, *common.ServiceError)); ok {
 		return returnFunc(ctx, handlePath, request)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, CreateUserByPathRequest) *providers.User); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, user.CreateUserByPathRequest) *providers.User); ok {
 		r0 = returnFunc(ctx, handlePath, request)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*providers.User)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, CreateUserByPathRequest) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, user.CreateUserByPathRequest) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, handlePath, request)
 	} else {
 		if ret.Get(1) != nil {
@@ -235,12 +237,12 @@ type ConfigurableUserServiceMock_CreateUserByPath_Call struct {
 // CreateUserByPath is a helper method to define mock.On call
 //   - ctx context.Context
 //   - handlePath string
-//   - request CreateUserByPathRequest
+//   - request user.CreateUserByPathRequest
 func (_e *ConfigurableUserServiceMock_Expecter) CreateUserByPath(ctx any, handlePath any, request any) *ConfigurableUserServiceMock_CreateUserByPath_Call {
 	return &ConfigurableUserServiceMock_CreateUserByPath_Call{Call: _e.mock.On("CreateUserByPath", ctx, handlePath, request)}
 }
 
-func (_c *ConfigurableUserServiceMock_CreateUserByPath_Call) Run(run func(ctx context.Context, handlePath string, request CreateUserByPathRequest)) *ConfigurableUserServiceMock_CreateUserByPath_Call {
+func (_c *ConfigurableUserServiceMock_CreateUserByPath_Call) Run(run func(ctx context.Context, handlePath string, request user.CreateUserByPathRequest)) *ConfigurableUserServiceMock_CreateUserByPath_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -250,9 +252,9 @@ func (_c *ConfigurableUserServiceMock_CreateUserByPath_Call) Run(run func(ctx co
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 CreateUserByPathRequest
+		var arg2 user.CreateUserByPathRequest
 		if args[2] != nil {
-			arg2 = args[2].(CreateUserByPathRequest)
+			arg2 = args[2].(user.CreateUserByPathRequest)
 		}
 		run(
 			arg0,
@@ -263,12 +265,12 @@ func (_c *ConfigurableUserServiceMock_CreateUserByPath_Call) Run(run func(ctx co
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_CreateUserByPath_Call) Return(user *providers.User, serviceError *common.ServiceError) *ConfigurableUserServiceMock_CreateUserByPath_Call {
-	_c.Call.Return(user, serviceError)
+func (_c *ConfigurableUserServiceMock_CreateUserByPath_Call) Return(user1 *providers.User, serviceError *common.ServiceError) *ConfigurableUserServiceMock_CreateUserByPath_Call {
+	_c.Call.Return(user1, serviceError)
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_CreateUserByPath_Call) RunAndReturn(run func(ctx context.Context, handlePath string, request CreateUserByPathRequest) (*providers.User, *common.ServiceError)) *ConfigurableUserServiceMock_CreateUserByPath_Call {
+func (_c *ConfigurableUserServiceMock_CreateUserByPath_Call) RunAndReturn(run func(ctx context.Context, handlePath string, request user.CreateUserByPathRequest) (*providers.User, *common.ServiceError)) *ConfigurableUserServiceMock_CreateUserByPath_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -398,23 +400,23 @@ func (_c *ConfigurableUserServiceMock_DeleteUser_Call) RunAndReturn(run func(ctx
 }
 
 // GetAccessibleOrganizationUnits provides a mock function for the type ConfigurableUserServiceMock
-func (_mock *ConfigurableUserServiceMock) GetAccessibleOrganizationUnits(ctx context.Context, scope string, limit int, offset int) (*AccessibleOrganizationUnitListResponse, *common.ServiceError) {
+func (_mock *ConfigurableUserServiceMock) GetAccessibleOrganizationUnits(ctx context.Context, scope string, limit int, offset int) (*user.AccessibleOrganizationUnitListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, scope, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetAccessibleOrganizationUnits")
 	}
 
-	var r0 *AccessibleOrganizationUnitListResponse
+	var r0 *user.AccessibleOrganizationUnitListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) (*AccessibleOrganizationUnitListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) (*user.AccessibleOrganizationUnitListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, scope, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) *AccessibleOrganizationUnitListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) *user.AccessibleOrganizationUnitListResponse); ok {
 		r0 = returnFunc(ctx, scope, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*AccessibleOrganizationUnitListResponse)
+			r0 = ret.Get(0).(*user.AccessibleOrganizationUnitListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) *common.ServiceError); ok {
@@ -469,12 +471,12 @@ func (_c *ConfigurableUserServiceMock_GetAccessibleOrganizationUnits_Call) Run(r
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_GetAccessibleOrganizationUnits_Call) Return(accessibleOrganizationUnitListResponse *AccessibleOrganizationUnitListResponse, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetAccessibleOrganizationUnits_Call {
+func (_c *ConfigurableUserServiceMock_GetAccessibleOrganizationUnits_Call) Return(accessibleOrganizationUnitListResponse *user.AccessibleOrganizationUnitListResponse, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetAccessibleOrganizationUnits_Call {
 	_c.Call.Return(accessibleOrganizationUnitListResponse, serviceError)
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_GetAccessibleOrganizationUnits_Call) RunAndReturn(run func(ctx context.Context, scope string, limit int, offset int) (*AccessibleOrganizationUnitListResponse, *common.ServiceError)) *ConfigurableUserServiceMock_GetAccessibleOrganizationUnits_Call {
+func (_c *ConfigurableUserServiceMock_GetAccessibleOrganizationUnits_Call) RunAndReturn(run func(ctx context.Context, scope string, limit int, offset int) (*user.AccessibleOrganizationUnitListResponse, *common.ServiceError)) *ConfigurableUserServiceMock_GetAccessibleOrganizationUnits_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -619,8 +621,8 @@ func (_c *ConfigurableUserServiceMock_GetUser_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_GetUser_Call) Return(user *providers.User, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetUser_Call {
-	_c.Call.Return(user, serviceError)
+func (_c *ConfigurableUserServiceMock_GetUser_Call) Return(user1 *providers.User, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetUser_Call {
+	_c.Call.Return(user1, serviceError)
 	return _c
 }
 
@@ -630,23 +632,23 @@ func (_c *ConfigurableUserServiceMock_GetUser_Call) RunAndReturn(run func(ctx co
 }
 
 // GetUserGroups provides a mock function for the type ConfigurableUserServiceMock
-func (_mock *ConfigurableUserServiceMock) GetUserGroups(ctx context.Context, userID string, limit int, offset int) (*UserGroupListResponse, *common.ServiceError) {
+func (_mock *ConfigurableUserServiceMock) GetUserGroups(ctx context.Context, userID string, limit int, offset int) (*user.UserGroupListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, userID, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetUserGroups")
 	}
 
-	var r0 *UserGroupListResponse
+	var r0 *user.UserGroupListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) (*UserGroupListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) (*user.UserGroupListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, userID, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) *UserGroupListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) *user.UserGroupListResponse); ok {
 		r0 = returnFunc(ctx, userID, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*UserGroupListResponse)
+			r0 = ret.Get(0).(*user.UserGroupListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) *common.ServiceError); ok {
@@ -701,12 +703,12 @@ func (_c *ConfigurableUserServiceMock_GetUserGroups_Call) Run(run func(ctx conte
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_GetUserGroups_Call) Return(userGroupListResponse *UserGroupListResponse, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetUserGroups_Call {
+func (_c *ConfigurableUserServiceMock_GetUserGroups_Call) Return(userGroupListResponse *user.UserGroupListResponse, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetUserGroups_Call {
 	_c.Call.Return(userGroupListResponse, serviceError)
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_GetUserGroups_Call) RunAndReturn(run func(ctx context.Context, userID string, limit int, offset int) (*UserGroupListResponse, *common.ServiceError)) *ConfigurableUserServiceMock_GetUserGroups_Call {
+func (_c *ConfigurableUserServiceMock_GetUserGroups_Call) RunAndReturn(run func(ctx context.Context, userID string, limit int, offset int) (*user.UserGroupListResponse, *common.ServiceError)) *ConfigurableUserServiceMock_GetUserGroups_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -783,8 +785,8 @@ func (_c *ConfigurableUserServiceMock_GetUserInOU_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_GetUserInOU_Call) Return(user *providers.User, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetUserInOU_Call {
-	_c.Call.Return(user, serviceError)
+func (_c *ConfigurableUserServiceMock_GetUserInOU_Call) Return(user1 *providers.User, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetUserInOU_Call {
+	_c.Call.Return(user1, serviceError)
 	return _c
 }
 
@@ -794,23 +796,23 @@ func (_c *ConfigurableUserServiceMock_GetUserInOU_Call) RunAndReturn(run func(ct
 }
 
 // GetUserList provides a mock function for the type ConfigurableUserServiceMock
-func (_mock *ConfigurableUserServiceMock) GetUserList(ctx context.Context, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*UserListResponse, *common.ServiceError) {
+func (_mock *ConfigurableUserServiceMock) GetUserList(ctx context.Context, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*user.UserListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, limit, offset, filters, includeDisplay)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetUserList")
 	}
 
-	var r0 *UserListResponse
+	var r0 *user.UserListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, map[string]interface{}, bool) (*UserListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, map[string]interface{}, bool) (*user.UserListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, limit, offset, filters, includeDisplay)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, map[string]interface{}, bool) *UserListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, map[string]interface{}, bool) *user.UserListResponse); ok {
 		r0 = returnFunc(ctx, limit, offset, filters, includeDisplay)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*UserListResponse)
+			r0 = ret.Get(0).(*user.UserListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, int, int, map[string]interface{}, bool) *common.ServiceError); ok {
@@ -871,34 +873,34 @@ func (_c *ConfigurableUserServiceMock_GetUserList_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_GetUserList_Call) Return(userListResponse *UserListResponse, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetUserList_Call {
+func (_c *ConfigurableUserServiceMock_GetUserList_Call) Return(userListResponse *user.UserListResponse, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetUserList_Call {
 	_c.Call.Return(userListResponse, serviceError)
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_GetUserList_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*UserListResponse, *common.ServiceError)) *ConfigurableUserServiceMock_GetUserList_Call {
+func (_c *ConfigurableUserServiceMock_GetUserList_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*user.UserListResponse, *common.ServiceError)) *ConfigurableUserServiceMock_GetUserList_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetUserListByProject provides a mock function for the type ConfigurableUserServiceMock
-func (_mock *ConfigurableUserServiceMock) GetUserListByProject(ctx context.Context, projectID string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*UserListResponse, *common.ServiceError) {
+func (_mock *ConfigurableUserServiceMock) GetUserListByProject(ctx context.Context, projectID string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*user.UserListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, projectID, limit, offset, filters, includeDisplay)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetUserListByProject")
 	}
 
-	var r0 *UserListResponse
+	var r0 *user.UserListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) (*UserListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) (*user.UserListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, projectID, limit, offset, filters, includeDisplay)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) *UserListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) *user.UserListResponse); ok {
 		r0 = returnFunc(ctx, projectID, limit, offset, filters, includeDisplay)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*UserListResponse)
+			r0 = ret.Get(0).(*user.UserListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int, map[string]interface{}, bool) *common.ServiceError); ok {
@@ -965,12 +967,12 @@ func (_c *ConfigurableUserServiceMock_GetUserListByProject_Call) Run(run func(ct
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_GetUserListByProject_Call) Return(userListResponse *UserListResponse, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetUserListByProject_Call {
+func (_c *ConfigurableUserServiceMock_GetUserListByProject_Call) Return(userListResponse *user.UserListResponse, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetUserListByProject_Call {
 	_c.Call.Return(userListResponse, serviceError)
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_GetUserListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*UserListResponse, *common.ServiceError)) *ConfigurableUserServiceMock_GetUserListByProject_Call {
+func (_c *ConfigurableUserServiceMock_GetUserListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*user.UserListResponse, *common.ServiceError)) *ConfigurableUserServiceMock_GetUserListByProject_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1046,23 +1048,23 @@ func (_c *ConfigurableUserServiceMock_GetUserMetadata_Call) RunAndReturn(run fun
 }
 
 // GetUserOrganizationUnits provides a mock function for the type ConfigurableUserServiceMock
-func (_mock *ConfigurableUserServiceMock) GetUserOrganizationUnits(ctx context.Context, userID string, limit int, offset int) (*UserOrganizationUnitListResponse, *common.ServiceError) {
+func (_mock *ConfigurableUserServiceMock) GetUserOrganizationUnits(ctx context.Context, userID string, limit int, offset int) (*user.UserOrganizationUnitListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, userID, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetUserOrganizationUnits")
 	}
 
-	var r0 *UserOrganizationUnitListResponse
+	var r0 *user.UserOrganizationUnitListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) (*UserOrganizationUnitListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) (*user.UserOrganizationUnitListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, userID, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) *UserOrganizationUnitListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) *user.UserOrganizationUnitListResponse); ok {
 		r0 = returnFunc(ctx, userID, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*UserOrganizationUnitListResponse)
+			r0 = ret.Get(0).(*user.UserOrganizationUnitListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) *common.ServiceError); ok {
@@ -1117,34 +1119,34 @@ func (_c *ConfigurableUserServiceMock_GetUserOrganizationUnits_Call) Run(run fun
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_GetUserOrganizationUnits_Call) Return(userOrganizationUnitListResponse *UserOrganizationUnitListResponse, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetUserOrganizationUnits_Call {
+func (_c *ConfigurableUserServiceMock_GetUserOrganizationUnits_Call) Return(userOrganizationUnitListResponse *user.UserOrganizationUnitListResponse, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetUserOrganizationUnits_Call {
 	_c.Call.Return(userOrganizationUnitListResponse, serviceError)
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_GetUserOrganizationUnits_Call) RunAndReturn(run func(ctx context.Context, userID string, limit int, offset int) (*UserOrganizationUnitListResponse, *common.ServiceError)) *ConfigurableUserServiceMock_GetUserOrganizationUnits_Call {
+func (_c *ConfigurableUserServiceMock_GetUserOrganizationUnits_Call) RunAndReturn(run func(ctx context.Context, userID string, limit int, offset int) (*user.UserOrganizationUnitListResponse, *common.ServiceError)) *ConfigurableUserServiceMock_GetUserOrganizationUnits_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetUserUsages provides a mock function for the type ConfigurableUserServiceMock
-func (_mock *ConfigurableUserServiceMock) GetUserUsages(ctx context.Context, userID string) (*resourcedependency.DependenciesResponse, *common.ServiceError) {
+func (_mock *ConfigurableUserServiceMock) GetUserUsages(ctx context.Context, userID string) (*services.DependenciesResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, userID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetUserUsages")
 	}
 
-	var r0 *resourcedependency.DependenciesResponse
+	var r0 *services.DependenciesResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*resourcedependency.DependenciesResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*services.DependenciesResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, userID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *resourcedependency.DependenciesResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *services.DependenciesResponse); ok {
 		r0 = returnFunc(ctx, userID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*resourcedependency.DependenciesResponse)
+			r0 = ret.Get(0).(*services.DependenciesResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) *common.ServiceError); ok {
@@ -1187,34 +1189,34 @@ func (_c *ConfigurableUserServiceMock_GetUserUsages_Call) Run(run func(ctx conte
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_GetUserUsages_Call) Return(dependenciesResponse *resourcedependency.DependenciesResponse, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetUserUsages_Call {
+func (_c *ConfigurableUserServiceMock_GetUserUsages_Call) Return(dependenciesResponse *services.DependenciesResponse, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetUserUsages_Call {
 	_c.Call.Return(dependenciesResponse, serviceError)
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_GetUserUsages_Call) RunAndReturn(run func(ctx context.Context, userID string) (*resourcedependency.DependenciesResponse, *common.ServiceError)) *ConfigurableUserServiceMock_GetUserUsages_Call {
+func (_c *ConfigurableUserServiceMock_GetUserUsages_Call) RunAndReturn(run func(ctx context.Context, userID string) (*services.DependenciesResponse, *common.ServiceError)) *ConfigurableUserServiceMock_GetUserUsages_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetUsersByPath provides a mock function for the type ConfigurableUserServiceMock
-func (_mock *ConfigurableUserServiceMock) GetUsersByPath(ctx context.Context, handlePath string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*UserListResponse, *common.ServiceError) {
+func (_mock *ConfigurableUserServiceMock) GetUsersByPath(ctx context.Context, handlePath string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*user.UserListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, handlePath, limit, offset, filters, includeDisplay)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetUsersByPath")
 	}
 
-	var r0 *UserListResponse
+	var r0 *user.UserListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) (*UserListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) (*user.UserListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, handlePath, limit, offset, filters, includeDisplay)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) *UserListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) *user.UserListResponse); ok {
 		r0 = returnFunc(ctx, handlePath, limit, offset, filters, includeDisplay)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*UserListResponse)
+			r0 = ret.Get(0).(*user.UserListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int, map[string]interface{}, bool) *common.ServiceError); ok {
@@ -1281,12 +1283,12 @@ func (_c *ConfigurableUserServiceMock_GetUsersByPath_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_GetUsersByPath_Call) Return(userListResponse *UserListResponse, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetUsersByPath_Call {
+func (_c *ConfigurableUserServiceMock_GetUsersByPath_Call) Return(userListResponse *user.UserListResponse, serviceError *common.ServiceError) *ConfigurableUserServiceMock_GetUsersByPath_Call {
 	_c.Call.Return(userListResponse, serviceError)
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_GetUsersByPath_Call) RunAndReturn(run func(ctx context.Context, handlePath string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*UserListResponse, *common.ServiceError)) *ConfigurableUserServiceMock_GetUsersByPath_Call {
+func (_c *ConfigurableUserServiceMock_GetUsersByPath_Call) RunAndReturn(run func(ctx context.Context, handlePath string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*user.UserListResponse, *common.ServiceError)) *ConfigurableUserServiceMock_GetUsersByPath_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1594,8 +1596,8 @@ func (_c *ConfigurableUserServiceMock_ResolveSharingOverlay_Call) RunAndReturn(r
 }
 
 // ResolveUserOUHandle provides a mock function for the type ConfigurableUserServiceMock
-func (_mock *ConfigurableUserServiceMock) ResolveUserOUHandle(ctx context.Context, user *providers.User) *common.ServiceError {
-	ret := _mock.Called(ctx, user)
+func (_mock *ConfigurableUserServiceMock) ResolveUserOUHandle(ctx context.Context, user1 *providers.User) *common.ServiceError {
+	ret := _mock.Called(ctx, user1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ResolveUserOUHandle")
@@ -1603,7 +1605,7 @@ func (_mock *ConfigurableUserServiceMock) ResolveUserOUHandle(ctx context.Contex
 
 	var r0 *common.ServiceError
 	if returnFunc, ok := ret.Get(0).(func(context.Context, *providers.User) *common.ServiceError); ok {
-		r0 = returnFunc(ctx, user)
+		r0 = returnFunc(ctx, user1)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*common.ServiceError)
@@ -1619,12 +1621,12 @@ type ConfigurableUserServiceMock_ResolveUserOUHandle_Call struct {
 
 // ResolveUserOUHandle is a helper method to define mock.On call
 //   - ctx context.Context
-//   - user *providers.User
-func (_e *ConfigurableUserServiceMock_Expecter) ResolveUserOUHandle(ctx any, user any) *ConfigurableUserServiceMock_ResolveUserOUHandle_Call {
-	return &ConfigurableUserServiceMock_ResolveUserOUHandle_Call{Call: _e.mock.On("ResolveUserOUHandle", ctx, user)}
+//   - user1 *providers.User
+func (_e *ConfigurableUserServiceMock_Expecter) ResolveUserOUHandle(ctx any, user1 any) *ConfigurableUserServiceMock_ResolveUserOUHandle_Call {
+	return &ConfigurableUserServiceMock_ResolveUserOUHandle_Call{Call: _e.mock.On("ResolveUserOUHandle", ctx, user1)}
 }
 
-func (_c *ConfigurableUserServiceMock_ResolveUserOUHandle_Call) Run(run func(ctx context.Context, user *providers.User)) *ConfigurableUserServiceMock_ResolveUserOUHandle_Call {
+func (_c *ConfigurableUserServiceMock_ResolveUserOUHandle_Call) Run(run func(ctx context.Context, user1 *providers.User)) *ConfigurableUserServiceMock_ResolveUserOUHandle_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1647,7 +1649,7 @@ func (_c *ConfigurableUserServiceMock_ResolveUserOUHandle_Call) Return(serviceEr
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_ResolveUserOUHandle_Call) RunAndReturn(run func(ctx context.Context, user *providers.User) *common.ServiceError) *ConfigurableUserServiceMock_ResolveUserOUHandle_Call {
+func (_c *ConfigurableUserServiceMock_ResolveUserOUHandle_Call) RunAndReturn(run func(ctx context.Context, user1 *providers.User) *common.ServiceError) *ConfigurableUserServiceMock_ResolveUserOUHandle_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1809,8 +1811,8 @@ func (_c *ConfigurableUserServiceMock_UpdateSelfUserAttributes_Call) Run(run fun
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_UpdateSelfUserAttributes_Call) Return(user *providers.User, serviceError *common.ServiceError) *ConfigurableUserServiceMock_UpdateSelfUserAttributes_Call {
-	_c.Call.Return(user, serviceError)
+func (_c *ConfigurableUserServiceMock_UpdateSelfUserAttributes_Call) Return(user1 *providers.User, serviceError *common.ServiceError) *ConfigurableUserServiceMock_UpdateSelfUserAttributes_Call {
+	_c.Call.Return(user1, serviceError)
 	return _c
 }
 
@@ -1820,7 +1822,7 @@ func (_c *ConfigurableUserServiceMock_UpdateSelfUserAttributes_Call) RunAndRetur
 }
 
 // UpdateSelfUserCredential provides a mock function for the type ConfigurableUserServiceMock
-func (_mock *ConfigurableUserServiceMock) UpdateSelfUserCredential(ctx context.Context, request UpdateSelfUserCredentialRequest) *common.ServiceError {
+func (_mock *ConfigurableUserServiceMock) UpdateSelfUserCredential(ctx context.Context, request user.UpdateSelfUserCredentialRequest) *common.ServiceError {
 	ret := _mock.Called(ctx, request)
 
 	if len(ret) == 0 {
@@ -1828,7 +1830,7 @@ func (_mock *ConfigurableUserServiceMock) UpdateSelfUserCredential(ctx context.C
 	}
 
 	var r0 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, UpdateSelfUserCredentialRequest) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, user.UpdateSelfUserCredentialRequest) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, request)
 	} else {
 		if ret.Get(0) != nil {
@@ -1845,20 +1847,20 @@ type ConfigurableUserServiceMock_UpdateSelfUserCredential_Call struct {
 
 // UpdateSelfUserCredential is a helper method to define mock.On call
 //   - ctx context.Context
-//   - request UpdateSelfUserCredentialRequest
+//   - request user.UpdateSelfUserCredentialRequest
 func (_e *ConfigurableUserServiceMock_Expecter) UpdateSelfUserCredential(ctx any, request any) *ConfigurableUserServiceMock_UpdateSelfUserCredential_Call {
 	return &ConfigurableUserServiceMock_UpdateSelfUserCredential_Call{Call: _e.mock.On("UpdateSelfUserCredential", ctx, request)}
 }
 
-func (_c *ConfigurableUserServiceMock_UpdateSelfUserCredential_Call) Run(run func(ctx context.Context, request UpdateSelfUserCredentialRequest)) *ConfigurableUserServiceMock_UpdateSelfUserCredential_Call {
+func (_c *ConfigurableUserServiceMock_UpdateSelfUserCredential_Call) Run(run func(ctx context.Context, request user.UpdateSelfUserCredentialRequest)) *ConfigurableUserServiceMock_UpdateSelfUserCredential_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 UpdateSelfUserCredentialRequest
+		var arg1 user.UpdateSelfUserCredentialRequest
 		if args[1] != nil {
-			arg1 = args[1].(UpdateSelfUserCredentialRequest)
+			arg1 = args[1].(user.UpdateSelfUserCredentialRequest)
 		}
 		run(
 			arg0,
@@ -1873,7 +1875,7 @@ func (_c *ConfigurableUserServiceMock_UpdateSelfUserCredential_Call) Return(serv
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_UpdateSelfUserCredential_Call) RunAndReturn(run func(ctx context.Context, request UpdateSelfUserCredentialRequest) *common.ServiceError) *ConfigurableUserServiceMock_UpdateSelfUserCredential_Call {
+func (_c *ConfigurableUserServiceMock_UpdateSelfUserCredential_Call) RunAndReturn(run func(ctx context.Context, request user.UpdateSelfUserCredentialRequest) *common.ServiceError) *ConfigurableUserServiceMock_UpdateSelfUserCredential_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1959,8 +1961,8 @@ func (_c *ConfigurableUserServiceMock_UpdateSharingPolicy_Call) RunAndReturn(run
 }
 
 // UpdateUser provides a mock function for the type ConfigurableUserServiceMock
-func (_mock *ConfigurableUserServiceMock) UpdateUser(ctx context.Context, userID string, user *providers.User) (*providers.User, *common.ServiceError) {
-	ret := _mock.Called(ctx, userID, user)
+func (_mock *ConfigurableUserServiceMock) UpdateUser(ctx context.Context, userID string, user1 *providers.User) (*providers.User, *common.ServiceError) {
+	ret := _mock.Called(ctx, userID, user1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateUser")
@@ -1969,17 +1971,17 @@ func (_mock *ConfigurableUserServiceMock) UpdateUser(ctx context.Context, userID
 	var r0 *providers.User
 	var r1 *common.ServiceError
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *providers.User) (*providers.User, *common.ServiceError)); ok {
-		return returnFunc(ctx, userID, user)
+		return returnFunc(ctx, userID, user1)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *providers.User) *providers.User); ok {
-		r0 = returnFunc(ctx, userID, user)
+		r0 = returnFunc(ctx, userID, user1)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*providers.User)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *providers.User) *common.ServiceError); ok {
-		r1 = returnFunc(ctx, userID, user)
+		r1 = returnFunc(ctx, userID, user1)
 	} else {
 		if ret.Get(1) != nil {
 			r1 = ret.Get(1).(*common.ServiceError)
@@ -1996,12 +1998,12 @@ type ConfigurableUserServiceMock_UpdateUser_Call struct {
 // UpdateUser is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID string
-//   - user *providers.User
-func (_e *ConfigurableUserServiceMock_Expecter) UpdateUser(ctx any, userID any, user any) *ConfigurableUserServiceMock_UpdateUser_Call {
-	return &ConfigurableUserServiceMock_UpdateUser_Call{Call: _e.mock.On("UpdateUser", ctx, userID, user)}
+//   - user1 *providers.User
+func (_e *ConfigurableUserServiceMock_Expecter) UpdateUser(ctx any, userID any, user1 any) *ConfigurableUserServiceMock_UpdateUser_Call {
+	return &ConfigurableUserServiceMock_UpdateUser_Call{Call: _e.mock.On("UpdateUser", ctx, userID, user1)}
 }
 
-func (_c *ConfigurableUserServiceMock_UpdateUser_Call) Run(run func(ctx context.Context, userID string, user *providers.User)) *ConfigurableUserServiceMock_UpdateUser_Call {
+func (_c *ConfigurableUserServiceMock_UpdateUser_Call) Run(run func(ctx context.Context, userID string, user1 *providers.User)) *ConfigurableUserServiceMock_UpdateUser_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -2024,12 +2026,12 @@ func (_c *ConfigurableUserServiceMock_UpdateUser_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_UpdateUser_Call) Return(user1 *providers.User, serviceError *common.ServiceError) *ConfigurableUserServiceMock_UpdateUser_Call {
-	_c.Call.Return(user1, serviceError)
+func (_c *ConfigurableUserServiceMock_UpdateUser_Call) Return(user11 *providers.User, serviceError *common.ServiceError) *ConfigurableUserServiceMock_UpdateUser_Call {
+	_c.Call.Return(user11, serviceError)
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_UpdateUser_Call) RunAndReturn(run func(ctx context.Context, userID string, user *providers.User) (*providers.User, *common.ServiceError)) *ConfigurableUserServiceMock_UpdateUser_Call {
+func (_c *ConfigurableUserServiceMock_UpdateUser_Call) RunAndReturn(run func(ctx context.Context, userID string, user1 *providers.User) (*providers.User, *common.ServiceError)) *ConfigurableUserServiceMock_UpdateUser_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2100,8 +2102,8 @@ func (_c *ConfigurableUserServiceMock_UpdateUserAttributes_Call) Run(run func(ct
 	return _c
 }
 
-func (_c *ConfigurableUserServiceMock_UpdateUserAttributes_Call) Return(user *providers.User, serviceError *common.ServiceError) *ConfigurableUserServiceMock_UpdateUserAttributes_Call {
-	_c.Call.Return(user, serviceError)
+func (_c *ConfigurableUserServiceMock_UpdateUserAttributes_Call) Return(user1 *providers.User, serviceError *common.ServiceError) *ConfigurableUserServiceMock_UpdateUserAttributes_Call {
+	_c.Call.Return(user1, serviceError)
 	return _c
 }
 

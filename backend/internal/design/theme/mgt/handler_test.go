@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/assert"
@@ -32,23 +34,27 @@ func TestThemeHandlerTestSuite(t *testing.T) {
 
 // mockThemeService implements ThemeMgtServiceInterface for handler tests
 type mockThemeService struct {
-	getThemeListFunc          func(limit, offset int) (*ThemeList, *tidcommon.ServiceError)
-	getThemeListByProjectFunc func(projectID string, limit, offset int) (*ThemeList, *tidcommon.ServiceError)
-	createThemeFunc           func(theme CreateThemeRequestWithID) (*Theme, *tidcommon.ServiceError)
-	getThemeFunc              func(id string) (*Theme, *tidcommon.ServiceError)
-	updateThemeFunc           func(id string, theme UpdateThemeRequest) (*Theme, *tidcommon.ServiceError)
-	deleteThemeFunc           func(id string) *tidcommon.ServiceError
-	isThemeExistFunc          func(id string) (bool, *tidcommon.ServiceError)
-	getThemeUsagesFunc        func(id string, limit, offset int) (
-		*resourcedependency.DependenciesResponse, *tidcommon.ServiceError)
+	getThemeListFunc          func(limit, offset int) (*tidtheme.ThemeList, *tidcommon.ServiceError)
+	getThemeListByProjectFunc func(projectID string, limit, offset int) (*tidtheme.ThemeList, *tidcommon.ServiceError)
+	createThemeFunc           func(theme tidtheme.CreateThemeRequestWithID) (*tidtheme.Theme, *tidcommon.ServiceError)
+	getThemeFunc              func(id string) (*tidtheme.Theme, *tidcommon.ServiceError)
+	updateThemeFunc           func(id string, theme tidtheme.UpdateThemeRequest) (*tidtheme.Theme,
+		*tidcommon.ServiceError)
+	deleteThemeFunc    func(id string) *tidcommon.ServiceError
+	isThemeExistFunc   func(id string) (bool, *tidcommon.ServiceError)
+	getThemeUsagesFunc func(id string, limit, offset int) (
+		*tidservices.DependenciesResponse, *tidcommon.ServiceError)
 }
 
-func (m *mockThemeService) GetThemeList(_ context.Context, limit, offset int) (*ThemeList, *tidcommon.ServiceError) {
+func (m *mockThemeService) GetThemeList(
+	_ context.Context,
+	limit, offset int,
+) (*tidtheme.ThemeList, *tidcommon.ServiceError) {
 	return m.getThemeListFunc(limit, offset)
 }
 
 func (m *mockThemeService) GetThemeListByProject(
-	_ context.Context, projectID string, limit, offset int) (*ThemeList, *tidcommon.ServiceError) {
+	_ context.Context, projectID string, limit, offset int) (*tidtheme.ThemeList, *tidcommon.ServiceError) {
 	return m.getThemeListByProjectFunc(projectID, limit, offset)
 }
 
@@ -57,16 +63,16 @@ func (m *mockThemeService) ProjectHasThemes(_ context.Context, _ string) (bool, 
 }
 
 func (m *mockThemeService) CreateTheme(
-	_ context.Context, theme CreateThemeRequestWithID) (*Theme, *tidcommon.ServiceError) {
+	_ context.Context, theme tidtheme.CreateThemeRequestWithID) (*tidtheme.Theme, *tidcommon.ServiceError) {
 	return m.createThemeFunc(theme)
 }
 
-func (m *mockThemeService) GetTheme(_ context.Context, id string) (*Theme, *tidcommon.ServiceError) {
+func (m *mockThemeService) GetTheme(_ context.Context, id string) (*tidtheme.Theme, *tidcommon.ServiceError) {
 	return m.getThemeFunc(id)
 }
 
 func (m *mockThemeService) UpdateTheme(
-	_ context.Context, id string, theme UpdateThemeRequest) (*Theme, *tidcommon.ServiceError) {
+	_ context.Context, id string, theme tidtheme.UpdateThemeRequest) (*tidtheme.Theme, *tidcommon.ServiceError) {
 	return m.updateThemeFunc(id, theme)
 }
 
@@ -82,7 +88,7 @@ func (m *mockThemeService) SetDependencyRegistry(_ resourcedependency.Registry) 
 
 func (m *mockThemeService) GetThemeUsages(
 	_ context.Context, id string, limit, offset int,
-) (*resourcedependency.DependenciesResponse, *tidcommon.ServiceError) {
+) (*tidservices.DependenciesResponse, *tidcommon.ServiceError) {
 	if m.getThemeUsagesFunc != nil {
 		return m.getThemeUsagesFunc(id, limit, offset)
 	}
@@ -91,19 +97,19 @@ func (m *mockThemeService) GetThemeUsages(
 
 // Test HandleThemeListRequest - Success
 func (suite *ThemeHandlerTestSuite) TestHandleThemeListRequest_Success() {
-	themeList := &ThemeList{
+	themeList := &tidtheme.ThemeList{
 		TotalResults: 2,
 		StartIndex:   1,
 		Count:        2,
-		Themes: []Theme{
+		Themes: []tidtheme.Theme{
 			{ID: "theme-1", DisplayName: "Theme 1", Description: "Desc 1"},
 			{ID: "theme-2", DisplayName: "Theme 2", Description: "Desc 2"},
 		},
-		Links: []Link{},
+		Links: []tidtheme.Link{},
 	}
 
 	mockSvc := &mockThemeService{
-		getThemeListFunc: func(limit, offset int) (*ThemeList, *tidcommon.ServiceError) {
+		getThemeListFunc: func(limit, offset int) (*tidtheme.ThemeList, *tidcommon.ServiceError) {
 			return themeList, nil
 		},
 	}
@@ -125,11 +131,11 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemeListRequest_Success() {
 
 // Test HandleThemeListRequest - color fields are populated from theme JSON
 func (suite *ThemeHandlerTestSuite) TestHandleThemeListRequest_ColorFieldsPopulated() {
-	themeList := &ThemeList{
+	themeList := &tidtheme.ThemeList{
 		TotalResults: 1,
 		StartIndex:   1,
 		Count:        1,
-		Themes: []Theme{
+		Themes: []tidtheme.Theme{
 			{
 				ID:          "theme-1",
 				DisplayName: "Theme 1",
@@ -142,11 +148,11 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemeListRequest_ColorFieldsPopula
 				}`),
 			},
 		},
-		Links: []Link{},
+		Links: []tidtheme.Link{},
 	}
 
 	mockSvc := &mockThemeService{
-		getThemeListFunc: func(limit, offset int) (*ThemeList, *tidcommon.ServiceError) {
+		getThemeListFunc: func(limit, offset int) (*tidtheme.ThemeList, *tidcommon.ServiceError) {
 			return themeList, nil
 		},
 	}
@@ -169,18 +175,18 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemeListRequest_ColorFieldsPopula
 
 // Test HandleThemeListRequest - color fields are empty when theme JSON is absent
 func (suite *ThemeHandlerTestSuite) TestHandleThemeListRequest_EmptyColorFieldsWhenNoThemeJSON() {
-	themeList := &ThemeList{
+	themeList := &tidtheme.ThemeList{
 		TotalResults: 1,
 		StartIndex:   1,
 		Count:        1,
-		Themes: []Theme{
+		Themes: []tidtheme.Theme{
 			{ID: "theme-1", DisplayName: "Theme 1", Description: "Desc 1"},
 		},
-		Links: []Link{},
+		Links: []tidtheme.Link{},
 	}
 
 	mockSvc := &mockThemeService{
-		getThemeListFunc: func(limit, offset int) (*ThemeList, *tidcommon.ServiceError) {
+		getThemeListFunc: func(limit, offset int) (*tidtheme.ThemeList, *tidcommon.ServiceError) {
 			return themeList, nil
 		},
 	}
@@ -226,7 +232,7 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemeListRequest_InvalidOffset() {
 // Test HandleThemeListRequest - Service error
 func (suite *ThemeHandlerTestSuite) TestHandleThemeListRequest_ServiceError() {
 	mockSvc := &mockThemeService{
-		getThemeListFunc: func(limit, offset int) (*ThemeList, *tidcommon.ServiceError) {
+		getThemeListFunc: func(limit, offset int) (*tidtheme.ThemeList, *tidcommon.ServiceError) {
 			return nil, &tidcommon.InternalServerError
 		},
 	}
@@ -242,7 +248,7 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemeListRequest_ServiceError() {
 
 // Test HandleThemePostRequest - Success
 func (suite *ThemeHandlerTestSuite) TestHandleThemePostRequest_Success() {
-	createdTheme := &Theme{
+	createdTheme := &tidtheme.Theme{
 		ID:          "theme-new",
 		DisplayName: "New Theme",
 		Description: "A new theme",
@@ -250,7 +256,7 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemePostRequest_Success() {
 	}
 
 	mockSvc := &mockThemeService{
-		createThemeFunc: func(theme CreateThemeRequestWithID) (*Theme, *tidcommon.ServiceError) {
+		createThemeFunc: func(theme tidtheme.CreateThemeRequestWithID) (*tidtheme.Theme, *tidcommon.ServiceError) {
 			return createdTheme, nil
 		},
 	}
@@ -269,7 +275,7 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemePostRequest_Success() {
 
 	assert.Equal(suite.T(), http.StatusCreated, w.Code)
 
-	var response Theme
+	var response tidtheme.Theme
 	err := json.Unmarshal(w.Body.Bytes(), &response)
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), "theme-new", response.ID)
@@ -290,7 +296,7 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemePostRequest_InvalidJSON() {
 // Test HandleThemePostRequest - Service error
 func (suite *ThemeHandlerTestSuite) TestHandleThemePostRequest_ServiceError() {
 	mockSvc := &mockThemeService{
-		createThemeFunc: func(theme CreateThemeRequestWithID) (*Theme, *tidcommon.ServiceError) {
+		createThemeFunc: func(theme tidtheme.CreateThemeRequestWithID) (*tidtheme.Theme, *tidcommon.ServiceError) {
 			return nil, &tidcommon.InternalServerError
 		},
 	}
@@ -311,7 +317,7 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemePostRequest_ServiceError() {
 
 // Test HandleThemeGetRequest - Success
 func (suite *ThemeHandlerTestSuite) TestHandleThemeGetRequest_Success() {
-	theme := &Theme{
+	theme := &tidtheme.Theme{
 		ID:          "theme-123",
 		DisplayName: "Test Theme",
 		Description: "A test theme",
@@ -319,7 +325,7 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemeGetRequest_Success() {
 	}
 
 	mockSvc := &mockThemeService{
-		getThemeFunc: func(id string) (*Theme, *tidcommon.ServiceError) {
+		getThemeFunc: func(id string) (*tidtheme.Theme, *tidcommon.ServiceError) {
 			return theme, nil
 		},
 	}
@@ -334,7 +340,7 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemeGetRequest_Success() {
 
 	assert.Equal(suite.T(), http.StatusOK, w.Code)
 
-	var response Theme
+	var response tidtheme.Theme
 	err := json.Unmarshal(w.Body.Bytes(), &response)
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), "theme-123", response.ID)
@@ -343,7 +349,7 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemeGetRequest_Success() {
 // Test HandleThemeGetRequest - Not found
 func (suite *ThemeHandlerTestSuite) TestHandleThemeGetRequest_NotFound() {
 	mockSvc := &mockThemeService{
-		getThemeFunc: func(id string) (*Theme, *tidcommon.ServiceError) {
+		getThemeFunc: func(id string) (*tidtheme.Theme, *tidcommon.ServiceError) {
 			return nil, &ErrorThemeNotFound
 		},
 	}
@@ -361,7 +367,7 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemeGetRequest_NotFound() {
 
 // Test HandleThemePutRequest - Success
 func (suite *ThemeHandlerTestSuite) TestHandleThemePutRequest_Success() {
-	updatedTheme := &Theme{
+	updatedTheme := &tidtheme.Theme{
 		ID:          "theme-123",
 		DisplayName: "Updated Theme",
 		Description: "Updated desc",
@@ -369,7 +375,7 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemePutRequest_Success() {
 	}
 
 	mockSvc := &mockThemeService{
-		updateThemeFunc: func(id string, theme UpdateThemeRequest) (*Theme, *tidcommon.ServiceError) {
+		updateThemeFunc: func(id string, theme tidtheme.UpdateThemeRequest) (*tidtheme.Theme, *tidcommon.ServiceError) {
 			return updatedTheme, nil
 		},
 	}
@@ -378,7 +384,7 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemePutRequest_Success() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("PUT /design/themes/{id}", handler.HandleThemePutRequest)
 
-	body, _ := json.Marshal(UpdateThemeRequest{
+	body, _ := json.Marshal(tidtheme.UpdateThemeRequest{
 		DisplayName: "Updated Theme",
 		Description: "Updated desc",
 		Theme:       json.RawMessage(`{"colors": {"primary": "#00ff00"}}`),
@@ -448,12 +454,12 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemeUsagesGetRequest_Success() {
 	total := 2
 	mockSvc := &mockThemeService{
 		getThemeUsagesFunc: func(id string, limit, offset int) (
-			*resourcedependency.DependenciesResponse, *tidcommon.ServiceError) {
-			return &resourcedependency.DependenciesResponse{
+			*tidservices.DependenciesResponse, *tidcommon.ServiceError) {
+			return &tidservices.DependenciesResponse{
 				TotalResults: &total,
 				Count:        2,
 				Summary:      map[string]int{resourcedependency.ResourceTypeApplication: 2},
-				Usages: []resourcedependency.ResourceDependency{
+				Usages: []tidservices.ResourceDependency{
 					{ResourceType: resourcedependency.ResourceTypeApplication, ID: "app-1",
 						DisplayName: "App One", BehaviorOnDelete: resourcedependency.BehaviorFallback},
 					{ResourceType: resourcedependency.ResourceTypeApplication, ID: "app-2",
@@ -473,7 +479,7 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemeUsagesGetRequest_Success() {
 
 	assert.Equal(suite.T(), http.StatusOK, w.Code)
 
-	var response resourcedependency.DependenciesResponse
+	var response tidservices.DependenciesResponse
 	err := json.Unmarshal(w.Body.Bytes(), &response)
 	assert.NoError(suite.T(), err)
 	assert.NotNil(suite.T(), response.TotalResults)
@@ -500,7 +506,7 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemeUsagesGetRequest_InvalidLimit
 func (suite *ThemeHandlerTestSuite) TestHandleThemeUsagesGetRequest_NotFound() {
 	mockSvc := &mockThemeService{
 		getThemeUsagesFunc: func(id string, limit, offset int) (
-			*resourcedependency.DependenciesResponse, *tidcommon.ServiceError) {
+			*tidservices.DependenciesResponse, *tidcommon.ServiceError) {
 			return nil, &ErrorThemeNotFound
 		},
 	}
@@ -557,7 +563,7 @@ func (suite *ThemeHandlerTestSuite) TestParsePaginationParams_InvalidOffset() {
 
 // Test toHTTPLinks
 func (suite *ThemeHandlerTestSuite) TestToHTTPLinks() {
-	links := []Link{
+	links := []tidtheme.Link{
 		{Href: "/design/themes?limit=10&offset=0", Rel: "previous"},
 		{Href: "/design/themes?limit=10&offset=20", Rel: "next"},
 	}
@@ -570,7 +576,7 @@ func (suite *ThemeHandlerTestSuite) TestToHTTPLinks() {
 }
 
 func (suite *ThemeHandlerTestSuite) TestToHTTPLinks_Empty() {
-	result := toHTTPLinks([]Link{})
+	result := toHTTPLinks([]tidtheme.Link{})
 	assert.Len(suite.T(), result, 0)
 }
 
@@ -629,11 +635,11 @@ func (suite *ThemeHandlerTestSuite) TestHandleError_StatusCodeMapping() {
 func (suite *ThemeHandlerTestSuite) TestHandleThemeListRequest_ByProject() {
 	var gotProjectID string
 	mockSvc := &mockThemeService{
-		getThemeListByProjectFunc: func(projectID string, limit, offset int) (*ThemeList,
+		getThemeListByProjectFunc: func(projectID string, limit, offset int) (*tidtheme.ThemeList,
 			*tidcommon.ServiceError) {
 			gotProjectID = projectID
-			return &ThemeList{TotalResults: 1, StartIndex: 1, Count: 1,
-				Themes: []Theme{{ID: "theme-1", ProjectID: projectID}}}, nil
+			return &tidtheme.ThemeList{TotalResults: 1, StartIndex: 1, Count: 1,
+				Themes: []tidtheme.Theme{{ID: "theme-1", ProjectID: projectID}}}, nil
 		},
 	}
 	req := httptest.NewRequest(http.MethodGet, "/design/themes?projectId=project-1", nil)
@@ -652,11 +658,11 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemeListRequest_ByProject() {
 // A create and an update pass the project ID to the service, and the response carries it.
 func (suite *ThemeHandlerTestSuite) TestHandleThemeWritesWithProject() {
 	mockSvc := &mockThemeService{
-		createThemeFunc: func(theme CreateThemeRequestWithID) (*Theme, *tidcommon.ServiceError) {
-			return &Theme{ID: "theme-1", Handle: theme.Handle, ProjectID: theme.ProjectID}, nil
+		createThemeFunc: func(theme tidtheme.CreateThemeRequestWithID) (*tidtheme.Theme, *tidcommon.ServiceError) {
+			return &tidtheme.Theme{ID: "theme-1", Handle: theme.Handle, ProjectID: theme.ProjectID}, nil
 		},
-		updateThemeFunc: func(id string, theme UpdateThemeRequest) (*Theme, *tidcommon.ServiceError) {
-			return &Theme{ID: id, ProjectID: theme.ProjectID}, nil
+		updateThemeFunc: func(id string, theme tidtheme.UpdateThemeRequest) (*tidtheme.Theme, *tidcommon.ServiceError) {
+			return &tidtheme.Theme{ID: id, ProjectID: theme.ProjectID}, nil
 		},
 	}
 	handler := newThemeMgtHandler(mockSvc)
@@ -666,7 +672,7 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemeWritesWithProject() {
 	handler.HandleThemePostRequest(w, httptest.NewRequest(http.MethodPost, "/design/themes",
 		strings.NewReader(body)))
 	suite.Equal(http.StatusCreated, w.Code)
-	var created Theme
+	var created tidtheme.Theme
 	suite.Require().NoError(json.Unmarshal(w.Body.Bytes(), &created))
 	suite.Equal("project-1", created.ProjectID)
 
@@ -675,7 +681,7 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemeWritesWithProject() {
 	w = httptest.NewRecorder()
 	handler.HandleThemePutRequest(w, req)
 	suite.Equal(http.StatusOK, w.Code)
-	var updated Theme
+	var updated tidtheme.Theme
 	suite.Require().NoError(json.Unmarshal(w.Body.Bytes(), &updated))
 	suite.Equal("project-1", updated.ProjectID)
 }
@@ -683,11 +689,11 @@ func (suite *ThemeHandlerTestSuite) TestHandleThemeWritesWithProject() {
 // A read of a theme in a project carries the project ID, and one in no project leaves it out.
 func (suite *ThemeHandlerTestSuite) TestHandleThemeGetRequest_ProjectID() {
 	mockSvc := &mockThemeService{
-		getThemeFunc: func(id string) (*Theme, *tidcommon.ServiceError) {
+		getThemeFunc: func(id string) (*tidtheme.Theme, *tidcommon.ServiceError) {
 			if id == "scoped" {
-				return &Theme{ID: id, ProjectID: "project-1"}, nil
+				return &tidtheme.Theme{ID: id, ProjectID: "project-1"}, nil
 			}
-			return &Theme{ID: id}, nil
+			return &tidtheme.Theme{ID: id}, nil
 		},
 	}
 	handler := newThemeMgtHandler(mockSvc)

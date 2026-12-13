@@ -17,12 +17,12 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	notificationconfig "github.com/thunder-id/thunderid/internal/notification/config"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	httpservice "github.com/thunder-id/thunderid/internal/system/http"
 	"github.com/thunder-id/thunderid/internal/system/kmprovider/defaultkm"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 	"github.com/thunder-id/thunderid/tests/mocks/jose/jwtmock"
 )
@@ -31,7 +31,7 @@ const (
 	testCryptoKey = "0579f866ac7c9273580d0ff163fa01a7b2401a7ff3ddc3e3b14ae3136fa6025e"
 )
 
-// TestMain wires cmodels' package-level config crypto provider once for the whole test
+// TestMain wires providers' package-level config crypto provider once for the whole test
 // binary, so secret Property encryption works regardless of which test's SetupTest last
 // reset the server runtime.
 func TestMain(m *testing.M) {
@@ -47,7 +47,7 @@ func TestMain(m *testing.M) {
 		fmt.Fprintf(os.Stderr, "failed to initialize default crypto provider: %v\n", err)
 		os.Exit(1)
 	}
-	cmodels.SetConfigCryptoProvider(cfgCryptoSvc)
+	providers.SetConfigCryptoProvider(cfgCryptoSvc)
 	config.ResetServerRuntime()
 	os.Exit(m.Run())
 }

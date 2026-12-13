@@ -22,6 +22,8 @@ import (
 	oauth2const "github.com/thunder-id/thunderid/internal/oauth/oauth2/constants"
 	oauth2model "github.com/thunder-id/thunderid/internal/oauth/oauth2/model"
 	sysContext "github.com/thunder-id/thunderid/internal/system/context"
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
+	tidsession "github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/flow/flowexecmock"
@@ -54,21 +56,21 @@ func promptNoneApp() *providers.OAuthClient {
 }
 
 // promptNoneSession returns a live session for the subject, authenticated the given duration ago.
-func promptNoneSession(authenticatedAgo time.Duration) *flowsession.Session {
-	return &flowsession.Session{
+func promptNoneSession(authenticatedAgo time.Duration) *tidsession.Session {
+	return &tidsession.Session{
 		SessionID:       "sess-1",
 		SubjectID:       promptNoneSubject,
 		FlowID:          promptNoneFlowID,
 		FlowVersion:     2,
 		HandleID:        promptNoneFlowCookie,
 		AuthenticatedAt: time.Now().UTC().Add(-authenticatedAgo),
-		State:           flowsession.StateActive,
+		State:           tidsession.StateActive,
 	}
 }
 
 // wirePromptNone builds a service whose client resolves to the authentication flow above and whose
 // session service returns the given session (nil for "no live session").
-func (suite *AuthorizeServiceTestSuite) wirePromptNone(sess *flowsession.Session) *authorizeService {
+func (suite *AuthorizeServiceTestSuite) wirePromptNone(sess *tidsession.Session) *authorizeService {
 	svc := suite.newService()
 
 	flowProvider := flowexecmock.NewFlowProviderMock(suite.T())
@@ -462,7 +464,7 @@ func (suite *AuthorizeServiceTestSuite) TestTryCompleteWithSSOSession_FlowNeedsU
 	svc := suite.newService()
 	suite.mockFlowExecService.EXPECT().Execute(mock.Anything, promptNoneAppID, "exec-1",
 		string(providers.FlowTypeAuthentication), "", false, "", mock.Anything, "", "", "", mock.Anything).
-		Return(&flowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil)
+		Return(&tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil)
 	suite.mockAuthReqStore.EXPECT().ClearRequest(mock.Anything, "auth-1").Return(nil)
 
 	redirectURI, authErr := svc.tryCompleteWithSSOSession(context.Background(), promptNoneParams(),
@@ -518,7 +520,7 @@ func (suite *AuthorizeServiceTestSuite) TestTryCompleteWithSSOSession_ServerErro
 			svc.cfg.OAuth.SendServerErrorsToClient = new(enabled)
 			suite.mockFlowExecService.EXPECT().Execute(mock.Anything, promptNoneAppID, "exec-1",
 				string(providers.FlowTypeAuthentication), "", false, "", mock.Anything, "", "", "", mock.Anything).
-				Return(&flowexec.FlowStep{ErrorAssertion: errAssertionServerError},
+				Return(&tidflowexec.FlowStep{ErrorAssertion: errAssertionServerError},
 					&tidcommon.ServiceError{Code: "FES-1001"})
 			suite.mockJWTService.EXPECT().VerifyJWT(mock.Anything, errAssertionServerError, "", "").Return(nil)
 			suite.mockAuthReqStore.EXPECT().
@@ -546,7 +548,7 @@ func (suite *AuthorizeServiceTestSuite) TestTryCompleteWithSSOSession_Unverifiab
 	svc := suite.newService()
 	suite.mockFlowExecService.EXPECT().Execute(mock.Anything, promptNoneAppID, "exec-1",
 		string(providers.FlowTypeAuthentication), "", false, "", mock.Anything, "", "", "", mock.Anything).
-		Return(&flowexec.FlowStep{Status: providers.FlowStatusError, ErrorAssertion: "not-a-jwt"}, nil)
+		Return(&tidflowexec.FlowStep{Status: providers.FlowStatusError, ErrorAssertion: "not-a-jwt"}, nil)
 	suite.mockJWTService.EXPECT().VerifyJWT(mock.Anything, "not-a-jwt", "", "").
 		Return(&tidcommon.ServiceError{Code: "JWT-1001"})
 	suite.mockAuthReqStore.EXPECT().ClearRequest(mock.Anything, "auth-1").Return(nil).Once()
@@ -574,7 +576,7 @@ func (suite *AuthorizeServiceTestSuite) TestTryCompleteWithSSOSession_CallbackSe
 			svc.cfg.OAuth.SendServerErrorsToClient = new(enabled)
 			suite.mockFlowExecService.EXPECT().Execute(mock.Anything, promptNoneAppID, "exec-1",
 				string(providers.FlowTypeAuthentication), "", false, "", mock.Anything, "", "", "", mock.Anything).
-				Return(&flowexec.FlowStep{Status: providers.FlowStatusComplete, Assertion: svcJWTWithIat}, nil)
+				Return(&tidflowexec.FlowStep{Status: providers.FlowStatusComplete, Assertion: svcJWTWithIat}, nil)
 			suite.mockJWTService.EXPECT().VerifyJWT(mock.Anything, svcJWTWithIat, "", "").Return(nil)
 			suite.mockAuthReqStore.EXPECT().GetRequest(mock.Anything, testAuthID).Return(true, authRequestContext{
 				OAuthParameters: oauth2model.OAuthParameters{
@@ -604,7 +606,7 @@ func (suite *AuthorizeServiceTestSuite) TestTryCompleteWithSSOSession_FlowFails(
 	svc := suite.newService()
 	suite.mockFlowExecService.EXPECT().Execute(mock.Anything, promptNoneAppID, "exec-1",
 		string(providers.FlowTypeAuthentication), "", false, "", mock.Anything, "", "", "", mock.Anything).
-		Return(&flowexec.FlowStep{Status: providers.FlowStatusError, ErrorAssertion: errAssertionEndUser}, nil)
+		Return(&tidflowexec.FlowStep{Status: providers.FlowStatusError, ErrorAssertion: errAssertionEndUser}, nil)
 	suite.mockJWTService.EXPECT().VerifyJWT(mock.Anything, errAssertionEndUser, "", "").Return(nil)
 	suite.mockAuthReqStore.EXPECT().
 		GetRequest(mock.Anything, testAuthID).Return(true, failedCallbackAuthCtx(), nil)
@@ -624,7 +626,7 @@ func (suite *AuthorizeServiceTestSuite) TestTryCompleteWithSSOSession_CallbackFa
 	svc := suite.newService()
 	suite.mockFlowExecService.EXPECT().Execute(mock.Anything, promptNoneAppID, "exec-1",
 		string(providers.FlowTypeAuthentication), "", false, "", mock.Anything, "", "", "", mock.Anything).
-		Return(&flowexec.FlowStep{Status: providers.FlowStatusComplete, Assertion: "not-a-jwt"}, nil)
+		Return(&tidflowexec.FlowStep{Status: providers.FlowStatusComplete, Assertion: "not-a-jwt"}, nil)
 	suite.mockJWTService.EXPECT().VerifyJWT(mock.Anything, "not-a-jwt", "", "").
 		Return(&tidcommon.ServiceError{Code: "JWT-1001"})
 	suite.mockAuthReqStore.EXPECT().ClearRequest(mock.Anything, "auth-1").Return(nil).Once()
@@ -653,7 +655,7 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_Pr
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).Return("exec-1", nil)
 	suite.mockFlowExecService.EXPECT().Execute(mock.Anything, promptNoneAppID, "exec-1",
 		string(providers.FlowTypeAuthentication), "", false, "", mock.Anything, "", "", "", mock.Anything).
-		Return(&flowexec.FlowStep{Status: providers.FlowStatusComplete, Assertion: svcJWTWithIat}, nil)
+		Return(&tidflowexec.FlowStep{Status: providers.FlowStatusComplete, Assertion: svcJWTWithIat}, nil)
 
 	suite.mockJWTService.EXPECT().VerifyJWT(mock.Anything, svcJWTWithIat, "", "").Return(nil)
 	suite.mockAuthReqStore.EXPECT().GetRequest(mock.Anything, testAuthID).Return(true, authRequestContext{
@@ -693,7 +695,7 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_Pr
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).Return("exec-1", nil)
 	suite.mockFlowExecService.EXPECT().Execute(mock.Anything, promptNoneAppID, "exec-1",
 		string(providers.FlowTypeAuthentication), "", false, "", mock.Anything, "", "", "", mock.Anything).
-		Return(&flowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil)
+		Return(&tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil)
 	suite.mockAuthReqStore.EXPECT().ClearRequest(mock.Anything, testAuthID).Return(nil)
 
 	msg := suite.testMsg()
@@ -727,9 +729,9 @@ func (suite *AuthorizeServiceTestSuite) TestAuthorizeWithSSOSession_ReturnsCode(
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).Return("exec-1", nil)
 	suite.mockFlowExecService.EXPECT().Execute(mock.Anything, promptNoneAppID, "exec-1",
 		string(providers.FlowTypeAuthentication), "", false, "", mock.Anything, "", "", "",
-		[]flowexec.SessionData{{FlowIdentifier: flowsession.FlowIdentifier(promptNoneFlowID),
+		[]tidflowexec.SessionData{{FlowIdentifier: flowsession.FlowIdentifier(promptNoneFlowID),
 			SessionHandle: promptNoneFlowCookie}}).
-		Return(&flowexec.FlowStep{Status: providers.FlowStatusComplete, Assertion: svcJWTWithIat}, nil)
+		Return(&tidflowexec.FlowStep{Status: providers.FlowStatusComplete, Assertion: svcJWTWithIat}, nil)
 	suite.mockAuthReqStore.EXPECT().GetRequest(mock.Anything, testAuthID).Return(true, authRequestContext{
 		OAuthParameters: oauth2model.OAuthParameters{ClientID: "client-1", StandardScopes: []string{"openid"}},
 	}, nil)
@@ -770,7 +772,7 @@ func (suite *AuthorizeServiceTestSuite) TestAuthorizeWithSSOSession_FlowNeedsUse
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).Return("exec-1", nil)
 	suite.mockFlowExecService.EXPECT().Execute(mock.Anything, promptNoneAppID, "exec-1",
 		string(providers.FlowTypeAuthentication), "", false, "", mock.Anything, "", "", "", mock.Anything).
-		Return(&flowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil)
+		Return(&tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil)
 	suite.mockAuthReqStore.EXPECT().ClearRequest(mock.Anything, testAuthID).Return(nil)
 
 	code, authErr := svc.AuthorizeWithSSOSession(context.Background(), promptNoneApp(), ssoSessionRequest())
@@ -806,7 +808,7 @@ func (suite *AuthorizeServiceTestSuite) TestAuthorizeWithSSOSession_UnreadableAs
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).Return("exec-1", nil)
 	suite.mockFlowExecService.EXPECT().Execute(mock.Anything, promptNoneAppID, "exec-1",
 		string(providers.FlowTypeAuthentication), "", false, "", mock.Anything, "", "", "", mock.Anything).
-		Return(&flowexec.FlowStep{Status: providers.FlowStatusComplete, Assertion: "not-a-jwt"}, nil)
+		Return(&tidflowexec.FlowStep{Status: providers.FlowStatusComplete, Assertion: "not-a-jwt"}, nil)
 	suite.mockAuthReqStore.EXPECT().ClearRequest(mock.Anything, testAuthID).Return(nil)
 
 	code, authErr := svc.AuthorizeWithSSOSession(context.Background(), promptNoneApp(), ssoSessionRequest())
@@ -836,7 +838,8 @@ func (suite *AuthorizeServiceTestSuite) TestAuthorizeWithSSOSession_CodeNotMinte
 			suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).Return("exec-1", nil).Once()
 			suite.mockFlowExecService.EXPECT().Execute(mock.Anything, promptNoneAppID, "exec-1",
 				string(providers.FlowTypeAuthentication), "", false, "", mock.Anything, "", "", "", mock.Anything).
-				Return(&flowexec.FlowStep{Status: providers.FlowStatusComplete, Assertion: svcJWTWithIat}, nil).Once()
+				Return(&tidflowexec.FlowStep{Status: providers.FlowStatusComplete, Assertion: svcJWTWithIat}, nil).
+				Once()
 			suite.mockAuthReqStore.EXPECT().GetRequest(mock.Anything, testAuthID).
 				Return(tc.found, authRequestContext{}, tc.storeErr).Once()
 
@@ -859,7 +862,7 @@ func (suite *AuthorizeServiceTestSuite) TestAuthorizeWithSSOSession_FlowStartsIn
 	}), mock.Anything).Return("exec-1", nil)
 	suite.mockFlowExecService.EXPECT().Execute(mock.Anything, promptNoneAppID, "exec-1",
 		string(providers.FlowTypeAuthentication), "", false, "", mock.Anything, "", "", "", mock.Anything).
-		Return(&flowexec.FlowStep{Status: providers.FlowStatusComplete, Assertion: svcJWTWithIat}, nil)
+		Return(&tidflowexec.FlowStep{Status: providers.FlowStatusComplete, Assertion: svcJWTWithIat}, nil)
 	suite.mockAuthReqStore.EXPECT().GetRequest(mock.Anything, testAuthID).Return(true, authRequestContext{
 		OAuthParameters: oauth2model.OAuthParameters{ClientID: "client-1", StandardScopes: []string{"openid"}},
 	}, nil)
@@ -907,7 +910,7 @@ func (suite *AuthorizeServiceTestSuite) TestAuthorizeWithSSOSession_SignInBounda
 					Return("exec-1", nil).Once()
 				suite.mockFlowExecService.EXPECT().Execute(mock.Anything, promptNoneAppID, "exec-1",
 					string(providers.FlowTypeAuthentication), "", false, "", mock.Anything, "", "", "", mock.Anything).
-					Return(&flowexec.FlowStep{Status: providers.FlowStatusError, Error: tc.stepErr,
+					Return(&tidflowexec.FlowStep{Status: providers.FlowStatusError, Error: tc.stepErr,
 						ErrorAssertion: "error-assertion"}, nil).Once()
 				suite.mockAuthReqStore.EXPECT().ClearRequest(mock.Anything, testAuthID).Return(nil).Once()
 			}
@@ -956,7 +959,7 @@ func (suite *AuthorizeServiceTestSuite) TestAuthorizeWithSSOSession_OtherFlowErr
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).Return("exec-1", nil)
 	suite.mockFlowExecService.EXPECT().Execute(mock.Anything, promptNoneAppID, "exec-1",
 		string(providers.FlowTypeAuthentication), "", false, "", mock.Anything, "", "", "", mock.Anything).
-		Return(&flowexec.FlowStep{Status: providers.FlowStatusError,
+		Return(&tidflowexec.FlowStep{Status: providers.FlowStatusError,
 			Error: &flowexec.ErrorNodeResponse}, nil)
 	suite.mockAuthReqStore.EXPECT().ClearRequest(mock.Anything, testAuthID).Return(nil)
 

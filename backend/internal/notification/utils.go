@@ -11,25 +11,26 @@ import (
 	"slices"
 	"strings"
 
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/notification/client"
 	"github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 var matchString = regexp.MatchString
 
 // validateNotificationSender validates the notification sender data.
-func validateNotificationSender(sender common.NotificationSenderDTO) *tidcommon.ServiceError {
+func validateNotificationSender(sender tidnotificationsender.NotificationSenderDTO) *tidcommon.ServiceError {
 	if sender.Name == "" {
 		return &ErrorInvalidSenderName
 	}
 
 	switch sender.Type {
-	case common.NotificationSenderTypeMessage:
+	case tidnotificationsender.NotificationSenderTypeMessage:
 		return validateMessageNotificationSender(sender)
-	case common.NotificationSenderTypeEmail:
+	case tidnotificationsender.NotificationSenderTypeEmail:
 		return validateEmailNotificationSender(sender)
 	default:
 		return &ErrorInvalidSenderType
@@ -39,7 +40,7 @@ func validateNotificationSender(sender common.NotificationSenderDTO) *tidcommon.
 // ValidateNotificationSender runs the checks the live /connections create and update APIs run on
 // a sender. For use by the declarative connection loader, which otherwise writes straight to the
 // file store without running this validation.
-func ValidateNotificationSender(sender common.NotificationSenderDTO) error {
+func ValidateNotificationSender(sender tidnotificationsender.NotificationSenderDTO) error {
 	if svcErr := validateNotificationSender(sender); svcErr != nil {
 		if svcErr.ErrorDescription.DefaultValue != "" {
 			return errors.New(svcErr.ErrorDescription.DefaultValue)
@@ -60,13 +61,13 @@ func invalidPropertiesError(err error) *tidcommon.ServiceError {
 }
 
 // validateMessageNotificationSender validates a message notification sender.
-func validateMessageNotificationSender(sender common.NotificationSenderDTO) *tidcommon.ServiceError {
+func validateMessageNotificationSender(sender tidnotificationsender.NotificationSenderDTO) *tidcommon.ServiceError {
 	if sender.Provider == "" {
 		return &ErrorInvalidProvider
 	}
-	if sender.Provider != common.NotificationProviderTypeTwilio &&
-		sender.Provider != common.NotificationProviderTypeVonage &&
-		sender.Provider != common.NotificationProviderTypeCustom {
+	if sender.Provider != tidnotificationsender.NotificationProviderTypeTwilio &&
+		sender.Provider != tidnotificationsender.NotificationProviderTypeVonage &&
+		sender.Provider != tidnotificationsender.NotificationProviderTypeCustom {
 		return &ErrorInvalidProvider
 	}
 
@@ -78,8 +79,8 @@ func validateMessageNotificationSender(sender common.NotificationSenderDTO) *tid
 }
 
 // validateEmailNotificationSender validates an email notification sender.
-func validateEmailNotificationSender(sender common.NotificationSenderDTO) *tidcommon.ServiceError {
-	if sender.Provider != common.NotificationProviderTypeSMTP {
+func validateEmailNotificationSender(sender tidnotificationsender.NotificationSenderDTO) *tidcommon.ServiceError {
+	if sender.Provider != tidnotificationsender.NotificationProviderTypeSMTP {
 		return &ErrorInvalidProvider
 	}
 
@@ -91,7 +92,7 @@ func validateEmailNotificationSender(sender common.NotificationSenderDTO) *tidco
 }
 
 // validateEmailNotificationSenderProperties validates the properties of an email notification sender.
-func validateEmailNotificationSenderProperties(sender common.NotificationSenderDTO) error {
+func validateEmailNotificationSenderProperties(sender tidnotificationsender.NotificationSenderDTO) error {
 	if len(sender.Properties) == 0 {
 		return errors.New("email notification sender properties cannot be empty")
 	}
@@ -114,7 +115,7 @@ func validateEmailNotificationSenderProperties(sender common.NotificationSenderD
 }
 
 // validateMessageNotificationSenderProperties validates the properties of a message notification sender.
-func validateMessageNotificationSenderProperties(sender common.NotificationSenderDTO) error {
+func validateMessageNotificationSenderProperties(sender tidnotificationsender.NotificationSenderDTO) error {
 	if len(sender.Properties) == 0 {
 		return errors.New("message notification sender properties cannot be empty")
 	}
@@ -134,11 +135,11 @@ func validateMessageNotificationSenderProperties(sender common.NotificationSende
 	}
 
 	switch sender.Provider {
-	case common.NotificationProviderTypeTwilio:
+	case tidnotificationsender.NotificationProviderTypeTwilio:
 		return validateTwilioProperties(sender.Properties)
-	case common.NotificationProviderTypeVonage:
+	case tidnotificationsender.NotificationProviderTypeVonage:
 		return validateVonageProperties(sender.Properties)
-	case common.NotificationProviderTypeCustom:
+	case tidnotificationsender.NotificationProviderTypeCustom:
 		return validateCustomProperties(sender.Properties)
 	default:
 		return errors.New("unsupported message notification sender")
@@ -146,7 +147,7 @@ func validateMessageNotificationSenderProperties(sender common.NotificationSende
 }
 
 // validateTwilioProperties validates the message notification sender properties for a Twilio client.
-func validateTwilioProperties(properties []cmodels.Property) error {
+func validateTwilioProperties(properties []providers.Property) error {
 	requiredProps := map[string]bool{
 		"account_sid": false,
 		"auth_token":  false,
@@ -181,7 +182,7 @@ func validateTwilioProperties(properties []cmodels.Property) error {
 }
 
 // validateVonageProperties validates the message notification sender properties for a Vonage client.
-func validateVonageProperties(properties []cmodels.Property) error {
+func validateVonageProperties(properties []providers.Property) error {
 	requiredProps := map[string]bool{
 		"api_key":    false,
 		"api_secret": false,
@@ -191,7 +192,7 @@ func validateVonageProperties(properties []cmodels.Property) error {
 }
 
 // validateCustomProperties validates the message notification sender properties for a custom client.
-func validateCustomProperties(properties []cmodels.Property) error {
+func validateCustomProperties(properties []providers.Property) error {
 	validHTTPMethods := []string{http.MethodGet, http.MethodPost}
 	validContentTypes := []string{"JSON", "FORM"}
 
@@ -229,7 +230,7 @@ func validateCustomProperties(properties []cmodels.Property) error {
 }
 
 // validateSenderProperties validates the properties for a notification sender.
-func validateSenderProperties(properties []cmodels.Property, requiredProperties map[string]bool) error {
+func validateSenderProperties(properties []providers.Property, requiredProperties map[string]bool) error {
 	for _, prop := range properties {
 		if prop.GetName() == "" {
 			return errors.New("properties must have non-empty name")
@@ -249,7 +250,7 @@ func validateSenderProperties(properties []cmodels.Property, requiredProperties 
 }
 
 // applyDefaultSenderProperties applies default properties to the notification sender.
-func applyDefaultSenderProperties(sender *common.NotificationSenderDTO) {
+func applyDefaultSenderProperties(sender *tidnotificationsender.NotificationSenderDTO) {
 	hasSupportedChannels := false
 	for _, prop := range sender.Properties {
 		if prop.GetName() == common.SenderPropertySupportedChannels {
@@ -259,10 +260,10 @@ func applyDefaultSenderProperties(sender *common.NotificationSenderDTO) {
 	}
 	if !hasSupportedChannels {
 		defaultChannel := common.ChannelTypeSMS
-		if sender.Type == common.NotificationSenderTypeEmail {
+		if sender.Type == tidnotificationsender.NotificationSenderTypeEmail {
 			defaultChannel = common.ChannelTypeEmail
 		}
-		prop, _ := cmodels.NewProperty(common.SenderPropertySupportedChannels, string(defaultChannel), false)
+		prop, _ := providers.NewProperty(common.SenderPropertySupportedChannels, string(defaultChannel), false)
 		sender.Properties = append(sender.Properties, *prop)
 	}
 }

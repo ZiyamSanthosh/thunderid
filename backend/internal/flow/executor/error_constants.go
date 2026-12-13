@@ -7,9 +7,8 @@ import (
 	"errors"
 	"fmt"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
-
-	"github.com/thunder-id/thunderid/internal/entitytype"
 )
 
 var (
@@ -1885,7 +1884,7 @@ var (
 // raised for. Errors whose DefaultValue carries an "{{param(entity)}}" placeholder must be raised
 // through this, otherwise the placeholder reaches the caller unsubstituted.
 func errForEntityCategory(err tidcommon.ServiceError,
-	category entitytype.TypeCategory) *tidcommon.ServiceError {
+	category tidentitytype.TypeCategory) *tidcommon.ServiceError {
 	params := map[string]string{"entity": string(category)}
 	e := err
 	e.Error.Params = params
@@ -1896,7 +1895,7 @@ func errForEntityCategory(err tidcommon.ServiceError,
 // errAttributeNotUniqueFor returns a ServiceError naming the attribute that is not unique and the
 // entity category it is raised for.
 func errAttributeNotUniqueFor(attrName string,
-	category entitytype.TypeCategory) *tidcommon.ServiceError {
+	category tidentitytype.TypeCategory) *tidcommon.ServiceError {
 	params := map[string]string{"attribute": attrName, "entity": string(category)}
 	e := ErrAttributeNotUnique
 	e.Error.Params = params

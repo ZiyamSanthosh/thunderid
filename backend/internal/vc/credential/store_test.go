@@ -15,6 +15,7 @@ import (
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 
 	"github.com/thunder-id/thunderid/internal/system/config"
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 )
 
@@ -50,7 +51,7 @@ func (suite *CredentialStoreTestSuite) refreshMocks() {
 
 // rowFromConfig simulates a persisted row by marshaling a DTO the way the store
 // does, returning the column map buildConfigurationDTOFromRow consumes.
-func rowFromConfig(t *testing.T, dto CredentialConfigurationDTO) map[string]interface{} {
+func rowFromConfig(t *testing.T, dto tidcredential.CredentialConfigurationDTO) map[string]interface{} {
 	t.Helper()
 	claims, display, err := marshalConfiguration(dto)
 	require.NoError(t, err)
@@ -75,16 +76,16 @@ func rowFromConfig(t *testing.T, dto CredentialConfigurationDTO) map[string]inte
 func (suite *CredentialStoreTestSuite) TestRoundTripClaimsAndDisplay() {
 	validity := 3600
 	logoURI := "https://example.com/logo.png"
-	original := CredentialConfigurationDTO{
+	original := tidcredential.CredentialConfigurationDTO{
 		ID:     "cfg-1",
 		Handle: "eudi-pid",
 		Format: DefaultCredentialFormat,
 		VCT:    "urn:eudi:pid:de:1",
-		Claims: []ClaimMapping{
+		Claims: []tidcredential.ClaimMapping{
 			{Name: "given_name", DisplayName: "Given Name"},
 			{Name: "family_name", DisplayName: "Family Name"},
 		},
-		Display: &CredentialDisplay{
+		Display: &tidcredential.CredentialDisplay{
 			Locale:  "en-US",
 			LogoURI: logoURI,
 		},
@@ -103,7 +104,7 @@ func (suite *CredentialStoreTestSuite) TestRoundTripClaimsAndDisplay() {
 }
 
 func (suite *CredentialStoreTestSuite) TestRoundTripNullFields() {
-	got, err := buildConfigurationDTOFromRow(rowFromConfig(suite.T(), CredentialConfigurationDTO{
+	got, err := buildConfigurationDTOFromRow(rowFromConfig(suite.T(), tidcredential.CredentialConfigurationDTO{
 		ID: "cfg-2", Handle: "h", VCT: "v", Format: DefaultCredentialFormat,
 	}))
 	suite.Require().NoError(err)
@@ -180,16 +181,16 @@ func (suite *CredentialStoreTestSuite) TestListInvalidRow() {
 func (suite *CredentialStoreTestSuite) TestCreate() {
 	testCases := []struct {
 		name       string
-		dto        CredentialConfigurationDTO
+		dto        tidcredential.CredentialConfigurationDTO
 		setupMocks func()
 		shouldErr  bool
 	}{
 		{
 			name: "Success",
-			dto: CredentialConfigurationDTO{
+			dto: tidcredential.CredentialConfigurationDTO{
 				ID: "cfg-1", Handle: "eudi-pid", OUID: "ou-1",
 				Format: DefaultCredentialFormat, VCT: "urn:eudi:pid:de:1",
-				Claims: []ClaimMapping{{Name: "given_name", DisplayName: "Given Name"}},
+				Claims: []tidcredential.ClaimMapping{{Name: "given_name", DisplayName: "Given Name"}},
 			},
 			setupMocks: func() {
 				suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
@@ -201,7 +202,7 @@ func (suite *CredentialStoreTestSuite) TestCreate() {
 		},
 		{
 			name: "ExecuteError",
-			dto:  CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v"},
+			dto:  tidcredential.CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v"},
 			setupMocks: func() {
 				suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
 				suite.mockDBClient.On("ExecuteContext", mock.Anything, queryCreateConfiguration,
@@ -213,7 +214,7 @@ func (suite *CredentialStoreTestSuite) TestCreate() {
 		},
 		{
 			name: "DBClientError",
-			dto:  CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v"},
+			dto:  tidcredential.CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v"},
 			setupMocks: func() {
 				suite.mockDBProvider.On("GetConfigDBClient").Return(nil, errors.New("db error"))
 			},
@@ -240,7 +241,7 @@ func (suite *CredentialStoreTestSuite) TestGetByID() {
 		name        string
 		id          string
 		setupMocks  func()
-		checkResult func(*CredentialConfigurationDTO)
+		checkResult func(*tidcredential.CredentialConfigurationDTO)
 		shouldErr   bool
 		errIs       error
 	}{
@@ -253,15 +254,15 @@ func (suite *CredentialStoreTestSuite) TestGetByID() {
 				suite.mockDBClient.On("QueryContext", mock.Anything, queryGetConfigurationByID,
 					"cfg-1", testDeploymentID,
 				).Return([]map[string]interface{}{
-					rowFromConfig(suite.T(), CredentialConfigurationDTO{
+					rowFromConfig(suite.T(), tidcredential.CredentialConfigurationDTO{
 						ID: "cfg-1", Handle: "eudi-pid", OUID: "ou-1",
 						Format: DefaultCredentialFormat, VCT: "urn:eudi:pid:de:1",
-						Claims:          []ClaimMapping{{Name: "given_name", DisplayName: "Given Name"}},
+						Claims:          []tidcredential.ClaimMapping{{Name: "given_name", DisplayName: "Given Name"}},
 						ValiditySeconds: &validity,
 					}),
 				}, nil)
 			},
-			checkResult: func(got *CredentialConfigurationDTO) {
+			checkResult: func(got *tidcredential.CredentialConfigurationDTO) {
 				suite.Equal("cfg-1", got.ID)
 				suite.Equal("eudi-pid", got.Handle)
 				suite.Require().Len(got.Claims, 1)
@@ -341,7 +342,7 @@ func (suite *CredentialStoreTestSuite) TestGetByHandle() {
 				suite.mockDBClient.On("QueryContext", mock.Anything, queryGetConfigurationByHandle,
 					"eudi-pid", testDeploymentID,
 				).Return([]map[string]interface{}{
-					rowFromConfig(suite.T(), CredentialConfigurationDTO{
+					rowFromConfig(suite.T(), tidcredential.CredentialConfigurationDTO{
 						ID: "cfg-1", Handle: "eudi-pid", Format: DefaultCredentialFormat, VCT: "urn:eudi:pid:de:1",
 					}),
 				}, nil)
@@ -393,10 +394,10 @@ func (suite *CredentialStoreTestSuite) TestList() {
 				suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
 				suite.mockDBClient.On("QueryContext", mock.Anything, queryListConfigurations, testDeploymentID).
 					Return([]map[string]interface{}{
-						rowFromConfig(suite.T(), CredentialConfigurationDTO{
+						rowFromConfig(suite.T(), tidcredential.CredentialConfigurationDTO{
 							ID: "cfg-1", Handle: "h1", Format: DefaultCredentialFormat, VCT: "v1",
 						}),
-						rowFromConfig(suite.T(), CredentialConfigurationDTO{
+						rowFromConfig(suite.T(), tidcredential.CredentialConfigurationDTO{
 							ID: "cfg-2", Handle: "h2", Format: DefaultCredentialFormat, VCT: "v2",
 						}),
 					}, nil)
@@ -451,7 +452,7 @@ func (suite *CredentialStoreTestSuite) TestListSummaries() {
 		name          string
 		setupMocks    func()
 		expectedCount int
-		checkResult   func([]CredentialConfigurationList)
+		checkResult   func([]tidcredential.CredentialConfigurationList)
 		shouldErr     bool
 	}{
 		{
@@ -471,7 +472,7 @@ func (suite *CredentialStoreTestSuite) TestListSummaries() {
 					}, nil)
 			},
 			expectedCount: 2,
-			checkResult: func(summaries []CredentialConfigurationList) {
+			checkResult: func(summaries []tidcredential.CredentialConfigurationList) {
 				suite.Equal("EUDI PID", summaries[0].Name)
 				suite.Empty(summaries[1].Name)
 			},
@@ -516,13 +517,13 @@ func (suite *CredentialStoreTestSuite) TestListSummaries() {
 func (suite *CredentialStoreTestSuite) TestUpdate() {
 	testCases := []struct {
 		name       string
-		dto        CredentialConfigurationDTO
+		dto        tidcredential.CredentialConfigurationDTO
 		setupMocks func()
 		shouldErr  bool
 	}{
 		{
 			name: "Success",
-			dto: CredentialConfigurationDTO{
+			dto: tidcredential.CredentialConfigurationDTO{
 				ID: "cfg-1", Handle: "new-handle", OUID: "ou-1",
 				Format: DefaultCredentialFormat, VCT: "urn:eudi:pid:de:1",
 			},
@@ -536,7 +537,7 @@ func (suite *CredentialStoreTestSuite) TestUpdate() {
 		},
 		{
 			name: "ExecuteError",
-			dto:  CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v"},
+			dto:  tidcredential.CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v"},
 			setupMocks: func() {
 				suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
 				suite.mockDBClient.On("ExecuteContext", mock.Anything, queryUpdateConfiguration,
@@ -548,7 +549,7 @@ func (suite *CredentialStoreTestSuite) TestUpdate() {
 		},
 		{
 			name: "DBClientError",
-			dto:  CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v"},
+			dto:  tidcredential.CredentialConfigurationDTO{ID: "cfg-1", Handle: "h", VCT: "v"},
 			setupMocks: func() {
 				suite.mockDBProvider.On("GetConfigDBClient").Return(nil, errors.New("db error"))
 			},

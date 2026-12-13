@@ -9,6 +9,7 @@ import (
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 )
 
 // compositeDefinitionStore implements a composite store that combines file-based
@@ -31,7 +32,7 @@ func newCompositeDefinitionStore(fileStore, dbStore definitionStoreInterface) *c
 
 // Create creates a new presentation definition in the database store only.
 func (c *compositeDefinitionStore) CreatePresentationDefinition(
-	ctx context.Context, dto PresentationDefinitionDTO,
+	ctx context.Context, dto tidpresentation.PresentationDefinitionDTO,
 ) error {
 	return c.dbStore.CreatePresentationDefinition(ctx, dto)
 }
@@ -40,10 +41,14 @@ func (c *compositeDefinitionStore) CreatePresentationDefinition(
 // Checks the database store first, then falls back to the file store.
 func (c *compositeDefinitionStore) GetPresentationDefinitionByID(
 	ctx context.Context, id string,
-) (*PresentationDefinitionDTO, error) {
+) (*tidpresentation.PresentationDefinitionDTO, error) {
 	return declarativeresource.CompositeGetHelper(
-		func() (*PresentationDefinitionDTO, error) { return c.dbStore.GetPresentationDefinitionByID(ctx, id) },
-		func() (*PresentationDefinitionDTO, error) { return c.fileStore.GetPresentationDefinitionByID(ctx, id) },
+		func() (*tidpresentation.PresentationDefinitionDTO, error) {
+			return c.dbStore.GetPresentationDefinitionByID(ctx, id)
+		},
+		func() (*tidpresentation.PresentationDefinitionDTO, error) {
+			return c.fileStore.GetPresentationDefinitionByID(ctx, id)
+		},
 		ErrNotFound,
 	)
 }
@@ -52,12 +57,12 @@ func (c *compositeDefinitionStore) GetPresentationDefinitionByID(
 // Checks the database store first, then falls back to the file store.
 func (c *compositeDefinitionStore) GetPresentationDefinitionByHandle(
 	ctx context.Context, handle string,
-) (*PresentationDefinitionDTO, error) {
+) (*tidpresentation.PresentationDefinitionDTO, error) {
 	return declarativeresource.CompositeGetHelper(
-		func() (*PresentationDefinitionDTO, error) {
+		func() (*tidpresentation.PresentationDefinitionDTO, error) {
 			return c.dbStore.GetPresentationDefinitionByHandle(ctx, handle)
 		},
-		func() (*PresentationDefinitionDTO, error) {
+		func() (*tidpresentation.PresentationDefinitionDTO, error) {
 			return c.fileStore.GetPresentationDefinitionByHandle(ctx, handle)
 		},
 		ErrNotFound,
@@ -67,7 +72,7 @@ func (c *compositeDefinitionStore) GetPresentationDefinitionByHandle(
 // ListSummaries retrieves minimal listing data from both stores and merges the results.
 func (c *compositeDefinitionStore) ListPresentationDefinitionSummaries(
 	ctx context.Context,
-) ([]PresentationDefinitionList, error) {
+) ([]tidpresentation.PresentationDefinitionList, error) {
 	dbSummaries, err := c.dbStore.ListPresentationDefinitionSummaries(ctx)
 	if err != nil {
 		return nil, err
@@ -83,7 +88,7 @@ func (c *compositeDefinitionStore) ListPresentationDefinitionSummaries(
 // organization unit owns from both stores and merges the results.
 func (c *compositeDefinitionStore) ListPresentationDefinitionSummariesByOUID(
 	ctx context.Context, ouID string,
-) ([]PresentationDefinitionList, error) {
+) ([]tidpresentation.PresentationDefinitionList, error) {
 	dbSummaries, err := c.dbStore.ListPresentationDefinitionSummariesByOUID(ctx, ouID)
 	if err != nil {
 		return nil, err
@@ -99,7 +104,7 @@ func (c *compositeDefinitionStore) ListPresentationDefinitionSummariesByOUID(
 // a project from both stores and merges the results.
 func (c *compositeDefinitionStore) ListPresentationDefinitionSummariesByProject(
 	ctx context.Context, projectID string,
-) ([]PresentationDefinitionList, error) {
+) ([]tidpresentation.PresentationDefinitionList, error) {
 	dbSummaries, err := c.dbStore.ListPresentationDefinitionSummariesByProject(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -125,7 +130,7 @@ func (c *compositeDefinitionStore) CountPresentationDefinitionsByProject(
 // List retrieves presentation definitions from both stores and merges the results.
 func (c *compositeDefinitionStore) ListPresentationDefinitions(
 	ctx context.Context,
-) ([]PresentationDefinitionDTO, error) {
+) ([]tidpresentation.PresentationDefinitionDTO, error) {
 	dbDefs, err := c.dbStore.ListPresentationDefinitions(ctx)
 	if err != nil {
 		return nil, err
@@ -138,8 +143,8 @@ func (c *compositeDefinitionStore) ListPresentationDefinitions(
 	defs, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		func() (int, error) { return len(dbDefs), nil },
 		func() (int, error) { return len(fileDefs), nil },
-		func(int) ([]PresentationDefinitionDTO, error) { return dbDefs, nil },
-		func(int) ([]PresentationDefinitionDTO, error) { return fileDefs, nil },
+		func(int) ([]tidpresentation.PresentationDefinitionDTO, error) { return dbDefs, nil },
+		func(int) ([]tidpresentation.PresentationDefinitionDTO, error) { return fileDefs, nil },
 		mergeAndDeduplicate,
 		len(dbDefs)+len(fileDefs),
 		0,
@@ -158,13 +163,15 @@ func (c *compositeDefinitionStore) ListPresentationDefinitions(
 // Update updates a presentation definition in the database store only.
 // Returns ErrDefinitionIsImmutable if the definition is declarative (exists in file store).
 func (c *compositeDefinitionStore) UpdatePresentationDefinition(
-	ctx context.Context, dto PresentationDefinitionDTO,
+	ctx context.Context, dto tidpresentation.PresentationDefinitionDTO,
 ) error {
 	return declarativeresource.CompositeUpdateHelper(
 		dto,
-		func(d PresentationDefinitionDTO) string { return d.ID },
+		func(d tidpresentation.PresentationDefinitionDTO) string { return d.ID },
 		func(id string) (bool, error) { return c.existsInFileStore(ctx, id) },
-		func(d PresentationDefinitionDTO) error { return c.dbStore.UpdatePresentationDefinition(ctx, d) },
+		func(d tidpresentation.PresentationDefinitionDTO) error {
+			return c.dbStore.UpdatePresentationDefinition(ctx, d)
+		},
 		ErrDefinitionIsImmutable,
 	)
 }
@@ -199,9 +206,11 @@ func (c *compositeDefinitionStore) existsInFileStore(ctx context.Context, id str
 
 // mergeSummaries merges database and file summaries, deduplicated by ID with the database entry
 // winning, and rejects a merged list over the composite cap.
-func mergeSummaries(dbSummaries, fileSummaries []PresentationDefinitionList) ([]PresentationDefinitionList, error) {
+func mergeSummaries(
+	dbSummaries, fileSummaries []tidpresentation.PresentationDefinitionList,
+) ([]tidpresentation.PresentationDefinitionList, error) {
 	seen := make(map[string]bool, len(dbSummaries))
-	result := make([]PresentationDefinitionList, 0, len(dbSummaries)+len(fileSummaries))
+	result := make([]tidpresentation.PresentationDefinitionList, 0, len(dbSummaries)+len(fileSummaries))
 	for _, s := range dbSummaries {
 		if !seen[s.ID] {
 			seen[s.ID] = true
@@ -223,9 +232,11 @@ func mergeSummaries(dbSummaries, fileSummaries []PresentationDefinitionList) ([]
 // mergeAndDeduplicate merges definitions from both stores and removes duplicates by ID.
 // Database definitions take precedence over file-based definitions with the same ID.
 // While duplicates shouldn't exist by design, this provides defensive programming.
-func mergeAndDeduplicate(dbDefs, fileDefs []PresentationDefinitionDTO) []PresentationDefinitionDTO {
+func mergeAndDeduplicate(
+	dbDefs, fileDefs []tidpresentation.PresentationDefinitionDTO,
+) []tidpresentation.PresentationDefinitionDTO {
 	seen := make(map[string]bool, len(dbDefs))
-	result := make([]PresentationDefinitionDTO, 0, len(dbDefs)+len(fileDefs))
+	result := make([]tidpresentation.PresentationDefinitionDTO, 0, len(dbDefs)+len(fileDefs))
 
 	for i := range dbDefs {
 		if !seen[dbDefs[i].ID] {

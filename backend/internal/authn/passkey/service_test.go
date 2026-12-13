@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -479,7 +480,7 @@ func (suite *WebAuthnServiceTestSuite) TestGetStoredPasskeyCredentials_Success()
 	credentialJSON, _ := json.Marshal(mockCredential)
 
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
+		Return([]tidentity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
 
 	entries, svcErr := suite.service.getStoredPasskeyEntries(context.Background(), testUserID)
 	suite.Nil(svcErr)
@@ -513,7 +514,7 @@ func (suite *WebAuthnServiceTestSuite) TestGetStoredPasskeyCredentials_NotFound(
 
 func (suite *WebAuthnServiceTestSuite) TestGetStoredPasskeyCredentials_SkipsInvalidEntries() {
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{
+		Return([]tidentity.StoredCredential{
 			{Value: "{invalid json}"},
 			{Value: ""},
 		}, nil).Once()
@@ -553,7 +554,7 @@ func (suite *WebAuthnServiceTestSuite) TestStoreWebAuthnCredentialInDB_Success()
 
 	suite.mockEntityService.On("UpdateSystemCredentials", mock.Anything, testUserID, mock.MatchedBy(
 		func(credentialsJSON json.RawMessage) bool {
-			var credMap map[string][]entity.StoredCredential
+			var credMap map[string][]tidentity.StoredCredential
 			if err := json.Unmarshal(credentialsJSON, &credMap); err != nil {
 				return false
 			}
@@ -618,11 +619,11 @@ func (suite *WebAuthnServiceTestSuite) TestUpdateWebAuthnCredentialInDB_Success(
 	}
 
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{{Value: string(existingCredJSON)}}, nil).Once()
+		Return([]tidentity.StoredCredential{{Value: string(existingCredJSON)}}, nil).Once()
 
 	suite.mockEntityService.On("UpdateSystemCredentials", mock.Anything, testUserID, mock.MatchedBy(
 		func(credentialsJSON json.RawMessage) bool {
-			var credMap map[string][]entity.StoredCredential
+			var credMap map[string][]tidentity.StoredCredential
 			if err := json.Unmarshal(credentialsJSON, &credMap); err != nil {
 				return false
 			}
@@ -655,7 +656,7 @@ func (suite *WebAuthnServiceTestSuite) TestUpdateWebAuthnCredentialInDB_Credenti
 	existingCredJSON, _ := json.Marshal(differentCredential)
 
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{{Value: string(existingCredJSON)}}, nil).Once()
+		Return([]tidentity.StoredCredential{{Value: string(existingCredJSON)}}, nil).Once()
 
 	err := suite.service.updatePasskeyCredential(context.Background(), testUserID, updatedCredential)
 
@@ -691,7 +692,7 @@ func (suite *WebAuthnServiceTestSuite) TestUpdateWebAuthnCredentialInDB_UpdateEr
 	}
 
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{{Value: string(existingCredJSON)}}, nil).Once()
+		Return([]tidentity.StoredCredential{{Value: string(existingCredJSON)}}, nil).Once()
 
 	suite.mockEntityService.On("UpdateSystemCredentials", mock.Anything, testUserID, mock.Anything).
 		Return(assert.AnError).Once()
@@ -710,7 +711,7 @@ func (suite *WebAuthnServiceTestSuite) TestUpdateWebAuthnCredentialInDB_InvalidE
 	}
 
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{
+		Return([]tidentity.StoredCredential{
 			{Value: "{invalid json}"},
 			{Value: "{invalid}"},
 		}, nil).Once()
@@ -1017,7 +1018,7 @@ func (suite *WebAuthnServiceTestSuite) TestFinishAuthentication_InvalidAssertion
 	suite.mockEntityService.On("GetEntityProfile", mock.Anything, testUserID).
 		Return(testEntity, nil).Once()
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
+		Return([]tidentity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
 
 	// Use invalid base64 to trigger parsing error
 	req := &PasskeyAuthenticationFinishRequest{
@@ -1057,7 +1058,7 @@ func (suite *WebAuthnServiceTestSuite) TestStartAuthentication_CredentialsValida
 	suite.mockEntityService.On("GetEntityProfile", mock.Anything, testUserID).
 		Return(testEntity, nil).Once()
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
+		Return([]tidentity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
 
 	suite.mockSessionStore.On("storeSession",
 		mock.Anything, mock.AnythingOfType("string"),
@@ -1098,7 +1099,7 @@ func (suite *WebAuthnServiceTestSuite) TestStartAuthentication_CredentialWithZer
 	suite.mockEntityService.On("GetEntityProfile", mock.Anything, testUserID).
 		Return(testEntity, nil).Once()
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
+		Return([]tidentity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
 
 	suite.mockSessionStore.On("storeSession",
 		mock.Anything, mock.AnythingOfType("string"),
@@ -1143,7 +1144,7 @@ func (suite *WebAuthnServiceTestSuite) TestStartRegistration_WithExistingValidCr
 	suite.mockEntityService.On("GetEntityProfile", mock.Anything, testUserID).
 		Return(testEntity, nil).Once()
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
+		Return([]tidentity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
 
 	suite.mockSessionStore.On("storeSession",
 		mock.Anything, mock.AnythingOfType("string"),
@@ -1189,7 +1190,7 @@ func (suite *WebAuthnServiceTestSuite) TestFinishAuthentication_UpdateCredential
 	suite.mockEntityService.On("GetEntityProfile", mock.Anything, testUserID).
 		Return(testEntity, nil).Once()
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
+		Return([]tidentity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
 
 	req := &PasskeyAuthenticationFinishRequest{
 		CredentialID:      validCredentialID,
@@ -1232,7 +1233,7 @@ func (suite *WebAuthnServiceTestSuite) TestFinishAuthentication_SkipAssertion() 
 	suite.mockEntityService.On("GetEntityProfile", mock.Anything, testUserID).
 		Return(testEntity, nil).Once()
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
+		Return([]tidentity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
 
 	req := &PasskeyAuthenticationFinishRequest{
 		CredentialID:      "credential123",
@@ -1280,7 +1281,7 @@ func (suite *WebAuthnServiceTestSuite) TestFinishAuthentication_UsernameBasedFlo
 	suite.mockEntityService.On("GetEntityProfile", mock.Anything, testUserID).
 		Return(testEntity, nil).Once()
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
+		Return([]tidentity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
 
 	suite.mockSessionStore.On("deleteSession", mock.Anything, testSessionToken).
 		Return(nil).Maybe()
@@ -1337,7 +1338,7 @@ func (suite *WebAuthnServiceTestSuite) TestFinishAuthentication_ValidatePasskeyL
 	suite.mockEntityService.On("GetEntityProfile", mock.Anything, testUserID).
 		Return(testEntity, nil).Once()
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
+		Return([]tidentity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
 
 	validCredentialID := base64.RawURLEncoding.EncodeToString([]byte("credential123"))
 
@@ -1390,7 +1391,7 @@ func (suite *WebAuthnServiceTestSuite) TestFinishAuthentication_ValidateLogin_Re
 	suite.mockEntityService.On("GetEntityProfile", mock.Anything, testUserID).
 		Return(testEntity, nil).Once()
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
+		Return([]tidentity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
 
 	validCredentialID := base64.RawURLEncoding.EncodeToString([]byte("credential123"))
 
@@ -1484,7 +1485,7 @@ func (suite *WebAuthnServiceTestSuite) TestStartAuthentication_UsernameStoreSess
 	suite.mockEntityService.On("GetEntityProfile", mock.Anything, testUserID).
 		Return(testEntity, nil).Once()
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
+		Return([]tidentity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
 
 	suite.mockSessionStore.On("storeSession",
 		mock.Anything, mock.AnythingOfType("string"),
@@ -1665,7 +1666,7 @@ func (suite *WebAuthnServiceTestSuite) TestFinishAuthentication_WebAuthnInitErro
 	suite.mockEntityService.On("GetEntityProfile", mock.Anything, testUserID).
 		Return(testEntity, nil).Once()
 	suite.mockEntityService.On("GetCredentialsByType", mock.Anything, testUserID, "passkey").
-		Return([]entity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
+		Return([]tidentity.StoredCredential{{Value: string(credentialJSON)}}, nil).Once()
 
 	req := &PasskeyAuthenticationFinishRequest{
 		CredentialID:      testCredentialID,

@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -49,8 +50,8 @@ func (s *HandlerTestSuite) send(method, target, body string) *httptest.ResponseR
 }
 
 func (s *HandlerTestSuite) TestCreateVariableReturnsCreated() {
-	created := &Variable{Name: "API_URL", Value: "https://example.test"}
-	s.service.On("CreateVariable", mock.Anything, VariableRequest{
+	created := &tidvariable.Variable{Name: "API_URL", Value: "https://example.test"}
+	s.service.On("CreateVariable", mock.Anything, tidvariable.VariableRequest{
 		Name: "API_URL", Value: "https://example.test"}).Return(created, nil).Once()
 
 	response := s.send(http.MethodPost, pathVariables, `{"name":"API_URL","value":"https://example.test"}`)
@@ -126,8 +127,8 @@ func (s *HandlerTestSuite) TestCreateSecretReturnsCreatedWithoutEchoingTheValue(
 }
 
 func (s *HandlerTestSuite) TestListPassesPagingThrough() {
-	s.service.On("ListVariables", mock.Anything, listQuery{limit: 5, offset: 10}).Return(
-		&VariableListResponse{TotalResults: 0}, nil).Once()
+	s.service.On("ListVariables", mock.Anything, tidvariable.ListQuery{Limit: 5, Offset: 10}).Return(
+		&tidvariable.VariableListResponse{TotalResults: 0}, nil).Once()
 
 	response := s.send(http.MethodGet, pathVariables+"?limit=5&offset=10", "")
 
@@ -145,25 +146,25 @@ func TestParseListQuery(t *testing.T) {
 	tests := []struct {
 		name    string
 		raw     string
-		want    listQuery
+		want    tidvariable.ListQuery
 		wantErr *tidcommon.ServiceError
 	}{
-		{name: "defaults", raw: "", want: listQuery{limit: defaultLimit}},
-		{name: "paging", raw: "limit=5&offset=10", want: listQuery{limit: 5, offset: 10}},
+		{name: "defaults", raw: "", want: tidvariable.ListQuery{Limit: defaultLimit}},
+		{name: "paging", raw: "limit=5&offset=10", want: tidvariable.ListQuery{Limit: 5, Offset: 10}},
 		{
 			name: "names",
 			raw:  "names=A,B",
-			want: listQuery{limit: defaultLimit, names: []string{"A", "B"}},
+			want: tidvariable.ListQuery{Limit: defaultLimit, Names: []string{"A", "B"}},
 		},
 		{
 			name: "filter eq",
 			raw:  `filter=name eq "API_URL"`,
-			want: listQuery{limit: defaultLimit, nameEquals: "API_URL"},
+			want: tidvariable.ListQuery{Limit: defaultLimit, NameEquals: "API_URL"},
 		},
 		{
 			name: "filter sw",
 			raw:  `filter=name sw "DB_"`,
-			want: listQuery{limit: defaultLimit, namePrefix: "DB_"},
+			want: tidvariable.ListQuery{Limit: defaultLimit, NamePrefix: "DB_"},
 		},
 		{name: "unknown operator", raw: `filter=name like "x"`, wantErr: &ErrorInvalidFilter},
 		// The shared grammar accepts an unquoted operand only when it is a number or a bool, so an
@@ -203,9 +204,9 @@ func TestParseListQuery(t *testing.T) {
 			if svcErr != nil {
 				t.Fatalf("unexpected error: %v", svcErr)
 			}
-			if got.limit != test.want.limit || got.offset != test.want.offset ||
-				got.nameEquals != test.want.nameEquals || got.namePrefix != test.want.namePrefix ||
-				strings.Join(got.names, ",") != strings.Join(test.want.names, ",") {
+			if got.Limit != test.want.Limit || got.Offset != test.want.Offset ||
+				got.NameEquals != test.want.NameEquals || got.NamePrefix != test.want.NamePrefix ||
+				strings.Join(got.Names, ",") != strings.Join(test.want.Names, ",") {
 				t.Fatalf("got %+v, want %+v", got, test.want)
 			}
 		})
@@ -214,7 +215,7 @@ func TestParseListQuery(t *testing.T) {
 
 // A page link must carry the narrowing forward, or following "next" widens the result.
 func TestPaginationLinksKeepTheFilter(t *testing.T) {
-	links := buildLinks(pathVariables, listQuery{limit: 2, offset: 0, namePrefix: "DB_"}, 10)
+	links := buildLinks(pathVariables, tidvariable.ListQuery{Limit: 2, Offset: 0, NamePrefix: "DB_"}, 10)
 	if len(links) != 1 || links[0].Rel != "next" {
 		t.Fatalf("expected one next link, got %+v", links)
 	}
@@ -225,8 +226,8 @@ func TestPaginationLinksKeepTheFilter(t *testing.T) {
 
 func (s *HandlerTestSuite) TestReplacingAVariableReturnsOK() {
 	s.service.On("UpdateVariable", mock.Anything, "API_URL",
-		VariableUpdateRequest{Value: "https://new.test"}).
-		Return(&Variable{Name: "API_URL", Value: "https://new.test"}, false, nil).Once()
+		tidvariable.VariableUpdateRequest{Value: "https://new.test"}).
+		Return(&tidvariable.Variable{Name: "API_URL", Value: "https://new.test"}, false, nil).Once()
 
 	response := s.send(http.MethodPut, pathVariables+"/API_URL", `{"value":"https://new.test"}`)
 
@@ -236,8 +237,8 @@ func (s *HandlerTestSuite) TestReplacingAVariableReturnsOK() {
 
 // PUT is create-or-replace, and the two cases are told apart by the status.
 func (s *HandlerTestSuite) TestCreatingAVariableByPutReturnsCreated() {
-	s.service.On("UpdateVariable", mock.Anything, "NEW", VariableUpdateRequest{Value: "v"}).
-		Return(&Variable{Name: "NEW", Value: "v"}, true, nil).Once()
+	s.service.On("UpdateVariable", mock.Anything, "NEW", tidvariable.VariableUpdateRequest{Value: "v"}).
+		Return(&tidvariable.Variable{Name: "NEW", Value: "v"}, true, nil).Once()
 
 	response := s.send(http.MethodPut, pathVariables+"/NEW", `{"value":"v"}`)
 
@@ -245,7 +246,7 @@ func (s *HandlerTestSuite) TestCreatingAVariableByPutReturnsCreated() {
 }
 
 func (s *HandlerTestSuite) TestListSecretsReturnsNamesOnly() {
-	s.service.On("ListSecrets", mock.Anything, listQuery{limit: defaultLimit}).Return(
+	s.service.On("ListSecrets", mock.Anything, tidvariable.ListQuery{Limit: defaultLimit}).Return(
 		&SecretListResponse{
 			TotalResults: 1,
 			Count:        1,

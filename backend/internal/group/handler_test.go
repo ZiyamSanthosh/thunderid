@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/mock"
@@ -190,7 +191,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_RegisterRoutesGroupIDDispat
 
 	serviceMock.
 		On("GetGroup", mock.Anything, "grp-001", false).
-		Return(&Group{ID: "grp-001"}, nil).
+		Return(&tidgroup.Group{ID: "grp-001"}, nil).
 		Once()
 
 	req := httptest.NewRequest(http.MethodGet, "/groups/grp-001", nil)
@@ -210,7 +211,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_RegisterRoutesGroupMembersD
 
 	serviceMock.
 		On("GetGroupMembers", mock.Anything, "grp-001", serverconst.DefaultPageSize, 0, false).
-		Return(&MemberListResponse{}, nil).
+		Return(&tidgroup.MemberListResponse{}, nil).
 		Once()
 
 	req := httptest.NewRequest(http.MethodGet, "/groups/grp-001/members", nil)
@@ -278,11 +279,11 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupListRequest() {
 			setup: func(svc *GroupServiceInterfaceMock) {
 				svc.
 					On("GetGroupList", mock.Anything, 3, 2, map[string]interface{}(nil), false).
-					Return(&GroupListResponse{
+					Return(&tidgroup.GroupListResponse{
 						TotalResults: 5,
 						StartIndex:   3,
 						Count:        2,
-						Groups: []GroupBasic{
+						Groups: []tidgroup.GroupBasic{
 							{ID: "g1", Name: "group-1"},
 							{ID: "g2", Name: "group-2"},
 						},
@@ -294,7 +295,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupListRequest() {
 				suite.Require().Equal(serverconst.ContentTypeJSON,
 					recorder.Header().Get(serverconst.ContentTypeHeaderName))
 
-				var body GroupListResponse
+				var body tidgroup.GroupListResponse
 				suite.Require().NoError(json.Unmarshal(recorder.Body.Bytes(), &body))
 				suite.Require().Equal(5, body.TotalResults)
 				suite.Require().Equal(2, body.Count)
@@ -308,10 +309,10 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupListRequest() {
 			setup: func(svc *GroupServiceInterfaceMock) {
 				svc.
 					On("GetGroupList", mock.Anything, 3, 0, map[string]interface{}(nil), true).
-					Return(&GroupListResponse{
+					Return(&tidgroup.GroupListResponse{
 						TotalResults: 1,
 						Count:        1,
-						Groups: []GroupBasic{
+						Groups: []tidgroup.GroupBasic{
 							{ID: "g1", Name: "group-1", OUHandle: "root"},
 						},
 					}, nil).
@@ -319,7 +320,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupListRequest() {
 			},
 			assertBody: func(recorder *httptest.ResponseRecorder) {
 				suite.Require().Equal(http.StatusOK, recorder.Code)
-				var body GroupListResponse
+				var body tidgroup.GroupListResponse
 				suite.Require().NoError(json.Unmarshal(recorder.Body.Bytes(), &body))
 				suite.Require().Equal("root", body.Groups[0].OUHandle)
 			},
@@ -349,7 +350,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupListRequest() {
 				svc.
 					On("GetGroupList", mock.Anything, serverconst.DefaultPageSize, 0,
 						map[string]interface{}(nil), false).
-					Return(&GroupListResponse{}, nil).
+					Return(&tidgroup.GroupListResponse{}, nil).
 					Once()
 			},
 			assertBody: func(recorder *httptest.ResponseRecorder) {
@@ -376,7 +377,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupListRequest() {
 				svc.
 					On("GetGroupList", mock.Anything, serverconst.DefaultPageSize, 0,
 						map[string]interface{}(nil), false).
-					Return((*GroupListResponse)(nil), &tidcommon.InternalServerError).
+					Return((*tidgroup.GroupListResponse)(nil), &tidcommon.InternalServerError).
 					Once()
 			},
 			assertBody: func(recorder *httptest.ResponseRecorder) {
@@ -393,7 +394,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupListRequest() {
 				svc.
 					On("GetGroupList", mock.Anything, serverconst.DefaultPageSize, 0,
 						map[string]interface{}{"ouId": testOUID}, false).
-					Return(&GroupListResponse{Groups: []GroupBasic{}}, nil).
+					Return(&tidgroup.GroupListResponse{Groups: []tidgroup.GroupBasic{}}, nil).
 					Once()
 			},
 			assertBody: func(recorder *httptest.ResponseRecorder) {
@@ -474,17 +475,17 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupListByPathReques
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
 					On("GetGroupsByPath", mock.Anything, "root", serverconst.DefaultPageSize, 0, false).
-					Return(&GroupListResponse{
+					Return(&tidgroup.GroupListResponse{
 						TotalResults: 1,
 						StartIndex:   1,
 						Count:        1,
-						Groups:       []GroupBasic{{ID: "g1", Name: "root-group"}},
+						Groups:       []tidgroup.GroupBasic{{ID: "g1", Name: "root-group"}},
 					}, nil).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
 				require.Equal(suite.T(), http.StatusOK, rr.Code)
-				var body GroupListResponse
+				var body tidgroup.GroupListResponse
 				require.NoError(suite.T(), json.Unmarshal(rr.Body.Bytes(), &body))
 				require.Equal(suite.T(), 1, body.TotalResults)
 				require.Equal(suite.T(), "root-group", body.Groups[0].Name)
@@ -500,11 +501,11 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupListByPathReques
 				serviceMock.
 					On("GetGroupsByPath", mock.Anything, "root",
 						serverconst.DefaultPageSize, 0, true).
-					Return(&GroupListResponse{
+					Return(&tidgroup.GroupListResponse{
 						TotalResults: 1,
 						StartIndex:   1,
 						Count:        1,
-						Groups: []GroupBasic{
+						Groups: []tidgroup.GroupBasic{
 							{ID: "g1", Name: "root-group", OUHandle: "root"},
 						},
 					}, nil).
@@ -512,7 +513,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupListByPathReques
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
 				require.Equal(suite.T(), http.StatusOK, rr.Code)
-				var body GroupListResponse
+				var body tidgroup.GroupListResponse
 				require.NoError(suite.T(), json.Unmarshal(rr.Body.Bytes(), &body))
 				require.Equal(suite.T(), "root", body.Groups[0].OUHandle)
 			},
@@ -541,7 +542,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupListByPathReques
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
 					On("GetGroupsByPath", mock.Anything, "root", serverconst.DefaultPageSize, 0, false).
-					Return((*GroupListResponse)(nil), &tidcommon.InternalServerError).
+					Return((*tidgroup.GroupListResponse)(nil), &tidcommon.InternalServerError).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
@@ -578,7 +579,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupListByPathReques
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
 					On("GetGroupsByPath", mock.Anything, "root", serverconst.DefaultPageSize, 0, false).
-					Return(&GroupListResponse{}, nil).
+					Return(&tidgroup.GroupListResponse{}, nil).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
@@ -630,15 +631,15 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupPostRequest() {
 			}`,
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
-					On("CreateGroup", mock.Anything, mock.MatchedBy(func(request CreateGroupRequest) bool {
+					On("CreateGroup", mock.Anything, mock.MatchedBy(func(request tidgroup.CreateGroupRequest) bool {
 						return request.Name == "Team <script>" &&
 							request.Description == "desc" &&
 							request.OUID == testOUID &&
 							len(request.Members) == 1 &&
 							request.Members[0].ID == "member-1" &&
-							request.Members[0].Type == MemberTypeUser
+							request.Members[0].Type == tidgroup.MemberTypeUser
 					})).
-					Return(&Group{ID: "grp-001", Name: "Team <script>",
+					Return(&tidgroup.Group{ID: "grp-001", Name: "Team <script>",
 						OUID: testOUID}, nil).
 					Once()
 			},
@@ -646,7 +647,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupPostRequest() {
 				require.Equal(suite.T(), http.StatusCreated, rr.Code)
 				require.Equal(suite.T(), serverconst.ContentTypeJSON,
 					rr.Header().Get(serverconst.ContentTypeHeaderName))
-				var body Group
+				var body tidgroup.Group
 				require.NoError(suite.T(), json.Unmarshal(rr.Body.Bytes(), &body))
 				require.Equal(suite.T(), "grp-001", body.ID)
 				require.Equal(suite.T(), "Team <script>", body.Name)
@@ -658,7 +659,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupPostRequest() {
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
 					On("CreateGroup", mock.Anything, mock.AnythingOfType("group.CreateGroupRequest")).
-					Return((*Group)(nil), &ErrorGroupNameConflict).
+					Return((*tidgroup.Group)(nil), &ErrorGroupNameConflict).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
@@ -674,7 +675,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupPostRequest() {
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
 					On("CreateGroup", mock.Anything, mock.AnythingOfType("group.CreateGroupRequest")).
-					Return((*Group)(nil), &tidcommon.InternalServerError).
+					Return((*tidgroup.Group)(nil), &tidcommon.InternalServerError).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
@@ -690,10 +691,10 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupPostRequest() {
 			useFlaky: true,
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
-					On("CreateGroup", mock.Anything, mock.MatchedBy(func(request CreateGroupRequest) bool {
+					On("CreateGroup", mock.Anything, mock.MatchedBy(func(request tidgroup.CreateGroupRequest) bool {
 						return request.Name == "team" && request.OUID == "ou"
 					})).
-					Return(&Group{ID: "grp-001", Name: "team"}, nil).
+					Return(&tidgroup.Group{ID: "grp-001", Name: "team"}, nil).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
@@ -766,13 +767,13 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupPostByPathReques
 			setJSONHeader:  true,
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
-					On("CreateGroupByPath", mock.Anything, "root", CreateGroupByPathRequest{Name: "name"}).
-					Return(&Group{ID: "grp-001", Name: "name"}, nil).
+					On("CreateGroupByPath", mock.Anything, "root", tidgroup.CreateGroupByPathRequest{Name: "name"}).
+					Return(&tidgroup.Group{ID: "grp-001", Name: "name"}, nil).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
 				require.Equal(suite.T(), http.StatusCreated, rr.Code)
-				var body Group
+				var body tidgroup.Group
 				require.NoError(suite.T(), json.Unmarshal(rr.Body.Bytes(), &body))
 				require.Equal(suite.T(), "grp-001", body.ID)
 			},
@@ -818,8 +819,13 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupPostByPathReques
 			setJSONHeader:  true,
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
-					On("CreateGroupByPath", mock.Anything, "root", CreateGroupByPathRequest{Name: "group-name"}).
-					Return((*Group)(nil), &ErrorGroupNotFound).
+					On(
+						"CreateGroupByPath",
+						mock.Anything,
+						"root",
+						tidgroup.CreateGroupByPathRequest{Name: "group-name"},
+					).
+					Return((*tidgroup.Group)(nil), &ErrorGroupNotFound).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
@@ -837,8 +843,8 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupPostByPathReques
 			setJSONHeader:  true,
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
-					On("CreateGroupByPath", mock.Anything, "root", CreateGroupByPathRequest{Name: "team"}).
-					Return(&Group{ID: "grp-001", Name: "team"}, nil).
+					On("CreateGroupByPath", mock.Anything, "root", tidgroup.CreateGroupByPathRequest{Name: "team"}).
+					Return(&tidgroup.Group{ID: "grp-001", Name: "team"}, nil).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
@@ -873,8 +879,13 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupPostByPathReques
 			setJSONHeader:  true,
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
-					On("CreateGroupByPath", mock.Anything, "root", CreateGroupByPathRequest{Name: "group-name"}).
-					Return((*Group)(nil), &tidcommon.InternalServerError).
+					On(
+						"CreateGroupByPath",
+						mock.Anything,
+						"root",
+						tidgroup.CreateGroupByPathRequest{Name: "group-name"},
+					).
+					Return((*tidgroup.Group)(nil), &tidcommon.InternalServerError).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
@@ -902,12 +913,12 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupGetRequest() {
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
 					On("GetGroup", mock.Anything, "grp-001", true).
-					Return(&Group{ID: "grp-001", OUHandle: "root"}, nil).
+					Return(&tidgroup.Group{ID: "grp-001", OUHandle: "root"}, nil).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
 				require.Equal(suite.T(), http.StatusOK, rr.Code)
-				var body Group
+				var body tidgroup.Group
 				require.NoError(suite.T(), json.Unmarshal(rr.Body.Bytes(), &body))
 				require.Equal(suite.T(), "root", body.OUHandle)
 			},
@@ -941,7 +952,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupGetRequest() {
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
 					On("GetGroup", mock.Anything, "grp-001", false).
-					Return((*Group)(nil), &tidcommon.InternalServerError).
+					Return((*tidgroup.Group)(nil), &tidcommon.InternalServerError).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
@@ -961,7 +972,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupGetRequest() {
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
 					On("GetGroup", mock.Anything, "grp-001", false).
-					Return(&Group{ID: "grp-001"}, nil).
+					Return(&tidgroup.Group{ID: "grp-001"}, nil).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
@@ -1019,17 +1030,22 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupPutRequest() {
 			setJSONHeader: true,
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
-					On("UpdateGroup", mock.Anything, "grp-001", mock.MatchedBy(func(request UpdateGroupRequest) bool {
-						return request.Name == "team <script>" &&
-							request.Description == "desc" &&
-							request.OUID == testOUID
-					})).
-					Return(&Group{ID: "grp-001"}, nil).
+					On(
+						"UpdateGroup",
+						mock.Anything,
+						"grp-001",
+						mock.MatchedBy(func(request tidgroup.UpdateGroupRequest) bool {
+							return request.Name == "team <script>" &&
+								request.Description == "desc" &&
+								request.OUID == testOUID
+						}),
+					).
+					Return(&tidgroup.Group{ID: "grp-001"}, nil).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
 				require.Equal(suite.T(), http.StatusOK, rr.Code)
-				var body Group
+				var body tidgroup.Group
 				require.NoError(suite.T(), json.Unmarshal(rr.Body.Bytes(), &body))
 				require.Equal(suite.T(), "grp-001", body.ID)
 			},
@@ -1085,7 +1101,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupPutRequest() {
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
 					On("UpdateGroup", mock.Anything, "grp-001", mock.AnythingOfType("group.UpdateGroupRequest")).
-					Return(&Group{ID: "grp-001"}, nil).
+					Return(&tidgroup.Group{ID: "grp-001"}, nil).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
@@ -1251,13 +1267,13 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupMembersGetReques
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
 					On("GetGroupMembers", mock.Anything, "grp-001", 2, 1, false).
-					Return(&MemberListResponse{
+					Return(&tidgroup.MemberListResponse{
 						TotalResults: 3,
 						StartIndex:   2,
 						Count:        2,
-						Members: []Member{
-							{ID: "usr-1", Type: MemberTypeUser},
-							{ID: "grp-2", Type: MemberTypeGroup},
+						Members: []tidgroup.Member{
+							{ID: "usr-1", Type: tidgroup.MemberTypeUser},
+							{ID: "grp-2", Type: tidgroup.MemberTypeGroup},
 						},
 					}, nil).
 					Once()
@@ -1266,7 +1282,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupMembersGetReques
 				require.Equal(suite.T(), http.StatusOK, rr.Code)
 				require.Equal(suite.T(), serverconst.ContentTypeJSON,
 					rr.Header().Get(serverconst.ContentTypeHeaderName))
-				var body MemberListResponse
+				var body tidgroup.MemberListResponse
 				require.NoError(suite.T(), json.Unmarshal(rr.Body.Bytes(), &body))
 				require.Equal(suite.T(), 3, body.TotalResults)
 				require.Len(suite.T(), body.Members, 2)
@@ -1282,19 +1298,19 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupMembersGetReques
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
 					On("GetGroupMembers", mock.Anything, "grp-001", 2, 0, true).
-					Return(&MemberListResponse{
+					Return(&tidgroup.MemberListResponse{
 						TotalResults: 1,
 						StartIndex:   1,
 						Count:        1,
-						Members: []Member{
-							{ID: "usr-1", Type: MemberTypeUser, Display: "alice@example.com"},
+						Members: []tidgroup.Member{
+							{ID: "usr-1", Type: tidgroup.MemberTypeUser, Display: "alice@example.com"},
 						},
 					}, nil).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
 				require.Equal(suite.T(), http.StatusOK, rr.Code)
-				var body MemberListResponse
+				var body tidgroup.MemberListResponse
 				require.NoError(suite.T(), json.Unmarshal(rr.Body.Bytes(), &body))
 				require.Len(suite.T(), body.Members, 1)
 				require.Equal(suite.T(), "alice@example.com", body.Members[0].Display)
@@ -1323,7 +1339,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupMembersGetReques
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
 					On("GetGroupMembers", mock.Anything, "grp-001", serverconst.DefaultPageSize, 0, false).
-					Return((*MemberListResponse)(nil), &ErrorGroupNotFound).
+					Return((*tidgroup.MemberListResponse)(nil), &ErrorGroupNotFound).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
@@ -1340,7 +1356,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupMembersGetReques
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
 					On("GetGroupMembers", mock.Anything, "grp-001", serverconst.DefaultPageSize, 0, false).
-					Return(&MemberListResponse{}, nil).
+					Return(&tidgroup.MemberListResponse{}, nil).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
@@ -1371,7 +1387,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupMembersGetReques
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
 					On("GetGroupMembers", mock.Anything, "grp-001", serverconst.DefaultPageSize, 0, false).
-					Return((*MemberListResponse)(nil), &tidcommon.InternalServerError).
+					Return((*tidgroup.MemberListResponse)(nil), &tidcommon.InternalServerError).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
@@ -1457,13 +1473,13 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupMembersAddReques
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
 					On("AddGroupMembers", mock.Anything, "grp-001",
-						[]Member{{ID: "usr-001", Type: MemberTypeUser}}).
-					Return(&Group{ID: "grp-001", Name: "Test Group"}, nil).
+						[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}}).
+					Return(&tidgroup.Group{ID: "grp-001", Name: "Test Group"}, nil).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
 				require.Equal(suite.T(), http.StatusOK, rr.Code)
-				var group Group
+				var group tidgroup.Group
 				require.NoError(suite.T(), json.Unmarshal(rr.Body.Bytes(), &group))
 				require.Equal(suite.T(), "grp-001", group.ID)
 			},
@@ -1557,13 +1573,13 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupMembersRemoveReq
 			setup: func(serviceMock *GroupServiceInterfaceMock) {
 				serviceMock.
 					On("RemoveGroupMembers", mock.Anything, "grp-001",
-						[]Member{{ID: "usr-001", Type: MemberTypeUser}}).
-					Return(&Group{ID: "grp-001", Name: "Test Group"}, nil).
+						[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}}).
+					Return(&tidgroup.Group{ID: "grp-001", Name: "Test Group"}, nil).
 					Once()
 			},
 			assert: func(rr *httptest.ResponseRecorder) {
 				require.Equal(suite.T(), http.StatusOK, rr.Code)
-				var group Group
+				var group tidgroup.Group
 				require.NoError(suite.T(), json.Unmarshal(rr.Body.Bytes(), &group))
 				require.Equal(suite.T(), "grp-001", group.ID)
 			},
@@ -1651,8 +1667,8 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_RegisterRoutesMembersAddDis
 
 	serviceMock.
 		On("AddGroupMembers", mock.Anything, "grp-001",
-			[]Member{{ID: "usr-001", Type: MemberTypeUser}}).
-		Return(&Group{ID: "grp-001", Name: "Test Group"}, nil).
+			[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}}).
+		Return(&tidgroup.Group{ID: "grp-001", Name: "Test Group"}, nil).
 		Once()
 
 	body := strings.NewReader(`{"members":[{"id":"usr-001","type":"user"}]}`)
@@ -1674,8 +1690,8 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_RegisterRoutesMembersRemove
 
 	serviceMock.
 		On("RemoveGroupMembers", mock.Anything, "grp-001",
-			[]Member{{ID: "usr-001", Type: MemberTypeUser}}).
-		Return(&Group{ID: "grp-001", Name: "Test Group"}, nil).
+			[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}}).
+		Return(&tidgroup.Group{ID: "grp-001", Name: "Test Group"}, nil).
 		Once()
 
 	body := strings.NewReader(`{"members":[{"id":"usr-001","type":"user"}]}`)
@@ -1758,8 +1774,10 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_ValidationError_NameTooLong
 func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupListRequest_ByProject() {
 	serviceMock := NewGroupServiceInterfaceMock(suite.T())
 	serviceMock.On("GetGroupListByProject", mock.Anything, "project-1", 10, 0, mock.Anything, false).
-		Return(&GroupListResponse{TotalResults: 1, Groups: []GroupBasic{{ID: "grp-001", ProjectID: "project-1"}}},
-			(*tidcommon.ServiceError)(nil)).Once()
+		Return(&tidgroup.GroupListResponse{TotalResults: 1,
+			Groups: []tidgroup.GroupBasic{{ID: "grp-001", ProjectID: "project-1"}}},
+			(*tidcommon.ServiceError)(nil)).
+		Once()
 	handler := newGroupHandler(serviceMock)
 	req := httptest.NewRequest(http.MethodGet, "/groups?limit=10&projectId=project-1", nil)
 	recorder := httptest.NewRecorder()
@@ -1767,7 +1785,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupListRequest_ByPr
 	handler.HandleGroupListRequest(recorder, req)
 
 	suite.Require().Equal(http.StatusOK, recorder.Code)
-	var body GroupListResponse
+	var body tidgroup.GroupListResponse
 	suite.Require().NoError(json.Unmarshal(recorder.Body.Bytes(), &body))
 	suite.Require().Equal("project-1", body.Groups[0].ProjectID)
 }
@@ -1775,7 +1793,7 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupListRequest_ByPr
 func (suite *GroupHandlerTestSuite) TestGroupHandler_ProjectErrorsAreBadRequests() {
 	for _, svcErr := range []tidcommon.ServiceError{ErrorInvalidProject, ErrorOUNotInProject} {
 		serviceMock := NewGroupServiceInterfaceMock(suite.T())
-		serviceMock.On("CreateGroup", mock.Anything, mock.MatchedBy(func(r CreateGroupRequest) bool {
+		serviceMock.On("CreateGroup", mock.Anything, mock.MatchedBy(func(r tidgroup.CreateGroupRequest) bool {
 			return r.ProjectID == "project-1" && r.OUID == ""
 		})).Return(nil, &svcErr).Once()
 		handler := newGroupHandler(serviceMock)
@@ -1794,9 +1812,9 @@ func (suite *GroupHandlerTestSuite) TestGroupHandler_ProjectErrorsAreBadRequests
 
 func (suite *GroupHandlerTestSuite) TestGroupHandler_HandleGroupPutRequest_PassesTheProject() {
 	serviceMock := NewGroupServiceInterfaceMock(suite.T())
-	serviceMock.On("UpdateGroup", mock.Anything, "grp-001", mock.MatchedBy(func(r UpdateGroupRequest) bool {
+	serviceMock.On("UpdateGroup", mock.Anything, "grp-001", mock.MatchedBy(func(r tidgroup.UpdateGroupRequest) bool {
 		return r.ProjectID == "project-1"
-	})).Return(&Group{ID: "grp-001", ProjectID: "project-1"}, (*tidcommon.ServiceError)(nil)).Once()
+	})).Return(&tidgroup.Group{ID: "grp-001", ProjectID: "project-1"}, (*tidcommon.ServiceError)(nil)).Once()
 	handler := newGroupHandler(serviceMock)
 	req := httptest.NewRequest(http.MethodPut, "/groups/grp-001",
 		strings.NewReader(`{"name":"Shoppers","ouId":"ou-1","projectId":"project-1"}`))

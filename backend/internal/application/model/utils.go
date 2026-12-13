@@ -6,6 +6,7 @@ package model
 import (
 	"slices"
 
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -18,10 +19,14 @@ func IsFlowNativeGrantSet[T ~string](grantTypes []T) bool {
 }
 
 // IsValidApplicationType reports whether t is a recognized application type.
-func IsValidApplicationType(t ApplicationType) bool {
+func IsValidApplicationType(t tidapplication.ApplicationType) bool {
 	switch t {
-	case ApplicationTypeBrowser, ApplicationTypeFullStack, ApplicationTypeMobile,
-		ApplicationTypeM2M, ApplicationTypeMCP, ApplicationTypeCustom:
+	case tidapplication.ApplicationTypeBrowser,
+		tidapplication.ApplicationTypeFullStack,
+		tidapplication.ApplicationTypeMobile,
+		tidapplication.ApplicationTypeM2M,
+		tidapplication.ApplicationTypeMCP,
+		tidapplication.ApplicationTypeCustom:
 		return true
 	default:
 		return false
@@ -32,9 +37,9 @@ func IsValidApplicationType(t ApplicationType) bool {
 // defaulting to ApplicationTypeCustom when raw is empty or unrecognized. This covers applications
 // created before the type attribute existed, or holding a legacy/corrupted value, so callers treat
 // them as unconstrained rather than failing.
-func ResolveApplicationType(raw string) ApplicationType {
-	if t := ApplicationType(raw); IsValidApplicationType(t) {
+func ResolveApplicationType(raw string) tidapplication.ApplicationType {
+	if t := tidapplication.ApplicationType(raw); IsValidApplicationType(t) {
 		return t
 	}
-	return ApplicationTypeCustom
+	return tidapplication.ApplicationTypeCustom
 }

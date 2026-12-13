@@ -13,6 +13,14 @@ import (
 	"testing"
 	"time"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
+	tiduser "github.com/thunder-id/thunderid/pkg/thunderid/services/user"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/mock"
@@ -22,7 +30,6 @@ import (
 	entitypkg "github.com/thunder-id/thunderid/internal/entity"
 	"github.com/thunder-id/thunderid/internal/entitytype"
 	entitytypemodel "github.com/thunder-id/thunderid/internal/entitytype/model"
-	"github.com/thunder-id/thunderid/internal/identitygovernance"
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/role"
 	"github.com/thunder-id/thunderid/internal/sharing"
@@ -105,7 +112,7 @@ func TestOUStore_ValidateOrganizationUnitForUserType(t *testing.T) {
 		entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 		entityTypeMock.
 			On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-			Return(&entitytype.EntityType{
+			Return(&tidentitytype.EntityType{
 				OUID: parentOU,
 			}, (*tidcommon.ServiceError)(nil)).
 			Once()
@@ -222,7 +229,7 @@ func TestOUStore_ValidateOrganizationUnitForUserType(t *testing.T) {
 				entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 				entityTypeMock.
 					On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-					Return(&entitytype.EntityType{
+					Return(&tidentitytype.EntityType{
 						OUID: parentOU,
 					}, (*tidcommon.ServiceError)(nil)).
 					Once()
@@ -254,7 +261,7 @@ func TestOUStore_ValidateOrganizationUnitForUserType(t *testing.T) {
 				entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 				entityTypeMock.
 					On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-					Return(&entitytype.EntityType{
+					Return(&tidentitytype.EntityType{
 						OUID: parentOU,
 					}, (*tidcommon.ServiceError)(nil)).
 					Once()
@@ -301,7 +308,7 @@ func TestOUStore_ValidateOrganizationUnitForUserType(t *testing.T) {
 				entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 				entityTypeMock.
 					On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-					Return(&entitytype.EntityType{
+					Return(&tidentitytype.EntityType{
 						OUID: "e5c3aa8a-d7df-46f8-9f3f-bb3245c95d7c",
 					}, (*tidcommon.ServiceError)(nil)).
 					Once()
@@ -366,7 +373,7 @@ func TestUserService_GetUsersByPath_HandlesOUServiceErrors(t *testing.T) {
 				ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 				ouServiceMock.
 					On("GetOrganizationUnitByPath", mock.Anything, "root").
-					Return(oupkg.OrganizationUnit{}, &tidcommon.ServiceError{
+					Return(tidou.OrganizationUnit{}, &tidcommon.ServiceError{
 						Type: tidcommon.ClientErrorType,
 						Code: oupkg.ErrorInvalidHandlePath.Code,
 					}).
@@ -384,7 +391,7 @@ func TestUserService_GetUsersByPath_HandlesOUServiceErrors(t *testing.T) {
 				ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 				ouServiceMock.
 					On("GetOrganizationUnitByPath", mock.Anything, "root").
-					Return(oupkg.OrganizationUnit{}, &tidcommon.ErrorUnauthorized).
+					Return(tidou.OrganizationUnit{}, &tidcommon.ErrorUnauthorized).
 					Once()
 
 				return &userService{
@@ -399,11 +406,11 @@ func TestUserService_GetUsersByPath_HandlesOUServiceErrors(t *testing.T) {
 				ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 				ouServiceMock.
 					On("GetOrganizationUnitByPath", mock.Anything, "root").
-					Return(oupkg.OrganizationUnit{ID: "ou-id"}, (*tidcommon.ServiceError)(nil)).
+					Return(tidou.OrganizationUnit{ID: "ou-id"}, (*tidcommon.ServiceError)(nil)).
 					Once()
 				storeMock := entitymock.NewEntityServiceInterfaceMock(t)
 				storeMock.On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryUser, "ou-id",
-					entitypkg.OUEntityScopeAll, 10, 0, (map[string]interface{})(nil)).
+					tidentity.OUEntityScopeAll, 10, 0, (map[string]interface{})(nil)).
 					Return(nil, errors.New("db error")).Once()
 
 				return &userService{
@@ -433,7 +440,7 @@ func TestUserService_CreateUserByPath_HandlesOUServiceErrors(t *testing.T) {
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 	ouServiceMock.
 		On("GetOrganizationUnitByPath", mock.Anything, "root/engineering").
-		Return(oupkg.OrganizationUnit{}, &tidcommon.ServiceError{
+		Return(tidou.OrganizationUnit{}, &tidcommon.ServiceError{
 			Type: tidcommon.ClientErrorType,
 			Code: oupkg.ErrorInvalidHandlePath.Code,
 		}).
@@ -444,7 +451,7 @@ func TestUserService_CreateUserByPath_HandlesOUServiceErrors(t *testing.T) {
 		ouService: ouServiceMock,
 	}
 
-	resp, err := service.CreateUserByPath(context.Background(), "root/engineering", CreateUserByPathRequest{
+	resp, err := service.CreateUserByPath(context.Background(), "root/engineering", tiduser.CreateUserByPathRequest{
 		Type: testUserType,
 	})
 	require.Nil(t, resp)
@@ -460,7 +467,7 @@ func TestUserService_CreateUser_CallsCreateEntity(t *testing.T) {
 
 	entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 	entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-		Return(&entitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).
+		Return(&tidentitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).
 		Once()
 
 	storeMock := entitymock.NewEntityServiceInterfaceMock(t)
@@ -512,8 +519,8 @@ func TestUserService_CreateUser_ReadsTheUserTypeWithSystemAuthority(t *testing.T
 	entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 	entityTypeMock.On("GetEntityTypeByHandle", mock.MatchedBy(func(c context.Context) bool {
 		return security.IsRuntimeContext(c) && security.GetSubject(c) == "admin-1"
-	}), entitytype.TypeCategoryUser, testUserType).
-		Return(&entitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
+	}), tidentitytype.TypeCategoryUser, testUserType).
+		Return(&tidentitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
 
 	authzMock := sysauthzmock.NewSystemAuthorizationServiceInterfaceMock(t)
 	authzMock.On("IsActionAllowed", asCaller, security.ActionCreateUser, mock.Anything).Return(true, nil).Once()
@@ -547,7 +554,7 @@ func TestUserService_CreateUser_WritesLinkedAccount(t *testing.T) {
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
 	entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 	entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-		Return(&entitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(&tidentitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
 	storeMock := entitymock.NewEntityServiceInterfaceMock(t)
 	storeMock.On("CreateEntity", mock.Anything, mock.Anything, mock.Anything,
 		&providers.LinkedAccount{IdpID: "idp-a", Sub: "sub-1"}).
@@ -599,7 +606,7 @@ func TestUserService_CreateUser_UUIDGenerationError(t *testing.T) {
 
 	entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 	entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-		Return(&entitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(&tidentitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
 
 	service := &userService{
 		bus:               discardingBus{},
@@ -629,7 +636,7 @@ func TestUserService_CreateUser_PropagatesStoreError(t *testing.T) {
 
 	entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 	entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-		Return(&entitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).
+		Return(&tidentitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).
 		Once()
 
 	storeMock := entitymock.NewEntityServiceInterfaceMock(t)
@@ -1146,7 +1153,7 @@ func TestUserService_SharedUserIsReadOnlyToTheUnitItIsSharedInto(t *testing.T) {
 func TestUserService_GetUserList_ListsWhatACallersUnitSees(t *testing.T) {
 	storeMock := entitymock.NewEntityServiceInterfaceMock(t)
 	storeMock.On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryUser, testOrgID,
-		entitypkg.OUEntityScopeAll, 10, 0, map[string]interface{}{}).Return(&entitypkg.OUEntityPage{
+		tidentity.OUEntityScopeAll, 10, 0, map[string]interface{}{}).Return(&tidentity.OUEntityPage{
 		Owned: []providers.Entity{{ID: svcTestUserID1, OUID: testOrgID, Category: providers.EntityCategoryUser}},
 		Shared: []providers.Entity{
 			{ID: svcTestUserID123, OUID: testOtherOrgID, Category: providers.EntityCategoryUser},
@@ -1430,7 +1437,7 @@ func TestUserService_UpdateUser(t *testing.T) {
 
 	entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 	entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-		Return(&entitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).
+		Return(&tidentitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).
 		Once()
 	entityTypeMock.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
 		entitytype.AttributeFilter{AllowCredential: true}).
@@ -1454,17 +1461,17 @@ func TestUserService_UpdateUser(t *testing.T) {
 }
 
 func TestUserService_UpdateUser_ReportsTheGovernedStatus(t *testing.T) {
-	held := identitygovernance.AccessRead{
+	held := tidgovernance.AccessRead{
 		Status: providers.AccessStatusReport{Value: providers.AccessStatusSuspended,
 			Details: &providers.AccessStatusDetails{Reason: providers.AccessHoldReasonAdministrativeSuspension,
 				Since: "2026-10-21T08:00:00Z", OperatorNote: "Under investigation"}},
 		LastLoginAt: "2026-10-20T08:00:00Z",
 	}
-	active := identitygovernance.AccessRead{Status: providers.AccessStatusReport{Value: providers.AccessStatusActive}}
+	active := tidgovernance.AccessRead{Status: providers.AccessStatusReport{Value: providers.AccessStatusActive}}
 	cases := []struct {
 		name      string
 		requested providers.AccessStatus
-		read      identitygovernance.AccessRead
+		read      tidgovernance.AccessRead
 	}{
 		{name: "a held user", requested: providers.AccessStatusActive, read: held},
 		{name: "an active user", requested: providers.AccessStatusSuspended, read: active},
@@ -1491,7 +1498,7 @@ func TestUserService_UpdateUser_ReportsTheGovernedStatus(t *testing.T) {
 				Return(true, (*tidcommon.ServiceError)(nil)).Once()
 			entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 			entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-				Return(&entitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
+				Return(&tidentitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
 			entityTypeMock.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
 				entitytype.AttributeFilter{AllowCredential: true}).
 				Return([]entitytype.AttributeInfo{}, (*tidcommon.ServiceError)(nil)).Once()
@@ -1537,7 +1544,7 @@ func TestUserService_UpdateUser_RejectsCredentialAttributes(t *testing.T) {
 	ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOrgID).
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
 	entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-		Return(&entitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(&tidentitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
 	entityTypeMock.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
 		entitytype.AttributeFilter{AllowCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "password"}}, (*tidcommon.ServiceError)(nil)).Once()
@@ -1582,7 +1589,7 @@ func TestUserService_UpdateUser_ErrorPaths(t *testing.T) {
 				ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOrgID).
 					Return(true, (*tidcommon.ServiceError)(nil)).Maybe()
 				entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-					Return(&entitytype.EntityType{OUID: testOrgID},
+					Return(&tidentitytype.EntityType{OUID: testOrgID},
 						(*tidcommon.ServiceError)(nil)).Maybe()
 				entityTypeMock.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
 					entitytype.AttributeFilter{AllowCredential: true}).
@@ -1610,7 +1617,7 @@ func TestUserService_UpdateUser_ErrorPaths(t *testing.T) {
 				ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOrgID).
 					Return(true, (*tidcommon.ServiceError)(nil)).Maybe()
 				entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-					Return(&entitytype.EntityType{OUID: testOrgID},
+					Return(&tidentitytype.EntityType{OUID: testOrgID},
 						(*tidcommon.ServiceError)(nil)).Maybe()
 				entityTypeMock.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
 					entitytype.AttributeFilter{AllowCredential: true}).
@@ -1638,7 +1645,7 @@ func TestUserService_UpdateUser_ErrorPaths(t *testing.T) {
 				ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOrgID).
 					Return(true, (*tidcommon.ServiceError)(nil)).Once()
 				entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-					Return(&entitytype.EntityType{OUID: testOrgID},
+					Return(&tidentitytype.EntityType{OUID: testOrgID},
 						(*tidcommon.ServiceError)(nil)).Once()
 				entityTypeMock.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
 					entitytype.AttributeFilter{AllowCredential: true}).
@@ -1679,7 +1686,7 @@ func TestUserService_UpdateUser_ErrorPaths(t *testing.T) {
 				ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOrgID).
 					Return(true, (*tidcommon.ServiceError)(nil)).Once()
 				entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-					Return(&entitytype.EntityType{OUID: testOrgID},
+					Return(&tidentitytype.EntityType{OUID: testOrgID},
 						(*tidcommon.ServiceError)(nil)).Once()
 				entityTypeMock.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
 					entitytype.AttributeFilter{AllowCredential: true}).
@@ -1705,7 +1712,7 @@ func TestUserService_UpdateUser_ErrorPaths(t *testing.T) {
 				ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOrgID).
 					Return(true, (*tidcommon.ServiceError)(nil)).Once()
 				entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-					Return(&entitytype.EntityType{OUID: testOrgID},
+					Return(&tidentitytype.EntityType{OUID: testOrgID},
 						(*tidcommon.ServiceError)(nil)).Once()
 				entityTypeMock.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
 					entitytype.AttributeFilter{AllowCredential: true}).
@@ -1734,7 +1741,7 @@ func TestUserService_UpdateUser_ErrorPaths(t *testing.T) {
 				ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOrgID).
 					Return(true, (*tidcommon.ServiceError)(nil)).Once()
 				entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-					Return(&entitytype.EntityType{OUID: testOrgID},
+					Return(&tidentitytype.EntityType{OUID: testOrgID},
 						(*tidcommon.ServiceError)(nil)).Once()
 				entityTypeMock.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
 					entitytype.AttributeFilter{AllowCredential: true}).
@@ -1754,7 +1761,7 @@ func TestUserService_UpdateUser_ErrorPaths(t *testing.T) {
 				ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOrgID).
 					Return(true, (*tidcommon.ServiceError)(nil)).Once()
 				entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-					Return(&entitytype.EntityType{OUID: testOrgID},
+					Return(&tidentitytype.EntityType{OUID: testOrgID},
 						(*tidcommon.ServiceError)(nil)).Once()
 				entityTypeMock.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
 					entitytype.AttributeFilter{AllowCredential: true}).
@@ -2063,7 +2070,7 @@ func TestUserService_UpdateUser_AuthzBranches(t *testing.T) {
 				ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, mock.Anything).
 					Return(true, (*tidcommon.ServiceError)(nil)).Maybe()
 				entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-					Return(&entitytype.EntityType{OUID: existingOU},
+					Return(&tidentitytype.EntityType{OUID: existingOU},
 						(*tidcommon.ServiceError)(nil)).Maybe()
 				entityTypeMock.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
 					entitytype.AttributeFilter{AllowCredential: true}).
@@ -2142,7 +2149,7 @@ func TestUserService_UpdateUser_RejectsCredentialInMixedAttributes(t *testing.T)
 	ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, testOU).
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
 	entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-		Return(&entitytype.EntityType{
+		Return(&tidentitytype.EntityType{
 			Handle: testUserType,
 			OUID:   testOU,
 		}, (*tidcommon.ServiceError)(nil)).Once()
@@ -2256,14 +2263,14 @@ func TestUserService_GetUserList_EmptyOUIDs(t *testing.T) {
 // ouFilteredService returns a service whose entity service answers the page request for testOrgID with
 // page.
 func ouFilteredService(
-	t *testing.T, authz sysauthz.SystemAuthorizationServiceInterface, page *entitypkg.OUEntityPage,
+	t *testing.T, authz sysauthz.SystemAuthorizationServiceInterface, page *tidentity.OUEntityPage,
 ) *userService {
 	storeMock := entitymock.NewEntityServiceInterfaceMock(t)
 	verification := attributeverificationmock.NewAttributeVerificationServiceInterfaceMock(t)
 	verification.On("GetVerifiedAttributes", mock.Anything, mock.Anything).
 		Return(map[string]providers.VerifiedAttribute{}).Maybe()
 	storeMock.On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryUser, testOrgID,
-		entitypkg.OUEntityScopeAll, 2, 0, map[string]interface{}{}).Return(page, nil).Once()
+		tidentity.OUEntityScopeAll, 2, 0, map[string]interface{}{}).Return(page, nil).Once()
 	return &userService{
 		entityService: storeMock, verification: verification,
 		authzService: authz,
@@ -2272,7 +2279,7 @@ func ouFilteredService(
 }
 
 func TestUserService_GetUserList_FilteredByOU_ListsOwnedThenShared(t *testing.T) {
-	service := ouFilteredService(t, newAllowAllAuthz(t), &entitypkg.OUEntityPage{
+	service := ouFilteredService(t, newAllowAllAuthz(t), &tidentity.OUEntityPage{
 		Owned:        []providers.Entity{{ID: "owned-1", OUID: testOrgID}},
 		Shared:       []providers.Entity{{ID: "shared-1", OUID: "other-ou"}},
 		TotalResults: 3,
@@ -2299,7 +2306,7 @@ func TestUserService_GetUserList_FilteredByOU_ScopedCallerWithAccess(t *testing.
 	authzMock := sysauthzmock.NewSystemAuthorizationServiceInterfaceMock(t)
 	authzMock.On("GetAccessibleResources", mock.Anything, mock.Anything, mock.Anything).
 		Return(&sysauthz.AccessibleResources{IDs: []string{"another-ou", testOrgID}}, nil).Once()
-	service := ouFilteredService(t, authzMock, &entitypkg.OUEntityPage{
+	service := ouFilteredService(t, authzMock, &tidentity.OUEntityPage{
 		Owned:        []providers.Entity{{ID: "owned-1", OUID: testOrgID}},
 		Shared:       []providers.Entity{},
 		TotalResults: 1,
@@ -2359,7 +2366,7 @@ func TestUserService_GetUserList_FilteredByOU_Errors(t *testing.T) {
 			setup: func(t *testing.T) *userService {
 				storeMock := entitymock.NewEntityServiceInterfaceMock(t)
 				storeMock.On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryUser, testOrgID,
-					entitypkg.OUEntityScopeAll, 10, 0, map[string]interface{}{}).
+					tidentity.OUEntityScopeAll, 10, 0, map[string]interface{}{}).
 					Return(nil, errors.New("db error")).Once()
 				return &userService{entityService: storeMock, authzService: newAllowAllAuthz(t)}
 			},
@@ -2527,15 +2534,15 @@ func TestUserService_CRUD_ErrorCases(t *testing.T) {
 func TestUserService_GetUsersByPath(t *testing.T) {
 	mockOU := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 	mockOU.On("GetOrganizationUnitByPath", mock.Anything, "root").
-		Return(oupkg.OrganizationUnit{ID: "ou-1"}, nil).
+		Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).
 		Once()
 	storeMock := entitymock.NewEntityServiceInterfaceMock(t)
 	verification := attributeverificationmock.NewAttributeVerificationServiceInterfaceMock(t)
 	verification.On("GetVerifiedAttributes", mock.Anything, mock.Anything).
 		Return(map[string]providers.VerifiedAttribute{}).Maybe()
 	storeMock.On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryUser, "ou-1",
-		entitypkg.OUEntityScopeAll, 10, 0, (map[string]interface{})(nil)).
-		Return(&entitypkg.OUEntityPage{
+		tidentity.OUEntityScopeAll, 10, 0, (map[string]interface{})(nil)).
+		Return(&tidentity.OUEntityPage{
 			Owned:        []providers.Entity{{ID: "u1", OUID: "ou-1"}},
 			Shared:       []providers.Entity{{ID: "u2", OUID: "ou-2"}},
 			TotalResults: 20,
@@ -2564,7 +2571,7 @@ func TestUserService_GetUsersByPath(t *testing.T) {
 func TestUserService_GetUsersByPath_WithIncludeDisplay(t *testing.T) {
 	mockOU := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 	mockOU.On("GetOrganizationUnitByPath", mock.Anything, "root").
-		Return(oupkg.OrganizationUnit{ID: "ou-1"}, nil).Once()
+		Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).Once()
 	mockOU.On("GetOrganizationUnitHandlesByIDs", mock.Anything, []string{"ou-1"}).
 		Return(map[string]string{"ou-1": "root"}, nil).Once()
 	storeMock := entitymock.NewEntityServiceInterfaceMock(t)
@@ -2572,8 +2579,8 @@ func TestUserService_GetUsersByPath_WithIncludeDisplay(t *testing.T) {
 	verification.On("GetVerifiedAttributes", mock.Anything, mock.Anything).
 		Return(map[string]providers.VerifiedAttribute{}).Maybe()
 	storeMock.On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryUser, "ou-1",
-		entitypkg.OUEntityScopeAll, 10, 0, (map[string]interface{})(nil)).
-		Return(&entitypkg.OUEntityPage{
+		tidentity.OUEntityScopeAll, 10, 0, (map[string]interface{})(nil)).
+		Return(&tidentity.OUEntityPage{
 			Owned: []providers.Entity{{ID: "u1", OUID: "ou-1", Type: "employee",
 				Attributes: json.RawMessage(`{"email":"alice@example.com"}`)}},
 			Shared: []providers.Entity{{ID: "u2", OUID: "ou-2", Type: "employee",
@@ -2660,7 +2667,7 @@ func TestUserService_MoreErrorCases(t *testing.T) {
 		ouServiceMock.On("IsOrganizationUnitExists", mock.Anything, mock.Anything).Return(true, nil).Maybe()
 		ouServiceMock.On("IsParent", mock.Anything, mock.Anything, mock.Anything).Return(true, nil).Maybe()
 		entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, mock.Anything).
-			Return(&entitytype.EntityType{}, nil).Maybe()
+			Return(&tidentitytype.EntityType{}, nil).Maybe()
 		entityTypeMock.On(
 			"ValidateEntity", mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 		).Return(true, nil).Maybe()
@@ -2688,7 +2695,7 @@ func TestUserService_MoreErrorCases(t *testing.T) {
 	})
 
 	t.Run("CreateUserByPath_MissingPath", func(t *testing.T) {
-		_, err := service.CreateUserByPath(ctx, "", CreateUserByPathRequest{})
+		_, err := service.CreateUserByPath(ctx, "", tiduser.CreateUserByPathRequest{})
 		require.NotNil(t, err)
 		require.Equal(t, ErrorInvalidHandlePath.Code, err.Code)
 	})
@@ -2725,7 +2732,7 @@ func TestUserService_CreateUser_EntityErrors(t *testing.T) {
 
 			entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 			entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-				Return(&entitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
+				Return(&tidentitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
 
 			storeMock := entitymock.NewEntityServiceInterfaceMock(t)
 			storeMock.On("CreateEntity", mock.Anything, mock.Anything, mock.Anything, mock.Anything).
@@ -3010,7 +3017,7 @@ func TestUserService_GetUsersByPath_AuthzChecks(t *testing.T) {
 			setup: func(t *testing.T) *userService {
 				ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 				ouServiceMock.On("GetOrganizationUnitByPath", mock.Anything, "root").
-					Return(oupkg.OrganizationUnit{ID: ouID}, (*tidcommon.ServiceError)(nil)).Once()
+					Return(tidou.OrganizationUnit{ID: ouID}, (*tidcommon.ServiceError)(nil)).Once()
 
 				authzMock := sysauthzmock.NewSystemAuthorizationServiceInterfaceMock(t)
 				authzMock.On("IsActionAllowed", mock.Anything, mock.Anything, mock.Anything).
@@ -3028,7 +3035,7 @@ func TestUserService_GetUsersByPath_AuthzChecks(t *testing.T) {
 			setup: func(t *testing.T) *userService {
 				ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 				ouServiceMock.On("GetOrganizationUnitByPath", mock.Anything, "root").
-					Return(oupkg.OrganizationUnit{ID: ouID}, (*tidcommon.ServiceError)(nil)).Once()
+					Return(tidou.OrganizationUnit{ID: ouID}, (*tidcommon.ServiceError)(nil)).Once()
 
 				authzMock := sysauthzmock.NewSystemAuthorizationServiceInterfaceMock(t)
 				authzMock.On("IsActionAllowed", mock.Anything, mock.Anything, mock.Anything).
@@ -3782,10 +3789,10 @@ func TestUserService_DeleteUser_AllowedWhenOnlyNonBlockingDependencies(t *testin
 	storeMock.On("DeleteEntity", mock.Anything, userID).Return(nil).Once()
 
 	total := 1
-	registry := &stubUsageRegistry{resp: &resourcedependency.DependenciesResponse{
+	registry := &stubUsageRegistry{resp: &tidservices.DependenciesResponse{
 		TotalResults: &total,
 		Count:        1,
-		Usages: []resourcedependency.ResourceDependency{
+		Usages: []tidservices.ResourceDependency{
 			{ResourceType: resourcedependency.ResourceTypeApplication, ID: "app-1",
 				DisplayName: "Portal", BehaviorOnDelete: resourcedependency.BehaviorFallback},
 		},
@@ -3809,9 +3816,9 @@ func TestUserService_DeleteUser_RefusedWhenDependenciesUnknown(t *testing.T) {
 	storeMock := newDeletableUserStore(t)
 
 	// TotalResults nil signals a provider failed to report; deletion must fail closed.
-	registry := &stubUsageRegistry{resp: &resourcedependency.DependenciesResponse{
+	registry := &stubUsageRegistry{resp: &tidservices.DependenciesResponse{
 		TotalResults: nil,
-		Usages:       []resourcedependency.ResourceDependency{},
+		Usages:       []tidservices.ResourceDependency{},
 	}}
 
 	service := &userService{
@@ -3849,8 +3856,8 @@ func TestUserService_DeleteUser_AbortedWhenCascadeFails(t *testing.T) {
 
 	total := 0
 	registry := &stubUsageRegistry{
-		resp: &resourcedependency.DependenciesResponse{
-			TotalResults: &total, Usages: []resourcedependency.ResourceDependency{},
+		resp: &tidservices.DependenciesResponse{
+			TotalResults: &total, Usages: []tidservices.ResourceDependency{},
 		},
 		cascadeErr: errors.New("cascade delete failed"),
 	}
@@ -4309,7 +4316,7 @@ func TestUserService_GetUserList_WithIncludeDisplay(t *testing.T) {
 func TestResolveUserOUHandle_OUHandleResolved(t *testing.T) {
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 	ouServiceMock.On("GetOrganizationUnitByPath", mock.Anything, "default").
-		Return(oupkg.OrganizationUnit{ID: "ou-resolved"}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(tidou.OrganizationUnit{ID: "ou-resolved"}, (*tidcommon.ServiceError)(nil)).Once()
 
 	svc := &userService{ouService: ouServiceMock}
 	u := &providers.User{OUHandle: "default"}
@@ -4352,7 +4359,7 @@ func TestResolveUserOUHandle_BothProvided(t *testing.T) {
 func TestResolveUserOUHandle_OUHandleNotFound(t *testing.T) {
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 	ouServiceMock.On("GetOrganizationUnitByPath", mock.Anything, "missing").
-		Return(oupkg.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound).Once()
+		Return(tidou.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound).Once()
 
 	svc := &userService{ouService: ouServiceMock}
 	u := &providers.User{OUHandle: "missing"}
@@ -4518,7 +4525,7 @@ func TestValidateOrganizationUnitForUserType_EntityTypeLookupError(t *testing.T)
 
 	entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 	entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-		Return((*entitytype.EntityType)(nil), &tidcommon.InternalServerError).Once()
+		Return((*tidentitytype.EntityType)(nil), &tidcommon.InternalServerError).Once()
 
 	service := &userService{ouService: ouServiceMock, entityTypeService: entityTypeMock}
 
@@ -4537,7 +4544,7 @@ func TestValidateOrganizationUnitForUserType_NilEntityType(t *testing.T) {
 
 	entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 	entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-		Return((*entitytype.EntityType)(nil), (*tidcommon.ServiceError)(nil)).Once()
+		Return((*tidentitytype.EntityType)(nil), (*tidcommon.ServiceError)(nil)).Once()
 
 	service := &userService{ouService: ouServiceMock, entityTypeService: entityTypeMock}
 
@@ -4592,7 +4599,7 @@ func TestUserDeclarativeYAML_OUHandleParsed(t *testing.T) {
 
 // stubUsageRegistry is a minimal resourcedependency.Registry for tests.
 type stubUsageRegistry struct {
-	resp       *resourcedependency.DependenciesResponse
+	resp       *tidservices.DependenciesResponse
 	err        error
 	cascadeErr error
 }
@@ -4600,7 +4607,7 @@ type stubUsageRegistry struct {
 func (s *stubUsageRegistry) RegisterProvider(resourcedependency.Provider) {}
 
 func (s *stubUsageRegistry) GetDependencies(
-	_ context.Context, _, _ string) (*resourcedependency.DependenciesResponse, error) {
+	_ context.Context, _, _ string) (*tidservices.DependenciesResponse, error) {
 	return s.resp, s.err
 }
 
@@ -4629,20 +4636,20 @@ func newUserForUsages(id string) *providers.Entity {
 // deletion is permitted by the blocking guard.
 func newNoBlockingDepsRegistry() *stubUsageRegistry {
 	total := 0
-	return &stubUsageRegistry{resp: &resourcedependency.DependenciesResponse{
+	return &stubUsageRegistry{resp: &tidservices.DependenciesResponse{
 		TotalResults: &total,
-		Usages:       []resourcedependency.ResourceDependency{},
+		Usages:       []tidservices.ResourceDependency{},
 	}}
 }
 
 // newBlockingDepsRegistry returns a registry reporting a single blocking (restrict) dependency.
 func newBlockingDepsRegistry() *stubUsageRegistry {
 	total := 1
-	return &stubUsageRegistry{resp: &resourcedependency.DependenciesResponse{
+	return &stubUsageRegistry{resp: &tidservices.DependenciesResponse{
 		TotalResults: &total,
 		Count:        1,
 		Summary:      map[string]int{resourcedependency.ResourceTypeAgent: 1},
-		Usages: []resourcedependency.ResourceDependency{
+		Usages: []tidservices.ResourceDependency{
 			{ResourceType: resourcedependency.ResourceTypeAgent, ID: "agent-1",
 				DisplayName: "Support Agent", BehaviorOnDelete: resourcedependency.BehaviorRestrict},
 		},
@@ -4708,11 +4715,11 @@ func TestUserService_GetUserUsages_WithUsages(t *testing.T) {
 	service := &userService{
 		entityService: entityMock,
 		dependencyRegistry: &stubUsageRegistry{
-			resp: &resourcedependency.DependenciesResponse{
+			resp: &tidservices.DependenciesResponse{
 				TotalResults: &total,
 				Count:        1,
 				Summary:      map[string]int{resourcedependency.ResourceTypeAgent: 1},
-				Usages: []resourcedependency.ResourceDependency{
+				Usages: []tidservices.ResourceDependency{
 					{ResourceType: resourcedependency.ResourceTypeAgent, ID: "agent-1",
 						DisplayName: "Support Agent", BehaviorOnDelete: resourcedependency.BehaviorFallback},
 				},
@@ -4748,11 +4755,11 @@ func TestUserService_GetUserUsages_RegistryError(t *testing.T) {
 
 func TestGetUserMetadata_Success(t *testing.T) {
 	entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	expectedSchema := &entitytype.EntityType{
+	expectedSchema := &tidentitytype.EntityType{
 		Handle: testUserType,
 		Schema: json.RawMessage(`{"email":{"type":"string"}}`),
 	}
-	entityTypeMock.On("GetEntityTypeSchema", mock.Anything, entitytype.TypeCategoryUser, testUserType).
+	entityTypeMock.On("GetEntityTypeSchema", mock.Anything, tidentitytype.TypeCategoryUser, testUserType).
 		Return(expectedSchema, (*tidcommon.ServiceError)(nil)).Once()
 
 	entityServiceMock := entitymock.NewEntityServiceInterfaceMock(t)
@@ -4814,8 +4821,8 @@ func TestGetUserMetadata_GetEntityTypeSchemaError(t *testing.T) {
 		Return(entityUser, nil).Once()
 
 	entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	entityTypeMock.On("GetEntityTypeSchema", mock.Anything, entitytype.TypeCategoryUser, testUserType).
-		Return((*entitytype.EntityType)(nil), &entitytype.ErrorEntityTypeNotFound).Once()
+	entityTypeMock.On("GetEntityTypeSchema", mock.Anything, tidentitytype.TypeCategoryUser, testUserType).
+		Return((*tidentitytype.EntityType)(nil), &entitytype.ErrorEntityTypeNotFound).Once()
 
 	service := &userService{
 		entityService: entityServiceMock, verification: verification,
@@ -4834,7 +4841,7 @@ func TestGetUserMetadata_GetEntityTypeSchemaError(t *testing.T) {
 func unsharedSharing(t *testing.T) *sharingmock.SharingServiceInterfaceMock {
 	sharingMock := sharingmock.NewSharingServiceInterfaceMock(t)
 	sharingMock.On("ListPolicies", mock.Anything, UserSharingType, mock.Anything).
-		Return([]sharing.Policy{}, (*tidcommon.ServiceError)(nil)).Maybe()
+		Return([]tidsharing.Policy{}, (*tidcommon.ServiceError)(nil)).Maybe()
 	return sharingMock
 }
 
@@ -4847,7 +4854,7 @@ func TestSharingPolicy_ASharedUserCannotMove(t *testing.T) {
 	storeMock.On("IsEntityDeclarative", mock.Anything, svcTestUserID1).Return(false, nil).Maybe()
 	sharingMock := sharingmock.NewSharingServiceInterfaceMock(t)
 	sharingMock.On("ListPolicies", mock.Anything, UserSharingType, svcTestUserID1).
-		Return([]sharing.Policy{userPolicy(shareOwnerOU)}, (*tidcommon.ServiceError)(nil)).Once()
+		Return([]tidsharing.Policy{userPolicy(shareOwnerOU)}, (*tidcommon.ServiceError)(nil)).Once()
 	service := &userService{
 		bus:            discardingBus{},
 		entityService:  storeMock,
@@ -4929,8 +4936,8 @@ func newSharingFixture(t *testing.T, allowed map[security.Action][]string) *shar
 }
 
 // userPolicy is a policy over the fixture's user, made by the given organization unit.
-func userPolicy(initiatingOUID string) sharing.Policy {
-	return sharing.Policy{
+func userPolicy(initiatingOUID string) tidsharing.Policy {
+	return tidsharing.Policy{
 		ID: sharePolicyID, ResourceType: UserSharingType, ResourceID: svcTestUserID1,
 		OwningOUID: shareOwnerOU, InitiatingOUID: initiatingOUID, Version: 1,
 	}
@@ -4951,7 +4958,7 @@ func TestSharingPolicy_CreateIsAuthorizedForTheInitiatingOU(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newSharingFixture(t, map[security.Action][]string{security.ActionUpdateUser: {tc.allowedIn}})
-			req := sharing.PolicyRequest{InitiatingOUID: tc.initiating}
+			req := tidsharing.PolicyRequest{InitiatingOUID: tc.initiating}
 			if tc.allowed {
 				f.sharing.On("CreatePolicy", mock.Anything, UserSharingType, svcTestUserID1, shareOwnerOU, req).
 					Return(userPolicy(tc.allowedIn), (*tidcommon.ServiceError)(nil)).Once()
@@ -4974,7 +4981,7 @@ func TestSharingPolicy_ADeclaredUsersOwnPolicyIsRefused(t *testing.T) {
 	f := newSharingFixture(t, map[security.Action][]string{security.ActionUpdateUser: {shareOwnerOU}})
 	f.userDeclared = true
 
-	_, err := f.service.CreateSharingPolicy(context.Background(), svcTestUserID1, sharing.PolicyRequest{})
+	_, err := f.service.CreateSharingPolicy(context.Background(), svcTestUserID1, tidsharing.PolicyRequest{})
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorCannotModifyDeclarativeResource.Code, err.Code)
@@ -4984,7 +4991,7 @@ func TestSharingPolicy_ADeclaredUsersOwnPolicyIsRefused(t *testing.T) {
 func TestSharingPolicy_AUnitMayReshareADeclaredUser(t *testing.T) {
 	f := newSharingFixture(t, map[security.Action][]string{security.ActionUpdateUser: {shareChildOU}})
 	f.userDeclared = true
-	req := sharing.PolicyRequest{InitiatingOUID: shareChildOU}
+	req := tidsharing.PolicyRequest{InitiatingOUID: shareChildOU}
 	f.sharing.On("CreatePolicy", mock.Anything, UserSharingType, svcTestUserID1, shareOwnerOU, req).
 		Return(userPolicy(shareChildOU), (*tidcommon.ServiceError)(nil)).Once()
 
@@ -5002,8 +5009,8 @@ func TestSharingPolicy_UsersFromFilesOnlyRefuseEveryWrite(t *testing.T) {
 		Return(userPolicy(shareOwnerOU), (*tidcommon.ServiceError)(nil))
 	ctx := context.Background()
 
-	_, createErr := f.service.CreateSharingPolicy(ctx, svcTestUserID1, sharing.PolicyRequest{})
-	_, updateErr := f.service.UpdateSharingPolicy(ctx, svcTestUserID1, sharePolicyID, sharing.PolicyRequest{})
+	_, createErr := f.service.CreateSharingPolicy(ctx, svcTestUserID1, tidsharing.PolicyRequest{})
+	_, updateErr := f.service.UpdateSharingPolicy(ctx, svcTestUserID1, sharePolicyID, tidsharing.PolicyRequest{})
 	deleteErr := f.service.DeleteSharingPolicy(ctx, svcTestUserID1, sharePolicyID)
 
 	for _, err := range []*tidcommon.ServiceError{createErr, updateErr, deleteErr} {
@@ -5017,7 +5024,7 @@ func TestSharingPolicy_ChecksNeverNameTheUser(t *testing.T) {
 	f.sharing.On("CreatePolicy", mock.Anything, UserSharingType, svcTestUserID1, shareOwnerOU, mock.Anything).
 		Return(userPolicy(shareOwnerOU), (*tidcommon.ServiceError)(nil)).Once()
 
-	_, err := f.service.CreateSharingPolicy(context.Background(), svcTestUserID1, sharing.PolicyRequest{})
+	_, err := f.service.CreateSharingPolicy(context.Background(), svcTestUserID1, tidsharing.PolicyRequest{})
 
 	require.Nil(t, err)
 	require.NotEmpty(t, f.checks)
@@ -5029,7 +5036,7 @@ func TestSharingPolicy_ChecksNeverNameTheUser(t *testing.T) {
 func TestSharingPolicy_UnknownUserAnswersNotFound(t *testing.T) {
 	f := newSharingFixture(t, map[security.Action][]string{security.ActionUpdateUser: {shareOwnerOU}})
 
-	_, err := f.service.CreateSharingPolicy(context.Background(), "missing-user", sharing.PolicyRequest{})
+	_, err := f.service.CreateSharingPolicy(context.Background(), "missing-user", tidsharing.PolicyRequest{})
 
 	require.NotNil(t, err)
 	require.Equal(t, ErrorUserNotFound.Code, err.Code)
@@ -5097,7 +5104,7 @@ func TestSharingPolicy_OnlyTheInitiatorChangesAPolicy(t *testing.T) {
 			}
 
 			_, err := f.service.UpdateSharingPolicy(
-				context.Background(), svcTestUserID1, sharePolicyID, sharing.PolicyRequest{Version: 1})
+				context.Background(), svcTestUserID1, sharePolicyID, tidsharing.PolicyRequest{Version: 1})
 
 			if tc.allowed {
 				require.Nil(t, err)
@@ -5129,7 +5136,7 @@ func TestSharingPolicy_OnlyTheInitiatorChangesAPolicy(t *testing.T) {
 func TestSharingPolicy_DeletingAnAbsentPolicySucceeds(t *testing.T) {
 	f := newSharingFixture(t, nil)
 	f.sharing.On("GetPolicy", mock.Anything, sharePolicyID).
-		Return(sharing.Policy{}, &sharing.ErrorPolicyNotFound).Once()
+		Return(tidsharing.Policy{}, &sharing.ErrorPolicyNotFound).Once()
 
 	err := f.service.DeleteSharingPolicy(context.Background(), svcTestUserID1, sharePolicyID)
 
@@ -5150,7 +5157,7 @@ func TestSharingPolicy_DeleteRefusesADeclaredPolicy(t *testing.T) {
 
 func TestSharingPolicy_OwnerListsThroughTheFrameworkPage(t *testing.T) {
 	f := newSharingFixture(t, map[security.Action][]string{security.ActionReadUser: {shareOwnerOU}})
-	page := sharing.PolicyList{TotalResults: 1, StartIndex: 1, Count: 1, Policies: []sharing.Policy{
+	page := tidsharing.PolicyList{TotalResults: 1, StartIndex: 1, Count: 1, Policies: []tidsharing.Policy{
 		userPolicy(shareOwnerOU),
 	}}
 	f.sharing.On("GetPolicyList", mock.Anything, UserSharingType, svcTestUserID1, 30, 0).
@@ -5164,7 +5171,7 @@ func TestSharingPolicy_OwnerListsThroughTheFrameworkPage(t *testing.T) {
 
 func TestSharingPolicy_OtherUnitsListOnlyTheirOwnPolicies(t *testing.T) {
 	f := newSharingFixture(t, map[security.Action][]string{security.ActionReadUser: {shareChildOU, shareOtherOU}})
-	f.sharing.On("ListPolicies", mock.Anything, UserSharingType, svcTestUserID1).Return([]sharing.Policy{
+	f.sharing.On("ListPolicies", mock.Anything, UserSharingType, svcTestUserID1).Return([]tidsharing.Policy{
 		userPolicy(shareOwnerOU), userPolicy(shareChildOU), userPolicy(shareOtherOU),
 	}, (*tidcommon.ServiceError)(nil)).Once()
 
@@ -5179,7 +5186,7 @@ func TestSharingPolicy_OtherUnitsListOnlyTheirOwnPolicies(t *testing.T) {
 
 func TestSharingPolicy_InMemoryListingPastTheLastPageIsEmpty(t *testing.T) {
 	f := newSharingFixture(t, map[security.Action][]string{security.ActionReadUser: {shareChildOU}})
-	f.sharing.On("ListPolicies", mock.Anything, UserSharingType, svcTestUserID1).Return([]sharing.Policy{
+	f.sharing.On("ListPolicies", mock.Anything, UserSharingType, svcTestUserID1).Return([]tidsharing.Policy{
 		userPolicy(shareOwnerOU), userPolicy(shareChildOU),
 	}, (*tidcommon.ServiceError)(nil)).Once()
 
@@ -5193,7 +5200,7 @@ func TestSharingPolicy_InMemoryListingPastTheLastPageIsEmpty(t *testing.T) {
 
 func TestSharingPolicy_AUnitWithNoPoliciesCannotList(t *testing.T) {
 	f := newSharingFixture(t, map[security.Action][]string{security.ActionReadUser: {shareOtherOU}})
-	f.sharing.On("ListPolicies", mock.Anything, UserSharingType, svcTestUserID1).Return([]sharing.Policy{
+	f.sharing.On("ListPolicies", mock.Anything, UserSharingType, svcTestUserID1).Return([]tidsharing.Policy{
 		userPolicy(shareOwnerOU),
 	}, (*tidcommon.ServiceError)(nil)).Once()
 
@@ -5232,19 +5239,19 @@ func TestSharingPolicy_ListingValidatesThePage(t *testing.T) {
 }
 
 func TestSharingPolicy_ResolveOverlay(t *testing.T) {
-	visible := sharing.ResolvedOverlay{OUID: shareChildOU, Visible: true}
+	visible := tidsharing.ResolvedOverlay{OUID: shareChildOU, Visible: true}
 	cases := []struct {
 		name      string
 		allowedIn string
 		ouID      string
-		overlay   sharing.ResolvedOverlay
+		overlay   tidsharing.ResolvedOverlay
 		svcErr    *tidcommon.ServiceError
 		expected  string
 	}{
 		{name: "MissingOU", allowedIn: shareOwnerOU, expected: ErrorMissingOUIDParameter.Code},
 		{name: "ChildAsksAboutItself", allowedIn: shareChildOU, ouID: shareChildOU, overlay: visible},
 		{name: "OwnerAsksAboutAnUnreachedUnit", allowedIn: shareOwnerOU, ouID: shareOtherOU,
-			overlay: sharing.ResolvedOverlay{OUID: shareOtherOU}, expected: ErrorUserNotSharedToOU.Code},
+			overlay: tidsharing.ResolvedOverlay{OUID: shareOtherOU}, expected: ErrorUserNotSharedToOU.Code},
 		{name: "OwnerAsksAboutAnUnknownUnit", allowedIn: shareOwnerOU, ouID: "ou-unknown",
 			svcErr: &oupkg.ErrorOrganizationUnitNotFound, expected: ErrorUserNotSharedToOU.Code},
 		{name: "UnrelatedUnitCannotAsk", allowedIn: shareOtherOU, ouID: shareChildOU,
@@ -5310,12 +5317,12 @@ func TestTranslateSharingError(t *testing.T) {
 func TestSharingPolicy_WritesKeepTheMandatedRoleRefusal(t *testing.T) {
 	refusal := role.ErrorMandatedRoleNotInOU
 	allowed := map[security.Action][]string{security.ActionUpdateUser: {shareOwnerOU}}
-	req := sharing.PolicyRequest{}
+	req := tidsharing.PolicyRequest{}
 
 	t.Run("Create", func(t *testing.T) {
 		f := newSharingFixture(t, allowed)
 		f.sharing.On("CreatePolicy", mock.Anything, UserSharingType, svcTestUserID1, shareOwnerOU, req).
-			Return(sharing.Policy{}, &refusal).Once()
+			Return(tidsharing.Policy{}, &refusal).Once()
 
 		_, err := f.service.CreateSharingPolicy(context.Background(), svcTestUserID1, req)
 
@@ -5327,7 +5334,7 @@ func TestSharingPolicy_WritesKeepTheMandatedRoleRefusal(t *testing.T) {
 		f.sharing.On("GetPolicy", mock.Anything, sharePolicyID).
 			Return(userPolicy(shareOwnerOU), (*tidcommon.ServiceError)(nil)).Once()
 		f.sharing.On("UpdatePolicy", mock.Anything, sharePolicyID, req).
-			Return(sharing.Policy{}, &sysauthz.ErrorGrantNotPermitted).Once()
+			Return(tidsharing.Policy{}, &sysauthz.ErrorGrantNotPermitted).Once()
 
 		_, err := f.service.UpdateSharingPolicy(context.Background(), svcTestUserID1, sharePolicyID, req)
 
@@ -5340,9 +5347,9 @@ func TestSharingPolicy_WritesKeepTheMandatedRoleRefusal(t *testing.T) {
 func TestSharingPolicy_ResolveOverlayCarriesTheMandatedRoles(t *testing.T) {
 	f := newSharingFixture(t, map[security.Action][]string{security.ActionReadUser: {shareChildOU}})
 	roles := []string{"role-a"}
-	rules := map[string]sharing.OverlayRule{RolesFieldKey: {Value: &roles}}
+	rules := map[string]tidsharing.OverlayRule{RolesFieldKey: {Value: &roles}}
 	f.sharing.On("ResolveOverlayRules", mock.Anything, UserSharingType, svcTestUserID1, shareChildOU).
-		Return(sharing.ResolvedOverlay{OUID: shareChildOU, Visible: true, Rules: rules},
+		Return(tidsharing.ResolvedOverlay{OUID: shareChildOU, Visible: true, Rules: rules},
 			(*tidcommon.ServiceError)(nil)).Once()
 
 	overlay, err := f.service.ResolveSharingOverlay(context.Background(), svcTestUserID1, shareChildOU)
@@ -5359,17 +5366,17 @@ func TestSetRoleAssignmentService_AppliesTheWaitingDeclaredMandates(t *testing.T
 	roles := []string{"role-a"}
 	declared := userPolicy(shareOwnerOU)
 	declared.Declared = true
-	declared.ChildUnits = &sharing.ChildUnits{Mode: sharing.ChildUnitsSelected,
-		Units: []sharing.ChildUnit{{OUID: shareChildOU, Reach: sharing.ReachUnit}}}
-	declared.Rules = []sharing.StoredRule{{FieldKey: RolesFieldKey,
-		Grant:     sharing.GrantRef{Section: sharing.SectionChildUnits, OUID: shareChildOU},
-		Requested: sharing.OverlayRule{Value: &roles}, Resolved: sharing.OverlayRule{Value: &roles}}}
+	declared.ChildUnits = &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsSelected,
+		Units: []tidsharing.ChildUnit{{OUID: shareChildOU, Reach: tidsharing.ReachUnit}}}
+	declared.Rules = []tidsharing.StoredRule{{FieldKey: RolesFieldKey,
+		Grant:     tidsharing.GrantRef{Section: tidsharing.SectionChildUnits, OUID: shareChildOU},
+		Requested: tidsharing.OverlayRule{Value: &roles}, Resolved: tidsharing.OverlayRule{Value: &roles}}}
 	require.Nil(t, refusalOf(service.sharingDeclaration.OnPolicyWritten(context.Background(), declared)))
 
 	assignments := rolemock.NewRoleAssignmentServiceInterfaceMock(t)
 	sharingMock.EXPECT().IsVisible(mock.Anything, role.RoleSharingType, "role-a", shareOwnerOU).Return(true, nil).Once()
 	assignments.EXPECT().ApplyMandatedAssignments(mock.Anything, sharePolicyID,
-		role.RoleAssignment{ID: svcTestUserID1, Type: role.AssigneeTypeUser},
+		tidrole.RoleAssignment{ID: svcTestUserID1, Type: tidrole.AssigneeTypeUser},
 		map[string][]string{shareChildOU: {"role-a"}}).Return(nil, nil).Once()
 
 	require.NoError(t, service.SetRoleAssignmentService(context.Background(), assignments))
@@ -5438,12 +5445,12 @@ func newAccessFixture(t *testing.T, tokenOU string, reached ...string) (*userSer
 
 	ouMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 	ouMock.EXPECT().GetOrganizationUnit(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, id string) (oupkg.OrganizationUnit, *tidcommon.ServiceError) {
+		func(_ context.Context, id string) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 			parent, ok := accessTree[id]
 			if !ok {
-				return oupkg.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound
+				return tidou.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound
 			}
-			return oupkg.OrganizationUnit{ID: id, Handle: id, Name: id, Parent: parent}, nil
+			return tidou.OrganizationUnit{ID: id, Handle: id, Name: id, Parent: parent}, nil
 		}).Maybe()
 
 	service := &userService{
@@ -5457,7 +5464,7 @@ func newAccessFixture(t *testing.T, tokenOU string, reached ...string) (*userSer
 }
 
 // unitIDs returns the ids of the listed units, in order.
-func unitIDs(units []AccessibleOrganizationUnit) []string {
+func unitIDs(units []tiduser.AccessibleOrganizationUnit) []string {
 	ids := make([]string, 0, len(units))
 	for _, ou := range units {
 		ids = append(ids, ou.ID)
@@ -5708,8 +5715,8 @@ func TestGetUserOrganizationUnits_RefusesABadRequest(t *testing.T) {
 }
 
 // lockedRead returns an access read reporting LOCKED, without details.
-func lockedRead() identitygovernance.AccessRead {
-	return identitygovernance.AccessRead{
+func lockedRead() tidgovernance.AccessRead {
+	return tidgovernance.AccessRead{
 		Status:      providers.AccessStatusReport{Value: providers.AccessStatusLocked},
 		LastLoginAt: "2026-09-09T18:22:04Z",
 	}
@@ -5719,12 +5726,12 @@ func lockedRead() identitygovernance.AccessRead {
 func activeGovernance(t *testing.T) *identitygovernancemock.IdentityGovernanceServiceInterfaceMock {
 	governance := identitygovernancemock.NewIdentityGovernanceServiceInterfaceMock(t)
 	governance.EXPECT().ReadEntityAccess(mock.Anything, mock.Anything).
-		Return(identitygovernance.AccessRead{
+		Return(tidgovernance.AccessRead{
 			Status: providers.AccessStatusReport{Value: providers.AccessStatusActive},
 		}).Maybe()
 	governance.EXPECT().ReadAccess(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, entities []providers.Entity) []identitygovernance.AccessRead {
-			reads := make([]identitygovernance.AccessRead, len(entities))
+		func(_ context.Context, entities []providers.Entity) []tidgovernance.AccessRead {
+			reads := make([]tidgovernance.AccessRead, len(entities))
 			for i := range reads {
 				reads[i].Status.Value = providers.AccessStatusActive
 			}
@@ -5812,7 +5819,7 @@ func TestUserService_GetUserList_ReportsTheGovernedStatus(t *testing.T) {
 		{ID: svcTestUserID1, OUID: testOrgID, Category: providers.EntityCategoryUser},
 		{ID: svcTestUserID123, OUID: testOrgID, Category: providers.EntityCategoryUser},
 	}
-	reads := []identitygovernance.AccessRead{
+	reads := []tidgovernance.AccessRead{
 		lockedRead(), {Status: providers.AccessStatusReport{Value: providers.AccessStatusSuspended}},
 	}
 	filters := map[string]interface{}{}
@@ -5903,7 +5910,7 @@ func verificationUserService(t *testing.T, storeMock *entitymock.EntityServiceIn
 		entitytype.AttributeFilter{AllowCredential: true}).
 		Return([]entitytype.AttributeInfo{}, (*tidcommon.ServiceError)(nil)).Maybe()
 	schemaMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-		Return(&entitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Maybe()
+		Return(&tidentitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Maybe()
 	return &userService{bus: discardingBus{}, entityService: storeMock, entityTypeService: schemaMock,
 		ouService: ouServiceMock, authzService: newAllowAllAuthz(t), governance: governance, logger: log.GetLogger(),
 		verification: verification}
@@ -5964,8 +5971,8 @@ func (s *UserServiceTestSuite) TestResponsesReportVerifiedAttributes() {
 		shared.Attributes = json.RawMessage(`{"email":"b@example.com"}`)
 		shared.SystemAttributes = nil
 		storeMock.On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryUser, testOrgID,
-			entitypkg.OUEntityScopeAll, 10, 0, map[string]interface{}{}).
-			Return(&entitypkg.OUEntityPage{Owned: []providers.Entity{*verifiedUserEntity()},
+			tidentity.OUEntityScopeAll, 10, 0, map[string]interface{}{}).
+			Return(&tidentity.OUEntityPage{Owned: []providers.Entity{*verifiedUserEntity()},
 				Shared: []providers.Entity{*shared}, TotalResults: 2}, nil).Once()
 		verification.On("GetVerifiedAttributes", mock.Anything, readsEntityWith(`{"email":"a@example.com"}`)).
 			Return(verifiedEmail()).Once()
@@ -6295,7 +6302,7 @@ func (s *UserServiceTestSuite) TestUpdateSelfUserAttributes_ContactAttributeChan
 			}
 			if tc.readsSchema {
 				service.entityTypeService.(*entitytypemock.EntityTypeServiceInterfaceMock).
-					On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, testUserType,
+					On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, testUserType,
 						entitytype.AttributeFilter{AllowNonCredential: true}).
 					Return([]entitytype.AttributeInfo{
 						{Attribute: "name", Type: entitytypemodel.TypeString},
@@ -6341,7 +6348,7 @@ func (s *UserServiceTestSuite) TestUpdateSelfUserAttributes_UnreadableStoredAttr
 	service := verificationUserService(t, storeMock, activeGovernance(t),
 		attributeverificationmock.NewAttributeVerificationServiceInterfaceMock(t))
 	service.entityTypeService.(*entitytypemock.EntityTypeServiceInterfaceMock).
-		On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, testUserType,
+		On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, testUserType,
 			entitytype.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "email", Type: entitytypemodel.TypeEmail}},
 			(*tidcommon.ServiceError)(nil)).Once()
@@ -6386,7 +6393,7 @@ func selfCredentialService(t *testing.T, reads bool, held []string) (*userServic
 			Category: providers.EntityCategoryUser, ID: svcTestUserID1, Type: testUserType, OUID: testOrgID,
 		}, nil).Once()
 		storeMock.On("IsEntityDeclarative", mock.Anything, svcTestUserID1).Return(false, nil).Once()
-		schemaMock.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, testUserType,
+		schemaMock.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, testUserType,
 			entitytype.AttributeFilter{AllowCredential: true}).Return([]entitytype.AttributeInfo{
 			{Attribute: "password", Type: entitytypemodel.TypeString},
 			{Attribute: "pin", Type: entitytypemodel.TypeString},
@@ -6431,9 +6438,9 @@ func (s *UserServiceTestSuite) TestUpdateSelfUserCredential_HeldCredentialNeedsI
 			t := s.T()
 			service, storeMock := selfCredentialService(t, true, []string{"password"})
 			if tc.currentValue != "" {
-				var result *entitypkg.AuthenticateResult
+				var result *tidentity.AuthenticateResult
 				if tc.authErr == nil {
-					result = &entitypkg.AuthenticateResult{EntityID: svcTestUserID1}
+					result = &tidentity.AuthenticateResult{EntityID: svcTestUserID1}
 				}
 				storeMock.On("AuthenticateEntityByID", mock.Anything, svcTestUserID1, password).
 					Return(result, tc.mismatchedID, tc.authErr).Once()
@@ -6444,7 +6451,7 @@ func (s *UserServiceTestSuite) TestUpdateSelfUserCredential_HeldCredentialNeedsI
 			}
 
 			// An old sign-in does not matter when the current value is given.
-			err := service.UpdateSelfUserCredential(selfContext(time.Hour), UpdateSelfUserCredentialRequest{
+			err := service.UpdateSelfUserCredential(selfContext(time.Hour), tiduser.UpdateSelfUserCredentialRequest{
 				Name: "password", CurrentValue: tc.currentValue, NewValue: "n3wP@ssword!",
 			})
 
@@ -6482,7 +6489,7 @@ func (s *UserServiceTestSuite) TestUpdateSelfUserCredential_CredentialNotHeldNee
 					json.RawMessage(`{"password":"n3wP@ssword!"}`)).Return(nil).Once()
 			}
 
-			err := service.UpdateSelfUserCredential(selfContext(tc.authAgo), UpdateSelfUserCredentialRequest{
+			err := service.UpdateSelfUserCredential(selfContext(tc.authAgo), tiduser.UpdateSelfUserCredentialRequest{
 				Name: "password", CurrentValue: tc.currentValue, NewValue: "n3wP@ssword!",
 			})
 
@@ -6503,18 +6510,18 @@ func (s *UserServiceTestSuite) TestUpdateSelfUserCredential_RefusedBeforeAnyChec
 	tests := []struct {
 		name    string
 		ctx     context.Context
-		request UpdateSelfUserCredentialRequest
+		request tiduser.UpdateSelfUserCredentialRequest
 		wantErr string
 	}{
 		{name: "NoSubject", ctx: context.Background(),
-			request: UpdateSelfUserCredentialRequest{Name: "password", NewValue: "n"},
+			request: tiduser.UpdateSelfUserCredentialRequest{Name: "password", NewValue: "n"},
 			wantErr: ErrorAuthenticationFailed.Code},
-		{name: "NoName", ctx: selfContext(0), request: UpdateSelfUserCredentialRequest{NewValue: "n"},
+		{name: "NoName", ctx: selfContext(0), request: tiduser.UpdateSelfUserCredentialRequest{NewValue: "n"},
 			wantErr: ErrorMissingCredentialChange.Code},
-		{name: "NoNewValue", ctx: selfContext(0), request: UpdateSelfUserCredentialRequest{Name: "password"},
+		{name: "NoNewValue", ctx: selfContext(0), request: tiduser.UpdateSelfUserCredentialRequest{Name: "password"},
 			wantErr: ErrorMissingCredentialChange.Code},
 		{name: "Passkey", ctx: selfContext(0),
-			request: UpdateSelfUserCredentialRequest{Name: "passkey", NewValue: "n"},
+			request: tiduser.UpdateSelfUserCredentialRequest{Name: "passkey", NewValue: "n"},
 			wantErr: ErrorInvalidCredential.Code},
 	}
 	for _, tc := range tests {
@@ -6540,7 +6547,7 @@ func (s *UserServiceTestSuite) TestUpdateSelfUserCredential_DeclaredUserIsRefuse
 	service := &userService{bus: discardingBus{}, entityService: storeMock, authzService: newAllowAllAuthz(t),
 		logger: log.GetLogger()}
 
-	err := service.UpdateSelfUserCredential(selfContext(0), UpdateSelfUserCredentialRequest{
+	err := service.UpdateSelfUserCredential(selfContext(0), tiduser.UpdateSelfUserCredentialRequest{
 		Name: "password", CurrentValue: "0ldP@ssword!", NewValue: "n3wP@ssword!",
 	})
 
@@ -6552,7 +6559,7 @@ func (s *UserServiceTestSuite) TestUpdateSelfUserCredential_DeclaredUserIsRefuse
 func (s *UserServiceTestSuite) TestUpdateSelfUserCredential_UndeclaredCredentialIsRefusedFirst() {
 	service, _ := selfCredentialService(s.T(), true, nil)
 
-	err := service.UpdateSelfUserCredential(selfContext(-1), UpdateSelfUserCredentialRequest{
+	err := service.UpdateSelfUserCredential(selfContext(-1), tiduser.UpdateSelfUserCredentialRequest{
 		Name: "nickname", NewValue: "n3wValue",
 	})
 
@@ -6573,7 +6580,7 @@ func (s *UserServiceTestSuite) TestUpdateSelfUserCredential_InvalidNewValueIsRef
 	storeMock.On("ValidateCredentials", mock.Anything, svcTestUserID1, json.RawMessage(`{"pin":"x"}`)).
 		Return(entitypkg.ErrSchemaValidationFailed).Once()
 
-	err := service.UpdateSelfUserCredential(selfContext(time.Hour), UpdateSelfUserCredentialRequest{
+	err := service.UpdateSelfUserCredential(selfContext(time.Hour), tiduser.UpdateSelfUserCredentialRequest{
 		Name: "pin", NewValue: "x",
 	})
 
@@ -6589,7 +6596,7 @@ func (s *UserServiceTestSuite) TestUpdateSelfUserCredential_HeldCredentialReadEr
 	storeMock.On("GetHeldCredentialTypes", mock.Anything, svcTestUserID1).
 		Return(([]string)(nil), errors.New("db down")).Once()
 
-	err := service.UpdateSelfUserCredential(selfContext(0), UpdateSelfUserCredentialRequest{
+	err := service.UpdateSelfUserCredential(selfContext(0), tiduser.UpdateSelfUserCredentialRequest{
 		Name: "password", CurrentValue: "0ldP@ssword!", NewValue: "n3wP@ssword!",
 	})
 
@@ -6656,7 +6663,7 @@ func creatingUserService(t *testing.T, bus eventbus.EventBusInterface, createErr
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
 	entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 	entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-		Return(&entitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(&tidentitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
 	storeMock := entitymock.NewEntityServiceInterfaceMock(t)
 	created := &providers.Entity{OUID: testOrgID, Type: testUserType, Attributes: json.RawMessage(`{}`)}
 	if createErr != nil {
@@ -6722,10 +6729,10 @@ func TestUserService_CreateUserByPath_PublishesOneEvent(t *testing.T) {
 	service := creatingUserService(t, bus, nil)
 	ouServiceMock := service.ouService.(*oumock.OrganizationUnitServiceInterfaceMock)
 	ouServiceMock.On("GetOrganizationUnitByPath", mock.Anything, "engineering").
-		Return(oupkg.OrganizationUnit{ID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(tidou.OrganizationUnit{ID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
 
 	created, svcErr := service.CreateUserByPath(adminContext(), "engineering",
-		CreateUserByPathRequest{Type: testUserType, Attributes: json.RawMessage(`{}`)})
+		tiduser.CreateUserByPathRequest{Type: testUserType, Attributes: json.RawMessage(`{}`)})
 
 	require.Nil(t, svcErr)
 	events := published()
@@ -6738,10 +6745,14 @@ func TestUserService_CreateUserByPath_PublishesAFailureBeforeTheCreate(t *testin
 	bus, published := newRecordingBus(t)
 	ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(t)
 	ouServiceMock.On("GetOrganizationUnitByPath", mock.Anything, "missing").
-		Return(oupkg.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound).Once()
+		Return(tidou.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound).Once()
 	service := &userService{ouService: ouServiceMock, bus: bus}
 
-	_, svcErr := service.CreateUserByPath(adminContext(), "missing", CreateUserByPathRequest{Type: testUserType})
+	_, svcErr := service.CreateUserByPath(
+		adminContext(),
+		"missing",
+		tiduser.CreateUserByPathRequest{Type: testUserType},
+	)
 
 	require.NotNil(t, svcErr)
 	events := published()
@@ -6831,7 +6842,7 @@ func TestUserService_UpdateUser_PublishesTheUpdatedUser(t *testing.T) {
 		Return(true, (*tidcommon.ServiceError)(nil)).Once()
 	entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 	entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-		Return(&entitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(&tidentitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Once()
 	entityTypeMock.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
 		entitytype.AttributeFilter{AllowCredential: true}).
 		Return([]entitytype.AttributeInfo{}, (*tidcommon.ServiceError)(nil)).Once()
@@ -7005,7 +7016,7 @@ func newProjectCreateService(t *testing.T, validator projectOUValidator,
 		Return(true, (*tidcommon.ServiceError)(nil)).Maybe()
 	entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 	entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-		Return(&entitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Maybe()
+		Return(&tidentitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Maybe()
 	return &userService{
 		bus:               discardingBus{},
 		entityService:     storeMock,
@@ -7117,7 +7128,7 @@ func newProjectUpdateService(t *testing.T, storedProjectID string, validator pro
 		Return(true, (*tidcommon.ServiceError)(nil)).Maybe()
 	entityTypeMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 	entityTypeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, testUserType).
-		Return(&entitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Maybe()
+		Return(&tidentitytype.EntityType{OUID: testOrgID}, (*tidcommon.ServiceError)(nil)).Maybe()
 	return &userService{
 		bus:               discardingBus{},
 		entityService:     storeMock,
@@ -7179,7 +7190,7 @@ func TestUserService_UpdateUser_RefusesAMissingProject(t *testing.T) {
 func TestUserService_UpdateUser_ASharedUserCannotMoveProject(t *testing.T) {
 	sharingMock := sharingmock.NewSharingServiceInterfaceMock(t)
 	sharingMock.On("ListPolicies", mock.Anything, UserSharingType, svcTestUserID1).
-		Return([]sharing.Policy{userPolicy(testOrgID)}, (*tidcommon.ServiceError)(nil)).Once()
+		Return([]tidsharing.Policy{userPolicy(testOrgID)}, (*tidcommon.ServiceError)(nil)).Once()
 	service, _ := newProjectUpdateService(t, testProjectID, newProjectOUValidatorMock(t), sharingMock)
 
 	_, err := service.UpdateUser(context.Background(), svcTestUserID1,

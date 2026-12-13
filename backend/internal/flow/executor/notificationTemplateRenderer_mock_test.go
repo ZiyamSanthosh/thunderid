@@ -8,7 +8,8 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/notificationtemplate"
+	notificationtemplate0 "github.com/thunder-id/thunderid/internal/notificationtemplate"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -49,26 +50,26 @@ func (_m *notificationTemplateRendererMock) EXPECT() *notificationTemplateRender
 }
 
 // Resolve provides a mock function for the type notificationTemplateRendererMock
-func (_mock *notificationTemplateRendererMock) Resolve(ctx context.Context, channel notificationtemplate.ChannelType, handle string, in notificationtemplate.RenderInput) (*notificationtemplate.ResolvedContent, *common.ServiceError) {
+func (_mock *notificationTemplateRendererMock) Resolve(ctx context.Context, channel notificationtemplate.ChannelType, handle string, in notificationtemplate0.RenderInput) (*notificationtemplate0.ResolvedContent, *common.ServiceError) {
 	ret := _mock.Called(ctx, channel, handle, in)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Resolve")
 	}
 
-	var r0 *notificationtemplate.ResolvedContent
+	var r0 *notificationtemplate0.ResolvedContent
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, string, notificationtemplate.RenderInput) (*notificationtemplate.ResolvedContent, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, string, notificationtemplate0.RenderInput) (*notificationtemplate0.ResolvedContent, *common.ServiceError)); ok {
 		return returnFunc(ctx, channel, handle, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, string, notificationtemplate.RenderInput) *notificationtemplate.ResolvedContent); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationtemplate.ChannelType, string, notificationtemplate0.RenderInput) *notificationtemplate0.ResolvedContent); ok {
 		r0 = returnFunc(ctx, channel, handle, in)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*notificationtemplate.ResolvedContent)
+			r0 = ret.Get(0).(*notificationtemplate0.ResolvedContent)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, notificationtemplate.ChannelType, string, notificationtemplate.RenderInput) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, notificationtemplate.ChannelType, string, notificationtemplate0.RenderInput) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, channel, handle, in)
 	} else {
 		if ret.Get(1) != nil {
@@ -87,12 +88,12 @@ type notificationTemplateRendererMock_Resolve_Call struct {
 //   - ctx context.Context
 //   - channel notificationtemplate.ChannelType
 //   - handle string
-//   - in notificationtemplate.RenderInput
+//   - in notificationtemplate0.RenderInput
 func (_e *notificationTemplateRendererMock_Expecter) Resolve(ctx any, channel any, handle any, in any) *notificationTemplateRendererMock_Resolve_Call {
 	return &notificationTemplateRendererMock_Resolve_Call{Call: _e.mock.On("Resolve", ctx, channel, handle, in)}
 }
 
-func (_c *notificationTemplateRendererMock_Resolve_Call) Run(run func(ctx context.Context, channel notificationtemplate.ChannelType, handle string, in notificationtemplate.RenderInput)) *notificationTemplateRendererMock_Resolve_Call {
+func (_c *notificationTemplateRendererMock_Resolve_Call) Run(run func(ctx context.Context, channel notificationtemplate.ChannelType, handle string, in notificationtemplate0.RenderInput)) *notificationTemplateRendererMock_Resolve_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -106,9 +107,9 @@ func (_c *notificationTemplateRendererMock_Resolve_Call) Run(run func(ctx contex
 		if args[2] != nil {
 			arg2 = args[2].(string)
 		}
-		var arg3 notificationtemplate.RenderInput
+		var arg3 notificationtemplate0.RenderInput
 		if args[3] != nil {
-			arg3 = args[3].(notificationtemplate.RenderInput)
+			arg3 = args[3].(notificationtemplate0.RenderInput)
 		}
 		run(
 			arg0,
@@ -120,12 +121,12 @@ func (_c *notificationTemplateRendererMock_Resolve_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *notificationTemplateRendererMock_Resolve_Call) Return(resolvedContent *notificationtemplate.ResolvedContent, serviceError *common.ServiceError) *notificationTemplateRendererMock_Resolve_Call {
+func (_c *notificationTemplateRendererMock_Resolve_Call) Return(resolvedContent *notificationtemplate0.ResolvedContent, serviceError *common.ServiceError) *notificationTemplateRendererMock_Resolve_Call {
 	_c.Call.Return(resolvedContent, serviceError)
 	return _c
 }
 
-func (_c *notificationTemplateRendererMock_Resolve_Call) RunAndReturn(run func(ctx context.Context, channel notificationtemplate.ChannelType, handle string, in notificationtemplate.RenderInput) (*notificationtemplate.ResolvedContent, *common.ServiceError)) *notificationTemplateRendererMock_Resolve_Call {
+func (_c *notificationTemplateRendererMock_Resolve_Call) RunAndReturn(run func(ctx context.Context, channel notificationtemplate.ChannelType, handle string, in notificationtemplate0.RenderInput) (*notificationtemplate0.ResolvedContent, *common.ServiceError)) *notificationTemplateRendererMock_Resolve_Call {
 	_c.Call.Return(run)
 	return _c
 }

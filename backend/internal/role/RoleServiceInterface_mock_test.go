@@ -8,10 +8,10 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/revocation"
-	"github.com/thunder-id/thunderid/internal/sharing"
-	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
-	"github.com/thunder-id/thunderid/internal/system/security"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/revocation"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -124,27 +124,27 @@ func (_c *RoleServiceInterfaceMock_CascadeDeleteDependencies_Call) RunAndReturn(
 }
 
 // CreateRole provides a mock function for the type RoleServiceInterfaceMock
-func (_mock *RoleServiceInterfaceMock) CreateRole(ctx context.Context, role RoleCreationDetail) (*RoleWithPermissionsAndAssignments, *common.ServiceError) {
-	ret := _mock.Called(ctx, role)
+func (_mock *RoleServiceInterfaceMock) CreateRole(ctx context.Context, role1 role.RoleCreationDetail) (*role.RoleWithPermissionsAndAssignments, *common.ServiceError) {
+	ret := _mock.Called(ctx, role1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateRole")
 	}
 
-	var r0 *RoleWithPermissionsAndAssignments
+	var r0 *role.RoleWithPermissionsAndAssignments
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, RoleCreationDetail) (*RoleWithPermissionsAndAssignments, *common.ServiceError)); ok {
-		return returnFunc(ctx, role)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, role.RoleCreationDetail) (*role.RoleWithPermissionsAndAssignments, *common.ServiceError)); ok {
+		return returnFunc(ctx, role1)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, RoleCreationDetail) *RoleWithPermissionsAndAssignments); ok {
-		r0 = returnFunc(ctx, role)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, role.RoleCreationDetail) *role.RoleWithPermissionsAndAssignments); ok {
+		r0 = returnFunc(ctx, role1)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*RoleWithPermissionsAndAssignments)
+			r0 = ret.Get(0).(*role.RoleWithPermissionsAndAssignments)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, RoleCreationDetail) *common.ServiceError); ok {
-		r1 = returnFunc(ctx, role)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, role.RoleCreationDetail) *common.ServiceError); ok {
+		r1 = returnFunc(ctx, role1)
 	} else {
 		if ret.Get(1) != nil {
 			r1 = ret.Get(1).(*common.ServiceError)
@@ -160,20 +160,20 @@ type RoleServiceInterfaceMock_CreateRole_Call struct {
 
 // CreateRole is a helper method to define mock.On call
 //   - ctx context.Context
-//   - role RoleCreationDetail
-func (_e *RoleServiceInterfaceMock_Expecter) CreateRole(ctx any, role any) *RoleServiceInterfaceMock_CreateRole_Call {
-	return &RoleServiceInterfaceMock_CreateRole_Call{Call: _e.mock.On("CreateRole", ctx, role)}
+//   - role1 role.RoleCreationDetail
+func (_e *RoleServiceInterfaceMock_Expecter) CreateRole(ctx any, role1 any) *RoleServiceInterfaceMock_CreateRole_Call {
+	return &RoleServiceInterfaceMock_CreateRole_Call{Call: _e.mock.On("CreateRole", ctx, role1)}
 }
 
-func (_c *RoleServiceInterfaceMock_CreateRole_Call) Run(run func(ctx context.Context, role RoleCreationDetail)) *RoleServiceInterfaceMock_CreateRole_Call {
+func (_c *RoleServiceInterfaceMock_CreateRole_Call) Run(run func(ctx context.Context, role1 role.RoleCreationDetail)) *RoleServiceInterfaceMock_CreateRole_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 RoleCreationDetail
+		var arg1 role.RoleCreationDetail
 		if args[1] != nil {
-			arg1 = args[1].(RoleCreationDetail)
+			arg1 = args[1].(role.RoleCreationDetail)
 		}
 		run(
 			arg0,
@@ -183,12 +183,12 @@ func (_c *RoleServiceInterfaceMock_CreateRole_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_CreateRole_Call) Return(roleWithPermissionsAndAssignments *RoleWithPermissionsAndAssignments, serviceError *common.ServiceError) *RoleServiceInterfaceMock_CreateRole_Call {
+func (_c *RoleServiceInterfaceMock_CreateRole_Call) Return(roleWithPermissionsAndAssignments *role.RoleWithPermissionsAndAssignments, serviceError *common.ServiceError) *RoleServiceInterfaceMock_CreateRole_Call {
 	_c.Call.Return(roleWithPermissionsAndAssignments, serviceError)
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_CreateRole_Call) RunAndReturn(run func(ctx context.Context, role RoleCreationDetail) (*RoleWithPermissionsAndAssignments, *common.ServiceError)) *RoleServiceInterfaceMock_CreateRole_Call {
+func (_c *RoleServiceInterfaceMock_CreateRole_Call) RunAndReturn(run func(ctx context.Context, role1 role.RoleCreationDetail) (*role.RoleWithPermissionsAndAssignments, *common.ServiceError)) *RoleServiceInterfaceMock_CreateRole_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -492,23 +492,23 @@ func (_c *RoleServiceInterfaceMock_ExpandHeldDescendants_Call) RunAndReturn(run 
 }
 
 // GetAllPermissions provides a mock function for the type RoleServiceInterfaceMock
-func (_mock *RoleServiceInterfaceMock) GetAllPermissions(ctx context.Context, entityID string, groupIDs []string) (security.PermissionSet, *common.ServiceError) {
+func (_mock *RoleServiceInterfaceMock) GetAllPermissions(ctx context.Context, entityID string, groupIDs []string) (services.PermissionSet, *common.ServiceError) {
 	ret := _mock.Called(ctx, entityID, groupIDs)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetAllPermissions")
 	}
 
-	var r0 security.PermissionSet
+	var r0 services.PermissionSet
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) (security.PermissionSet, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) (services.PermissionSet, *common.ServiceError)); ok {
 		return returnFunc(ctx, entityID, groupIDs)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) security.PermissionSet); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) services.PermissionSet); ok {
 		r0 = returnFunc(ctx, entityID, groupIDs)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(security.PermissionSet)
+			r0 = ret.Get(0).(services.PermissionSet)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []string) *common.ServiceError); ok {
@@ -557,12 +557,12 @@ func (_c *RoleServiceInterfaceMock_GetAllPermissions_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetAllPermissions_Call) Return(permissionSet security.PermissionSet, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetAllPermissions_Call {
+func (_c *RoleServiceInterfaceMock_GetAllPermissions_Call) Return(permissionSet services.PermissionSet, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetAllPermissions_Call {
 	_c.Call.Return(permissionSet, serviceError)
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetAllPermissions_Call) RunAndReturn(run func(ctx context.Context, entityID string, groupIDs []string) (security.PermissionSet, *common.ServiceError)) *RoleServiceInterfaceMock_GetAllPermissions_Call {
+func (_c *RoleServiceInterfaceMock_GetAllPermissions_Call) RunAndReturn(run func(ctx context.Context, entityID string, groupIDs []string) (services.PermissionSet, *common.ServiceError)) *RoleServiceInterfaceMock_GetAllPermissions_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -668,23 +668,23 @@ func (_c *RoleServiceInterfaceMock_GetAuthorizedPermissionsByResourceServer_Call
 }
 
 // GetResourceDependencies provides a mock function for the type RoleServiceInterfaceMock
-func (_mock *RoleServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error) {
+func (_mock *RoleServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error) {
 	ret := _mock.Called(ctx, resourceType, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetResourceDependencies")
 	}
 
-	var r0 []resourcedependency.ResourceDependency
+	var r0 []services.ResourceDependency
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]resourcedependency.ResourceDependency, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]services.ResourceDependency, error)); ok {
 		return returnFunc(ctx, resourceType, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []resourcedependency.ResourceDependency); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []services.ResourceDependency); ok {
 		r0 = returnFunc(ctx, resourceType, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]resourcedependency.ResourceDependency)
+			r0 = ret.Get(0).([]services.ResourceDependency)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
@@ -731,34 +731,34 @@ func (_c *RoleServiceInterfaceMock_GetResourceDependencies_Call) Run(run func(ct
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []resourcedependency.ResourceDependency, err error) *RoleServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *RoleServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []services.ResourceDependency, err error) *RoleServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(resourceDependencys, err)
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error)) *RoleServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *RoleServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error)) *RoleServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetRoleInOU provides a mock function for the type RoleServiceInterfaceMock
-func (_mock *RoleServiceInterfaceMock) GetRoleInOU(ctx context.Context, id string, ouID string) (*RoleWithPermissions, *common.ServiceError) {
+func (_mock *RoleServiceInterfaceMock) GetRoleInOU(ctx context.Context, id string, ouID string) (*role.RoleWithPermissions, *common.ServiceError) {
 	ret := _mock.Called(ctx, id, ouID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetRoleInOU")
 	}
 
-	var r0 *RoleWithPermissions
+	var r0 *role.RoleWithPermissions
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*RoleWithPermissions, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*role.RoleWithPermissions, *common.ServiceError)); ok {
 		return returnFunc(ctx, id, ouID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *RoleWithPermissions); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *role.RoleWithPermissions); ok {
 		r0 = returnFunc(ctx, id, ouID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*RoleWithPermissions)
+			r0 = ret.Get(0).(*role.RoleWithPermissions)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) *common.ServiceError); ok {
@@ -807,34 +807,34 @@ func (_c *RoleServiceInterfaceMock_GetRoleInOU_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetRoleInOU_Call) Return(roleWithPermissions *RoleWithPermissions, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetRoleInOU_Call {
+func (_c *RoleServiceInterfaceMock_GetRoleInOU_Call) Return(roleWithPermissions *role.RoleWithPermissions, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetRoleInOU_Call {
 	_c.Call.Return(roleWithPermissions, serviceError)
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetRoleInOU_Call) RunAndReturn(run func(ctx context.Context, id string, ouID string) (*RoleWithPermissions, *common.ServiceError)) *RoleServiceInterfaceMock_GetRoleInOU_Call {
+func (_c *RoleServiceInterfaceMock_GetRoleInOU_Call) RunAndReturn(run func(ctx context.Context, id string, ouID string) (*role.RoleWithPermissions, *common.ServiceError)) *RoleServiceInterfaceMock_GetRoleInOU_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetRoleList provides a mock function for the type RoleServiceInterfaceMock
-func (_mock *RoleServiceInterfaceMock) GetRoleList(ctx context.Context, limit int, offset int, filters map[string]interface{}) (*RoleList, *common.ServiceError) {
+func (_mock *RoleServiceInterfaceMock) GetRoleList(ctx context.Context, limit int, offset int, filters map[string]interface{}) (*role.RoleList, *common.ServiceError) {
 	ret := _mock.Called(ctx, limit, offset, filters)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetRoleList")
 	}
 
-	var r0 *RoleList
+	var r0 *role.RoleList
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, map[string]interface{}) (*RoleList, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, map[string]interface{}) (*role.RoleList, *common.ServiceError)); ok {
 		return returnFunc(ctx, limit, offset, filters)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, map[string]interface{}) *RoleList); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, map[string]interface{}) *role.RoleList); ok {
 		r0 = returnFunc(ctx, limit, offset, filters)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*RoleList)
+			r0 = ret.Get(0).(*role.RoleList)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, int, int, map[string]interface{}) *common.ServiceError); ok {
@@ -889,34 +889,34 @@ func (_c *RoleServiceInterfaceMock_GetRoleList_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetRoleList_Call) Return(roleList *RoleList, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetRoleList_Call {
+func (_c *RoleServiceInterfaceMock_GetRoleList_Call) Return(roleList *role.RoleList, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetRoleList_Call {
 	_c.Call.Return(roleList, serviceError)
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetRoleList_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int, filters map[string]interface{}) (*RoleList, *common.ServiceError)) *RoleServiceInterfaceMock_GetRoleList_Call {
+func (_c *RoleServiceInterfaceMock_GetRoleList_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int, filters map[string]interface{}) (*role.RoleList, *common.ServiceError)) *RoleServiceInterfaceMock_GetRoleList_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetRoleListByProject provides a mock function for the type RoleServiceInterfaceMock
-func (_mock *RoleServiceInterfaceMock) GetRoleListByProject(ctx context.Context, projectID string, limit int, offset int, filters map[string]interface{}) (*RoleList, *common.ServiceError) {
+func (_mock *RoleServiceInterfaceMock) GetRoleListByProject(ctx context.Context, projectID string, limit int, offset int, filters map[string]interface{}) (*role.RoleList, *common.ServiceError) {
 	ret := _mock.Called(ctx, projectID, limit, offset, filters)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetRoleListByProject")
 	}
 
-	var r0 *RoleList
+	var r0 *role.RoleList
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}) (*RoleList, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}) (*role.RoleList, *common.ServiceError)); ok {
 		return returnFunc(ctx, projectID, limit, offset, filters)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}) *RoleList); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}) *role.RoleList); ok {
 		r0 = returnFunc(ctx, projectID, limit, offset, filters)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*RoleList)
+			r0 = ret.Get(0).(*role.RoleList)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int, map[string]interface{}) *common.ServiceError); ok {
@@ -977,34 +977,34 @@ func (_c *RoleServiceInterfaceMock_GetRoleListByProject_Call) Run(run func(ctx c
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetRoleListByProject_Call) Return(roleList *RoleList, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetRoleListByProject_Call {
+func (_c *RoleServiceInterfaceMock_GetRoleListByProject_Call) Return(roleList *role.RoleList, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetRoleListByProject_Call {
 	_c.Call.Return(roleList, serviceError)
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetRoleListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, limit int, offset int, filters map[string]interface{}) (*RoleList, *common.ServiceError)) *RoleServiceInterfaceMock_GetRoleListByProject_Call {
+func (_c *RoleServiceInterfaceMock_GetRoleListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, limit int, offset int, filters map[string]interface{}) (*role.RoleList, *common.ServiceError)) *RoleServiceInterfaceMock_GetRoleListByProject_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetRoleWithPermissions provides a mock function for the type RoleServiceInterfaceMock
-func (_mock *RoleServiceInterfaceMock) GetRoleWithPermissions(ctx context.Context, id string) (*RoleWithPermissions, *common.ServiceError) {
+func (_mock *RoleServiceInterfaceMock) GetRoleWithPermissions(ctx context.Context, id string) (*role.RoleWithPermissions, *common.ServiceError) {
 	ret := _mock.Called(ctx, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetRoleWithPermissions")
 	}
 
-	var r0 *RoleWithPermissions
+	var r0 *role.RoleWithPermissions
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*RoleWithPermissions, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*role.RoleWithPermissions, *common.ServiceError)); ok {
 		return returnFunc(ctx, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *RoleWithPermissions); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *role.RoleWithPermissions); ok {
 		r0 = returnFunc(ctx, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*RoleWithPermissions)
+			r0 = ret.Get(0).(*role.RoleWithPermissions)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) *common.ServiceError); ok {
@@ -1047,34 +1047,34 @@ func (_c *RoleServiceInterfaceMock_GetRoleWithPermissions_Call) Run(run func(ctx
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetRoleWithPermissions_Call) Return(roleWithPermissions *RoleWithPermissions, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetRoleWithPermissions_Call {
+func (_c *RoleServiceInterfaceMock_GetRoleWithPermissions_Call) Return(roleWithPermissions *role.RoleWithPermissions, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetRoleWithPermissions_Call {
 	_c.Call.Return(roleWithPermissions, serviceError)
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetRoleWithPermissions_Call) RunAndReturn(run func(ctx context.Context, id string) (*RoleWithPermissions, *common.ServiceError)) *RoleServiceInterfaceMock_GetRoleWithPermissions_Call {
+func (_c *RoleServiceInterfaceMock_GetRoleWithPermissions_Call) RunAndReturn(run func(ctx context.Context, id string) (*role.RoleWithPermissions, *common.ServiceError)) *RoleServiceInterfaceMock_GetRoleWithPermissions_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetRolesByIDs provides a mock function for the type RoleServiceInterfaceMock
-func (_mock *RoleServiceInterfaceMock) GetRolesByIDs(ctx context.Context, ids []string) (map[string]*Role, *common.ServiceError) {
+func (_mock *RoleServiceInterfaceMock) GetRolesByIDs(ctx context.Context, ids []string) (map[string]*role.Role, *common.ServiceError) {
 	ret := _mock.Called(ctx, ids)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetRolesByIDs")
 	}
 
-	var r0 map[string]*Role
+	var r0 map[string]*role.Role
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) (map[string]*Role, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) (map[string]*role.Role, *common.ServiceError)); ok {
 		return returnFunc(ctx, ids)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) map[string]*Role); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) map[string]*role.Role); ok {
 		r0 = returnFunc(ctx, ids)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[string]*Role)
+			r0 = ret.Get(0).(map[string]*role.Role)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []string) *common.ServiceError); ok {
@@ -1117,34 +1117,34 @@ func (_c *RoleServiceInterfaceMock_GetRolesByIDs_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetRolesByIDs_Call) Return(stringToRole map[string]*Role, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetRolesByIDs_Call {
+func (_c *RoleServiceInterfaceMock_GetRolesByIDs_Call) Return(stringToRole map[string]*role.Role, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetRolesByIDs_Call {
 	_c.Call.Return(stringToRole, serviceError)
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetRolesByIDs_Call) RunAndReturn(run func(ctx context.Context, ids []string) (map[string]*Role, *common.ServiceError)) *RoleServiceInterfaceMock_GetRolesByIDs_Call {
+func (_c *RoleServiceInterfaceMock_GetRolesByIDs_Call) RunAndReturn(run func(ctx context.Context, ids []string) (map[string]*role.Role, *common.ServiceError)) *RoleServiceInterfaceMock_GetRolesByIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetRolesByNames provides a mock function for the type RoleServiceInterfaceMock
-func (_mock *RoleServiceInterfaceMock) GetRolesByNames(ctx context.Context, names []string, ouID string) (map[string][]*Role, *common.ServiceError) {
+func (_mock *RoleServiceInterfaceMock) GetRolesByNames(ctx context.Context, names []string, ouID string) (map[string][]*role.Role, *common.ServiceError) {
 	ret := _mock.Called(ctx, names, ouID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetRolesByNames")
 	}
 
-	var r0 map[string][]*Role
+	var r0 map[string][]*role.Role
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, string) (map[string][]*Role, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, string) (map[string][]*role.Role, *common.ServiceError)); ok {
 		return returnFunc(ctx, names, ouID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, string) map[string][]*Role); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, string) map[string][]*role.Role); ok {
 		r0 = returnFunc(ctx, names, ouID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[string][]*Role)
+			r0 = ret.Get(0).(map[string][]*role.Role)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, []string, string) *common.ServiceError); ok {
@@ -1193,34 +1193,34 @@ func (_c *RoleServiceInterfaceMock_GetRolesByNames_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetRolesByNames_Call) Return(stringToRoles map[string][]*Role, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetRolesByNames_Call {
+func (_c *RoleServiceInterfaceMock_GetRolesByNames_Call) Return(stringToRoles map[string][]*role.Role, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetRolesByNames_Call {
 	_c.Call.Return(stringToRoles, serviceError)
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetRolesByNames_Call) RunAndReturn(run func(ctx context.Context, names []string, ouID string) (map[string][]*Role, *common.ServiceError)) *RoleServiceInterfaceMock_GetRolesByNames_Call {
+func (_c *RoleServiceInterfaceMock_GetRolesByNames_Call) RunAndReturn(run func(ctx context.Context, names []string, ouID string) (map[string][]*role.Role, *common.ServiceError)) *RoleServiceInterfaceMock_GetRolesByNames_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetRolesByPermission provides a mock function for the type RoleServiceInterfaceMock
-func (_mock *RoleServiceInterfaceMock) GetRolesByPermission(ctx context.Context, resourceServerID string, permission string) ([]Role, *common.ServiceError) {
+func (_mock *RoleServiceInterfaceMock) GetRolesByPermission(ctx context.Context, resourceServerID string, permission string) ([]role.Role, *common.ServiceError) {
 	ret := _mock.Called(ctx, resourceServerID, permission)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetRolesByPermission")
 	}
 
-	var r0 []Role
+	var r0 []role.Role
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]Role, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]role.Role, *common.ServiceError)); ok {
 		return returnFunc(ctx, resourceServerID, permission)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []Role); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []role.Role); ok {
 		r0 = returnFunc(ctx, resourceServerID, permission)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]Role)
+			r0 = ret.Get(0).([]role.Role)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) *common.ServiceError); ok {
@@ -1269,12 +1269,12 @@ func (_c *RoleServiceInterfaceMock_GetRolesByPermission_Call) Run(run func(ctx c
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetRolesByPermission_Call) Return(roles []Role, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetRolesByPermission_Call {
+func (_c *RoleServiceInterfaceMock_GetRolesByPermission_Call) Return(roles []role.Role, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetRolesByPermission_Call {
 	_c.Call.Return(roles, serviceError)
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetRolesByPermission_Call) RunAndReturn(run func(ctx context.Context, resourceServerID string, permission string) ([]Role, *common.ServiceError)) *RoleServiceInterfaceMock_GetRolesByPermission_Call {
+func (_c *RoleServiceInterfaceMock_GetRolesByPermission_Call) RunAndReturn(run func(ctx context.Context, resourceServerID string, permission string) ([]role.Role, *common.ServiceError)) *RoleServiceInterfaceMock_GetRolesByPermission_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1430,23 +1430,23 @@ func (_c *RoleServiceInterfaceMock_GetUnshareRevocationTarget_Call) RunAndReturn
 }
 
 // GetUsablePermissions provides a mock function for the type RoleServiceInterfaceMock
-func (_mock *RoleServiceInterfaceMock) GetUsablePermissions(ctx context.Context, entityID string, groupIDs []string) (security.PermissionSet, *common.ServiceError) {
+func (_mock *RoleServiceInterfaceMock) GetUsablePermissions(ctx context.Context, entityID string, groupIDs []string) (services.PermissionSet, *common.ServiceError) {
 	ret := _mock.Called(ctx, entityID, groupIDs)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetUsablePermissions")
 	}
 
-	var r0 security.PermissionSet
+	var r0 services.PermissionSet
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) (security.PermissionSet, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) (services.PermissionSet, *common.ServiceError)); ok {
 		return returnFunc(ctx, entityID, groupIDs)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) security.PermissionSet); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string) services.PermissionSet); ok {
 		r0 = returnFunc(ctx, entityID, groupIDs)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(security.PermissionSet)
+			r0 = ret.Get(0).(services.PermissionSet)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []string) *common.ServiceError); ok {
@@ -1495,12 +1495,12 @@ func (_c *RoleServiceInterfaceMock_GetUsablePermissions_Call) Run(run func(ctx c
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetUsablePermissions_Call) Return(permissionSet security.PermissionSet, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetUsablePermissions_Call {
+func (_c *RoleServiceInterfaceMock_GetUsablePermissions_Call) Return(permissionSet services.PermissionSet, serviceError *common.ServiceError) *RoleServiceInterfaceMock_GetUsablePermissions_Call {
 	_c.Call.Return(permissionSet, serviceError)
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_GetUsablePermissions_Call) RunAndReturn(run func(ctx context.Context, entityID string, groupIDs []string) (security.PermissionSet, *common.ServiceError)) *RoleServiceInterfaceMock_GetUsablePermissions_Call {
+func (_c *RoleServiceInterfaceMock_GetUsablePermissions_Call) RunAndReturn(run func(ctx context.Context, entityID string, groupIDs []string) (services.PermissionSet, *common.ServiceError)) *RoleServiceInterfaceMock_GetUsablePermissions_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1804,16 +1804,16 @@ func (_c *RoleServiceInterfaceMock_ProjectHasRoles_Call) RunAndReturn(run func(c
 }
 
 // ResolveRoleOUHandle provides a mock function for the type RoleServiceInterfaceMock
-func (_mock *RoleServiceInterfaceMock) ResolveRoleOUHandle(ctx context.Context, role *RoleWithPermissionsAndAssignments) *common.ServiceError {
-	ret := _mock.Called(ctx, role)
+func (_mock *RoleServiceInterfaceMock) ResolveRoleOUHandle(ctx context.Context, role1 *role.RoleWithPermissionsAndAssignments) *common.ServiceError {
+	ret := _mock.Called(ctx, role1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ResolveRoleOUHandle")
 	}
 
 	var r0 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *RoleWithPermissionsAndAssignments) *common.ServiceError); ok {
-		r0 = returnFunc(ctx, role)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *role.RoleWithPermissionsAndAssignments) *common.ServiceError); ok {
+		r0 = returnFunc(ctx, role1)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*common.ServiceError)
@@ -1829,20 +1829,20 @@ type RoleServiceInterfaceMock_ResolveRoleOUHandle_Call struct {
 
 // ResolveRoleOUHandle is a helper method to define mock.On call
 //   - ctx context.Context
-//   - role *RoleWithPermissionsAndAssignments
-func (_e *RoleServiceInterfaceMock_Expecter) ResolveRoleOUHandle(ctx any, role any) *RoleServiceInterfaceMock_ResolveRoleOUHandle_Call {
-	return &RoleServiceInterfaceMock_ResolveRoleOUHandle_Call{Call: _e.mock.On("ResolveRoleOUHandle", ctx, role)}
+//   - role1 *role.RoleWithPermissionsAndAssignments
+func (_e *RoleServiceInterfaceMock_Expecter) ResolveRoleOUHandle(ctx any, role1 any) *RoleServiceInterfaceMock_ResolveRoleOUHandle_Call {
+	return &RoleServiceInterfaceMock_ResolveRoleOUHandle_Call{Call: _e.mock.On("ResolveRoleOUHandle", ctx, role1)}
 }
 
-func (_c *RoleServiceInterfaceMock_ResolveRoleOUHandle_Call) Run(run func(ctx context.Context, role *RoleWithPermissionsAndAssignments)) *RoleServiceInterfaceMock_ResolveRoleOUHandle_Call {
+func (_c *RoleServiceInterfaceMock_ResolveRoleOUHandle_Call) Run(run func(ctx context.Context, role1 *role.RoleWithPermissionsAndAssignments)) *RoleServiceInterfaceMock_ResolveRoleOUHandle_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *RoleWithPermissionsAndAssignments
+		var arg1 *role.RoleWithPermissionsAndAssignments
 		if args[1] != nil {
-			arg1 = args[1].(*RoleWithPermissionsAndAssignments)
+			arg1 = args[1].(*role.RoleWithPermissionsAndAssignments)
 		}
 		run(
 			arg0,
@@ -1857,7 +1857,7 @@ func (_c *RoleServiceInterfaceMock_ResolveRoleOUHandle_Call) Return(serviceError
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_ResolveRoleOUHandle_Call) RunAndReturn(run func(ctx context.Context, role *RoleWithPermissionsAndAssignments) *common.ServiceError) *RoleServiceInterfaceMock_ResolveRoleOUHandle_Call {
+func (_c *RoleServiceInterfaceMock_ResolveRoleOUHandle_Call) RunAndReturn(run func(ctx context.Context, role1 *role.RoleWithPermissionsAndAssignments) *common.ServiceError) *RoleServiceInterfaceMock_ResolveRoleOUHandle_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1937,27 +1937,27 @@ func (_c *RoleServiceInterfaceMock_ResolveSharingOverlay_Call) RunAndReturn(run 
 }
 
 // UpdateRoleWithPermissions provides a mock function for the type RoleServiceInterfaceMock
-func (_mock *RoleServiceInterfaceMock) UpdateRoleWithPermissions(ctx context.Context, id string, role RoleUpdateDetail) (*RoleWithPermissions, *common.ServiceError) {
-	ret := _mock.Called(ctx, id, role)
+func (_mock *RoleServiceInterfaceMock) UpdateRoleWithPermissions(ctx context.Context, id string, role1 role.RoleUpdateDetail) (*role.RoleWithPermissions, *common.ServiceError) {
+	ret := _mock.Called(ctx, id, role1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateRoleWithPermissions")
 	}
 
-	var r0 *RoleWithPermissions
+	var r0 *role.RoleWithPermissions
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, RoleUpdateDetail) (*RoleWithPermissions, *common.ServiceError)); ok {
-		return returnFunc(ctx, id, role)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, role.RoleUpdateDetail) (*role.RoleWithPermissions, *common.ServiceError)); ok {
+		return returnFunc(ctx, id, role1)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, RoleUpdateDetail) *RoleWithPermissions); ok {
-		r0 = returnFunc(ctx, id, role)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, role.RoleUpdateDetail) *role.RoleWithPermissions); ok {
+		r0 = returnFunc(ctx, id, role1)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*RoleWithPermissions)
+			r0 = ret.Get(0).(*role.RoleWithPermissions)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, RoleUpdateDetail) *common.ServiceError); ok {
-		r1 = returnFunc(ctx, id, role)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, role.RoleUpdateDetail) *common.ServiceError); ok {
+		r1 = returnFunc(ctx, id, role1)
 	} else {
 		if ret.Get(1) != nil {
 			r1 = ret.Get(1).(*common.ServiceError)
@@ -1974,12 +1974,12 @@ type RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call struct {
 // UpdateRoleWithPermissions is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id string
-//   - role RoleUpdateDetail
-func (_e *RoleServiceInterfaceMock_Expecter) UpdateRoleWithPermissions(ctx any, id any, role any) *RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call {
-	return &RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call{Call: _e.mock.On("UpdateRoleWithPermissions", ctx, id, role)}
+//   - role1 role.RoleUpdateDetail
+func (_e *RoleServiceInterfaceMock_Expecter) UpdateRoleWithPermissions(ctx any, id any, role1 any) *RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call {
+	return &RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call{Call: _e.mock.On("UpdateRoleWithPermissions", ctx, id, role1)}
 }
 
-func (_c *RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call) Run(run func(ctx context.Context, id string, role RoleUpdateDetail)) *RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call {
+func (_c *RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call) Run(run func(ctx context.Context, id string, role1 role.RoleUpdateDetail)) *RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1989,9 +1989,9 @@ func (_c *RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call) Run(run func(
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 RoleUpdateDetail
+		var arg2 role.RoleUpdateDetail
 		if args[2] != nil {
-			arg2 = args[2].(RoleUpdateDetail)
+			arg2 = args[2].(role.RoleUpdateDetail)
 		}
 		run(
 			arg0,
@@ -2002,12 +2002,12 @@ func (_c *RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call) Run(run func(
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call) Return(roleWithPermissions *RoleWithPermissions, serviceError *common.ServiceError) *RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call {
+func (_c *RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call) Return(roleWithPermissions *role.RoleWithPermissions, serviceError *common.ServiceError) *RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call {
 	_c.Call.Return(roleWithPermissions, serviceError)
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call) RunAndReturn(run func(ctx context.Context, id string, role RoleUpdateDetail) (*RoleWithPermissions, *common.ServiceError)) *RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call {
+func (_c *RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call) RunAndReturn(run func(ctx context.Context, id string, role1 role.RoleUpdateDetail) (*role.RoleWithPermissions, *common.ServiceError)) *RoleServiceInterfaceMock_UpdateRoleWithPermissions_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2309,7 +2309,7 @@ func (_c *RoleServiceInterfaceMock_ValidateGroupMembershipRemoval_Call) RunAndRe
 }
 
 // ValidateUpdateRolePermissions provides a mock function for the type RoleServiceInterfaceMock
-func (_mock *RoleServiceInterfaceMock) ValidateUpdateRolePermissions(ctx context.Context, id string, permissions []ResourcePermissions) (*revocation.AccessRevocationTarget, *common.ServiceError) {
+func (_mock *RoleServiceInterfaceMock) ValidateUpdateRolePermissions(ctx context.Context, id string, permissions []role.ResourcePermissions) (*revocation.AccessRevocationTarget, *common.ServiceError) {
 	ret := _mock.Called(ctx, id, permissions)
 
 	if len(ret) == 0 {
@@ -2318,17 +2318,17 @@ func (_mock *RoleServiceInterfaceMock) ValidateUpdateRolePermissions(ctx context
 
 	var r0 *revocation.AccessRevocationTarget
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []ResourcePermissions) (*revocation.AccessRevocationTarget, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []role.ResourcePermissions) (*revocation.AccessRevocationTarget, *common.ServiceError)); ok {
 		return returnFunc(ctx, id, permissions)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []ResourcePermissions) *revocation.AccessRevocationTarget); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []role.ResourcePermissions) *revocation.AccessRevocationTarget); ok {
 		r0 = returnFunc(ctx, id, permissions)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*revocation.AccessRevocationTarget)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []ResourcePermissions) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []role.ResourcePermissions) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, id, permissions)
 	} else {
 		if ret.Get(1) != nil {
@@ -2346,12 +2346,12 @@ type RoleServiceInterfaceMock_ValidateUpdateRolePermissions_Call struct {
 // ValidateUpdateRolePermissions is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id string
-//   - permissions []ResourcePermissions
+//   - permissions []role.ResourcePermissions
 func (_e *RoleServiceInterfaceMock_Expecter) ValidateUpdateRolePermissions(ctx any, id any, permissions any) *RoleServiceInterfaceMock_ValidateUpdateRolePermissions_Call {
 	return &RoleServiceInterfaceMock_ValidateUpdateRolePermissions_Call{Call: _e.mock.On("ValidateUpdateRolePermissions", ctx, id, permissions)}
 }
 
-func (_c *RoleServiceInterfaceMock_ValidateUpdateRolePermissions_Call) Run(run func(ctx context.Context, id string, permissions []ResourcePermissions)) *RoleServiceInterfaceMock_ValidateUpdateRolePermissions_Call {
+func (_c *RoleServiceInterfaceMock_ValidateUpdateRolePermissions_Call) Run(run func(ctx context.Context, id string, permissions []role.ResourcePermissions)) *RoleServiceInterfaceMock_ValidateUpdateRolePermissions_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -2361,9 +2361,9 @@ func (_c *RoleServiceInterfaceMock_ValidateUpdateRolePermissions_Call) Run(run f
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 []ResourcePermissions
+		var arg2 []role.ResourcePermissions
 		if args[2] != nil {
-			arg2 = args[2].([]ResourcePermissions)
+			arg2 = args[2].([]role.ResourcePermissions)
 		}
 		run(
 			arg0,
@@ -2379,7 +2379,7 @@ func (_c *RoleServiceInterfaceMock_ValidateUpdateRolePermissions_Call) Return(ac
 	return _c
 }
 
-func (_c *RoleServiceInterfaceMock_ValidateUpdateRolePermissions_Call) RunAndReturn(run func(ctx context.Context, id string, permissions []ResourcePermissions) (*revocation.AccessRevocationTarget, *common.ServiceError)) *RoleServiceInterfaceMock_ValidateUpdateRolePermissions_Call {
+func (_c *RoleServiceInterfaceMock_ValidateUpdateRolePermissions_Call) RunAndReturn(run func(ctx context.Context, id string, permissions []role.ResourcePermissions) (*revocation.AccessRevocationTarget, *common.ServiceError)) *RoleServiceInterfaceMock_ValidateUpdateRolePermissions_Call {
 	_c.Call.Return(run)
 	return _c
 }

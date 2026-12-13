@@ -17,32 +17,43 @@ import (
 
 	authzdetailmgt "github.com/thunder-id/thunderid/internal/authzdetail/mgt"
 
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidresource "github.com/thunder-id/thunderid/pkg/thunderid/services/resource"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/agent"
-	agentmodel "github.com/thunder-id/thunderid/internal/agent/model"
 	"github.com/thunder-id/thunderid/internal/application"
 	"github.com/thunder-id/thunderid/internal/application/model"
 	"github.com/thunder-id/thunderid/internal/connection"
 	"github.com/thunder-id/thunderid/internal/connection/authzenpdp"
 	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
 	layoutmgt "github.com/thunder-id/thunderid/internal/design/layout/mgt"
-	thememgt "github.com/thunder-id/thunderid/internal/design/theme/mgt"
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	flowmgt "github.com/thunder-id/thunderid/internal/flow/mgt"
 	"github.com/thunder-id/thunderid/internal/gateway"
 	"github.com/thunder-id/thunderid/internal/group"
 	"github.com/thunder-id/thunderid/internal/idp"
 	"github.com/thunder-id/thunderid/internal/notification"
-	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
 	"github.com/thunder-id/thunderid/internal/notificationtemplate"
 	"github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/resource"
 	"github.com/thunder-id/thunderid/internal/role"
 	"github.com/thunder-id/thunderid/internal/sharing"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
@@ -61,7 +72,7 @@ import (
 // that round-trip a connection with a secret field through the declarative parser.
 const testCryptoKey = "0579f866ac7c9273580d0ff163fa01a7b2401a7ff3ddc3e3b14ae3136fa6025e"
 
-// TestMain wires cmodels' package-level config crypto provider once for the whole test
+// TestMain wires providers' package-level config crypto provider once for the whole test
 // binary, so secret Property encryption works regardless of which test's setup last
 // reset the server runtime.
 func TestMain(m *testing.M) {
@@ -77,7 +88,7 @@ func TestMain(m *testing.M) {
 		fmt.Fprintf(os.Stderr, "failed to initialize default crypto provider: %v\n", err)
 		os.Exit(1)
 	}
-	cmodels.SetConfigCryptoProvider(cfgCryptoSvc)
+	providers.SetConfigCryptoProvider(cfgCryptoSvc)
 	config.ResetServerRuntime()
 	os.Exit(m.Run())
 }
@@ -86,17 +97,17 @@ func boolPtr(v bool) *bool {
 	return &v
 }
 
-func updateOUCommon(existing map[string]ou.OrganizationUnit, updated *[]ou.OrganizationUnitRequest,
-	id string, request ou.OrganizationUnitRequest) (ou.OrganizationUnit, *tidcommon.ServiceError) {
+func updateOUCommon(existing map[string]tidou.OrganizationUnit, updated *[]ou.OrganizationUnitRequest,
+	id string, request ou.OrganizationUnitRequest) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 	if _, ok := existing[id]; !ok {
-		return ou.OrganizationUnit{}, &tidcommon.ServiceError{
+		return tidou.OrganizationUnit{}, &tidcommon.ServiceError{
 			Type:  tidcommon.ClientErrorType,
 			Code:  "OU-1003",
 			Error: tidcommon.I18nMessage{DefaultValue: "not found"},
 		}
 	}
 	*updated = append(*updated, request)
-	result := ou.OrganizationUnit{
+	result := tidou.OrganizationUnit{
 		ID:              id,
 		Handle:          request.Handle,
 		Name:            request.Name,
@@ -114,8 +125,8 @@ func updateOUCommon(existing map[string]ou.OrganizationUnit, updated *[]ou.Organ
 }
 
 type fakeApplicationService struct {
-	created  []*model.ApplicationDTO
-	updated  []*model.ApplicationDTO
+	created  []*tidapplication.ApplicationDTO
+	updated  []*tidapplication.ApplicationDTO
 	existing map[string]*providers.Application
 	// sequence records each mutation in the order it arrived. Resources are stored by id, so a
 	// create and a delete of two different ids both succeed whichever way round they run; the
@@ -129,8 +140,8 @@ type fakeApplicationService struct {
 }
 
 func (f *fakeApplicationService) CreateApplication(
-	_ context.Context, app *model.ApplicationDTO,
-) (*model.ApplicationDTO, *tidcommon.ServiceError) {
+	_ context.Context, app *tidapplication.ApplicationDTO,
+) (*tidapplication.ApplicationDTO, *tidcommon.ServiceError) {
 	if app.ID == "" {
 		app.ID = "generated-app-id"
 	}
@@ -144,14 +155,14 @@ func (f *fakeApplicationService) CreateApplication(
 }
 
 func (f *fakeApplicationService) ValidateApplication(
-	_ context.Context, _ *model.ApplicationDTO,
+	_ context.Context, _ *tidapplication.ApplicationDTO,
 ) (*model.ApplicationProcessedDTO, *providers.InboundAuthConfigWithSecret, *tidcommon.ServiceError) {
 	return nil, nil, nil
 }
 
 func (f *fakeApplicationService) GetApplicationList(
 	_ context.Context, _ map[string]interface{},
-) (*model.ApplicationListResponse, *tidcommon.ServiceError) {
+) (*tidapplication.ApplicationListResponse, *tidcommon.ServiceError) {
 	return nil, nil
 }
 
@@ -178,8 +189,8 @@ func (f *fakeApplicationService) GetApplication(
 }
 
 func (f *fakeApplicationService) UpdateApplication(
-	_ context.Context, appID string, app *model.ApplicationDTO,
-) (*model.ApplicationDTO, *tidcommon.ServiceError) {
+	_ context.Context, appID string, app *tidapplication.ApplicationDTO,
+) (*tidapplication.ApplicationDTO, *tidcommon.ServiceError) {
 	f.updateAttempts = append(f.updateAttempts, appID)
 	if f.updateErr != nil {
 		return nil, f.updateErr
@@ -223,37 +234,37 @@ func (f *fakeIDPService) ResolveIdentityProviderOU(context.Context, *providers.I
 }
 
 type fakeAuthZENPDPService struct {
-	created *authzenpdp.AuthZENPDPConnection
+	created *tidauthzenpdp.AuthZENPDPConnection
 }
 
 func (f *fakeAuthZENPDPService) ResolveConnectionOU(
-	context.Context, *authzenpdp.AuthZENPDPConnection,
+	context.Context, *tidauthzenpdp.AuthZENPDPConnection,
 ) *tidcommon.ServiceError {
 	return nil
 }
 
 func (f *fakeAuthZENPDPService) CreateAuthZENPDPConnection(
 	_ context.Context,
-	request authzenpdp.ConnectionRequest,
-) (*authzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
+	request tidauthzenpdp.ConnectionRequest,
+) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 	if f.created != nil {
 		return f.created, nil
 	}
-	return &authzenpdp.AuthZENPDPConnection{ID: request.ID, Name: request.Name}, nil
+	return &tidauthzenpdp.AuthZENPDPConnection{ID: request.ID, Name: request.Name}, nil
 }
 
 func (f *fakeAuthZENPDPService) GetAuthZENPDP(
 	_ context.Context, _ string,
-) (*authzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
+) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 	return nil, nil
 }
 
 func (f *fakeAuthZENPDPService) UpdateAuthZENPDPConnection(
 	_ context.Context,
 	id string,
-	request authzenpdp.ConnectionRequest,
-) (*authzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
-	return &authzenpdp.AuthZENPDPConnection{ID: id, Name: request.Name}, nil
+	request tidauthzenpdp.ConnectionRequest,
+) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
+	return &tidauthzenpdp.AuthZENPDPConnection{ID: id, Name: request.Name}, nil
 }
 
 func (f *fakeIDPService) CreateIdentityProvider(
@@ -320,21 +331,24 @@ func (f *fakeIDPService) UpdateIdentityProvider(
 // fakeSenderService is a minimal senderAdapter fake. updateErr/createErr let a test force a
 // specific failure (e.g. notification.ErrorSenderNotFound to exercise the upsert-fallback path).
 type fakeSenderService struct {
-	created   []ncommon.NotificationSenderDTO
-	updated   []ncommon.NotificationSenderDTO
-	byID      map[string]*ncommon.NotificationSenderDTO
+	created   []tidnotificationsender.NotificationSenderDTO
+	updated   []tidnotificationsender.NotificationSenderDTO
+	byID      map[string]*tidnotificationsender.NotificationSenderDTO
 	updateErr *tidcommon.ServiceError
 	createErr *tidcommon.ServiceError
 	getErr    *tidcommon.ServiceError
 }
 
-func (f *fakeSenderService) ResolveSenderOU(context.Context, *ncommon.NotificationSenderDTO) *tidcommon.ServiceError {
+func (f *fakeSenderService) ResolveSenderOU(
+	context.Context,
+	*tidnotificationsender.NotificationSenderDTO,
+) *tidcommon.ServiceError {
 	return nil
 }
 
 func (f *fakeSenderService) CreateSender(
-	_ context.Context, sender ncommon.NotificationSenderDTO,
-) (*ncommon.NotificationSenderDTO, *tidcommon.ServiceError) {
+	_ context.Context, sender tidnotificationsender.NotificationSenderDTO,
+) (*tidnotificationsender.NotificationSenderDTO, *tidcommon.ServiceError) {
 	if f.createErr != nil {
 		return nil, f.createErr
 	}
@@ -348,7 +362,7 @@ func (f *fakeSenderService) CreateSender(
 
 func (f *fakeSenderService) GetSender(
 	_ context.Context, id string,
-) (*ncommon.NotificationSenderDTO, *tidcommon.ServiceError) {
+) (*tidnotificationsender.NotificationSenderDTO, *tidcommon.ServiceError) {
 	if f.getErr != nil {
 		return nil, f.getErr
 	}
@@ -359,8 +373,8 @@ func (f *fakeSenderService) GetSender(
 }
 
 func (f *fakeSenderService) UpdateSender(
-	_ context.Context, id string, sender ncommon.NotificationSenderDTO,
-) (*ncommon.NotificationSenderDTO, *tidcommon.ServiceError) {
+	_ context.Context, id string, sender tidnotificationsender.NotificationSenderDTO,
+) (*tidnotificationsender.NotificationSenderDTO, *tidcommon.ServiceError) {
 	if f.updateErr != nil {
 		return nil, f.updateErr
 	}
@@ -374,8 +388,8 @@ func (f *fakeSenderService) UpdateSender(
 }
 
 type fakeFlowService struct {
-	created    []*flowmgt.FlowDefinition
-	updated    []*flowmgt.FlowDefinition
+	created    []*tidflow.FlowDefinition
+	updated    []*tidflow.FlowDefinition
 	byID       map[string]*providers.CompleteFlowDefinition
 	byKey      map[string]*providers.CompleteFlowDefinition
 	ouIDByPath map[string]string
@@ -388,32 +402,32 @@ type fakeFlowService struct {
 	// refused records each create and update the fake refused, as the audited service would record it.
 	refused []string
 	// withSharing records the policies each update that came with them carried, and updateSharingErr refuses them.
-	withSharing      [][]sharing.PolicyRequest
+	withSharing      [][]tidsharing.PolicyRequest
 	updateSharingErr *tidcommon.ServiceError
 	// updateCheck, when set, runs as an update starts and refuses it with what it returns, as the real service
 	// does when a policy the flow holds no longer fits the new definition.
 	updateCheck func() *tidcommon.ServiceError
 	// valuesSet records the values each unit was given, in order, and valuesErr refuses them.
-	valuesSet []flowmgt.SetVariablesRequest
+	valuesSet []tidflow.SetVariablesRequest
 	valuesErr *tidcommon.ServiceError
 }
 
 type fakeThemeService struct {
-	created  []thememgt.CreateThemeRequestWithID
-	updated  []thememgt.UpdateThemeRequest
-	byID     map[string]*thememgt.Theme
-	byHandle map[string]*thememgt.Theme
+	created  []tidtheme.CreateThemeRequestWithID
+	updated  []tidtheme.UpdateThemeRequest
+	byID     map[string]*tidtheme.Theme
+	byHandle map[string]*tidtheme.Theme
 }
 
 func (f *fakeThemeService) CreateTheme(_ context.Context,
-	theme thememgt.CreateThemeRequestWithID,
-) (*thememgt.Theme, *tidcommon.ServiceError) {
+	theme tidtheme.CreateThemeRequestWithID,
+) (*tidtheme.Theme, *tidcommon.ServiceError) {
 	id := theme.ID
 	if id == "" {
 		id = "generated-theme-id"
 	}
 
-	created := &thememgt.Theme{
+	created := &tidtheme.Theme{
 		ID:          id,
 		Handle:      theme.Handle,
 		DisplayName: theme.DisplayName,
@@ -422,17 +436,17 @@ func (f *fakeThemeService) CreateTheme(_ context.Context,
 	}
 	f.created = append(f.created, theme)
 	if f.byID == nil {
-		f.byID = map[string]*thememgt.Theme{}
+		f.byID = map[string]*tidtheme.Theme{}
 	}
 	if f.byHandle == nil {
-		f.byHandle = map[string]*thememgt.Theme{}
+		f.byHandle = map[string]*tidtheme.Theme{}
 	}
 	f.byID[created.ID] = created
 	f.byHandle[created.Handle] = created
 	return created, nil
 }
 
-func (f *fakeThemeService) GetTheme(_ context.Context, id string) (*thememgt.Theme, *tidcommon.ServiceError) {
+func (f *fakeThemeService) GetTheme(_ context.Context, id string) (*tidtheme.Theme, *tidcommon.ServiceError) {
 	if existing, ok := f.byID[id]; ok {
 		return existing, nil
 	}
@@ -445,8 +459,8 @@ func (f *fakeThemeService) GetTheme(_ context.Context, id string) (*thememgt.The
 }
 
 func (f *fakeThemeService) UpdateTheme(_ context.Context,
-	id string, theme thememgt.UpdateThemeRequest,
-) (*thememgt.Theme, *tidcommon.ServiceError) {
+	id string, theme tidtheme.UpdateThemeRequest,
+) (*tidtheme.Theme, *tidcommon.ServiceError) {
 	if _, ok := f.byID[id]; !ok {
 		return nil, &tidcommon.ServiceError{
 			Type:  tidcommon.ClientErrorType,
@@ -455,7 +469,7 @@ func (f *fakeThemeService) UpdateTheme(_ context.Context,
 		}
 	}
 
-	updated := &thememgt.Theme{
+	updated := &tidtheme.Theme{
 		ID:          id,
 		Handle:      theme.Handle,
 		DisplayName: theme.DisplayName,
@@ -469,10 +483,10 @@ func (f *fakeThemeService) UpdateTheme(_ context.Context,
 }
 
 type fakeLayoutService struct {
-	created   []layoutmgt.CreateLayoutRequestWithID
-	updated   []layoutmgt.UpdateLayoutRequest
-	byID      map[string]*layoutmgt.Layout
-	byHandle  map[string]*layoutmgt.Layout
+	created   []tidlayout.CreateLayoutRequestWithID
+	updated   []tidlayout.UpdateLayoutRequest
+	byID      map[string]*tidlayout.Layout
+	byHandle  map[string]*tidlayout.Layout
 	createErr *tidcommon.ServiceError
 	updateErr *tidcommon.ServiceError
 }
@@ -486,8 +500,8 @@ func layoutNotFoundErr() *tidcommon.ServiceError {
 }
 
 func (f *fakeLayoutService) CreateLayout(_ context.Context,
-	layout layoutmgt.CreateLayoutRequestWithID,
-) (*layoutmgt.Layout, *tidcommon.ServiceError) {
+	layout tidlayout.CreateLayoutRequestWithID,
+) (*tidlayout.Layout, *tidcommon.ServiceError) {
 	if f.createErr != nil {
 		return nil, f.createErr
 	}
@@ -497,7 +511,7 @@ func (f *fakeLayoutService) CreateLayout(_ context.Context,
 		id = "generated-layout-id"
 	}
 
-	created := &layoutmgt.Layout{
+	created := &tidlayout.Layout{
 		ID:          id,
 		Handle:      layout.Handle,
 		DisplayName: layout.DisplayName,
@@ -506,17 +520,17 @@ func (f *fakeLayoutService) CreateLayout(_ context.Context,
 	}
 	f.created = append(f.created, layout)
 	if f.byID == nil {
-		f.byID = map[string]*layoutmgt.Layout{}
+		f.byID = map[string]*tidlayout.Layout{}
 	}
 	if f.byHandle == nil {
-		f.byHandle = map[string]*layoutmgt.Layout{}
+		f.byHandle = map[string]*tidlayout.Layout{}
 	}
 	f.byID[created.ID] = created
 	f.byHandle[created.Handle] = created
 	return created, nil
 }
 
-func (f *fakeLayoutService) GetLayout(_ context.Context, id string) (*layoutmgt.Layout, *tidcommon.ServiceError) {
+func (f *fakeLayoutService) GetLayout(_ context.Context, id string) (*tidlayout.Layout, *tidcommon.ServiceError) {
 	if existing, ok := f.byID[id]; ok {
 		return existing, nil
 	}
@@ -525,8 +539,8 @@ func (f *fakeLayoutService) GetLayout(_ context.Context, id string) (*layoutmgt.
 }
 
 func (f *fakeLayoutService) UpdateLayout(_ context.Context,
-	id string, layout layoutmgt.UpdateLayoutRequest,
-) (*layoutmgt.Layout, *tidcommon.ServiceError) {
+	id string, layout tidlayout.UpdateLayoutRequest,
+) (*tidlayout.Layout, *tidcommon.ServiceError) {
 	if f.updateErr != nil {
 		return nil, f.updateErr
 	}
@@ -535,7 +549,7 @@ func (f *fakeLayoutService) UpdateLayout(_ context.Context,
 		return nil, layoutNotFoundErr()
 	}
 
-	updated := &layoutmgt.Layout{
+	updated := &tidlayout.Layout{
 		ID:          id,
 		Handle:      layout.Handle,
 		DisplayName: layout.DisplayName,
@@ -549,25 +563,25 @@ func (f *fakeLayoutService) UpdateLayout(_ context.Context,
 }
 
 type fakeEntityTypeService struct {
-	created          []entitytype.CreateEntityTypeRequestWithID
-	updated          []entitytype.UpdateEntityTypeRequest
+	created          []tidentitytype.CreateEntityTypeRequestWithID
+	updated          []tidentitytype.UpdateEntityTypeRequest
 	updateAttempts   []string
-	createCategories []entitytype.TypeCategory
-	byID             map[string]*entitytype.EntityType
-	byHandle         map[string]*entitytype.EntityType
+	createCategories []tidentitytype.TypeCategory
+	byID             map[string]*tidentitytype.EntityType
+	byHandle         map[string]*tidentitytype.EntityType
 	getErr           *tidcommon.ServiceError
 	// handleErr, when set, is what GetEntityTypeByHandle fails with.
 	handleErr *tidcommon.ServiceError
 }
 
 func (f *fakeEntityTypeService) CreateEntityType(
-	_ context.Context, category entitytype.TypeCategory, request entitytype.CreateEntityTypeRequestWithID,
-) (*entitytype.EntityType, *tidcommon.ServiceError) {
+	_ context.Context, category tidentitytype.TypeCategory, request tidentitytype.CreateEntityTypeRequestWithID,
+) (*tidentitytype.EntityType, *tidcommon.ServiceError) {
 	id := request.ID
 	if id == "" {
 		id = "generated-entity-type-id"
 	}
-	created := &entitytype.EntityType{
+	created := &tidentitytype.EntityType{
 		ID:                    id,
 		Handle:                request.Handle,
 		DisplayName:           request.DisplayName,
@@ -579,10 +593,10 @@ func (f *fakeEntityTypeService) CreateEntityType(
 	f.created = append(f.created, request)
 	f.createCategories = append(f.createCategories, category)
 	if f.byID == nil {
-		f.byID = map[string]*entitytype.EntityType{}
+		f.byID = map[string]*tidentitytype.EntityType{}
 	}
 	if f.byHandle == nil {
-		f.byHandle = map[string]*entitytype.EntityType{}
+		f.byHandle = map[string]*tidentitytype.EntityType{}
 	}
 	f.byID[created.ID] = created
 	f.byHandle[created.Handle] = created
@@ -590,8 +604,8 @@ func (f *fakeEntityTypeService) CreateEntityType(
 }
 
 func (f *fakeEntityTypeService) GetEntityType(
-	_ context.Context, _ entitytype.TypeCategory, schemaID string, _ bool,
-) (*entitytype.EntityType, *tidcommon.ServiceError) {
+	_ context.Context, _ tidentitytype.TypeCategory, schemaID string, _ bool,
+) (*tidentitytype.EntityType, *tidcommon.ServiceError) {
 	if f.getErr != nil {
 		return nil, f.getErr
 	}
@@ -607,8 +621,8 @@ func (f *fakeEntityTypeService) GetEntityType(
 }
 
 func (f *fakeEntityTypeService) GetEntityTypeByHandle(
-	_ context.Context, _ entitytype.TypeCategory, handle string,
-) (*entitytype.EntityType, *tidcommon.ServiceError) {
+	_ context.Context, _ tidentitytype.TypeCategory, handle string,
+) (*tidentitytype.EntityType, *tidcommon.ServiceError) {
 	if f.handleErr != nil {
 		return nil, f.handleErr
 	}
@@ -624,8 +638,8 @@ func (f *fakeEntityTypeService) GetEntityTypeByHandle(
 }
 
 func (f *fakeEntityTypeService) UpdateEntityType(
-	_ context.Context, _ entitytype.TypeCategory, schemaID string, request entitytype.UpdateEntityTypeRequest,
-) (*entitytype.EntityType, *tidcommon.ServiceError) {
+	_ context.Context, _ tidentitytype.TypeCategory, schemaID string, request tidentitytype.UpdateEntityTypeRequest,
+) (*tidentitytype.EntityType, *tidcommon.ServiceError) {
 	f.updateAttempts = append(f.updateAttempts, schemaID)
 	if _, ok := f.byID[schemaID]; !ok {
 		return nil, &tidcommon.ServiceError{
@@ -635,7 +649,7 @@ func (f *fakeEntityTypeService) UpdateEntityType(
 		}
 	}
 
-	updated := &entitytype.EntityType{
+	updated := &tidentitytype.EntityType{
 		ID:                    schemaID,
 		Handle:                request.Handle,
 		DisplayName:           request.DisplayName,
@@ -651,22 +665,22 @@ func (f *fakeEntityTypeService) UpdateEntityType(
 }
 
 type fakeOUService struct {
-	created  []ou.OrganizationUnitRequestWithID
+	created  []tidou.OrganizationUnitRequestWithID
 	updated  []ou.OrganizationUnitRequest
-	existing map[string]ou.OrganizationUnit
+	existing map[string]tidou.OrganizationUnit
 	// updateAttempts counts every update called, including one of a unit that does not exist.
 	updateAttempts int
 }
 
 func (f *fakeOUService) CreateOrganizationUnit(
-	_ context.Context, request ou.OrganizationUnitRequestWithID,
-) (ou.OrganizationUnit, *tidcommon.ServiceError) {
+	_ context.Context, request tidou.OrganizationUnitRequestWithID,
+) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 	id := request.ID
 	if id == "" {
 		id = "generated-ou-id"
 	}
 
-	created := ou.OrganizationUnit{
+	created := tidou.OrganizationUnit{
 		ID:              id,
 		Handle:          request.Handle,
 		Name:            request.Name,
@@ -681,7 +695,7 @@ func (f *fakeOUService) CreateOrganizationUnit(
 	}
 	f.created = append(f.created, request)
 	if f.existing == nil {
-		f.existing = map[string]ou.OrganizationUnit{}
+		f.existing = map[string]tidou.OrganizationUnit{}
 	}
 	f.existing[created.ID] = created
 	return created, nil
@@ -689,12 +703,12 @@ func (f *fakeOUService) CreateOrganizationUnit(
 
 func (f *fakeOUService) GetOrganizationUnit(
 	_ context.Context, id string,
-) (ou.OrganizationUnit, *tidcommon.ServiceError) {
+) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 	if existing, ok := f.existing[id]; ok {
 		return existing, nil
 	}
 
-	return ou.OrganizationUnit{}, &tidcommon.ServiceError{
+	return tidou.OrganizationUnit{}, &tidcommon.ServiceError{
 		Type:  tidcommon.ClientErrorType,
 		Code:  "OU-1003",
 		Error: tidcommon.I18nMessage{DefaultValue: "not found"},
@@ -703,14 +717,14 @@ func (f *fakeOUService) GetOrganizationUnit(
 
 func (f *fakeOUService) GetOrganizationUnitByPath(
 	_ context.Context, handlePath string,
-) (ou.OrganizationUnit, *tidcommon.ServiceError) {
+) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 	for _, existing := range f.existing {
 		if existing.Handle == handlePath {
 			return existing, nil
 		}
 	}
 
-	return ou.OrganizationUnit{}, &tidcommon.ServiceError{
+	return tidou.OrganizationUnit{}, &tidcommon.ServiceError{
 		Type:  tidcommon.ClientErrorType,
 		Code:  "OU-1003",
 		Error: tidcommon.I18nMessage{DefaultValue: "not found"},
@@ -718,8 +732,8 @@ func (f *fakeOUService) GetOrganizationUnitByPath(
 }
 
 func (f *fakeOUService) UpdateOrganizationUnit(
-	_ context.Context, id string, request ou.OrganizationUnitRequestWithID,
-) (ou.OrganizationUnit, *tidcommon.ServiceError) {
+	_ context.Context, id string, request tidou.OrganizationUnitRequestWithID,
+) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 	f.updateAttempts++
 	updateReq := ou.OrganizationUnitRequest{
 		Handle:          request.Handle,
@@ -737,42 +751,42 @@ func (f *fakeOUService) UpdateOrganizationUnit(
 }
 
 type fakeRoleService struct {
-	created   []role.RoleCreationDetail
-	updated   []role.RoleUpdateDetail
+	created   []tidrole.RoleCreationDetail
+	updated   []tidrole.RoleUpdateDetail
 	deleted   []string
 	deleteErr *tidcommon.ServiceError
 }
 
 func (f *fakeRoleService) CreateRole(
-	_ context.Context, req role.RoleCreationDetail,
-) (*role.RoleWithPermissionsAndAssignments, *tidcommon.ServiceError) {
+	_ context.Context, req tidrole.RoleCreationDetail,
+) (*tidrole.RoleWithPermissionsAndAssignments, *tidcommon.ServiceError) {
 	f.created = append(f.created, req)
-	return &role.RoleWithPermissionsAndAssignments{ID: "role-1", Name: req.Name, OUID: req.OUID}, nil
+	return &tidrole.RoleWithPermissionsAndAssignments{ID: "role-1", Name: req.Name, OUID: req.OUID}, nil
 }
 
 func (f *fakeRoleService) GetRoleWithPermissions(
 	_ context.Context, id string,
-) (*role.RoleWithPermissions, *tidcommon.ServiceError) {
+) (*tidrole.RoleWithPermissions, *tidcommon.ServiceError) {
 	if id == "role-1" {
-		return &role.RoleWithPermissions{ID: id, Name: "role"}, nil
+		return &tidrole.RoleWithPermissions{ID: id, Name: "role"}, nil
 	}
 
 	return nil, &role.ErrorRoleNotFound
 }
 
 func (f *fakeRoleService) UpdateRoleWithPermissions(
-	_ context.Context, _ string, req role.RoleUpdateDetail,
-) (*role.RoleWithPermissions, *tidcommon.ServiceError) {
+	_ context.Context, _ string, req tidrole.RoleUpdateDetail,
+) (*tidrole.RoleWithPermissions, *tidcommon.ServiceError) {
 	f.updated = append(f.updated, req)
-	return &role.RoleWithPermissions{ID: "role-1", Name: req.Name, OUID: req.OUID}, nil
+	return &tidrole.RoleWithPermissions{ID: "role-1", Name: req.Name, OUID: req.OUID}, nil
 }
 
 type fakeRoleAssignmentService struct {
-	assignments   []role.RoleAssignment
+	assignments   []tidrole.RoleAssignment
 	assignmentErr *tidcommon.ServiceError
 	removals      []roleAssignmentRemoval
 	removalErr    *tidcommon.ServiceError
-	held          []role.RoleAssignmentWithDisplay
+	held          []tidrole.RoleAssignmentWithDisplay
 	lookupErr     *tidcommon.ServiceError
 	// refused refuses taking off an assignee assigned in the organization unit, as the role service would.
 	refused map[string]*tidcommon.ServiceError
@@ -782,11 +796,11 @@ type fakeRoleAssignmentService struct {
 type roleAssignmentRemoval struct {
 	roleID      string
 	ouID        string
-	assignments []role.RoleAssignment
+	assignments []tidrole.RoleAssignment
 }
 
 func (f *fakeRoleAssignmentService) AddAssigneesToRoles(
-	_ context.Context, assignments []role.RoleAssignment, _ []string,
+	_ context.Context, assignments []tidrole.RoleAssignment, _ []string,
 ) *tidcommon.ServiceError {
 	if f.assignmentErr != nil {
 		return f.assignmentErr
@@ -797,9 +811,9 @@ func (f *fakeRoleAssignmentService) AddAssigneesToRoles(
 
 // ResolveAssignmentOUs places an assignment that names no unit in "owner-ou".
 func (f *fakeRoleAssignmentService) ResolveAssignmentOUs(
-	_ context.Context, assignments []role.RoleAssignment,
-) ([]role.RoleAssignment, *tidcommon.ServiceError) {
-	resolved := make([]role.RoleAssignment, len(assignments))
+	_ context.Context, assignments []tidrole.RoleAssignment,
+) ([]tidrole.RoleAssignment, *tidcommon.ServiceError) {
+	resolved := make([]tidrole.RoleAssignment, len(assignments))
 	for i, a := range assignments {
 		if a.OUID == "" {
 			a.OUID = "owner-ou"
@@ -810,31 +824,31 @@ func (f *fakeRoleAssignmentService) ResolveAssignmentOUs(
 }
 
 type fakeGroupService struct {
-	created   []group.CreateGroupRequest
-	members   []group.Member
+	created   []tidgroup.CreateGroupRequest
+	members   []tidgroup.Member
 	memberErr *tidcommon.ServiceError
-	removed   []group.Member
+	removed   []tidgroup.Member
 	removeErr *tidcommon.ServiceError
-	held      []group.Member
+	held      []tidgroup.Member
 	lookupErr *tidcommon.ServiceError
 }
 
 func (f *fakeGroupService) CreateGroup(
-	_ context.Context, req group.CreateGroupRequest,
-) (*group.Group, *tidcommon.ServiceError) {
+	_ context.Context, req tidgroup.CreateGroupRequest,
+) (*tidgroup.Group, *tidcommon.ServiceError) {
 	id := req.ID
 	if id == "" {
 		id = "generated-group-id"
 	}
 	f.created = append(f.created, req)
-	return &group.Group{ID: id, Name: req.Name}, nil
+	return &tidgroup.Group{ID: id, Name: req.Name}, nil
 }
 
 func (f *fakeGroupService) GetGroup(
 	_ context.Context, id string, _ bool,
-) (*group.Group, *tidcommon.ServiceError) {
+) (*tidgroup.Group, *tidcommon.ServiceError) {
 	if id == "group-1" {
-		return &group.Group{ID: id, Name: "Admins"}, nil
+		return &tidgroup.Group{ID: id, Name: "Admins"}, nil
 	}
 	return nil, &tidcommon.ServiceError{
 		Type:  tidcommon.ClientErrorType,
@@ -844,19 +858,19 @@ func (f *fakeGroupService) GetGroup(
 }
 
 func (f *fakeGroupService) UpdateGroup(
-	_ context.Context, id string, req group.UpdateGroupRequest,
-) (*group.Group, *tidcommon.ServiceError) {
-	return &group.Group{ID: id, Name: req.Name}, nil
+	_ context.Context, id string, req tidgroup.UpdateGroupRequest,
+) (*tidgroup.Group, *tidcommon.ServiceError) {
+	return &tidgroup.Group{ID: id, Name: req.Name}, nil
 }
 
 func (f *fakeGroupService) AddGroupMembers(
-	_ context.Context, _ string, members []group.Member,
-) (*group.Group, *tidcommon.ServiceError) {
+	_ context.Context, _ string, members []tidgroup.Member,
+) (*tidgroup.Group, *tidcommon.ServiceError) {
 	if f.memberErr != nil {
 		return nil, f.memberErr
 	}
 	f.members = append(f.members, members...)
-	return &group.Group{}, nil
+	return &tidgroup.Group{}, nil
 }
 
 type fakeUserService struct {
@@ -931,7 +945,7 @@ func (f *fakeUserService) UpdateUserCredentials(
 }
 
 func (f *fakeFlowService) CreateFlow(
-	_ context.Context, flowDef *flowmgt.FlowDefinition,
+	_ context.Context, flowDef *tidflow.FlowDefinition,
 ) (*providers.CompleteFlowDefinition, *tidcommon.ServiceError) {
 	if _, ok := f.byKey[string(flowDef.FlowType)+":"+flowDef.Handle]; ok {
 		f.refused = append(f.refused, "create:"+flowDef.Handle)
@@ -990,7 +1004,7 @@ func (f *fakeFlowService) GetFlowByHandle(
 }
 
 func (f *fakeFlowService) UpdateFlow(
-	_ context.Context, flowID string, flowDef *flowmgt.FlowDefinition,
+	_ context.Context, flowID string, flowDef *tidflow.FlowDefinition,
 ) (*providers.CompleteFlowDefinition, *tidcommon.ServiceError) {
 	if f.updateCheck != nil {
 		if svcErr := f.updateCheck(); svcErr != nil {
@@ -1021,7 +1035,7 @@ func (f *fakeFlowService) UpdateFlow(
 }
 
 func (f *fakeFlowService) UpdateFlowWithSharing(
-	ctx context.Context, flowID string, flowDef *flowmgt.FlowDefinition, policies []sharing.PolicyRequest,
+	ctx context.Context, flowID string, flowDef *tidflow.FlowDefinition, policies []tidsharing.PolicyRequest,
 ) (*providers.CompleteFlowDefinition, *tidcommon.ServiceError) {
 	if f.updateSharingErr != nil {
 		return nil, f.updateSharingErr
@@ -1031,22 +1045,22 @@ func (f *fakeFlowService) UpdateFlowWithSharing(
 }
 
 func (f *fakeFlowService) ValidateSharingPolicies(
-	_ context.Context, _ string, _ []sharing.PolicyRequest,
+	_ context.Context, _ string, _ []tidsharing.PolicyRequest,
 ) *tidcommon.ServiceError {
 	return f.sharingErr
 }
 
 func (f *fakeFlowService) SetVariables(
-	_ context.Context, _, _ string, req flowmgt.SetVariablesRequest,
-) (*flowmgt.VariablesResponse, *tidcommon.ServiceError) {
+	_ context.Context, _, _ string, req tidflow.SetVariablesRequest,
+) (*tidflow.VariablesResponse, *tidcommon.ServiceError) {
 	if f.valuesErr != nil {
 		return nil, f.valuesErr
 	}
 	f.valuesSet = append(f.valuesSet, req)
-	return &flowmgt.VariablesResponse{Values: req.Values}, nil
+	return &tidflow.VariablesResponse{Values: req.Values}, nil
 }
 
-func (f *fakeFlowService) ResolveFlowOU(_ context.Context, flowDef *flowmgt.FlowDefinition) *tidcommon.ServiceError {
+func (f *fakeFlowService) ResolveFlowOU(_ context.Context, flowDef *tidflow.FlowDefinition) *tidcommon.ServiceError {
 	if f.missingProject && flowDef.ProjectID != "" {
 		return &flowmgt.ErrorInvalidProject
 	}
@@ -1080,21 +1094,21 @@ type fakeSharingService struct {
 }
 
 type sharingReplayCall struct {
-	resourceType sharing.ResourceType
+	resourceType tidsharing.ResourceType
 	resourceID   string
 	owningOUID   string
-	policies     []sharing.PolicyRequest
+	policies     []tidsharing.PolicyRequest
 }
 
 type sharingRemoveCall struct {
-	resourceType sharing.ResourceType
+	resourceType tidsharing.ResourceType
 	resourceID   string
 	initiators   []string
 	stillNamed   []string
 }
 
 func (f *fakeSharingService) RemovePolicies(
-	_ context.Context, rt sharing.ResourceType, resourceID string, initiatingOUIDs, stillNamed []string,
+	_ context.Context, rt tidsharing.ResourceType, resourceID string, initiatingOUIDs, stillNamed []string,
 ) (sharing.PolicyReplay, *sharing.PolicyReplayError) {
 	f.removed = append(f.removed, sharingRemoveCall{
 		resourceType: rt, resourceID: resourceID, initiators: initiatingOUIDs, stillNamed: stillNamed})
@@ -1105,8 +1119,8 @@ func (f *fakeSharingService) RemovePolicies(
 }
 
 func (f *fakeSharingService) ReplacePoliciesForResource(
-	ctx context.Context, rt sharing.ResourceType, resourceID, owningOUID string,
-	requests []sharing.PolicyRequest,
+	ctx context.Context, rt tidsharing.ResourceType, resourceID, owningOUID string,
+	requests []tidsharing.PolicyRequest,
 ) (sharing.PolicyReplay, *sharing.PolicyReplayError) {
 	call := sharingReplayCall{resourceType: rt, resourceID: resourceID, owningOUID: owningOUID, policies: requests}
 	f.calls = append(f.calls, call)
@@ -1149,15 +1163,19 @@ func newTestImportService(appSvc *fakeApplicationService) ImportServiceInterface
 func runOAuthClientSecretImport(
 	t *testing.T,
 	content string,
-) (*fakeApplicationService, *ImportResponse, *tidcommon.ServiceError) {
+) (*fakeApplicationService, *tidimporter.ImportResponse, *tidcommon.ServiceError) {
 	t.Helper()
 
 	appSvc := &fakeApplicationService{existing: map[string]*providers.Application{}}
 	svc := newTestImportService(appSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	return appSvc, resp, err
@@ -1166,14 +1184,14 @@ func runOAuthClientSecretImport(
 func TestImportConnectionAuthZENPDP_CreateUsesGeneratedConnectionID(t *testing.T) {
 	service := &importService{
 		authZENPDPService: &fakeAuthZENPDPService{
-			created: &authzenpdp.AuthZENPDPConnection{
+			created: &tidauthzenpdp.AuthZENPDPConnection{
 				ID:   "generated-pdp-id",
 				Name: "Generated PDP",
 			},
 		},
 	}
 
-	outcome := service.importConnectionAuthZENPDP(context.Background(), &authzenpdp.AuthZENPDPConnection{
+	outcome := service.importConnectionAuthZENPDP(context.Background(), &tidauthzenpdp.AuthZENPDPConnection{
 		Name:     "Imported PDP",
 		Endpoint: "https://pdp.example.com/evaluate",
 	}, nil, false)
@@ -1187,9 +1205,13 @@ func TestImportConnectionAuthZENPDP_CreateUsesGeneratedConnectionID(t *testing.T
 func TestImportResources_CreateApplication(t *testing.T) {
 	svc := newTestImportService(nil)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: application\nid: app-1\nname: My App\nauthFlowId: flow-1\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1217,7 +1239,7 @@ func TestImportApplicationRemapsDeviceGrantFlowID(t *testing.T) {
 	require.Len(t, docs, 1)
 
 	outcome := svc.(*importService).importApplication(context.Background(), docs[0],
-		&ImportOptions{Target: importTargetRuntime}, false,
+		&tidimporter.ImportOptions{Target: importTargetRuntime}, false,
 		map[string]string{"old-device-grant-flow": "new-device-grant-flow"})
 
 	assert.Equal(t, statusSuccess, outcome.Status)
@@ -1250,11 +1272,11 @@ func TestImportResources_ApplicationStateIgnored(t *testing.T) {
 			appSvc := &fakeApplicationService{existing: map[string]*providers.Application{}}
 			svc := newTestImportService(appSvc)
 
-			var resp *ImportResponse
+			var resp *tidimporter.ImportResponse
 			var err *tidcommon.ServiceError
-			resp, err = svc.ImportResources(context.Background(), &ImportRequest{
+			resp, err = svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 				Content: tc.content,
-				Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true),
+				Options: &tidimporter.ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true),
 					Target: importTargetRuntime},
 			})
 
@@ -1275,9 +1297,13 @@ func TestImportResources_UpdateApplication(t *testing.T) {
 		},
 	})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: application\nid: app-1\nname: My App\nauthFlowId: flow-1\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1293,9 +1319,13 @@ func TestImportResources_ApplicationUpsertCreatesAMissingApplicationWithoutAnUpd
 	appSvc := &fakeApplicationService{existing: map[string]*providers.Application{}}
 	svc := newTestImportService(appSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: application\nid: app-1\nname: My App\nauthFlowId: flow-1\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1312,9 +1342,13 @@ func TestImportResources_ApplicationUpsertFailsWhenTheLookupFails(t *testing.T) 
 	appSvc := &fakeApplicationService{getErr: &tidcommon.InternalServerError}
 	svc := newTestImportService(appSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: application\nid: app-1\nname: My App\nauthFlowId: flow-1\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1334,9 +1368,13 @@ func TestImportResources_ApplicationUpsertReportsAFailedUpdate(t *testing.T) {
 	}
 	svc := newTestImportService(appSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: application\nid: app-1\nname: My App\nauthFlowId: flow-1\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1352,10 +1390,14 @@ func TestImportResources_DryRunCreateApplicationWithoutWrite(t *testing.T) {
 	appSvc := &fakeApplicationService{existing: map[string]*providers.Application{}}
 	svc := newTestImportService(appSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: application\nid: app-1\nname: My App\nauthFlowId: flow-1\n",
 		DryRun:  true,
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1374,10 +1416,14 @@ func TestImportResources_DryRunUpdateApplicationWithoutWrite(t *testing.T) {
 	}
 	svc := newTestImportService(appSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: application\nid: app-1\nname: My App\nauthFlowId: flow-1\n",
 		DryRun:  true,
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1391,10 +1437,14 @@ func TestImportResources_DryRunUpdateApplicationWithoutWrite(t *testing.T) {
 func TestImportResources_DryRunValidationFailure(t *testing.T) {
 	svc := newTestImportService(nil)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: application\nid:\n- app-1\nname: My App\nauthFlowId: flow-1\n",
 		DryRun:  true,
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1420,9 +1470,13 @@ func TestImportResources_CreateIDPAndFlow(t *testing.T) {
 		"nodes: []",
 		"",
 	}, "\n")
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1435,9 +1489,13 @@ func TestImportResources_CreateIDPAndFlow(t *testing.T) {
 func TestImportResources_ConnectionDecodeFailure(t *testing.T) {
 	svc := newTestImportService(nil)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nname: bad-one\ntype: unsupported-vendor\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1453,7 +1511,7 @@ func TestImportResources_ConnectionIDPAdapterNotConfigured(t *testing.T) {
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nname: idp-one\ntype: google\nclientId: abc\n",
 	})
 
@@ -1477,9 +1535,13 @@ func TestImportResources_ConnectionIDPUpdateFailureNonNotFound(t *testing.T) {
 		nil, idpSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nid: idp-1\nname: idp-one\ntype: google\nclientId: abc\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1496,9 +1558,13 @@ func TestImportResources_ConnectionIDPUpsertFallsBackToCreateOnNotFound(t *testi
 		nil, idpSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nid: missing-idp\nname: idp-one\ntype: google\nclientId: abc\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1524,9 +1590,13 @@ func TestImportResources_ConnectionIDPUpsertOfAMissingIDPAttemptsNoUpdate(t *tes
 		nil, idpSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nid: missing-idp\nname: idp-one\ntype: google\nclientId: abc\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1542,10 +1612,14 @@ func TestImportResources_DryRunConnectionIDPCreateWithoutWrite(t *testing.T) {
 		nil, idpSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nname: idp-one\ntype: google\nclientId: abc\n",
 		DryRun:  true,
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1564,10 +1638,14 @@ func TestImportResources_DryRunConnectionIDPUpdateWithoutWrite(t *testing.T) {
 		nil, idpSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nid: idp-1\nname: idp-one\ntype: google\nclientId: abc\n",
 		DryRun:  true,
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1590,10 +1668,14 @@ func TestImportResources_DryRunConnectionIDPServiceError(t *testing.T) {
 		nil, idpSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nid: idp-1\nname: idp-one\ntype: google\nclientId: abc\n",
 		DryRun:  true,
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1603,14 +1685,18 @@ func TestImportResources_DryRunConnectionIDPServiceError(t *testing.T) {
 }
 
 func TestImportResources_CreateConnectionSender(t *testing.T) {
-	senderSvc := &fakeSenderService{byID: map[string]*ncommon.NotificationSenderDTO{}}
+	senderSvc := &fakeSenderService{byID: map[string]*tidnotificationsender.NotificationSenderDTO{}}
 	svc := newImportService(
 		nil, nil, senderSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nname: sms-one\ntype: sms-gateway\nurl: https://example.com/sms\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1624,17 +1710,21 @@ func TestImportResources_CreateConnectionSender(t *testing.T) {
 }
 
 func TestImportResources_UpdateConnectionSender(t *testing.T) {
-	senderSvc := &fakeSenderService{byID: map[string]*ncommon.NotificationSenderDTO{
+	senderSvc := &fakeSenderService{byID: map[string]*tidnotificationsender.NotificationSenderDTO{
 		"sender-1": {ID: "sender-1", Name: "Old Name"},
 	}}
 	svc := newImportService(
 		nil, nil, senderSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nid: sender-1\nname: sms-one\ntype: sms-gateway\n" +
 			"url: https://example.com/sms\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1647,15 +1737,19 @@ func TestImportResources_UpdateConnectionSender(t *testing.T) {
 }
 
 func TestImportResources_ConnectionSenderUpsertFallsBackToCreateOnNotFound(t *testing.T) {
-	senderSvc := &fakeSenderService{byID: map[string]*ncommon.NotificationSenderDTO{}}
+	senderSvc := &fakeSenderService{byID: map[string]*tidnotificationsender.NotificationSenderDTO{}}
 	svc := newImportService(
 		nil, nil, senderSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nid: missing-sender\nname: sms-one\ntype: sms-gateway\n" +
 			"url: https://example.com/sms\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1671,7 +1765,7 @@ func TestImportResources_ConnectionSenderUpsertFallsBackToCreateOnNotFound(t *te
 // the sender service would record as failed.
 func TestImportResources_ConnectionSenderUpsertLooksUpBeforeUpdating(t *testing.T) {
 	senderSvc := &fakeSenderService{
-		byID: map[string]*ncommon.NotificationSenderDTO{},
+		byID: map[string]*tidnotificationsender.NotificationSenderDTO{},
 		updateErr: &tidcommon.ServiceError{
 			Type: tidcommon.ServerErrorType, Code: "MNS-5000",
 			Error: tidcommon.I18nMessage{DefaultValue: "an update must not be attempted"},
@@ -1681,10 +1775,14 @@ func TestImportResources_ConnectionSenderUpsertLooksUpBeforeUpdating(t *testing.
 		nil, nil, senderSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nid: missing-sender\nname: sms-one\ntype: sms-gateway\n" +
 			"url: https://example.com/sms\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1698,7 +1796,7 @@ func TestImportResources_ConnectionSenderUpsertLooksUpBeforeUpdating(t *testing.
 // A lookup that fails for a reason other than a missing sender ends the upsert as a failed update.
 func TestImportResources_ConnectionSenderUpsertLookupFailure(t *testing.T) {
 	senderSvc := &fakeSenderService{
-		byID: map[string]*ncommon.NotificationSenderDTO{},
+		byID: map[string]*tidnotificationsender.NotificationSenderDTO{},
 		getErr: &tidcommon.ServiceError{
 			Type: tidcommon.ServerErrorType, Code: "SSE-5000",
 			Error: tidcommon.I18nMessage{DefaultValue: "internal error"},
@@ -1708,10 +1806,14 @@ func TestImportResources_ConnectionSenderUpsertLookupFailure(t *testing.T) {
 		nil, nil, senderSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nid: sender-1\nname: sms-one\ntype: sms-gateway\n" +
 			"url: https://example.com/sms\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1725,7 +1827,7 @@ func TestImportResources_ConnectionSenderUpsertLookupFailure(t *testing.T) {
 
 func TestImportResources_ConnectionSenderUpdateFailureNonNotFound(t *testing.T) {
 	senderSvc := &fakeSenderService{
-		byID: map[string]*ncommon.NotificationSenderDTO{"sender-1": {ID: "sender-1"}},
+		byID: map[string]*tidnotificationsender.NotificationSenderDTO{"sender-1": {ID: "sender-1"}},
 		updateErr: &tidcommon.ServiceError{
 			Type: tidcommon.ServerErrorType, Code: "MNS-5000",
 			Error: tidcommon.I18nMessage{DefaultValue: "internal error"},
@@ -1735,10 +1837,14 @@ func TestImportResources_ConnectionSenderUpdateFailureNonNotFound(t *testing.T) 
 		nil, nil, senderSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nid: sender-1\nname: sms-one\ntype: sms-gateway\n" +
 			"url: https://example.com/sms\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1751,7 +1857,7 @@ func TestImportResources_ConnectionSenderUpdateFailureNonNotFound(t *testing.T) 
 
 func TestImportResources_ConnectionSenderCreateFailure(t *testing.T) {
 	senderSvc := &fakeSenderService{
-		byID: map[string]*ncommon.NotificationSenderDTO{},
+		byID: map[string]*tidnotificationsender.NotificationSenderDTO{},
 		createErr: &tidcommon.ServiceError{
 			Type: tidcommon.ServerErrorType, Code: "MNS-5001",
 			Error: tidcommon.I18nMessage{DefaultValue: "internal error"},
@@ -1761,9 +1867,13 @@ func TestImportResources_ConnectionSenderCreateFailure(t *testing.T) {
 		nil, nil, senderSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nname: sms-one\ntype: sms-gateway\nurl: https://example.com/sms\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1779,7 +1889,7 @@ func TestImportResources_ConnectionSenderAdapterNotConfigured(t *testing.T) {
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nname: sms-one\ntype: sms-gateway\nurl: https://example.com/sms\n",
 	})
 
@@ -1792,15 +1902,19 @@ func TestImportResources_ConnectionSenderAdapterNotConfigured(t *testing.T) {
 }
 
 func TestImportResources_DryRunConnectionSenderCreateWithoutWrite(t *testing.T) {
-	senderSvc := &fakeSenderService{byID: map[string]*ncommon.NotificationSenderDTO{}}
+	senderSvc := &fakeSenderService{byID: map[string]*tidnotificationsender.NotificationSenderDTO{}}
 	svc := newImportService(
 		nil, nil, senderSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nname: sms-one\ntype: sms-gateway\nurl: https://example.com/sms\n",
 		DryRun:  true,
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1812,18 +1926,22 @@ func TestImportResources_DryRunConnectionSenderCreateWithoutWrite(t *testing.T) 
 }
 
 func TestImportResources_DryRunConnectionSenderUpdateWithoutWrite(t *testing.T) {
-	senderSvc := &fakeSenderService{byID: map[string]*ncommon.NotificationSenderDTO{
+	senderSvc := &fakeSenderService{byID: map[string]*tidnotificationsender.NotificationSenderDTO{
 		"sender-1": {ID: "sender-1"},
 	}}
 	svc := newImportService(
 		nil, nil, senderSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nid: sender-1\nname: sms-one\ntype: sms-gateway\n" +
 			"url: https://example.com/sms\n",
-		DryRun:  true,
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		DryRun: true,
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1836,7 +1954,7 @@ func TestImportResources_DryRunConnectionSenderUpdateWithoutWrite(t *testing.T) 
 
 func TestImportResources_DryRunConnectionSenderServiceError(t *testing.T) {
 	senderSvc := &fakeSenderService{
-		byID: map[string]*ncommon.NotificationSenderDTO{},
+		byID: map[string]*tidnotificationsender.NotificationSenderDTO{},
 		getErr: &tidcommon.ServiceError{
 			Type: tidcommon.ServerErrorType, Code: "MNS-5002",
 			Error: tidcommon.I18nMessage{DefaultValue: "internal error"},
@@ -1846,11 +1964,15 @@ func TestImportResources_DryRunConnectionSenderServiceError(t *testing.T) {
 		nil, nil, senderSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: connection\nid: sender-1\nname: sms-one\ntype: sms-gateway\n" +
 			"url: https://example.com/sms\n",
-		DryRun:  true,
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		DryRun: true,
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	require.Nil(t, err)
@@ -1863,7 +1985,7 @@ func TestImportResources_DefaultsToRuntimeTarget(t *testing.T) {
 	appSvc := &fakeApplicationService{existing: map[string]*providers.Application{}}
 	svc := newTestImportService(appSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: application\nid: app-1\nname: My App\nauthFlowId: flow-1\n",
 	})
 
@@ -1880,10 +2002,10 @@ func TestImportResources_PreservesExplicitFalseOptions(t *testing.T) {
 	svc := newTestImportService(appSvc)
 
 	falseVal := false
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: application\nid: app-1\nname: My App\nauthFlowId: flow-1\n" +
 			"---\nresource_type: application\nid: app-2\nname: My App 2\nauthFlowId: flow-1\n",
-		Options: &ImportOptions{
+		Options: &tidimporter.ImportOptions{
 			Upsert:          &falseVal,
 			ContinueOnError: &falseVal,
 			Target:          importTargetRuntime,
@@ -1902,7 +2024,7 @@ func TestImportResources_ApplicationAdapterNotConfigured(t *testing.T) {
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: application\nid: app-1\nname: My App\nauthFlowId: flow-1\n",
 	})
 
@@ -1936,7 +2058,7 @@ func TestImportResources_RoleImportIncludesAssignments(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.NotNil(t, resp)
@@ -1945,7 +2067,7 @@ func TestImportResources_RoleImportIncludesAssignments(t *testing.T) {
 	assert.Equal(t, operationUpdate, resp.Results[0].Operation)
 	require.Len(t, roleAssignmentSvc.assignments, 1)
 	assert.Equal(t, "g1", roleAssignmentSvc.assignments[0].ID)
-	assert.Equal(t, role.AssigneeTypeGroup, roleAssignmentSvc.assignments[0].Type)
+	assert.Equal(t, tidrole.AssigneeTypeGroup, roleAssignmentSvc.assignments[0].Type)
 }
 
 func TestImportResources_GroupImportIncludesMembers(t *testing.T) {
@@ -1965,7 +2087,7 @@ func TestImportResources_GroupImportIncludesMembers(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.NotNil(t, resp)
@@ -1974,7 +2096,7 @@ func TestImportResources_GroupImportIncludesMembers(t *testing.T) {
 	assert.Equal(t, operationCreate, resp.Results[0].Operation)
 	require.Len(t, groupSvc.members, 1)
 	assert.Equal(t, "user-1", groupSvc.members[0].ID)
-	assert.Equal(t, group.MemberTypeUser, groupSvc.members[0].Type)
+	assert.Equal(t, tidgroup.MemberTypeUser, groupSvc.members[0].Type)
 }
 
 func TestImportResources_RoleImportNoAssignments(t *testing.T) {
@@ -1993,7 +2115,7 @@ func TestImportResources_RoleImportNoAssignments(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -2021,9 +2143,9 @@ func TestImportResources_RoleUpsertUpdateIncludesAssignments(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, err)
@@ -2058,7 +2180,7 @@ func TestImportResources_RoleAssignmentFailureReturnsError(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -2079,7 +2201,7 @@ func TestImportResources_GroupImportNoMembers(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -2105,9 +2227,9 @@ func TestImportResources_GroupUpsertUpdateIncludesMembers(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, err)
@@ -2116,7 +2238,7 @@ func TestImportResources_GroupUpsertUpdateIncludesMembers(t *testing.T) {
 	assert.Equal(t, operationUpdate, resp.Results[0].Operation)
 	require.Len(t, groupSvc.members, 1)
 	assert.Equal(t, "u-99", groupSvc.members[0].ID)
-	assert.Equal(t, group.MemberTypeUser, groupSvc.members[0].Type)
+	assert.Equal(t, tidgroup.MemberTypeUser, groupSvc.members[0].Type)
 }
 
 func TestImportResources_GroupMemberFailureReturnsError(t *testing.T) {
@@ -2140,7 +2262,7 @@ func TestImportResources_GroupMemberFailureReturnsError(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -2170,7 +2292,7 @@ func TestImportResources_UserCredentialFailureRollsBackCreate(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.NotNil(t, resp)
@@ -2202,7 +2324,7 @@ func TestImportResources_UserUpdateKeepsACredentialCarryingNoValue(t *testing.T)
 		}, "\n")
 	}
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: user("user-1")})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: user("user-1")})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -2210,8 +2332,8 @@ func TestImportResources_UserUpdateKeepsACredentialCarryingNoValue(t *testing.T)
 	assert.Empty(t, userSvc.credentialUpdates, "an empty credential was written over the stored one")
 
 	noUpsert := false
-	resp, err = svc.ImportResources(context.Background(), &ImportRequest{Content: user("user-2"),
-		Options: &ImportOptions{Upsert: &noUpsert}})
+	resp, err = svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: user("user-2"),
+		Options: &tidimporter.ImportOptions{Upsert: &noUpsert}})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -2224,7 +2346,7 @@ func TestImportResources_UserUpdateKeepsACredentialCarryingNoValue(t *testing.T)
 // create, which refuses it.
 func TestImportResources_UserCreateCarriesTheCredentialsItsTypeDeclares(t *testing.T) {
 	userSvc := &fakeUserService{}
-	typeSvc := &fakeEntityTypeService{byHandle: map[string]*entitytype.EntityType{
+	typeSvc := &fakeEntityTypeService{byHandle: map[string]*tidentitytype.EntityType{
 		"customer": {Handle: "customer", Schema: json.RawMessage(
 			`{"username":{"type":"string","required":true},` +
 				`"password":{"type":"string","required":true,"credential":true}}`)},
@@ -2246,7 +2368,10 @@ func TestImportResources_UserCreateCarriesTheCredentialsItsTypeDeclares(t *testi
 		}, "\n")
 	}
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: user("user-1", "password")})
+	resp, err := svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: user("user-1", "password")},
+	)
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -2255,7 +2380,7 @@ func TestImportResources_UserCreateCarriesTheCredentialsItsTypeDeclares(t *testi
 	assert.JSONEq(t, `{"username":"user-1","password":"secret"}`, string(userSvc.created[0].Attributes))
 	assert.Empty(t, userSvc.credentialUpdates, "a credential the create carried was written again")
 
-	resp, err = svc.ImportResources(context.Background(), &ImportRequest{Content: user("user-2", "pin")})
+	resp, err = svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: user("user-2", "pin")})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -2272,7 +2397,7 @@ func TestImportResources_UserUpsertCreatesAMissingUserWithoutAnUpdate(t *testing
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, userSvc, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: upsertedUser("user-1")})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: upsertedUser("user-1")})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -2289,7 +2414,7 @@ func TestImportResources_UserUpsertUpdatesAnExistingUser(t *testing.T) {
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, userSvc, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: upsertedUser("user-1")})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: upsertedUser("user-1")})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -2306,7 +2431,7 @@ func TestImportResources_UserUpsertFailsWhenTheLookupFails(t *testing.T) {
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, userSvc, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: upsertedUser("user-1")})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: upsertedUser("user-1")})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -2330,7 +2455,7 @@ func upsertedUser(id string) string {
 }
 
 func TestImportResources_OrganizationUnitUpsertCreatePreservesID(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	svc := newImportService(
 		nil, nil, nil, nil, ouSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
@@ -2344,7 +2469,7 @@ func TestImportResources_OrganizationUnitUpsertCreatePreservesID(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.NotNil(t, resp)
@@ -2359,7 +2484,7 @@ func TestImportResources_OrganizationUnitUpsertCreatePreservesID(t *testing.T) {
 // An upsert looks the organization unit up and then creates or updates it, so creating one is never
 // preceded by an update that fails, which the organization unit service would record.
 func TestImportResources_OrganizationUnitUpsertLooksUpBeforeWriting(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{
 		"ou-existing": {ID: "ou-existing", Handle: "sales", Name: "Sales"},
 	}}
 	svc := newImportService(
@@ -2379,7 +2504,7 @@ func TestImportResources_OrganizationUnitUpsertLooksUpBeforeWriting(t *testing.T
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 2)
@@ -2393,7 +2518,7 @@ func TestImportResources_OrganizationUnitUpsertLooksUpBeforeWriting(t *testing.T
 }
 
 func TestImportResources_OrganizationUnitCarriesDefaultFlowFields(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	svc := newImportService(
 		nil, nil, nil, nil, ouSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
@@ -2412,7 +2537,7 @@ func TestImportResources_OrganizationUnitCarriesDefaultFlowFields(t *testing.T) 
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.NotNil(t, resp)
@@ -2451,7 +2576,10 @@ func TestImportResources_FlowDryRunTakesAPlannedProject(t *testing.T) {
 		svc := newImportServiceWithProjects(nil, &fakeProjectService{})
 		svc.(*importService).flowService = flowSvc
 
-		resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: tc.content, DryRun: true})
+		resp, err := svc.ImportResources(
+			context.Background(),
+			&tidimporter.ImportRequest{Content: tc.content, DryRun: true},
+		)
 
 		require.Nil(t, err, name)
 		assert.Equal(t, tc.status, resp.Results[len(resp.Results)-1].Status, name)
@@ -2469,7 +2597,7 @@ func TestImportResources_FlowDryRunTakesSystemUnitForAPlannedProjectOnlyFlow(t *
 	svc := newImportServiceWithProjects(&fakeOUService{}, &fakeProjectService{})
 	svc.(*importService).flowService = flowSvc
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content, DryRun: true})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content, DryRun: true})
 
 	require.Nil(t, err)
 	assert.Equal(t, statusSuccess, resp.Results[len(resp.Results)-1].Status)
@@ -2494,7 +2622,7 @@ func TestImportResources_FlowKeepsProjectID(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -2522,7 +2650,7 @@ func TestImportResources_FlowUpsertCreatePreservesID(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.NotNil(t, resp)
@@ -2553,7 +2681,7 @@ func TestImportResources_FlowKeepsItsOrganizationUnit(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -2620,10 +2748,10 @@ func TestImportResources_FlowOrganizationUnit(t *testing.T) {
 				nil, nil, nil, flowSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 				discardingBus{})
 
-			resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+			resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 				Content: flowDoc(tc.owner),
 				DryRun:  tc.dryRun,
-				Options: &ImportOptions{
+				Options: &tidimporter.ImportOptions{
 					Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime,
 				},
 			})
@@ -2669,7 +2797,7 @@ func TestImportResources_FlowUpsertDuplicateHandleFallsBackToHandleUpdate(t *tes
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.NotNil(t, resp)
@@ -2720,7 +2848,7 @@ func TestImportResources_ApplicationFlowReferencesAreRemappedFromFlowAlias(t *te
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.NotNil(t, resp)
@@ -2728,7 +2856,7 @@ func TestImportResources_ApplicationFlowReferencesAreRemappedFromFlowAlias(t *te
 	assert.Equal(t, statusSuccess, resp.Results[0].Status)
 	assert.Equal(t, operationUpdate, resp.Results[0].Operation)
 	assert.Equal(t, "existing-registration-flow-id", resp.Results[0].ResourceID)
-	importedApps := append([]*model.ApplicationDTO{}, appSvc.updated...)
+	importedApps := append([]*tidapplication.ApplicationDTO{}, appSvc.updated...)
 	importedApps = append(importedApps, appSvc.created...)
 	require.Len(t, importedApps, 1)
 	assert.Equal(t, "existing-registration-flow-id", importedApps[0].RegistrationFlowID)
@@ -2736,7 +2864,7 @@ func TestImportResources_ApplicationFlowReferencesAreRemappedFromFlowAlias(t *te
 
 //nolint:dupl // Test pattern repeated across resource types to verify ID preservation behavior
 func TestImportResources_ThemeUpsertCreatePreservesID(t *testing.T) {
-	themeSvc := &fakeThemeService{byID: map[string]*thememgt.Theme{}, byHandle: map[string]*thememgt.Theme{}}
+	themeSvc := &fakeThemeService{byID: map[string]*tidtheme.Theme{}, byHandle: map[string]*tidtheme.Theme{}}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, themeSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
@@ -2752,7 +2880,7 @@ func TestImportResources_ThemeUpsertCreatePreservesID(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.NotNil(t, resp)
@@ -2766,7 +2894,7 @@ func TestImportResources_ThemeUpsertCreatePreservesID(t *testing.T) {
 
 // A theme document can place the theme in a project, on create and on upsert.
 func TestImportResources_ThemeKeepsProject(t *testing.T) {
-	themeSvc := &fakeThemeService{byID: map[string]*thememgt.Theme{}, byHandle: map[string]*thememgt.Theme{}}
+	themeSvc := &fakeThemeService{byID: map[string]*tidtheme.Theme{}, byHandle: map[string]*tidtheme.Theme{}}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, themeSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
@@ -2782,12 +2910,12 @@ func TestImportResources_ThemeKeepsProject(t *testing.T) {
 		"",
 	}, "\n")
 
-	_, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	_, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 	require.Nil(t, err)
 	require.Len(t, themeSvc.created, 1)
 	assert.Equal(t, "project-1", themeSvc.created[0].ProjectID)
 
-	_, err = svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	_, err = svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 	require.Nil(t, err)
 	require.Len(t, themeSvc.updated, 1)
 	assert.Equal(t, "project-1", themeSvc.updated[0].ProjectID)
@@ -2814,12 +2942,12 @@ func newLayoutImportService(layoutSvc *fakeLayoutService) ImportServiceInterface
 
 // Upsert with an ID that does not exist falls back to a create that preserves the ID.
 func TestImportResources_LayoutUpsertCreatePreservesID(t *testing.T) {
-	layoutSvc := &fakeLayoutService{byID: map[string]*layoutmgt.Layout{}, byHandle: map[string]*layoutmgt.Layout{}}
+	layoutSvc := &fakeLayoutService{byID: map[string]*tidlayout.Layout{}, byHandle: map[string]*tidlayout.Layout{}}
 	svc := newLayoutImportService(layoutSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: layoutImportContent(),
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, err)
@@ -2836,14 +2964,14 @@ func TestImportResources_LayoutUpsertCreatePreservesID(t *testing.T) {
 // Upsert with an existing ID updates in place instead of creating.
 func TestImportResources_LayoutUpsertUpdatesExisting(t *testing.T) {
 	layoutSvc := &fakeLayoutService{
-		byID:     map[string]*layoutmgt.Layout{"lay-123": {ID: "lay-123", Handle: "default-layout"}},
-		byHandle: map[string]*layoutmgt.Layout{"default-layout": {ID: "lay-123", Handle: "default-layout"}},
+		byID:     map[string]*tidlayout.Layout{"lay-123": {ID: "lay-123", Handle: "default-layout"}},
+		byHandle: map[string]*tidlayout.Layout{"default-layout": {ID: "lay-123", Handle: "default-layout"}},
 	}
 	svc := newLayoutImportService(layoutSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: layoutImportContent(),
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, err)
@@ -2862,8 +2990,8 @@ func TestImportResources_LayoutUpsertUpdatesExisting(t *testing.T) {
 //nolint:dupl // Parallel error-path tests differ only by the failing operation and error code.
 func TestImportResources_LayoutUpsertUpdateError(t *testing.T) {
 	layoutSvc := &fakeLayoutService{
-		byID:     map[string]*layoutmgt.Layout{"lay-123": {ID: "lay-123", Handle: "default-layout"}},
-		byHandle: map[string]*layoutmgt.Layout{"default-layout": {ID: "lay-123", Handle: "default-layout"}},
+		byID:     map[string]*tidlayout.Layout{"lay-123": {ID: "lay-123", Handle: "default-layout"}},
+		byHandle: map[string]*tidlayout.Layout{"default-layout": {ID: "lay-123", Handle: "default-layout"}},
 		updateErr: &tidcommon.ServiceError{
 			Type:  tidcommon.ServerErrorType,
 			Code:  "LAY-5000",
@@ -2872,9 +3000,9 @@ func TestImportResources_LayoutUpsertUpdateError(t *testing.T) {
 	}
 	svc := newLayoutImportService(layoutSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: layoutImportContent(),
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true)},
 	})
 
 	require.Nil(t, err)
@@ -2891,8 +3019,8 @@ func TestImportResources_LayoutUpsertUpdateError(t *testing.T) {
 //nolint:dupl // Parallel error-path tests differ only by the failing operation and error code.
 func TestImportResources_LayoutUpsertCreateError(t *testing.T) {
 	layoutSvc := &fakeLayoutService{
-		byID:     map[string]*layoutmgt.Layout{},
-		byHandle: map[string]*layoutmgt.Layout{},
+		byID:     map[string]*tidlayout.Layout{},
+		byHandle: map[string]*tidlayout.Layout{},
 		createErr: &tidcommon.ServiceError{
 			Type:  tidcommon.ServerErrorType,
 			Code:  "LAY-5001",
@@ -2901,9 +3029,9 @@ func TestImportResources_LayoutUpsertCreateError(t *testing.T) {
 	}
 	svc := newLayoutImportService(layoutSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: layoutImportContent(),
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true)},
 	})
 
 	require.Nil(t, err)
@@ -2917,12 +3045,12 @@ func TestImportResources_LayoutUpsertCreateError(t *testing.T) {
 
 // Without upsert, a create that preserves the ID is issued directly.
 func TestImportResources_LayoutCreatePreservesID(t *testing.T) {
-	layoutSvc := &fakeLayoutService{byID: map[string]*layoutmgt.Layout{}, byHandle: map[string]*layoutmgt.Layout{}}
+	layoutSvc := &fakeLayoutService{byID: map[string]*tidlayout.Layout{}, byHandle: map[string]*tidlayout.Layout{}}
 	svc := newLayoutImportService(layoutSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: layoutImportContent(),
-		Options: &ImportOptions{Upsert: boolPtr(false)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)},
 	})
 
 	require.Nil(t, err)
@@ -2938,8 +3066,8 @@ func TestImportResources_LayoutCreatePreservesID(t *testing.T) {
 // Without upsert, a create failure surfaces as a failed create outcome.
 func TestImportResources_LayoutCreateError(t *testing.T) {
 	layoutSvc := &fakeLayoutService{
-		byID:     map[string]*layoutmgt.Layout{},
-		byHandle: map[string]*layoutmgt.Layout{},
+		byID:     map[string]*tidlayout.Layout{},
+		byHandle: map[string]*tidlayout.Layout{},
 		createErr: &tidcommon.ServiceError{
 			Type:  tidcommon.ServerErrorType,
 			Code:  "LAY-5001",
@@ -2948,9 +3076,9 @@ func TestImportResources_LayoutCreateError(t *testing.T) {
 	}
 	svc := newLayoutImportService(layoutSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: layoutImportContent(),
-		Options: &ImportOptions{Upsert: boolPtr(false), ContinueOnError: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(false), ContinueOnError: boolPtr(true)},
 	})
 
 	require.Nil(t, err)
@@ -2964,8 +3092,8 @@ func TestImportResources_LayoutCreateError(t *testing.T) {
 //nolint:dupl // Test pattern repeated across resource types to verify ID preservation behavior
 func TestImportResources_EntityTypeUpsertCreatePreservesID(t *testing.T) {
 	entityTypeSvc := &fakeEntityTypeService{
-		byID:     map[string]*entitytype.EntityType{},
-		byHandle: map[string]*entitytype.EntityType{},
+		byID:     map[string]*tidentitytype.EntityType{},
+		byHandle: map[string]*tidentitytype.EntityType{},
 	}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, entityTypeSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
@@ -2983,7 +3111,7 @@ func TestImportResources_EntityTypeUpsertCreatePreservesID(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.NotNil(t, resp)
@@ -3006,7 +3134,10 @@ func TestImportResources_EntityTypeUpsertCreatesAMissingTypeWithoutAnUpdate(t *t
 		nil, nil, nil, nil, nil, entityTypeSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: upsertedUserType("usrs-1")})
+	resp, err := svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: upsertedUserType("usrs-1")},
+	)
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -3019,14 +3150,17 @@ func TestImportResources_EntityTypeUpsertCreatesAMissingTypeWithoutAnUpdate(t *t
 
 func TestImportResources_EntityTypeUpsertUpdatesAnExistingType(t *testing.T) {
 	entityTypeSvc := &fakeEntityTypeService{
-		byID:     map[string]*entitytype.EntityType{"usrs-1": {ID: "usrs-1", Handle: "customer"}},
-		byHandle: map[string]*entitytype.EntityType{},
+		byID:     map[string]*tidentitytype.EntityType{"usrs-1": {ID: "usrs-1", Handle: "customer"}},
+		byHandle: map[string]*tidentitytype.EntityType{},
 	}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, entityTypeSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: upsertedUserType("usrs-1")})
+	resp, err := svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: upsertedUserType("usrs-1")},
+	)
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -3043,7 +3177,10 @@ func TestImportResources_EntityTypeUpsertFailsWhenTheLookupFails(t *testing.T) {
 		nil, nil, nil, nil, nil, entityTypeSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: upsertedUserType("usrs-1")})
+	resp, err := svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: upsertedUserType("usrs-1")},
+	)
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -3069,11 +3206,11 @@ func upsertedUserType(id string) string {
 }
 
 func TestImportResources_UpsertCreatePreservesIDsAcrossResourceTypes(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
-	themeSvc := &fakeThemeService{byID: map[string]*thememgt.Theme{}, byHandle: map[string]*thememgt.Theme{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
+	themeSvc := &fakeThemeService{byID: map[string]*tidtheme.Theme{}, byHandle: map[string]*tidtheme.Theme{}}
 	entityTypeSvc := &fakeEntityTypeService{
-		byID:     map[string]*entitytype.EntityType{},
-		byHandle: map[string]*entitytype.EntityType{},
+		byID:     map[string]*tidentitytype.EntityType{},
+		byHandle: map[string]*tidentitytype.EntityType{},
 	}
 	flowSvc := &fakeFlowService{
 		byID:  map[string]*providers.CompleteFlowDefinition{},
@@ -3121,7 +3258,7 @@ func TestImportResources_UpsertCreatePreservesIDsAcrossResourceTypes(t *testing.
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.NotNil(t, resp)
@@ -3161,8 +3298,8 @@ func TestImportResources_UpsertCreatePreservesIDsAcrossResourceTypes(t *testing.
 
 func TestImportResources_EntityTypeOUHandlePassedToService(t *testing.T) {
 	entityTypeSvc := &fakeEntityTypeService{
-		byID:     map[string]*entitytype.EntityType{},
-		byHandle: map[string]*entitytype.EntityType{},
+		byID:     map[string]*tidentitytype.EntityType{},
+		byHandle: map[string]*tidentitytype.EntityType{},
 	}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, entityTypeSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
@@ -3180,7 +3317,7 @@ func TestImportResources_EntityTypeOUHandlePassedToService(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -3192,8 +3329,8 @@ func TestImportResources_EntityTypeOUHandlePassedToService(t *testing.T) {
 
 func TestImportResources_AgentTypeDefaultsToAgentCategory(t *testing.T) {
 	entityTypeSvc := &fakeEntityTypeService{
-		byID:     map[string]*entitytype.EntityType{},
-		byHandle: map[string]*entitytype.EntityType{},
+		byID:     map[string]*tidentitytype.EntityType{},
+		byHandle: map[string]*tidentitytype.EntityType{},
 	}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, entityTypeSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
@@ -3211,7 +3348,7 @@ func TestImportResources_AgentTypeDefaultsToAgentCategory(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.NotNil(t, resp)
@@ -3222,7 +3359,7 @@ func TestImportResources_AgentTypeDefaultsToAgentCategory(t *testing.T) {
 	require.Len(t, entityTypeSvc.created, 1)
 	assert.Equal(t, "agtt-123", entityTypeSvc.created[0].ID)
 	require.Len(t, entityTypeSvc.createCategories, 1)
-	assert.Equal(t, entitytype.TypeCategoryAgent, entityTypeSvc.createCategories[0])
+	assert.Equal(t, tidentitytype.TypeCategoryAgent, entityTypeSvc.createCategories[0])
 }
 
 func TestImportResources_EntityTypeExplicitCategory(t *testing.T) {
@@ -3231,25 +3368,25 @@ func TestImportResources_EntityTypeExplicitCategory(t *testing.T) {
 		resourceType string
 		id           string
 		category     string
-		want         entitytype.TypeCategory
+		want         tidentitytype.TypeCategory
 	}{
 		{
 			name:         "agent type, explicit category takes precedence",
 			resourceType: "agent_type", id: "agtt-124", category: "user",
-			want: entitytype.TypeCategoryUser,
+			want: tidentitytype.TypeCategoryUser,
 		},
 		{
 			name:         "user type, explicit agent category still works",
 			resourceType: "user_type", id: "usrs-124", category: "agent",
-			want: entitytype.TypeCategoryAgent,
+			want: tidentitytype.TypeCategoryAgent,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			entityTypeSvc := &fakeEntityTypeService{
-				byID:     map[string]*entitytype.EntityType{},
-				byHandle: map[string]*entitytype.EntityType{},
+				byID:     map[string]*tidentitytype.EntityType{},
+				byHandle: map[string]*tidentitytype.EntityType{},
 			}
 			svc := newImportService(
 				nil, nil, nil, nil, nil, entityTypeSvc, nil, nil, nil, nil,
@@ -3268,7 +3405,7 @@ func TestImportResources_EntityTypeExplicitCategory(t *testing.T) {
 				"",
 			}, "\n")
 
-			resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+			resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 			require.Nil(t, err)
 			require.Len(t, resp.Results, 1)
@@ -3459,9 +3596,13 @@ func TestImportResources_FileTargetReturnsError(t *testing.T) {
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: application\nid: app-1\nname: My App\nauthFlowId: flow-1\n",
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetFile},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetFile,
+		},
 	})
 
 	require.Nil(t, resp)
@@ -3491,7 +3632,7 @@ func TestDeleteResource_RemovesDeclarativeFile(t *testing.T) {
 		0o600,
 	))
 
-	deleteResp, deleteErr := svc.DeleteResource(context.Background(), &DeleteResourceRequest{
+	deleteResp, deleteErr := svc.DeleteResource(context.Background(), &tidimporter.DeleteResourceRequest{
 		ResourceType: resourceTypeApplication,
 		ResourceKey:  "app-1",
 	})
@@ -3511,7 +3652,7 @@ func TestImportResources_ApplicationOUHandlePassedToService(t *testing.T) {
 		appSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: strings.Join([]string{
 			"resource_type: application",
 			"name: My App",
@@ -3533,7 +3674,7 @@ func TestImportResources_ApplicationTypePassedToService(t *testing.T) {
 		appSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: strings.Join([]string{
 			"resource_type: application",
 			"name: My App",
@@ -3546,7 +3687,7 @@ func TestImportResources_ApplicationTypePassedToService(t *testing.T) {
 	require.Len(t, resp.Results, 1)
 	assert.Equal(t, statusSuccess, resp.Results[0].Status)
 	require.Len(t, appSvc.created, 1)
-	assert.Equal(t, model.ApplicationTypeBrowser, appSvc.created[0].Type)
+	assert.Equal(t, tidapplication.ApplicationTypeBrowser, appSvc.created[0].Type)
 }
 
 func TestImportResources_ApplicationAttestationPassedToService(t *testing.T) {
@@ -3555,7 +3696,7 @@ func TestImportResources_ApplicationAttestationPassedToService(t *testing.T) {
 		appSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: strings.Join([]string{
 			"resource_type: application",
 			"name: My Mobile App",
@@ -3591,7 +3732,7 @@ func TestImportResources_ApplicationPasskeyAllowedOriginsPassedToService(t *test
 		appSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: strings.Join([]string{
 			"resource_type: application",
 			"name: My App",
@@ -3615,7 +3756,7 @@ func TestImportResources_ApplicationAuthFlowHandlePassedToService(t *testing.T) 
 		appSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: strings.Join([]string{
 			"resource_type: application",
 			"name: My App",
@@ -3631,52 +3772,44 @@ func TestImportResources_ApplicationAuthFlowHandlePassedToService(t *testing.T) 
 	assert.Equal(t, "login-flow", appSvc.created[0].AuthFlowHandle)
 }
 
-func TestImportResources_ApplicationRegistrationFlowHandlePassedToService(t *testing.T) {
-	appSvc := &fakeApplicationService{existing: map[string]*providers.Application{}}
-	svc := newImportService(
-		appSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
-		discardingBus{})
+func TestImportResources_ApplicationFlowHandlesPassedToService(t *testing.T) {
+	for name, tc := range map[string]struct {
+		lines []string
+		check func(t *testing.T, created *tidapplication.ApplicationDTO)
+	}{
+		"registration flow": {
+			lines: []string{"registrationFlowHandle: reg-flow", "isRegistrationFlowEnabled: true"},
+			check: func(t *testing.T, created *tidapplication.ApplicationDTO) {
+				assert.Equal(t, "reg-flow", created.RegistrationFlowHandle)
+				assert.True(t, created.IsRegistrationFlowEnabled)
+			},
+		},
+		"recovery flow": {
+			lines: []string{"recoveryFlowHandle: recovery-flow", "isRecoveryFlowEnabled: true"},
+			check: func(t *testing.T, created *tidapplication.ApplicationDTO) {
+				assert.Equal(t, "recovery-flow", created.RecoveryFlowHandle)
+				assert.True(t, created.IsRecoveryFlowEnabled)
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			appSvc := &fakeApplicationService{existing: map[string]*providers.Application{}}
+			svc := newImportService(
+				appSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+				discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Content: strings.Join([]string{
-			"resource_type: application",
-			"name: My App",
-			"registrationFlowHandle: reg-flow",
-			"isRegistrationFlowEnabled: true",
-			"",
-		}, "\n"),
-	})
+			content := append([]string{"resource_type: application", "name: My App"}, tc.lines...)
+			resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+				Content: strings.Join(append(content, ""), "\n"),
+			})
 
-	require.Nil(t, err)
-	require.Len(t, resp.Results, 1)
-	assert.Equal(t, statusSuccess, resp.Results[0].Status)
-	require.Len(t, appSvc.created, 1)
-	assert.Equal(t, "reg-flow", appSvc.created[0].RegistrationFlowHandle)
-	assert.True(t, appSvc.created[0].IsRegistrationFlowEnabled)
-}
-
-func TestImportResources_ApplicationRecoveryFlowHandlePassedToService(t *testing.T) {
-	appSvc := &fakeApplicationService{existing: map[string]*providers.Application{}}
-	svc := newImportService(
-		appSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
-		discardingBus{})
-
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Content: strings.Join([]string{
-			"resource_type: application",
-			"name: My App",
-			"recoveryFlowHandle: recovery-flow",
-			"isRecoveryFlowEnabled: true",
-			"",
-		}, "\n"),
-	})
-
-	require.Nil(t, err)
-	require.Len(t, resp.Results, 1)
-	assert.Equal(t, statusSuccess, resp.Results[0].Status)
-	require.Len(t, appSvc.created, 1)
-	assert.Equal(t, "recovery-flow", appSvc.created[0].RecoveryFlowHandle)
-	assert.True(t, appSvc.created[0].IsRecoveryFlowEnabled)
+			require.Nil(t, err)
+			require.Len(t, resp.Results, 1)
+			assert.Equal(t, statusSuccess, resp.Results[0].Status)
+			require.Len(t, appSvc.created, 1)
+			tc.check(t, appSvc.created[0])
+		})
+	}
 }
 
 func TestImportResources_DryRunSkipsApplicationHandleResolution(t *testing.T) {
@@ -3686,7 +3819,7 @@ func TestImportResources_DryRunSkipsApplicationHandleResolution(t *testing.T) {
 		appSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: strings.Join([]string{
 			"resource_type: application",
 			"name: My App",
@@ -3707,8 +3840,8 @@ func TestImportResources_DryRunSkipsApplicationHandleResolution(t *testing.T) {
 
 type fakeAgentService struct {
 	created  []*providers.Agent
-	updated  []*agentmodel.UpdateAgentRequest
-	existing map[string]*agentmodel.AgentGetResponse
+	updated  []*tidagent.UpdateAgentRequest
+	existing map[string]*tidagent.AgentGetResponse
 	// credentials records the credentials set on each agent, and credentialErr refuses every set.
 	credentials   map[string]json.RawMessage
 	credentialErr *tidcommon.ServiceError
@@ -3721,22 +3854,22 @@ type fakeAgentService struct {
 
 func (f *fakeAgentService) CreateAgent(
 	_ context.Context, req *providers.Agent,
-) (*agentmodel.AgentCompleteResponse, *tidcommon.ServiceError) {
+) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 	if f.createErr != nil {
 		return nil, f.createErr
 	}
 	id := testAgentAttributeName(req.Attributes) + "-id"
 	f.created = append(f.created, req)
 	if f.existing == nil {
-		f.existing = map[string]*agentmodel.AgentGetResponse{}
+		f.existing = map[string]*tidagent.AgentGetResponse{}
 	}
-	f.existing[id] = &agentmodel.AgentGetResponse{ID: id, Attributes: req.Attributes}
-	return &agentmodel.AgentCompleteResponse{ID: id, Attributes: req.Attributes}, nil
+	f.existing[id] = &tidagent.AgentGetResponse{ID: id, Attributes: req.Attributes}
+	return &tidagent.AgentCompleteResponse{ID: id, Attributes: req.Attributes}, nil
 }
 
 func (f *fakeAgentService) GetAgent(
 	_ context.Context, agentID string, _ bool,
-) (*agentmodel.AgentGetResponse, *tidcommon.ServiceError) {
+) (*tidagent.AgentGetResponse, *tidcommon.ServiceError) {
 	if a, ok := f.existing[agentID]; ok {
 		return a, nil
 	}
@@ -3748,8 +3881,8 @@ func (f *fakeAgentService) GetAgent(
 }
 
 func (f *fakeAgentService) UpdateAgent(
-	_ context.Context, agentID string, req *agentmodel.UpdateAgentRequest,
-) (*agentmodel.AgentCompleteResponse, *tidcommon.ServiceError) {
+	_ context.Context, agentID string, req *tidagent.UpdateAgentRequest,
+) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 	if _, ok := f.existing[agentID]; !ok {
 		return nil, &tidcommon.ServiceError{
 			Type:  tidcommon.ClientErrorType,
@@ -3758,8 +3891,8 @@ func (f *fakeAgentService) UpdateAgent(
 		}
 	}
 	f.updated = append(f.updated, req)
-	f.existing[agentID] = &agentmodel.AgentGetResponse{ID: agentID, Attributes: req.Attributes}
-	return &agentmodel.AgentCompleteResponse{ID: agentID, Attributes: req.Attributes}, nil
+	f.existing[agentID] = &tidagent.AgentGetResponse{ID: agentID, Attributes: req.Attributes}
+	return &tidagent.AgentCompleteResponse{ID: agentID, Attributes: req.Attributes}, nil
 }
 
 func (f *fakeAgentService) UpdateAgentCredentials(
@@ -3790,12 +3923,12 @@ const agentYAML = "resource_type: agent\n" +
 	"logoUrl: \"" + testAgentLogo + "\"\n"
 
 func TestImportAgent_Create(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}}
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{Content: agentYAML})
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: agentYAML})
 
 	require.Nil(t, svcErr)
 	require.NotNil(t, resp)
@@ -3809,7 +3942,7 @@ func TestImportAgent_Create(t *testing.T) {
 
 // An update whose credential has no value keeps the stored one, as for a user. A credential with a value is set.
 func TestImportAgent_UpdateKeepsACredentialCarryingNoValue(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{"agent-1": {ID: "agent-1"}}}
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{"agent-1": {ID: "agent-1"}}}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc, nil, nil, nil, nil, nil,
 		discardingBus{})
@@ -3818,7 +3951,10 @@ func TestImportAgent_UpdateKeepsACredentialCarryingNoValue(t *testing.T) {
 			"\ncredentials:\n  password: \"" + password + "\"\n"
 	}
 
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{Content: agentWith("agent-1", "")})
+	resp, svcErr := svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: agentWith("agent-1", "")},
+	)
 
 	require.Nil(t, svcErr)
 	require.Len(t, resp.Results, 1)
@@ -3826,7 +3962,10 @@ func TestImportAgent_UpdateKeepsACredentialCarryingNoValue(t *testing.T) {
 	assert.Equal(t, operationUpdate, resp.Results[0].Operation)
 	assert.Empty(t, agentSvc.credentials, "an empty credential was written over the stored one")
 
-	resp, svcErr = svc.ImportResources(context.Background(), &ImportRequest{Content: agentWith("agent-1", "n3w")})
+	resp, svcErr = svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: agentWith("agent-1", "n3w")},
+	)
 
 	require.Nil(t, svcErr)
 	assert.Equal(t, statusSuccess, resp.Results[0].Status, resp.Results[0].Message)
@@ -3836,7 +3975,7 @@ func TestImportAgent_UpdateKeepsACredentialCarryingNoValue(t *testing.T) {
 // A personal agent's credentials are its owner's to set, so an import that carries one is refused before the
 // profile is written.
 func TestImportAgent_UpdateRefusesAPersonalAgentsCredentialsBeforeWriting(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{
 		"agent-1": {ID: "agent-1", Kind: providers.AgentKindPersonalAssistant}}}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc, nil, nil, nil, nil, nil,
@@ -3844,7 +3983,7 @@ func TestImportAgent_UpdateRefusesAPersonalAgentsCredentialsBeforeWriting(t *tes
 	content := "resource_type: agent\nid: agent-1\ntype: default\nouId: root\nattributes:\n  name: agent-1\n" +
 		"credentials:\n  password: \"n3w\"\n"
 
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, svcErr)
 	require.Len(t, resp.Results, 1)
@@ -3859,14 +3998,14 @@ func TestImportAgent_UpdateRefusesAPersonalAgentsCredentialsBeforeWriting(t *tes
 func TestImportAgent_StateIgnored(t *testing.T) {
 	for _, tc := range stateDocuments(agentYAML) {
 		t.Run(tc.name, func(t *testing.T) {
-			agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}}
+			agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}}
 			svc := newImportService(
 				nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc, nil, nil, nil, nil, nil,
 				discardingBus{})
 
-			var resp *ImportResponse
+			var resp *tidimporter.ImportResponse
 			var svcErr *tidcommon.ServiceError
-			resp, svcErr = svc.ImportResources(context.Background(), &ImportRequest{Content: tc.content})
+			resp, svcErr = svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: tc.content})
 
 			require.Nil(t, svcErr)
 			require.Len(t, resp.Results, 1)
@@ -3879,8 +4018,8 @@ func TestImportAgent_StateIgnored(t *testing.T) {
 
 // An agent is created with the credentials its type declares; others are written after the create.
 func TestImportAgent_CreateCarriesTheCredentialsItsTypeDeclares(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}}
-	typeSvc := &fakeEntityTypeService{byHandle: map[string]*entitytype.EntityType{
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}}
+	typeSvc := &fakeEntityTypeService{byHandle: map[string]*tidentitytype.EntityType{
 		"default": {Handle: "default", Schema: json.RawMessage(
 			`{"name":{"type":"string"},"apiKey":{"type":"string","required":true,"credential":true}}`)},
 	}}
@@ -3889,7 +4028,7 @@ func TestImportAgent_CreateCarriesTheCredentialsItsTypeDeclares(t *testing.T) {
 		discardingBus{})
 
 	content := agentYAML + "credentials:\n  apiKey: key\n  pin: \"1234\"\n"
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, svcErr)
 	require.Len(t, resp.Results, 1)
@@ -3900,8 +4039,8 @@ func TestImportAgent_CreateCarriesTheCredentialsItsTypeDeclares(t *testing.T) {
 }
 
 func TestImportAgent_CreateCarriesKind(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}}
-	typeSvc := &fakeEntityTypeService{byHandle: map[string]*entitytype.EntityType{
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}}
+	typeSvc := &fakeEntityTypeService{byHandle: map[string]*tidentitytype.EntityType{
 		"default": {Handle: "default", Schema: json.RawMessage(`{"name":{"type":"string"}}`)},
 	}}
 	svc := newImportService(
@@ -3909,7 +4048,7 @@ func TestImportAgent_CreateCarriesKind(t *testing.T) {
 		discardingBus{})
 
 	content := agentYAML + "owner:\n  id: user-1\nkind: " + string(providers.AgentKindPersonalAssistant) + "\n"
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, svcErr)
 	require.NotNil(t, resp)
@@ -3921,16 +4060,16 @@ func TestImportAgent_CreateCarriesKind(t *testing.T) {
 }
 
 func TestImportAgent_UpsertUpdate(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{
 		"agent-1": {ID: "agent-1", Attributes: json.RawMessage(`{"name":"Test Agent"}`)},
 	}}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: agentYAML,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, svcErr)
@@ -3943,14 +4082,14 @@ func TestImportAgent_UpsertUpdate(t *testing.T) {
 }
 
 func TestImportAgent_UpsertFallbackCreate(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}}
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: agentYAML,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, svcErr)
@@ -3962,12 +4101,12 @@ func TestImportAgent_UpsertFallbackCreate(t *testing.T) {
 }
 
 func TestImportAgent_DryRunCreate(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}}
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: agentYAML,
 		DryRun:  true,
 	})
@@ -3981,17 +4120,17 @@ func TestImportAgent_DryRunCreate(t *testing.T) {
 }
 
 func TestImportAgent_DryRunUpsert(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{
 		"agent-1": {ID: "agent-1", Attributes: json.RawMessage(`{"name":"Test Agent"}`)},
 	}}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: agentYAML,
 		DryRun:  true,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, svcErr)
@@ -4007,7 +4146,7 @@ func TestImportAgent_NilAdapter(t *testing.T) {
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{Content: agentYAML})
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: agentYAML})
 
 	require.Nil(t, svcErr)
 	require.NotNil(t, resp)
@@ -4032,7 +4171,7 @@ func (e *errAgentService) UpdateAgentCredentials(
 
 func (e *errAgentService) CreateAgent(
 	ctx context.Context, req *providers.Agent,
-) (*agentmodel.AgentCompleteResponse, *tidcommon.ServiceError) {
+) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 	if e.createErr != nil {
 		return nil, e.createErr
 	}
@@ -4041,7 +4180,7 @@ func (e *errAgentService) CreateAgent(
 
 func (e *errAgentService) GetAgent(
 	ctx context.Context, agentID string, includeDisplay bool,
-) (*agentmodel.AgentGetResponse, *tidcommon.ServiceError) {
+) (*tidagent.AgentGetResponse, *tidcommon.ServiceError) {
 	if e.getErr != nil {
 		return nil, e.getErr
 	}
@@ -4049,8 +4188,8 @@ func (e *errAgentService) GetAgent(
 }
 
 func (e *errAgentService) UpdateAgent(
-	ctx context.Context, agentID string, req *agentmodel.UpdateAgentRequest,
-) (*agentmodel.AgentCompleteResponse, *tidcommon.ServiceError) {
+	ctx context.Context, agentID string, req *tidagent.UpdateAgentRequest,
+) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 	if e.updateErr != nil {
 		return nil, e.updateErr
 	}
@@ -4058,14 +4197,14 @@ func (e *errAgentService) UpdateAgent(
 }
 
 func TestImportAgent_DecodeError(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}}
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc, nil, nil, nil, nil, nil,
 		discardingBus{})
 
 	// ID field is a sequence, not a string — decode into AgentRequestWithID will fail.
 	invalidYAML := "resource_type: agent\nid:\n  - bad\nname: Test\n"
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{Content: invalidYAML})
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: invalidYAML})
 
 	require.Nil(t, svcErr)
 	require.Len(t, resp.Results, 1)
@@ -4076,17 +4215,17 @@ func TestImportAgent_DecodeError(t *testing.T) {
 func TestImportAgent_DryRunUpsertNonNotFoundError(t *testing.T) {
 	internalErr := &tidcommon.ServiceError{Code: "AGT-9999", Error: tidcommon.I18nMessage{DefaultValue: "internal"}}
 	agentSvc := &errAgentService{
-		inner:  &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}},
+		inner:  &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}},
 		getErr: internalErr,
 	}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: agentYAML,
 		DryRun:  true,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, svcErr)
@@ -4098,7 +4237,7 @@ func TestImportAgent_DryRunUpsertNonNotFoundError(t *testing.T) {
 func TestImportAgent_UpsertUpdateError(t *testing.T) {
 	updateErr := &tidcommon.ServiceError{Code: "AGT-9998", Error: tidcommon.I18nMessage{DefaultValue: "update failed"}}
 	agentSvc := &errAgentService{
-		inner: &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{
+		inner: &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{
 			"agent-1": {ID: "agent-1", Attributes: json.RawMessage(`{"name":"Test Agent"}`)},
 		}},
 		updateErr: updateErr,
@@ -4107,9 +4246,9 @@ func TestImportAgent_UpsertUpdateError(t *testing.T) {
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: agentYAML,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, svcErr)
@@ -4121,16 +4260,16 @@ func TestImportAgent_UpsertUpdateError(t *testing.T) {
 func TestImportAgent_UpsertGetNonNotFoundError(t *testing.T) {
 	internalErr := &tidcommon.ServiceError{Code: "AGT-9997", Error: tidcommon.I18nMessage{DefaultValue: "server error"}}
 	agentSvc := &errAgentService{
-		inner:  &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}},
+		inner:  &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}},
 		getErr: internalErr,
 	}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: agentYAML,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, svcErr)
@@ -4142,14 +4281,14 @@ func TestImportAgent_UpsertGetNonNotFoundError(t *testing.T) {
 func TestImportAgent_CreateError(t *testing.T) {
 	createErr := &tidcommon.ServiceError{Code: "AGT-9996", Error: tidcommon.I18nMessage{DefaultValue: "create failed"}}
 	agentSvc := &errAgentService{
-		inner:     &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}},
+		inner:     &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}},
 		createErr: createErr,
 	}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{Content: agentYAML})
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: agentYAML})
 
 	require.Nil(t, svcErr)
 	require.Len(t, resp.Results, 1)
@@ -4199,7 +4338,7 @@ func TestImportAgent_FlowAliasRemapsFlowIDs(t *testing.T) {
 				byID:  map[string]*providers.CompleteFlowDefinition{},
 				byKey: map[string]*providers.CompleteFlowDefinition{},
 			}
-			agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}}
+			agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}}
 			svc := newImportService(
 				nil, nil, nil, flowSvc, nil, nil, nil, nil, nil, nil,
 				nil, nil, nil, nil, agentSvc, nil, nil, nil, nil, nil, discardingBus{})
@@ -4223,7 +4362,7 @@ func TestImportAgent_FlowAliasRemapsFlowIDs(t *testing.T) {
 				"",
 			}, "\n")
 
-			resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+			resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 			require.Nil(t, svcErr)
 			require.Len(t, resp.Results, 2)
@@ -4235,7 +4374,7 @@ func TestImportAgent_FlowAliasRemapsFlowIDs(t *testing.T) {
 }
 
 func TestImportAgent_StripsClientSecretForPublicAgentWithNoneAuthMethod(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}}
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc, nil, nil, nil, nil, nil,
 		discardingBus{})
@@ -4257,7 +4396,7 @@ func TestImportAgent_StripsClientSecretForPublicAgentWithNoneAuthMethod(t *testi
 		"",
 	}, "\n")
 
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, svcErr)
 	require.Len(t, resp.Results, 1)
@@ -4269,7 +4408,7 @@ func TestImportAgent_StripsClientSecretForPublicAgentWithNoneAuthMethod(t *testi
 }
 
 func TestImportAgent_StripsClientSecretForPrivateKeyJWTAgent(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}}
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}}
 	svc := newImportService(
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc, nil, nil, nil, nil, nil,
 		discardingBus{})
@@ -4294,7 +4433,7 @@ func TestImportAgent_StripsClientSecretForPrivateKeyJWTAgent(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, svcErr)
 	require.Len(t, resp.Results, 1)
@@ -4382,7 +4521,7 @@ func (f *fakeResourceServerService) CreateResource(
 
 func (f *fakeResourceServerService) GetResourceList(
 	_ context.Context, _ string, parentID *string, limit, offset int,
-) (*resource.ResourceList, *tidcommon.ServiceError) {
+) (*tidresource.ResourceList, *tidcommon.ServiceError) {
 	parent := ""
 	if parentID != nil {
 		parent = *parentID
@@ -4396,7 +4535,7 @@ func (f *fakeResourceServerService) GetResourceList(
 	}
 	start := min(offset, len(children))
 	end := min(offset+limit, len(children))
-	return &resource.ResourceList{
+	return &tidresource.ResourceList{
 		TotalResults: len(children),
 		StartIndex:   offset + 1,
 		Count:        end - start,
@@ -4412,12 +4551,12 @@ func (f *fakeResourceServerService) GetAllResourceList(
 
 func (f *fakeResourceServerService) GetActionList(
 	_ context.Context, _ string, resourceID *string, _ providers.ActionKind, _, _ int,
-) (*resource.ActionList, *tidcommon.ServiceError) {
+) (*tidresource.ActionList, *tidcommon.ServiceError) {
 	key := ""
 	if resourceID != nil {
 		key = *resourceID
 	}
-	return &resource.ActionList{Actions: f.storedActions[key]}, nil
+	return &tidresource.ActionList{Actions: f.storedActions[key]}, nil
 }
 
 func (f *fakeResourceServerService) DeleteResource(_ context.Context, _, id string) *tidcommon.ServiceError {
@@ -4449,7 +4588,7 @@ func (f *fakeResourceServerService) CreateAction(
 // TestImportRole_OUHandleResolved verifies that ou_handle on a role document is resolved
 // to ou_id via the OU service before the role create request is built.
 func TestImportRole_OUHandleResolved(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{
 		"ou-default": {ID: "ou-default", Handle: "default"},
 	}}
 	roleSvc := &fakeRoleService{}
@@ -4467,7 +4606,7 @@ func TestImportRole_OUHandleResolved(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -4479,7 +4618,7 @@ func TestImportRole_OUHandleResolved(t *testing.T) {
 // TestImportRole_OUHandleNotFound verifies that an unknown ou_handle on a role document
 // causes the import to fail with a clear error.
 func TestImportRole_OUHandleNotFound(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	roleSvc := &fakeRoleService{}
 	roleAssignmentSvc := &fakeRoleAssignmentService{}
 	svc := newImportService(
@@ -4495,7 +4634,7 @@ func TestImportRole_OUHandleNotFound(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -4506,7 +4645,7 @@ func TestImportRole_OUHandleNotFound(t *testing.T) {
 // TestImportRole_OUIDWinsOverHandle verifies that ou_id wins when both ou_id and ou_handle
 // are provided, and the OU service is never consulted.
 func TestImportRole_OUIDWinsOverHandle(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	roleSvc := &fakeRoleService{}
 	roleAssignmentSvc := &fakeRoleAssignmentService{}
 	svc := newImportService(
@@ -4523,7 +4662,7 @@ func TestImportRole_OUIDWinsOverHandle(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -4535,7 +4674,7 @@ func TestImportRole_OUIDWinsOverHandle(t *testing.T) {
 // TestImportGroup_OUHandleResolved verifies that ou_handle on a group document is resolved
 // to ou_id via the OU service before the group create request is built.
 func TestImportGroup_OUHandleResolved(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{
 		"ou-default": {ID: "ou-default", Handle: "default"},
 	}}
 	groupSvc := &fakeGroupService{}
@@ -4551,7 +4690,7 @@ func TestImportGroup_OUHandleResolved(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -4563,7 +4702,7 @@ func TestImportGroup_OUHandleResolved(t *testing.T) {
 // TestImportGroup_OUHandleNotFound verifies that an unknown ou_handle on a group document
 // causes the import to fail with a clear error.
 func TestImportGroup_OUHandleNotFound(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	groupSvc := &fakeGroupService{}
 	svc := newImportService(
 		nil, nil, nil, nil, ouSvc, nil, nil, nil, groupSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
@@ -4577,7 +4716,7 @@ func TestImportGroup_OUHandleNotFound(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -4588,7 +4727,7 @@ func TestImportGroup_OUHandleNotFound(t *testing.T) {
 // TestImportGroup_OUIDWinsOverHandle verifies that ou_id wins when both ou_id and ou_handle
 // are provided, and the OU service is never consulted.
 func TestImportGroup_OUIDWinsOverHandle(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	groupSvc := &fakeGroupService{}
 	svc := newImportService(
 		nil, nil, nil, nil, ouSvc, nil, nil, nil, groupSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
@@ -4603,7 +4742,7 @@ func TestImportGroup_OUIDWinsOverHandle(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -4615,7 +4754,7 @@ func TestImportGroup_OUIDWinsOverHandle(t *testing.T) {
 // TestImportUser_OUHandleResolved verifies that ou_handle on a user document is resolved
 // to ou_id via the OU service before the user create request is built.
 func TestImportUser_OUHandleResolved(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{
 		"ou-default": {ID: "ou-default", Handle: "default"},
 	}}
 	userSvc := &fakeUserService{}
@@ -4633,9 +4772,9 @@ func TestImportUser_OUHandleResolved(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(false)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)},
 	})
 
 	require.Nil(t, err)
@@ -4648,7 +4787,7 @@ func TestImportUser_OUHandleResolved(t *testing.T) {
 // TestImportUser_OUHandleNotFound verifies that an unknown ou_handle on a user document
 // causes the import to fail with a clear error.
 func TestImportUser_OUHandleNotFound(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	userSvc := &fakeUserService{}
 	svc := newImportService(
 		nil, nil, nil, nil, ouSvc, nil, nil, nil, nil, nil, nil, nil, userSvc, nil, nil, nil, nil, nil, nil, nil,
@@ -4664,7 +4803,7 @@ func TestImportUser_OUHandleNotFound(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -4675,7 +4814,7 @@ func TestImportUser_OUHandleNotFound(t *testing.T) {
 // TestImportUser_OUIDWinsOverHandle verifies that ou_id wins when both ou_id and ou_handle
 // are provided, and the OU service is never consulted.
 func TestImportUser_OUIDWinsOverHandle(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	userSvc := &fakeUserService{}
 	svc := newImportService(
 		nil, nil, nil, nil, ouSvc, nil, nil, nil, nil, nil, nil, nil, userSvc, nil, nil, nil, nil, nil, nil, nil,
@@ -4692,9 +4831,9 @@ func TestImportUser_OUIDWinsOverHandle(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(false)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)},
 	})
 
 	require.Nil(t, err)
@@ -4723,11 +4862,11 @@ func TestImportUser_StateIgnored(t *testing.T) {
 				nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, userSvc, nil, nil, nil, nil, nil, nil, nil,
 				discardingBus{})
 
-			var resp *ImportResponse
+			var resp *tidimporter.ImportResponse
 			var err *tidcommon.ServiceError
-			resp, err = svc.ImportResources(context.Background(), &ImportRequest{
+			resp, err = svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 				Content: tc.content,
-				Options: &ImportOptions{Upsert: boolPtr(false)},
+				Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)},
 			})
 
 			require.Nil(t, err)
@@ -4772,7 +4911,7 @@ func TestDocumentState(t *testing.T) {
 // TestImportResourceServer_OUHandleResolved verifies that ou_handle on a resource server
 // document is resolved to ou_id via the OU service before the create request is built.
 func TestImportResourceServer_OUHandleResolved(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{
 		"ou-default": {ID: "ou-default", Handle: "default"},
 	}}
 	rsSvc := &fakeResourceServerService{}
@@ -4791,9 +4930,9 @@ func TestImportResourceServer_OUHandleResolved(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(false)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)},
 	})
 
 	require.Nil(t, err)
@@ -4836,7 +4975,7 @@ func TestImportResourceServerReplaysItsSharingPolicies(t *testing.T) {
 	svc := newResourceServerImportServiceWithSharing(rsSvc, sharingSvc)
 
 	resp, err := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: resourceServerDocWithPolicies("rs-new")})
+		&tidimporter.ImportRequest{Content: resourceServerDocWithPolicies("rs-new")})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -4847,7 +4986,7 @@ func TestImportResourceServerReplaysItsSharingPolicies(t *testing.T) {
 	assert.Equal(t, "rs-new", sharingSvc.calls[0].resourceID)
 	assert.Equal(t, "owner-ou", sharingSvc.calls[0].owningOUID)
 	require.Len(t, sharingSvc.calls[0].policies, 1)
-	assert.Equal(t, sharing.ChildUnitsAll, sharingSvc.calls[0].policies[0].ChildUnits.Mode)
+	assert.Equal(t, tidsharing.ChildUnitsAll, sharingSvc.calls[0].policies[0].ChildUnits.Mode)
 }
 
 func TestImportResourceServerReplaysItsSharingPoliciesOnUpdate(t *testing.T) {
@@ -4855,9 +4994,9 @@ func TestImportResourceServerReplaysItsSharingPoliciesOnUpdate(t *testing.T) {
 	sharingSvc := &fakeSharingService{}
 	svc := newResourceServerImportServiceWithSharing(rsSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: resourceServerDocWithPolicies("rs-existing"),
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, err)
@@ -4879,10 +5018,10 @@ func TestImportResourceServerRemovesItsDroppedPoliciesBeforeWritingIt(t *testing
 	sharingSvc.onRemove = func() { updatedWhenRemoved = len(rsSvc.updated) }
 	svc := newResourceServerImportServiceWithSharing(rsSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content:         resourceServerDocWithPolicies("rs-existing"),
-		Options:         &ImportOptions{Upsert: boolPtr(true)},
-		SharingRemovals: []SharingPolicyRemoval{{ResourceType: "resource_server", ID: "rs-existing"}},
+		Options:         &tidimporter.ImportOptions{Upsert: boolPtr(true)},
+		SharingRemovals: []tidimporter.SharingPolicyRemoval{{ResourceType: "resource_server", ID: "rs-existing"}},
 	})
 
 	require.Nil(t, err)
@@ -4893,7 +5032,7 @@ func TestImportResourceServerRemovesItsDroppedPoliciesBeforeWritingIt(t *testing
 	require.Len(t, sharingSvc.removed, 1, "removed once, not again after the write")
 	assert.Equal(t, resource.ResourceServerSharingType, sharingSvc.removed[0].resourceType)
 	assert.Equal(t, []string{""}, sharingSvc.removed[0].initiators)
-	assert.Equal(t, []RemovedSharingPolicy{{PolicyID: "p-1", InitiatingOUID: "owner-ou"}},
+	assert.Equal(t, []tidimporter.RemovedSharingPolicy{{PolicyID: "p-1", InitiatingOUID: "owner-ou"}},
 		resp.Results[0].RemovedSharing)
 }
 
@@ -4904,10 +5043,10 @@ func TestImportResourceServerIsNotWrittenWhenItsDroppedPolicyCannotBeRemoved(t *
 		Err: &tidcommon.InternalServerError}}
 	svc := newResourceServerImportServiceWithSharing(rsSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content:         resourceServerDocWithPolicies("rs-existing"),
-		Options:         &ImportOptions{Upsert: boolPtr(true)},
-		SharingRemovals: []SharingPolicyRemoval{{ResourceType: "resource_server", ID: "rs-existing"}},
+		Options:         &tidimporter.ImportOptions{Upsert: boolPtr(true)},
+		SharingRemovals: []tidimporter.SharingPolicyRemoval{{ResourceType: "resource_server", ID: "rs-existing"}},
 	})
 
 	require.Nil(t, err)
@@ -4924,9 +5063,9 @@ func TestImportResourceServerUpdateFailsWhenPoliciesAreRefused(t *testing.T) {
 		Index: 0, InitiatingOUID: "owner-ou", Err: &sharing.ErrorInvalidRequestFormat}}
 	svc := newResourceServerImportServiceWithSharing(rsSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: resourceServerDocWithPolicies("rs-existing"),
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, err)
@@ -4945,7 +5084,7 @@ func TestImportResourceServerUndoesTheCreateWhenPoliciesAreRefused(t *testing.T)
 	svc := newResourceServerImportServiceWithSharing(rsSvc, sharingSvc)
 
 	resp, err := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: resourceServerDocWithPolicies("rs-new")})
+		&tidimporter.ImportRequest{Content: resourceServerDocWithPolicies("rs-new")})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -4961,7 +5100,7 @@ func TestImportResourceServerWithoutSharingAdapter(t *testing.T) {
 		discardingBus{})
 
 	resp, err := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: resourceServerDocWithPolicies("rs-new")})
+		&tidimporter.ImportRequest{Content: resourceServerDocWithPolicies("rs-new")})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -4996,7 +5135,7 @@ func TestParentsFirstEndsWithADuplicatePath(t *testing.T) {
 // as an export lists them newest first, is still created under that parent rather than at the top
 // level: the parent is written first, whatever the document's order.
 func TestImportResourceServer_ChildBeforeParent(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{
 		"ou-default": {ID: "ou-default", Handle: "default"},
 	}}
 	rsSvc := &fakeResourceServerService{}
@@ -5020,9 +5159,9 @@ func TestImportResourceServer_ChildBeforeParent(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(false)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)},
 	})
 
 	require.Nil(t, err)
@@ -5084,9 +5223,9 @@ func TestImportResourceServer_ReusesExistingResources(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(false)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)},
 	})
 
 	require.Nil(t, err)
@@ -5135,9 +5274,9 @@ func TestImportResourceServer_ConflictingResourceNotListed(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(false)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)},
 	})
 
 	require.Nil(t, err)
@@ -5172,9 +5311,9 @@ func TestImportResourceServer_SameHandleUnderDifferentParents(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(false)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)},
 	})
 
 	require.Nil(t, err)
@@ -5231,9 +5370,9 @@ func TestImportResourceServer_UpsertAddsResourcesUnderExistingRoot(t *testing.T)
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, err)
@@ -5293,9 +5432,9 @@ func TestImportResourceServer_UpsertAddsActionsToExistingResource(t *testing.T) 
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, err)
@@ -5317,9 +5456,9 @@ func TestImportResourceServer_UpsertOfAMissingServerAttemptsNoUpdate(t *testing.
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, rsSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: resource_server\nid: rs-new\nname: New\nidentifier: new-rs\nouId: ou-explicit\n",
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, err)
@@ -5383,9 +5522,9 @@ func TestImportResourceServer_ServerActions(t *testing.T) {
 				"  - { name: Existing, handle: existing }",
 			}, append(tc.resources, "")...), "\n")
 
-			resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+			resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 				Content: content,
-				Options: &ImportOptions{Upsert: boolPtr(false)},
+				Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)},
 			})
 
 			require.Nil(t, err)
@@ -5421,9 +5560,9 @@ func TestImportResourceServer_ServerActionError(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(false)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)},
 	})
 
 	require.Nil(t, err)
@@ -5436,7 +5575,7 @@ func TestImportResourceServer_ServerActionError(t *testing.T) {
 // TestImportResourceServer_OUHandleNotFound verifies that an unknown ou_handle on a resource
 // server document causes the import to fail with a clear error.
 func TestImportResourceServer_OUHandleNotFound(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	rsSvc := &fakeResourceServerService{}
 	svc := newImportService(
 		nil, nil, nil, nil, ouSvc, nil, nil, nil, nil, rsSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
@@ -5453,7 +5592,7 @@ func TestImportResourceServer_OUHandleNotFound(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -5464,7 +5603,7 @@ func TestImportResourceServer_OUHandleNotFound(t *testing.T) {
 // TestImportResourceServer_OUIDWinsOverHandle verifies that ou_id wins when both ou_id and
 // ou_handle are provided, and the OU service is never consulted.
 func TestImportResourceServer_OUIDWinsOverHandle(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	rsSvc := &fakeResourceServerService{}
 	svc := newImportService(
 		nil, nil, nil, nil, ouSvc, nil, nil, nil, nil, rsSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
@@ -5482,9 +5621,9 @@ func TestImportResourceServer_OUIDWinsOverHandle(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(false)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)},
 	})
 
 	require.Nil(t, err)
@@ -5515,9 +5654,9 @@ func TestImportResources_IDPPropertiesArePassedToService(t *testing.T) {
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{Target: importTargetRuntime},
 	})
 
 	require.Nil(t, err)
@@ -5562,9 +5701,9 @@ func TestImportResources_IDPUpsertUpdatePropertiesArePassedToService(t *testing.
 		"",
 	}, "\n")
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true), Target: importTargetRuntime},
 	})
 
 	require.Nil(t, err)
@@ -5610,7 +5749,7 @@ func (s *ImportNotificationTemplateTestSuite) newService(adapter notificationTem
 // expectValidateSucceeds stubs the validation the importer always runs before the handle lookup.
 func (s *ImportNotificationTemplateTestSuite) expectValidateSucceeds() {
 	s.mockAdapter.EXPECT().
-		ValidateTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail, mock.Anything).
+		ValidateTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, mock.Anything).
 		Return(nil).Once()
 }
 
@@ -5659,17 +5798,17 @@ func (s *ImportNotificationTemplateTestSuite) TestCreate() {
 	// Empty options default to upsert enabled, so the importer looks the handle up (a miss) before creating.
 	s.expectValidateSucceeds()
 	s.mockAdapter.EXPECT().
-		GetTemplateByHandle(mock.Anything, notificationtemplate.ChannelTypeEmail, "user-invite").
+		GetTemplateByHandle(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "user-invite").
 		Return(nil, &notificationtemplate.ErrorTemplateNotFound).Once()
-	s.mockAdapter.EXPECT().CreateTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail,
-		mock.MatchedBy(func(req notificationtemplate.CreateTemplateRequest) bool {
+	s.mockAdapter.EXPECT().CreateTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+		mock.MatchedBy(func(req tidnotificationtemplate.CreateTemplateRequest) bool {
 			return req.Handle == "user-invite" &&
 				req.Content.Subject == "Welcome" &&
 				req.Content.Body == "<p>{{ctx(inviteLink)}}</p>"
-		})).Return(&notificationtemplate.Template{ID: "new-user-invite", Handle: "user-invite"}, nil).Once()
+		})).Return(&tidnotificationtemplate.Template{ID: "new-user-invite", Handle: "user-invite"}, nil).Once()
 
 	outcome := s.svc.importNotificationTemplate(
-		s.ctx, parseFirstDoc(s.T()), &ImportOptions{}, false)
+		s.ctx, parseFirstDoc(s.T()), &tidimporter.ImportOptions{}, false)
 
 	s.Equal(statusSuccess, outcome.Status)
 	s.Equal(operationCreate, outcome.Operation)
@@ -5690,15 +5829,15 @@ content:
 	s.Require().NoError(err)
 	s.expectValidateSucceeds()
 	s.mockAdapter.EXPECT().
-		GetTemplateByHandle(mock.Anything, notificationtemplate.ChannelTypeEmail, "user-invite").
+		GetTemplateByHandle(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "user-invite").
 		Return(nil, &notificationtemplate.ErrorTemplateNotFound).Once()
-	s.mockAdapter.EXPECT().CreateTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail,
-		mock.MatchedBy(func(req notificationtemplate.CreateTemplateRequest) bool {
+	s.mockAdapter.EXPECT().CreateTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+		mock.MatchedBy(func(req tidnotificationtemplate.CreateTemplateRequest) bool {
 			return req.ID == "01900000-0000-7000-8000-0000000000a0"
-		})).Return(&notificationtemplate.Template{ID: "01900000-0000-7000-8000-0000000000a0",
+		})).Return(&tidnotificationtemplate.Template{ID: "01900000-0000-7000-8000-0000000000a0",
 		Handle: "user-invite"}, nil).Once()
 
-	outcome := s.svc.importNotificationTemplate(s.ctx, doc[0], &ImportOptions{}, false)
+	outcome := s.svc.importNotificationTemplate(s.ctx, doc[0], &tidimporter.ImportOptions{}, false)
 
 	s.Equal(statusSuccess, outcome.Status)
 	s.Equal("01900000-0000-7000-8000-0000000000a0", outcome.ResourceID)
@@ -5720,22 +5859,22 @@ content:
 `)
 	s.Require().NoError(err)
 	s.mockAdapter.EXPECT().
-		ValidateTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail,
-			mock.MatchedBy(func(req notificationtemplate.CreateTemplateRequest) bool {
+		ValidateTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+			mock.MatchedBy(func(req tidnotificationtemplate.CreateTemplateRequest) bool {
 				return req.ProjectID == importedProjectID
 			})).
 		Return(nil).Once()
 	s.mockAdapter.EXPECT().
-		GetTemplateByHandle(mock.Anything, notificationtemplate.ChannelTypeEmail, "user-invite").
-		Return(&notificationtemplate.Template{ID: "existing-id", Handle: "user-invite"}, nil).Once()
+		GetTemplateByHandle(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "user-invite").
+		Return(&tidnotificationtemplate.Template{ID: "existing-id", Handle: "user-invite"}, nil).Once()
 	s.mockAdapter.EXPECT().
-		UpdateTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail, "existing-id",
-			mock.MatchedBy(func(req notificationtemplate.UpdateTemplateRequest) bool {
+		UpdateTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "existing-id",
+			mock.MatchedBy(func(req tidnotificationtemplate.UpdateTemplateRequest) bool {
 				return req.ProjectID == importedProjectID
 			})).
-		Return(&notificationtemplate.Template{ID: "existing-id", Handle: "user-invite"}, nil).Once()
+		Return(&tidnotificationtemplate.Template{ID: "existing-id", Handle: "user-invite"}, nil).Once()
 
-	outcome := s.svc.importNotificationTemplate(s.ctx, doc[0], &ImportOptions{Upsert: boolPtr(true)}, false)
+	outcome := s.svc.importNotificationTemplate(s.ctx, doc[0], &tidimporter.ImportOptions{Upsert: boolPtr(true)}, false)
 
 	s.Equal(statusSuccess, outcome.Status)
 	s.Equal(operationUpdate, outcome.Operation)
@@ -5744,31 +5883,33 @@ content:
 // A template exported before templates had projects names none; an upsert of an existing one keeps its project.
 func (s *ImportNotificationTemplateTestSuite) TestUpsertWithoutProjectKeepsTheStoredProject() {
 	s.mockAdapter.EXPECT().
-		ValidateTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail,
-			mock.MatchedBy(func(req notificationtemplate.CreateTemplateRequest) bool { return req.ProjectID == "" })).
+		ValidateTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+			mock.MatchedBy(func(req tidnotificationtemplate.CreateTemplateRequest) bool { return req.ProjectID == "" }),
+		).
 		Return(&notificationtemplate.ErrorProjectRequired).Once()
 	s.mockAdapter.EXPECT().
-		ValidateTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail,
-			mock.MatchedBy(func(req notificationtemplate.CreateTemplateRequest) bool {
+		ValidateTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+			mock.MatchedBy(func(req tidnotificationtemplate.CreateTemplateRequest) bool {
 				return req.ProjectID == importedProjectID
 			})).
 		Return(nil).Once()
 	s.mockAdapter.EXPECT().
-		GetTemplateByHandle(mock.Anything, notificationtemplate.ChannelTypeEmail, "user-invite").
-		Return(&notificationtemplate.Template{
+		GetTemplateByHandle(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "user-invite").
+		Return(&tidnotificationtemplate.Template{
 			ID: "existing-id", Handle: "user-invite", ProjectID: importedProjectID,
 		}, nil).
 		Twice()
 	s.mockAdapter.EXPECT().
-		UpdateTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail, "existing-id",
-			mock.MatchedBy(func(req notificationtemplate.UpdateTemplateRequest) bool { return req.ProjectID == "" })).
-		Return(&notificationtemplate.Template{
+		UpdateTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "existing-id",
+			mock.MatchedBy(func(req tidnotificationtemplate.UpdateTemplateRequest) bool { return req.ProjectID == "" }),
+		).
+		Return(&tidnotificationtemplate.Template{
 			ID: "existing-id", Handle: "user-invite", ProjectID: importedProjectID,
 		}, nil).
 		Once()
 
 	outcome := s.svc.importNotificationTemplate(
-		s.ctx, parseFirstDoc(s.T()), &ImportOptions{Upsert: boolPtr(true)}, false)
+		s.ctx, parseFirstDoc(s.T()), &tidimporter.ImportOptions{Upsert: boolPtr(true)}, false)
 
 	s.Equal(statusSuccess, outcome.Status)
 	s.Equal(operationUpdate, outcome.Operation)
@@ -5777,14 +5918,14 @@ func (s *ImportNotificationTemplateTestSuite) TestUpsertWithoutProjectKeepsTheSt
 // A new template that names no project is still refused where one is required.
 func (s *ImportNotificationTemplateTestSuite) TestUpsertWithoutProjectOfNewTemplateFails() {
 	s.mockAdapter.EXPECT().
-		ValidateTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail, mock.Anything).
+		ValidateTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, mock.Anything).
 		Return(&notificationtemplate.ErrorProjectRequired).Once()
 	s.mockAdapter.EXPECT().
-		GetTemplateByHandle(mock.Anything, notificationtemplate.ChannelTypeEmail, "user-invite").
+		GetTemplateByHandle(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "user-invite").
 		Return(nil, &notificationtemplate.ErrorTemplateNotFound).Once()
 
 	outcome := s.svc.importNotificationTemplate(
-		s.ctx, parseFirstDoc(s.T()), &ImportOptions{Upsert: boolPtr(true)}, false)
+		s.ctx, parseFirstDoc(s.T()), &tidimporter.ImportOptions{Upsert: boolPtr(true)}, false)
 
 	s.Equal(statusFailed, outcome.Status)
 	s.Equal(notificationtemplate.ErrorProjectRequired.Code, outcome.Code)
@@ -5793,14 +5934,14 @@ func (s *ImportNotificationTemplateTestSuite) TestUpsertWithoutProjectOfNewTempl
 func (s *ImportNotificationTemplateTestSuite) TestUpsertUpdatesExisting() {
 	s.expectValidateSucceeds()
 	s.mockAdapter.EXPECT().
-		GetTemplateByHandle(mock.Anything, notificationtemplate.ChannelTypeEmail, "user-invite").
-		Return(&notificationtemplate.Template{ID: "existing-id", Handle: "user-invite"}, nil).Once()
+		GetTemplateByHandle(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "user-invite").
+		Return(&tidnotificationtemplate.Template{ID: "existing-id", Handle: "user-invite"}, nil).Once()
 	s.mockAdapter.EXPECT().
-		UpdateTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail, "existing-id", mock.Anything).
-		Return(&notificationtemplate.Template{ID: "existing-id", Handle: "user-invite"}, nil).Once()
+		UpdateTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "existing-id", mock.Anything).
+		Return(&tidnotificationtemplate.Template{ID: "existing-id", Handle: "user-invite"}, nil).Once()
 
 	outcome := s.svc.importNotificationTemplate(
-		s.ctx, parseFirstDoc(s.T()), &ImportOptions{Upsert: boolPtr(true)}, false)
+		s.ctx, parseFirstDoc(s.T()), &tidimporter.ImportOptions{Upsert: boolPtr(true)}, false)
 
 	s.Equal(statusSuccess, outcome.Status)
 	s.Equal(operationUpdate, outcome.Operation)
@@ -5811,11 +5952,11 @@ func (s *ImportNotificationTemplateTestSuite) TestUpsertRejectsOUChange() {
 	// so the update is rejected rather than silently keeping ou-a.
 	s.expectValidateSucceeds()
 	s.mockAdapter.EXPECT().
-		GetTemplateByHandle(mock.Anything, notificationtemplate.ChannelTypeEmail, "user-invite").
-		Return(&notificationtemplate.Template{ID: "existing-id", Handle: "user-invite", OUID: "ou-a"}, nil).Once()
+		GetTemplateByHandle(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "user-invite").
+		Return(&tidnotificationtemplate.Template{ID: "existing-id", Handle: "user-invite", OUID: "ou-a"}, nil).Once()
 
 	outcome := s.svc.importNotificationTemplate(
-		s.ctx, parseFirstDocWithOU(s.T()), &ImportOptions{Upsert: boolPtr(true)}, false)
+		s.ctx, parseFirstDocWithOU(s.T()), &tidimporter.ImportOptions{Upsert: boolPtr(true)}, false)
 
 	s.Equal(statusFailed, outcome.Status)
 	s.Equal(operationUpdate, outcome.Operation)
@@ -5826,11 +5967,11 @@ func (s *ImportNotificationTemplateTestSuite) TestDryRunRejectsOUChange() {
 	// A dry run predicts the same immutable-OU rejection the real apply would hit.
 	s.expectValidateSucceeds()
 	s.mockAdapter.EXPECT().
-		GetTemplateByHandle(mock.Anything, notificationtemplate.ChannelTypeEmail, "user-invite").
-		Return(&notificationtemplate.Template{ID: "existing-id", Handle: "user-invite", OUID: "ou-a"}, nil).Once()
+		GetTemplateByHandle(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "user-invite").
+		Return(&tidnotificationtemplate.Template{ID: "existing-id", Handle: "user-invite", OUID: "ou-a"}, nil).Once()
 
 	outcome := s.svc.importNotificationTemplate(
-		s.ctx, parseFirstDocWithOU(s.T()), &ImportOptions{Upsert: boolPtr(true)}, true)
+		s.ctx, parseFirstDocWithOU(s.T()), &tidimporter.ImportOptions{Upsert: boolPtr(true)}, true)
 
 	s.Equal(statusFailed, outcome.Status)
 	s.Equal(operationUpdate, outcome.Operation)
@@ -5839,11 +5980,11 @@ func (s *ImportNotificationTemplateTestSuite) TestDryRunRejectsOUChange() {
 
 func (s *ImportNotificationTemplateTestSuite) TestConflictWithoutUpsertFails() {
 	s.expectValidateSucceeds()
-	s.mockAdapter.EXPECT().CreateTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail, mock.Anything).
+	s.mockAdapter.EXPECT().CreateTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, mock.Anything).
 		Return(nil, &notificationtemplate.ErrorTemplateHandleConflict).Once()
 
 	outcome := s.svc.importNotificationTemplate(
-		s.ctx, parseFirstDoc(s.T()), &ImportOptions{Upsert: boolPtr(false)}, false)
+		s.ctx, parseFirstDoc(s.T()), &tidimporter.ImportOptions{Upsert: boolPtr(false)}, false)
 
 	s.Equal(statusFailed, outcome.Status)
 }
@@ -5852,7 +5993,7 @@ func (s *ImportNotificationTemplateTestSuite) TestNoAdapter() {
 	svc := s.newService(nil)
 
 	outcome := svc.importNotificationTemplate(
-		s.ctx, parseFirstDoc(s.T()), &ImportOptions{}, false)
+		s.ctx, parseFirstDoc(s.T()), &tidimporter.ImportOptions{}, false)
 
 	s.Equal(statusFailed, outcome.Status)
 }
@@ -5860,11 +6001,11 @@ func (s *ImportNotificationTemplateTestSuite) TestNoAdapter() {
 func (s *ImportNotificationTemplateTestSuite) TestDryRunReportsCreateWithoutWriting() {
 	s.expectValidateSucceeds()
 	s.mockAdapter.EXPECT().
-		GetTemplateByHandle(mock.Anything, notificationtemplate.ChannelTypeEmail, "user-invite").
+		GetTemplateByHandle(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "user-invite").
 		Return(nil, &notificationtemplate.ErrorTemplateNotFound).Once()
 
 	outcome := s.svc.importNotificationTemplate(
-		s.ctx, parseFirstDoc(s.T()), &ImportOptions{}, true)
+		s.ctx, parseFirstDoc(s.T()), &tidimporter.ImportOptions{}, true)
 
 	s.Equal(statusSuccess, outcome.Status)
 	s.Equal(operationCreate, outcome.Operation)
@@ -5873,11 +6014,11 @@ func (s *ImportNotificationTemplateTestSuite) TestDryRunReportsCreateWithoutWrit
 func (s *ImportNotificationTemplateTestSuite) TestDryRunReportsUpdateForExisting() {
 	s.expectValidateSucceeds()
 	s.mockAdapter.EXPECT().
-		GetTemplateByHandle(mock.Anything, notificationtemplate.ChannelTypeEmail, "user-invite").
-		Return(&notificationtemplate.Template{ID: "existing-id", Handle: "user-invite"}, nil).Once()
+		GetTemplateByHandle(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "user-invite").
+		Return(&tidnotificationtemplate.Template{ID: "existing-id", Handle: "user-invite"}, nil).Once()
 
 	outcome := s.svc.importNotificationTemplate(
-		s.ctx, parseFirstDoc(s.T()), &ImportOptions{Upsert: boolPtr(true)}, true)
+		s.ctx, parseFirstDoc(s.T()), &tidimporter.ImportOptions{Upsert: boolPtr(true)}, true)
 
 	s.Equal(statusSuccess, outcome.Status)
 	s.Equal(operationUpdate, outcome.Operation)
@@ -5888,19 +6029,19 @@ func (s *ImportNotificationTemplateTestSuite) TestUpsertResolvesHandleAfterCreat
 	// inserted concurrently; the retry lookup then resolves it and the importer falls back to an update.
 	s.expectValidateSucceeds()
 	s.mockAdapter.EXPECT().
-		GetTemplateByHandle(mock.Anything, notificationtemplate.ChannelTypeEmail, "user-invite").
+		GetTemplateByHandle(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "user-invite").
 		Return(nil, &notificationtemplate.ErrorTemplateNotFound).Once()
-	s.mockAdapter.EXPECT().CreateTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail, mock.Anything).
+	s.mockAdapter.EXPECT().CreateTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, mock.Anything).
 		Return(nil, &notificationtemplate.ErrorTemplateHandleConflict).Once()
 	s.mockAdapter.EXPECT().
-		GetTemplateByHandle(mock.Anything, notificationtemplate.ChannelTypeEmail, "user-invite").
-		Return(&notificationtemplate.Template{ID: "existing-user-invite", Handle: "user-invite"}, nil).Once()
+		GetTemplateByHandle(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "user-invite").
+		Return(&tidnotificationtemplate.Template{ID: "existing-user-invite", Handle: "user-invite"}, nil).Once()
 	s.mockAdapter.EXPECT().
-		UpdateTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail, "existing-user-invite", mock.Anything).
-		Return(&notificationtemplate.Template{ID: "existing-user-invite", Handle: "user-invite"}, nil).Once()
+		UpdateTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "existing-user-invite", mock.Anything).
+		Return(&tidnotificationtemplate.Template{ID: "existing-user-invite", Handle: "user-invite"}, nil).Once()
 
 	outcome := s.svc.importNotificationTemplate(
-		s.ctx, parseFirstDoc(s.T()), &ImportOptions{Upsert: boolPtr(true)}, false)
+		s.ctx, parseFirstDoc(s.T()), &tidimporter.ImportOptions{Upsert: boolPtr(true)}, false)
 
 	s.Equal(statusSuccess, outcome.Status)
 	s.Equal(operationUpdate, outcome.Operation)
@@ -5911,11 +6052,11 @@ func (s *ImportNotificationTemplateTestSuite) TestDryRunReportsConflictForExisti
 	// dry run must predict that failure rather than reporting a create success.
 	s.expectValidateSucceeds()
 	s.mockAdapter.EXPECT().
-		GetTemplateByHandle(mock.Anything, notificationtemplate.ChannelTypeEmail, "user-invite").
-		Return(&notificationtemplate.Template{ID: "existing-id", Handle: "user-invite"}, nil).Once()
+		GetTemplateByHandle(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "user-invite").
+		Return(&tidnotificationtemplate.Template{ID: "existing-id", Handle: "user-invite"}, nil).Once()
 
 	outcome := s.svc.importNotificationTemplate(
-		s.ctx, parseFirstDoc(s.T()), &ImportOptions{Upsert: boolPtr(false)}, true)
+		s.ctx, parseFirstDoc(s.T()), &tidimporter.ImportOptions{Upsert: boolPtr(false)}, true)
 
 	s.Equal(statusFailed, outcome.Status)
 	s.Equal(notificationtemplate.ErrorTemplateHandleConflict.Code, outcome.Code)
@@ -5924,11 +6065,11 @@ func (s *ImportNotificationTemplateTestSuite) TestDryRunReportsConflictForExisti
 func (s *ImportNotificationTemplateTestSuite) TestDryRunReportsValidationFailure() {
 	// Validation that the real apply would run fails, so the dry run must report the failure.
 	s.mockAdapter.EXPECT().
-		ValidateTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail, mock.Anything).
+		ValidateTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, mock.Anything).
 		Return(&notificationtemplate.ErrorMissingSubject).Once()
 
 	outcome := s.svc.importNotificationTemplate(
-		s.ctx, parseFirstDoc(s.T()), &ImportOptions{}, true)
+		s.ctx, parseFirstDoc(s.T()), &tidimporter.ImportOptions{}, true)
 
 	s.Equal(statusFailed, outcome.Status)
 	s.Equal(notificationtemplate.ErrorMissingSubject.Code, outcome.Code)
@@ -5940,16 +6081,20 @@ func (s *ImportNotificationTemplateTestSuite) TestDryRunReportsValidationFailure
 func (s *ImportNotificationTemplateTestSuite) TestImportResourcesCreatesTemplate() {
 	s.expectValidateSucceeds()
 	s.mockAdapter.EXPECT().
-		GetTemplateByHandle(mock.Anything, notificationtemplate.ChannelTypeEmail, "user-invite").
+		GetTemplateByHandle(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "user-invite").
 		Return(nil, &notificationtemplate.ErrorTemplateNotFound).Once()
-	s.mockAdapter.EXPECT().CreateTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail,
-		mock.MatchedBy(func(req notificationtemplate.CreateTemplateRequest) bool {
+	s.mockAdapter.EXPECT().CreateTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
+		mock.MatchedBy(func(req tidnotificationtemplate.CreateTemplateRequest) bool {
 			return req.Handle == "user-invite"
-		})).Return(&notificationtemplate.Template{ID: "new-user-invite", Handle: "user-invite"}, nil).Once()
+		})).Return(&tidnotificationtemplate.Template{ID: "new-user-invite", Handle: "user-invite"}, nil).Once()
 
-	resp, err := s.svc.ImportResources(s.ctx, &ImportRequest{
+	resp, err := s.svc.ImportResources(s.ctx, &tidimporter.ImportRequest{
 		Content: emailTemplateDoc,
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 
 	s.Require().Nil(err)
@@ -5984,7 +6129,7 @@ func TestImportApplicationAppliesSharingPolicies(t *testing.T) {
 	svc := newTestImportServiceWithSharing(appSvc, sharingSvc)
 
 	resp, err := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: appDocWithPolicies("app-1", "owner-ou")})
+		&tidimporter.ImportRequest{Content: appDocWithPolicies("app-1", "owner-ou")})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -6005,7 +6150,7 @@ func TestImportApplicationWithoutPoliciesAsksTheAdapterNothing(t *testing.T) {
 	content := strings.Join([]string{
 		"resource_type: application", "id: app-2", "name: App Two", "type: m2m", "ouId: owner-ou", "",
 	}, "\n")
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	assert.Equal(t, statusSuccess, resp.Results[0].Status)
@@ -6023,9 +6168,9 @@ func TestImportApplicationReplaysAgainstTheStoredOwner(t *testing.T) {
 	svc := newTestImportServiceWithSharing(appSvc, sharingSvc)
 
 	upsert := true
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: appDocWithPolicies("app-3", "an-ou-the-document-named"),
-		Options: &ImportOptions{Upsert: &upsert},
+		Options: &tidimporter.ImportOptions{Upsert: &upsert},
 	})
 
 	require.Nil(t, err)
@@ -6043,7 +6188,7 @@ func TestImportApplicationUndoesTheCreateWhenPoliciesAreRefused(t *testing.T) {
 	svc := newTestImportServiceWithSharing(appSvc, sharingSvc)
 
 	resp, err := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: appDocWithPolicies("app-4", "owner-ou")})
+		&tidimporter.ImportRequest{Content: appDocWithPolicies("app-4", "owner-ou")})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -6060,7 +6205,7 @@ func TestImportApplicationNamesTheRefusedPolicy(t *testing.T) {
 	svc := newTestImportServiceWithSharing(appSvc, sharingSvc)
 
 	resp, _ := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: appDocWithPolicies("app-5", "owner-ou")})
+		&tidimporter.ImportRequest{Content: appDocWithPolicies("app-5", "owner-ou")})
 
 	require.Len(t, resp.Results, 1)
 	assert.Equal(t, sharing.ErrorInvalidRequestFormat.Code, resp.Results[0].Code)
@@ -6077,7 +6222,7 @@ func TestImportApplicationRefusesPoliciesWithoutASharingAdapter(t *testing.T) {
 	svc := newTestImportService(appSvc)
 
 	resp, _ := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: appDocWithPolicies("app-6", "owner-ou")})
+		&tidimporter.ImportRequest{Content: appDocWithPolicies("app-6", "owner-ou")})
 
 	require.Len(t, resp.Results, 1)
 	assert.Equal(t, statusFailed, resp.Results[0].Status)
@@ -6120,8 +6265,8 @@ func TestImportUserAppliesSharingPolicies(t *testing.T) {
 	sharingSvc := &fakeSharingService{}
 	svc := newTestUserImportWithSharing(userSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Content: userDocWithPolicies("user-1"), Options: &ImportOptions{Upsert: boolPtr(false)}})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Content: userDocWithPolicies("user-1"), Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)}})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -6138,8 +6283,8 @@ func TestImportUserReplaysPoliciesOnUpdate(t *testing.T) {
 	sharingSvc := &fakeSharingService{}
 	svc := newTestUserImportWithSharing(&fakeUserService{existing: map[string]bool{"user-2": true}}, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Content: userDocWithPolicies("user-2"), Options: &ImportOptions{Upsert: boolPtr(true)}})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Content: userDocWithPolicies("user-2"), Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)}})
 
 	require.Nil(t, err)
 	assert.Equal(t, statusSuccess, resp.Results[0].Status)
@@ -6157,7 +6302,7 @@ func TestImportUserWithoutPoliciesAsksTheAdapterNothing(t *testing.T) {
 		"resource_type: user", "id: user-3", "type: person", "ouId: ou-1", "attributes:", "  username: u3", "",
 	}, "\n")
 	resp, err := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: content, Options: &ImportOptions{Upsert: boolPtr(false)}})
+		&tidimporter.ImportRequest{Content: content, Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)}})
 
 	require.Nil(t, err)
 	assert.Equal(t, statusSuccess, resp.Results[0].Status)
@@ -6170,8 +6315,8 @@ func TestImportUserReportsAWholeChangeRefusalWithoutAPolicy(t *testing.T) {
 		Err: &sharing.ErrorSharingChangedDuringRevocation, Whole: true}}
 	svc := newTestUserImportWithSharing(&fakeUserService{}, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Content: userDocWithPolicies("user-5"), Options: &ImportOptions{Upsert: boolPtr(false)}})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Content: userDocWithPolicies("user-5"), Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)}})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -6187,8 +6332,8 @@ func TestImportUserUndoesTheCreateWhenPoliciesAreRefused(t *testing.T) {
 		Index: 0, InitiatingOUID: "ou-1", Err: &sharing.ErrorInvalidRequestFormat}}
 	svc := newTestUserImportWithSharing(userSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Content: userDocWithPolicies("user-4"), Options: &ImportOptions{Upsert: boolPtr(false)}})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Content: userDocWithPolicies("user-4"), Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)}})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -6286,9 +6431,10 @@ func (s *ImportGroupMemberOrderTestSuite) TestGroupMembersAreAddedAfterTheUsersT
 	groups := newGroupAdapterMock(s.T())
 	users := newUserAdapterMock(s.T())
 	groups.EXPECT().CreateGroup(mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, req group.CreateGroupRequest) (*group.Group, *tidcommon.ServiceError) {
+		RunAndReturn(func(_ context.Context, req tidgroup.CreateGroupRequest) (*tidgroup.Group,
+			*tidcommon.ServiceError) {
 			order = append(order, "group created")
-			return &group.Group{ID: req.ID, Name: req.Name}, nil
+			return &tidgroup.Group{ID: req.ID, Name: req.Name}, nil
 		})
 	users.EXPECT().CreateUser(mock.Anything, mock.Anything).
 		RunAndReturn(func(_ context.Context, u *providers.User) (*providers.User, *tidcommon.ServiceError) {
@@ -6296,9 +6442,9 @@ func (s *ImportGroupMemberOrderTestSuite) TestGroupMembersAreAddedAfterTheUsersT
 			return u, nil
 		})
 	groups.EXPECT().AddGroupMembers(mock.Anything, "group-new", mock.Anything).
-		RunAndReturn(func(context.Context, string, []group.Member) (*group.Group, *tidcommon.ServiceError) {
+		RunAndReturn(func(context.Context, string, []tidgroup.Member) (*tidgroup.Group, *tidcommon.ServiceError) {
 			order = append(order, "members added")
-			return &group.Group{}, nil
+			return &tidgroup.Group{}, nil
 		})
 	svc := newImportService(
 		nil, nil, nil, nil, nil, nil, nil, nil, groups, nil, nil, nil, users, nil, nil, nil, nil, nil, nil, nil,
@@ -6312,7 +6458,7 @@ func (s *ImportGroupMemberOrderTestSuite) TestGroupMembersAreAddedAfterTheUsersT
 	}, "\n")
 
 	resp, err := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: content, Options: &ImportOptions{Upsert: boolPtr(false)}})
+		&tidimporter.ImportRequest{Content: content, Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)}})
 
 	s.Require().Nil(err)
 	s.Equal(2, resp.Summary.Imported)
@@ -6338,7 +6484,7 @@ func (s *ImportUserMandatedRolesTestSuite) TestImportUserMandatingARoleInTheSame
 	sharingSvc := &fakeSharingService{refuse: func(call sharingReplayCall) *sharing.PolicyReplayError {
 		for ouID, roleIDs := range mandatedIn(call) {
 			for _, roleID := range roleIDs {
-				imported := func(r role.RoleCreationDetail) bool { return r.ID == roleID }
+				imported := func(r tidrole.RoleCreationDetail) bool { return r.ID == roleID }
 				if !slices.ContainsFunc(roleSvc.created, imported) {
 					return &sharing.PolicyReplayError{
 						InitiatingOUID: call.owningOUID, Err: &role.ErrorMandatedRoleNotInOU}
@@ -6363,7 +6509,7 @@ func (s *ImportUserMandatedRolesTestSuite) TestImportUserMandatingARoleInTheSame
 	}, "\n")
 
 	resp, err := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: content, Options: &ImportOptions{Upsert: boolPtr(false)}})
+		&tidimporter.ImportRequest{Content: content, Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)}})
 
 	s.Require().Nil(err)
 	s.Assert().Equal(2, resp.Summary.Imported)
@@ -6385,8 +6531,13 @@ func (s *ImportUserMandatedRolesTestSuite) TestImportUserMandatedRolesRefusedUnd
 	sharingSvc := refuseMandates()
 	svc := newTestUserImportWithSharing(userSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: mandatingUserDoc("user-6", "role-a"), Options: &ImportOptions{Upsert: boolPtr(false)}})
+	resp, err := svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{
+			Content: mandatingUserDoc("user-6", "role-a"),
+			Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)},
+		},
+	)
 
 	s.Require().Nil(err)
 	s.Require().Len(sharingSvc.calls, 2)
@@ -6408,8 +6559,13 @@ func (s *ImportUserMandatedRolesTestSuite) TestImportExistingUserDefersItsMandat
 	sharingSvc := refuseMandates()
 	svc := newTestUserImportWithSharing(userSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: mandatingUserDoc("user-8", "role-a"), Options: &ImportOptions{Upsert: boolPtr(true)}})
+	resp, err := svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{
+			Content: mandatingUserDoc("user-8", "role-a"),
+			Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
+		},
+	)
 
 	s.Require().Nil(err)
 	s.Require().Len(sharingSvc.calls, 1)
@@ -6429,26 +6585,31 @@ func (s *ImportUserMandatedRolesTestSuite) TestImportExistingUserReportsRemovals
 		{PolicyID: "p-1", InitiatingOUID: "ou-child", Reshare: true}}}}
 	svc := newTestUserImportWithSharing(userSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: mandatingUserDoc("user-8", "role-a"), Options: &ImportOptions{Upsert: boolPtr(true)}})
+	resp, err := svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{
+			Content: mandatingUserDoc("user-8", "role-a"),
+			Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
+		},
+	)
 
 	s.Require().Nil(err)
 	s.Require().Len(resp.Results, 1)
 	s.Assert().Equal(statusSuccess, resp.Results[0].Status)
-	s.Assert().Equal([]RemovedSharingPolicy{{PolicyID: "p-1", InitiatingOUID: "ou-child", Reshare: true}},
+	s.Assert().Equal([]tidimporter.RemovedSharingPolicy{{PolicyID: "p-1", InitiatingOUID: "ou-child", Reshare: true}},
 		resp.Results[0].RemovedSharing)
 }
 
 // Stripping the roles for the first replay leaves the document's own policies as they were.
 func (s *ImportUserMandatedRolesTestSuite) TestWithoutMandatedRolesCopies() {
 	roles := []string{"role-a"}
-	rules := map[string]sharing.OverlayRule{user.RolesFieldKey: {Value: &roles}}
-	policies := []sharing.PolicyRequest{{
-		AllUnits: &sharing.AllUnitsRequest{OverlayRules: rules},
-		ChildUnits: &sharing.ChildUnitsRequest{
-			OverlayRules: rules, Units: []sharing.ChildUnitRequest{{OverlayRules: rules}}},
-		OtherTreeRoots: &sharing.OtherTreeRootsRequest{
-			OverlayRules: rules, Units: []sharing.RootUnitRequest{{OverlayRules: rules}}},
+	rules := map[string]tidsharing.OverlayRule{user.RolesFieldKey: {Value: &roles}}
+	policies := []tidsharing.PolicyRequest{{
+		AllUnits: &tidsharing.AllUnitsRequest{OverlayRules: rules},
+		ChildUnits: &tidsharing.ChildUnitsRequest{
+			OverlayRules: rules, Units: []tidsharing.ChildUnitRequest{{OverlayRules: rules}}},
+		OtherTreeRoots: &tidsharing.OtherTreeRootsRequest{
+			OverlayRules: rules, Units: []tidsharing.RootUnitRequest{{OverlayRules: rules}}},
 	}}
 
 	stripped := withoutMandatedRoles(policies)
@@ -6465,8 +6626,8 @@ func TestImportUserRefusesPoliciesWithoutASharingAdapter(t *testing.T) {
 	userSvc := &fakeUserService{}
 	svc := newTestUserImportWithSharing(userSvc, nil)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Content: userDocWithPolicies("user-5"), Options: &ImportOptions{Upsert: boolPtr(false)}})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Content: userDocWithPolicies("user-5"), Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)}})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -6570,7 +6731,10 @@ func TestImportAuthorizationDetailType_CreatesWhenAbsent(t *testing.T) {
 	adtSvc := &fakeAuthorizationDetailTypeService{}
 	svc := newAuthorizationDetailTypeImportService(adtSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: authorizationDetailTypeDocument})
+	resp, err := svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: authorizationDetailTypeDocument},
+	)
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -6591,7 +6755,10 @@ func TestImportAuthorizationDetailType_UpdatesWhenPresent(t *testing.T) {
 	}}
 	svc := newAuthorizationDetailTypeImportService(adtSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: authorizationDetailTypeDocument})
+	resp, err := svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: authorizationDetailTypeDocument},
+	)
 
 	require.Nil(t, err)
 	assert.Equal(t, statusSuccess, resp.Results[0].Status)
@@ -6599,7 +6766,7 @@ func TestImportAuthorizationDetailType_UpdatesWhenPresent(t *testing.T) {
 	require.Len(t, adtSvc.updated, 1)
 	assert.Empty(t, adtSvc.created)
 
-	resp, err = svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err = svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: authorizationDetailTypeDocument, DryRun: true,
 	})
 	require.Nil(t, err)
@@ -6616,7 +6783,10 @@ func TestImportAuthorizationDetailType_ReportsDeclarativeType(t *testing.T) {
 	}
 	svc := newAuthorizationDetailTypeImportService(adtSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: authorizationDetailTypeDocument})
+	resp, err := svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: authorizationDetailTypeDocument},
+	)
 
 	require.Nil(t, err)
 	assert.Equal(t, statusFailed, resp.Results[0].Status)
@@ -6629,14 +6799,14 @@ func TestImportAuthorizationDetailType_DryRunCreateAndFailures(t *testing.T) {
 	adtSvc := &fakeAuthorizationDetailTypeService{}
 	svc := newAuthorizationDetailTypeImportService(adtSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: authorizationDetailTypeDocument, DryRun: true,
 	})
 	require.Nil(t, err)
 	assert.Equal(t, operationCreate, resp.Results[0].Operation)
 	assert.Empty(t, adtSvc.created)
 
-	resp, err = svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err = svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: "resource_type: authorization_detail_type\nid: adt-1\nname: Bad\nschema: 'not json'\n",
 	})
 	require.Nil(t, err)
@@ -6644,7 +6814,7 @@ func TestImportAuthorizationDetailType_DryRunCreateAndFailures(t *testing.T) {
 	assert.Equal(t, ErrorInvalidYAMLContent.Code, resp.Results[0].Code)
 
 	resp, err = newAuthorizationDetailTypeImportService(nil).ImportResources(context.Background(),
-		&ImportRequest{Content: authorizationDetailTypeDocument})
+		&tidimporter.ImportRequest{Content: authorizationDetailTypeDocument})
 	require.Nil(t, err)
 	assert.Equal(t, statusFailed, resp.Results[0].Status)
 }
@@ -6654,8 +6824,8 @@ func TestImportAuthorizationDetailType_DeletesAType(t *testing.T) {
 		&providers.AuthorizationDetailType{ID: "adt-2", Type: "other"})
 	svc := newAuthorizationDetailTypeImportService(adtSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeAuthorizationDetailType, ID: "adt-1"}},
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeAuthorizationDetailType, ID: "adt-1"}},
 	})
 
 	require.Nil(t, err)
@@ -6681,7 +6851,7 @@ func TestImportAuthorizationDetailType_DryRunPredictsRefusals(t *testing.T) {
 	invalidUpdate.validateErr = &authzdetailmgt.ErrorInvalidSchema
 	cases := map[string]struct {
 		service   *fakeAuthorizationDetailTypeService
-		options   *ImportOptions
+		options   *tidimporter.ImportOptions
 		store     string
 		code      string
 		operation string
@@ -6691,8 +6861,15 @@ func TestImportAuthorizationDetailType_DryRunPredictsRefusals(t *testing.T) {
 		"invalid update": {invalidUpdate, nil, "", authzdetailmgt.ErrorInvalidSchema.Code, operationUpdate},
 		"type value taken": {existingTypes(&providers.AuthorizationDetailType{ID: "adt-other",
 			Type: "payment_initiation"}), nil, "", authzdetailmgt.ErrorTypeConflict.Code, operationCreate},
-		"id taken without upsert": {existingTypes(&providers.AuthorizationDetailType{ID: "adt-1", Type: "other"}),
-			&ImportOptions{Upsert: boolPtr(false)}, "", authzdetailmgt.ErrorTypeIDConflict.Code, operationCreate},
+		"id taken without upsert": {
+			existingTypes(&providers.AuthorizationDetailType{ID: "adt-1", Type: "other"}),
+			&tidimporter.ImportOptions{
+				Upsert: boolPtr(false),
+			},
+			"",
+			authzdetailmgt.ErrorTypeIDConflict.Code,
+			operationCreate,
+		},
 		"declarative type": {existingTypes(&providers.AuthorizationDetailType{ID: "adt-1",
 			Type: "payment_initiation", IsReadOnly: true}), nil, "", authzdetailmgt.ErrorImmutableType.Code,
 			operationUpdate},
@@ -6704,7 +6881,7 @@ func TestImportAuthorizationDetailType_DryRunPredictsRefusals(t *testing.T) {
 	for name, tc := range cases {
 		withAuthorizationDetailTypeStore(t, tc.store)
 		resp, err := newAuthorizationDetailTypeImportService(tc.service).ImportResources(context.Background(),
-			&ImportRequest{Content: authorizationDetailTypeDocument, DryRun: true, Options: tc.options})
+			&tidimporter.ImportRequest{Content: authorizationDetailTypeDocument, DryRun: true, Options: tc.options})
 		require.Nil(t, err, name)
 		assert.Equal(t, statusFailed, resp.Results[0].Status, name)
 		assert.Equal(t, tc.code, resp.Results[0].Code, name)
@@ -6721,8 +6898,8 @@ func TestImportAuthorizationDetailType_DryRunCreateIgnoresTheStoredType(t *testi
 	adtSvc := existingTypes(&providers.AuthorizationDetailType{ID: "adt-1", Type: "other"})
 
 	resp, err := newAuthorizationDetailTypeImportService(adtSvc).ImportResources(context.Background(),
-		&ImportRequest{Content: authorizationDetailTypeDocument, DryRun: true,
-			Options: &ImportOptions{Upsert: boolPtr(false)}})
+		&tidimporter.ImportRequest{Content: authorizationDetailTypeDocument, DryRun: true,
+			Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)}})
 
 	require.Nil(t, err)
 	assert.Equal(t, authzdetailmgt.ErrorTypeIDConflict.Code, resp.Results[0].Code)
@@ -6746,7 +6923,10 @@ func TestImportAuthorizationDetailType_DryRunTakesAPlannedProject(t *testing.T) 
 		svc := newImportServiceWithProjects(nil, &fakeProjectService{})
 		svc.(*importService).authorizationDetailTypeService = adtSvc
 
-		resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: tc.content, DryRun: true})
+		resp, err := svc.ImportResources(
+			context.Background(),
+			&tidimporter.ImportRequest{Content: tc.content, DryRun: true},
+		)
 
 		require.Nil(t, err, name)
 		last := resp.Results[len(resp.Results)-1]
@@ -6763,7 +6943,7 @@ func TestImportAuthorizationDetailType_DryRunRefusesOtherFailuresInAPlannedProje
 	svc := newImportServiceWithProjects(nil, &fakeProjectService{})
 	svc.(*importService).authorizationDetailTypeService = adtSvc
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{DryRun: true,
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{DryRun: true,
 		Content: "resource_type: project\nid: project-1\nhandle: shop\ndisplayName: Shop\n---\n" +
 			authorizationDetailTypeDocument + "projectId: project-1\n"})
 
@@ -6780,7 +6960,7 @@ func TestImportAuthorizationDetailType_RefusesAnOverlongID(t *testing.T) {
 
 	for _, dryRun := range []bool{false, true} {
 		resp, err := newAuthorizationDetailTypeImportService(adtSvc).ImportResources(context.Background(),
-			&ImportRequest{Content: content, DryRun: dryRun})
+			&tidimporter.ImportRequest{Content: content, DryRun: dryRun})
 		require.Nil(t, err)
 		assert.Equal(t, statusFailed, resp.Results[0].Status)
 		assert.Equal(t, ErrorInvalidYAMLContent.Code, resp.Results[0].Code)
@@ -6800,7 +6980,7 @@ func TestDeleteResource_RemovesAuthorizationDetailTypeFile(t *testing.T) {
 		[]byte(authorizationDetailTypeDocument), 0o600))
 
 	resp, svcErr := newAuthorizationDetailTypeImportService(nil).DeleteResource(context.Background(),
-		&DeleteResourceRequest{ResourceType: resourceTypeAuthorizationDetailType, ResourceKey: "adt-1"})
+		&tidimporter.DeleteResourceRequest{ResourceType: resourceTypeAuthorizationDetailType, ResourceKey: "adt-1"})
 
 	require.Nil(t, svcErr)
 	assert.Equal(t, "payment.yaml", resp.DeletedFile)
@@ -6922,9 +7102,9 @@ func (s *ImportConnectionOUTestSuite) kinds() []connectionKind {
 			},
 			service:       func() *mock.Mock { return &s.senderService.Mock },
 			resolveMethod: "ResolveSenderOU", createMethod: "CreateSender", getMethod: "GetSender",
-			created: &ncommon.NotificationSenderDTO{ID: "sender-new", Name: "sms"},
+			created: &tidnotificationsender.NotificationSenderDTO{ID: "sender-new", Name: "sms"},
 			stored: func(ouID string) any {
-				return &ncommon.NotificationSenderDTO{ID: "conn-1", Name: "sms", OUID: ouID}
+				return &tidnotificationsender.NotificationSenderDTO{ID: "conn-1", Name: "sms", OUID: ouID}
 			},
 			updateNotAllowedCode: notification.ErrorSenderOUUpdateNotAllowed.Code,
 		},
@@ -6937,9 +7117,9 @@ func (s *ImportConnectionOUTestSuite) kinds() []connectionKind {
 			service:       func() *mock.Mock { return &s.pdpService.Mock },
 			resolveMethod: "ResolveConnectionOU", createMethod: "CreateAuthZENPDPConnection",
 			getMethod: "GetAuthZENPDP",
-			created:   &authzenpdp.AuthZENPDPConnection{ID: "pdp-new", Name: "pdp"},
+			created:   &tidauthzenpdp.AuthZENPDPConnection{ID: "pdp-new", Name: "pdp"},
 			stored: func(ouID string) any {
-				return &authzenpdp.AuthZENPDPConnection{ID: "conn-1", Name: "pdp", OUID: ouID}
+				return &tidauthzenpdp.AuthZENPDPConnection{ID: "conn-1", Name: "pdp", OUID: ouID}
 			},
 			updateNotAllowedCode: authzenpdp.ErrorOUUpdateNotAllowed.Code,
 		},
@@ -6955,8 +7135,11 @@ func idLine(id string) string {
 }
 
 // importOne imports a document that holds one connection and returns its outcome.
-func (s *ImportConnectionOUTestSuite) importOne(content string, dryRun bool) ImportItemOutcome {
-	resp, err := s.svc.ImportResources(context.Background(), &ImportRequest{Content: content, DryRun: dryRun})
+func (s *ImportConnectionOUTestSuite) importOne(content string, dryRun bool) tidimporter.ImportItemOutcome {
+	resp, err := s.svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: content, DryRun: dryRun},
+	)
 	s.Require().Nil(err)
 	s.Require().Len(resp.Results, 1)
 	return resp.Results[0]
@@ -7078,34 +7261,41 @@ func (s *ImportHTTPConnectionTestSuite) newService(idpSvc idpAdapter, senderSvc 
 	return svc
 }
 
-func (s *ImportHTTPConnectionTestSuite) importHTTPConnection(url, passwordLine string, dryRun bool) ImportItemOutcome {
+func (s *ImportHTTPConnectionTestSuite) importHTTPConnection(
+	url, passwordLine string,
+	dryRun bool,
+) tidimporter.ImportItemOutcome {
 	s.T().Helper()
 	s.adapter.EXPECT().ResolveConnectionOU(mock.Anything, mock.Anything).Return(nil).Maybe()
-	resp, err := s.svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := s.svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: fmt.Sprintf(httpConnectionImportDoc, url, passwordLine),
 		DryRun:  dryRun,
-		Options: &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{
+			Upsert:          boolPtr(true),
+			ContinueOnError: boolPtr(true),
+			Target:          importTargetRuntime,
+		},
 	})
 	s.Require().Nil(err)
 	s.Require().Len(resp.Results, 1)
 	return resp.Results[0]
 }
 
-func (s *ImportHTTPConnectionTestSuite) storedPassword(props []cmodels.Property) string {
+func (s *ImportHTTPConnectionTestSuite) storedPassword(props []providers.Property) string {
 	s.T().Helper()
 	authConfig, err := outboundauth.FromProperties(props)
 	s.Require().NoError(err)
 	return authConfig.Get(outboundauth.FieldBasicPassword)
 }
 
-func (s *ImportHTTPConnectionTestSuite) stored() *httpconnection.HTTPConnection {
+func (s *ImportHTTPConnectionTestSuite) stored() *tidhttpconnection.HTTPConnection {
 	authProps, err := outboundauth.ToProperties(outboundauth.Config{Type: outboundauth.TypeBasic,
 		Properties: map[string]string{
 			outboundauth.FieldBasicUsername: "svc-user",
 			outboundauth.FieldBasicPassword: "stored-pw",
 		}})
 	s.Require().NoError(err)
-	return &httpconnection.HTTPConnection{ID: "http-1", Name: "Risk Engine", URL: httpImportURL,
+	return &tidhttpconnection.HTTPConnection{ID: "http-1", Name: "Risk Engine", URL: httpImportURL,
 		AuthProperties: authProps}
 }
 
@@ -7122,12 +7312,14 @@ sharingPolicies:
       mode: all
 `
 
-func (s *ImportHTTPConnectionTestSuite) importSharedHTTPConnection(sharingSvc *fakeSharingService) ImportItemOutcome {
+func (s *ImportHTTPConnectionTestSuite) importSharedHTTPConnection(
+	sharingSvc *fakeSharingService,
+) tidimporter.ImportItemOutcome {
 	s.T().Helper()
 	s.svc.(*importService).sharingService = sharingSvc
-	resp, err := s.svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := s.svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: httpSharingImportDoc,
-		Options: &ImportOptions{Upsert: boolPtr(false), Target: importTargetRuntime},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(false), Target: importTargetRuntime},
 	})
 	s.Require().Nil(err)
 	s.Require().Len(resp.Results, 1)
@@ -7138,10 +7330,10 @@ func (s *ImportHTTPConnectionTestSuite) importSharedHTTPConnection(sharingSvc *f
 func (s *ImportHTTPConnectionTestSuite) TestSharingIsReplayedAgainstTheResolvedOwner() {
 	sharingSvc := &fakeSharingService{}
 	s.adapter.EXPECT().ResolveConnectionOU(mock.Anything, mock.Anything).
-		Run(func(_ context.Context, connection *httpconnection.HTTPConnection) { connection.OUID = "ou-root" }).
+		Run(func(_ context.Context, connection *tidhttpconnection.HTTPConnection) { connection.OUID = "ou-root" }).
 		Return(nil)
 	s.adapter.EXPECT().CreateHTTPConnection(mock.Anything, mock.Anything).
-		Return(&httpconnection.HTTPConnection{ID: "http-1", Name: "Risk Engine"}, nil)
+		Return(&tidhttpconnection.HTTPConnection{ID: "http-1", Name: "Risk Engine"}, nil)
 
 	outcome := s.importSharedHTTPConnection(sharingSvc)
 
@@ -7158,12 +7350,12 @@ func (s *ImportHTTPConnectionTestSuite) TestRefusedPoliciesRemoveTheCreatedConne
 	sharingSvc := &fakeSharingService{failure: &sharing.PolicyReplayError{
 		Index: 0, InitiatingOUID: "ou-root", Err: &sharing.ErrorPolicyExists}}
 	s.adapter.EXPECT().ResolveConnectionOU(mock.Anything, mock.Anything).
-		Run(func(_ context.Context, connection *httpconnection.HTTPConnection) { connection.OUID = "ou-root" }).
+		Run(func(_ context.Context, connection *tidhttpconnection.HTTPConnection) { connection.OUID = "ou-root" }).
 		Return(nil)
 	s.adapter.EXPECT().CreateHTTPConnection(mock.Anything, mock.Anything).
-		Return(&httpconnection.HTTPConnection{ID: "http-1", Name: "Risk Engine"}, nil)
+		Return(&tidhttpconnection.HTTPConnection{ID: "http-1", Name: "Risk Engine"}, nil)
 	s.adapter.EXPECT().GetHTTPConnection(mock.Anything, "http-1").
-		Return(&httpconnection.HTTPConnection{ID: "http-1"}, nil)
+		Return(&tidhttpconnection.HTTPConnection{ID: "http-1"}, nil)
 	s.adapter.EXPECT().DeleteHTTPConnection(mock.Anything, "http-1").Return(nil)
 
 	outcome := s.importSharedHTTPConnection(sharingSvc)
@@ -7187,10 +7379,10 @@ func (s *ImportHTTPConnectionTestSuite) TestAnUnresolvableOwnerWritesNothing() {
 // Flows reference a connection by ID, so an imported one must keep the document's.
 func (s *ImportHTTPConnectionTestSuite) TestCreateKeepsTheDocumentID() {
 	s.adapter.EXPECT().GetHTTPConnection(mock.Anything, "http-1").Return(nil, &httpconnection.ErrorNotFound)
-	var created httpconnection.HTTPConnection
+	var created tidhttpconnection.HTTPConnection
 	s.adapter.EXPECT().CreateHTTPConnection(mock.Anything, mock.Anything).
-		Run(func(_ context.Context, connection httpconnection.HTTPConnection) { created = connection }).
-		Return(&httpconnection.HTTPConnection{ID: "http-1", Name: "Risk Engine"}, nil)
+		Run(func(_ context.Context, connection tidhttpconnection.HTTPConnection) { created = connection }).
+		Return(&tidhttpconnection.HTTPConnection{ID: "http-1", Name: "Risk Engine"}, nil)
 
 	outcome := s.importHTTPConnection(httpImportURL, httpImportPasswordLine, false)
 
@@ -7205,9 +7397,9 @@ func (s *ImportHTTPConnectionTestSuite) TestCreateKeepsTheDocumentID() {
 func (s *ImportHTTPConnectionTestSuite) TestAnUpsertUpdatesTheConnectionItRead() {
 	stored := s.stored()
 	s.adapter.EXPECT().GetHTTPConnection(mock.Anything, "http-1").Return(stored, nil)
-	var updated httpconnection.HTTPConnection
+	var updated tidhttpconnection.HTTPConnection
 	s.adapter.EXPECT().UpdateHTTPConnection(mock.Anything, stored, mock.Anything).
-		Run(func(_ context.Context, _ *httpconnection.HTTPConnection, connection httpconnection.HTTPConnection) {
+		Run(func(_ context.Context, _ *tidhttpconnection.HTTPConnection, connection tidhttpconnection.HTTPConnection) {
 			updated = connection
 		}).Return(stored, nil)
 
@@ -7324,7 +7516,7 @@ func newImportServiceWithProjects(ouSvc *fakeOUService, projectSvc *fakeProjectS
 }
 
 func TestImportResources_RootOrganizationUnitIsImportedWithoutAProject(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	projectSvc := &fakeProjectService{}
 	upsert := true
 	content := strings.Join([]string{
@@ -7336,7 +7528,7 @@ func TestImportResources_RootOrganizationUnitIsImportedWithoutAProject(t *testin
 	}, "\n")
 
 	resp, err := newImportServiceWithProjects(ouSvc, projectSvc).ImportResources(context.Background(),
-		&ImportRequest{Content: content, Options: &ImportOptions{Upsert: &upsert}})
+		&tidimporter.ImportRequest{Content: content, Options: &tidimporter.ImportOptions{Upsert: &upsert}})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -7362,12 +7554,15 @@ themeId: theme-1
 `
 
 func TestImportResources_ProjectIsSkippedWhereProjectsAreNotServed(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	svc := newImportService(
 		nil, nil, nil, nil, ouSvc, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: importedProjectDocuments})
+	resp, err := svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: importedProjectDocuments},
+	)
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 2)
@@ -7386,11 +7581,11 @@ func TestImportResources_ProjectIsSkippedWhereProjectsAreNotServed(t *testing.T)
 
 // A project is imported before the organization units, so an organization unit in the project finds it.
 func TestImportResources_ProjectIsImportedBeforeTheOrganizationUnits(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	projectSvc := &fakeProjectService{}
 
 	resp, err := newImportServiceWithProjects(ouSvc, projectSvc).ImportResources(context.Background(),
-		&ImportRequest{Content: importedProjectDocuments})
+		&tidimporter.ImportRequest{Content: importedProjectDocuments})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 2)
@@ -7408,13 +7603,13 @@ func TestImportResources_ProjectIsImportedBeforeTheOrganizationUnits(t *testing.
 }
 
 func TestImportResources_ExistingProjectIsUpdated(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	projectSvc := &fakeProjectService{projects: map[string]projectDocument{
 		"019a3000-0000-7000-8000-0000000000p1": {ID: "019a3000-0000-7000-8000-0000000000p1"},
 	}}
 
 	resp, err := newImportServiceWithProjects(ouSvc, projectSvc).ImportResources(context.Background(),
-		&ImportRequest{Content: importedProjectDocuments})
+		&tidimporter.ImportRequest{Content: importedProjectDocuments})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 2)
@@ -7422,7 +7617,7 @@ func TestImportResources_ExistingProjectIsUpdated(t *testing.T) {
 }
 
 func TestImportResources_ProjectDryRun(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	projectSvc := &fakeProjectService{projects: map[string]projectDocument{
 		"019a3000-0000-7000-8000-0000000000p1": {ID: "019a3000-0000-7000-8000-0000000000p1"},
 	}}
@@ -7431,7 +7626,7 @@ func TestImportResources_ProjectDryRun(t *testing.T) {
 		"handle: other\ndisplayName: Other\n"
 
 	resp, err := newImportServiceWithProjects(ouSvc, projectSvc).ImportResources(context.Background(),
-		&ImportRequest{Content: content, DryRun: true})
+		&tidimporter.ImportRequest{Content: content, DryRun: true})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 2)
@@ -7441,7 +7636,7 @@ func TestImportResources_ProjectDryRun(t *testing.T) {
 }
 
 func TestImportResources_ProjectFailureIsReported(t *testing.T) {
-	ouSvc := &fakeOUService{existing: map[string]ou.OrganizationUnit{}}
+	ouSvc := &fakeOUService{existing: map[string]tidou.OrganizationUnit{}}
 	projectSvc := &fakeProjectService{importErr: &tidcommon.ServiceError{
 		Type: tidcommon.ClientErrorType, Code: "PRJ-1012",
 		ErrorDescription: tidcommon.I18nMessage{DefaultValue: "handle in use"},
@@ -7450,7 +7645,7 @@ func TestImportResources_ProjectFailureIsReported(t *testing.T) {
 		"handle: shop\ndisplayName: Shop\n"
 
 	resp, err := newImportServiceWithProjects(ouSvc, projectSvc).ImportResources(context.Background(),
-		&ImportRequest{Content: content})
+		&tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -7523,16 +7718,19 @@ func connectionDocWithPolicies(id string) string {
 // The importer replays the policies a role document carries once the role exists, against the
 // organization unit that owns it.
 func (s *ImportRoleSharingTestSuite) TestPoliciesAreReplayedOnCreate() {
-	resp, err := s.svc.ImportResources(context.Background(), &ImportRequest{Content: roleDocWithPolicies("role-new")})
+	resp, err := s.svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: roleDocWithPolicies("role-new")},
+	)
 
 	s.Require().Nil(err)
 	s.Require().Len(resp.Results, 1)
 	s.Equal(statusSuccess, resp.Results[0].Status)
 	s.Require().Len(s.roleSvc.created, 1)
 	s.Empty(s.roleSvc.created[0].Assignments, "assignments wait for the policies that let the role reach them")
-	s.Equal([]role.RoleAssignment{
-		{ID: "group1", Type: role.AssigneeTypeGroup},
-		{ID: "user1", Type: role.AssigneeTypeUser, OUID: "ou-child"},
+	s.Equal([]tidrole.RoleAssignment{
+		{ID: "group1", Type: tidrole.AssigneeTypeGroup},
+		{ID: "user1", Type: tidrole.AssigneeTypeUser, OUID: "ou-child"},
 	}, s.roleAssignmentSvc.assignments, "each assignment keeps the organization unit it names")
 
 	s.Require().Len(s.sharingSvc.calls, 1)
@@ -7551,7 +7749,10 @@ func (s *ImportRoleSharingTestSuite) TestRefusedPoliciesUndoTheCreate() {
 	s.sharingSvc.failure = &sharing.PolicyReplayError{
 		Index: 0, InitiatingOUID: "ou-owner", Err: &sharing.ErrorInvalidRequestFormat}
 
-	resp, _ := s.svc.ImportResources(context.Background(), &ImportRequest{Content: roleDocWithPolicies("role-new")})
+	resp, _ := s.svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: roleDocWithPolicies("role-new")},
+	)
 
 	s.Require().Len(resp.Results, 1)
 	s.Equal(statusFailed, resp.Results[0].Status)
@@ -7565,7 +7766,10 @@ func (s *ImportRoleSharingTestSuite) TestRefusedPoliciesFailTheRoleEvenWhenItCan
 	s.sharingSvc.failure = &sharing.PolicyReplayError{
 		Index: 0, InitiatingOUID: "ou-owner", Err: &sharing.ErrorInvalidRequestFormat}
 
-	resp, _ := s.svc.ImportResources(context.Background(), &ImportRequest{Content: roleDocWithPolicies("role-new")})
+	resp, _ := s.svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: roleDocWithPolicies("role-new")},
+	)
 
 	s.Require().Len(resp.Results, 1)
 	s.Equal(statusFailed, resp.Results[0].Status)
@@ -7579,7 +7783,10 @@ func (s *ImportRoleSharingTestSuite) TestRefusedAssignmentsFailTheRoleAndKeepIt(
 		Error: tidcommon.I18nMessage{DefaultValue: "Role not shared with the organization unit"},
 	}
 
-	resp, _ := s.svc.ImportResources(context.Background(), &ImportRequest{Content: roleDocWithPolicies("role-new")})
+	resp, _ := s.svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: roleDocWithPolicies("role-new")},
+	)
 
 	s.Require().Len(resp.Results, 1)
 	s.Equal(statusFailed, resp.Results[0].Status)
@@ -7591,9 +7798,9 @@ func (s *ImportRoleSharingTestSuite) TestRefusedAssignmentsFailTheRoleAndKeepIt(
 // before.
 func (s *ImportRoleSharingTestSuite) TestUpsertReplaysPolicies() {
 	upsert := true
-	resp, err := s.svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := s.svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: roleDocWithPolicies("role-1"),
-		Options: &ImportOptions{Upsert: &upsert},
+		Options: &tidimporter.ImportOptions{Upsert: &upsert},
 	})
 
 	s.Require().Nil(err)
@@ -7612,7 +7819,7 @@ func (s *ImportRoleSharingTestSuite) TestDocumentWithoutPoliciesAsksTheAdapterNo
 		"resource_type: role", "id: role-plain", "name: Plain", "ouId: ou-owner", "permissions: []", "",
 	}, "\n")
 
-	resp, err := s.svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := s.svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	s.Require().Nil(err)
 	s.Equal(statusSuccess, resp.Results[0].Status)
@@ -7627,7 +7834,7 @@ func (s *ImportRoleSharingTestSuite) TestMisspelledPolicyFieldFailsTheDocument()
 		"sharingPolicies:", "  - childUnits:", "      mode: all", "      excludeOuIds: [ou-trial]", "",
 	}, "\n")
 
-	resp, err := s.svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := s.svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	s.Require().Nil(err)
 	s.Require().Len(resp.Results, 1)
@@ -7653,8 +7860,8 @@ func TestImportConnectionAppliesSharingPolicies(t *testing.T) {
 	sharingSvc := &fakeSharingService{}
 	svc := newTestConnectionImportWithSharing(sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Content: connectionDocWithPolicies("idp-1"), Options: &ImportOptions{Upsert: boolPtr(false)}})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Content: connectionDocWithPolicies("idp-1"), Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)}})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -7672,8 +7879,8 @@ func TestImportConnectionFailsWhenPoliciesAreRefused(t *testing.T) {
 		Index: 0, InitiatingOUID: "ou-1", Err: &sharing.ErrorPolicyExists}}
 	svc := newTestConnectionImportWithSharing(sharingSvc)
 
-	resp, _ := svc.ImportResources(context.Background(), &ImportRequest{
-		Content: connectionDocWithPolicies("idp-2"), Options: &ImportOptions{Upsert: boolPtr(false)}})
+	resp, _ := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Content: connectionDocWithPolicies("idp-2"), Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)}})
 
 	require.Len(t, resp.Results, 1)
 	assert.Equal(t, statusFailed, resp.Results[0].Status)
@@ -7683,8 +7890,8 @@ func TestImportConnectionFailsWhenPoliciesAreRefused(t *testing.T) {
 func TestImportConnectionRefusesPoliciesWithoutASharingAdapter(t *testing.T) {
 	svc := newTestConnectionImportWithSharing(nil)
 
-	resp, _ := svc.ImportResources(context.Background(), &ImportRequest{
-		Content: connectionDocWithPolicies("idp-3"), Options: &ImportOptions{Upsert: boolPtr(false)}})
+	resp, _ := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Content: connectionDocWithPolicies("idp-3"), Options: &tidimporter.ImportOptions{Upsert: boolPtr(false)}})
 
 	require.Len(t, resp.Results, 1)
 	assert.Equal(t, statusFailed, resp.Results[0].Status)
@@ -7696,7 +7903,7 @@ func TestImportConnectionDryRunReplaysNoPolicies(t *testing.T) {
 	sharingSvc := &fakeSharingService{}
 	svc := newTestConnectionImportWithSharing(sharingSvc)
 
-	resp, _ := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, _ := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: connectionDocWithPolicies("idp-4"), DryRun: true})
 
 	assert.Equal(t, statusSuccess, resp.Results[0].Status)
@@ -7739,7 +7946,7 @@ func TestImportFlowAppliesSharingPolicies(t *testing.T) {
 	sharingSvc := &fakeSharingService{}
 	svc := newTestFlowImportWithSharing(flowSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithPolicies()})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: flowDocWithPolicies()})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -7772,7 +7979,7 @@ func TestImportFlowAppliesTheValuesUnitsSaved(t *testing.T) {
 	sharingSvc := &fakeSharingService{}
 	svc := newTestFlowImportWithSharing(flowSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithValues()})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: flowDocWithValues()})
 
 	require.Nil(t, err)
 	assert.Equal(t, statusSuccess, resp.Results[0].Status)
@@ -7790,7 +7997,7 @@ func TestImportFlowWhoseValuesAreRefusedIsUndone(t *testing.T) {
 	flowSvc.valuesErr = &flowmgt.ErrorInvalidSharingPolicy
 	svc := newTestFlowImportWithSharing(flowSvc, &fakeSharingService{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithValues()})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: flowDocWithValues()})
 
 	require.Nil(t, err)
 	assert.Equal(t, statusFailed, resp.Results[0].Status)
@@ -7802,9 +8009,12 @@ func TestImportFlowWithoutValuesOrOnADryRunSetsNone(t *testing.T) {
 	flowSvc := newFakeFlowService()
 	svc := newTestFlowImportWithSharing(flowSvc, &fakeSharingService{})
 
-	_, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithPolicies()})
+	_, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: flowDocWithPolicies()})
 	require.Nil(t, err)
-	_, err = svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithValues(), DryRun: true})
+	_, err = svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: flowDocWithValues(), DryRun: true},
+	)
 	require.Nil(t, err)
 
 	assert.Empty(t, flowSvc.valuesSet)
@@ -7816,10 +8026,10 @@ func TestImportFlowUpdateAppliesTheValuesAndKeepsTheFlowWhenTheyAreRefused(t *te
 	existing := &providers.CompleteFlowDefinition{ID: "flow-1", Handle: "shared-flow", OUID: "ou-1"}
 	flowSvc.byID["flow-1"] = existing
 	svc := newTestFlowImportWithSharing(flowSvc, &fakeSharingService{})
-	options := &ImportOptions{Upsert: boolPtr(true)}
+	options := &tidimporter.ImportOptions{Upsert: boolPtr(true)}
 
 	resp, err := svc.ImportResources(context.Background(),
-		&ImportRequest{Content: flowDocWithValues(), Options: options})
+		&tidimporter.ImportRequest{Content: flowDocWithValues(), Options: options})
 	require.Nil(t, err)
 	require.Equal(t, operationUpdate, resp.Results[0].Operation)
 	assert.Equal(t, statusSuccess, resp.Results[0].Status)
@@ -7827,7 +8037,7 @@ func TestImportFlowUpdateAppliesTheValuesAndKeepsTheFlowWhenTheyAreRefused(t *te
 
 	flowSvc.valuesErr = &flowmgt.ErrorInvalidSharingPolicy
 	resp, err = svc.ImportResources(context.Background(),
-		&ImportRequest{Content: flowDocWithValues(), Options: options})
+		&tidimporter.ImportRequest{Content: flowDocWithValues(), Options: options})
 	require.Nil(t, err)
 	assert.Equal(t, statusFailed, resp.Results[0].Status)
 	assert.Empty(t, flowSvc.deleted, "the flow existed before, so it is not removed")
@@ -7838,7 +8048,7 @@ func TestImportFlowDryRunDoesNotApplySharing(t *testing.T) {
 	sharingSvc := &fakeSharingService{}
 	svc := newTestFlowImportWithSharing(newFakeFlowService(), sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: flowDocWithPolicies(), DryRun: true})
 
 	require.Nil(t, err)
@@ -7853,7 +8063,7 @@ func TestImportFlowWithInvalidPolicyTermsIsUndone(t *testing.T) {
 	sharingSvc := &fakeSharingService{}
 	svc := newTestFlowImportWithSharing(flowSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithPolicies()})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: flowDocWithPolicies()})
 
 	require.Nil(t, err)
 	assert.Equal(t, statusFailed, resp.Results[0].Status)
@@ -7868,7 +8078,7 @@ func TestImportFlowWhoseSharingIsRefusedIsUndone(t *testing.T) {
 		Index: 0, InitiatingOUID: "ou-1", Err: &sharing.ErrorInvalidRequestFormat}}
 	svc := newTestFlowImportWithSharing(flowSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithPolicies()})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: flowDocWithPolicies()})
 
 	require.Nil(t, err)
 	assert.Equal(t, statusFailed, resp.Results[0].Status)
@@ -7883,7 +8093,7 @@ func TestImportFlowWhoseSharingCannotBeReadWritesNothing(t *testing.T) {
 	content := strings.Replace(flowDocWithPolicies(), "sharingPolicies:\n  - childUnits:\n      mode: all\n",
 		"sharingPolicies: not-a-list\n", 1)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	assert.Equal(t, statusFailed, resp.Results[0].Status)
@@ -7900,7 +8110,7 @@ func TestImportFlowThatCannotBeReadBackIsUndone(t *testing.T) {
 	sharingSvc := &fakeSharingService{}
 	svc := newTestFlowImportWithSharing(flowSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithPolicies()})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: flowDocWithPolicies()})
 
 	require.Nil(t, err)
 	assert.Equal(t, statusFailed, resp.Results[0].Status)
@@ -7926,7 +8136,7 @@ func TestImportFlowUpdateCarriesItsSharingPolicies(t *testing.T) {
 	sharingSvc := &fakeSharingService{}
 	svc := newTestFlowImportWithSharing(flowSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithPolicies()})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: flowDocWithPolicies()})
 
 	require.Nil(t, err)
 	require.Len(t, resp.Results, 1)
@@ -7945,7 +8155,7 @@ func TestImportFlowUpdateWithoutPoliciesIsAPlainUpdate(t *testing.T) {
 	content := strings.Replace(
 		flowDocWithPolicies(), "sharingPolicies:\n  - childUnits:\n      mode: all\n", "", 1)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, err)
 	assert.Equal(t, statusSuccess, resp.Results[0].Status)
@@ -7960,7 +8170,7 @@ func TestImportFlowUpdateRefusedWithItsPoliciesFailsTheDocument(t *testing.T) {
 	flowSvc.updateSharingErr = &flowmgt.ErrorFlowConflictsWithSharingPolicy
 	svc := newTestFlowImportWithSharing(flowSvc, &fakeSharingService{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithPolicies()})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: flowDocWithPolicies()})
 
 	require.Nil(t, err)
 	assert.Equal(t, statusFailed, resp.Results[0].Status)
@@ -7979,11 +8189,11 @@ func newAgentImport(agentSvc agentAdapter) ImportServiceInterface {
 
 // A new agent's credentials are set once the agent exists, through the agent service.
 func TestImportAgent_CreateSetsTheCredentials(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}}
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}}
 
-	resp, svcErr := newAgentImport(agentSvc).ImportResources(context.Background(), &ImportRequest{
+	resp, svcErr := newAgentImport(agentSvc).ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: agentWithPasswordYAML,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, svcErr)
@@ -7998,13 +8208,13 @@ func TestImportAgent_CreateSetsTheCredentials(t *testing.T) {
 // A personal agent's credentials are its owner's to set, so an import that creates one with a credential is refused
 // before the agent is created.
 func TestImportAgent_CreateRefusesAPersonalAgentsCredentials(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}}
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}}
 	content := agentWithPasswordYAML + "owner:\n  id: user-1\nkind: " +
 		string(providers.AgentKindPersonalAssistant) + "\n"
 
-	resp, svcErr := newAgentImport(agentSvc).ImportResources(context.Background(), &ImportRequest{
+	resp, svcErr := newAgentImport(agentSvc).ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: content,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, svcErr)
@@ -8018,8 +8228,8 @@ func TestImportAgent_CreateRefusesAPersonalAgentsCredentials(t *testing.T) {
 // A personal agent's password can also arrive as an attribute its type declares as a credential. That is refused
 // before the agent is created too.
 func TestImportAgent_CreateRefusesAPersonalAgentsCredentialAttribute(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}}
-	typeSvc := &fakeEntityTypeService{byHandle: map[string]*entitytype.EntityType{
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}}
+	typeSvc := &fakeEntityTypeService{byHandle: map[string]*tidentitytype.EntityType{
 		"default": {Handle: "default", Schema: json.RawMessage(
 			`{"name":{"type":"string"},"password":{"type":"string","credential":true}}`)},
 	}}
@@ -8030,7 +8240,7 @@ func TestImportAgent_CreateRefusesAPersonalAgentsCredentialAttribute(t *testing.
 		"attributes:\n  name: Test Agent\n  password: s3cret\nowner:\n  id: user-1\nkind: " +
 		string(providers.AgentKindPersonalAssistant) + "\n"
 
-	resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+	resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 	require.Nil(t, svcErr)
 	require.Len(t, resp.Results, 1)
@@ -8043,14 +8253,14 @@ func TestImportAgent_CreateRefusesAPersonalAgentsCredentialAttribute(t *testing.
 // credential, so it refuses the document instead of creating the agent.
 func TestImportAgent_CreateRefusesAPersonalAgentWhenItsTypeCannotBeRead(t *testing.T) {
 	cases := map[string]*fakeEntityTypeService{
-		"schema unusable": {byHandle: map[string]*entitytype.EntityType{
+		"schema unusable": {byHandle: map[string]*tidentitytype.EntityType{
 			"default": {Handle: "default", Schema: json.RawMessage(`[`)}}},
 		"lookup fails":    {handleErr: &tidcommon.InternalServerError},
 		"no type service": nil,
 	}
 	for name, typeSvc := range cases {
 		t.Run(name, func(t *testing.T) {
-			agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}}
+			agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}}
 			var types entityTypeAdapter
 			if typeSvc != nil {
 				types = typeSvc
@@ -8061,7 +8271,7 @@ func TestImportAgent_CreateRefusesAPersonalAgentWhenItsTypeCannotBeRead(t *testi
 			content := agentYAML + "owner:\n  id: user-1\nkind: " +
 				string(providers.AgentKindPersonalAssistant) + "\n"
 
-			resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+			resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 			require.Nil(t, svcErr)
 			require.Len(t, resp.Results, 1)
@@ -8091,17 +8301,17 @@ func TestImportAgent_CreateLeavesAMissingTypeToTheCreate(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			agentSvc := &fakeAgentService{
-				existing:  map[string]*agentmodel.AgentGetResponse{},
+				existing:  map[string]*tidagent.AgentGetResponse{},
 				createErr: tc.createErr,
 			}
-			typeSvc := &fakeEntityTypeService{byHandle: map[string]*entitytype.EntityType{}}
+			typeSvc := &fakeEntityTypeService{byHandle: map[string]*tidentitytype.EntityType{}}
 			svc := newImportService(
 				nil, nil, nil, nil, nil, typeSvc, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc,
 				nil, nil, nil, nil, nil, discardingBus{})
 			content := tc.content + "owner:\n  id: user-1\nkind: " +
 				string(providers.AgentKindPersonalAssistant) + "\n"
 
-			resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{Content: content})
+			resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content})
 
 			require.Nil(t, svcErr)
 			require.Len(t, resp.Results, 1)
@@ -8115,29 +8325,29 @@ func TestImportAgent_CreateLeavesAMissingTypeToTheCreate(t *testing.T) {
 // import would not give.
 func TestImportAgent_DryRunRefusesAPersonalAgentsCredentials(t *testing.T) {
 	personal := "owner:\n  id: user-1\nkind: " + string(providers.AgentKindPersonalAssistant) + "\n"
-	declaring := &fakeEntityTypeService{byHandle: map[string]*entitytype.EntityType{
+	declaring := &fakeEntityTypeService{byHandle: map[string]*tidentitytype.EntityType{
 		"default": {Handle: "default", Schema: json.RawMessage(
 			`{"name":{"type":"string"},"password":{"type":"string","credential":true}}`)},
 	}}
 	cases := map[string]struct {
 		content   string
-		existing  map[string]*agentmodel.AgentGetResponse
+		existing  map[string]*tidagent.AgentGetResponse
 		operation string
 	}{
 		"create with credentials": {
 			content:   agentWithPasswordYAML + personal,
-			existing:  map[string]*agentmodel.AgentGetResponse{},
+			existing:  map[string]*tidagent.AgentGetResponse{},
 			operation: operationCreate,
 		},
 		"create with a credential attribute": {
 			content: strings.Replace(agentYAML, "name: Test Agent\n", "name: Test Agent\n  password: s3cret\n", 1) +
 				personal,
-			existing:  map[string]*agentmodel.AgentGetResponse{},
+			existing:  map[string]*tidagent.AgentGetResponse{},
 			operation: operationCreate,
 		},
 		"update with credentials": {
 			content: agentWithPasswordYAML,
-			existing: map[string]*agentmodel.AgentGetResponse{
+			existing: map[string]*tidagent.AgentGetResponse{
 				"agent-1": {ID: "agent-1", Kind: providers.AgentKindPersonalAssistant}},
 			operation: operationUpdate,
 		},
@@ -8149,10 +8359,10 @@ func TestImportAgent_DryRunRefusesAPersonalAgentsCredentials(t *testing.T) {
 				nil, nil, nil, nil, nil, declaring, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc,
 				nil, nil, nil, nil, nil, discardingBus{})
 
-			resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{
+			resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 				Content: tc.content,
 				DryRun:  true,
-				Options: &ImportOptions{Upsert: boolPtr(true)},
+				Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 			})
 
 			require.Nil(t, svcErr)
@@ -8169,16 +8379,16 @@ func TestImportAgent_DryRunRefusesAPersonalAgentsCredentials(t *testing.T) {
 // A dry run of a personal agent that carries no credential still succeeds, for a new agent and an existing one.
 func TestImportAgent_DryRunAcceptsAPersonalAgentWithoutCredentials(t *testing.T) {
 	personal := "owner:\n  id: user-1\nkind: " + string(providers.AgentKindPersonalAssistant) + "\n"
-	typeSvc := &fakeEntityTypeService{byHandle: map[string]*entitytype.EntityType{
+	typeSvc := &fakeEntityTypeService{byHandle: map[string]*tidentitytype.EntityType{
 		"default": {Handle: "default", Schema: json.RawMessage(`{"name":{"type":"string"}}`)},
 	}}
 	cases := map[string]struct {
-		existing  map[string]*agentmodel.AgentGetResponse
+		existing  map[string]*tidagent.AgentGetResponse
 		operation string
 	}{
-		"create": {existing: map[string]*agentmodel.AgentGetResponse{}, operation: operationCreate},
+		"create": {existing: map[string]*tidagent.AgentGetResponse{}, operation: operationCreate},
 		"update": {
-			existing: map[string]*agentmodel.AgentGetResponse{
+			existing: map[string]*tidagent.AgentGetResponse{
 				"agent-1": {ID: "agent-1", Kind: providers.AgentKindPersonalAssistant}},
 			operation: operationUpdate,
 		},
@@ -8190,10 +8400,10 @@ func TestImportAgent_DryRunAcceptsAPersonalAgentWithoutCredentials(t *testing.T)
 				nil, nil, nil, nil, nil, typeSvc, nil, nil, nil, nil, nil, nil, nil, nil, agentSvc,
 				nil, nil, nil, nil, nil, discardingBus{})
 
-			resp, svcErr := svc.ImportResources(context.Background(), &ImportRequest{
+			resp, svcErr := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 				Content: agentYAML + personal,
 				DryRun:  true,
-				Options: &ImportOptions{Upsert: boolPtr(true)},
+				Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 			})
 
 			require.Nil(t, svcErr)
@@ -8208,11 +8418,11 @@ func TestImportAgent_DryRunAcceptsAPersonalAgentWithoutCredentials(t *testing.T)
 func TestImportAgent_CreateCredentialFailureUndoesTheCreate(t *testing.T) {
 	credErr := &tidcommon.ServiceError{Code: "AGT-1016",
 		Error: tidcommon.I18nMessage{DefaultValue: "Invalid credential"}}
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}, credentialErr: credErr}
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}, credentialErr: credErr}
 
-	resp, svcErr := newAgentImport(agentSvc).ImportResources(context.Background(), &ImportRequest{
+	resp, svcErr := newAgentImport(agentSvc).ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: agentWithPasswordYAML,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, svcErr)
@@ -8226,12 +8436,12 @@ func TestImportAgent_CreateCredentialAndRollbackFailure(t *testing.T) {
 	credErr := &tidcommon.ServiceError{Code: "AGT-1016",
 		Error: tidcommon.I18nMessage{DefaultValue: "Invalid credential"}}
 	deleteErr := &tidcommon.ServiceError{Code: "AGT-5000", Error: tidcommon.I18nMessage{DefaultValue: "delete failed"}}
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{},
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{},
 		credentialErr: credErr, deleteErr: deleteErr}
 
-	resp, svcErr := newAgentImport(agentSvc).ImportResources(context.Background(), &ImportRequest{
+	resp, svcErr := newAgentImport(agentSvc).ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: agentWithPasswordYAML,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, svcErr)
@@ -8243,13 +8453,13 @@ func TestImportAgent_CreateCredentialAndRollbackFailure(t *testing.T) {
 
 // An agent already there has its credentials set after its profile.
 func TestImportAgent_UpsertSetsTheCredentials(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{
 		"agent-1": {ID: "agent-1", Attributes: json.RawMessage(`{"name":"Test Agent"}`)},
 	}}
 
-	resp, svcErr := newAgentImport(agentSvc).ImportResources(context.Background(), &ImportRequest{
+	resp, svcErr := newAgentImport(agentSvc).ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: agentWithPasswordYAML,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, svcErr)
@@ -8263,13 +8473,13 @@ func TestImportAgent_UpsertSetsTheCredentials(t *testing.T) {
 func TestImportAgent_UpsertCredentialFailureIsAPartialFailure(t *testing.T) {
 	credErr := &tidcommon.ServiceError{Code: "AGT-1016",
 		Error: tidcommon.I18nMessage{DefaultValue: "Invalid credential"}}
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{
 		"agent-1": {ID: "agent-1", Attributes: json.RawMessage(`{"name":"Test Agent"}`)},
 	}, credentialErr: credErr}
 
-	resp, svcErr := newAgentImport(agentSvc).ImportResources(context.Background(), &ImportRequest{
+	resp, svcErr := newAgentImport(agentSvc).ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: agentWithPasswordYAML,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, svcErr)
@@ -8282,12 +8492,12 @@ func TestImportAgent_UpsertCredentialFailureIsAPartialFailure(t *testing.T) {
 }
 
 func TestImportAgent_DryRunSetsNoCredentials(t *testing.T) {
-	agentSvc := &fakeAgentService{existing: map[string]*agentmodel.AgentGetResponse{}}
+	agentSvc := &fakeAgentService{existing: map[string]*tidagent.AgentGetResponse{}}
 
-	resp, svcErr := newAgentImport(agentSvc).ImportResources(context.Background(), &ImportRequest{
+	resp, svcErr := newAgentImport(agentSvc).ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content: agentWithPasswordYAML,
 		DryRun:  true,
-		Options: &ImportOptions{Upsert: boolPtr(true)},
+		Options: &tidimporter.ImportOptions{Upsert: boolPtr(true)},
 	})
 
 	require.Nil(t, svcErr)
@@ -8394,14 +8604,14 @@ func (s *ImportSharingRemovalsTestSuite) TestImportRemovesTheSharingPoliciesTheR
 		{PolicyID: "p-1", InitiatingOUID: "ou-1"}, {PolicyID: "p-2", InitiatingOUID: "ou-2", Reshare: true}}}}
 	svc := newTestFlowImportWithSharing(flowSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithoutPolicies(),
-		SharingRemovals: []SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1"}, {
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: flowDocWithoutPolicies(),
+		SharingRemovals: []tidimporter.SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1"}, {
 			ResourceType: "flow", ID: "flow-1", InitiatingOUID: "ou-2"}}})
 
 	s.Require().Nil(err)
 	s.Require().Len(resp.Results, 1)
 	s.Equal(statusSuccess, resp.Results[0].Status)
-	s.Equal([]RemovedSharingPolicy{
+	s.Equal([]tidimporter.RemovedSharingPolicy{
 		{PolicyID: "p-1", InitiatingOUID: "ou-1"}, {PolicyID: "p-2", InitiatingOUID: "ou-2", Reshare: true},
 	}, resp.Results[0].RemovedSharing)
 	s.Require().Len(sharingSvc.removed, 1, "one call for the resource, naming every unit")
@@ -8416,8 +8626,12 @@ func (s *ImportSharingRemovalsTestSuite) TestImportARefusedSharingRemovalFailsTh
 		InitiatingOUID: "ou-2", Err: &tidcommon.InternalServerError}}
 	svc := newTestFlowImportWithSharing(flowSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithoutPolicies(),
-		SharingRemovals: []SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1", InitiatingOUID: "ou-2"}}})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Content: flowDocWithoutPolicies(),
+		SharingRemovals: []tidimporter.SharingPolicyRemoval{
+			{ResourceType: "flow", ID: "flow-1", InitiatingOUID: "ou-2"},
+		},
+	})
 
 	s.Require().Nil(err)
 	s.Equal(statusFailed, resp.Results[0].Status)
@@ -8432,8 +8646,12 @@ func (s *ImportSharingRemovalsTestSuite) TestImportAWholeRemovalRefusalNamesNoUn
 		Err: &sharing.ErrorSharingChangedDuringRevocation, Whole: true}}
 	svc := newTestFlowImportWithSharing(existingFlowService(), sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithoutPolicies(),
-		SharingRemovals: []SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1", InitiatingOUID: "ou-2"}}})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Content: flowDocWithoutPolicies(),
+		SharingRemovals: []tidimporter.SharingPolicyRemoval{
+			{ResourceType: "flow", ID: "flow-1", InitiatingOUID: "ou-2"},
+		},
+	})
 
 	s.Require().Nil(err)
 	s.Equal(statusFailed, resp.Results[0].Status)
@@ -8448,12 +8666,12 @@ func (s *ImportSharingRemovalsTestSuite) TestImportDoesNotRemoveSharingOnADryRun
 	sharingSvc := &fakeSharingService{}
 	svc := newTestFlowImportWithSharing(flowSvc, sharingSvc)
 
-	_, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithoutPolicies(),
+	_, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: flowDocWithoutPolicies(),
 		DryRun:          true,
-		SharingRemovals: []SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1"}}})
+		SharingRemovals: []tidimporter.SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1"}}})
 	s.Require().Nil(err)
-	_, err = svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithoutPolicies(),
-		SharingRemovals: []SharingPolicyRemoval{{ResourceType: "flow", ID: "another-flow"}}})
+	_, err = svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: flowDocWithoutPolicies(),
+		SharingRemovals: []tidimporter.SharingPolicyRemoval{{ResourceType: "flow", ID: "another-flow"}}})
 	s.Require().Nil(err)
 
 	s.Empty(sharingSvc.removed)
@@ -8468,8 +8686,8 @@ func (s *ImportSharingRemovalsTestSuite) TestImportRemovesAFlowsDroppedPoliciesB
 	sharingSvc.onRemove = func() { updatedWhenRemoved = len(flowSvc.updated) }
 	svc := newTestFlowImportWithSharing(flowSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithoutPolicies(),
-		SharingRemovals: []SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1"}}})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: flowDocWithoutPolicies(),
+		SharingRemovals: []tidimporter.SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1"}}})
 
 	s.Require().Nil(err)
 	s.Equal(statusSuccess, resp.Results[0].Status)
@@ -8485,8 +8703,8 @@ func (s *ImportSharingRemovalsTestSuite) TestImportDoesNotWriteAFlowWhoseDropped
 		Err: &tidcommon.InternalServerError}}
 	svc := newTestFlowImportWithSharing(flowSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithoutPolicies(),
-		SharingRemovals: []SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1"}}})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: flowDocWithoutPolicies(),
+		SharingRemovals: []tidimporter.SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1"}}})
 
 	s.Require().Nil(err)
 	s.Equal(statusFailed, resp.Results[0].Status)
@@ -8501,8 +8719,8 @@ func (s *ImportSharingRemovalsTestSuite) TestImportDoesNotRemoveSharingFromAFlow
 	sharingSvc := &fakeSharingService{}
 	svc := newTestFlowImportWithSharing(flowSvc, sharingSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithoutPolicies(),
-		SharingRemovals: []SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1"}}})
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: flowDocWithoutPolicies(),
+		SharingRemovals: []tidimporter.SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1"}}})
 
 	s.Require().Nil(err)
 	s.Equal(statusSuccess, resp.Results[0].Status)
@@ -8514,10 +8732,13 @@ func (s *ImportSharingRemovalsTestSuite) TestImportDoesNotRemoveSharingFromAFlow
 func (s *ImportSharingRemovalsTestSuite) TestImportSaysItAcceptedTheSharingRemovals() {
 	svc := newTestFlowImportWithSharing(existingFlowService(), &fakeSharingService{})
 
-	with, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithoutPolicies(),
-		SharingRemovals: []SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1"}}})
+	with, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: flowDocWithoutPolicies(),
+		SharingRemovals: []tidimporter.SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1"}}})
 	s.Require().Nil(err)
-	without, err := svc.ImportResources(context.Background(), &ImportRequest{Content: flowDocWithoutPolicies()})
+	without, err := svc.ImportResources(
+		context.Background(),
+		&tidimporter.ImportRequest{Content: flowDocWithoutPolicies()},
+	)
 	s.Require().Nil(err)
 
 	s.True(with.SharingRemovalsAccepted)
@@ -8532,8 +8753,8 @@ func (s *ImportSharingRemovalsTestSuite) TestImportTellsAFlowsRemovalWhatItsDocu
 	content := strings.Replace(flowDocWithPolicies(), "  - childUnits:",
 		"  - initiatingOuId: ou-owner\n    childUnits:", 1)
 
-	_, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content,
-		SharingRemovals: []SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1"}}})
+	_, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content,
+		SharingRemovals: []tidimporter.SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1"}}})
 
 	s.Require().Nil(err)
 	s.Require().Len(sharingSvc.removed, 1)
@@ -8549,9 +8770,9 @@ func (s *ImportSharingRemovalsTestSuite) TestImportTellsAnotherResourcesRemovalW
 	content := strings.Replace(userDocWithPolicies("user-1"), "  - childUnits:",
 		"  - initiatingOuId: ou-owner\n    childUnits:", 1)
 
-	_, err := svc.ImportResources(context.Background(), &ImportRequest{Content: content,
-		Options:         &ImportOptions{Upsert: boolPtr(true)},
-		SharingRemovals: []SharingPolicyRemoval{{ResourceType: "user", ID: "user-1"}}})
+	_, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Content: content,
+		Options:         &tidimporter.ImportOptions{Upsert: boolPtr(true)},
+		SharingRemovals: []tidimporter.SharingPolicyRemoval{{ResourceType: "user", ID: "user-1"}}})
 
 	s.Require().Nil(err)
 	s.Require().Len(sharingSvc.removed, 1)
@@ -8593,15 +8814,15 @@ func (s *ImportSharingRemovalsTestSuite) TestImportWritesAFlowWhoseHeldPolicyNoL
 
 	flowSvc, sharingSvc := setup()
 	resp, err := newTestFlowImportWithSharing(flowSvc, sharingSvc).ImportResources(context.Background(),
-		&ImportRequest{Content: flowDocWithoutPolicies(),
-			SharingRemovals: []SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1"}}})
+		&tidimporter.ImportRequest{Content: flowDocWithoutPolicies(),
+			SharingRemovals: []tidimporter.SharingPolicyRemoval{{ResourceType: "flow", ID: "flow-1"}}})
 	s.Require().Nil(err)
 	s.Equal(statusSuccess, resp.Results[0].Status)
 	s.Len(flowSvc.updated, 1)
 
 	flowSvc, sharingSvc = setup()
 	resp, err = newTestFlowImportWithSharing(flowSvc, sharingSvc).ImportResources(context.Background(),
-		&ImportRequest{Content: flowDocWithoutPolicies()})
+		&tidimporter.ImportRequest{Content: flowDocWithoutPolicies()})
 	s.Require().Nil(err)
 	s.Equal(statusFailed, resp.Results[0].Status)
 	s.Equal(flowmgt.ErrorFlowConflictsWithSharingPolicy.Code, resp.Results[0].Code)

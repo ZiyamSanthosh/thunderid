@@ -21,6 +21,9 @@ import (
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/cryptolib"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
+	tiduser "github.com/thunder-id/thunderid/pkg/thunderid/services/user"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
@@ -43,7 +46,7 @@ func (suite *DeclarativeResourceTestSuite) SetupTest() {
 	err := config.InitializeServerRuntime("test", &config.Config{
 		Crypto: config.CryptoConfig{
 			PasswordHashing: config.PasswordHashingConfig{
-				Algorithm: string(cryptolib.SHA256),
+				Algorithm: string(tidservices.SHA256),
 				SHA256: config.SHA256Config{
 					SaltSize: 16,
 				},
@@ -108,7 +111,7 @@ func (suite *DeclarativeResourceTestSuite) TestParseCredentials_InvalidFormat() 
 
 func (suite *DeclarativeResourceTestSuite) TestParseCredentialObject_HashesWhenNoStorageType() {
 	hashService, err := cryptolib.Initialize(
-		cryptolib.HashConfig{Algorithm: cryptolib.PBKDF2, SaltSize: 16, Iterations: 1, KeySize: 32},
+		cryptolib.HashConfig{Algorithm: tidservices.PBKDF2, SaltSize: 16, Iterations: 1, KeySize: 32},
 	)
 	suite.Require().NoError(err)
 	cred, err := parseCredentialObject(map[string]interface{}{
@@ -122,7 +125,7 @@ func (suite *DeclarativeResourceTestSuite) TestParseCredentialObject_HashesWhenN
 
 func (suite *DeclarativeResourceTestSuite) TestParseCredentialObject_SystemManagedMarker() {
 	hashService, err := cryptolib.Initialize(
-		cryptolib.HashConfig{Algorithm: cryptolib.PBKDF2, SaltSize: 16, Iterations: 1, KeySize: 32},
+		cryptolib.HashConfig{Algorithm: tidservices.PBKDF2, SaltSize: 16, Iterations: 1, KeySize: 32},
 	)
 	suite.Require().NoError(err)
 	cred, err := parseCredentialObject(map[string]interface{}{
@@ -188,11 +191,11 @@ func (suite *DeclarativeResourceTestSuite) TestUserExporter_GetAllResourceIDs() 
 
 	users := []providers.User{{ID: "user-1"}, {ID: "user-2"}}
 	mockSvc.On("GetUserList", ctx, serverconst.MaxPageSize, 0, mock.Anything, false).
-		Return(&UserListResponse{Users: users}, nil)
+		Return(&tiduser.UserListResponse{Users: users}, nil)
 	entityServiceMock.On("IsEntityDeclarative", ctx, "user-1").Return(true, nil)
 	entityServiceMock.On("IsEntityDeclarative", ctx, "user-2").Return(false, nil)
 	mockSvc.On("GetUserList", ctx, serverconst.MaxPageSize, 2, mock.Anything, false).
-		Return(&UserListResponse{Users: []providers.User{}}, nil)
+		Return(&tiduser.UserListResponse{Users: []providers.User{}}, nil)
 
 	ids, err := exporter.GetAllResourceIDs(ctx)
 	suite.Nil(err)
@@ -380,7 +383,7 @@ func (suite *DeclarativeResourceTestSuite) TestParseCredentials_YAMLMapInterface
 
 func (suite *DeclarativeResourceTestSuite) TestParseCredentialObject_YAMLMapInterfaceParams() {
 	hashService, err := cryptolib.Initialize(
-		cryptolib.HashConfig{Algorithm: cryptolib.PBKDF2, SaltSize: 16, Iterations: 1, KeySize: 32},
+		cryptolib.HashConfig{Algorithm: tidservices.PBKDF2, SaltSize: 16, Iterations: 1, KeySize: 32},
 	)
 	suite.Require().NoError(err)
 	credMap := map[string]interface{}{
@@ -467,11 +470,11 @@ func (suite *DeclarativeResourceTestSuite) TestMakeUserSharingParser_ReadsThePol
 	suite.Equal("user-1", declared.ResourceID)
 	suite.Equal("alice", declared.ResourceName)
 	suite.Equal("ou-1", declared.OwningOUID)
-	suite.Equal([]sharing.PolicyRequest{{
+	suite.Equal([]tidsharing.PolicyRequest{{
 		ID: "user-1-policy-1",
-		ChildUnits: &sharing.ChildUnitsRequest{
-			Mode:  sharing.ChildUnitsSelected,
-			Units: []sharing.ChildUnitRequest{{OUID: "ou-eu", Reach: sharing.ReachUnit}},
+		ChildUnits: &tidsharing.ChildUnitsRequest{
+			Mode:  tidsharing.ChildUnitsSelected,
+			Units: []tidsharing.ChildUnitRequest{{OUID: "ou-eu", Reach: tidsharing.ReachUnit}},
 		},
 	}}, declared.Policies)
 }
@@ -524,13 +527,13 @@ func (c *credentialExport) sharingAnswers(
 func TestAUsersSharingPoliciesAreExported(t *testing.T) {
 	c := newCredentialExport(t, "alice")
 	c.userHolds()
-	share := sharing.PolicyRequest{ChildUnits: &sharing.ChildUnitsRequest{
-		Mode:  sharing.ChildUnitsSelected,
-		Units: []sharing.ChildUnitRequest{{OUID: "ou-eu", Reach: sharing.ReachUnit}},
+	share := tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{
+		Mode:  tidsharing.ChildUnitsSelected,
+		Units: []tidsharing.ChildUnitRequest{{OUID: "ou-eu", Reach: tidsharing.ReachUnit}},
 	}}
-	reshare := sharing.PolicyRequest{
+	reshare := tidsharing.PolicyRequest{
 		InitiatingOUID: "ou-eu",
-		ChildUnits:     &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll},
+		ChildUnits:     &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll},
 	}
 	c.sharingAnswers(t, []sharing.ReplayablePolicy{
 		{InitiatingOUID: "ou-1", Request: share},
@@ -539,7 +542,7 @@ func TestAUsersSharingPoliciesAreExported(t *testing.T) {
 
 	user := c.exportUser(t)
 
-	assert.Equal(t, []sharing.PolicyRequest{share, reshare}, user.SharingPolicies)
+	assert.Equal(t, []tidsharing.PolicyRequest{share, reshare}, user.SharingPolicies)
 }
 
 // The roles a share mandates travel with the user's export, in the shape an import replays.
@@ -547,10 +550,10 @@ func (suite *DeclarativeResourceTestSuite) TestAUsersMandatedRolesAreExported() 
 	c := newCredentialExport(suite.T(), "alice")
 	c.userHolds()
 	roles := []string{"role-a"}
-	share := sharing.PolicyRequest{ChildUnits: &sharing.ChildUnitsRequest{
-		Mode: sharing.ChildUnitsSelected,
-		Units: []sharing.ChildUnitRequest{{OUID: "ou-eu", Reach: sharing.ReachUnit,
-			OverlayRules: map[string]sharing.OverlayRule{RolesFieldKey: {Value: &roles}}}},
+	share := tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{
+		Mode: tidsharing.ChildUnitsSelected,
+		Units: []tidsharing.ChildUnitRequest{{OUID: "ou-eu", Reach: tidsharing.ReachUnit,
+			OverlayRules: map[string]tidsharing.OverlayRule{RolesFieldKey: {Value: &roles}}}},
 	}}
 	c.sharingAnswers(suite.T(), []sharing.ReplayablePolicy{{InitiatingOUID: "ou-1", Request: share}}, nil)
 
@@ -563,7 +566,7 @@ func (suite *DeclarativeResourceTestSuite) TestAUsersMandatedRolesAreExported() 
 	suite.Require().Len(reimported.SharingPolicies, 1)
 	units := reimported.SharingPolicies[0].ChildUnits.Units
 	suite.Require().Len(units, 1)
-	suite.Assert().Equal(sharing.ReachUnit, units[0].Reach)
+	suite.Assert().Equal(tidsharing.ReachUnit, units[0].Reach)
 	rule := units[0].OverlayRules[RolesFieldKey]
 	suite.Assert().False(rule.Editable)
 	suite.Require().NotNil(rule.Value)

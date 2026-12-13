@@ -6,9 +6,8 @@ package inboundclient
 import (
 	"context"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
-
-	flowcommon "github.com/thunder-id/thunderid/internal/flow/common"
 )
 
 // The system flows run around an inbound client's deletion, and the input naming the entity whose client it
@@ -23,7 +22,7 @@ const (
 
 // systemFlowProvider runs a system flow to completion. The flow engine implements it.
 type systemFlowProvider interface {
-	ExecuteSystemFlow(ctx context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+	ExecuteSystemFlow(ctx context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 		*tidcommon.ServiceError)
 }
 
@@ -34,7 +33,7 @@ func (s *inboundClientService) runSystemFlow(ctx context.Context, handle string,
 	if s.systemFlows == nil {
 		return nil, nil
 	}
-	result, svcErr := s.systemFlows.ExecuteSystemFlow(ctx, &flowcommon.SystemFlowContext{
+	result, svcErr := s.systemFlows.ExecuteSystemFlow(ctx, &tidflow.SystemFlowContext{
 		Handle: handle, Inputs: inputs, RuntimeData: runtimeData})
 	if svcErr != nil {
 		return nil, svcErr

@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/idp"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/idp/idpmock"
@@ -76,7 +75,7 @@ func (s *GitHubTestSuite) TestGetMasksSecret() {
 			ID:   "gh-1",
 			Name: "My GitHub",
 			Type: providers.IDPTypeGitHub,
-			Properties: []cmodels.Property{
+			Properties: []providers.Property{
 				mustProperty(s.T(), idp.PropClientID, "client-123", false),
 				mustProperty(s.T(), idp.PropClientSecret, "s3cret", true),
 			},

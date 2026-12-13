@@ -3,24 +3,15 @@
 
 package outboundauth
 
-import "maps"
+import (
+	"maps"
 
-// Authentication is the wire form of an outbound authentication configuration: a discriminator
-// plus a property bag whose keys come from the registered method. It is the one shape every
-// resource that dials out with credentials carries, on the REST API, in a declarative document
-// and in export output alike, so the three always read the same. Keeping the bag generic is
-// what lets a new method be added without a schema change.
-//
-// Type is a plain string rather than a Type so an unrecognized value survives decoding and is
-// rejected by Validate with a descriptive message. On a response the secret values are masked.
-type Authentication struct {
-	Type       string            `yaml:"type"                 json:"type"`
-	Properties map[string]string `yaml:"properties,omitempty" json:"properties,omitempty"`
-}
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+)
 
-// Config maps the wire object onto a configuration. A nil object, such as an omitted block,
+// ConfigOf maps the wire object onto a configuration. A nil object, such as an omitted block,
 // means "authenticates nothing".
-func (a *Authentication) Config() Config {
+func ConfigOf(a *tidservices.Authentication) Config {
 	if a == nil {
 		return Config{Type: TypeNone}
 	}
@@ -38,7 +29,7 @@ func (a *Authentication) Config() Config {
 // AuthenticationFromValues rebuilds the wire object from an already-resolved property-key to
 // value map. Callers pass the masked map their read path produced, so a secret cannot be read
 // back in plain text through this function.
-func AuthenticationFromValues(values map[string]string) Authentication {
+func AuthenticationFromValues(values map[string]string) tidservices.Authentication {
 	cfg := FromValues(values)
 
 	authType := cfg.Type
@@ -46,7 +37,7 @@ func AuthenticationFromValues(values map[string]string) Authentication {
 		authType = TypeNone
 	}
 
-	return Authentication{
+	return tidservices.Authentication{
 		Type:       string(authType),
 		Properties: cfg.Properties,
 	}

@@ -6,11 +6,11 @@ package application
 import (
 	"testing"
 
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/application/model"
 	inboundmodel "github.com/thunder-id/thunderid/internal/inboundclient/model"
 	"github.com/thunder-id/thunderid/internal/system/log"
 )
@@ -34,7 +34,7 @@ func newTestApplicationService() *applicationService {
 func (s *ApplicationServiceConsentTestSuite) TestValidateConsentConfig_NilLoginConsent_SetsDefaults() {
 	svc := newTestApplicationService()
 
-	app := &model.ApplicationDTO{}
+	app := &tidapplication.ApplicationDTO{}
 	svc.validateConsentConfig(app)
 
 	s.NotNil(app.LoginConsent)
@@ -44,7 +44,7 @@ func (s *ApplicationServiceConsentTestSuite) TestValidateConsentConfig_NilLoginC
 func (s *ApplicationServiceConsentTestSuite) TestValidateConsentConfig_NegativeValidityPeriodResetToZero() {
 	svc := newTestApplicationService()
 
-	app := &model.ApplicationDTO{
+	app := &tidapplication.ApplicationDTO{
 		InboundAuthProfile: providers.InboundAuthProfile{
 			LoginConsent: &inboundmodel.LoginConsentConfig{ValidityPeriod: -100},
 		},

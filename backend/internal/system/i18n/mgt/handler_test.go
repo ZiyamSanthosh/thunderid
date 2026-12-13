@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	tidi18n "github.com/thunder-id/thunderid/pkg/thunderid/services/i18n"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -149,7 +150,7 @@ func (suite *I18nHandlerTestSuite) TestHandleClearOverrideTranslationsByLanguage
 }
 
 func (suite *I18nHandlerTestSuite) TestHandleResolveTranslation_Success() {
-	expectedResp := &TranslationResponse{
+	expectedResp := &tidi18n.TranslationResponse{
 		Language:  "en-US",
 		Namespace: "ns",
 		Key:       "key",
@@ -170,7 +171,7 @@ func (suite *I18nHandlerTestSuite) TestHandleResolveTranslation_Success() {
 
 func (suite *I18nHandlerTestSuite) TestHandleSetOverrideTranslation_Success() {
 	request := SetTranslationRequest{Value: "new val"}
-	expectedResp := &TranslationResponse{
+	expectedResp := &tidi18n.TranslationResponse{
 		Language:  "en-US",
 		Namespace: "ns",
 		Key:       "key",

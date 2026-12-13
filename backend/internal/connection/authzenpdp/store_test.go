@@ -14,6 +14,8 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 )
@@ -21,17 +23,17 @@ import (
 const testDeploymentID = "test-deployment-id"
 
 func TestAuthZENPDPConnectionSettingsRoundTripThroughProperties(t *testing.T) {
-	expected := AuthZENPDPConnection{
+	expected := tidauthzenpdp.AuthZENPDPConnection{
 		ID: "pdp-1", Name: "PDP", Description: "Test connection",
 		Endpoint:      "https://pdp.example.com/evaluation",
 		BatchEndpoint: "https://pdp.example.com/evaluations",
 		TimeoutMS:     1500, RetryCount: 0,
-		SubjectAttributeMappings: []SubjectAttributeMapping{{
+		SubjectAttributeMappings: []tidauthzenpdp.SubjectAttributeMapping{{
 			EntityType: "Customer",
-			Attributes: []SubjectAttributeRow{{Attribute: "status", PDPAttribute: "account_status"}},
+			Attributes: []tidauthzenpdp.SubjectAttributeRow{{Attribute: "status", PDPAttribute: "account_status"}},
 		}},
 	}
-	expected.AuthenticationProperties = testAuthProperties(t, outboundauth.Authentication{
+	expected.AuthenticationProperties = testAuthProperties(t, tidservices.Authentication{
 		Type: string(outboundauth.TypeBearer), Properties: map[string]string{"token": "secret"},
 	})
 	properties, err := encodeAuthZENPDPProperties(expected)
@@ -113,7 +115,7 @@ func (s *AuthZENPDPStoreTestSuite) TestCreatePassesOUID() {
 		"pdp-1", "PDP", "Test connection", authZENPDPConnectionType, "ou-1", mock.Anything, testDeploymentID).
 		Return(int64(1), nil)
 
-	err := s.store.CreateAuthZENPDP(s.ctx, AuthZENPDPConnection{
+	err := s.store.CreateAuthZENPDP(s.ctx, tidauthzenpdp.AuthZENPDPConnection{
 		ID: "pdp-1", Name: "PDP", Description: "Test connection", OUID: "ou-1",
 		Endpoint: "https://pdp.example.com/evaluation",
 	})

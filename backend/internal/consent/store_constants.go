@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
+	tidconsent "github.com/thunder-id/thunderid/pkg/thunderid/services/consent"
 )
 
 var (
@@ -44,7 +45,7 @@ var (
 // authorization records, along with the flattened args. The caller must ensure authorizations is
 // non-empty.
 func buildInsertConsentAuthorizationsQuery(
-	consentID string, authorizations []ConsentAuthorization, deploymentID string,
+	consentID string, authorizations []tidconsent.ConsentAuthorization, deploymentID string,
 ) (dbmodel.DBQuery, []interface{}) {
 	valuePlaceholders := make([]string, 0, len(authorizations))
 	args := make([]interface{}, 0, len(authorizations)*7)
@@ -101,7 +102,7 @@ func buildGetConsentAuthorizationsQuery(
 // consent's effective status depends on its validity time evaluated at request time, so the service
 // layer filters by status after loading the records.
 func buildSearchConsentsQuery(
-	filters ConsentFilter, deploymentID string,
+	filters tidconsent.ConsentFilter, deploymentID string,
 ) (dbmodel.DBQuery, []interface{}) {
 	joinAuthorization := filters.UserID != ""
 

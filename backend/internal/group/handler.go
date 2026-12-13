@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
@@ -54,7 +55,7 @@ func (gh *groupHandler) HandleGroupListRequest(w http.ResponseWriter, r *http.Re
 
 	includeDisplay := r.URL.Query().Get(sysutils.QueryParamInclude) == sysutils.IncludeValueDisplay
 
-	var groupListResponse *GroupListResponse
+	var groupListResponse *tidgroup.GroupListResponse
 	if query := r.URL.Query(); query.Has(projectIDQueryParam) {
 		groupListResponse, svcErr = gh.groupService.GetGroupListByProject(ctx,
 			sysutils.SanitizeString(query.Get(projectIDQueryParam)), limit, offset, filters, includeDisplay)
@@ -113,7 +114,7 @@ func (gh *groupHandler) HandleGroupPostRequest(w http.ResponseWriter, r *http.Re
 
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, handlerLoggerComponentName))
 
-	createRequest, err := sysutils.DecodeJSONBody[CreateGroupRequest](r)
+	createRequest, err := sysutils.DecodeJSONBody[tidgroup.CreateGroupRequest](r)
 	if err != nil {
 		var valErr *sysutils.ValidationError
 		if errors.As(err, &valErr) {
@@ -156,7 +157,7 @@ func (gh *groupHandler) HandleGroupPostByPathRequest(w http.ResponseWriter, r *h
 		return
 	}
 
-	createRequest, err := sysutils.DecodeJSONBody[CreateGroupByPathRequest](r)
+	createRequest, err := sysutils.DecodeJSONBody[tidgroup.CreateGroupByPathRequest](r)
 	if err != nil {
 		var valErr *sysutils.ValidationError
 		if errors.As(err, &valErr) {
@@ -235,7 +236,7 @@ func (gh *groupHandler) HandleGroupPutRequest(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	updateRequest, err := sysutils.DecodeJSONBody[UpdateGroupRequest](r)
+	updateRequest, err := sysutils.DecodeJSONBody[tidgroup.UpdateGroupRequest](r)
 	if err != nil {
 		var valErr *sysutils.ValidationError
 		if errors.As(err, &valErr) {
@@ -440,8 +441,8 @@ func (gh *groupHandler) handleError(ctx context.Context, w http.ResponseWriter, 
 }
 
 // sanitizeCreateGroupRequest sanitizes the create group request input.
-func (gh *groupHandler) sanitizeCreateGroupRequest(request *CreateGroupRequest) CreateGroupRequest {
-	sanitized := CreateGroupRequest{
+func (gh *groupHandler) sanitizeCreateGroupRequest(request *tidgroup.CreateGroupRequest) tidgroup.CreateGroupRequest {
+	sanitized := tidgroup.CreateGroupRequest{
 		Name:        sysutils.SanitizeString(request.Name),
 		Description: sysutils.SanitizeString(request.Description),
 		OUID:        sysutils.SanitizeString(request.OUID),
@@ -449,9 +450,9 @@ func (gh *groupHandler) sanitizeCreateGroupRequest(request *CreateGroupRequest) 
 	}
 
 	if request.Members != nil {
-		sanitized.Members = make([]Member, len(request.Members))
+		sanitized.Members = make([]tidgroup.Member, len(request.Members))
 		for i, member := range request.Members {
-			sanitized.Members[i] = Member{
+			sanitized.Members[i] = tidgroup.Member{
 				ID:   sysutils.SanitizeString(member.ID),
 				Type: member.Type,
 			}
@@ -462,8 +463,8 @@ func (gh *groupHandler) sanitizeCreateGroupRequest(request *CreateGroupRequest) 
 }
 
 // sanitizeUpdateGroupRequest sanitizes the update group request input.
-func (gh *groupHandler) sanitizeUpdateGroupRequest(request *UpdateGroupRequest) UpdateGroupRequest {
-	return UpdateGroupRequest{
+func (gh *groupHandler) sanitizeUpdateGroupRequest(request *tidgroup.UpdateGroupRequest) tidgroup.UpdateGroupRequest {
+	return tidgroup.UpdateGroupRequest{
 		Name:        sysutils.SanitizeString(request.Name),
 		Description: sysutils.SanitizeString(request.Description),
 		OUID:        sysutils.SanitizeString(request.OUID),
@@ -475,9 +476,9 @@ func (gh *groupHandler) sanitizeUpdateGroupRequest(request *UpdateGroupRequest) 
 func (gh *groupHandler) sanitizeMembersRequest(request *MembersRequest) MembersRequest {
 	sanitized := MembersRequest{}
 	if request.Members != nil {
-		sanitized.Members = make([]Member, len(request.Members))
+		sanitized.Members = make([]tidgroup.Member, len(request.Members))
 		for i, member := range request.Members {
-			sanitized.Members[i] = Member{
+			sanitized.Members[i] = tidgroup.Member{
 				ID:   sysutils.SanitizeString(member.ID),
 				Type: member.Type,
 			}

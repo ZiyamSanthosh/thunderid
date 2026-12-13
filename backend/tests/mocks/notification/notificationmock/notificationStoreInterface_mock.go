@@ -8,7 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/notification/common"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 )
 
 // newNotificationStoreInterfaceMock creates a new instance of notificationStoreInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -48,7 +48,7 @@ func (_m *notificationStoreInterfaceMock) EXPECT() *notificationStoreInterfaceMo
 }
 
 // createSender provides a mock function for the type notificationStoreInterfaceMock
-func (_mock *notificationStoreInterfaceMock) createSender(ctx context.Context, sender common.NotificationSenderDTO) error {
+func (_mock *notificationStoreInterfaceMock) createSender(ctx context.Context, sender notificationsender.NotificationSenderDTO) error {
 	ret := _mock.Called(ctx, sender)
 
 	if len(ret) == 0 {
@@ -56,7 +56,7 @@ func (_mock *notificationStoreInterfaceMock) createSender(ctx context.Context, s
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, common.NotificationSenderDTO) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationsender.NotificationSenderDTO) error); ok {
 		r0 = returnFunc(ctx, sender)
 	} else {
 		r0 = ret.Error(0)
@@ -71,20 +71,20 @@ type notificationStoreInterfaceMock_createSender_Call struct {
 
 // createSender is a helper method to define mock.On call
 //   - ctx context.Context
-//   - sender common.NotificationSenderDTO
+//   - sender notificationsender.NotificationSenderDTO
 func (_e *notificationStoreInterfaceMock_Expecter) createSender(ctx any, sender any) *notificationStoreInterfaceMock_createSender_Call {
 	return &notificationStoreInterfaceMock_createSender_Call{Call: _e.mock.On("createSender", ctx, sender)}
 }
 
-func (_c *notificationStoreInterfaceMock_createSender_Call) Run(run func(ctx context.Context, sender common.NotificationSenderDTO)) *notificationStoreInterfaceMock_createSender_Call {
+func (_c *notificationStoreInterfaceMock_createSender_Call) Run(run func(ctx context.Context, sender notificationsender.NotificationSenderDTO)) *notificationStoreInterfaceMock_createSender_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 common.NotificationSenderDTO
+		var arg1 notificationsender.NotificationSenderDTO
 		if args[1] != nil {
-			arg1 = args[1].(common.NotificationSenderDTO)
+			arg1 = args[1].(notificationsender.NotificationSenderDTO)
 		}
 		run(
 			arg0,
@@ -99,7 +99,7 @@ func (_c *notificationStoreInterfaceMock_createSender_Call) Return(err error) *n
 	return _c
 }
 
-func (_c *notificationStoreInterfaceMock_createSender_Call) RunAndReturn(run func(ctx context.Context, sender common.NotificationSenderDTO) error) *notificationStoreInterfaceMock_createSender_Call {
+func (_c *notificationStoreInterfaceMock_createSender_Call) RunAndReturn(run func(ctx context.Context, sender notificationsender.NotificationSenderDTO) error) *notificationStoreInterfaceMock_createSender_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -162,23 +162,23 @@ func (_c *notificationStoreInterfaceMock_deleteSender_Call) RunAndReturn(run fun
 }
 
 // getSenderByID provides a mock function for the type notificationStoreInterfaceMock
-func (_mock *notificationStoreInterfaceMock) getSenderByID(ctx context.Context, id string) (*common.NotificationSenderDTO, error) {
+func (_mock *notificationStoreInterfaceMock) getSenderByID(ctx context.Context, id string) (*notificationsender.NotificationSenderDTO, error) {
 	ret := _mock.Called(ctx, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for getSenderByID")
 	}
 
-	var r0 *common.NotificationSenderDTO
+	var r0 *notificationsender.NotificationSenderDTO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*common.NotificationSenderDTO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*notificationsender.NotificationSenderDTO, error)); ok {
 		return returnFunc(ctx, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *common.NotificationSenderDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *notificationsender.NotificationSenderDTO); ok {
 		r0 = returnFunc(ctx, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*common.NotificationSenderDTO)
+			r0 = ret.Get(0).(*notificationsender.NotificationSenderDTO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -219,34 +219,34 @@ func (_c *notificationStoreInterfaceMock_getSenderByID_Call) Run(run func(ctx co
 	return _c
 }
 
-func (_c *notificationStoreInterfaceMock_getSenderByID_Call) Return(notificationSenderDTO *common.NotificationSenderDTO, err error) *notificationStoreInterfaceMock_getSenderByID_Call {
+func (_c *notificationStoreInterfaceMock_getSenderByID_Call) Return(notificationSenderDTO *notificationsender.NotificationSenderDTO, err error) *notificationStoreInterfaceMock_getSenderByID_Call {
 	_c.Call.Return(notificationSenderDTO, err)
 	return _c
 }
 
-func (_c *notificationStoreInterfaceMock_getSenderByID_Call) RunAndReturn(run func(ctx context.Context, id string) (*common.NotificationSenderDTO, error)) *notificationStoreInterfaceMock_getSenderByID_Call {
+func (_c *notificationStoreInterfaceMock_getSenderByID_Call) RunAndReturn(run func(ctx context.Context, id string) (*notificationsender.NotificationSenderDTO, error)) *notificationStoreInterfaceMock_getSenderByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // getSenderByName provides a mock function for the type notificationStoreInterfaceMock
-func (_mock *notificationStoreInterfaceMock) getSenderByName(ctx context.Context, name string) (*common.NotificationSenderDTO, error) {
+func (_mock *notificationStoreInterfaceMock) getSenderByName(ctx context.Context, name string) (*notificationsender.NotificationSenderDTO, error) {
 	ret := _mock.Called(ctx, name)
 
 	if len(ret) == 0 {
 		panic("no return value specified for getSenderByName")
 	}
 
-	var r0 *common.NotificationSenderDTO
+	var r0 *notificationsender.NotificationSenderDTO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*common.NotificationSenderDTO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*notificationsender.NotificationSenderDTO, error)); ok {
 		return returnFunc(ctx, name)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *common.NotificationSenderDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *notificationsender.NotificationSenderDTO); ok {
 		r0 = returnFunc(ctx, name)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*common.NotificationSenderDTO)
+			r0 = ret.Get(0).(*notificationsender.NotificationSenderDTO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -287,34 +287,34 @@ func (_c *notificationStoreInterfaceMock_getSenderByName_Call) Run(run func(ctx 
 	return _c
 }
 
-func (_c *notificationStoreInterfaceMock_getSenderByName_Call) Return(notificationSenderDTO *common.NotificationSenderDTO, err error) *notificationStoreInterfaceMock_getSenderByName_Call {
+func (_c *notificationStoreInterfaceMock_getSenderByName_Call) Return(notificationSenderDTO *notificationsender.NotificationSenderDTO, err error) *notificationStoreInterfaceMock_getSenderByName_Call {
 	_c.Call.Return(notificationSenderDTO, err)
 	return _c
 }
 
-func (_c *notificationStoreInterfaceMock_getSenderByName_Call) RunAndReturn(run func(ctx context.Context, name string) (*common.NotificationSenderDTO, error)) *notificationStoreInterfaceMock_getSenderByName_Call {
+func (_c *notificationStoreInterfaceMock_getSenderByName_Call) RunAndReturn(run func(ctx context.Context, name string) (*notificationsender.NotificationSenderDTO, error)) *notificationStoreInterfaceMock_getSenderByName_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // listSenders provides a mock function for the type notificationStoreInterfaceMock
-func (_mock *notificationStoreInterfaceMock) listSenders(ctx context.Context) ([]common.NotificationSenderDTO, error) {
+func (_mock *notificationStoreInterfaceMock) listSenders(ctx context.Context) ([]notificationsender.NotificationSenderDTO, error) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for listSenders")
 	}
 
-	var r0 []common.NotificationSenderDTO
+	var r0 []notificationsender.NotificationSenderDTO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]common.NotificationSenderDTO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]notificationsender.NotificationSenderDTO, error)); ok {
 		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []common.NotificationSenderDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []notificationsender.NotificationSenderDTO); ok {
 		r0 = returnFunc(ctx)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]common.NotificationSenderDTO)
+			r0 = ret.Get(0).([]notificationsender.NotificationSenderDTO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
@@ -349,37 +349,37 @@ func (_c *notificationStoreInterfaceMock_listSenders_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *notificationStoreInterfaceMock_listSenders_Call) Return(notificationSenderDTOs []common.NotificationSenderDTO, err error) *notificationStoreInterfaceMock_listSenders_Call {
+func (_c *notificationStoreInterfaceMock_listSenders_Call) Return(notificationSenderDTOs []notificationsender.NotificationSenderDTO, err error) *notificationStoreInterfaceMock_listSenders_Call {
 	_c.Call.Return(notificationSenderDTOs, err)
 	return _c
 }
 
-func (_c *notificationStoreInterfaceMock_listSenders_Call) RunAndReturn(run func(ctx context.Context) ([]common.NotificationSenderDTO, error)) *notificationStoreInterfaceMock_listSenders_Call {
+func (_c *notificationStoreInterfaceMock_listSenders_Call) RunAndReturn(run func(ctx context.Context) ([]notificationsender.NotificationSenderDTO, error)) *notificationStoreInterfaceMock_listSenders_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // listSendersByType provides a mock function for the type notificationStoreInterfaceMock
-func (_mock *notificationStoreInterfaceMock) listSendersByType(ctx context.Context, senderType common.NotificationSenderType) ([]common.NotificationSenderDTO, error) {
+func (_mock *notificationStoreInterfaceMock) listSendersByType(ctx context.Context, senderType notificationsender.NotificationSenderType) ([]notificationsender.NotificationSenderDTO, error) {
 	ret := _mock.Called(ctx, senderType)
 
 	if len(ret) == 0 {
 		panic("no return value specified for listSendersByType")
 	}
 
-	var r0 []common.NotificationSenderDTO
+	var r0 []notificationsender.NotificationSenderDTO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, common.NotificationSenderType) ([]common.NotificationSenderDTO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationsender.NotificationSenderType) ([]notificationsender.NotificationSenderDTO, error)); ok {
 		return returnFunc(ctx, senderType)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, common.NotificationSenderType) []common.NotificationSenderDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationsender.NotificationSenderType) []notificationsender.NotificationSenderDTO); ok {
 		r0 = returnFunc(ctx, senderType)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]common.NotificationSenderDTO)
+			r0 = ret.Get(0).([]notificationsender.NotificationSenderDTO)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, common.NotificationSenderType) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, notificationsender.NotificationSenderType) error); ok {
 		r1 = returnFunc(ctx, senderType)
 	} else {
 		r1 = ret.Error(1)
@@ -394,20 +394,20 @@ type notificationStoreInterfaceMock_listSendersByType_Call struct {
 
 // listSendersByType is a helper method to define mock.On call
 //   - ctx context.Context
-//   - senderType common.NotificationSenderType
+//   - senderType notificationsender.NotificationSenderType
 func (_e *notificationStoreInterfaceMock_Expecter) listSendersByType(ctx any, senderType any) *notificationStoreInterfaceMock_listSendersByType_Call {
 	return &notificationStoreInterfaceMock_listSendersByType_Call{Call: _e.mock.On("listSendersByType", ctx, senderType)}
 }
 
-func (_c *notificationStoreInterfaceMock_listSendersByType_Call) Run(run func(ctx context.Context, senderType common.NotificationSenderType)) *notificationStoreInterfaceMock_listSendersByType_Call {
+func (_c *notificationStoreInterfaceMock_listSendersByType_Call) Run(run func(ctx context.Context, senderType notificationsender.NotificationSenderType)) *notificationStoreInterfaceMock_listSendersByType_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 common.NotificationSenderType
+		var arg1 notificationsender.NotificationSenderType
 		if args[1] != nil {
-			arg1 = args[1].(common.NotificationSenderType)
+			arg1 = args[1].(notificationsender.NotificationSenderType)
 		}
 		run(
 			arg0,
@@ -417,18 +417,18 @@ func (_c *notificationStoreInterfaceMock_listSendersByType_Call) Run(run func(ct
 	return _c
 }
 
-func (_c *notificationStoreInterfaceMock_listSendersByType_Call) Return(notificationSenderDTOs []common.NotificationSenderDTO, err error) *notificationStoreInterfaceMock_listSendersByType_Call {
+func (_c *notificationStoreInterfaceMock_listSendersByType_Call) Return(notificationSenderDTOs []notificationsender.NotificationSenderDTO, err error) *notificationStoreInterfaceMock_listSendersByType_Call {
 	_c.Call.Return(notificationSenderDTOs, err)
 	return _c
 }
 
-func (_c *notificationStoreInterfaceMock_listSendersByType_Call) RunAndReturn(run func(ctx context.Context, senderType common.NotificationSenderType) ([]common.NotificationSenderDTO, error)) *notificationStoreInterfaceMock_listSendersByType_Call {
+func (_c *notificationStoreInterfaceMock_listSendersByType_Call) RunAndReturn(run func(ctx context.Context, senderType notificationsender.NotificationSenderType) ([]notificationsender.NotificationSenderDTO, error)) *notificationStoreInterfaceMock_listSendersByType_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // updateSender provides a mock function for the type notificationStoreInterfaceMock
-func (_mock *notificationStoreInterfaceMock) updateSender(ctx context.Context, id string, sender common.NotificationSenderDTO) error {
+func (_mock *notificationStoreInterfaceMock) updateSender(ctx context.Context, id string, sender notificationsender.NotificationSenderDTO) error {
 	ret := _mock.Called(ctx, id, sender)
 
 	if len(ret) == 0 {
@@ -436,7 +436,7 @@ func (_mock *notificationStoreInterfaceMock) updateSender(ctx context.Context, i
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, common.NotificationSenderDTO) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, notificationsender.NotificationSenderDTO) error); ok {
 		r0 = returnFunc(ctx, id, sender)
 	} else {
 		r0 = ret.Error(0)
@@ -452,12 +452,12 @@ type notificationStoreInterfaceMock_updateSender_Call struct {
 // updateSender is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id string
-//   - sender common.NotificationSenderDTO
+//   - sender notificationsender.NotificationSenderDTO
 func (_e *notificationStoreInterfaceMock_Expecter) updateSender(ctx any, id any, sender any) *notificationStoreInterfaceMock_updateSender_Call {
 	return &notificationStoreInterfaceMock_updateSender_Call{Call: _e.mock.On("updateSender", ctx, id, sender)}
 }
 
-func (_c *notificationStoreInterfaceMock_updateSender_Call) Run(run func(ctx context.Context, id string, sender common.NotificationSenderDTO)) *notificationStoreInterfaceMock_updateSender_Call {
+func (_c *notificationStoreInterfaceMock_updateSender_Call) Run(run func(ctx context.Context, id string, sender notificationsender.NotificationSenderDTO)) *notificationStoreInterfaceMock_updateSender_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -467,9 +467,9 @@ func (_c *notificationStoreInterfaceMock_updateSender_Call) Run(run func(ctx con
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 common.NotificationSenderDTO
+		var arg2 notificationsender.NotificationSenderDTO
 		if args[2] != nil {
-			arg2 = args[2].(common.NotificationSenderDTO)
+			arg2 = args[2].(notificationsender.NotificationSenderDTO)
 		}
 		run(
 			arg0,
@@ -485,7 +485,7 @@ func (_c *notificationStoreInterfaceMock_updateSender_Call) Return(err error) *n
 	return _c
 }
 
-func (_c *notificationStoreInterfaceMock_updateSender_Call) RunAndReturn(run func(ctx context.Context, id string, sender common.NotificationSenderDTO) error) *notificationStoreInterfaceMock_updateSender_Call {
+func (_c *notificationStoreInterfaceMock_updateSender_Call) RunAndReturn(run func(ctx context.Context, id string, sender notificationsender.NotificationSenderDTO) error) *notificationStoreInterfaceMock_updateSender_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -4,6 +4,7 @@
 package executor
 
 import (
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -79,7 +80,7 @@ func (suite *SMSExecutorTestSuite) TestExecute_SendMode_Success() {
 	suite.mockBaseExecutor.On("GetRequiredInputs", mock.Anything).Return([]providers.Input{
 		{Identifier: common.AttributeMobileNumber, Type: providers.InputTypePhone, Required: true},
 	}).Maybe()
-	suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeSMS,
+	suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeSMS,
 		smsSelfRegistrationHandle, mock.Anything).
 		Return(&notificationtemplate.ResolvedContent{Body: testRenderedSMSBody}, nil)
 	suite.mockSMSSenderSvc.On("SendMessage",
@@ -113,7 +114,7 @@ func (suite *SMSExecutorTestSuite) TestExecute_SendMode_RecipientFromRuntimeData
 	suite.mockBaseExecutor.On("GetRequiredInputs", mock.Anything).Return([]providers.Input{
 		{Identifier: common.AttributeMobileNumber, Type: providers.InputTypePhone, Required: true},
 	}).Maybe()
-	suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeSMS,
+	suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeSMS,
 		smsSelfRegistrationHandle, mock.Anything).
 		Return(&notificationtemplate.ResolvedContent{Body: testRenderedSMSBody}, nil)
 	suite.mockSMSSenderSvc.On("SendMessage",
@@ -147,7 +148,7 @@ func (suite *SMSExecutorTestSuite) TestExecute_SendMode_UserInputOverridesRuntim
 	suite.mockBaseExecutor.On("GetRequiredInputs", mock.Anything).Return([]providers.Input{
 		{Identifier: common.AttributeMobileNumber, Type: providers.InputTypePhone, Required: true},
 	}).Maybe()
-	suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeSMS,
+	suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeSMS,
 		smsSelfRegistrationHandle, mock.Anything).
 		Return(&notificationtemplate.ResolvedContent{Body: testRenderedSMSBody}, nil)
 	suite.mockSMSSenderSvc.On("SendMessage",
@@ -182,7 +183,7 @@ func (suite *SMSExecutorTestSuite) TestExecute_SendMode_CustomPhoneAttribute() {
 	suite.mockBaseExecutor.On("GetRequiredInputs", mock.Anything).Return([]providers.Input{
 		{Identifier: "phoneNumber", Type: providers.InputTypePhone, Required: true},
 	}).Maybe()
-	suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeSMS,
+	suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeSMS,
 		smsSelfRegistrationHandle, mock.Anything).
 		Return(&notificationtemplate.ResolvedContent{Body: testRenderedSMSBody}, nil)
 	suite.mockSMSSenderSvc.On("SendMessage",
@@ -394,7 +395,7 @@ func (suite *SMSExecutorTestSuite) TestExecute_SendMode_UserOnboarding_ClientErr
 	suite.mockBaseExecutor.On("GetRequiredInputs", mock.Anything).Return([]providers.Input{
 		{Identifier: common.AttributeMobileNumber, Type: providers.InputTypePhone, Required: true},
 	}).Maybe()
-	suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeSMS,
+	suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeSMS,
 		smsSelfRegistrationHandle, mock.Anything).
 		Return(&notificationtemplate.ResolvedContent{Body: testRenderedSMSBody}, nil)
 	clientErr := &tidcommon.ServiceError{
@@ -435,7 +436,7 @@ func (suite *SMSExecutorTestSuite) TestExecute_SendMode_UserOnboarding_ServerErr
 	suite.mockBaseExecutor.On("GetRequiredInputs", mock.Anything).Return([]providers.Input{
 		{Identifier: common.AttributeMobileNumber, Type: providers.InputTypePhone, Required: true},
 	}).Maybe()
-	suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeSMS,
+	suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeSMS,
 		smsSelfRegistrationHandle, mock.Anything).
 		Return(&notificationtemplate.ResolvedContent{Body: testRenderedSMSBody}, nil)
 	serverErr := &tidcommon.ServiceError{
@@ -473,7 +474,7 @@ func (suite *SMSExecutorTestSuite) TestExecute_SendMode_OtherFlow_NotificationEr
 	suite.mockBaseExecutor.On("GetRequiredInputs", mock.Anything).Return([]providers.Input{
 		{Identifier: common.AttributeMobileNumber, Type: providers.InputTypePhone, Required: true},
 	}).Maybe()
-	suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeSMS,
+	suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeSMS,
 		smsSelfRegistrationHandle, mock.Anything).
 		Return(&notificationtemplate.ResolvedContent{Body: testRenderedSMSBody}, nil)
 	clientErr := &tidcommon.ServiceError{
@@ -569,7 +570,7 @@ func (suite *SMSExecutorTestSuite) TestExecute_SMSTemplatePropertySet_UsesCustom
 	suite.mockBaseExecutor.On("GetRequiredInputs", mock.Anything).Return([]providers.Input{
 		{Identifier: common.AttributeMobileNumber, Type: providers.InputTypePhone, Required: true},
 	}).Maybe()
-	suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeSMS,
+	suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeSMS,
 		smsSelfRegistrationHandle, mock.Anything).
 		Return(&notificationtemplate.ResolvedContent{Body: testRenderedSMSBody}, nil)
 	suite.mockSMSSenderSvc.On("SendMessage",
@@ -582,7 +583,7 @@ func (suite *SMSExecutorTestSuite) TestExecute_SMSTemplatePropertySet_UsesCustom
 	suite.NoError(err)
 	suite.Equal(providers.ExecComplete, resp.Status)
 	suite.mockTemplateRenderer.AssertCalled(suite.T(), "Resolve",
-		mock.Anything, notificationtemplate.ChannelTypeSMS, smsSelfRegistrationHandle, mock.Anything)
+		mock.Anything, tidnotificationtemplate.ChannelTypeSMS, smsSelfRegistrationHandle, mock.Anything)
 }
 
 func (suite *SMSExecutorTestSuite) TestExecute_SendMode_TemplateRenderFailure_ReturnsError() {
@@ -603,7 +604,7 @@ func (suite *SMSExecutorTestSuite) TestExecute_SendMode_TemplateRenderFailure_Re
 		{Identifier: common.AttributeMobileNumber, Type: providers.InputTypePhone, Required: true},
 	}).Maybe()
 	renderErr := &tidcommon.ServiceError{Code: "TPL-5000"}
-	suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeSMS,
+	suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeSMS,
 		smsSelfRegistrationHandle, mock.Anything).
 		Return(nil, renderErr)
 
@@ -641,7 +642,7 @@ func (suite *SMSExecutorTestSuite) TestExecute_SendMode_TemplateDataIncludesRunt
 	suite.mockBaseExecutor.On("GetRequiredInputs", mock.Anything).Return([]providers.Input{
 		{Identifier: common.AttributeMobileNumber, Type: providers.InputTypePhone, Required: true},
 	}).Maybe()
-	suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeSMS, smsCIBAHandle,
+	suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, smsCIBAHandle,
 		notificationtemplate.RenderInput{
 			Data: map[string]string{
 				common.RuntimeKeyBindingMessage: "Approve sign-in",
@@ -762,7 +763,7 @@ func (suite *SMSExecutorTestSuite) TestExecute_SendMode_SelfAndAdminInitiatedFlo
 		senderID := test.senderID
 		suite.Run(string(test.flowType)+" "+senderID, func() {
 			suite.SetupTest()
-			suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeSMS,
+			suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeSMS,
 				smsSelfRegistrationHandle, mock.Anything).
 				Return(&notificationtemplate.ResolvedContent{Body: testRenderedSMSBody}, nil).Once()
 			suite.mockSMSSenderSvc.On("SendMessage", mock.Anything, notifcm.ChannelTypeSMS, senderID, mock.Anything).
@@ -1047,7 +1048,7 @@ func (suite *SMSExecutorTestSuite) TestExecute_SendMode_SignedInUserLookupFailsF
 
 // expectSMS expects one SMS to the given number.
 func (suite *SMSExecutorTestSuite) expectSMS(recipient string) {
-	suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeSMS,
+	suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeSMS,
 		smsSelfRegistrationHandle, mock.Anything).
 		Return(&notificationtemplate.ResolvedContent{Body: testRenderedSMSBody}, nil).Once()
 	suite.mockSMSSenderSvc.On("SendMessage", mock.Anything, mock.Anything, "sender-uuid-001",
@@ -1065,7 +1066,7 @@ func (suite *SMSExecutorTestSuite) TestSendAddsToTheDeliveredRecipients() {
 	} {
 		suite.Run(name, func() {
 			suite.SetupTest()
-			suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeSMS,
+			suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeSMS,
 				smsSelfRegistrationHandle, mock.Anything).
 				Return(&notificationtemplate.ResolvedContent{Body: testRenderedSMSBody}, nil).Once()
 			suite.mockSMSSenderSvc.On("SendMessage", mock.Anything, mock.Anything, "sender-uuid-001",
@@ -1081,7 +1082,7 @@ func (suite *SMSExecutorTestSuite) TestSendAddsToTheDeliveredRecipients() {
 
 	suite.Run("a list that does not decode", func() {
 		suite.SetupTest()
-		suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeSMS,
+		suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeSMS,
 			smsSelfRegistrationHandle, mock.Anything).
 			Return(&notificationtemplate.ResolvedContent{Body: testRenderedSMSBody}, nil).Maybe()
 

@@ -15,14 +15,14 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	flowcommon "github.com/thunder-id/thunderid/internal/flow/common"
-	oupkg "github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/projectscope"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
@@ -192,7 +192,7 @@ func (s *ResourceServiceAuditTestSuite) TestCreateResourceServer_PublishesOneEve
 		{
 			name: "the resource server is created",
 			arrange: func() {
-				s.ou.On("GetOrganizationUnit", mock.Anything, "ou-1").Return(oupkg.OrganizationUnit{ID: "ou-1"}, nil)
+				s.ou.On("GetOrganizationUnit", mock.Anything, "ou-1").Return(tidou.OrganizationUnit{ID: "ou-1"}, nil)
 				s.store.On("CheckResourceServerNameExists", mock.Anything, testAuditServerName).Return(false, nil)
 				s.store.On("CheckResourceServerIdentifierExists", mock.Anything, testAuditIdentifier).
 					Return(false, nil)
@@ -203,7 +203,7 @@ func (s *ResourceServiceAuditTestSuite) TestCreateResourceServer_PublishesOneEve
 		{
 			name: "the name is taken",
 			arrange: func() {
-				s.ou.On("GetOrganizationUnit", mock.Anything, "ou-1").Return(oupkg.OrganizationUnit{ID: "ou-1"}, nil)
+				s.ou.On("GetOrganizationUnit", mock.Anything, "ou-1").Return(tidou.OrganizationUnit{ID: "ou-1"}, nil)
 				s.store.On("CheckResourceServerNameExists", mock.Anything, testAuditServerName).Return(true, nil)
 			},
 			outcome: audit.OutcomeFailed("res_1004"),
@@ -211,7 +211,7 @@ func (s *ResourceServiceAuditTestSuite) TestCreateResourceServer_PublishesOneEve
 		{
 			name: "the store fails",
 			arrange: func() {
-				s.ou.On("GetOrganizationUnit", mock.Anything, "ou-1").Return(oupkg.OrganizationUnit{ID: "ou-1"}, nil)
+				s.ou.On("GetOrganizationUnit", mock.Anything, "ou-1").Return(tidou.OrganizationUnit{ID: "ou-1"}, nil)
 				s.store.On("CheckResourceServerNameExists", mock.Anything, testAuditServerName).Return(false, nil)
 				s.store.On("CheckResourceServerIdentifierExists", mock.Anything, testAuditIdentifier).
 					Return(false, nil)
@@ -252,7 +252,7 @@ func (s *ResourceServiceAuditTestSuite) TestUpdateResourceServer_PublishesOneEve
 			name: "the resource server is updated",
 			arrange: func() {
 				s.store.On("GetResourceServer", mock.Anything, testAuditServerID).Return(storedServer(), nil)
-				s.ou.On("GetOrganizationUnit", mock.Anything, "ou-1").Return(oupkg.OrganizationUnit{ID: "ou-1"}, nil)
+				s.ou.On("GetOrganizationUnit", mock.Anything, "ou-1").Return(tidou.OrganizationUnit{ID: "ou-1"}, nil)
 				s.store.On("UpdateResourceServer", mock.Anything, testAuditServerID, mock.Anything).Return(nil)
 			},
 			outcome: audit.OutcomeSucceeded,
@@ -584,7 +584,7 @@ func (s *ResourceServiceAuditTestSuite) TestDeleteAction_PublishesOneEventPerAtt
 			flows := newSystemFlowProviderMock(s.T())
 			s.Require().NoError(SetSystemFlowProvider(service, flows))
 			flows.EXPECT().ExecuteSystemFlow(mock.Anything, isHandle(systemFlowActionDeletePre)).
-				Return(&flowcommon.SystemFlowResult{}, tc.preErr).Once()
+				Return(&tidflow.SystemFlowResult{}, tc.preErr).Once()
 			s.store.On("GetResourceServer", mock.Anything, testAuditServerID).Return(storedServer(), nil)
 			s.store.On("IsActionExist", mock.Anything, testAuditActionID, testAuditServerID, (*string)(nil)).
 				Return(true, nil)
@@ -594,7 +594,7 @@ func (s *ResourceServiceAuditTestSuite) TestDeleteAction_PublishesOneEventPerAtt
 			}
 			if tc.preErr == nil && tc.err == nil {
 				flows.EXPECT().ExecuteSystemFlow(mock.Anything, isHandle(systemFlowRevocationPost)).
-					Return(&flowcommon.SystemFlowResult{}, tc.postErr).Once()
+					Return(&tidflow.SystemFlowResult{}, tc.postErr).Once()
 			}
 
 			svcErr := service.DeleteAction(adminContext(), testAuditServerID, nil, testAuditActionID)
@@ -697,7 +697,7 @@ func (s *ResourceServiceAuditTestSuite) TestCreateResourceServer_SucceedsWhenThe
 	failing := eventbusmock.NewEventBusInterfaceMock(s.T())
 	failing.EXPECT().Publish(mock.Anything, mock.Anything).Return(errors.New("audit queue is full")).Once()
 	service := s.newService(failing)
-	s.ou.On("GetOrganizationUnit", mock.Anything, "ou-1").Return(oupkg.OrganizationUnit{ID: "ou-1"}, nil)
+	s.ou.On("GetOrganizationUnit", mock.Anything, "ou-1").Return(tidou.OrganizationUnit{ID: "ou-1"}, nil)
 	s.store.On("CheckResourceServerNameExists", mock.Anything, testAuditServerName).Return(false, nil)
 	s.store.On("CheckResourceServerIdentifierExists", mock.Anything, testAuditIdentifier).Return(false, nil)
 	s.store.On("CreateResourceServer", mock.Anything, mock.Anything, mock.Anything).Return(nil)

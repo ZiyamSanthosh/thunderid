@@ -9,13 +9,14 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidresource "github.com/thunder-id/thunderid/pkg/thunderid/services/resource"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // emptyResourceServerList answers a list the caller may see nothing of.
-func emptyResourceServerList(limit, offset int, extraQuery string) *ResourceServerList {
-	return &ResourceServerList{
+func emptyResourceServerList(limit, offset int, extraQuery string) *tidresource.ResourceServerList {
+	return &tidresource.ResourceServerList{
 		ResourceServers: []providers.ResourceServer{},
 		StartIndex:      offset + 1,
 		Links:           utils.BuildPaginationLinks("/resource-servers", limit, offset, 0, extraQuery),

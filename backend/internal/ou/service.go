@@ -14,6 +14,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -47,71 +49,71 @@ const (
 type OrganizationUnitServiceInterface interface {
 	GetOrganizationUnitList(
 		ctx context.Context, limit, offset int, f *tidcommon.FilterGroup,
-	) (*OrganizationUnitListResponse, *tidcommon.ServiceError)
+	) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError)
 	// GetOrganizationUnitListByProject lists the top organization units of a project: those whose parent is not
 	// in the project. The others are listed under their parent. A project that does not exist has none.
 	GetOrganizationUnitListByProject(
 		ctx context.Context, projectID string, limit, offset int, f *tidcommon.FilterGroup,
-	) (*OrganizationUnitListResponse, *tidcommon.ServiceError)
+	) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError)
 	// GetOrganizationUnitPlacementList lists the organization units a resource of the project can be placed in: the
 	// system organization unit first, then the project's top organization units. A non-empty withinOUID keeps only
 	// the ones in that organization unit's subtree. A project that does not exist has none.
 	GetOrganizationUnitPlacementList(
 		ctx context.Context, projectID, withinOUID string, limit, offset int,
-	) (*OrganizationUnitListResponse, *tidcommon.ServiceError)
+	) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError)
 	// ProjectHasOrganizationUnits reports whether an organization unit belongs to the project.
 	ProjectHasOrganizationUnits(ctx context.Context, projectID string) (bool, *tidcommon.ServiceError)
 	CreateOrganizationUnit(
-		ctx context.Context, request OrganizationUnitRequestWithID,
-	) (OrganizationUnit, *tidcommon.ServiceError)
-	GetOrganizationUnit(ctx context.Context, id string) (OrganizationUnit, *tidcommon.ServiceError)
+		ctx context.Context, request tidou.OrganizationUnitRequestWithID,
+	) (tidou.OrganizationUnit, *tidcommon.ServiceError)
+	GetOrganizationUnit(ctx context.Context, id string) (tidou.OrganizationUnit, *tidcommon.ServiceError)
 	GetOrganizationUnitByPath(
 		ctx context.Context,
 		handlePath string,
-	) (OrganizationUnit, *tidcommon.ServiceError)
+	) (tidou.OrganizationUnit, *tidcommon.ServiceError)
 	IsOrganizationUnitExists(ctx context.Context, id string) (bool, *tidcommon.ServiceError)
 	GetSystemOUID(ctx context.Context) (string, *tidcommon.ServiceError)
 	// GetOrganizationUnitProjectID returns the ID of the project an organization unit belongs to, or an empty
 	// string for one in no project.
 	GetOrganizationUnitProjectID(ctx context.Context, id string) (string, *tidcommon.ServiceError)
-	ResolveOwner(ctx context.Context, ouID, ouHandle string, errs OwnerErrors) (string, *tidcommon.ServiceError)
+	ResolveOwner(ctx context.Context, ouID, ouHandle string, errs tidou.OwnerErrors) (string, *tidcommon.ServiceError)
 	ResolveOwnerForUpdate(
-		ctx context.Context, requestedID, requestedHandle, currentID string, errs OwnerErrors,
+		ctx context.Context, requestedID, requestedHandle, currentID string, errs tidou.OwnerErrors,
 	) (string, *tidcommon.ServiceError)
 	IsOrganizationUnitDeclarative(ctx context.Context, id string) bool
 	IsParent(ctx context.Context, parentID, childID string) (bool, *tidcommon.ServiceError)
 	UpdateOrganizationUnit(
-		ctx context.Context, id string, request OrganizationUnitRequestWithID,
-	) (OrganizationUnit, *tidcommon.ServiceError)
+		ctx context.Context, id string, request tidou.OrganizationUnitRequestWithID,
+	) (tidou.OrganizationUnit, *tidcommon.ServiceError)
 	UpdateOrganizationUnitByPath(
-		ctx context.Context, handlePath string, request OrganizationUnitRequestWithID,
-	) (OrganizationUnit, *tidcommon.ServiceError)
+		ctx context.Context, handlePath string, request tidou.OrganizationUnitRequestWithID,
+	) (tidou.OrganizationUnit, *tidcommon.ServiceError)
 	DeleteOrganizationUnit(ctx context.Context, id string) *tidcommon.ServiceError
 	DeleteOrganizationUnitByPath(ctx context.Context, handlePath string) *tidcommon.ServiceError
 	GetOrganizationUnitChildren(
 		ctx context.Context, id string, limit, offset int, f *tidcommon.FilterGroup,
-	) (*OrganizationUnitListResponse, *tidcommon.ServiceError)
+	) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError)
 	GetOrganizationUnitChildrenByPath(
 		ctx context.Context, handlePath string, limit, offset int, f *tidcommon.FilterGroup,
-	) (*OrganizationUnitListResponse, *tidcommon.ServiceError)
+	) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError)
 	GetOrganizationUnitUsers(
 		ctx context.Context, id string, limit, offset int, includeDisplay bool,
-	) (*UserListResponse, *tidcommon.ServiceError)
+	) (*tidou.UserListResponse, *tidcommon.ServiceError)
 	GetOrganizationUnitUsersByPath(
 		ctx context.Context, handlePath string, limit, offset int, includeDisplay bool,
-	) (*UserListResponse, *tidcommon.ServiceError)
+	) (*tidou.UserListResponse, *tidcommon.ServiceError)
 	GetOrganizationUnitGroups(
 		ctx context.Context, id string, limit, offset int,
-	) (*GroupListResponse, *tidcommon.ServiceError)
+	) (*tidou.GroupListResponse, *tidcommon.ServiceError)
 	GetOrganizationUnitGroupsByPath(
 		ctx context.Context, handlePath string, limit, offset int,
-	) (*GroupListResponse, *tidcommon.ServiceError)
+	) (*tidou.GroupListResponse, *tidcommon.ServiceError)
 	GetOrganizationUnitRoles(
 		ctx context.Context, id string, limit, offset int,
-	) (*RoleListResponse, *tidcommon.ServiceError)
+	) (*tidou.RoleListResponse, *tidcommon.ServiceError)
 	GetOrganizationUnitRolesByPath(
 		ctx context.Context, handlePath string, limit, offset int,
-	) (*RoleListResponse, *tidcommon.ServiceError)
+	) (*tidou.RoleListResponse, *tidcommon.ServiceError)
 	GetOrganizationUnitHandlesByIDs(
 		ctx context.Context, ids []string,
 	) (map[string]string, *tidcommon.ServiceError)
@@ -128,7 +130,7 @@ type ConfigurableOUService interface {
 	SetProjectChecker(checker projectChecker)
 	SetDependencyRegistry(r resourcedependency.Registry)
 	GetResourceDependencies(
-		ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error)
+		ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error)
 }
 
 // OrganizationUnitService provides organization unit management operations.
@@ -204,7 +206,7 @@ func (ous *organizationUnitService) refuseChange(ctx context.Context, id string)
 // as read only. A failed read of that is logged and taken as not: every write to such a unit is refused
 // whatever the read says.
 func (ous *organizationUnitService) withManaged(
-	ctx context.Context, ou OrganizationUnit) (OrganizationUnit, *tidcommon.ServiceError) {
+	ctx context.Context, ou tidou.OrganizationUnit) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 	isDeclarative := ous.ouStore.IsOrganizationUnitDeclarative(ctx, ou.ID)
 	deployed, err := managedresource.IsDeployed(ctx, ous.managed, ou.ID, managedresource.TypeOrganizationUnit)
 	if err != nil {
@@ -216,10 +218,10 @@ func (ous *organizationUnitService) withManaged(
 }
 
 // markManaged reports the listed organization units a control plane deployed as read only.
-func (ous *organizationUnitService) markManaged(ctx context.Context, units []OrganizationUnitBasic) {
+func (ous *organizationUnitService) markManaged(ctx context.Context, units []tidou.OrganizationUnitBasic) {
 	if err := managedresource.MarkDeployed(ctx, ous.managed, units,
-		func(u *OrganizationUnitBasic) string { return u.ID },
-		func(u *OrganizationUnitBasic) { u.IsReadOnly = true },
+		func(u *tidou.OrganizationUnitBasic) string { return u.ID },
+		func(u *tidou.OrganizationUnitBasic) { u.IsReadOnly = true },
 		managedresource.TypeOrganizationUnit); err != nil {
 		// Every write to such a unit is refused whatever the list says, so it is served without the flag.
 		log.GetLogger().Error(ctx, "Failed to read which organization units a control plane deployed",
@@ -250,7 +252,7 @@ func newOrganizationUnitService(
 func (ous *organizationUnitService) GetOrganizationUnitList(
 	ctx context.Context, limit, offset int, f *tidcommon.FilterGroup,
 ) (
-	*OrganizationUnitListResponse, *tidcommon.ServiceError,
+	*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError,
 ) {
 	if err := validatePaginationParams(limit, offset); err != nil {
 		return nil, err
@@ -271,7 +273,7 @@ func (ous *organizationUnitService) GetOrganizationUnitList(
 		return nil, &tidcommon.InternalServerError
 	}
 
-	var list *OrganizationUnitListResponse
+	var list *tidou.OrganizationUnitListResponse
 	if accessible.AllAllowed {
 		// Unfiltered path: the caller can see all organization units.
 		list, svcErr = ous.listAllOrganizationUnits(ctx, limit, offset, f)
@@ -290,7 +292,7 @@ func (ous *organizationUnitService) GetOrganizationUnitList(
 // rather than every organization unit.
 func (ous *organizationUnitService) GetOrganizationUnitListByProject(
 	ctx context.Context, projectID string, limit, offset int, f *tidcommon.FilterGroup,
-) (*OrganizationUnitListResponse, *tidcommon.ServiceError) {
+) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError) {
 	if err := validatePaginationParams(limit, offset); err != nil {
 		return nil, err
 	}
@@ -305,8 +307,8 @@ func (ous *organizationUnitService) GetOrganizationUnitListByProject(
 
 	extraQuery := "&" + projectIDQueryParam + "=" + url.QueryEscape(projectID)
 	if projectID == "" {
-		return &OrganizationUnitListResponse{
-			OrganizationUnits: []OrganizationUnitBasic{},
+		return &tidou.OrganizationUnitListResponse{
+			OrganizationUnits: []tidou.OrganizationUnitBasic{},
 			StartIndex:        offset + 1,
 			Links:             utils.BuildPaginationLinks("/organization-units", limit, offset, 0, extraQuery),
 		}, nil
@@ -342,7 +344,7 @@ func (ous *organizationUnitService) GetOrganizationUnitListByProject(
 		return nil, &tidcommon.InternalServerError
 	}
 
-	return &OrganizationUnitListResponse{
+	return &tidou.OrganizationUnitListResponse{
 		TotalResults:      totalCount,
 		OrganizationUnits: ouList,
 		StartIndex:        offset + 1,
@@ -363,7 +365,7 @@ func (ous *organizationUnitService) GetOrganizationUnitListByProject(
 // organization unit, there are none.
 func (ous *organizationUnitService) GetOrganizationUnitPlacementList(
 	ctx context.Context, projectID, withinOUID string, limit, offset int,
-) (*OrganizationUnitListResponse, *tidcommon.ServiceError) {
+) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError) {
 	if err := validatePaginationParams(limit, offset); err != nil {
 		return nil, err
 	}
@@ -390,7 +392,7 @@ func (ous *organizationUnitService) GetOrganizationUnitPlacementList(
 			return nil, svcErr
 		}
 		return ous.listPlacements(systemOU, limit, offset, extraQuery,
-			func(limit, offset int) (*OrganizationUnitListResponse, *tidcommon.ServiceError) {
+			func(limit, offset int) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError) {
 				if withinOUID == "" {
 					return ous.GetOrganizationUnitListByProject(ctx, projectID, limit, offset, nil)
 				}
@@ -402,9 +404,9 @@ func (ous *organizationUnitService) GetOrganizationUnitPlacementList(
 	if svcErr != nil {
 		return nil, svcErr
 	}
-	var units []OrganizationUnitBasic
+	var units []tidou.OrganizationUnitBasic
 	if unit != nil {
-		units = []OrganizationUnitBasic{*unit}
+		units = []tidou.OrganizationUnitBasic{*unit}
 	}
 	return pageOrganizationUnits(units, limit, offset, extraQuery), nil
 }
@@ -412,9 +414,9 @@ func (ous *organizationUnitService) GetOrganizationUnitPlacementList(
 // listPlacements pages the system organization unit, when given, followed by the project's organization units that
 // projectPage lists.
 func (ous *organizationUnitService) listPlacements(
-	systemOU *OrganizationUnitBasic, limit, offset int, extraQuery string,
-	projectPage func(limit, offset int) (*OrganizationUnitListResponse, *tidcommon.ServiceError),
-) (*OrganizationUnitListResponse, *tidcommon.ServiceError) {
+	systemOU *tidou.OrganizationUnitBasic, limit, offset int, extraQuery string,
+	projectPage func(limit, offset int) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError),
+) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError) {
 	lead := 0
 	if systemOU != nil {
 		lead = 1
@@ -435,7 +437,7 @@ func (ous *organizationUnitService) listPlacements(
 		return nil, svcErr
 	}
 
-	units := make([]OrganizationUnitBasic, 0, limit)
+	units := make([]tidou.OrganizationUnitBasic, 0, limit)
 	if systemOU != nil && offset == 0 {
 		units = append(units, *systemOU)
 	}
@@ -444,7 +446,7 @@ func (ous *organizationUnitService) listPlacements(
 	}
 	total := page.TotalResults + lead
 
-	return &OrganizationUnitListResponse{
+	return &tidou.OrganizationUnitListResponse{
 		TotalResults:      total,
 		OrganizationUnits: units,
 		StartIndex:        offset + 1,
@@ -457,7 +459,7 @@ func (ous *organizationUnitService) listPlacements(
 // who can list only some organization units gets the ones among them.
 func (ous *organizationUnitService) listProjectChildren(
 	ctx context.Context, projectID, parentID string, limit, offset int,
-) (*OrganizationUnitListResponse, *tidcommon.ServiceError) {
+) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentNameService))
 	accessible, svcErr := ous.authzService.GetAccessibleResources(
 		ctx, security.ActionListOUs, security.ResourceTypeOU)
@@ -470,7 +472,7 @@ func (ous *organizationUnitService) listProjectChildren(
 			logger.Error(ctx, "Failed to get organization units by IDs", log.Error(err))
 			return nil, &tidcommon.InternalServerError
 		}
-		children := make([]OrganizationUnitBasic, 0, len(units))
+		children := make([]tidou.OrganizationUnitBasic, 0, len(units))
 		for _, unit := range units {
 			if unit.ProjectID == projectID && unit.Parent != nil && *unit.Parent == parentID {
 				children = append(children, unit)
@@ -497,14 +499,16 @@ func (ous *organizationUnitService) listProjectChildren(
 			log.String("projectID", projectID), log.Error(err))
 		return nil, &tidcommon.InternalServerError
 	}
-	return &OrganizationUnitListResponse{TotalResults: total, OrganizationUnits: children, Count: len(children)}, nil
+	return &tidou.OrganizationUnitListResponse{
+		TotalResults: total, OrganizationUnits: children, Count: len(children),
+	}, nil
 }
 
 // placementProjectUnit returns an organization unit as a placement listing lists it when it belongs to the project
 // and the caller can list it, or nil otherwise.
 func (ous *organizationUnitService) placementProjectUnit(
 	ctx context.Context, projectID, ouID string,
-) (*OrganizationUnitBasic, *tidcommon.ServiceError) {
+) (*tidou.OrganizationUnitBasic, *tidcommon.ServiceError) {
 	unit, err := ous.ouStore.GetOrganizationUnit(ctx, ouID)
 	if err != nil {
 		if errors.Is(err, ErrOrganizationUnitNotFound) {
@@ -531,8 +535,8 @@ func (ous *organizationUnitService) placementProjectUnit(
 }
 
 // basicOf returns the list form of an organization unit.
-func basicOf(unit OrganizationUnit) OrganizationUnitBasic {
-	return OrganizationUnitBasic{
+func basicOf(unit tidou.OrganizationUnit) tidou.OrganizationUnitBasic {
+	return tidou.OrganizationUnitBasic{
 		ID:          unit.ID,
 		Handle:      unit.Handle,
 		Name:        unit.Name,
@@ -547,13 +551,13 @@ func basicOf(unit OrganizationUnit) OrganizationUnitBasic {
 
 // pageOrganizationUnits returns one page of a list of organization units held in memory.
 func pageOrganizationUnits(
-	units []OrganizationUnitBasic, limit, offset int, extraQuery string,
-) *OrganizationUnitListResponse {
+	units []tidou.OrganizationUnitBasic, limit, offset int, extraQuery string,
+) *tidou.OrganizationUnitListResponse {
 	total := len(units)
 	start := min(offset, total)
 	end := min(start+limit, total)
-	page := append([]OrganizationUnitBasic{}, units[start:end]...)
-	return &OrganizationUnitListResponse{
+	page := append([]tidou.OrganizationUnitBasic{}, units[start:end]...)
+	return &tidou.OrganizationUnitListResponse{
 		TotalResults:      total,
 		OrganizationUnits: page,
 		StartIndex:        offset + 1,
@@ -566,7 +570,7 @@ func pageOrganizationUnits(
 // names none or the caller cannot list it.
 func (ous *organizationUnitService) placementSystemOU(
 	ctx context.Context,
-) (*OrganizationUnitBasic, *tidcommon.ServiceError) {
+) (*tidou.OrganizationUnitBasic, *tidcommon.ServiceError) {
 	systemOUID := configuredSystemOUID()
 	if systemOUID == "" {
 		return nil, nil
@@ -617,7 +621,7 @@ func (ous *organizationUnitService) ProjectHasOrganizationUnits(
 // listAllOrganizationUnits retrieves organization units without authorization filtering.
 func (ous *organizationUnitService) listAllOrganizationUnits(
 	ctx context.Context, limit, offset int, f *tidcommon.FilterGroup,
-) (*OrganizationUnitListResponse, *tidcommon.ServiceError) {
+) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentNameService))
 	totalCount, err := ous.ouStore.GetOrganizationUnitListCount(ctx, f)
 	if err != nil {
@@ -638,7 +642,7 @@ func (ous *organizationUnitService) listAllOrganizationUnits(
 		return nil, &tidcommon.InternalServerError
 	}
 
-	return &OrganizationUnitListResponse{
+	return &tidou.OrganizationUnitListResponse{
 		TotalResults:      totalCount,
 		OrganizationUnits: ouList,
 		StartIndex:        offset + 1,
@@ -653,7 +657,7 @@ func (ous *organizationUnitService) listAllOrganizationUnits(
 // (efficient path). Otherwise it fetches all authorized OUs, applies the filter in memory, then paginates.
 func (ous *organizationUnitService) listAccessibleOrganizationUnits(
 	ctx context.Context, ids []string, projectID string, limit, offset int, g *tidcommon.FilterGroup,
-) (*OrganizationUnitListResponse, *tidcommon.ServiceError) {
+) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentNameService))
 	extraQuery := ""
 	if projectID != "" {
@@ -661,9 +665,9 @@ func (ous *organizationUnitService) listAccessibleOrganizationUnits(
 	}
 
 	if len(ids) == 0 {
-		return &OrganizationUnitListResponse{
+		return &tidou.OrganizationUnitListResponse{
 			TotalResults:      0,
-			OrganizationUnits: []OrganizationUnitBasic{},
+			OrganizationUnits: []tidou.OrganizationUnitBasic{},
 			StartIndex:        1,
 			Count:             0,
 			Links:             utils.BuildPaginationLinks("/organization-units", limit, offset, 0, extraQuery),
@@ -679,7 +683,7 @@ func (ous *organizationUnitService) listAccessibleOrganizationUnits(
 			return nil, &tidcommon.InternalServerError
 		}
 
-		filtered := make([]OrganizationUnitBasic, 0, len(allOUs))
+		filtered := make([]tidou.OrganizationUnitBasic, 0, len(allOUs))
 		for _, ou := range allOUs {
 			if (projectID == "" || ou.ProjectID == projectID) && matchesOUBasicFilter(ou, g) {
 				filtered = append(filtered, ou)
@@ -697,7 +701,7 @@ func (ous *organizationUnitService) listAccessibleOrganizationUnits(
 		}
 		page := filtered[start:end]
 
-		return &OrganizationUnitListResponse{
+		return &tidou.OrganizationUnitListResponse{
 			TotalResults:      total,
 			OrganizationUnits: page,
 			StartIndex:        offset + 1,
@@ -719,9 +723,9 @@ func (ous *organizationUnitService) listAccessibleOrganizationUnits(
 	pageIDs := ids[start:end]
 
 	if len(pageIDs) == 0 {
-		return &OrganizationUnitListResponse{
+		return &tidou.OrganizationUnitListResponse{
 			TotalResults:      total,
-			OrganizationUnits: []OrganizationUnitBasic{},
+			OrganizationUnits: []tidou.OrganizationUnitBasic{},
 			StartIndex:        offset + 1,
 			Count:             0,
 			Links:             utils.BuildPaginationLinks("/organization-units", limit, offset, total, extraQuery),
@@ -734,7 +738,7 @@ func (ous *organizationUnitService) listAccessibleOrganizationUnits(
 		return nil, &tidcommon.InternalServerError
 	}
 
-	return &OrganizationUnitListResponse{
+	return &tidou.OrganizationUnitListResponse{
 		TotalResults:      total,
 		OrganizationUnits: pageOUs,
 		StartIndex:        offset + 1,
@@ -745,8 +749,8 @@ func (ous *organizationUnitService) listAccessibleOrganizationUnits(
 
 // CreateOrganizationUnit creates a new organization unit.
 func (ous *organizationUnitService) CreateOrganizationUnit(
-	ctx context.Context, request OrganizationUnitRequestWithID,
-) (OrganizationUnit, *tidcommon.ServiceError) {
+	ctx context.Context, request tidou.OrganizationUnitRequestWithID,
+) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 	created, svcErr := ous.createOrganizationUnit(ctx, request)
 	var ouID string
 	if svcErr == nil {
@@ -758,17 +762,17 @@ func (ous *organizationUnitService) CreateOrganizationUnit(
 
 // createOrganizationUnit creates a new organization unit without publishing its audit event.
 func (ous *organizationUnitService) createOrganizationUnit(
-	ctx context.Context, request OrganizationUnitRequestWithID,
-) (OrganizationUnit, *tidcommon.ServiceError) {
+	ctx context.Context, request tidou.OrganizationUnitRequestWithID,
+) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentNameService))
 	logger.Debug(ctx, "Creating organization unit", log.String("name", request.Name))
 
 	// Fail if store is in declarative mode
 	if isDeclarativeModeEnabled() {
-		return OrganizationUnit{}, &ErrorCannotModifyDeclarativeResource
+		return tidou.OrganizationUnit{}, &ErrorCannotModifyDeclarativeResource
 	}
 
-	var createdOU OrganizationUnit
+	var createdOU tidou.OrganizationUnit
 	var capturedSvcErr *tidcommon.ServiceError
 
 	err := ous.transactioner.Transact(ctx, func(txCtx context.Context) error {
@@ -834,7 +838,7 @@ func (ous *organizationUnitService) createOrganizationUnit(
 		}
 
 		now := time.Now().UTC()
-		createdOU = OrganizationUnit{
+		createdOU = tidou.OrganizationUnit{
 			ID:                        ouID,
 			Handle:                    request.Handle,
 			Name:                      request.Name,
@@ -863,12 +867,12 @@ func (ous *organizationUnitService) createOrganizationUnit(
 	})
 
 	if capturedSvcErr != nil {
-		return OrganizationUnit{}, capturedSvcErr
+		return tidou.OrganizationUnit{}, capturedSvcErr
 	}
 	if err != nil {
 		logger.Error(ctx, "Failed to create organization unit",
 			log.Error(err), log.String("name", request.Name))
-		return OrganizationUnit{}, &tidcommon.InternalServerError
+		return tidou.OrganizationUnit{}, &tidcommon.InternalServerError
 	}
 
 	logger.Debug(ctx, "Successfully created organization unit", log.String("ouID", createdOU.ID))
@@ -879,21 +883,21 @@ func (ous *organizationUnitService) createOrganizationUnit(
 // GetOrganizationUnit retrieves an organization unit by ID.
 func (ous *organizationUnitService) GetOrganizationUnit(
 	ctx context.Context, id string,
-) (OrganizationUnit, *tidcommon.ServiceError) {
+) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentNameService))
 	logger.Debug(ctx, "Getting organization unit", log.String("ouID", id))
 
 	if svcErr := ous.checkOUAccess(ctx, security.ActionReadOU, id); svcErr != nil {
-		return OrganizationUnit{}, svcErr
+		return tidou.OrganizationUnit{}, svcErr
 	}
 
 	ou, err := ous.ouStore.GetOrganizationUnit(ctx, id)
 	if err != nil {
 		if errors.Is(err, ErrOrganizationUnitNotFound) {
-			return OrganizationUnit{}, &ErrorOrganizationUnitNotFound
+			return tidou.OrganizationUnit{}, &ErrorOrganizationUnitNotFound
 		}
 		logger.Error(ctx, "Failed to get organization unit", log.Error(err))
-		return OrganizationUnit{}, &tidcommon.InternalServerError
+		return tidou.OrganizationUnit{}, &tidcommon.InternalServerError
 	}
 
 	return ous.withManaged(ctx, ou)
@@ -902,26 +906,26 @@ func (ous *organizationUnitService) GetOrganizationUnit(
 // GetOrganizationUnitByPath retrieves an organization unit by hierarchical handle path.
 func (ous *organizationUnitService) GetOrganizationUnitByPath(
 	ctx context.Context, handlePath string,
-) (OrganizationUnit, *tidcommon.ServiceError) {
+) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentNameService))
 	logger.Debug(ctx, "Getting organization unit by path", log.String("path", handlePath))
 
 	handles, serviceError := validateAndProcessHandlePath(handlePath)
 	if serviceError != nil {
-		return OrganizationUnit{}, serviceError
+		return tidou.OrganizationUnit{}, serviceError
 	}
 
 	ou, err := ous.ouStore.GetOrganizationUnitByPath(ctx, handles)
 	if err != nil {
 		if errors.Is(err, ErrOrganizationUnitNotFound) {
-			return OrganizationUnit{}, ous.pathNotFound(ctx)
+			return tidou.OrganizationUnit{}, ous.pathNotFound(ctx)
 		}
 		logger.Error(ctx, "Failed to get organization unit by path", log.Error(err))
-		return OrganizationUnit{}, &tidcommon.InternalServerError
+		return tidou.OrganizationUnit{}, &tidcommon.InternalServerError
 	}
 
 	if svcErr := ous.checkOUAccess(ctx, security.ActionReadOU, ou.ID); svcErr != nil {
-		return OrganizationUnit{}, svcErr
+		return tidou.OrganizationUnit{}, svcErr
 	}
 
 	return ous.withManaged(ctx, ou)
@@ -1024,8 +1028,8 @@ func (ous *organizationUnitService) IsParent(
 
 // UpdateOrganizationUnit updates an organization unit.
 func (ous *organizationUnitService) UpdateOrganizationUnit(
-	ctx context.Context, id string, request OrganizationUnitRequestWithID,
-) (OrganizationUnit, *tidcommon.ServiceError) {
+	ctx context.Context, id string, request tidou.OrganizationUnitRequestWithID,
+) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 	updated, svcErr := ous.updateOrganizationUnit(ctx, id, request)
 	ous.publishOUEvent(ctx, audit.EventOUUpdate, audit.ActionUpdate, id, svcErr)
 	return updated, svcErr
@@ -1033,16 +1037,16 @@ func (ous *organizationUnitService) UpdateOrganizationUnit(
 
 // updateOrganizationUnit updates an organization unit without publishing its audit event.
 func (ous *organizationUnitService) updateOrganizationUnit(
-	ctx context.Context, id string, request OrganizationUnitRequestWithID,
-) (OrganizationUnit, *tidcommon.ServiceError) {
+	ctx context.Context, id string, request tidou.OrganizationUnitRequestWithID,
+) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentNameService))
 	logger.Debug(ctx, "Updating organization unit", log.String("ouID", id))
 
 	if svcErr := ous.checkOUAccess(ctx, security.ActionUpdateOU, id); svcErr != nil {
-		return OrganizationUnit{}, svcErr
+		return tidou.OrganizationUnit{}, svcErr
 	}
 
-	var updatedOU OrganizationUnit
+	var updatedOU tidou.OrganizationUnit
 	var capturedSvcErr *tidcommon.ServiceError
 
 	err := ous.transactioner.Transact(ctx, func(txCtx context.Context) error {
@@ -1065,11 +1069,11 @@ func (ous *organizationUnitService) updateOrganizationUnit(
 	})
 
 	if capturedSvcErr != nil {
-		return OrganizationUnit{}, capturedSvcErr
+		return tidou.OrganizationUnit{}, capturedSvcErr
 	}
 	if err != nil {
 		logger.Error(ctx, "Failed to update organization unit", log.Error(err), log.String("ouID", id))
-		return OrganizationUnit{}, &tidcommon.InternalServerError
+		return tidou.OrganizationUnit{}, &tidcommon.InternalServerError
 	}
 
 	logger.Debug(ctx, "Successfully updated organization unit", log.String("ouID", id))
@@ -1078,8 +1082,8 @@ func (ous *organizationUnitService) updateOrganizationUnit(
 
 // UpdateOrganizationUnitByPath updates an organization unit by hierarchical handle path.
 func (ous *organizationUnitService) UpdateOrganizationUnitByPath(
-	ctx context.Context, handlePath string, request OrganizationUnitRequestWithID,
-) (OrganizationUnit, *tidcommon.ServiceError) {
+	ctx context.Context, handlePath string, request tidou.OrganizationUnitRequestWithID,
+) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 	updated, ouID, svcErr := ous.updateOrganizationUnitByPath(ctx, handlePath, request)
 	ous.publishOUEvent(ctx, audit.EventOUUpdate, audit.ActionUpdate, ouID, svcErr)
 	return updated, svcErr
@@ -1088,18 +1092,18 @@ func (ous *organizationUnitService) UpdateOrganizationUnitByPath(
 // updateOrganizationUnitByPath updates an organization unit by hierarchical handle path without
 // publishing its audit event. It returns the ID the path resolved to, empty when it resolved to none.
 func (ous *organizationUnitService) updateOrganizationUnitByPath(
-	ctx context.Context, handlePath string, request OrganizationUnitRequestWithID,
-) (OrganizationUnit, string, *tidcommon.ServiceError) {
+	ctx context.Context, handlePath string, request tidou.OrganizationUnitRequestWithID,
+) (tidou.OrganizationUnit, string, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentNameService))
 	logger.Debug(ctx, "Updating organization unit by path", log.String("path", handlePath))
 
 	handles, serviceError := validateAndProcessHandlePath(handlePath)
 	if serviceError != nil {
-		return OrganizationUnit{}, "", serviceError
+		return tidou.OrganizationUnit{}, "", serviceError
 	}
 
 	var ouID string
-	var updatedOU OrganizationUnit
+	var updatedOU tidou.OrganizationUnit
 	var capturedSvcErr *tidcommon.ServiceError
 
 	err := ous.transactioner.Transact(ctx, func(txCtx context.Context) error {
@@ -1134,12 +1138,12 @@ func (ous *organizationUnitService) updateOrganizationUnitByPath(
 	})
 
 	if capturedSvcErr != nil {
-		return OrganizationUnit{}, ouID, capturedSvcErr
+		return tidou.OrganizationUnit{}, ouID, capturedSvcErr
 	}
 	if err != nil {
 		logger.Error(ctx, "Failed to update organization unit by path",
 			log.Error(err), log.String("path", handlePath))
-		return OrganizationUnit{}, ouID, &tidcommon.InternalServerError
+		return tidou.OrganizationUnit{}, ouID, &tidcommon.InternalServerError
 	}
 
 	logger.Debug(ctx, "Successfully updated organization unit by path", log.String("ouID", updatedOU.ID))
@@ -1149,21 +1153,21 @@ func (ous *organizationUnitService) updateOrganizationUnitByPath(
 func (ous *organizationUnitService) updateOUInternal(
 	ctx context.Context,
 	id string,
-	request OrganizationUnitRequestWithID,
-	existingOU OrganizationUnit,
+	request tidou.OrganizationUnitRequestWithID,
+	existingOU tidou.OrganizationUnit,
 	logger *log.Logger,
-) (OrganizationUnit, *tidcommon.ServiceError) {
+) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 	// Check if OU is immutable (for composite mode) or deployed by a control plane
 	if svcErr := ous.refuseChange(ctx, id); svcErr != nil {
-		return OrganizationUnit{}, svcErr
+		return tidou.OrganizationUnit{}, svcErr
 	}
 
 	if err := ous.validateOUName(request.Name); err != nil {
-		return OrganizationUnit{}, err
+		return tidou.OrganizationUnit{}, err
 	}
 
 	if err := ous.validateOUHandle(request.Handle); err != nil {
-		return OrganizationUnit{}, err
+		return tidou.OrganizationUnit{}, err
 	}
 
 	// Moving an organization unit places it under its new parent, or makes it a root organization unit, so the
@@ -1175,7 +1179,7 @@ func (ous *organizationUnitService) updateOUInternal(
 			newParentID = *request.Parent
 		}
 		if svcErr := ous.checkOUAccess(ctx, security.ActionCreateOU, newParentID); svcErr != nil {
-			return OrganizationUnit{}, svcErr
+			return tidou.OrganizationUnit{}, svcErr
 		}
 	}
 
@@ -1183,20 +1187,20 @@ func (ous *organizationUnitService) updateOUInternal(
 		exists, err := ous.ouStore.IsOrganizationUnitExists(ctx, *request.Parent)
 		if err != nil {
 			logger.Error(ctx, "Failed to check parent organization unit existence", log.Error(err))
-			return OrganizationUnit{}, &tidcommon.InternalServerError
+			return tidou.OrganizationUnit{}, &tidcommon.InternalServerError
 		}
 		if !exists {
-			return OrganizationUnit{}, &ErrorParentOrganizationUnitNotFound
+			return tidou.OrganizationUnit{}, &ErrorParentOrganizationUnitNotFound
 		}
 	}
 
 	if err := ous.checkCircularDependency(ctx, id, request.Parent); err != nil {
-		return OrganizationUnit{}, err
+		return tidou.OrganizationUnit{}, err
 	}
 
 	projectID, svcErr := ous.resolveUpdatedOUProject(ctx, existingOU, request, parentChanged)
 	if svcErr != nil {
-		return OrganizationUnit{}, svcErr
+		return tidou.OrganizationUnit{}, svcErr
 	}
 
 	var nameConflict bool
@@ -1205,12 +1209,12 @@ func (ous *organizationUnitService) updateOUInternal(
 		nameConflict, err = ous.ouStore.CheckOrganizationUnitNameConflict(ctx, request.Name, request.Parent)
 		if err != nil {
 			logger.Error(ctx, "Failed to check organization unit name conflict", log.Error(err))
-			return OrganizationUnit{}, &tidcommon.InternalServerError
+			return tidou.OrganizationUnit{}, &tidcommon.InternalServerError
 		}
 	}
 
 	if nameConflict {
-		return OrganizationUnit{}, &ErrorOrganizationUnitNameConflict
+		return tidou.OrganizationUnit{}, &ErrorOrganizationUnitNameConflict
 	}
 
 	var handleConflict bool
@@ -1218,15 +1222,15 @@ func (ous *organizationUnitService) updateOUInternal(
 		handleConflict, err = ous.ouStore.CheckOrganizationUnitHandleConflict(ctx, request.Handle, request.Parent)
 		if err != nil {
 			logger.Error(ctx, "Failed to check organization unit handle conflict", log.Error(err))
-			return OrganizationUnit{}, &tidcommon.InternalServerError
+			return tidou.OrganizationUnit{}, &tidcommon.InternalServerError
 		}
 	}
 
 	if handleConflict {
-		return OrganizationUnit{}, &ErrorOrganizationUnitHandleConflict
+		return tidou.OrganizationUnit{}, &ErrorOrganizationUnitHandleConflict
 	}
 
-	updatedOU := OrganizationUnit{
+	updatedOU := tidou.OrganizationUnit{
 		ID:                        existingOU.ID,
 		Handle:                    request.Handle,
 		Name:                      request.Name,
@@ -1255,17 +1259,17 @@ func (ous *organizationUnitService) updateOUInternal(
 	if projectID != existingOU.ProjectID {
 		if svcErr := ous.moveDescendantsToProject(
 			ctx, id, existingOU.ProjectID, projectID, updatedOU.UpdatedAt, logger); svcErr != nil {
-			return OrganizationUnit{}, svcErr
+			return tidou.OrganizationUnit{}, svcErr
 		}
 	}
 
 	err = ous.ouStore.UpdateOrganizationUnit(ctx, updatedOU)
 	if err != nil {
 		if errors.Is(err, ErrOrganizationUnitNotFound) {
-			return OrganizationUnit{}, &ErrorOrganizationUnitNotFound
+			return tidou.OrganizationUnit{}, &ErrorOrganizationUnitNotFound
 		}
 		logger.Error(ctx, "Failed to update organization unit", log.Error(err))
-		return OrganizationUnit{}, &tidcommon.InternalServerError
+		return tidou.OrganizationUnit{}, &tidcommon.InternalServerError
 	}
 	return updatedOU, nil
 }
@@ -1467,9 +1471,9 @@ func (ous *organizationUnitService) ensureNoBlockingDependencies(
 // parent). Only organization unit targets are handled; other resource types have no child
 // dependencies. The number of children scanned is bounded by MaxCompositeStoreRecords.
 func (ous *organizationUnitService) GetResourceDependencies(
-	ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error) {
 	if resourceType != resourcedependency.ResourceTypeOU {
-		return []resourcedependency.ResourceDependency{}, nil
+		return []tidservices.ResourceDependency{}, nil
 	}
 
 	children, err := ous.ouStore.GetOrganizationUnitChildrenList(
@@ -1478,9 +1482,9 @@ func (ous *organizationUnitService) GetResourceDependencies(
 		return nil, err
 	}
 
-	deps := make([]resourcedependency.ResourceDependency, 0, len(children))
+	deps := make([]tidservices.ResourceDependency, 0, len(children))
 	for _, child := range children {
-		deps = append(deps, resourcedependency.ResourceDependency{
+		deps = append(deps, tidservices.ResourceDependency{
 			ResourceType:     resourcedependency.ResourceTypeOU,
 			ID:               child.ID,
 			DisplayName:      child.Name,
@@ -1520,7 +1524,7 @@ func (ous *organizationUnitService) checkOUAccess(
 // GetOrganizationUnitUsers retrieves a list of users for a given organization unit ID.
 func (ous *organizationUnitService) GetOrganizationUnitUsers(
 	ctx context.Context, id string, limit, offset int, includeDisplay bool,
-) (*UserListResponse, *tidcommon.ServiceError) {
+) (*tidou.UserListResponse, *tidcommon.ServiceError) {
 	if svcErr := ous.checkOUAccess(ctx, security.ActionReadUser, id); svcErr != nil {
 		return nil, svcErr
 	}
@@ -1539,7 +1543,7 @@ func (ous *organizationUnitService) GetOrganizationUnitUsers(
 		return nil, svcErr
 	}
 
-	users, ok := items.([]User)
+	users, ok := items.([]tidou.User)
 	if !ok {
 		logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentNameService))
 		logger.Error(ctx, "Failed to cast user list response for organization unit", log.String("ouID", id))
@@ -1553,7 +1557,7 @@ func (ous *organizationUnitService) GetOrganizationUnitUsers(
 // GetOrganizationUnitGroups retrieves a list of groups for a given organization unit ID.
 func (ous *organizationUnitService) GetOrganizationUnitGroups(
 	ctx context.Context, id string, limit, offset int,
-) (*GroupListResponse, *tidcommon.ServiceError) {
+) (*tidou.GroupListResponse, *tidcommon.ServiceError) {
 	if svcErr := ous.checkOUAccess(ctx, security.ActionReadGroup, id); svcErr != nil {
 		return nil, svcErr
 	}
@@ -1581,7 +1585,7 @@ func (ous *organizationUnitService) GetOrganizationUnitGroups(
 // GetOrganizationUnitRoles retrieves a list of roles for a given organization unit ID.
 func (ous *organizationUnitService) GetOrganizationUnitRoles(
 	ctx context.Context, id string, limit, offset int,
-) (*RoleListResponse, *tidcommon.ServiceError) {
+) (*tidou.RoleListResponse, *tidcommon.ServiceError) {
 	if svcErr := ous.checkOUAccess(ctx, security.ActionReadRole, id); svcErr != nil {
 		return nil, svcErr
 	}
@@ -1606,7 +1610,7 @@ func (ous *organizationUnitService) GetOrganizationUnitRoles(
 // GetOrganizationUnitChildren retrieves a list of child organization units for a given organization unit ID.
 func (ous *organizationUnitService) GetOrganizationUnitChildren(
 	ctx context.Context, id string, limit, offset int, f *tidcommon.FilterGroup,
-) (*OrganizationUnitListResponse, *tidcommon.ServiceError) {
+) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError) {
 	if svcErr := ous.checkOUAccess(ctx, security.ActionListChildOUs, id); svcErr != nil {
 		return nil, svcErr
 	}
@@ -1649,7 +1653,7 @@ func (ous *organizationUnitService) GetOrganizationUnitChildren(
 // GetOrganizationUnitChildrenByPath retrieves a list of child organization units by hierarchical handle path.
 func (ous *organizationUnitService) GetOrganizationUnitChildrenByPath(
 	ctx context.Context, handlePath string, limit, offset int, f *tidcommon.FilterGroup,
-) (*OrganizationUnitListResponse, *tidcommon.ServiceError) {
+) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentNameService))
 	logger.Debug(ctx, "Getting organization unit children by path", log.String("path", handlePath))
 
@@ -1673,7 +1677,7 @@ func (ous *organizationUnitService) GetOrganizationUnitChildrenByPath(
 // GetOrganizationUnitUsersByPath retrieves a list of users by hierarchical handle path.
 func (ous *organizationUnitService) GetOrganizationUnitUsersByPath(
 	ctx context.Context, handlePath string, limit, offset int, includeDisplay bool,
-) (*UserListResponse, *tidcommon.ServiceError) {
+) (*tidou.UserListResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentNameService))
 	logger.Debug(ctx, "Getting organization unit users by path", log.String("path", handlePath))
 
@@ -1710,7 +1714,7 @@ func (ous *organizationUnitService) GetOrganizationUnitUsersByPath(
 		return nil, svcErr
 	}
 
-	users, ok := items.([]User)
+	users, ok := items.([]tidou.User)
 	if !ok {
 		logger.Error(ctx, "Failed to cast user list response for organization unit", log.String("ouPath", handlePath))
 		return nil, &tidcommon.InternalServerError
@@ -1723,7 +1727,7 @@ func (ous *organizationUnitService) GetOrganizationUnitUsersByPath(
 // GetOrganizationUnitGroupsByPath retrieves a list of groups by hierarchical handle path.
 func (ous *organizationUnitService) GetOrganizationUnitGroupsByPath(
 	ctx context.Context, handlePath string, limit, offset int,
-) (*GroupListResponse, *tidcommon.ServiceError) {
+) (*tidou.GroupListResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentNameService))
 	logger.Debug(ctx, "Getting organization unit groups by path", log.String("path", handlePath))
 
@@ -1770,7 +1774,7 @@ func (ous *organizationUnitService) GetOrganizationUnitGroupsByPath(
 // GetOrganizationUnitRolesByPath retrieves a list of roles by hierarchical handle path.
 func (ous *organizationUnitService) GetOrganizationUnitRolesByPath(
 	ctx context.Context, handlePath string, limit, offset int,
-) (*RoleListResponse, *tidcommon.ServiceError) {
+) (*tidou.RoleListResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentNameService))
 	logger.Debug(ctx, "Getting organization unit roles by path", log.String("path", handlePath))
 
@@ -1872,7 +1876,7 @@ func (ous *organizationUnitService) validateOUHandle(handle string) *tidcommon.S
 // A handle is resolved with the runtime context: it comes from an import or a declarative file, which name the owner
 // by handle on behalf of the deployment and not of whoever runs the import.
 func (ous *organizationUnitService) ResolveOwner(
-	ctx context.Context, ouID, ouHandle string, errs OwnerErrors,
+	ctx context.Context, ouID, ouHandle string, errs tidou.OwnerErrors,
 ) (string, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentNameService))
 	if ouID != "" && ouHandle != "" {
@@ -1910,7 +1914,7 @@ func (ous *organizationUnitService) ResolveOwner(
 // created, so a request that leaves the owner out keeps the current one, and one that names an owner has to name the
 // one the resource has, by id or by handle.
 func (ous *organizationUnitService) ResolveOwnerForUpdate(
-	ctx context.Context, requestedID, requestedHandle, currentID string, errs OwnerErrors,
+	ctx context.Context, requestedID, requestedHandle, currentID string, errs tidou.OwnerErrors,
 ) (string, *tidcommon.ServiceError) {
 	if requestedID == "" && requestedHandle == "" {
 		return currentID, nil
@@ -2019,10 +2023,10 @@ func listThenCount(
 }
 
 func buildUserListResponse(
-	base string, users []User, totalCount, limit, offset int, includeDisplay bool,
-) (*UserListResponse, *tidcommon.ServiceError) {
+	base string, users []tidou.User, totalCount, limit, offset int, includeDisplay bool,
+) (*tidou.UserListResponse, *tidcommon.ServiceError) {
 	displayQuery := utils.DisplayQueryParam(includeDisplay)
-	return &UserListResponse{
+	return &tidou.UserListResponse{
 		TotalResults: totalCount,
 		Users:        users,
 		StartIndex:   offset + 1,
@@ -2033,12 +2037,12 @@ func buildUserListResponse(
 
 func buildGroupListResponse(
 	base string, items interface{}, totalCount, limit, offset int,
-) (*GroupListResponse, *tidcommon.ServiceError) {
-	groups, ok := items.([]Group)
+) (*tidou.GroupListResponse, *tidcommon.ServiceError) {
+	groups, ok := items.([]tidou.Group)
 	if !ok {
 		return nil, &tidcommon.InternalServerError
 	}
-	return &GroupListResponse{
+	return &tidou.GroupListResponse{
 		TotalResults: totalCount,
 		Groups:       groups,
 		StartIndex:   offset + 1,
@@ -2049,12 +2053,12 @@ func buildGroupListResponse(
 
 func buildRoleListResponse(
 	base string, items interface{}, totalCount, limit, offset int,
-) (*RoleListResponse, *tidcommon.ServiceError) {
-	roles, ok := items.([]Role)
+) (*tidou.RoleListResponse, *tidcommon.ServiceError) {
+	roles, ok := items.([]tidou.Role)
 	if !ok {
 		return nil, &tidcommon.InternalServerError
 	}
-	return &RoleListResponse{
+	return &tidou.RoleListResponse{
 		TotalResults: totalCount,
 		Roles:        roles,
 		StartIndex:   offset + 1,
@@ -2065,12 +2069,12 @@ func buildRoleListResponse(
 
 func buildOrganizationUnitListResponse(
 	base string, items interface{}, totalCount, limit, offset int,
-) (*OrganizationUnitListResponse, *tidcommon.ServiceError) {
-	children, ok := items.([]OrganizationUnitBasic)
+) (*tidou.OrganizationUnitListResponse, *tidcommon.ServiceError) {
+	children, ok := items.([]tidou.OrganizationUnitBasic)
 	if !ok {
 		return nil, &tidcommon.InternalServerError
 	}
-	return &OrganizationUnitListResponse{
+	return &tidou.OrganizationUnitListResponse{
 		TotalResults:      totalCount,
 		OrganizationUnits: children,
 		StartIndex:        offset + 1,
@@ -2120,7 +2124,7 @@ func stringPtrEqual(a, b *string) bool {
 // has its parent, when it has one, in the same project or is placed directly under the system organization
 // unit, which every project shares.
 func (ous *organizationUnitService) validateNewOUProject(
-	ctx context.Context, request OrganizationUnitRequestWithID,
+	ctx context.Context, request tidou.OrganizationUnitRequestWithID,
 ) *tidcommon.ServiceError {
 	if request.ID != "" && request.ID == configuredSystemOUID() {
 		if request.ProjectID != "" {
@@ -2137,7 +2141,8 @@ func (ous *organizationUnitService) validateNewOUProject(
 // resolveUpdatedOUProject returns the project of an updated organization unit. An update that names no project
 // keeps the unit's project. A unit that changes project or parent is checked again.
 func (ous *organizationUnitService) resolveUpdatedOUProject(
-	ctx context.Context, existingOU OrganizationUnit, request OrganizationUnitRequestWithID, parentChanged bool,
+	ctx context.Context, existingOU tidou.OrganizationUnit, request tidou.OrganizationUnitRequestWithID,
+	parentChanged bool,
 ) (string, *tidcommon.ServiceError) {
 	if existingOU.ID == configuredSystemOUID() {
 		if request.ProjectID != "" {

@@ -19,6 +19,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/config"
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 )
 
@@ -144,7 +145,7 @@ func (suite *RoleStoreTestSuite) TestGetRoleList() {
 		limit         int
 		offset        int
 		setupMocks    func()
-		expectedRoles []Role
+		expectedRoles []tidrole.Role
 		shouldErr     bool
 		checkError    func(error) bool
 	}{
@@ -160,7 +161,7 @@ func (suite *RoleStoreTestSuite) TestGetRoleList() {
 						{"id": "role2", "name": "User", "description": "User role", "ou_id": "ou1"},
 					}, nil)
 			},
-			expectedRoles: []Role{
+			expectedRoles: []tidrole.Role{
 				{ID: "role1", Name: "Admin"},
 				{ID: "role2", Name: "User"},
 			},
@@ -321,7 +322,7 @@ func (suite *RoleStoreTestSuite) TestGetRoleListByOUID() {
 		limit         int
 		offset        int
 		setupMocks    func()
-		expectedRoles []Role
+		expectedRoles []tidrole.Role
 		shouldErr     bool
 		checkError    func(error) bool
 	}{
@@ -337,7 +338,7 @@ func (suite *RoleStoreTestSuite) TestGetRoleListByOUID() {
 						{"id": "role1", "name": "Admin", "description": "Admin role", "ou_id": "ou1"},
 					}, nil)
 			},
-			expectedRoles: []Role{
+			expectedRoles: []tidrole.Role{
 				{ID: "role1", Name: "Admin"},
 			},
 			shouldErr: false,
@@ -422,7 +423,7 @@ func (suite *RoleStoreTestSuite) TestCreateRole() {
 	testCases := []struct {
 		name       string
 		roleID     string
-		roleDetail RoleCreationDetail
+		roleDetail tidrole.RoleCreationDetail
 		setupMocks func()
 		shouldErr  bool
 		checkError func(error) bool
@@ -430,14 +431,14 @@ func (suite *RoleStoreTestSuite) TestCreateRole() {
 		{
 			name:   "Success",
 			roleID: "role1",
-			roleDetail: RoleCreationDetail{
+			roleDetail: tidrole.RoleCreationDetail{
 				Name:        "Test Role",
 				Description: "Test Description",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{
+				Permissions: []tidrole.ResourcePermissions{
 					{ResourceServerID: "rs1", Permissions: []string{"perm1", "perm2"}},
 				},
-				Assignments: []RoleAssignment{{ID: "user1", Type: assigneeTypeEntity}},
+				Assignments: []tidrole.RoleAssignment{{ID: "user1", Type: tidrole.AssigneeTypeEntity}},
 			},
 			setupMocks: func() {
 				suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
@@ -449,22 +450,22 @@ func (suite *RoleStoreTestSuite) TestCreateRole() {
 				suite.mockDBClient.On("ExecuteContext", mock.Anything, queryCreateRolePermission, "role1", "rs1",
 					"perm2", testDeploymentID).Return(int64(1), nil)
 				suite.mockDBClient.On("ExecuteContext", mock.Anything, queryCreateRoleAssignment, "role1",
-					"ou1", assigneeTypeEntity, "user1", "", testDeploymentID).Return(int64(1), nil)
+					"ou1", tidrole.AssigneeTypeEntity, "user1", "", testDeploymentID).Return(int64(1), nil)
 			},
 			shouldErr: false,
 		},
 		{
 			name:   "MultipleResourceServers",
 			roleID: "role1",
-			roleDetail: RoleCreationDetail{
+			roleDetail: tidrole.RoleCreationDetail{
 				Name:        "Test Role",
 				Description: "Test Description",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{
+				Permissions: []tidrole.ResourcePermissions{
 					{ResourceServerID: "rs1", Permissions: []string{"perm1"}},
 					{ResourceServerID: "rs2", Permissions: []string{"perm2", "perm3"}},
 				},
-				Assignments: []RoleAssignment{},
+				Assignments: []tidrole.RoleAssignment{},
 			},
 			setupMocks: func() {
 				suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
@@ -483,12 +484,12 @@ func (suite *RoleStoreTestSuite) TestCreateRole() {
 		{
 			name:   "ExecError",
 			roleID: "role1",
-			roleDetail: RoleCreationDetail{
+			roleDetail: tidrole.RoleCreationDetail{
 				Name:        "Test Role",
 				Description: "Test Description",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{},
-				Assignments: []RoleAssignment{},
+				Permissions: []tidrole.ResourcePermissions{},
+				Assignments: []tidrole.RoleAssignment{},
 			},
 			setupMocks: func() {
 				execError := errors.New("insert failed")
@@ -506,14 +507,14 @@ func (suite *RoleStoreTestSuite) TestCreateRole() {
 		{
 			name:   "PermissionError",
 			roleID: "role1",
-			roleDetail: RoleCreationDetail{
+			roleDetail: tidrole.RoleCreationDetail{
 				Name:        "Test Role",
 				Description: "Test Description",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{
+				Permissions: []tidrole.ResourcePermissions{
 					{ResourceServerID: "rs1", Permissions: []string{"perm1"}},
 				},
-				Assignments: []RoleAssignment{},
+				Assignments: []tidrole.RoleAssignment{},
 			},
 			setupMocks: func() {
 				permError := errors.New("permission insert failed")
@@ -533,12 +534,12 @@ func (suite *RoleStoreTestSuite) TestCreateRole() {
 		{
 			name:   "AssignmentError",
 			roleID: "role1",
-			roleDetail: RoleCreationDetail{
+			roleDetail: tidrole.RoleCreationDetail{
 				Name:        "Test Role",
 				Description: "Test Description",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{},
-				Assignments: []RoleAssignment{{ID: "user1", Type: assigneeTypeEntity}},
+				Permissions: []tidrole.ResourcePermissions{},
+				Assignments: []tidrole.RoleAssignment{{ID: "user1", Type: tidrole.AssigneeTypeEntity}},
 			},
 			setupMocks: func() {
 				assignError := errors.New("assignment insert failed")
@@ -547,7 +548,7 @@ func (suite *RoleStoreTestSuite) TestCreateRole() {
 					"Test Role",
 					"Test Description", testDeploymentID).Return(int64(1), nil)
 				suite.mockDBClient.On("ExecuteContext", mock.Anything, queryCreateRoleAssignment, "role1",
-					"ou1", assigneeTypeEntity, "user1", "", testDeploymentID).
+					"ou1", tidrole.AssigneeTypeEntity, "user1", "", testDeploymentID).
 					Return(int64(0), assignError)
 			},
 			shouldErr: true,
@@ -559,7 +560,7 @@ func (suite *RoleStoreTestSuite) TestCreateRole() {
 		{
 			name:       "DBClientError",
 			roleID:     "role1",
-			roleDetail: RoleCreationDetail{},
+			roleDetail: tidrole.RoleCreationDetail{},
 			setupMocks: func() {
 				dbError := errors.New("db client error")
 				suite.mockDBProvider.On("GetConfigDBClient").Return(nil, dbError)
@@ -599,7 +600,7 @@ func (suite *RoleStoreTestSuite) TestGetRole() {
 		name               string
 		roleID             string
 		setupMocks         func()
-		expectedRole       *RoleWithPermissions
+		expectedRole       *tidrole.RoleWithPermissions
 		shouldErr          bool
 		checkError         func(error) bool
 		checkPermissions   bool
@@ -622,7 +623,7 @@ func (suite *RoleStoreTestSuite) TestGetRole() {
 						{"resource_server_id": "rs1", "permission": "perm2"},
 					}, nil)
 			},
-			expectedRole: &RoleWithPermissions{
+			expectedRole: &tidrole.RoleWithPermissions{
 				ID:   "role1",
 				Name: "Admin",
 			},
@@ -908,7 +909,7 @@ func (suite *RoleStoreTestSuite) TestGetRoleAssignments_Success() {
 	suite.NoError(err)
 	suite.Len(assignments, 2)
 	suite.Equal("user1", assignments[0].ID)
-	suite.Equal(assigneeTypeEntity, assignments[0].Type)
+	suite.Equal(tidrole.AssigneeTypeEntity, assignments[0].Type)
 }
 
 func (suite *RoleStoreTestSuite) TestGetRoleAssignmentsCount_Success() {
@@ -998,7 +999,7 @@ func (suite *RoleStoreTestSuite) TestUpdateRole() {
 	testCases := []struct {
 		name         string
 		roleID       string
-		roleDetail   RoleUpdateDetail
+		roleDetail   tidrole.RoleUpdateDetail
 		setupMocks   func()
 		shouldErr    bool
 		errorMessage string
@@ -1006,11 +1007,11 @@ func (suite *RoleStoreTestSuite) TestUpdateRole() {
 		{
 			name:   "Success",
 			roleID: "role1",
-			roleDetail: RoleUpdateDetail{
+			roleDetail: tidrole.RoleUpdateDetail{
 				Name:        "Updated Role",
 				Description: "Updated Description",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{
+				Permissions: []tidrole.ResourcePermissions{
 					{ResourceServerID: "rs1", Permissions: []string{"perm1"}},
 				},
 			},
@@ -1031,11 +1032,11 @@ func (suite *RoleStoreTestSuite) TestUpdateRole() {
 		{
 			name:   "NotFound",
 			roleID: "nonexistent",
-			roleDetail: RoleUpdateDetail{
+			roleDetail: tidrole.RoleUpdateDetail{
 				Name:        "Updated Role",
 				Description: "Updated Description",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{},
+				Permissions: []tidrole.ResourcePermissions{},
 			},
 			setupMocks: func() {
 				suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
@@ -1049,11 +1050,11 @@ func (suite *RoleStoreTestSuite) TestUpdateRole() {
 		{
 			name:   "MultipleResourceServers",
 			roleID: "role1",
-			roleDetail: RoleUpdateDetail{
+			roleDetail: tidrole.RoleUpdateDetail{
 				Name:        "Updated Role",
 				Description: "Updated Description",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{
+				Permissions: []tidrole.ResourcePermissions{
 					{ResourceServerID: "rs1", Permissions: []string{"perm1"}},
 					{ResourceServerID: "rs2", Permissions: []string{"perm2"}},
 				},
@@ -1078,11 +1079,11 @@ func (suite *RoleStoreTestSuite) TestUpdateRole() {
 		{
 			name:   "DeletePermissionsError",
 			roleID: "role1",
-			roleDetail: RoleUpdateDetail{
+			roleDetail: tidrole.RoleUpdateDetail{
 				Name:        "Updated Role",
 				Description: "Updated Description",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{},
+				Permissions: []tidrole.ResourcePermissions{},
 			},
 			setupMocks: func() {
 				deleteError := errors.New("delete permissions failed")
@@ -1100,11 +1101,11 @@ func (suite *RoleStoreTestSuite) TestUpdateRole() {
 		{
 			name:   "AddPermissionsError",
 			roleID: "role1",
-			roleDetail: RoleUpdateDetail{
+			roleDetail: tidrole.RoleUpdateDetail{
 				Name:        "Updated Role",
 				Description: "Updated Description",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{
+				Permissions: []tidrole.ResourcePermissions{
 					{ResourceServerID: "rs1", Permissions: []string{"perm1"}},
 				},
 			},
@@ -1125,7 +1126,7 @@ func (suite *RoleStoreTestSuite) TestUpdateRole() {
 		{
 			name:       "DBClientError",
 			roleID:     "role1",
-			roleDetail: RoleUpdateDetail{},
+			roleDetail: tidrole.RoleUpdateDetail{},
 			setupMocks: func() {
 				dbError := errors.New("db client error")
 				suite.mockDBProvider.On("GetConfigDBClient").Return(nil, dbError)
@@ -1163,7 +1164,7 @@ func (suite *RoleStoreTestSuite) TestAddAssignments() {
 	testCases := []struct {
 		name         string
 		roleID       string
-		assignments  []RoleAssignment
+		assignments  []tidrole.RoleAssignment
 		setupMocks   func()
 		shouldErr    bool
 		errorMessage string
@@ -1171,27 +1172,27 @@ func (suite *RoleStoreTestSuite) TestAddAssignments() {
 		{
 			name:   "Success",
 			roleID: "role1",
-			assignments: []RoleAssignment{
-				{ID: testUserID1, Type: assigneeTypeEntity, OUID: "ou1"},
+			assignments: []tidrole.RoleAssignment{
+				{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: "ou1"},
 			},
 			setupMocks: func() {
 				suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
 				suite.mockDBClient.On("ExecuteContext", mock.Anything, queryCreateRoleAssignment, "role1",
-					"ou1", assigneeTypeEntity, testUserID1, "", testDeploymentID).Return(int64(1), nil)
+					"ou1", tidrole.AssigneeTypeEntity, testUserID1, "", testDeploymentID).Return(int64(1), nil)
 			},
 			shouldErr: false,
 		},
 		{
 			name:   "ExecError",
 			roleID: "role1",
-			assignments: []RoleAssignment{
-				{ID: testUserID1, Type: assigneeTypeEntity, OUID: "ou1"},
+			assignments: []tidrole.RoleAssignment{
+				{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: "ou1"},
 			},
 			setupMocks: func() {
 				execError := errors.New("insert failed")
 				suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
 				suite.mockDBClient.On("ExecuteContext", mock.Anything, queryCreateRoleAssignment, "role1",
-					"ou1", assigneeTypeEntity, testUserID1, "", testDeploymentID).Return(int64(0), execError)
+					"ou1", tidrole.AssigneeTypeEntity, testUserID1, "", testDeploymentID).Return(int64(0), execError)
 			},
 			shouldErr:    true,
 			errorMessage: "failed to add assignment to role",
@@ -1199,7 +1200,7 @@ func (suite *RoleStoreTestSuite) TestAddAssignments() {
 		{
 			name:        "DBClientError",
 			roleID:      "role1",
-			assignments: []RoleAssignment{},
+			assignments: []tidrole.RoleAssignment{},
 			setupMocks: func() {
 				dbError := errors.New("db client error")
 				suite.mockDBProvider.On("GetConfigDBClient").Return(nil, dbError)
@@ -1237,7 +1238,7 @@ func (suite *RoleStoreTestSuite) TestRemoveAssignments() {
 	testCases := []struct {
 		name         string
 		roleID       string
-		assignments  []RoleAssignment
+		assignments  []tidrole.RoleAssignment
 		setupMocks   func()
 		shouldErr    bool
 		errorMessage string
@@ -1245,27 +1246,27 @@ func (suite *RoleStoreTestSuite) TestRemoveAssignments() {
 		{
 			name:   "Success",
 			roleID: "role1",
-			assignments: []RoleAssignment{
-				{ID: "user1", Type: assigneeTypeEntity, OUID: "ou1"},
+			assignments: []tidrole.RoleAssignment{
+				{ID: "user1", Type: tidrole.AssigneeTypeEntity, OUID: "ou1"},
 			},
 			setupMocks: func() {
 				suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
 				suite.mockDBClient.On("ExecuteContext", mock.Anything, queryDeleteRoleAssignmentsByIDs, "role1",
-					"ou1", assigneeTypeEntity, "user1", testDeploymentID).Return(int64(1), nil)
+					"ou1", tidrole.AssigneeTypeEntity, "user1", testDeploymentID).Return(int64(1), nil)
 			},
 			shouldErr: false,
 		},
 		{
 			name:   "ExecError",
 			roleID: "role1",
-			assignments: []RoleAssignment{
-				{ID: "user1", Type: assigneeTypeEntity, OUID: "ou1"},
+			assignments: []tidrole.RoleAssignment{
+				{ID: "user1", Type: tidrole.AssigneeTypeEntity, OUID: "ou1"},
 			},
 			setupMocks: func() {
 				execError := errors.New("delete failed")
 				suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
 				suite.mockDBClient.On("ExecuteContext", mock.Anything, queryDeleteRoleAssignmentsByIDs, "role1",
-					"ou1", assigneeTypeEntity, "user1", testDeploymentID).Return(int64(0), execError)
+					"ou1", tidrole.AssigneeTypeEntity, "user1", testDeploymentID).Return(int64(0), execError)
 			},
 			shouldErr:    true,
 			errorMessage: "failed to remove assignment from role",
@@ -1273,7 +1274,7 @@ func (suite *RoleStoreTestSuite) TestRemoveAssignments() {
 		{
 			name:        "DBClientError",
 			roleID:      "role1",
-			assignments: []RoleAssignment{},
+			assignments: []tidrole.RoleAssignment{},
 			setupMocks: func() {
 				dbError := errors.New("db client error")
 				suite.mockDBProvider.On("GetConfigDBClient").Return(nil, dbError)
@@ -1785,14 +1786,14 @@ func (suite *RoleStoreTestSuite) TestParseStringFields_PartialError() {
 func (suite *RoleStoreTestSuite) TestAddPermissionsToRole() {
 	testCases := []struct {
 		name         string
-		permissions  []ResourcePermissions
+		permissions  []tidrole.ResourcePermissions
 		setupMocks   func()
 		shouldErr    bool
 		errorMessage string
 	}{
 		{
 			name: "MultipleResourceServers",
-			permissions: []ResourcePermissions{
+			permissions: []tidrole.ResourcePermissions{
 				{ResourceServerID: "rs1", Permissions: []string{"perm1", "perm2"}},
 				{ResourceServerID: "rs2", Permissions: []string{"perm3"}},
 			},
@@ -1811,7 +1812,7 @@ func (suite *RoleStoreTestSuite) TestAddPermissionsToRole() {
 		},
 		{
 			name: "EmptyResourceServerID",
-			permissions: []ResourcePermissions{
+			permissions: []tidrole.ResourcePermissions{
 				{ResourceServerID: "", Permissions: []string{"legacy:perm"}},
 			},
 			setupMocks: func() {
@@ -1823,13 +1824,13 @@ func (suite *RoleStoreTestSuite) TestAddPermissionsToRole() {
 		},
 		{
 			name:        "EmptyPermissionsList",
-			permissions: []ResourcePermissions{},
+			permissions: []tidrole.ResourcePermissions{},
 			setupMocks:  func() {},
 			shouldErr:   false,
 		},
 		{
 			name: "ExecError",
-			permissions: []ResourcePermissions{
+			permissions: []tidrole.ResourcePermissions{
 				{ResourceServerID: "rs1", Permissions: []string{"perm1"}},
 			},
 			setupMocks: func() {
@@ -2174,7 +2175,7 @@ func (suite *RoleStoreTestSuite) TestGetAllPermissionsForAssignees_GroupsByAssig
 	byOU, err := suite.store.GetAllPermissionsForAssignees(context.Background(), testUserID1, nil)
 
 	suite.NoError(err)
-	suite.Equal(map[string][]ResourcePermissions{
+	suite.Equal(map[string][]tidrole.ResourcePermissions{
 		"ou-1": {{ResourceServerID: "rs-1", Permissions: []string{"read", "write"}}},
 		"ou-2": {{ResourceServerID: "rs-1", Permissions: []string{"read"}}},
 	}, byOU)
@@ -2234,10 +2235,10 @@ func (suite *RoleStoreTestSuite) TestDeleteAssignmentsByAssignee() {
 	suite.Run("success returns rows affected", func() {
 		suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil).Once()
 		suite.mockDBClient.On("ExecuteContext", mock.Anything, queryDeleteRoleAssignmentsByAssignee,
-			string(assigneeTypeEntity), "user-1", testDeploymentID).Return(int64(2), nil).Once()
+			string(tidrole.AssigneeTypeEntity), "user-1", testDeploymentID).Return(int64(2), nil).Once()
 
 		deleted, err := suite.store.DeleteAssignmentsByAssignee(
-			context.Background(), string(assigneeTypeEntity), "user-1")
+			context.Background(), string(tidrole.AssigneeTypeEntity), "user-1")
 
 		suite.NoError(err)
 		suite.Equal(int64(2), deleted)
@@ -2245,11 +2246,19 @@ func (suite *RoleStoreTestSuite) TestDeleteAssignmentsByAssignee() {
 
 	suite.Run("db error is propagated", func() {
 		suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil).Once()
-		suite.mockDBClient.On("ExecuteContext", mock.Anything, queryDeleteRoleAssignmentsByAssignee,
-			string(assigneeTypeEntity), "user-1", testDeploymentID).Return(int64(0), errors.New("db error")).Once()
+		suite.mockDBClient.On(
+			"ExecuteContext",
+			mock.Anything,
+			queryDeleteRoleAssignmentsByAssignee,
+			string(
+				tidrole.AssigneeTypeEntity,
+			),
+			"user-1",
+			testDeploymentID,
+		).Return(int64(0), errors.New("db error")).Once()
 
 		deleted, err := suite.store.DeleteAssignmentsByAssignee(
-			context.Background(), string(assigneeTypeEntity), "user-1")
+			context.Background(), string(tidrole.AssigneeTypeEntity), "user-1")
 
 		suite.Error(err)
 		suite.Equal(int64(0), deleted)
@@ -2260,11 +2269,11 @@ func (suite *RoleStoreTestSuite) TestHasAssigneeAssignments() {
 	suite.Run("reports an assignment", func() {
 		suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil).Once()
 		suite.mockDBClient.On("QueryContext", mock.Anything, queryCountAssigneeAssignments,
-			string(AssigneeTypeGroup), "group-1", testDeploymentID).
+			string(tidrole.AssigneeTypeGroup), "group-1", testDeploymentID).
 			Return([]map[string]interface{}{{"count": int64(1)}}, nil).Once()
 
 		found, err := suite.store.HasAssigneeAssignments(
-			context.Background(), string(AssigneeTypeGroup), "group-1")
+			context.Background(), string(tidrole.AssigneeTypeGroup), "group-1")
 
 		suite.NoError(err)
 		suite.True(found)
@@ -2273,11 +2282,11 @@ func (suite *RoleStoreTestSuite) TestHasAssigneeAssignments() {
 	suite.Run("reports none when the assignee has no assignment", func() {
 		suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil).Once()
 		suite.mockDBClient.On("QueryContext", mock.Anything, queryCountAssigneeAssignments,
-			string(AssigneeTypeGroup), "group-1", testDeploymentID).
+			string(tidrole.AssigneeTypeGroup), "group-1", testDeploymentID).
 			Return([]map[string]interface{}{{"count": int64(0)}}, nil).Once()
 
 		found, err := suite.store.HasAssigneeAssignments(
-			context.Background(), string(AssigneeTypeGroup), "group-1")
+			context.Background(), string(tidrole.AssigneeTypeGroup), "group-1")
 
 		suite.NoError(err)
 		suite.False(found)
@@ -2286,11 +2295,11 @@ func (suite *RoleStoreTestSuite) TestHasAssigneeAssignments() {
 	suite.Run("db error is propagated", func() {
 		suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil).Once()
 		suite.mockDBClient.On("QueryContext", mock.Anything, queryCountAssigneeAssignments,
-			string(AssigneeTypeGroup), "group-1", testDeploymentID).
+			string(tidrole.AssigneeTypeGroup), "group-1", testDeploymentID).
 			Return(nil, errors.New("db error")).Once()
 
 		found, err := suite.store.HasAssigneeAssignments(
-			context.Background(), string(AssigneeTypeGroup), "group-1")
+			context.Background(), string(tidrole.AssigneeTypeGroup), "group-1")
 
 		suite.Error(err)
 		suite.False(found)
@@ -2312,7 +2321,10 @@ func (suite *RoleStoreTestSuite) TestAssignmentReadsInOU() {
 		assignments, err := suite.store.GetRoleAssignments(context.Background(), "role1", "ou-child", 10, 0)
 
 		suite.Require().NoError(err)
-		suite.Equal([]RoleAssignment{{ID: "user1", Type: assigneeTypeEntity, OUID: "ou-child"}}, assignments)
+		suite.Equal(
+			[]tidrole.RoleAssignment{{ID: "user1", Type: tidrole.AssigneeTypeEntity, OUID: "ou-child"}},
+			assignments,
+		)
 	})
 	suite.Run("list by type", func() {
 		suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil).Once()
@@ -2360,9 +2372,9 @@ func (suite *RoleStoreTestSuite) TestDeleteAssignmentsByRoleID() {
 		removed, err := suite.store.DeleteAssignmentsByRoleID(context.Background(), "role1")
 
 		suite.Require().NoError(err)
-		suite.Equal([]RoleAssignment{
-			{ID: "user1", Type: assigneeTypeEntity, OUID: "ou1"},
-			{ID: "group1", Type: AssigneeTypeGroup, OUID: "ou1"},
+		suite.Equal([]tidrole.RoleAssignment{
+			{ID: "user1", Type: tidrole.AssigneeTypeEntity, OUID: "ou1"},
+			{ID: "group1", Type: tidrole.AssigneeTypeGroup, OUID: "ou1"},
 		}, removed)
 	})
 	suite.Run("delete error is propagated", func() {
@@ -2482,7 +2494,7 @@ func (suite *RoleStoreTestSuite) TestGetReferencedPermissions() {
 		referenced, err := suite.store.GetReferencedPermissions(context.Background())
 
 		suite.NoError(err)
-		suite.Equal([]ResourcePermissions{
+		suite.Equal([]tidrole.ResourcePermissions{
 			{ResourceServerID: "rs1", Permissions: []string{"read", "write"}},
 			{ResourceServerID: "rs2", Permissions: []string{"list"}},
 		}, referenced)
@@ -2591,20 +2603,20 @@ func loadRuntimeForScope() {
 
 const mandatedPolicyID = "policy1"
 
-var mandatedUser = RoleAssignment{ID: "user1", Type: assigneeTypeEntity}
+var mandatedUser = tidrole.RoleAssignment{ID: "user1", Type: tidrole.AssigneeTypeEntity}
 
 func (suite *RoleStoreTestSuite) expectConfigDBClient() {
 	suite.mockDBProvider.On("GetConfigDBClient").Return(suite.mockDBClient, nil)
 }
 
 func (suite *RoleStoreTestSuite) TestAddMandatedAssignments() {
-	assignee := RoleAssignment{ID: testUserID1, Type: assigneeTypeEntity}
+	assignee := tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeEntity}
 
 	suite.Run("Success", func() {
 		suite.SetupTest()
 		suite.expectConfigDBClient()
 		suite.mockDBClient.On("ExecuteContext", mock.Anything, queryCreateRoleAssignment, "role1", "ou-child",
-			assigneeTypeEntity, testUserID1, mandatedPolicyID, testDeploymentID).Return(int64(1), nil).Once()
+			tidrole.AssigneeTypeEntity, testUserID1, mandatedPolicyID, testDeploymentID).Return(int64(1), nil).Once()
 
 		suite.NoError(suite.store.AddMandatedAssignments(
 			context.Background(), mandatedPolicyID, "role1", "ou-child", assignee))
@@ -2624,7 +2636,7 @@ func (suite *RoleStoreTestSuite) TestAddMandatedAssignments() {
 		suite.SetupTest()
 		suite.expectConfigDBClient()
 		suite.mockDBClient.On("ExecuteContext", mock.Anything, queryCreateRoleAssignment, "role1", "ou-child",
-			assigneeTypeEntity, testUserID1, mandatedPolicyID, testDeploymentID).
+			tidrole.AssigneeTypeEntity, testUserID1, mandatedPolicyID, testDeploymentID).
 			Return(int64(0), errors.New("insert failed")).Once()
 
 		err := suite.store.AddMandatedAssignments(
@@ -2659,10 +2671,10 @@ func (suite *RoleStoreTestSuite) TestListMandatedAssignments() {
 
 		suite.Require().NoError(err)
 		suite.Equal([]MandatedAssignment{
-			{RoleID: "role1", Assignment: RoleAssignment{
-				ID: testUserID1, Type: assigneeTypeEntity, OUID: "ou-child", PolicyID: mandatedPolicyID}},
-			{RoleID: "role2", Assignment: RoleAssignment{
-				ID: "group1", Type: AssigneeType("group"), OUID: "ou-other", PolicyID: mandatedPolicyID}},
+			{RoleID: "role1", Assignment: tidrole.RoleAssignment{
+				ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: "ou-child", PolicyID: mandatedPolicyID}},
+			{RoleID: "role2", Assignment: tidrole.RoleAssignment{
+				ID: "group1", Type: tidrole.AssigneeType("group"), OUID: "ou-other", PolicyID: mandatedPolicyID}},
 		}, got)
 	})
 
@@ -2733,8 +2745,8 @@ func (suite *RoleStoreTestSuite) TestListMandatedAssignmentsForRole() {
 		{"assignee_id": testUserID1, "assignee_type": "entity", "assignment_ou_id": "ou-child",
 			"sharing_policy_id": mandatedPolicyID},
 	}
-	expected := []RoleAssignment{
-		{ID: testUserID1, Type: assigneeTypeEntity, OUID: "ou-child", PolicyID: mandatedPolicyID},
+	expected := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: "ou-child", PolicyID: mandatedPolicyID},
 	}
 
 	suite.Run("EveryUnit", func() {
@@ -2986,7 +2998,10 @@ func (suite *RoleStoreTestSuite) TestGetRolesByPermission() {
 		roles, err := suite.store.GetRolesByPermission(context.Background(), "rs1", "orders:read")
 
 		suite.NoError(err)
-		suite.Equal([]Role{{ID: "role1", Name: "Order Viewer", Description: "Reads orders", OUID: "ou1"}}, roles)
+		suite.Equal(
+			[]tidrole.Role{{ID: "role1", Name: "Order Viewer", Description: "Reads orders", OUID: "ou1"}},
+			roles,
+		)
 	})
 
 	suite.Run("query error is propagated", func() {
@@ -3089,10 +3104,10 @@ func (suite *RoleStoreTestSuite) TestCreateAndUpdateRoleStoreTheProject() {
 	suite.mockDBClient.On("ExecuteContext", mock.Anything, queryDeleteRolePermissions, "role1", testDeploymentID).
 		Return(int64(0), nil).Maybe()
 
-	suite.NoError(suite.store.CreateRole(ctx, "role1", RoleCreationDetail{
+	suite.NoError(suite.store.CreateRole(ctx, "role1", tidrole.RoleCreationDetail{
 		Name: "Shop Admin", OUID: "ou1", ProjectID: "proj1",
 	}))
-	suite.NoError(suite.store.UpdateRole(ctx, "role1", RoleUpdateDetail{
+	suite.NoError(suite.store.UpdateRole(ctx, "role1", tidrole.RoleUpdateDetail{
 		Name: "Shop Admin", OUID: "ou1", ProjectID: "proj2",
 	}))
 }
@@ -3125,7 +3140,7 @@ func (suite *RoleStoreTestSuite) TestGetDirectAssignments() {
 			[]string{"user1", "user2"})
 
 		suite.NoError(err)
-		suite.Equal([]RoleAssignment{{ID: "user1", Type: assigneeTypeEntity, OUID: "ou1"}}, assignments)
+		suite.Equal([]tidrole.RoleAssignment{{ID: "user1", Type: tidrole.AssigneeTypeEntity, OUID: "ou1"}}, assignments)
 	})
 	suite.Run("no assignees reads nothing", func() {
 		assignments, err := suite.store.GetDirectAssignments(context.Background(), "role1", "ou1", nil)

@@ -11,6 +11,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/cryptolib"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 )
 
 // TestCredentialHashRoundTrip guards against parameter propagation regressions like #5303.
@@ -19,12 +20,12 @@ func TestCredentialHashRoundTrip(t *testing.T) {
 		name string
 		cfg  cryptolib.HashConfig
 	}{
-		{name: "SHA256", cfg: cryptolib.HashConfig{Algorithm: cryptolib.SHA256, SaltSize: 16}},
+		{name: "SHA256", cfg: cryptolib.HashConfig{Algorithm: tidservices.SHA256, SaltSize: 16}},
 		{name: "PBKDF2", cfg: cryptolib.HashConfig{
-			Algorithm: cryptolib.PBKDF2, SaltSize: 16, Iterations: 10000, KeySize: 32,
+			Algorithm: tidservices.PBKDF2, SaltSize: 16, Iterations: 10000, KeySize: 32,
 		}},
 		{name: "ARGON2ID", cfg: cryptolib.HashConfig{
-			Algorithm: cryptolib.ARGON2ID, SaltSize: 16, Memory: 65536, Iterations: 3,
+			Algorithm: tidservices.ARGON2ID, SaltSize: 16, Memory: 65536, Iterations: 3,
 			Parallelism: 2, KeySize: 32,
 		}},
 	}

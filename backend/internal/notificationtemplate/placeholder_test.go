@@ -9,6 +9,8 @@ import (
 
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
+
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 )
 
 type PlaceholderTestSuite struct {
@@ -33,7 +35,7 @@ func (s *PlaceholderTestSuite) SetupTest() {
 
 func (s *PlaceholderTestSuite) TestValidatePlaceholders_Valid() {
 	// ctx and t are allowed in the subject; ctx, t and design are allowed in an email body.
-	content := TemplateContent{
+	content := tidnotificationtemplate.TemplateContent{
 		Subject: "{{t(notification.otp.email.subject)}}",
 		Body: "<p>{{t(notification.otp.email.message)}}</p><p>{{ctx(otp)}}</p>" +
 			"<span style=\"color:{{design(palette.primary.main)}}\">{{ctx(expiryTime)}}</span>",
@@ -41,7 +43,7 @@ func (s *PlaceholderTestSuite) TestValidatePlaceholders_Valid() {
 	s.Require().Nil(validatePlaceholders(content, true))
 
 	// A body with no placeholders is fine.
-	s.Require().Nil(validatePlaceholders(TemplateContent{Body: "<p>plain</p>"}, true))
+	s.Require().Nil(validatePlaceholders(tidnotificationtemplate.TemplateContent{Body: "<p>plain</p>"}, true))
 }
 
 func (s *PlaceholderTestSuite) TestValidatePlaceholders_Malformed() {
@@ -54,19 +56,24 @@ func (s *PlaceholderTestSuite) TestValidatePlaceholders_Malformed() {
 	}
 	for _, body := range cases {
 		s.Require().Equal(ErrorInvalidPlaceholder.Code,
-			validatePlaceholders(TemplateContent{Body: body}, true).Code, "body=%q", body)
+			validatePlaceholders(tidnotificationtemplate.TemplateContent{Body: body}, true).Code, "body=%q", body)
 	}
 }
 
 func (s *PlaceholderTestSuite) TestValidatePlaceholders_DesignScoping() {
 	// design in a body is allowed only when the channel supports it.
-	s.Require().Nil(validatePlaceholders(TemplateContent{Body: "{{design(palette.primary.main)}}"}, true))
+	s.Require().
+		Nil(validatePlaceholders(tidnotificationtemplate.TemplateContent{Body: "{{design(palette.primary.main)}}"},
+			true))
 	s.Require().Equal(ErrorDesignPlaceholderNotAllowed.Code,
-		validatePlaceholders(TemplateContent{Body: "{{design(palette.primary.main)}}"}, false).Code)
+		validatePlaceholders(
+			tidnotificationtemplate.TemplateContent{Body: "{{design(palette.primary.main)}}"},
+			false,
+		).Code)
 
 	// design is never allowed in the subject, even for a design-capable channel.
 	s.Require().Equal(ErrorDesignPlaceholderNotAllowed.Code,
-		validatePlaceholders(TemplateContent{Subject: "{{design(x)}}", Body: "b"}, true).Code)
+		validatePlaceholders(tidnotificationtemplate.TemplateContent{Subject: "{{design(x)}}", Body: "b"}, true).Code)
 }
 
 // TestUnresolvedBeforeContext reports leftover {{t}}/{{design}} and malformed blocks, but allows a
@@ -87,24 +94,41 @@ func (s *PlaceholderTestSuite) TestUnresolvedBeforeContext() {
 }
 
 func (s *PlaceholderTestSuite) TestCreateTemplate_PlaceholderValidation() {
-	s.mockStore.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "otp").Return(false, nil)
+	s.mockStore.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "otp").Return(false, nil)
 	s.mockStore.On("CreateTemplate", mock.Anything, mock.Anything).Return(nil)
 
 	// Email with a body design token is accepted.
-	_, err := s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "otp", DisplayName: "OTP",
-		Content: TemplateContent{Subject: "s", Body: "{{ctx(otp)}} {{design(palette.primary.main)}}"}})
+	_, err := s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle:      "otp",
+			DisplayName: "OTP",
+			Content: tidnotificationtemplate.TemplateContent{
+				Subject: "s",
+				Body:    "{{ctx(otp)}} {{design(palette.primary.main)}}",
+			},
+		},
+	)
 	s.Require().Nil(err)
 
 	// SMS with a design token is rejected (before store).
-	_, err = s.svc.CreateTemplate(s.ctx, ChannelTypeSMS, CreateTemplateRequest{
-		Handle: "otp", DisplayName: "OTP",
-		Content: TemplateContent{Body: "{{design(palette.primary.main)}}"}})
+	_, err = s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeSMS,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle: "otp", DisplayName: "OTP",
+			Content: tidnotificationtemplate.TemplateContent{Body: "{{design(palette.primary.main)}}"}},
+	)
 	s.Require().Equal(ErrorDesignPlaceholderNotAllowed.Code, err.Code)
 
 	// A malformed placeholder is rejected on create (before store).
-	_, err = s.svc.CreateTemplate(s.ctx, ChannelTypeEmail, CreateTemplateRequest{
-		Handle: "otp2", DisplayName: "OTP",
-		Content: TemplateContent{Subject: "s", Body: "{{ctx()}}"}})
+	_, err = s.svc.CreateTemplate(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.CreateTemplateRequest{
+			Handle: "otp2", DisplayName: "OTP",
+			Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "{{ctx()}}"}},
+	)
 	s.Require().Equal(ErrorInvalidPlaceholder.Code, err.Code)
 }

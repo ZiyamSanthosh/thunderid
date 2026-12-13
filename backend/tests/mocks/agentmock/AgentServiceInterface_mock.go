@@ -9,9 +9,10 @@ import (
 	"encoding/json"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/agent/model"
-	model0 "github.com/thunder-id/thunderid/internal/inboundclient/model"
+	"github.com/thunder-id/thunderid/internal/inboundclient/model"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -125,27 +126,27 @@ func (_c *AgentServiceInterfaceMock_CascadeDeleteDependencies_Call) RunAndReturn
 }
 
 // CreateAgent provides a mock function for the type AgentServiceInterfaceMock
-func (_mock *AgentServiceInterfaceMock) CreateAgent(ctx context.Context, agent *providers.Agent) (*model.AgentCompleteResponse, *common.ServiceError) {
-	ret := _mock.Called(ctx, agent)
+func (_mock *AgentServiceInterfaceMock) CreateAgent(ctx context.Context, agent1 *providers.Agent) (*agent.AgentCompleteResponse, *common.ServiceError) {
+	ret := _mock.Called(ctx, agent1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateAgent")
 	}
 
-	var r0 *model.AgentCompleteResponse
+	var r0 *agent.AgentCompleteResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *providers.Agent) (*model.AgentCompleteResponse, *common.ServiceError)); ok {
-		return returnFunc(ctx, agent)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *providers.Agent) (*agent.AgentCompleteResponse, *common.ServiceError)); ok {
+		return returnFunc(ctx, agent1)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *providers.Agent) *model.AgentCompleteResponse); ok {
-		r0 = returnFunc(ctx, agent)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *providers.Agent) *agent.AgentCompleteResponse); ok {
+		r0 = returnFunc(ctx, agent1)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.AgentCompleteResponse)
+			r0 = ret.Get(0).(*agent.AgentCompleteResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, *providers.Agent) *common.ServiceError); ok {
-		r1 = returnFunc(ctx, agent)
+		r1 = returnFunc(ctx, agent1)
 	} else {
 		if ret.Get(1) != nil {
 			r1 = ret.Get(1).(*common.ServiceError)
@@ -161,12 +162,12 @@ type AgentServiceInterfaceMock_CreateAgent_Call struct {
 
 // CreateAgent is a helper method to define mock.On call
 //   - ctx context.Context
-//   - agent *providers.Agent
-func (_e *AgentServiceInterfaceMock_Expecter) CreateAgent(ctx any, agent any) *AgentServiceInterfaceMock_CreateAgent_Call {
-	return &AgentServiceInterfaceMock_CreateAgent_Call{Call: _e.mock.On("CreateAgent", ctx, agent)}
+//   - agent1 *providers.Agent
+func (_e *AgentServiceInterfaceMock_Expecter) CreateAgent(ctx any, agent1 any) *AgentServiceInterfaceMock_CreateAgent_Call {
+	return &AgentServiceInterfaceMock_CreateAgent_Call{Call: _e.mock.On("CreateAgent", ctx, agent1)}
 }
 
-func (_c *AgentServiceInterfaceMock_CreateAgent_Call) Run(run func(ctx context.Context, agent *providers.Agent)) *AgentServiceInterfaceMock_CreateAgent_Call {
+func (_c *AgentServiceInterfaceMock_CreateAgent_Call) Run(run func(ctx context.Context, agent1 *providers.Agent)) *AgentServiceInterfaceMock_CreateAgent_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -184,12 +185,12 @@ func (_c *AgentServiceInterfaceMock_CreateAgent_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_CreateAgent_Call) Return(agentCompleteResponse *model.AgentCompleteResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_CreateAgent_Call {
+func (_c *AgentServiceInterfaceMock_CreateAgent_Call) Return(agentCompleteResponse *agent.AgentCompleteResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_CreateAgent_Call {
 	_c.Call.Return(agentCompleteResponse, serviceError)
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_CreateAgent_Call) RunAndReturn(run func(ctx context.Context, agent *providers.Agent) (*model.AgentCompleteResponse, *common.ServiceError)) *AgentServiceInterfaceMock_CreateAgent_Call {
+func (_c *AgentServiceInterfaceMock_CreateAgent_Call) RunAndReturn(run func(ctx context.Context, agent1 *providers.Agent) (*agent.AgentCompleteResponse, *common.ServiceError)) *AgentServiceInterfaceMock_CreateAgent_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -325,23 +326,23 @@ func (_c *AgentServiceInterfaceMock_DeleteOwnedAgent_Call) RunAndReturn(run func
 }
 
 // GetAgent provides a mock function for the type AgentServiceInterfaceMock
-func (_mock *AgentServiceInterfaceMock) GetAgent(ctx context.Context, agentID string, includeDisplay bool) (*model.AgentGetResponse, *common.ServiceError) {
+func (_mock *AgentServiceInterfaceMock) GetAgent(ctx context.Context, agentID string, includeDisplay bool) (*agent.AgentGetResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, agentID, includeDisplay)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetAgent")
 	}
 
-	var r0 *model.AgentGetResponse
+	var r0 *agent.AgentGetResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) (*model.AgentGetResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) (*agent.AgentGetResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, agentID, includeDisplay)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) *model.AgentGetResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) *agent.AgentGetResponse); ok {
 		r0 = returnFunc(ctx, agentID, includeDisplay)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.AgentGetResponse)
+			r0 = ret.Get(0).(*agent.AgentGetResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, bool) *common.ServiceError); ok {
@@ -390,34 +391,34 @@ func (_c *AgentServiceInterfaceMock_GetAgent_Call) Run(run func(ctx context.Cont
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetAgent_Call) Return(agentGetResponse *model.AgentGetResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetAgent_Call {
+func (_c *AgentServiceInterfaceMock_GetAgent_Call) Return(agentGetResponse *agent.AgentGetResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetAgent_Call {
 	_c.Call.Return(agentGetResponse, serviceError)
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetAgent_Call) RunAndReturn(run func(ctx context.Context, agentID string, includeDisplay bool) (*model.AgentGetResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetAgent_Call {
+func (_c *AgentServiceInterfaceMock_GetAgent_Call) RunAndReturn(run func(ctx context.Context, agentID string, includeDisplay bool) (*agent.AgentGetResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetAgent_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetAgentByClientID provides a mock function for the type AgentServiceInterfaceMock
-func (_mock *AgentServiceInterfaceMock) GetAgentByClientID(ctx context.Context, clientID string, includeDisplay bool) (*model.AgentGetResponse, *common.ServiceError) {
+func (_mock *AgentServiceInterfaceMock) GetAgentByClientID(ctx context.Context, clientID string, includeDisplay bool) (*agent.AgentGetResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, clientID, includeDisplay)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetAgentByClientID")
 	}
 
-	var r0 *model.AgentGetResponse
+	var r0 *agent.AgentGetResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) (*model.AgentGetResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) (*agent.AgentGetResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, clientID, includeDisplay)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) *model.AgentGetResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) *agent.AgentGetResponse); ok {
 		r0 = returnFunc(ctx, clientID, includeDisplay)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.AgentGetResponse)
+			r0 = ret.Get(0).(*agent.AgentGetResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, bool) *common.ServiceError); ok {
@@ -466,34 +467,34 @@ func (_c *AgentServiceInterfaceMock_GetAgentByClientID_Call) Run(run func(ctx co
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetAgentByClientID_Call) Return(agentGetResponse *model.AgentGetResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetAgentByClientID_Call {
+func (_c *AgentServiceInterfaceMock_GetAgentByClientID_Call) Return(agentGetResponse *agent.AgentGetResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetAgentByClientID_Call {
 	_c.Call.Return(agentGetResponse, serviceError)
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetAgentByClientID_Call) RunAndReturn(run func(ctx context.Context, clientID string, includeDisplay bool) (*model.AgentGetResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetAgentByClientID_Call {
+func (_c *AgentServiceInterfaceMock_GetAgentByClientID_Call) RunAndReturn(run func(ctx context.Context, clientID string, includeDisplay bool) (*agent.AgentGetResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetAgentByClientID_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetAgentGroups provides a mock function for the type AgentServiceInterfaceMock
-func (_mock *AgentServiceInterfaceMock) GetAgentGroups(ctx context.Context, agentID string, limit int, offset int) (*model.AgentGroupListResponse, *common.ServiceError) {
+func (_mock *AgentServiceInterfaceMock) GetAgentGroups(ctx context.Context, agentID string, limit int, offset int) (*agent.AgentGroupListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, agentID, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetAgentGroups")
 	}
 
-	var r0 *model.AgentGroupListResponse
+	var r0 *agent.AgentGroupListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) (*model.AgentGroupListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) (*agent.AgentGroupListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, agentID, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) *model.AgentGroupListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) *agent.AgentGroupListResponse); ok {
 		r0 = returnFunc(ctx, agentID, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.AgentGroupListResponse)
+			r0 = ret.Get(0).(*agent.AgentGroupListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) *common.ServiceError); ok {
@@ -548,34 +549,34 @@ func (_c *AgentServiceInterfaceMock_GetAgentGroups_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetAgentGroups_Call) Return(agentGroupListResponse *model.AgentGroupListResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetAgentGroups_Call {
+func (_c *AgentServiceInterfaceMock_GetAgentGroups_Call) Return(agentGroupListResponse *agent.AgentGroupListResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetAgentGroups_Call {
 	_c.Call.Return(agentGroupListResponse, serviceError)
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetAgentGroups_Call) RunAndReturn(run func(ctx context.Context, agentID string, limit int, offset int) (*model.AgentGroupListResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetAgentGroups_Call {
+func (_c *AgentServiceInterfaceMock_GetAgentGroups_Call) RunAndReturn(run func(ctx context.Context, agentID string, limit int, offset int) (*agent.AgentGroupListResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetAgentGroups_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetAgentList provides a mock function for the type AgentServiceInterfaceMock
-func (_mock *AgentServiceInterfaceMock) GetAgentList(ctx context.Context, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*model.AgentListResponse, *common.ServiceError) {
+func (_mock *AgentServiceInterfaceMock) GetAgentList(ctx context.Context, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*agent.AgentListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, limit, offset, filters, includeDisplay)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetAgentList")
 	}
 
-	var r0 *model.AgentListResponse
+	var r0 *agent.AgentListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, map[string]interface{}, bool) (*model.AgentListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, map[string]interface{}, bool) (*agent.AgentListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, limit, offset, filters, includeDisplay)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, map[string]interface{}, bool) *model.AgentListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int, map[string]interface{}, bool) *agent.AgentListResponse); ok {
 		r0 = returnFunc(ctx, limit, offset, filters, includeDisplay)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.AgentListResponse)
+			r0 = ret.Get(0).(*agent.AgentListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, int, int, map[string]interface{}, bool) *common.ServiceError); ok {
@@ -636,34 +637,34 @@ func (_c *AgentServiceInterfaceMock_GetAgentList_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetAgentList_Call) Return(agentListResponse *model.AgentListResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetAgentList_Call {
+func (_c *AgentServiceInterfaceMock_GetAgentList_Call) Return(agentListResponse *agent.AgentListResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetAgentList_Call {
 	_c.Call.Return(agentListResponse, serviceError)
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetAgentList_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*model.AgentListResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetAgentList_Call {
+func (_c *AgentServiceInterfaceMock_GetAgentList_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*agent.AgentListResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetAgentList_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetAgentListByOwner provides a mock function for the type AgentServiceInterfaceMock
-func (_mock *AgentServiceInterfaceMock) GetAgentListByOwner(ctx context.Context, ownerID string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*model.AgentListResponse, *common.ServiceError) {
+func (_mock *AgentServiceInterfaceMock) GetAgentListByOwner(ctx context.Context, ownerID string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*agent.AgentListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, ownerID, limit, offset, filters, includeDisplay)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetAgentListByOwner")
 	}
 
-	var r0 *model.AgentListResponse
+	var r0 *agent.AgentListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) (*model.AgentListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) (*agent.AgentListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, ownerID, limit, offset, filters, includeDisplay)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) *model.AgentListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) *agent.AgentListResponse); ok {
 		r0 = returnFunc(ctx, ownerID, limit, offset, filters, includeDisplay)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.AgentListResponse)
+			r0 = ret.Get(0).(*agent.AgentListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int, map[string]interface{}, bool) *common.ServiceError); ok {
@@ -730,34 +731,34 @@ func (_c *AgentServiceInterfaceMock_GetAgentListByOwner_Call) Run(run func(ctx c
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetAgentListByOwner_Call) Return(agentListResponse *model.AgentListResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetAgentListByOwner_Call {
+func (_c *AgentServiceInterfaceMock_GetAgentListByOwner_Call) Return(agentListResponse *agent.AgentListResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetAgentListByOwner_Call {
 	_c.Call.Return(agentListResponse, serviceError)
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetAgentListByOwner_Call) RunAndReturn(run func(ctx context.Context, ownerID string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*model.AgentListResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetAgentListByOwner_Call {
+func (_c *AgentServiceInterfaceMock_GetAgentListByOwner_Call) RunAndReturn(run func(ctx context.Context, ownerID string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*agent.AgentListResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetAgentListByOwner_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetAgentListByProject provides a mock function for the type AgentServiceInterfaceMock
-func (_mock *AgentServiceInterfaceMock) GetAgentListByProject(ctx context.Context, projectID string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*model.AgentListResponse, *common.ServiceError) {
+func (_mock *AgentServiceInterfaceMock) GetAgentListByProject(ctx context.Context, projectID string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*agent.AgentListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, projectID, limit, offset, filters, includeDisplay)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetAgentListByProject")
 	}
 
-	var r0 *model.AgentListResponse
+	var r0 *agent.AgentListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) (*model.AgentListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) (*agent.AgentListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, projectID, limit, offset, filters, includeDisplay)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) *model.AgentListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int, map[string]interface{}, bool) *agent.AgentListResponse); ok {
 		r0 = returnFunc(ctx, projectID, limit, offset, filters, includeDisplay)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.AgentListResponse)
+			r0 = ret.Get(0).(*agent.AgentListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int, map[string]interface{}, bool) *common.ServiceError); ok {
@@ -824,34 +825,34 @@ func (_c *AgentServiceInterfaceMock_GetAgentListByProject_Call) Run(run func(ctx
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetAgentListByProject_Call) Return(agentListResponse *model.AgentListResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetAgentListByProject_Call {
+func (_c *AgentServiceInterfaceMock_GetAgentListByProject_Call) Return(agentListResponse *agent.AgentListResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetAgentListByProject_Call {
 	_c.Call.Return(agentListResponse, serviceError)
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetAgentListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*model.AgentListResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetAgentListByProject_Call {
+func (_c *AgentServiceInterfaceMock_GetAgentListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, limit int, offset int, filters map[string]interface{}, includeDisplay bool) (*agent.AgentListResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetAgentListByProject_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetAgentRoles provides a mock function for the type AgentServiceInterfaceMock
-func (_mock *AgentServiceInterfaceMock) GetAgentRoles(ctx context.Context, agentID string, limit int, offset int) (*model.AgentRoleListResponse, *common.ServiceError) {
+func (_mock *AgentServiceInterfaceMock) GetAgentRoles(ctx context.Context, agentID string, limit int, offset int) (*agent.AgentRoleListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, agentID, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetAgentRoles")
 	}
 
-	var r0 *model.AgentRoleListResponse
+	var r0 *agent.AgentRoleListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) (*model.AgentRoleListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) (*agent.AgentRoleListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, agentID, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) *model.AgentRoleListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) *agent.AgentRoleListResponse); ok {
 		r0 = returnFunc(ctx, agentID, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.AgentRoleListResponse)
+			r0 = ret.Get(0).(*agent.AgentRoleListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) *common.ServiceError); ok {
@@ -906,12 +907,12 @@ func (_c *AgentServiceInterfaceMock_GetAgentRoles_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetAgentRoles_Call) Return(agentRoleListResponse *model.AgentRoleListResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetAgentRoles_Call {
+func (_c *AgentServiceInterfaceMock_GetAgentRoles_Call) Return(agentRoleListResponse *agent.AgentRoleListResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetAgentRoles_Call {
 	_c.Call.Return(agentRoleListResponse, serviceError)
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetAgentRoles_Call) RunAndReturn(run func(ctx context.Context, agentID string, limit int, offset int) (*model.AgentRoleListResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetAgentRoles_Call {
+func (_c *AgentServiceInterfaceMock_GetAgentRoles_Call) RunAndReturn(run func(ctx context.Context, agentID string, limit int, offset int) (*agent.AgentRoleListResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetAgentRoles_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -987,23 +988,23 @@ func (_c *AgentServiceInterfaceMock_GetClientRules_Call) RunAndReturn(run func(c
 }
 
 // GetOwnedAgent provides a mock function for the type AgentServiceInterfaceMock
-func (_mock *AgentServiceInterfaceMock) GetOwnedAgent(ctx context.Context, ownerID string, agentID string, includeDisplay bool) (*model.AgentGetResponse, *common.ServiceError) {
+func (_mock *AgentServiceInterfaceMock) GetOwnedAgent(ctx context.Context, ownerID string, agentID string, includeDisplay bool) (*agent.AgentGetResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, ownerID, agentID, includeDisplay)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetOwnedAgent")
 	}
 
-	var r0 *model.AgentGetResponse
+	var r0 *agent.AgentGetResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, bool) (*model.AgentGetResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, bool) (*agent.AgentGetResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, ownerID, agentID, includeDisplay)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, bool) *model.AgentGetResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, bool) *agent.AgentGetResponse); ok {
 		r0 = returnFunc(ctx, ownerID, agentID, includeDisplay)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.AgentGetResponse)
+			r0 = ret.Get(0).(*agent.AgentGetResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, bool) *common.ServiceError); ok {
@@ -1058,34 +1059,34 @@ func (_c *AgentServiceInterfaceMock_GetOwnedAgent_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetOwnedAgent_Call) Return(agentGetResponse *model.AgentGetResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetOwnedAgent_Call {
+func (_c *AgentServiceInterfaceMock_GetOwnedAgent_Call) Return(agentGetResponse *agent.AgentGetResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetOwnedAgent_Call {
 	_c.Call.Return(agentGetResponse, serviceError)
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetOwnedAgent_Call) RunAndReturn(run func(ctx context.Context, ownerID string, agentID string, includeDisplay bool) (*model.AgentGetResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetOwnedAgent_Call {
+func (_c *AgentServiceInterfaceMock_GetOwnedAgent_Call) RunAndReturn(run func(ctx context.Context, ownerID string, agentID string, includeDisplay bool) (*agent.AgentGetResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetOwnedAgent_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetOwnedAgents provides a mock function for the type AgentServiceInterfaceMock
-func (_mock *AgentServiceInterfaceMock) GetOwnedAgents(ctx context.Context, ownerID string, kind providers.AgentKind, limit int, offset int) (*model.AgentListResponse, *common.ServiceError) {
+func (_mock *AgentServiceInterfaceMock) GetOwnedAgents(ctx context.Context, ownerID string, kind providers.AgentKind, limit int, offset int) (*agent.AgentListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, ownerID, kind, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetOwnedAgents")
 	}
 
-	var r0 *model.AgentListResponse
+	var r0 *agent.AgentListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AgentKind, int, int) (*model.AgentListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AgentKind, int, int) (*agent.AgentListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, ownerID, kind, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AgentKind, int, int) *model.AgentListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AgentKind, int, int) *agent.AgentListResponse); ok {
 		r0 = returnFunc(ctx, ownerID, kind, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.AgentListResponse)
+			r0 = ret.Get(0).(*agent.AgentListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, providers.AgentKind, int, int) *common.ServiceError); ok {
@@ -1146,34 +1147,34 @@ func (_c *AgentServiceInterfaceMock_GetOwnedAgents_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetOwnedAgents_Call) Return(agentListResponse *model.AgentListResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetOwnedAgents_Call {
+func (_c *AgentServiceInterfaceMock_GetOwnedAgents_Call) Return(agentListResponse *agent.AgentListResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_GetOwnedAgents_Call {
 	_c.Call.Return(agentListResponse, serviceError)
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetOwnedAgents_Call) RunAndReturn(run func(ctx context.Context, ownerID string, kind providers.AgentKind, limit int, offset int) (*model.AgentListResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetOwnedAgents_Call {
+func (_c *AgentServiceInterfaceMock_GetOwnedAgents_Call) RunAndReturn(run func(ctx context.Context, ownerID string, kind providers.AgentKind, limit int, offset int) (*agent.AgentListResponse, *common.ServiceError)) *AgentServiceInterfaceMock_GetOwnedAgents_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetResourceDependencies provides a mock function for the type AgentServiceInterfaceMock
-func (_mock *AgentServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error) {
+func (_mock *AgentServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error) {
 	ret := _mock.Called(ctx, resourceType, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetResourceDependencies")
 	}
 
-	var r0 []resourcedependency.ResourceDependency
+	var r0 []services.ResourceDependency
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]resourcedependency.ResourceDependency, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]services.ResourceDependency, error)); ok {
 		return returnFunc(ctx, resourceType, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []resourcedependency.ResourceDependency); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []services.ResourceDependency); ok {
 		r0 = returnFunc(ctx, resourceType, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]resourcedependency.ResourceDependency)
+			r0 = ret.Get(0).([]services.ResourceDependency)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
@@ -1220,34 +1221,34 @@ func (_c *AgentServiceInterfaceMock_GetResourceDependencies_Call) Run(run func(c
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []resourcedependency.ResourceDependency, err error) *AgentServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *AgentServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []services.ResourceDependency, err error) *AgentServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(resourceDependencys, err)
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error)) *AgentServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *AgentServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error)) *AgentServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // RegenerateAgentSecret provides a mock function for the type AgentServiceInterfaceMock
-func (_mock *AgentServiceInterfaceMock) RegenerateAgentSecret(ctx context.Context, agentID string) (*model.ClientSecretResponse, *common.ServiceError) {
+func (_mock *AgentServiceInterfaceMock) RegenerateAgentSecret(ctx context.Context, agentID string) (*agent.ClientSecretResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, agentID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for RegenerateAgentSecret")
 	}
 
-	var r0 *model.ClientSecretResponse
+	var r0 *agent.ClientSecretResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*model.ClientSecretResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*agent.ClientSecretResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, agentID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *model.ClientSecretResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *agent.ClientSecretResponse); ok {
 		r0 = returnFunc(ctx, agentID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ClientSecretResponse)
+			r0 = ret.Get(0).(*agent.ClientSecretResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) *common.ServiceError); ok {
@@ -1290,12 +1291,12 @@ func (_c *AgentServiceInterfaceMock_RegenerateAgentSecret_Call) Run(run func(ctx
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_RegenerateAgentSecret_Call) Return(clientSecretResponse *model.ClientSecretResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_RegenerateAgentSecret_Call {
+func (_c *AgentServiceInterfaceMock_RegenerateAgentSecret_Call) Return(clientSecretResponse *agent.ClientSecretResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_RegenerateAgentSecret_Call {
 	_c.Call.Return(clientSecretResponse, serviceError)
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_RegenerateAgentSecret_Call) RunAndReturn(run func(ctx context.Context, agentID string) (*model.ClientSecretResponse, *common.ServiceError)) *AgentServiceInterfaceMock_RegenerateAgentSecret_Call {
+func (_c *AgentServiceInterfaceMock_RegenerateAgentSecret_Call) RunAndReturn(run func(ctx context.Context, agentID string) (*agent.ClientSecretResponse, *common.ServiceError)) *AgentServiceInterfaceMock_RegenerateAgentSecret_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1557,26 +1558,26 @@ func (_c *AgentServiceInterfaceMock_UnsuspendOwnedAgent_Call) RunAndReturn(run f
 }
 
 // UpdateAgent provides a mock function for the type AgentServiceInterfaceMock
-func (_mock *AgentServiceInterfaceMock) UpdateAgent(ctx context.Context, agentID string, req *model.UpdateAgentRequest) (*model.AgentCompleteResponse, *common.ServiceError) {
+func (_mock *AgentServiceInterfaceMock) UpdateAgent(ctx context.Context, agentID string, req *agent.UpdateAgentRequest) (*agent.AgentCompleteResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, agentID, req)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateAgent")
 	}
 
-	var r0 *model.AgentCompleteResponse
+	var r0 *agent.AgentCompleteResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *model.UpdateAgentRequest) (*model.AgentCompleteResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *agent.UpdateAgentRequest) (*agent.AgentCompleteResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, agentID, req)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *model.UpdateAgentRequest) *model.AgentCompleteResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *agent.UpdateAgentRequest) *agent.AgentCompleteResponse); ok {
 		r0 = returnFunc(ctx, agentID, req)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.AgentCompleteResponse)
+			r0 = ret.Get(0).(*agent.AgentCompleteResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *model.UpdateAgentRequest) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *agent.UpdateAgentRequest) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, agentID, req)
 	} else {
 		if ret.Get(1) != nil {
@@ -1594,12 +1595,12 @@ type AgentServiceInterfaceMock_UpdateAgent_Call struct {
 // UpdateAgent is a helper method to define mock.On call
 //   - ctx context.Context
 //   - agentID string
-//   - req *model.UpdateAgentRequest
+//   - req *agent.UpdateAgentRequest
 func (_e *AgentServiceInterfaceMock_Expecter) UpdateAgent(ctx any, agentID any, req any) *AgentServiceInterfaceMock_UpdateAgent_Call {
 	return &AgentServiceInterfaceMock_UpdateAgent_Call{Call: _e.mock.On("UpdateAgent", ctx, agentID, req)}
 }
 
-func (_c *AgentServiceInterfaceMock_UpdateAgent_Call) Run(run func(ctx context.Context, agentID string, req *model.UpdateAgentRequest)) *AgentServiceInterfaceMock_UpdateAgent_Call {
+func (_c *AgentServiceInterfaceMock_UpdateAgent_Call) Run(run func(ctx context.Context, agentID string, req *agent.UpdateAgentRequest)) *AgentServiceInterfaceMock_UpdateAgent_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1609,9 +1610,9 @@ func (_c *AgentServiceInterfaceMock_UpdateAgent_Call) Run(run func(ctx context.C
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 *model.UpdateAgentRequest
+		var arg2 *agent.UpdateAgentRequest
 		if args[2] != nil {
-			arg2 = args[2].(*model.UpdateAgentRequest)
+			arg2 = args[2].(*agent.UpdateAgentRequest)
 		}
 		run(
 			arg0,
@@ -1622,12 +1623,12 @@ func (_c *AgentServiceInterfaceMock_UpdateAgent_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_UpdateAgent_Call) Return(agentCompleteResponse *model.AgentCompleteResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_UpdateAgent_Call {
+func (_c *AgentServiceInterfaceMock_UpdateAgent_Call) Return(agentCompleteResponse *agent.AgentCompleteResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_UpdateAgent_Call {
 	_c.Call.Return(agentCompleteResponse, serviceError)
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_UpdateAgent_Call) RunAndReturn(run func(ctx context.Context, agentID string, req *model.UpdateAgentRequest) (*model.AgentCompleteResponse, *common.ServiceError)) *AgentServiceInterfaceMock_UpdateAgent_Call {
+func (_c *AgentServiceInterfaceMock_UpdateAgent_Call) RunAndReturn(run func(ctx context.Context, agentID string, req *agent.UpdateAgentRequest) (*agent.AgentCompleteResponse, *common.ServiceError)) *AgentServiceInterfaceMock_UpdateAgent_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1698,26 +1699,26 @@ func (_c *AgentServiceInterfaceMock_UpdateAgentCredentials_Call) RunAndReturn(ru
 }
 
 // UpdateOwnedAgent provides a mock function for the type AgentServiceInterfaceMock
-func (_mock *AgentServiceInterfaceMock) UpdateOwnedAgent(ctx context.Context, ownerID string, agentID string, kind providers.AgentKind, req *model.UpdateOwnedAgentRequest) (*model.AgentCompleteResponse, *common.ServiceError) {
+func (_mock *AgentServiceInterfaceMock) UpdateOwnedAgent(ctx context.Context, ownerID string, agentID string, kind providers.AgentKind, req *agent.UpdateOwnedAgentRequest) (*agent.AgentCompleteResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, ownerID, agentID, kind, req)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateOwnedAgent")
 	}
 
-	var r0 *model.AgentCompleteResponse
+	var r0 *agent.AgentCompleteResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, providers.AgentKind, *model.UpdateOwnedAgentRequest) (*model.AgentCompleteResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, providers.AgentKind, *agent.UpdateOwnedAgentRequest) (*agent.AgentCompleteResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, ownerID, agentID, kind, req)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, providers.AgentKind, *model.UpdateOwnedAgentRequest) *model.AgentCompleteResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, providers.AgentKind, *agent.UpdateOwnedAgentRequest) *agent.AgentCompleteResponse); ok {
 		r0 = returnFunc(ctx, ownerID, agentID, kind, req)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.AgentCompleteResponse)
+			r0 = ret.Get(0).(*agent.AgentCompleteResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, providers.AgentKind, *model.UpdateOwnedAgentRequest) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, providers.AgentKind, *agent.UpdateOwnedAgentRequest) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, ownerID, agentID, kind, req)
 	} else {
 		if ret.Get(1) != nil {
@@ -1737,12 +1738,12 @@ type AgentServiceInterfaceMock_UpdateOwnedAgent_Call struct {
 //   - ownerID string
 //   - agentID string
 //   - kind providers.AgentKind
-//   - req *model.UpdateOwnedAgentRequest
+//   - req *agent.UpdateOwnedAgentRequest
 func (_e *AgentServiceInterfaceMock_Expecter) UpdateOwnedAgent(ctx any, ownerID any, agentID any, kind any, req any) *AgentServiceInterfaceMock_UpdateOwnedAgent_Call {
 	return &AgentServiceInterfaceMock_UpdateOwnedAgent_Call{Call: _e.mock.On("UpdateOwnedAgent", ctx, ownerID, agentID, kind, req)}
 }
 
-func (_c *AgentServiceInterfaceMock_UpdateOwnedAgent_Call) Run(run func(ctx context.Context, ownerID string, agentID string, kind providers.AgentKind, req *model.UpdateOwnedAgentRequest)) *AgentServiceInterfaceMock_UpdateOwnedAgent_Call {
+func (_c *AgentServiceInterfaceMock_UpdateOwnedAgent_Call) Run(run func(ctx context.Context, ownerID string, agentID string, kind providers.AgentKind, req *agent.UpdateOwnedAgentRequest)) *AgentServiceInterfaceMock_UpdateOwnedAgent_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1760,9 +1761,9 @@ func (_c *AgentServiceInterfaceMock_UpdateOwnedAgent_Call) Run(run func(ctx cont
 		if args[3] != nil {
 			arg3 = args[3].(providers.AgentKind)
 		}
-		var arg4 *model.UpdateOwnedAgentRequest
+		var arg4 *agent.UpdateOwnedAgentRequest
 		if args[4] != nil {
-			arg4 = args[4].(*model.UpdateOwnedAgentRequest)
+			arg4 = args[4].(*agent.UpdateOwnedAgentRequest)
 		}
 		run(
 			arg0,
@@ -1775,12 +1776,12 @@ func (_c *AgentServiceInterfaceMock_UpdateOwnedAgent_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_UpdateOwnedAgent_Call) Return(agentCompleteResponse *model.AgentCompleteResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_UpdateOwnedAgent_Call {
+func (_c *AgentServiceInterfaceMock_UpdateOwnedAgent_Call) Return(agentCompleteResponse *agent.AgentCompleteResponse, serviceError *common.ServiceError) *AgentServiceInterfaceMock_UpdateOwnedAgent_Call {
 	_c.Call.Return(agentCompleteResponse, serviceError)
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_UpdateOwnedAgent_Call) RunAndReturn(run func(ctx context.Context, ownerID string, agentID string, kind providers.AgentKind, req *model.UpdateOwnedAgentRequest) (*model.AgentCompleteResponse, *common.ServiceError)) *AgentServiceInterfaceMock_UpdateOwnedAgent_Call {
+func (_c *AgentServiceInterfaceMock_UpdateOwnedAgent_Call) RunAndReturn(run func(ctx context.Context, ownerID string, agentID string, kind providers.AgentKind, req *agent.UpdateOwnedAgentRequest) (*agent.AgentCompleteResponse, *common.ServiceError)) *AgentServiceInterfaceMock_UpdateOwnedAgent_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1863,8 +1864,8 @@ func (_c *AgentServiceInterfaceMock_UpdateOwnedAgentCredentials_Call) RunAndRetu
 }
 
 // ValidateAgent provides a mock function for the type AgentServiceInterfaceMock
-func (_mock *AgentServiceInterfaceMock) ValidateAgent(ctx context.Context, agent *providers.Agent, excludeID string) (string, string, model0.InboundClient, *common.ServiceError) {
-	ret := _mock.Called(ctx, agent, excludeID)
+func (_mock *AgentServiceInterfaceMock) ValidateAgent(ctx context.Context, agent1 *providers.Agent, excludeID string) (string, string, model.InboundClient, *common.ServiceError) {
+	ret := _mock.Called(ctx, agent1, excludeID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ValidateAgent")
@@ -1872,28 +1873,28 @@ func (_mock *AgentServiceInterfaceMock) ValidateAgent(ctx context.Context, agent
 
 	var r0 string
 	var r1 string
-	var r2 model0.InboundClient
+	var r2 model.InboundClient
 	var r3 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *providers.Agent, string) (string, string, model0.InboundClient, *common.ServiceError)); ok {
-		return returnFunc(ctx, agent, excludeID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *providers.Agent, string) (string, string, model.InboundClient, *common.ServiceError)); ok {
+		return returnFunc(ctx, agent1, excludeID)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, *providers.Agent, string) string); ok {
-		r0 = returnFunc(ctx, agent, excludeID)
+		r0 = returnFunc(ctx, agent1, excludeID)
 	} else {
 		r0 = ret.Get(0).(string)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, *providers.Agent, string) string); ok {
-		r1 = returnFunc(ctx, agent, excludeID)
+		r1 = returnFunc(ctx, agent1, excludeID)
 	} else {
 		r1 = ret.Get(1).(string)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, *providers.Agent, string) model0.InboundClient); ok {
-		r2 = returnFunc(ctx, agent, excludeID)
+	if returnFunc, ok := ret.Get(2).(func(context.Context, *providers.Agent, string) model.InboundClient); ok {
+		r2 = returnFunc(ctx, agent1, excludeID)
 	} else {
-		r2 = ret.Get(2).(model0.InboundClient)
+		r2 = ret.Get(2).(model.InboundClient)
 	}
 	if returnFunc, ok := ret.Get(3).(func(context.Context, *providers.Agent, string) *common.ServiceError); ok {
-		r3 = returnFunc(ctx, agent, excludeID)
+		r3 = returnFunc(ctx, agent1, excludeID)
 	} else {
 		if ret.Get(3) != nil {
 			r3 = ret.Get(3).(*common.ServiceError)
@@ -1909,13 +1910,13 @@ type AgentServiceInterfaceMock_ValidateAgent_Call struct {
 
 // ValidateAgent is a helper method to define mock.On call
 //   - ctx context.Context
-//   - agent *providers.Agent
+//   - agent1 *providers.Agent
 //   - excludeID string
-func (_e *AgentServiceInterfaceMock_Expecter) ValidateAgent(ctx any, agent any, excludeID any) *AgentServiceInterfaceMock_ValidateAgent_Call {
-	return &AgentServiceInterfaceMock_ValidateAgent_Call{Call: _e.mock.On("ValidateAgent", ctx, agent, excludeID)}
+func (_e *AgentServiceInterfaceMock_Expecter) ValidateAgent(ctx any, agent1 any, excludeID any) *AgentServiceInterfaceMock_ValidateAgent_Call {
+	return &AgentServiceInterfaceMock_ValidateAgent_Call{Call: _e.mock.On("ValidateAgent", ctx, agent1, excludeID)}
 }
 
-func (_c *AgentServiceInterfaceMock_ValidateAgent_Call) Run(run func(ctx context.Context, agent *providers.Agent, excludeID string)) *AgentServiceInterfaceMock_ValidateAgent_Call {
+func (_c *AgentServiceInterfaceMock_ValidateAgent_Call) Run(run func(ctx context.Context, agent1 *providers.Agent, excludeID string)) *AgentServiceInterfaceMock_ValidateAgent_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1938,12 +1939,12 @@ func (_c *AgentServiceInterfaceMock_ValidateAgent_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_ValidateAgent_Call) Return(clientID string, clientSecret string, client model0.InboundClient, svcErr *common.ServiceError) *AgentServiceInterfaceMock_ValidateAgent_Call {
+func (_c *AgentServiceInterfaceMock_ValidateAgent_Call) Return(clientID string, clientSecret string, client model.InboundClient, svcErr *common.ServiceError) *AgentServiceInterfaceMock_ValidateAgent_Call {
 	_c.Call.Return(clientID, clientSecret, client, svcErr)
 	return _c
 }
 
-func (_c *AgentServiceInterfaceMock_ValidateAgent_Call) RunAndReturn(run func(ctx context.Context, agent *providers.Agent, excludeID string) (string, string, model0.InboundClient, *common.ServiceError)) *AgentServiceInterfaceMock_ValidateAgent_Call {
+func (_c *AgentServiceInterfaceMock_ValidateAgent_Call) RunAndReturn(run func(ctx context.Context, agent1 *providers.Agent, excludeID string) (string, string, model.InboundClient, *common.ServiceError)) *AgentServiceInterfaceMock_ValidateAgent_Call {
 	_c.Call.Return(run)
 	return _c
 }

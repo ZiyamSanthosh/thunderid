@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
@@ -25,7 +26,7 @@ func (f *fileBasedStore) Create(id string, data interface{}) error {
 		declarativeresource.LogTypeAssertionError("flow", id)
 		return errors.New("invalid flow data type")
 	}
-	_, err := f.CreateFlow(context.Background(), flow.ID, &FlowDefinition{
+	_, err := f.CreateFlow(context.Background(), flow.ID, &tidflow.FlowDefinition{
 		Handle:       flow.Handle,
 		Name:         flow.Name,
 		FlowType:     flow.FlowType,
@@ -38,7 +39,7 @@ func (f *fileBasedStore) Create(id string, data interface{}) error {
 }
 
 // CreateFlow implements flowStoreInterface.
-func (f *fileBasedStore) CreateFlow(_ context.Context, flowID string, flow *FlowDefinition) (
+func (f *fileBasedStore) CreateFlow(_ context.Context, flowID string, flow *tidflow.FlowDefinition) (
 	*providers.CompleteFlowDefinition, error) {
 	completeFlow := &providers.CompleteFlowDefinition{
 		ID:            flowID,
@@ -58,13 +59,13 @@ func (f *fileBasedStore) CreateFlow(_ context.Context, flowID string, flow *Flow
 
 // ListFlows implements flowStoreInterface.
 func (f *fileBasedStore) ListFlows(_ context.Context, limit, offset int, flowType string) (
-	[]BasicFlowDefinition, int, error) {
+	[]tidflow.BasicFlowDefinition, int, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, 0, err
 	}
 
-	var flows []BasicFlowDefinition
+	var flows []tidflow.BasicFlowDefinition
 	for _, item := range list {
 		if flow, ok := item.Data.(*providers.CompleteFlowDefinition); ok {
 			// Filter by flow type if provided
@@ -72,7 +73,7 @@ func (f *fileBasedStore) ListFlows(_ context.Context, limit, offset int, flowTyp
 				continue
 			}
 
-			basicFlow := BasicFlowDefinition{
+			basicFlow := tidflow.BasicFlowDefinition{
 				ID:            flow.ID,
 				Handle:        flow.Handle,
 				FlowType:      flow.FlowType,
@@ -88,7 +89,7 @@ func (f *fileBasedStore) ListFlows(_ context.Context, limit, offset int, flowTyp
 	// Apply pagination
 	totalCount := len(flows)
 	if offset >= totalCount {
-		return []BasicFlowDefinition{}, totalCount, nil
+		return []tidflow.BasicFlowDefinition{}, totalCount, nil
 	}
 
 	endIndex := offset + limit
@@ -101,7 +102,7 @@ func (f *fileBasedStore) ListFlows(_ context.Context, limit, offset int, flowTyp
 
 // ListFlowsByOU implements flowStoreInterface.
 func (f *fileBasedStore) ListFlowsByOU(ctx context.Context, ouID string, limit, offset int, flowType string) (
-	[]BasicFlowDefinition, int, error) {
+	[]tidflow.BasicFlowDefinition, int, error) {
 	flows, err := f.ownedFlows(ctx, ouID, flowType)
 	if err != nil {
 		return nil, 0, err
@@ -109,18 +110,18 @@ func (f *fileBasedStore) ListFlowsByOU(ctx context.Context, ouID string, limit, 
 
 	total := len(flows)
 	if offset >= total {
-		return []BasicFlowDefinition{}, total, nil
+		return []tidflow.BasicFlowDefinition{}, total, nil
 	}
 	return flows[offset:min(offset+limit, total)], total, nil
 }
 
 // ownedFlows lists the flows an organization unit owns, of one type when flowType is set.
-func (f *fileBasedStore) ownedFlows(ctx context.Context, ouID, flowType string) ([]BasicFlowDefinition, error) {
+func (f *fileBasedStore) ownedFlows(ctx context.Context, ouID, flowType string) ([]tidflow.BasicFlowDefinition, error) {
 	all, _, err := f.ListFlows(ctx, int(^uint(0)>>1), 0, flowType)
 	if err != nil {
 		return nil, err
 	}
-	owned := make([]BasicFlowDefinition, 0)
+	owned := make([]tidflow.BasicFlowDefinition, 0)
 	for _, flow := range all {
 		if flow.OUID == ouID {
 			owned = append(owned, flow)
@@ -131,12 +132,12 @@ func (f *fileBasedStore) ownedFlows(ctx context.Context, ouID, flowType string) 
 
 // ListFlowsByProject implements flowStoreInterface.
 func (f *fileBasedStore) ListFlowsByProject(ctx context.Context, projectID, ouID string, limit, offset int,
-	flowType string) ([]BasicFlowDefinition, int, error) {
+	flowType string) ([]tidflow.BasicFlowDefinition, int, error) {
 	all, _, err := f.ListFlows(ctx, int(^uint(0)>>1), 0, flowType)
 	if err != nil {
 		return nil, 0, err
 	}
-	flows := make([]BasicFlowDefinition, 0)
+	flows := make([]tidflow.BasicFlowDefinition, 0)
 	for _, flow := range all {
 		if flow.ProjectID == projectID && (ouID == "" || flow.OUID == ouID) {
 			flows = append(flows, flow)
@@ -145,14 +146,14 @@ func (f *fileBasedStore) ListFlowsByProject(ctx context.Context, projectID, ouID
 
 	total := len(flows)
 	if offset >= total {
-		return []BasicFlowDefinition{}, total, nil
+		return []tidflow.BasicFlowDefinition{}, total, nil
 	}
 	return flows[offset:min(offset+limit, total)], total, nil
 }
 
 // ListFlowsByIDs implements flowStoreInterface.
 func (f *fileBasedStore) ListFlowsByIDs(ctx context.Context, ids []string, flowType string) (
-	[]BasicFlowDefinition, error) {
+	[]tidflow.BasicFlowDefinition, error) {
 	all, _, err := f.ListFlows(ctx, int(^uint(0)>>1), 0, flowType)
 	if err != nil {
 		return nil, err
@@ -161,7 +162,7 @@ func (f *fileBasedStore) ListFlowsByIDs(ctx context.Context, ids []string, flowT
 	for _, id := range ids {
 		wanted[id] = struct{}{}
 	}
-	found := make([]BasicFlowDefinition, 0, len(ids))
+	found := make([]tidflow.BasicFlowDefinition, 0, len(ids))
 	for _, flow := range all {
 		if _, ok := wanted[flow.ID]; ok {
 			found = append(found, flow)
@@ -224,7 +225,7 @@ func (f *fileBasedStore) GetFlowByHandle(_ context.Context, handle string,
 }
 
 // UpdateFlow implements flowStoreInterface.
-func (f *fileBasedStore) UpdateFlow(_ context.Context, flowID string, flow *FlowDefinition) (
+func (f *fileBasedStore) UpdateFlow(_ context.Context, flowID string, flow *tidflow.FlowDefinition) (
 	*providers.CompleteFlowDefinition, error) {
 	return nil, errors.New("UpdateFlow is not supported in file-based store")
 }
@@ -238,12 +239,12 @@ func (f *fileBasedStore) DeleteFlow(_ context.Context, flowID string) error {
 func (f *fileBasedStore) InvalidateCache(_ context.Context, _, _ string, _ providers.FlowType) {}
 
 // ListFlowVersions implements flowStoreInterface.
-func (f *fileBasedStore) ListFlowVersions(_ context.Context, flowID string) ([]BasicFlowVersion, error) {
+func (f *fileBasedStore) ListFlowVersions(_ context.Context, flowID string) ([]tidflow.BasicFlowVersion, error) {
 	return nil, errors.New("ListFlowVersions is not supported in file-based store")
 }
 
 // GetFlowVersion implements flowStoreInterface.
-func (f *fileBasedStore) GetFlowVersion(_ context.Context, flowID string, version int) (*FlowVersion, error) {
+func (f *fileBasedStore) GetFlowVersion(_ context.Context, flowID string, version int) (*tidflow.FlowVersion, error) {
 	return nil, errors.New("GetFlowVersion is not supported in file-based store")
 }
 

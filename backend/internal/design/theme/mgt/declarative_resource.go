@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strings"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
@@ -86,8 +88,8 @@ func (e *themeExporter) GetResourceByID(ctx context.Context, id string) (
 // ValidateResource validates a theme resource.
 func (e *themeExporter) ValidateResource(ctx context.Context,
 	resource interface{}, id string, logger *log.Logger,
-) (string, *declarativeresource.ExportError) {
-	theme, ok := resource.(*Theme)
+) (string, *tidservices.ExportError) {
+	theme, ok := resource.(*tidtheme.Theme)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(resourceTypeTheme, id)
 	}
@@ -115,7 +117,7 @@ func (e *themeExporter) ViewResource(_ context.Context, document *yaml.Node) (in
 		if err != nil {
 			return nil, err
 		}
-		return toThemeGetResponse(&Theme{
+		return toThemeGetResponse(&tidtheme.Theme{
 			ID:          exported.ID,
 			Handle:      exported.Handle,
 			DisplayName: exported.DisplayName,
@@ -157,7 +159,7 @@ func loadDeclarativeResources(fileStore themeMgtStoreInterface, dbStore themeMgt
 			return validateThemeWrapper(data, dbStore)
 		},
 		IDExtractor: func(data interface{}) string {
-			if theme, ok := data.(*Theme); ok {
+			if theme, ok := data.(*tidtheme.Theme); ok {
 				return theme.ID
 			}
 			return ""
@@ -200,7 +202,7 @@ func themeJSONFromValue(value interface{}) (json.RawMessage, error) {
 }
 
 // parseToTheme converts YAML data into a Theme object.
-func parseToTheme(data []byte) (*Theme, error) {
+func parseToTheme(data []byte) (*tidtheme.Theme, error) {
 	var themeRequest themeRequestWithID
 
 	err := yaml.Unmarshal(data, &themeRequest)
@@ -213,7 +215,7 @@ func parseToTheme(data []byte) (*Theme, error) {
 		return nil, err
 	}
 
-	theme := &Theme{
+	theme := &tidtheme.Theme{
 		ID:          themeRequest.ID,
 		DisplayName: themeRequest.DisplayName,
 		Description: themeRequest.Description,
@@ -232,7 +234,7 @@ func validateThemeWrapper(dto interface{}, dbStore themeMgtStoreInterface) error
 	// Declarative resources are validated as they are loaded, outside any request, so there
 	// is no context to carry a deployment id and the configured identifier applies.
 	ctx := context.Background()
-	theme, ok := dto.(*Theme)
+	theme, ok := dto.(*tidtheme.Theme)
 	if !ok {
 		return fmt.Errorf("invalid type: expected *Theme")
 	}
@@ -257,7 +259,7 @@ func validateThemeWrapper(dto interface{}, dbStore themeMgtStoreInterface) error
 }
 
 // validateThemeForDeclarativeResource validates a theme for declarative resource loading.
-func validateThemeForDeclarativeResource(theme *Theme) error {
+func validateThemeForDeclarativeResource(theme *tidtheme.Theme) error {
 	if strings.TrimSpace(theme.DisplayName) == "" {
 		return fmt.Errorf("theme display name is required")
 	}

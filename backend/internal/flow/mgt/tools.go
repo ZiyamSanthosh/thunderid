@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -119,7 +120,7 @@ func (t *flowTools) listFlows(
 
 	flowType := providers.FlowType(input.FlowType)
 
-	var listResponse *FlowListResponse
+	var listResponse *tidflow.FlowListResponse
 	var svcErr *tidcommon.ServiceError
 	if input.ProjectID != "" {
 		listResponse, svcErr = t.flowService.ListFlowsByProject(ctx, input.ProjectID, "", flowType, limit, input.Offset)
@@ -170,7 +171,7 @@ func (t *flowTools) getFlowByID(
 func (t *flowTools) createFlow(
 	ctx context.Context,
 	req *mcp.CallToolRequest,
-	input FlowDefinition,
+	input tidflow.FlowDefinition,
 ) (*mcp.CallToolResult, *providers.CompleteFlowDefinition, error) {
 	createdFlow, svcErr := t.flowService.CreateFlow(ctx, &input)
 	if svcErr != nil {
@@ -193,7 +194,7 @@ func (t *flowTools) updateFlow(
 	}
 
 	// Build update definition with immutable fields preserved and input fields replaced
-	updateDef := &FlowDefinition{
+	updateDef := &tidflow.FlowDefinition{
 		Handle:       currentFlow.Handle,
 		FlowType:     currentFlow.FlowType,
 		OUID:         currentFlow.OUID,
@@ -238,7 +239,7 @@ func getFlowByIDSchema() *jsonschema.Schema {
 
 // getCreateFlowSchema generates the schema for create_flow tool.
 func getCreateFlowSchema() *jsonschema.Schema {
-	return tool.GenerateSchema[FlowDefinition](
+	return tool.GenerateSchema[tidflow.FlowDefinition](
 		tool.WithEnum("", "flowType",
 			[]string{string(providers.FlowTypeAuthentication), string(providers.FlowTypeRegistration)}),
 	)

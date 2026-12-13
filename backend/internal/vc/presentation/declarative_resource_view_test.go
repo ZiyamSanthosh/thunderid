@@ -10,6 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
+
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 )
 
 func viewDocument(t *testing.T, content string) *yaml.Node {
@@ -21,12 +23,12 @@ func viewDocument(t *testing.T, content string) *yaml.Node {
 
 // An exported presentation definition is shown as a read returns it, with its references as they are.
 func TestViewResourceShowsAnExportedDefinitionAsItsRead(t *testing.T) {
-	dto := &PresentationDefinitionDTO{
+	dto := &tidpresentation.PresentationDefinitionDTO{
 		ID: "pd-1", Handle: "employee-check", OUID: "ou-1", Name: "Employee check",
 		VCT: "var:PRESENTATION_DEFINITION_EMPLOYEE_CHECK_VCT", Format: DefaultCredentialFormat,
 		RequestedClaims: []string{"email"}, MandatoryClaims: []string{"email"}, OptionalClaims: []string{"name"},
 		ClaimValues:        map[string][]string{"department": {"engineering"}},
-		TrustedAuthorities: []TrustedAuthority{{Name: "corp-ca", Certificate: "pem"}},
+		TrustedAuthorities: []tidpresentation.TrustedAuthority{{Name: "corp-ca", Certificate: "pem"}},
 	}
 	exported, err := yaml.Marshal(dto)
 	require.NoError(t, err)

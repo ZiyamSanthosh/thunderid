@@ -12,6 +12,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -41,8 +44,8 @@ const (
 var (
 	noEPError  = (*entityprovider.EntityProviderError)(nil)
 	noSvcError = (*tidcommon.ServiceError)(nil)
-	member     = group.Member{ID: syncUserID, Type: group.MemberTypeUser}
-	assignee   = role.RoleAssignment{ID: syncUserID, Type: role.AssigneeTypeUser, OUID: syncOUID}
+	member     = tidgroup.Member{ID: syncUserID, Type: tidgroup.MemberTypeUser}
+	assignee   = tidrole.RoleAssignment{ID: syncUserID, Type: tidrole.AssigneeTypeUser, OUID: syncOUID}
 	runtimeCtx = mock.MatchedBy(security.IsRuntimeContext)
 	syncRef    = providers.EntityReference{EntityID: syncUserID, EntityCategory: string(providers.EntityCategoryUser),
 		EntityType: syncUserType, OUID: syncOUID}
@@ -120,7 +123,7 @@ func (s *FederatedSyncServiceTestSuite) expectConnection(idpDTO *providers.IDPDT
 }
 
 func (s *FederatedSyncServiceTestSuite) expectSchema() {
-	s.entityTypeSvc.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, syncUserType,
+	s.entityTypeSvc.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, syncUserType,
 		entitytype.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytype.AttributeInfo{
 			{Attribute: "email", Type: entitytypemodel.TypeString},
@@ -226,16 +229,16 @@ func (s *FederatedSyncServiceTestSuite) TestSync_OverrideAllReplacesAndKeepsAmbi
 	s.expectStores(false)
 	s.groupSvc.On("GetMemberGroupIDs", mock.Anything, member).
 		Return([]string{"group-a", "group-ambiguous", "group-old", "group-managed"}, noSvcError)
-	s.groupSvc.On("RemoveGroupMembers", runtimeCtx, "group-old", []group.Member{member}).
-		Return((*group.Group)(nil), noSvcError).Once()
-	s.groupSvc.On("RemoveGroupMembers", runtimeCtx, "group-managed", []group.Member{member}).
-		Return((*group.Group)(nil), &group.ErrorManagedGroupMember).Once()
+	s.groupSvc.On("RemoveGroupMembers", runtimeCtx, "group-old", []tidgroup.Member{member}).
+		Return((*tidgroup.Group)(nil), noSvcError).Once()
+	s.groupSvc.On("RemoveGroupMembers", runtimeCtx, "group-managed", []tidgroup.Member{member}).
+		Return((*tidgroup.Group)(nil), &group.ErrorManagedGroupMember).Once()
 	s.roleSvc.On("GetDirectRoleIDs", mock.Anything, syncUserID, syncOUID).
 		Return([]string{"role-ambiguous", "role-old", "role-mandated"}, noSvcError)
 	s.roleSvc.On("AddAssigneeToExistingRoles", runtimeCtx, assignee, []string{"role-a"}).Return(noSvcError).Once()
-	s.roleSvc.On("RemoveAssignments", runtimeCtx, "role-old", syncOUID, []role.RoleAssignment{assignee}).
+	s.roleSvc.On("RemoveAssignments", runtimeCtx, "role-old", syncOUID, []tidrole.RoleAssignment{assignee}).
 		Return(noSvcError).Once()
-	s.roleSvc.On("RemoveAssignments", runtimeCtx, "role-mandated", syncOUID, []role.RoleAssignment{assignee}).
+	s.roleSvc.On("RemoveAssignments", runtimeCtx, "role-mandated", syncOUID, []tidrole.RoleAssignment{assignee}).
 		Return(&role.ErrorAssignmentMandated).Once()
 
 	_, _, svcErr := s.sync(false, receivedClaims())
@@ -499,8 +502,8 @@ func (s *FederatedSyncServiceTestSuite) TestSync_FailedGroupOrRoleCall() {
 		{"group removal", func(err *tidcommon.ServiceError) {
 			s.groupSvc.On("GetMemberGroupIDs", mock.Anything, member).Return([]string{"group-a", "group-old"},
 				noSvcError)
-			s.groupSvc.On("RemoveGroupMembers", runtimeCtx, "group-old", []group.Member{member}).
-				Return((*group.Group)(nil), err)
+			s.groupSvc.On("RemoveGroupMembers", runtimeCtx, "group-old", []tidgroup.Member{member}).
+				Return((*tidgroup.Group)(nil), err)
 		}},
 		{"role read", func(err *tidcommon.ServiceError) {
 			s.groupSvc.On("GetMemberGroupIDs", mock.Anything, member).Return([]string{"group-a"}, noSvcError)
@@ -515,7 +518,7 @@ func (s *FederatedSyncServiceTestSuite) TestSync_FailedGroupOrRoleCall() {
 			s.groupSvc.On("GetMemberGroupIDs", mock.Anything, member).Return([]string{"group-a"}, noSvcError)
 			s.roleSvc.On("GetDirectRoleIDs", mock.Anything, syncUserID, syncOUID).
 				Return([]string{"role-a", "role-old"}, noSvcError)
-			s.roleSvc.On("RemoveAssignments", runtimeCtx, "role-old", syncOUID, []role.RoleAssignment{assignee}).
+			s.roleSvc.On("RemoveAssignments", runtimeCtx, "role-old", syncOUID, []tidrole.RoleAssignment{assignee}).
 				Return(err)
 		}},
 	} {
@@ -549,8 +552,8 @@ func (s *FederatedSyncServiceTestSuite) TestSync_NonUserAccount() {
 	s.expectConnection(connection(providers.SyncModeOverrideReceived, providers.SyncModeOverrideAll))
 	s.expectLinked(providers.EntityCategoryAgent, map[string]interface{}{})
 	s.expectStores(false)
-	agentMember := group.Member{ID: syncUserID, Type: group.MemberTypeAgent}
-	agentAssignee := role.RoleAssignment{ID: syncUserID, Type: role.AssigneeTypeAgent, OUID: syncOUID}
+	agentMember := tidgroup.Member{ID: syncUserID, Type: tidgroup.MemberTypeAgent}
+	agentAssignee := tidrole.RoleAssignment{ID: syncUserID, Type: tidrole.AssigneeTypeAgent, OUID: syncOUID}
 	s.groupSvc.On("AddMemberToExistingGroups", runtimeCtx, agentMember, []string{"group-a"}).Return(noSvcError).Once()
 	s.roleSvc.On("AddAssigneeToExistingRoles", runtimeCtx, agentAssignee, []string{"role-a"}).
 		Return(noSvcError).Once()

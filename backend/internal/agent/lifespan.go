@@ -9,10 +9,10 @@ import (
 	"encoding/json"
 	"time"
 
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
-	"github.com/thunder-id/thunderid/internal/agent/model"
 	authnprovidercm "github.com/thunder-id/thunderid/internal/authnprovider/common"
 	syscontext "github.com/thunder-id/thunderid/internal/system/context"
 	"github.com/thunder-id/thunderid/internal/system/log"
@@ -361,16 +361,16 @@ func storedLifespanEnd(systemAttributes json.RawMessage) *lifespanEnd {
 
 // lifespanView returns the validUntil and lifespan reported on reads. validUntil is omitted when the
 // lifespan is unbounded, and both are omitted when the stored value cannot be read.
-func lifespanView(end *lifespanEnd, now time.Time) (string, *model.Lifespan) {
+func lifespanView(end *lifespanEnd, now time.Time) (string, *tidagent.Lifespan) {
 	switch {
 	case end == nil:
 		return "", nil
 	case !end.bounded:
-		return "", &model.Lifespan{Phase: model.LifespanPhaseUnbounded}
+		return "", &tidagent.Lifespan{Phase: tidagent.LifespanPhaseUnbounded}
 	case end.expired(now):
-		return end.String(), &model.Lifespan{Phase: model.LifespanPhaseExpired}
+		return end.String(), &tidagent.Lifespan{Phase: tidagent.LifespanPhaseExpired}
 	default:
-		return end.String(), &model.Lifespan{Phase: model.LifespanPhaseActive}
+		return end.String(), &tidagent.Lifespan{Phase: tidagent.LifespanPhaseActive}
 	}
 }
 

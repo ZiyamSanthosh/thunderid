@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 )
 
 type StoreTestSuite struct {
@@ -21,7 +23,7 @@ func (s *StoreTestSuite) TestBuildTemplateFromRow_EmailWithDesign() {
 	// Happy path: a full email row (string CONTENT, as returned by SQLite) with a design JSON document.
 	row := map[string]interface{}{
 		"id":           "1",
-		"channel":      string(ChannelTypeEmail),
+		"channel":      string(tidnotificationtemplate.ChannelTypeEmail),
 		"handle":       "otp-verification",
 		"ou_id":        "ou-1",
 		"display_name": "OTP Verification",
@@ -33,7 +35,7 @@ func (s *StoreTestSuite) TestBuildTemplateFromRow_EmailWithDesign() {
 	dao, err := buildTemplateFromRow(row)
 	s.Require().NoError(err)
 	s.Require().Equal("1", dao.ID)
-	s.Require().Equal(ChannelTypeEmail, dao.Channel)
+	s.Require().Equal(tidnotificationtemplate.ChannelTypeEmail, dao.Channel)
 	s.Require().Equal("otp-verification", dao.Handle)
 	s.Require().Equal("ou-1", dao.OUID)
 	s.Require().Equal("OTP Verification", dao.DisplayName)
@@ -48,7 +50,7 @@ func (s *StoreTestSuite) TestBuildTemplateFromRow_NoDesign_ByteContent() {
 	// Happy path: an SMS row with []byte CONTENT (as returned by PostgreSQL) and an empty ({}) design.
 	row := map[string]interface{}{
 		"id":           "2",
-		"channel":      string(ChannelTypeSMS),
+		"channel":      string(tidnotificationtemplate.ChannelTypeSMS),
 		"handle":       "otp",
 		"ou_id":        "ou-1",
 		"display_name": "OTP",
@@ -69,7 +71,7 @@ func (s *StoreTestSuite) TestBuildTemplateFromRow_Errors() {
 	base := func() map[string]interface{} {
 		return map[string]interface{}{
 			"id":           "1",
-			"channel":      string(ChannelTypeEmail),
+			"channel":      string(tidnotificationtemplate.ChannelTypeEmail),
 			"handle":       "h",
 			"ou_id":        "ou-1",
 			"display_name": "D",

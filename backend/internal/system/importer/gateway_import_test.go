@@ -10,6 +10,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/thunder-id/thunderid/internal/gateway"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -98,7 +99,7 @@ func TestImportGatewayUpdatesAnExistingOneWhenUpserting(t *testing.T) {
 	upsert := true
 
 	outcome := importer.importGateway(
-		context.Background(), gatewayDoc(t, gatewayYAML), &ImportOptions{Upsert: &upsert}, false)
+		context.Background(), gatewayDoc(t, gatewayYAML), &tidimporter.ImportOptions{Upsert: &upsert}, false)
 
 	if outcome.Status != statusSuccess || outcome.Operation != operationUpdate {
 		t.Fatalf("expected an update, got %+v", outcome)
@@ -121,7 +122,7 @@ func TestImportGatewayLeavesTheKeyAloneWhenTheFileNamesNone(t *testing.T) {
 	outcome := importer.importGateway(context.Background(), gatewayDoc(t, `
 name: production
 baseUrl: https://dp.example.com:8090
-`), &ImportOptions{Upsert: &upsert}, false)
+`), &tidimporter.ImportOptions{Upsert: &upsert}, false)
 
 	if outcome.Status != statusSuccess {
 		t.Fatalf("expected success, got %+v", outcome)
@@ -142,7 +143,7 @@ func TestImportGatewayRefusesADuplicateNameWithoutUpsert(t *testing.T) {
 	upsert := false
 
 	outcome := importer.importGateway(
-		context.Background(), gatewayDoc(t, gatewayYAML), &ImportOptions{Upsert: &upsert}, false)
+		context.Background(), gatewayDoc(t, gatewayYAML), &tidimporter.ImportOptions{Upsert: &upsert}, false)
 
 	if outcome.Status != statusFailed {
 		t.Fatalf("expected a conflict, got %+v", outcome)

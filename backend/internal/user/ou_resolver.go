@@ -14,6 +14,10 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -37,9 +41,9 @@ func newOUUserResolver(
 // from user attributes using the schema service.
 func (a *ouUserResolverAdapter) GetUserListByOUID(
 	ctx context.Context, ouID string, limit, offset int, includeDisplay bool,
-) ([]oupkg.User, int, error) {
+) ([]tidou.User, int, error) {
 	page, err := a.entityService.GetEntityPageInOU(
-		ctx, providers.EntityCategoryUser, ouID, entity.OUEntityScopeAll, limit, offset, nil)
+		ctx, providers.EntityCategoryUser, ouID, tidentity.OUEntityScopeAll, limit, offset, nil)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -50,9 +54,9 @@ func (a *ouUserResolverAdapter) GetUserListByOUID(
 		displayAttrPaths = resolveOUUserDisplayPaths(ctx, users, a.entityTypeService)
 	}
 
-	result := make([]oupkg.User, len(users))
+	result := make([]tidou.User, len(users))
 	for i, u := range users {
-		result[i] = oupkg.User{ID: u.ID, Type: u.Type, IsOwnedByOU: i < len(page.Owned)}
+		result[i] = tidou.User{ID: u.ID, Type: u.Type, IsOwnedByOU: i < len(page.Owned)}
 		if includeDisplay {
 			result[i].Display = utils.ResolveDisplay(u.ID, u.Type, u.Attributes, displayAttrPaths)
 		}
@@ -66,9 +70,9 @@ func (a *ouUserResolverAdapter) GetUserListByOUID(
 // without its organization unit). Only organization unit targets are handled; other resource types
 // have no user dependencies. The number of users scanned is bounded by MaxCompositeStoreRecords.
 func (a *ouUserResolverAdapter) GetResourceDependencies(
-	ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error) {
 	if resourceType != resourcedependency.ResourceTypeOU {
-		return []resourcedependency.ResourceDependency{}, nil
+		return []tidservices.ResourceDependency{}, nil
 	}
 
 	entities, err := a.entityService.GetEntityListByOUIDs(
@@ -77,9 +81,9 @@ func (a *ouUserResolverAdapter) GetResourceDependencies(
 		return nil, err
 	}
 
-	deps := make([]resourcedependency.ResourceDependency, 0, len(entities))
+	deps := make([]tidservices.ResourceDependency, 0, len(entities))
 	for _, u := range entities {
-		deps = append(deps, resourcedependency.ResourceDependency{
+		deps = append(deps, tidservices.ResourceDependency{
 			ResourceType:     resourcedependency.ResourceTypeUser,
 			ID:               u.ID,
 			BehaviorOnDelete: resourcedependency.BehaviorRestrict,
@@ -98,5 +102,11 @@ func resolveOUUserDisplayPaths(
 	}
 
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "OUUserResolver"))
-	return entitytype.ResolveDisplayAttributePaths(ctx, entitytype.TypeCategoryUser, userTypes, schemaService, logger)
+	return entitytype.ResolveDisplayAttributePaths(
+		ctx,
+		tidentitytype.TypeCategoryUser,
+		userTypes,
+		schemaService,
+		logger,
+	)
 }

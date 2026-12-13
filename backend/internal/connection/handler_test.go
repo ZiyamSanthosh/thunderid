@@ -24,6 +24,10 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/error/apierror"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tididp "github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/connection/httpconnectionmock"
@@ -51,22 +55,22 @@ func (s *HandlerTestSuite) SetupTest() {
 // mockListFixtures registers the shared list fixtures: 2 google + 1 oidc IdPs, a twilio and a
 // custom message sender, and an SMTP email sender.
 func (s *HandlerTestSuite) mockListFixtures() {
-	s.mockIDP.On("GetIdentityProviderList", mock.Anything).Return([]idp.BasicIDPDTO{
+	s.mockIDP.On("GetIdentityProviderList", mock.Anything).Return([]tididp.BasicIDPDTO{
 		{ID: "1", Name: "Google One", Type: providers.IDPTypeGoogle},
 		{ID: "2", Name: "Google Two", Type: providers.IDPTypeGoogle},
 		{ID: "3", Name: "Corp OIDC", Description: "corp", Type: providers.IDPTypeOIDC},
 	}, (*tidcommon.ServiceError)(nil))
-	s.mockNotif.On("ListSendersByType", mock.Anything, ncommon.NotificationSenderTypeMessage).
-		Return([]ncommon.NotificationSenderDTO{
-			{ID: "s1", Name: "Twilio SMS", Type: ncommon.NotificationSenderTypeMessage,
-				Provider: ncommon.NotificationProviderTypeTwilio},
-			{ID: "s2", Name: "Gateway", Type: ncommon.NotificationSenderTypeMessage,
-				Provider: ncommon.NotificationProviderTypeCustom},
+	s.mockNotif.On("ListSendersByType", mock.Anything, tidnotificationsender.NotificationSenderTypeMessage).
+		Return([]tidnotificationsender.NotificationSenderDTO{
+			{ID: "s1", Name: "Twilio SMS", Type: tidnotificationsender.NotificationSenderTypeMessage,
+				Provider: tidnotificationsender.NotificationProviderTypeTwilio},
+			{ID: "s2", Name: "Gateway", Type: tidnotificationsender.NotificationSenderTypeMessage,
+				Provider: tidnotificationsender.NotificationProviderTypeCustom},
 		}, (*tidcommon.ServiceError)(nil))
-	s.mockNotif.On("ListSendersByType", mock.Anything, ncommon.NotificationSenderTypeEmail).
-		Return([]ncommon.NotificationSenderDTO{
-			{ID: "e1", Name: "Corp SMTP", Type: ncommon.NotificationSenderTypeEmail,
-				Provider: ncommon.NotificationProviderTypeSMTP},
+	s.mockNotif.On("ListSendersByType", mock.Anything, tidnotificationsender.NotificationSenderTypeEmail).
+		Return([]tidnotificationsender.NotificationSenderDTO{
+			{ID: "e1", Name: "Corp SMTP", Type: tidnotificationsender.NotificationSenderTypeEmail,
+				Provider: tidnotificationsender.NotificationProviderTypeSMTP},
 		}, (*tidcommon.ServiceError)(nil))
 }
 
@@ -158,7 +162,12 @@ func (s *HandlerTestSuite) TestListConnectionsInvalidLimit() {
 		s.Contains(rr.Body.String(), "CON-1002", target)
 	}
 	s.mockIDP.AssertNotCalled(s.T(), "GetIdentityProviderList", mock.Anything)
-	s.mockNotif.AssertNotCalled(s.T(), "ListSendersByType", mock.Anything, ncommon.NotificationSenderTypeMessage)
+	s.mockNotif.AssertNotCalled(
+		s.T(),
+		"ListSendersByType",
+		mock.Anything,
+		tidnotificationsender.NotificationSenderTypeMessage,
+	)
 }
 
 func (s *HandlerTestSuite) TestListConnectionsInvalidOffset() {
@@ -168,11 +177,16 @@ func (s *HandlerTestSuite) TestListConnectionsInvalidOffset() {
 		s.Contains(rr.Body.String(), "CON-1003", target)
 	}
 	s.mockIDP.AssertNotCalled(s.T(), "GetIdentityProviderList", mock.Anything)
-	s.mockNotif.AssertNotCalled(s.T(), "ListSendersByType", mock.Anything, ncommon.NotificationSenderTypeMessage)
+	s.mockNotif.AssertNotCalled(
+		s.T(),
+		"ListSendersByType",
+		mock.Anything,
+		tidnotificationsender.NotificationSenderTypeMessage,
+	)
 }
 
 func (s *HandlerTestSuite) TestListConnectionsIdentityProviderCategory() {
-	s.mockIDP.On("GetIdentityProviderList", mock.Anything).Return([]idp.BasicIDPDTO{
+	s.mockIDP.On("GetIdentityProviderList", mock.Anything).Return([]tididp.BasicIDPDTO{
 		{ID: "1", Name: "Google One", Type: providers.IDPTypeGoogle},
 		{ID: "3", Name: "Corp OIDC", Type: providers.IDPTypeOIDC},
 	}, (*tidcommon.ServiceError)(nil))
@@ -183,12 +197,17 @@ func (s *HandlerTestSuite) TestListConnectionsIdentityProviderCategory() {
 	s.Require().Len(resp.Connections, 2)
 	s.Equal("google", resp.Connections[0].Type)
 	s.Equal("oidc", resp.Connections[1].Type)
-	s.mockNotif.AssertNotCalled(s.T(), "ListSendersByType", mock.Anything, ncommon.NotificationSenderTypeMessage)
+	s.mockNotif.AssertNotCalled(
+		s.T(),
+		"ListSendersByType",
+		mock.Anything,
+		tidnotificationsender.NotificationSenderTypeMessage,
+	)
 }
 
 func (s *HandlerTestSuite) TestListConnectionsIDJagEnabledField() {
 	trusted := true
-	s.mockIDP.On("GetIdentityProviderList", mock.Anything).Return([]idp.BasicIDPDTO{
+	s.mockIDP.On("GetIdentityProviderList", mock.Anything).Return([]tididp.BasicIDPDTO{
 		{ID: "1", Name: "Trusted Issuer", Type: providers.IDPTypeOIDC, IDJagEnabled: &trusted},
 		{ID: "2", Name: "Plain Federation", Type: providers.IDPTypeOIDC},
 	}, (*tidcommon.ServiceError)(nil))
@@ -215,12 +234,12 @@ func (s *HandlerTestSuite) TestListConnectionsIDJagEnabledField() {
 }
 
 func (s *HandlerTestSuite) TestListConnectionsSMSProviderCategory() {
-	s.mockNotif.On("ListSendersByType", mock.Anything, ncommon.NotificationSenderTypeMessage).
-		Return([]ncommon.NotificationSenderDTO{
-			{ID: "s1", Name: "Twilio SMS", Type: ncommon.NotificationSenderTypeMessage,
-				Provider: ncommon.NotificationProviderTypeTwilio},
-			{ID: "s2", Name: "Gateway", Type: ncommon.NotificationSenderTypeMessage,
-				Provider: ncommon.NotificationProviderTypeCustom},
+	s.mockNotif.On("ListSendersByType", mock.Anything, tidnotificationsender.NotificationSenderTypeMessage).
+		Return([]tidnotificationsender.NotificationSenderDTO{
+			{ID: "s1", Name: "Twilio SMS", Type: tidnotificationsender.NotificationSenderTypeMessage,
+				Provider: tidnotificationsender.NotificationProviderTypeTwilio},
+			{ID: "s2", Name: "Gateway", Type: tidnotificationsender.NotificationSenderTypeMessage,
+				Provider: tidnotificationsender.NotificationProviderTypeCustom},
 		}, (*tidcommon.ServiceError)(nil))
 
 	rr, resp := s.listConnections("/connections?category=sms-provider")
@@ -242,10 +261,10 @@ func (s *HandlerTestSuite) TestListConnectionsEmptyCategory() {
 }
 
 func (s *HandlerTestSuite) TestListConnectionsEmailCategorySkipsIdPsAndSMS() {
-	s.mockNotif.On("ListSendersByType", mock.Anything, ncommon.NotificationSenderTypeEmail).
-		Return([]ncommon.NotificationSenderDTO{
-			{ID: "e1", Name: "Corp SMTP", Type: ncommon.NotificationSenderTypeEmail,
-				Provider: ncommon.NotificationProviderTypeSMTP},
+	s.mockNotif.On("ListSendersByType", mock.Anything, tidnotificationsender.NotificationSenderTypeEmail).
+		Return([]tidnotificationsender.NotificationSenderDTO{
+			{ID: "e1", Name: "Corp SMTP", Type: tidnotificationsender.NotificationSenderTypeEmail,
+				Provider: tidnotificationsender.NotificationProviderTypeSMTP},
 		}, (*tidcommon.ServiceError)(nil))
 
 	rr, resp := s.listConnections("/connections?category=email-provider")
@@ -257,7 +276,7 @@ func (s *HandlerTestSuite) TestListConnectionsEmailCategorySkipsIdPsAndSMS() {
 	s.Equal([]connectionCategory{categoryEmailProvider}, resp.Connections[0].Categories)
 	s.mockIDP.AssertNotCalled(s.T(), "GetIdentityProviderList", mock.Anything)
 	s.mockNotif.AssertNotCalled(s.T(), "ListSendersByType", mock.Anything,
-		ncommon.NotificationSenderTypeMessage)
+		tidnotificationsender.NotificationSenderTypeMessage)
 }
 
 func (s *HandlerTestSuite) TestListConnectionsInvalidCategory() {
@@ -267,12 +286,17 @@ func (s *HandlerTestSuite) TestListConnectionsInvalidCategory() {
 		s.Contains(rr.Body.String(), "CON-1001", target)
 	}
 	s.mockIDP.AssertNotCalled(s.T(), "GetIdentityProviderList", mock.Anything)
-	s.mockNotif.AssertNotCalled(s.T(), "ListSendersByType", mock.Anything, ncommon.NotificationSenderTypeMessage)
+	s.mockNotif.AssertNotCalled(
+		s.T(),
+		"ListSendersByType",
+		mock.Anything,
+		tidnotificationsender.NotificationSenderTypeMessage,
+	)
 }
 
 func (s *HandlerTestSuite) TestListConnectionsServiceError() {
 	s.mockIDP.On("GetIdentityProviderList", mock.Anything).
-		Return(([]idp.BasicIDPDTO)(nil), &tidcommon.InternalServerError)
+		Return(([]tididp.BasicIDPDTO)(nil), &tidcommon.InternalServerError)
 
 	rr, _ := s.listConnections("/connections")
 
@@ -280,8 +304,8 @@ func (s *HandlerTestSuite) TestListConnectionsServiceError() {
 }
 
 func (s *HandlerTestSuite) TestListConnectionsSenderServiceError() {
-	s.mockNotif.On("ListSendersByType", mock.Anything, ncommon.NotificationSenderTypeMessage).
-		Return(([]ncommon.NotificationSenderDTO)(nil), &tidcommon.InternalServerError)
+	s.mockNotif.On("ListSendersByType", mock.Anything, tidnotificationsender.NotificationSenderTypeMessage).
+		Return(([]tidnotificationsender.NotificationSenderDTO)(nil), &tidcommon.InternalServerError)
 
 	rr, _ := s.listConnections("/connections?category=sms-provider")
 
@@ -319,7 +343,7 @@ func (s *HandlerTestSuite) TestCreateSenderUnsupportedAuthenticationTypeIsBadReq
 	body, err := json.Marshal(emailSMTPConnectionRequest{
 		Name: "Corp SMTP", Host: "smtp.example.com", Port: 587, FromAddress: "noreply@example.com",
 		TLS:            string(ncommon.TLSModeSTARTTLS),
-		Authentication: &outboundauth.Authentication{Type: "bearer"},
+		Authentication: &tidservices.Authentication{Type: "bearer"},
 	})
 	s.Require().NoError(err)
 
@@ -337,15 +361,23 @@ func (s *HandlerTestSuite) TestUpdateSenderUnsupportedAuthenticationTypeIsBadReq
 	body, err := json.Marshal(emailSMTPConnectionRequest{
 		Name: "Corp SMTP", Host: "smtp.example.com", Port: 587, FromAddress: "noreply@example.com",
 		TLS:            string(ncommon.TLSModeSTARTTLS),
-		Authentication: &outboundauth.Authentication{Type: "bearer"},
+		Authentication: &tidservices.Authentication{Type: "bearer"},
 	})
 	s.Require().NoError(err)
 
 	req := httptest.NewRequest(http.MethodPut, "/connections/"+emailSMTPVendorName+"/sm-1", bytes.NewReader(body))
 	req.SetPathValue("id", "sm-1")
 	rr := httptest.NewRecorder()
-	updateSenderHandler(s.handler, ncommon.NotificationSenderTypeEmail, ncommon.NotificationProviderTypeSMTP,
-		emailSMTPToSenderDTO, emailSMTPFromSenderDTO)(rr, req)
+	updateSenderHandler(
+		s.handler,
+		tidnotificationsender.NotificationSenderTypeEmail,
+		tidnotificationsender.NotificationProviderTypeSMTP,
+		emailSMTPToSenderDTO,
+		emailSMTPFromSenderDTO,
+	)(
+		rr,
+		req,
+	)
 
 	s.Equal(http.StatusBadRequest, rr.Code)
 	s.Contains(rr.Body.String(), ErrorInvalidAuthenticationType.Code)
@@ -386,7 +418,7 @@ func (s *HandlerTestSuite) TestUpdateInvalidBody() {
 
 func (s *HandlerTestSuite) TestListInstancesServiceError() {
 	s.mockIDP.On("GetIdentityProviderList", mock.Anything).
-		Return(([]idp.BasicIDPDTO)(nil), &tidcommon.InternalServerError)
+		Return(([]tididp.BasicIDPDTO)(nil), &tidcommon.InternalServerError)
 
 	req := httptest.NewRequest(http.MethodGet, "/connections/google", nil)
 	rr := httptest.NewRecorder()
@@ -422,11 +454,11 @@ func (s *HandlerTestSuite) TestUsagesServiceError() {
 
 func (s *HandlerTestSuite) TestUsagesSuccess() {
 	total := 1
-	usages := &resourcedependency.DependenciesResponse{
+	usages := &tidservices.DependenciesResponse{
 		TotalResults: &total,
 		Count:        1,
 		Summary:      map[string]int{"flow": 1},
-		Usages: []resourcedependency.ResourceDependency{
+		Usages: []tidservices.ResourceDependency{
 			{ResourceType: "flow", ID: "flow-1", DisplayName: "Login Flow", BehaviorOnDelete: "restrict"},
 		},
 	}
@@ -440,7 +472,7 @@ func (s *HandlerTestSuite) TestUsagesSuccess() {
 	s.handler.usagesInstance(providers.IDPTypeGoogle)(rr, req)
 
 	s.Equal(http.StatusOK, rr.Code)
-	var resp resourcedependency.DependenciesResponse
+	var resp tidservices.DependenciesResponse
 	s.Require().NoError(json.NewDecoder(rr.Body).Decode(&resp))
 	s.Require().NotNil(resp.TotalResults)
 	s.Equal(1, *resp.TotalResults)
@@ -449,7 +481,7 @@ func (s *HandlerTestSuite) TestUsagesSuccess() {
 	s.Equal("restrict", resp.Usages[0].BehaviorOnDelete)
 }
 
-const stubProvider = ncommon.NotificationProviderTypeTwilio
+const stubProvider = tidnotificationsender.NotificationProviderTypeTwilio
 
 type smsStubReq struct {
 	Name string `json:"name"`
@@ -462,22 +494,22 @@ type smsStubResp struct {
 
 var errStubMapper = errors.New("stub mapper failure")
 
-func stubToDTO(smsStubReq) (*ncommon.NotificationSenderDTO, error) {
-	return &ncommon.NotificationSenderDTO{
-		Type:     ncommon.NotificationSenderTypeMessage,
+func stubToDTO(smsStubReq) (*tidnotificationsender.NotificationSenderDTO, error) {
+	return &tidnotificationsender.NotificationSenderDTO{
+		Type:     tidnotificationsender.NotificationSenderTypeMessage,
 		Provider: stubProvider,
 	}, nil
 }
 
-func stubToDTOErr(smsStubReq) (*ncommon.NotificationSenderDTO, error) {
+func stubToDTOErr(smsStubReq) (*tidnotificationsender.NotificationSenderDTO, error) {
 	return nil, errStubMapper
 }
 
-func stubFromDTO(dto ncommon.NotificationSenderDTO) (smsStubResp, error) {
+func stubFromDTO(dto tidnotificationsender.NotificationSenderDTO) (smsStubResp, error) {
 	return smsStubResp{ID: dto.ID}, nil
 }
 
-func stubFromDTOErr(ncommon.NotificationSenderDTO) (smsStubResp, error) {
+func stubFromDTOErr(tidnotificationsender.NotificationSenderDTO) (smsStubResp, error) {
 	return smsStubResp{}, errStubMapper
 }
 
@@ -519,7 +551,7 @@ func (s *SMSHandlerTestSuite) TestCreateToDTOError() {
 
 func (s *SMSHandlerTestSuite) TestCreateServiceError() {
 	s.mockNotif.On("CreateSender", mock.Anything, mock.Anything).
-		Return((*ncommon.NotificationSenderDTO)(nil), &tidcommon.InternalServerError)
+		Return((*tidnotificationsender.NotificationSenderDTO)(nil), &tidcommon.InternalServerError)
 
 	req := httptest.NewRequest(http.MethodPost, "/connections/twilio", bytes.NewReader(s.stubBody()))
 	rr := httptest.NewRecorder()
@@ -529,7 +561,7 @@ func (s *SMSHandlerTestSuite) TestCreateServiceError() {
 
 func (s *SMSHandlerTestSuite) TestCreateFromDTOError() {
 	s.mockNotif.On("CreateSender", mock.Anything, mock.Anything).
-		Return(&ncommon.NotificationSenderDTO{ID: "tw-1"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidnotificationsender.NotificationSenderDTO{ID: "tw-1"}, (*tidcommon.ServiceError)(nil))
 
 	req := httptest.NewRequest(http.MethodPost, "/connections/twilio", bytes.NewReader(s.stubBody()))
 	rr := httptest.NewRecorder()
@@ -540,37 +572,58 @@ func (s *SMSHandlerTestSuite) TestCreateFromDTOError() {
 func (s *SMSHandlerTestSuite) TestGetEmptyID() {
 	req := httptest.NewRequest(http.MethodGet, "/connections/twilio/", nil)
 	rr := httptest.NewRecorder()
-	getSenderConnection(s.handler, rr, req, ncommon.NotificationSenderTypeMessage, stubProvider, stubFromDTO)
+	getSenderConnection(
+		s.handler,
+		rr,
+		req,
+		tidnotificationsender.NotificationSenderTypeMessage,
+		stubProvider,
+		stubFromDTO,
+	)
 	s.Equal(http.StatusBadRequest, rr.Code)
 }
 
 func (s *SMSHandlerTestSuite) TestGetServiceError() {
 	s.mockNotif.On("GetSender", mock.Anything, "missing").
-		Return((*ncommon.NotificationSenderDTO)(nil), &notification.ErrorSenderNotFound)
+		Return((*tidnotificationsender.NotificationSenderDTO)(nil), &notification.ErrorSenderNotFound)
 
 	req := httptest.NewRequest(http.MethodGet, "/connections/twilio/missing", nil)
 	req.SetPathValue("id", "missing")
 	rr := httptest.NewRecorder()
-	getSenderConnection(s.handler, rr, req, ncommon.NotificationSenderTypeMessage, stubProvider, stubFromDTO)
+	getSenderConnection(
+		s.handler,
+		rr,
+		req,
+		tidnotificationsender.NotificationSenderTypeMessage,
+		stubProvider,
+		stubFromDTO,
+	)
 	s.Equal(http.StatusNotFound, rr.Code)
 }
 
 func (s *SMSHandlerTestSuite) TestGetFromDTOError() {
-	s.mockNotif.On("GetSender", mock.Anything, "tw-1").Return(&ncommon.NotificationSenderDTO{
-		ID: "tw-1", Type: ncommon.NotificationSenderTypeMessage, Provider: stubProvider,
+	s.mockNotif.On("GetSender", mock.Anything, "tw-1").Return(&tidnotificationsender.NotificationSenderDTO{
+		ID: "tw-1", Type: tidnotificationsender.NotificationSenderTypeMessage, Provider: stubProvider,
 	}, (*tidcommon.ServiceError)(nil))
 
 	req := httptest.NewRequest(http.MethodGet, "/connections/twilio/tw-1", nil)
 	req.SetPathValue("id", "tw-1")
 	rr := httptest.NewRecorder()
-	getSenderConnection(s.handler, rr, req, ncommon.NotificationSenderTypeMessage, stubProvider, stubFromDTOErr)
+	getSenderConnection(
+		s.handler,
+		rr,
+		req,
+		tidnotificationsender.NotificationSenderTypeMessage,
+		stubProvider,
+		stubFromDTOErr,
+	)
 	s.Equal(http.StatusInternalServerError, rr.Code)
 }
 
 func (s *SMSHandlerTestSuite) TestUpdateEmptyID() {
 	req := httptest.NewRequest(http.MethodPut, "/connections/twilio/", bytes.NewReader(s.stubBody()))
 	rr := httptest.NewRecorder()
-	updateSenderConnection(s.handler, rr, req, ncommon.NotificationSenderTypeMessage, stubProvider,
+	updateSenderConnection(s.handler, rr, req, tidnotificationsender.NotificationSenderTypeMessage, stubProvider,
 		stubToDTO, stubFromDTO)
 	s.Equal(http.StatusBadRequest, rr.Code)
 }
@@ -579,7 +632,7 @@ func (s *SMSHandlerTestSuite) TestUpdateInvalidBody() {
 	req := httptest.NewRequest(http.MethodPut, "/connections/twilio/tw-1", bytes.NewReader([]byte("{bad")))
 	req.SetPathValue("id", "tw-1")
 	rr := httptest.NewRecorder()
-	updateSenderConnection(s.handler, rr, req, ncommon.NotificationSenderTypeMessage, stubProvider,
+	updateSenderConnection(s.handler, rr, req, tidnotificationsender.NotificationSenderTypeMessage, stubProvider,
 		stubToDTO, stubFromDTO)
 	s.Equal(http.StatusBadRequest, rr.Code)
 }
@@ -588,64 +641,68 @@ func (s *SMSHandlerTestSuite) TestUpdateToDTOError() {
 	req := httptest.NewRequest(http.MethodPut, "/connections/twilio/tw-1", bytes.NewReader(s.stubBody()))
 	req.SetPathValue("id", "tw-1")
 	rr := httptest.NewRecorder()
-	updateSenderConnection(s.handler, rr, req, ncommon.NotificationSenderTypeMessage,
+	updateSenderConnection(s.handler, rr, req, tidnotificationsender.NotificationSenderTypeMessage,
 		stubProvider, stubToDTOErr, stubFromDTO)
 	s.Equal(http.StatusInternalServerError, rr.Code)
 }
 
 func (s *SMSHandlerTestSuite) TestUpdateServiceError() {
-	s.mockNotif.On("GetSender", mock.Anything, "tw-1").Return(&ncommon.NotificationSenderDTO{
-		ID: "tw-1", Type: ncommon.NotificationSenderTypeMessage, Provider: stubProvider,
+	s.mockNotif.On("GetSender", mock.Anything, "tw-1").Return(&tidnotificationsender.NotificationSenderDTO{
+		ID: "tw-1", Type: tidnotificationsender.NotificationSenderTypeMessage, Provider: stubProvider,
 	}, (*tidcommon.ServiceError)(nil))
 	s.mockNotif.On("UpdateSender", mock.Anything, "tw-1", mock.Anything).
-		Return((*ncommon.NotificationSenderDTO)(nil), &tidcommon.InternalServerError)
+		Return((*tidnotificationsender.NotificationSenderDTO)(nil), &tidcommon.InternalServerError)
 
 	req := httptest.NewRequest(http.MethodPut, "/connections/twilio/tw-1", bytes.NewReader(s.stubBody()))
 	req.SetPathValue("id", "tw-1")
 	rr := httptest.NewRecorder()
-	updateSenderConnection(s.handler, rr, req, ncommon.NotificationSenderTypeMessage, stubProvider,
+	updateSenderConnection(s.handler, rr, req, tidnotificationsender.NotificationSenderTypeMessage, stubProvider,
 		stubToDTO, stubFromDTO)
 	s.Equal(http.StatusInternalServerError, rr.Code)
 }
 
 func (s *SMSHandlerTestSuite) TestUpdateFromDTOError() {
-	s.mockNotif.On("GetSender", mock.Anything, "tw-1").Return(&ncommon.NotificationSenderDTO{
-		ID: "tw-1", Type: ncommon.NotificationSenderTypeMessage, Provider: stubProvider,
+	s.mockNotif.On("GetSender", mock.Anything, "tw-1").Return(&tidnotificationsender.NotificationSenderDTO{
+		ID: "tw-1", Type: tidnotificationsender.NotificationSenderTypeMessage, Provider: stubProvider,
 	}, (*tidcommon.ServiceError)(nil))
 	s.mockNotif.On("UpdateSender", mock.Anything, "tw-1", mock.Anything).
-		Return(&ncommon.NotificationSenderDTO{ID: "tw-1"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidnotificationsender.NotificationSenderDTO{ID: "tw-1"}, (*tidcommon.ServiceError)(nil))
 
 	req := httptest.NewRequest(http.MethodPut, "/connections/twilio/tw-1", bytes.NewReader(s.stubBody()))
 	req.SetPathValue("id", "tw-1")
 	rr := httptest.NewRecorder()
-	updateSenderConnection(s.handler, rr, req, ncommon.NotificationSenderTypeMessage,
+	updateSenderConnection(s.handler, rr, req, tidnotificationsender.NotificationSenderTypeMessage,
 		stubProvider, stubToDTO, stubFromDTOErr)
 	s.Equal(http.StatusInternalServerError, rr.Code)
 }
 
 func (s *SMSHandlerTestSuite) TestListInstancesServiceError() {
-	s.mockNotif.On("ListSendersByType", mock.Anything, ncommon.NotificationSenderTypeMessage).
-		Return(([]ncommon.NotificationSenderDTO)(nil), &tidcommon.InternalServerError)
+	s.mockNotif.On("ListSendersByType", mock.Anything, tidnotificationsender.NotificationSenderTypeMessage).
+		Return(([]tidnotificationsender.NotificationSenderDTO)(nil), &tidcommon.InternalServerError)
 
 	req := httptest.NewRequest(http.MethodGet, "/connections/twilio", nil)
 	rr := httptest.NewRecorder()
-	s.handler.listSenderInstances(ncommon.NotificationSenderTypeMessage, stubProvider)(rr, req)
+	s.handler.listSenderInstances(tidnotificationsender.NotificationSenderTypeMessage, stubProvider)(rr, req)
 	s.Equal(http.StatusInternalServerError, rr.Code)
 }
 
 func (s *SMSHandlerTestSuite) TestListInstancesSuccess() {
-	s.mockNotif.On("ListSendersByType", mock.Anything, ncommon.NotificationSenderTypeMessage).
-		Return([]ncommon.NotificationSenderDTO{
+	s.mockNotif.On("ListSendersByType", mock.Anything, tidnotificationsender.NotificationSenderTypeMessage).
+		Return([]tidnotificationsender.NotificationSenderDTO{
 			{
 				ID: "tw-1", Name: "A", Description: "d",
-				Type: ncommon.NotificationSenderTypeMessage, Provider: stubProvider,
+				Type: tidnotificationsender.NotificationSenderTypeMessage, Provider: stubProvider,
 			},
-			{ID: "vo-1", Type: ncommon.NotificationSenderTypeMessage, Provider: ncommon.NotificationProviderTypeVonage},
+			{
+				ID:       "vo-1",
+				Type:     tidnotificationsender.NotificationSenderTypeMessage,
+				Provider: tidnotificationsender.NotificationProviderTypeVonage,
+			},
 		}, (*tidcommon.ServiceError)(nil))
 
 	req := httptest.NewRequest(http.MethodGet, "/connections/twilio", nil)
 	rr := httptest.NewRecorder()
-	s.handler.listSenderInstances(ncommon.NotificationSenderTypeMessage, stubProvider)(rr, req)
+	s.handler.listSenderInstances(tidnotificationsender.NotificationSenderTypeMessage, stubProvider)(rr, req)
 
 	s.Equal(http.StatusOK, rr.Code)
 	var summaries []connectionInstanceSummary
@@ -658,87 +715,87 @@ func (s *SMSHandlerTestSuite) TestListInstancesSuccess() {
 func (s *SMSHandlerTestSuite) TestDeleteEmptyID() {
 	req := httptest.NewRequest(http.MethodDelete, "/connections/twilio/", nil)
 	rr := httptest.NewRecorder()
-	s.handler.deleteSenderInstance(ncommon.NotificationSenderTypeMessage, stubProvider)(rr, req)
+	s.handler.deleteSenderInstance(tidnotificationsender.NotificationSenderTypeMessage, stubProvider)(rr, req)
 	s.Equal(http.StatusBadRequest, rr.Code)
 }
 
 func (s *SMSHandlerTestSuite) TestDeleteMissingReturnsNoContent() {
 	s.mockNotif.On("GetSender", mock.Anything, "missing").
-		Return((*ncommon.NotificationSenderDTO)(nil), &notification.ErrorSenderNotFound)
+		Return((*tidnotificationsender.NotificationSenderDTO)(nil), &notification.ErrorSenderNotFound)
 
 	req := httptest.NewRequest(http.MethodDelete, "/connections/twilio/missing", nil)
 	req.SetPathValue("id", "missing")
 	rr := httptest.NewRecorder()
-	s.handler.deleteSenderInstance(ncommon.NotificationSenderTypeMessage, stubProvider)(rr, req)
+	s.handler.deleteSenderInstance(tidnotificationsender.NotificationSenderTypeMessage, stubProvider)(rr, req)
 	s.Equal(http.StatusNoContent, rr.Code)
 	s.mockNotif.AssertNotCalled(s.T(), "DeleteSender", mock.Anything, mock.Anything)
 }
 
 func (s *SMSHandlerTestSuite) TestDeleteServiceError() {
 	s.mockNotif.On("GetSender", mock.Anything, "tw-1").
-		Return((*ncommon.NotificationSenderDTO)(nil), &tidcommon.InternalServerError)
+		Return((*tidnotificationsender.NotificationSenderDTO)(nil), &tidcommon.InternalServerError)
 
 	req := httptest.NewRequest(http.MethodDelete, "/connections/twilio/tw-1", nil)
 	req.SetPathValue("id", "tw-1")
 	rr := httptest.NewRecorder()
-	s.handler.deleteSenderInstance(ncommon.NotificationSenderTypeMessage, stubProvider)(rr, req)
+	s.handler.deleteSenderInstance(tidnotificationsender.NotificationSenderTypeMessage, stubProvider)(rr, req)
 	s.Equal(http.StatusInternalServerError, rr.Code)
 }
 
 func (s *SMSHandlerTestSuite) TestDeleteSuccess() {
-	s.mockNotif.On("GetSender", mock.Anything, "tw-1").Return(&ncommon.NotificationSenderDTO{
-		ID: "tw-1", Type: ncommon.NotificationSenderTypeMessage, Provider: stubProvider,
+	s.mockNotif.On("GetSender", mock.Anything, "tw-1").Return(&tidnotificationsender.NotificationSenderDTO{
+		ID: "tw-1", Type: tidnotificationsender.NotificationSenderTypeMessage, Provider: stubProvider,
 	}, (*tidcommon.ServiceError)(nil))
 	s.mockNotif.On("DeleteSender", mock.Anything, "tw-1").Return((*tidcommon.ServiceError)(nil))
 
 	req := httptest.NewRequest(http.MethodDelete, "/connections/twilio/tw-1", nil)
 	req.SetPathValue("id", "tw-1")
 	rr := httptest.NewRecorder()
-	s.handler.deleteSenderInstance(ncommon.NotificationSenderTypeMessage, stubProvider)(rr, req)
+	s.handler.deleteSenderInstance(tidnotificationsender.NotificationSenderTypeMessage, stubProvider)(rr, req)
 	s.Equal(http.StatusNoContent, rr.Code)
 }
 
 func (s *SMSHandlerTestSuite) TestUsagesEmptyID() {
 	req := httptest.NewRequest(http.MethodGet, "/connections/twilio//usages", nil)
 	rr := httptest.NewRecorder()
-	s.handler.usagesSenderInstance(ncommon.NotificationSenderTypeMessage, stubProvider)(rr, req)
+	s.handler.usagesSenderInstance(tidnotificationsender.NotificationSenderTypeMessage, stubProvider)(rr, req)
 	s.Equal(http.StatusBadRequest, rr.Code)
 	s.mockNotif.AssertNotCalled(s.T(), "GetSenderUsages", mock.Anything, mock.Anything)
 }
 
 func (s *SMSHandlerTestSuite) TestUsagesServiceError() {
 	s.mockNotif.On("GetSender", mock.Anything, "missing").
-		Return((*ncommon.NotificationSenderDTO)(nil), &notification.ErrorSenderNotFound)
+		Return((*tidnotificationsender.NotificationSenderDTO)(nil), &notification.ErrorSenderNotFound)
 
 	req := httptest.NewRequest(http.MethodGet, "/connections/twilio/missing/usages", nil)
 	req.SetPathValue("id", "missing")
 	rr := httptest.NewRecorder()
-	s.handler.usagesSenderInstance(ncommon.NotificationSenderTypeMessage, stubProvider)(rr, req)
+	s.handler.usagesSenderInstance(tidnotificationsender.NotificationSenderTypeMessage, stubProvider)(rr, req)
 	s.Equal(http.StatusNotFound, rr.Code)
 }
 
 func (s *SMSHandlerTestSuite) TestUsagesSuccess() {
 	total := 1
-	usages := &resourcedependency.DependenciesResponse{
+	usages := &tidservices.DependenciesResponse{
 		TotalResults: &total,
 		Count:        1,
 		Summary:      map[string]int{"flow": 1},
-		Usages: []resourcedependency.ResourceDependency{
+		Usages: []tidservices.ResourceDependency{
 			{ResourceType: "flow", ID: "flow-1", DisplayName: "SMS OTP", BehaviorOnDelete: "restrict"},
 		},
 	}
-	s.mockNotif.On("GetSender", mock.Anything, "tw-1").Return(&ncommon.NotificationSenderDTO{
-		ID: "tw-1", Type: ncommon.NotificationSenderTypeMessage, Provider: stubProvider,
+	s.mockNotif.On("GetSender", mock.Anything, "tw-1").Return(&tidnotificationsender.NotificationSenderDTO{
+		ID: "tw-1", Type: tidnotificationsender.NotificationSenderTypeMessage, Provider: stubProvider,
 	}, (*tidcommon.ServiceError)(nil))
 	s.mockNotif.On("GetSenderUsages", mock.Anything, "tw-1").Return(usages, (*tidcommon.ServiceError)(nil))
 
 	req := httptest.NewRequest(http.MethodGet, "/connections/twilio/tw-1/usages", nil)
 	req.SetPathValue("id", "tw-1")
 	rr := httptest.NewRecorder()
-	s.handler.usagesSenderInstance(ncommon.NotificationSenderTypeMessage, stubProvider)(rr, req)
+	s.handler.usagesSenderInstance(tidnotificationsender.NotificationSenderTypeMessage, stubProvider)(rr, req)
 
 	s.Equal(http.StatusOK, rr.Code)
-	var resp resourcedependency.DependenciesResponse
+	var resp tidservices.DependenciesResponse
 	s.Require().NoError(json.NewDecoder(rr.Body).Decode(&resp))
 	s.Require().NotNil(resp.TotalResults)
 	s.Equal(1, *resp.TotalResults)
@@ -770,15 +827,15 @@ func (s *HTTPConnectionHandlerTestSuite) SetupTest() {
 	registerRoutes(s.mux, h)
 }
 
-func (s *HTTPConnectionHandlerTestSuite) basicConnection() *httpconnection.HTTPConnection {
+func (s *HTTPConnectionHandlerTestSuite) basicConnection() *tidhttpconnection.HTTPConnection {
 	auth, err := outboundauth.ToProperties(outboundauth.Config{Type: outboundauth.TypeBasic,
 		Properties: map[string]string{outboundauth.FieldBasicUsername: "svc-user",
 			outboundauth.FieldBasicPassword: testHTTPConnectionPassword}})
 	s.Require().NoError(err)
-	return &httpconnection.HTTPConnection{
+	return &tidhttpconnection.HTTPConnection{
 		ID: "http-1", Name: "Risk", Description: "Risk engine", OUID: "ou-1",
 		URL: "https://risk.example.com/evaluate", TimeoutMS: 5000,
-		Headers:        []httpconnection.Header{{Name: "X-Tenant", Value: "acme"}},
+		Headers:        []tidhttpconnection.Header{{Name: "X-Tenant", Value: "acme"}},
 		AuthProperties: auth,
 	}
 }
@@ -796,9 +853,9 @@ func (s *HTTPConnectionHandlerTestSuite) errorCode(rr *httptest.ResponseRecorder
 }
 
 func (s *HTTPConnectionHandlerTestSuite) TestCreateMapsAuthenticationAndMasksTheResponse() {
-	var received httpconnection.HTTPConnection
+	var received tidhttpconnection.HTTPConnection
 	s.mockHTTP.On("CreateHTTPConnection", mock.Anything, mock.Anything).
-		Run(func(args mock.Arguments) { received = args.Get(1).(httpconnection.HTTPConnection) }).
+		Run(func(args mock.Arguments) { received = args.Get(1).(tidhttpconnection.HTTPConnection) }).
 		Return(s.basicConnection(), (*tidcommon.ServiceError)(nil))
 
 	rr := s.serve(http.MethodPost, "/connections/http", `{"name":"Risk","description":"Risk engine",
@@ -814,7 +871,7 @@ func (s *HTTPConnectionHandlerTestSuite) TestCreateMapsAuthenticationAndMasksThe
 		"authentication":{"type":"basic","properties":{"username":"svc-user","password":"******"}}}`,
 		rr.Body.String())
 	s.Equal("https://risk.example.com/evaluate", received.URL)
-	s.Equal([]httpconnection.Header{{Name: "X-Tenant", Value: "acme"}}, received.Headers)
+	s.Equal([]tidhttpconnection.Header{{Name: "X-Tenant", Value: "acme"}}, received.Headers)
 	authConfig, err := outboundauth.FromProperties(received.AuthProperties)
 	s.Require().NoError(err)
 	s.Equal(outboundauth.Config{Type: outboundauth.TypeBasic, Properties: map[string]string{
@@ -823,10 +880,10 @@ func (s *HTTPConnectionHandlerTestSuite) TestCreateMapsAuthenticationAndMasksThe
 }
 
 func (s *HTTPConnectionHandlerTestSuite) TestOmittedAuthenticationIsNone() {
-	none := &httpconnection.HTTPConnection{ID: "http-1", Name: "Risk", OUID: "ou-1", URL: "http://localhost:9000",
+	none := &tidhttpconnection.HTTPConnection{ID: "http-1", Name: "Risk", OUID: "ou-1", URL: "http://localhost:9000",
 		TimeoutMS: 10000}
 	none.AuthProperties, _ = outboundauth.ToProperties(outboundauth.Config{Type: outboundauth.TypeNone})
-	s.mockHTTP.On("CreateHTTPConnection", mock.Anything, mock.MatchedBy(func(c httpconnection.HTTPConnection) bool {
+	s.mockHTTP.On("CreateHTTPConnection", mock.Anything, mock.MatchedBy(func(c tidhttpconnection.HTTPConnection) bool {
 		authConfig, err := outboundauth.FromProperties(c.AuthProperties)
 		return err == nil && authConfig.Type == outboundauth.TypeNone
 	})).Return(none, (*tidcommon.ServiceError)(nil))
@@ -896,9 +953,9 @@ func (s *HTTPConnectionHandlerTestSuite) TestMaskedPasswordOrTokenIsRefused() {
 func (s *HTTPConnectionHandlerTestSuite) TestUpdateKeepsAnOmittedPassword() {
 	s.mockHTTP.On("GetHTTPConnection", mock.Anything, "http-1").
 		Return(s.basicConnection(), (*tidcommon.ServiceError)(nil))
-	var received httpconnection.HTTPConnection
+	var received tidhttpconnection.HTTPConnection
 	s.mockHTTP.On("UpdateHTTPConnection", mock.Anything, "http-1", mock.Anything).
-		Run(func(args mock.Arguments) { received = args.Get(2).(httpconnection.HTTPConnection) }).
+		Run(func(args mock.Arguments) { received = args.Get(2).(tidhttpconnection.HTTPConnection) }).
 		Return(s.basicConnection(), (*tidcommon.ServiceError)(nil))
 
 	rr := s.serve(http.MethodPut, "/connections/http/http-1", `{"name":"Risk",
@@ -912,7 +969,7 @@ func (s *HTTPConnectionHandlerTestSuite) TestUpdateKeepsAnOmittedPassword() {
 
 func (s *HTTPConnectionHandlerTestSuite) TestDelete() {
 	s.mockHTTP.On("GetHTTPConnection", mock.Anything, "http-1").
-		Return(&httpconnection.HTTPConnection{ID: "http-1"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidhttpconnection.HTTPConnection{ID: "http-1"}, (*tidcommon.ServiceError)(nil))
 	s.mockHTTP.On("DeleteHTTPConnection", mock.Anything, "http-1").Return((*tidcommon.ServiceError)(nil))
 
 	s.Equal(http.StatusNoContent, s.serve(http.MethodDelete, "/connections/http/http-1", "").Code)
@@ -920,7 +977,7 @@ func (s *HTTPConnectionHandlerTestSuite) TestDelete() {
 
 func (s *HTTPConnectionHandlerTestSuite) TestDeleteOfAConnectionInUseIsAConflict() {
 	s.mockHTTP.On("GetHTTPConnection", mock.Anything, "http-1").
-		Return(&httpconnection.HTTPConnection{ID: "http-1"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidhttpconnection.HTTPConnection{ID: "http-1"}, (*tidcommon.ServiceError)(nil))
 	s.mockHTTP.On("DeleteHTTPConnection", mock.Anything, "http-1").
 		Return(&httpconnection.ErrorHasBlockingDependencies)
 
@@ -935,9 +992,9 @@ func (s *HTTPConnectionHandlerTestSuite) TestUsagesListTheReferencingFlows() {
 	s.mockHTTP.On("GetHTTPConnection", mock.Anything, "http-1").
 		Return(s.basicConnection(), (*tidcommon.ServiceError)(nil))
 	s.mockHTTP.On("GetHTTPConnectionUsages", mock.Anything, "http-1").
-		Return(&resourcedependency.DependenciesResponse{
+		Return(&tidservices.DependenciesResponse{
 			TotalResults: &total, Count: 1, Summary: map[string]int{resourcedependency.ResourceTypeFlow: 1},
-			Usages: []resourcedependency.ResourceDependency{{
+			Usages: []tidservices.ResourceDependency{{
 				ResourceType: resourcedependency.ResourceTypeFlow, ID: "flow-1", DisplayName: "Default sign-in",
 				BehaviorOnDelete: resourcedependency.BehaviorRestrict,
 			}},
@@ -952,7 +1009,7 @@ func (s *HTTPConnectionHandlerTestSuite) TestUsagesListTheReferencingFlows() {
 
 func (s *HTTPConnectionHandlerTestSuite) TestUsagesOfAMissingConnectionIsNotFound() {
 	s.mockHTTP.On("GetHTTPConnection", mock.Anything, "missing").
-		Return((*httpconnection.HTTPConnection)(nil), &httpconnection.ErrorNotFound)
+		Return((*tidhttpconnection.HTTPConnection)(nil), &httpconnection.ErrorNotFound)
 
 	rr := s.serve(http.MethodGet, "/connections/http/missing/usages", "")
 
@@ -962,7 +1019,7 @@ func (s *HTTPConnectionHandlerTestSuite) TestUsagesOfAMissingConnectionIsNotFoun
 
 func (s *HTTPConnectionHandlerTestSuite) TestListReturnsSummaries() {
 	s.mockHTTP.On("ListHTTPConnections", mock.Anything).
-		Return([]httpconnection.HTTPConnection{*s.basicConnection()}, (*tidcommon.ServiceError)(nil))
+		Return([]tidhttpconnection.HTTPConnection{*s.basicConnection()}, (*tidcommon.ServiceError)(nil))
 
 	rr := s.serve(http.MethodGet, "/connections/http", "")
 
@@ -990,7 +1047,7 @@ func (s *HTTPConnectionHandlerTestSuite) TestServiceErrorsMapToStatus() {
 		s.Run(tc.err.Code, func() {
 			s.SetupTest()
 			s.mockHTTP.On("CreateHTTPConnection", mock.Anything, mock.Anything).
-				Return((*httpconnection.HTTPConnection)(nil), &tc.err)
+				Return((*tidhttpconnection.HTTPConnection)(nil), &tc.err)
 
 			rr := s.serve(http.MethodPost, "/connections/http", `{"name":"Risk"}`)
 
@@ -1002,7 +1059,7 @@ func (s *HTTPConnectionHandlerTestSuite) TestServiceErrorsMapToStatus() {
 
 func (s *HTTPConnectionHandlerTestSuite) TestMissingConnectionIsNotFound() {
 	s.mockHTTP.On("GetHTTPConnection", mock.Anything, "missing").
-		Return((*httpconnection.HTTPConnection)(nil), &httpconnection.ErrorNotFound)
+		Return((*tidhttpconnection.HTTPConnection)(nil), &httpconnection.ErrorNotFound)
 
 	for _, method := range []string{http.MethodGet, http.MethodPut} {
 		rr := s.serve(method, "/connections/http/missing", `{"name":"Risk"}`)
@@ -1026,7 +1083,7 @@ func (s *HTTPConnectionHandlerTestSuite) TestMalformedBodyIsRejected() {
 
 func (s *HTTPConnectionHandlerTestSuite) TestConnectionListingFiltersByHTTPCategory() {
 	s.mockHTTP.On("ListHTTPConnections", mock.Anything).
-		Return([]httpconnection.HTTPConnection{*s.basicConnection()}, (*tidcommon.ServiceError)(nil))
+		Return([]tidhttpconnection.HTTPConnection{*s.basicConnection()}, (*tidcommon.ServiceError)(nil))
 
 	rr := s.serve(http.MethodGet, "/connections?category=http", "")
 
@@ -1054,7 +1111,7 @@ func (s *HTTPConnectionHandlerTestSuite) TestConnectionListingRefusesAFilterItCa
 
 func (s *HTTPConnectionHandlerTestSuite) TestConnectionListingFailsWhenHTTPConnectionsCannotBeListed() {
 	s.mockHTTP.On("ListHTTPConnections", mock.Anything).
-		Return(([]httpconnection.HTTPConnection)(nil), &tidcommon.InternalServerError)
+		Return(([]tidhttpconnection.HTTPConnection)(nil), &tidcommon.InternalServerError)
 
 	s.Equal(http.StatusInternalServerError, s.serve(http.MethodGet, "/connections?category=http", "").Code)
 }

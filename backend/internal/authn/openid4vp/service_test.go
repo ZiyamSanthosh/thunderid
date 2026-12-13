@@ -32,6 +32,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/cryptolib"
 	"github.com/thunder-id/thunderid/internal/system/jose/sdjwt"
 	"github.com/thunder-id/thunderid/internal/vc/presentation"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/crypto/cryptomock"
@@ -73,12 +74,12 @@ func newStatefulStore(t *testing.T, entries map[string]*RequestState) *openID4VP
 // newStatefulDefinitionReader returns a PresentationDefinitionServiceInterface mock backed by
 // byHandle, returning ErrorDefinitionNotFound for unseeded handles.
 func newStatefulDefinitionReader(
-	t *testing.T, byHandle map[string]presentation.PresentationDefinitionDTO,
+	t *testing.T, byHandle map[string]tidpresentation.PresentationDefinitionDTO,
 ) *presentationmock.PresentationDefinitionServiceInterfaceMock {
 	t.Helper()
 	m := presentationmock.NewPresentationDefinitionServiceInterfaceMock(t)
 	m.EXPECT().GetPresentationDefinitionByHandle(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, handle string) (*presentation.PresentationDefinitionDTO, *tidcommon.ServiceError) {
+		func(_ context.Context, handle string) (*tidpresentation.PresentationDefinitionDTO, *tidcommon.ServiceError) {
 			dto, ok := byHandle[handle]
 			if !ok {
 				return nil, &presentation.ErrorDefinitionNotFound
@@ -162,7 +163,7 @@ func newTestService(t *testing.T) (*openid4vpService, map[string]*RequestState) 
 // map at call time).
 func newTestServiceWithDefs(
 	t *testing.T,
-) (*openid4vpService, map[string]*RequestState, map[string]presentation.PresentationDefinitionDTO) {
+) (*openid4vpService, map[string]*RequestState, map[string]tidpresentation.PresentationDefinitionDTO) {
 	t.Helper()
 	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
@@ -176,7 +177,7 @@ func newTestServiceWithDefs(
 		EnforceKeyBinding: true,
 		TTL:               5 * time.Minute,
 	}
-	byHandle := map[string]presentation.PresentationDefinitionDTO{
+	byHandle := map[string]tidpresentation.PresentationDefinitionDTO{
 		testDefinitionID: {
 			ID:              testDefinitionID,
 			Handle:          testDefinitionID,
@@ -185,7 +186,7 @@ func newTestServiceWithDefs(
 			Format:          presentation.DefaultCredentialFormat,
 			RequestedClaims: []string{"given_name", "family_name", "birthdate"},
 			MandatoryClaims: []string{"given_name", "family_name"},
-			TrustedAuthorities: []presentation.TrustedAuthority{
+			TrustedAuthorities: []tidpresentation.TrustedAuthority{
 				{Name: "test-root", Certificate: certPEM(rootCert)},
 			},
 		},
@@ -353,7 +354,7 @@ func (suite *OpenID4VPServiceTestSuite) TestSubmitResponseRestrictsTrustedAuthor
 	// The definition enables trust enforcement and pins an anchor the credential's leaf does NOT chain to.
 	unrelatedRoot, _ := newTestRootCA(suite.T())
 	def := byHandle[testDefinitionID]
-	def.TrustedAuthorities = []presentation.TrustedAuthority{
+	def.TrustedAuthorities = []tidpresentation.TrustedAuthority{
 		{Name: "unrelated-root", Certificate: certPEM(unrelatedRoot)},
 	}
 	byHandle[testDefinitionID] = def
@@ -381,7 +382,7 @@ func (suite *OpenID4VPServiceTestSuite) TestSubmitResponseAcceptsCorrectTrustedA
 	svc, store, byHandle := newTestServiceWithDefs(suite.T())
 
 	def := byHandle[testDefinitionID]
-	def.TrustedAuthorities = []presentation.TrustedAuthority{
+	def.TrustedAuthorities = []tidpresentation.TrustedAuthority{
 		{Name: "test-root", Certificate: certPEM(b.rootCert)},
 	}
 	byHandle[testDefinitionID] = def
@@ -414,7 +415,7 @@ func (suite *OpenID4VPServiceTestSuite) TestSubmitResponseConnectionIDTooLongIsN
 
 	def := byHandle[testDefinitionID]
 	def.ID = strings.Repeat("d", maxLinkedConnectionIDLength-len(LinkedConnectionID("", testIssuer))+1)
-	def.TrustedAuthorities = []presentation.TrustedAuthority{
+	def.TrustedAuthorities = []tidpresentation.TrustedAuthority{
 		{Name: "test-root", Certificate: certPEM(b.rootCert)},
 	}
 	byHandle[testDefinitionID] = def
@@ -441,7 +442,7 @@ func (suite *OpenID4VPServiceTestSuite) TestRequestObjectEmitsTrustedAuthorityAK
 	svc, _, byHandle := newTestServiceWithDefs(suite.T())
 
 	def := byHandle[testDefinitionID]
-	def.TrustedAuthorities = []presentation.TrustedAuthority{
+	def.TrustedAuthorities = []tidpresentation.TrustedAuthority{
 		{Name: "test-root", Certificate: certPEM(b.rootCert)},
 	}
 	byHandle[testDefinitionID] = def
@@ -514,7 +515,7 @@ func (suite *OpenID4VPServiceTestSuite) TestInitiateFailsOnCorruptTrustedAuthori
 	svc, _, byHandle := newTestServiceWithDefs(suite.T())
 
 	def := byHandle[testDefinitionID]
-	def.TrustedAuthorities = []presentation.TrustedAuthority{{Name: "broken", Certificate: "not pem"}}
+	def.TrustedAuthorities = []tidpresentation.TrustedAuthority{{Name: "broken", Certificate: "not pem"}}
 	byHandle[testDefinitionID] = def
 
 	_, svcErr := svc.Initiate(context.Background(), testDefinitionID, false)

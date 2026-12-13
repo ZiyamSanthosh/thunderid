@@ -10,6 +10,7 @@ import (
 	"fmt"
 
 	"github.com/thunder-id/thunderid/internal/serverconfig"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 )
 
 // accountAccessHandler decodes, validates and merges the accountAccess section over the deployment
@@ -44,7 +45,7 @@ func (h accountAccessHandler) Decode(raw json.RawMessage) (any, error) {
 func (h accountAccessHandler) Validate(_ context.Context, incoming, _, _ any) error {
 	cfg, ok := incoming.(accountAccessValue)
 	if !ok {
-		return fmt.Errorf("%s: unexpected config type %T", serverconfig.ConfigNameAccountAccess, incoming)
+		return fmt.Errorf("%s: unexpected config type %T", tidserverconfig.ConfigNameAccountAccess, incoming)
 	}
 	if err := validateStructure(cfg); err != nil {
 		return err

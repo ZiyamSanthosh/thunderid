@@ -4,7 +4,6 @@
 package resource
 
 import (
-	"github.com/thunder-id/thunderid/internal/system/utils"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -132,31 +131,4 @@ type CreateActionRequest struct {
 type UpdateActionRequest struct {
 	Name        string `json:"name"                  native:"required"`
 	Description string `json:"description,omitempty"`
-}
-
-// ResourceServerList represents the result of listing resource servers.
-type ResourceServerList struct {
-	TotalResults    int
-	StartIndex      int
-	Count           int
-	ResourceServers []providers.ResourceServer
-	Links           []utils.Link
-}
-
-// ResourceList represents the result of listing resources.
-type ResourceList struct {
-	TotalResults int
-	StartIndex   int
-	Count        int
-	Resources    []providers.Resource
-	Links        []utils.Link
-}
-
-// ActionList represents the result of listing actions.
-type ActionList struct {
-	TotalResults int
-	StartIndex   int
-	Count        int
-	Actions      []providers.Action
-	Links        []utils.Link
 }

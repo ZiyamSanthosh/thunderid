@@ -14,15 +14,16 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
 	"github.com/thunder-id/thunderid/tests/mocks/oumock"
 )
@@ -112,14 +113,14 @@ func adminContext() context.Context {
 }
 
 // auditedTwilioSender is a Twilio sender whose properties carry its provider credentials.
-func auditedTwilioSender() common.NotificationSenderDTO {
-	return common.NotificationSenderDTO{
+func auditedTwilioSender() tidnotificationsender.NotificationSenderDTO {
+	return tidnotificationsender.NotificationSenderDTO{
 		Name:        testAuditSenderName,
 		OUID:        "ou-1",
 		Description: "Sends the one-time passwords",
-		Type:        common.NotificationSenderTypeMessage,
-		Provider:    common.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{
+		Type:        tidnotificationsender.NotificationSenderTypeMessage,
+		Provider:    tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{
 			createTestProperty("account_sid", testAuditAccountSID, true),
 			createTestProperty("auth_token", testAuditAuthToken, true),
 			createTestProperty("sender_id", "+15551234567", false),
@@ -178,7 +179,7 @@ func (suite *NotificationSenderMgtServiceAuditTestSuite) reset() {
 }
 
 // storedSender is the sender the store holds under testAuditSenderID.
-func storedSender() *common.NotificationSenderDTO {
+func storedSender() *tidnotificationsender.NotificationSenderDTO {
 	sender := auditedTwilioSender()
 	sender.ID = testAuditSenderID
 	return &sender
@@ -233,13 +234,13 @@ func (suite *NotificationSenderMgtServiceAuditTestSuite) TestCreateSender_Publis
 func (suite *NotificationSenderMgtServiceAuditTestSuite) TestCreateSender_PublishesAFailure() {
 	cases := []struct {
 		name    string
-		sender  func() common.NotificationSenderDTO
+		sender  func() tidnotificationsender.NotificationSenderDTO
 		arrange func()
 		outcome audit.Outcome
 	}{
 		{
 			name: "the request has no name",
-			sender: func() common.NotificationSenderDTO {
+			sender: func() tidnotificationsender.NotificationSenderDTO {
 				sender := auditedTwilioSender()
 				sender.Name = ""
 				return sender
@@ -287,7 +288,7 @@ func (suite *NotificationSenderMgtServiceAuditTestSuite) TestCreateSender_Publis
 func (suite *NotificationSenderMgtServiceAuditTestSuite) TestUpdateSender_PublishesOneEventPerAttempt() {
 	cases := []struct {
 		name    string
-		sender  func() common.NotificationSenderDTO
+		sender  func() tidnotificationsender.NotificationSenderDTO
 		arrange func()
 		outcome audit.Outcome
 	}{
@@ -312,7 +313,7 @@ func (suite *NotificationSenderMgtServiceAuditTestSuite) TestUpdateSender_Publis
 		},
 		{
 			name: "another sender has the new name",
-			sender: func() common.NotificationSenderDTO {
+			sender: func() tidnotificationsender.NotificationSenderDTO {
 				sender := auditedTwilioSender()
 				sender.Name = "Another Sender"
 				return sender
@@ -321,7 +322,8 @@ func (suite *NotificationSenderMgtServiceAuditTestSuite) TestUpdateSender_Publis
 				suite.mockStore.EXPECT().getSenderByID(mock.Anything, testAuditSenderID).
 					Return(storedSender(), nil).Once()
 				suite.mockStore.EXPECT().getSenderByName(mock.Anything, "Another Sender").
-					Return(&common.NotificationSenderDTO{ID: "another-id", Name: "Another Sender"}, nil).Once()
+					Return(&tidnotificationsender.NotificationSenderDTO{ID: "another-id", Name: "Another Sender"}, nil).
+					Once()
 			},
 			outcome: audit.OutcomeFailed("mns_1005"),
 		},
@@ -361,10 +363,10 @@ func (suite *NotificationSenderMgtServiceAuditTestSuite) TestDeleteSender_Publis
 			name: "a flow uses the sender",
 			arrange: func() {
 				suite.service.dependencyRegistry = &stubDependencyRegistry{
-					resp: &resourcedependency.DependenciesResponse{
+					resp: &tidservices.DependenciesResponse{
 						TotalResults: &blocking,
 						Count:        1,
-						Usages: []resourcedependency.ResourceDependency{{
+						Usages: []tidservices.ResourceDependency{{
 							ResourceType: resourcedependency.ResourceTypeFlow, ID: "flow-1",
 							DisplayName: "SMS OTP", BehaviorOnDelete: resourcedependency.BehaviorRestrict,
 						}},

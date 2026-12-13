@@ -1,4 +1,4 @@
-package cmodels
+package providers
 
 import (
 	"context"
@@ -10,9 +10,8 @@ import (
 	"github.com/stretchr/testify/suite"
 )
 
-// fakeConfigCryptoProvider is a minimal kmprovider.ConfigCryptoProvider test double. It cannot
-// use the generated cryptomock package here, since that package (transitively, via
-// pkg/thunderidengine/providers) imports cmodels, which would create an import cycle.
+// fakeConfigCryptoProvider is a minimal ConfigCryptoProvider test double. It cannot use the generated
+// cryptomock package here, since that package imports this one.
 type fakeConfigCryptoProvider struct {
 	encryptFn func([]byte) ([]byte, error)
 	decryptFn func([]byte) ([]byte, error)

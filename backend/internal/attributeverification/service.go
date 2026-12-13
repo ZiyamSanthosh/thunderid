@@ -20,6 +20,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/observability/event"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -100,7 +102,7 @@ func (s *attributeVerificationService) RecordAttributeVerification(ctx context.C
 	}
 
 	// The entity service compares the canonical value again under the entity lock.
-	applied, err := s.entityService.RecordAttributeVerification(ctx, entity.AttributeVerificationRecord{
+	applied, err := s.entityService.RecordAttributeVerification(ctx, tidentity.AttributeVerificationRecord{
 		EntityID: pin.Subject, EntityCategory: contact.category, EntityType: contact.entityType,
 		Attribute: pin.Attribute, Value: pin.Value, VerifiedAt: time.Now()})
 	if err != nil {
@@ -205,7 +207,7 @@ func (s *attributeVerificationService) prepareContact(ctx context.Context, categ
 		return nil, &ErrorAttributeNotVerifiable
 	}
 
-	attributes, svcErr := s.entityTypeService.GetAttributes(ctx, entitytype.TypeCategory(category), entityType,
+	attributes, svcErr := s.entityTypeService.GetAttributes(ctx, tidentitytype.TypeCategory(category), entityType,
 		entitytype.AttributeFilter{AllowNonCredential: true})
 	if svcErr != nil {
 		if svcErr.Code == entitytype.ErrorEntityTypeNotFound.Code {

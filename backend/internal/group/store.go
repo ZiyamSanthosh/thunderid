@@ -12,6 +12,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -30,9 +31,9 @@ type groupStoreInterface interface {
 		[]GroupBasicDAO, error)
 	CreateGroup(ctx context.Context, group GroupDAO) error
 	GetGroup(ctx context.Context, id string) (GroupDAO, error)
-	GetGroupMembers(ctx context.Context, groupID string, limit, offset int) ([]Member, error)
+	GetGroupMembers(ctx context.Context, groupID string, limit, offset int) ([]tidgroup.Member, error)
 	GetGroupMemberCount(ctx context.Context, groupID string) (int, error)
-	GetGroupMember(ctx context.Context, groupID, memberID string) (*Member, error)
+	GetGroupMember(ctx context.Context, groupID, memberID string) (*tidgroup.Member, error)
 	UpdateGroup(ctx context.Context, group GroupDAO) error
 	DeleteGroup(ctx context.Context, id string) error
 	ValidateGroupIDs(ctx context.Context, groupIDs []string) ([]string, error)
@@ -41,8 +42,8 @@ type groupStoreInterface interface {
 	GetGroupsByOrganizationUnitCount(ctx context.Context, oUID string) (int, error)
 	GetGroupsByOrganizationUnit(
 		ctx context.Context, oUID string, limit, offset int) ([]GroupBasicDAO, error)
-	AddGroupMembers(ctx context.Context, groupID string, members []Member) error
-	RemoveGroupMembers(ctx context.Context, groupID string, members []Member) error
+	AddGroupMembers(ctx context.Context, groupID string, members []tidgroup.Member) error
+	RemoveGroupMembers(ctx context.Context, groupID string, members []tidgroup.Member) error
 	DeleteMembershipsByMember(ctx context.Context, memberType, memberID string) (int64, error)
 	GetMemberGroupIDs(ctx context.Context, memberType, memberID string) ([]string, error)
 	GetGroupsByIDs(ctx context.Context, groupIDs []string) ([]GroupBasicDAO, error)
@@ -357,7 +358,11 @@ func (s *groupStore) GetGroup(ctx context.Context, id string) (GroupDAO, error) 
 }
 
 // GetGroupMembers retrieves members of a group with pagination.
-func (s *groupStore) GetGroupMembers(ctx context.Context, groupID string, limit, offset int) ([]Member, error) {
+func (s *groupStore) GetGroupMembers(
+	ctx context.Context,
+	groupID string,
+	limit, offset int,
+) ([]tidgroup.Member, error) {
 	dbClient, err := s.dbProvider.GetEntityDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)
@@ -368,13 +373,13 @@ func (s *groupStore) GetGroupMembers(ctx context.Context, groupID string, limit,
 		return nil, fmt.Errorf("failed to get group members: %w", err)
 	}
 
-	members := make([]Member, 0)
+	members := make([]tidgroup.Member, 0)
 	for _, row := range results {
 		if memberID, ok := row["member_id"].(string); ok {
 			if memberType, ok := row["member_type"].(string); ok {
-				members = append(members, Member{
+				members = append(members, tidgroup.Member{
 					ID:   memberID,
-					Type: MemberType(memberType),
+					Type: tidgroup.MemberType(memberType),
 				})
 			}
 		}
@@ -407,7 +412,7 @@ func (s *groupStore) GetGroupMemberCount(ctx context.Context, groupID string) (i
 }
 
 // GetGroupMember retrieves the group's direct member with the given ID, or nil when there is none.
-func (s *groupStore) GetGroupMember(ctx context.Context, groupID, memberID string) (*Member, error) {
+func (s *groupStore) GetGroupMember(ctx context.Context, groupID, memberID string) (*tidgroup.Member, error) {
 	dbClient, err := s.dbProvider.GetEntityDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)
@@ -422,7 +427,7 @@ func (s *groupStore) GetGroupMember(ctx context.Context, groupID, memberID strin
 		id, idOK := row["member_id"].(string)
 		memberType, typeOK := row["member_type"].(string)
 		if idOK && typeOK {
-			return &Member{ID: id, Type: MemberType(memberType)}, nil
+			return &tidgroup.Member{ID: id, Type: tidgroup.MemberType(memberType)}, nil
 		}
 	}
 	return nil, nil
@@ -604,7 +609,7 @@ func (s *groupStore) GetGroupsByOrganizationUnit(
 }
 
 // AddGroupMembers adds members to a group.
-func (s *groupStore) AddGroupMembers(ctx context.Context, groupID string, members []Member) error {
+func (s *groupStore) AddGroupMembers(ctx context.Context, groupID string, members []tidgroup.Member) error {
 	dbClient, err := s.dbProvider.GetEntityDBClient()
 	if err != nil {
 		return fmt.Errorf("failed to get database client: %w", err)
@@ -614,7 +619,7 @@ func (s *groupStore) AddGroupMembers(ctx context.Context, groupID string, member
 }
 
 // RemoveGroupMembers removes members from a group.
-func (s *groupStore) RemoveGroupMembers(ctx context.Context, groupID string, members []Member) error {
+func (s *groupStore) RemoveGroupMembers(ctx context.Context, groupID string, members []tidgroup.Member) error {
 	dbClient, err := s.dbProvider.GetEntityDBClient()
 	if err != nil {
 		return fmt.Errorf("failed to get database client: %w", err)
@@ -864,7 +869,7 @@ func addMembersToGroup(
 	ctx context.Context,
 	dbClient provider.DBClientInterface,
 	groupID string,
-	members []Member,
+	members []tidgroup.Member,
 	deploymentID string,
 ) error {
 	now := time.Now().UTC()

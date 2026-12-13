@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/stretchr/testify/suite"
@@ -153,7 +154,7 @@ func (s *ModelTestSuite) TestExecutionAttempt_GetDuration() {
 }
 
 func (s *ModelTestSuite) TestAction_WithTypeField() {
-	action := Action{
+	action := tidflow.Action{
 		Ref:      "submit",
 		Type:     "password_auth",
 		NextNode: "auth-node",
@@ -165,7 +166,7 @@ func (s *ModelTestSuite) TestAction_WithTypeField() {
 }
 
 func (s *ModelTestSuite) TestAction_WithoutTypeField() {
-	action := Action{
+	action := tidflow.Action{
 		Ref:      "submit",
 		NextNode: "auth-node",
 	}
@@ -176,7 +177,7 @@ func (s *ModelTestSuite) TestAction_WithoutTypeField() {
 }
 
 func (s *ModelTestSuite) TestAction_JSONMarshaling_WithType() {
-	action := Action{
+	action := tidflow.Action{
 		Ref:      "google",
 		Type:     "social_google",
 		NextNode: "google-auth",
@@ -185,7 +186,7 @@ func (s *ModelTestSuite) TestAction_JSONMarshaling_WithType() {
 	jsonBytes, err := json.Marshal(action)
 	s.NoError(err)
 
-	var unmarshaled Action
+	var unmarshaled tidflow.Action
 	err = json.Unmarshal(jsonBytes, &unmarshaled)
 	s.NoError(err)
 
@@ -195,7 +196,7 @@ func (s *ModelTestSuite) TestAction_JSONMarshaling_WithType() {
 }
 
 func (s *ModelTestSuite) TestAction_JSONMarshaling_WithoutType() {
-	action := Action{
+	action := tidflow.Action{
 		Ref:      "continue",
 		NextNode: "next-node",
 	}
@@ -206,7 +207,7 @@ func (s *ModelTestSuite) TestAction_JSONMarshaling_WithoutType() {
 	// Verify Type field is omitted when empty
 	s.NotContains(string(jsonBytes), "\"type\"")
 
-	var unmarshaled Action
+	var unmarshaled tidflow.Action
 	err = json.Unmarshal(jsonBytes, &unmarshaled)
 	s.NoError(err)
 
@@ -218,7 +219,7 @@ func (s *ModelTestSuite) TestAction_JSONMarshaling_WithoutType() {
 func (s *ModelTestSuite) TestAction_JSONUnmarshaling_WithType() {
 	jsonStr := `{"ref":"login","type":"basic_auth","nextNode":"auth"}`
 
-	var action Action
+	var action tidflow.Action
 	err := json.Unmarshal([]byte(jsonStr), &action)
 	s.NoError(err)
 
@@ -230,7 +231,7 @@ func (s *ModelTestSuite) TestAction_JSONUnmarshaling_WithType() {
 func (s *ModelTestSuite) TestAction_JSONUnmarshaling_WithoutType() {
 	jsonStr := `{"ref":"logout","nextNode":"end"}`
 
-	var action Action
+	var action tidflow.Action
 	err := json.Unmarshal([]byte(jsonStr), &action)
 	s.NoError(err)
 
@@ -240,7 +241,7 @@ func (s *ModelTestSuite) TestAction_JSONUnmarshaling_WithoutType() {
 }
 
 func (s *ModelTestSuite) TestAction_MultipleActionsWithDifferentTypes() {
-	actions := []Action{
+	actions := []tidflow.Action{
 		{Ref: "action1", Type: "type1", NextNode: "node1"},
 		{Ref: "action2", Type: "type2", NextNode: "node2"},
 		{Ref: "action3", Type: "", NextNode: "node3"},
@@ -253,8 +254,8 @@ func (s *ModelTestSuite) TestAction_MultipleActionsWithDifferentTypes() {
 
 func (s *ModelTestSuite) TestAction_TypeFieldOmitEmpty() {
 	// Verify omitempty tag works
-	action1 := Action{Ref: "ref1", Type: "type_value", NextNode: "node1"}
-	action2 := Action{Ref: "ref2", Type: "", NextNode: "node2"}
+	action1 := tidflow.Action{Ref: "ref1", Type: "type_value", NextNode: "node1"}
+	action2 := tidflow.Action{Ref: "ref2", Type: "", NextNode: "node2"}
 
 	json1, _ := json.Marshal(action1)
 	json2, _ := json.Marshal(action2)

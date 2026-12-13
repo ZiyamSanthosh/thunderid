@@ -11,7 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
-	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 )
 
 func viewDocument(t *testing.T, content string) *yaml.Node {
@@ -26,9 +27,9 @@ func exportedRoleDocument(t *testing.T) *yaml.Node {
 	exported, err := yaml.Marshal(&roleDeclarativeResource{
 		ID: "role-1", Name: "Admins", Description: "var:ROLE_ADMINS_DESCRIPTION", OUID: "ou-1",
 		Permissions: []roleDeclarativePermission{{ResourceServerID: "rs-1", Permissions: []string{"read"}}},
-		Assignments: []RoleAssignment{
-			{ID: "user-1", Type: AssigneeTypeUser},
-			{ID: "group-1", Type: AssigneeTypeGroup},
+		Assignments: []tidrole.RoleAssignment{
+			{ID: "user-1", Type: tidrole.AssigneeTypeUser},
+			{ID: "group-1", Type: tidrole.AssigneeTypeGroup},
 		},
 	})
 	require.NoError(t, err)
@@ -42,7 +43,7 @@ func TestViewResourceShowsAnExportedRoleAsItsRead(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, &RoleResponse{
 		ID: "role-1", Name: "Admins", Description: "var:ROLE_ADMINS_DESCRIPTION", OUID: "ou-1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs-1", Permissions: []string{"read"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs-1", Permissions: []string{"read"}}},
 	}, view)
 }
 
@@ -54,10 +55,10 @@ func TestViewResourcePartsShowsTheAssignmentsOfAnExportedRole(t *testing.T) {
 	assert.Equal(t, map[string]interface{}{"assignments": &AssignmentListResponse{
 		TotalResults: 2, StartIndex: 1, Count: 2,
 		Assignments: []AssignmentResponse{
-			{ID: "user-1", Type: AssigneeTypeUser},
-			{ID: "group-1", Type: AssigneeTypeGroup},
+			{ID: "user-1", Type: tidrole.AssigneeTypeUser},
+			{ID: "group-1", Type: tidrole.AssigneeTypeGroup},
 		},
-		Links: []utils.Link{},
+		Links: []tidservices.Link{},
 	}}, parts)
 }
 

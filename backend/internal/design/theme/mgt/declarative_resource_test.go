@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/system/config"
@@ -85,8 +86,8 @@ func (s *ThemeDeclarativeSuite) TestThemeExporter_ValidateResource_InvalidType()
 func (s *ThemeDeclarativeSuite) TestThemeExporter_GetAllResourceIDs_Success() {
 	// Arrange
 	mockService := NewThemeMgtServiceInterfaceMock(s.T())
-	themeList := &ThemeList{
-		Themes: []Theme{
+	themeList := &tidtheme.ThemeList{
+		Themes: []tidtheme.Theme{
 			{ID: "theme-001", DisplayName: "Theme 1"},
 			{ID: "theme-002", DisplayName: "Theme 2"},
 			{ID: "theme-003", DisplayName: "Theme 3"},
@@ -110,7 +111,7 @@ func (s *ThemeDeclarativeSuite) TestThemeExporter_GetAllResourceIDs_ServiceError
 	// Arrange
 	serviceErr := &tidcommon.ServiceError{Error: tidcommon.I18nMessage{DefaultValue: "Database error"}}
 	mockService := NewThemeMgtServiceInterfaceMock(s.T())
-	mockService.EXPECT().GetThemeList(mock.Anything, 100, 0).Return(&ThemeList{}, serviceErr).Once()
+	mockService.EXPECT().GetThemeList(mock.Anything, 100, 0).Return(&tidtheme.ThemeList{}, serviceErr).Once()
 	exporter := &themeExporter{service: mockService}
 
 	// Act
@@ -125,7 +126,10 @@ func (s *ThemeDeclarativeSuite) TestThemeExporter_GetAllResourceIDs_ServiceError
 func (s *ThemeDeclarativeSuite) TestThemeExporter_GetAllResourceIDs_EmptyList() {
 	// Arrange
 	mockService := NewThemeMgtServiceInterfaceMock(s.T())
-	mockService.EXPECT().GetThemeList(mock.Anything, 100, 0).Return(&ThemeList{Themes: []Theme{}}, nil).Once()
+	mockService.EXPECT().
+		GetThemeList(mock.Anything, 100, 0).
+		Return(&tidtheme.ThemeList{Themes: []tidtheme.Theme{}}, nil).
+		Once()
 	exporter := &themeExporter{service: mockService}
 
 	// Act
@@ -141,7 +145,7 @@ func (s *ThemeDeclarativeSuite) TestThemeExporter_GetResourceByID_Success() {
 	themeConfig := map[string]interface{}{"primaryColor": "#1976d2"}
 	themeJSON, _ := json.Marshal(themeConfig)
 	mockService := NewThemeMgtServiceInterfaceMock(s.T())
-	theme := &Theme{
+	theme := &tidtheme.Theme{
 		ID:          "theme-001",
 		DisplayName: "Blue Theme",
 		Description: "A blue theme",
@@ -158,7 +162,7 @@ func (s *ThemeDeclarativeSuite) TestThemeExporter_GetResourceByID_Success() {
 	s.NotNil(resource)
 	s.Equal("Blue Theme", displayName)
 
-	retrievedTheme, ok := resource.(*Theme)
+	retrievedTheme, ok := resource.(*tidtheme.Theme)
 	s.True(ok)
 	s.Equal("theme-001", retrievedTheme.ID)
 	s.Equal("Blue Theme", retrievedTheme.DisplayName)
@@ -168,7 +172,7 @@ func (s *ThemeDeclarativeSuite) TestThemeExporter_GetResourceByID_NotFound() {
 	// Arrange
 	serviceErr := &tidcommon.ServiceError{Error: tidcommon.I18nMessage{DefaultValue: "Theme not found"}}
 	mockService := NewThemeMgtServiceInterfaceMock(s.T())
-	mockService.EXPECT().GetTheme(mock.Anything, "non-existent").Return(&Theme{}, serviceErr).Once()
+	mockService.EXPECT().GetTheme(mock.Anything, "non-existent").Return(&tidtheme.Theme{}, serviceErr).Once()
 	exporter := &themeExporter{service: mockService}
 
 	// Act
@@ -220,7 +224,7 @@ func (s *ThemeDeclarativeSuite) TestValidateThemeForDeclarativeResource_Success(
 	themeConfig := map[string]interface{}{"primaryColor": "#1976d2"}
 	themeJSON, _ := json.Marshal(themeConfig)
 
-	theme := &Theme{
+	theme := &tidtheme.Theme{
 		ID:          "theme1",
 		DisplayName: "Test Theme",
 		Description: "A test theme",
@@ -233,7 +237,7 @@ func (s *ThemeDeclarativeSuite) TestValidateThemeForDeclarativeResource_Success(
 }
 
 func (s *ThemeDeclarativeSuite) TestValidateThemeForDeclarativeResource_EmptyDisplayName() {
-	theme := &Theme{
+	theme := &tidtheme.Theme{
 		ID:          "theme1",
 		DisplayName: "",
 		Theme:       json.RawMessage(`{"color": "blue"}`),
@@ -246,7 +250,7 @@ func (s *ThemeDeclarativeSuite) TestValidateThemeForDeclarativeResource_EmptyDis
 }
 
 func (s *ThemeDeclarativeSuite) TestValidateThemeForDeclarativeResource_EmptyID() {
-	theme := &Theme{
+	theme := &tidtheme.Theme{
 		ID:          "",
 		DisplayName: "Test",
 		Theme:       json.RawMessage(`{"color": "blue"}`),
@@ -259,7 +263,7 @@ func (s *ThemeDeclarativeSuite) TestValidateThemeForDeclarativeResource_EmptyID(
 }
 
 func (s *ThemeDeclarativeSuite) TestValidateThemeForDeclarativeResource_EmptyTheme() {
-	theme := &Theme{
+	theme := &tidtheme.Theme{
 		ID:          "theme1",
 		DisplayName: "Test",
 		Theme:       json.RawMessage{},
@@ -272,7 +276,7 @@ func (s *ThemeDeclarativeSuite) TestValidateThemeForDeclarativeResource_EmptyThe
 }
 
 func (s *ThemeDeclarativeSuite) TestValidateThemeForDeclarativeResource_InvalidJSON() {
-	theme := &Theme{
+	theme := &tidtheme.Theme{
 		ID:          "theme1",
 		DisplayName: "Test",
 		Theme:       json.RawMessage(`{invalid json}`),
@@ -325,7 +329,7 @@ func (s *ThemeDeclarativeSuite) TestThemeExporter_ValidateResource_EmptyThemeWar
 
 	exporter := &themeExporter{}
 
-	theme := &Theme{
+	theme := &tidtheme.Theme{
 		ID:          "theme1",
 		DisplayName: "Theme Without Config",
 		Description: "This theme has no configuration",
@@ -355,13 +359,13 @@ theme:
 	s.NoError(err)
 	s.NotNil(result)
 
-	theme, ok := result.(*Theme)
+	theme, ok := result.(*tidtheme.Theme)
 	s.True(ok)
 	s.Equal("theme-wrapper-test", theme.ID)
 }
 
 func (s *ThemeDeclarativeSuite) TestValidateThemeWrapper() {
-	theme := &Theme{
+	theme := &tidtheme.Theme{
 		ID:          "theme1",
 		DisplayName: "Test",
 		Theme:       json.RawMessage(`{"color": "blue"}`),
@@ -372,7 +376,7 @@ func (s *ThemeDeclarativeSuite) TestValidateThemeWrapper() {
 }
 
 func (s *ThemeDeclarativeSuite) TestValidateThemeWrapper_DBStoreDuplicate() {
-	theme := &Theme{
+	theme := &tidtheme.Theme{
 		ID:          "theme1",
 		DisplayName: "Test",
 		Theme:       json.RawMessage(`{"color": "blue"}`),
@@ -387,7 +391,7 @@ func (s *ThemeDeclarativeSuite) TestValidateThemeWrapper_DBStoreDuplicate() {
 }
 
 func (s *ThemeDeclarativeSuite) TestValidateThemeWrapper_DBStoreError() {
-	theme := &Theme{
+	theme := &tidtheme.Theme{
 		ID:          "theme1",
 		DisplayName: "Test",
 		Theme:       json.RawMessage(`{"color": "blue"}`),

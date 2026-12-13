@@ -7,6 +7,10 @@ import (
 	"context"
 	"fmt"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -112,7 +116,7 @@ func (e *roleExporter) GetResourceByID(
 	if sharingErr != nil {
 		return nil, "", translateSharingError(sharingErr)
 	}
-	var policies []sharing.PolicyRequest
+	var policies []tidsharing.PolicyRequest
 	for _, r := range replayable {
 		policies = append(policies, r.Request)
 	}
@@ -139,7 +143,7 @@ func (e *roleExporter) GetResourceByID(
 // ValidateResource validates a role resource.
 func (e *roleExporter) ValidateResource(ctx context.Context,
 	resource interface{}, id string, logger *log.Logger,
-) (string, *declarativeresource.ExportError) {
+) (string, *tidservices.ExportError) {
 	role, ok := resource.(*roleDeclarativeResource)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(resourceTypeRole, id)
@@ -164,11 +168,11 @@ func (e *roleExporter) GetResourceRules() *declarativeresource.ResourceRules {
 // ViewResource shows an exported role as a read of it returns it.
 func (e *roleExporter) ViewResource(_ context.Context, document *yaml.Node) (interface{}, error) {
 	return declarativeresource.DecodeView(document, func(role *roleDeclarativeResource) (interface{}, error) {
-		permissions := make([]ResourcePermissions, 0, len(role.Permissions))
+		permissions := make([]tidrole.ResourcePermissions, 0, len(role.Permissions))
 		for _, perm := range role.Permissions {
 			permissions = append(permissions, toResourcePermissions(perm))
 		}
-		return (&roleHandler{}).toHTTPRoleResponse(&RoleWithPermissions{
+		return (&roleHandler{}).toHTTPRoleResponse(&tidrole.RoleWithPermissions{
 			ID:          role.ID,
 			Name:        role.Name,
 			Description: role.Description,
@@ -195,7 +199,7 @@ func (e *roleExporter) ViewResourceParts(_ context.Context, document *yaml.Node)
 			StartIndex:   1,
 			Count:        len(assignments),
 			Assignments:  assignments,
-			Links:        []utils.Link{},
+			Links:        []tidservices.Link{},
 		}}, nil
 	})
 }
@@ -218,7 +222,7 @@ func loadDeclarativeResources(
 		},
 		IDExtractor: func(data interface{}) string {
 			// Use safe type assertion to prevent panic
-			if v, ok := data.(*RoleWithPermissionsAndAssignments); ok {
+			if v, ok := data.(*tidrole.RoleWithPermissionsAndAssignments); ok {
 				return v.ID
 			}
 			// Log error and return empty string if type assertion fails
@@ -254,7 +258,7 @@ func placeDeclaredAssignments(
 		return fmt.Errorf("failed to list declared roles: %w", err)
 	}
 	for _, item := range list {
-		role, ok := item.Data.(*RoleWithPermissionsAndAssignments)
+		role, ok := item.Data.(*tidrole.RoleWithPermissionsAndAssignments)
 		if !ok || role == nil || len(role.Assignments) == 0 {
 			continue
 		}
@@ -268,12 +272,12 @@ func placeDeclaredAssignments(
 // placeRoleAssignments places and checks one declared role's assignments. The role is the stored
 // declaration itself, so the organization units settled here are what its reads return.
 func placeRoleAssignments(
-	ctx context.Context, role *RoleWithPermissionsAndAssignments, entitySvc entity.EntityServiceInterface,
+	ctx context.Context, role *tidrole.RoleWithPermissionsAndAssignments, entitySvc entity.EntityServiceInterface,
 	groupSvc group.GroupServiceInterface, sharingSvc sharing.SharingServiceInterface,
 ) error {
 	var entityIDs, groupIDs []string
 	for _, a := range role.Assignments {
-		if a.Type == AssigneeTypeGroup {
+		if a.Type == tidrole.AssigneeTypeGroup {
 			groupIDs = append(groupIDs, a.ID)
 		} else {
 			entityIDs = append(entityIDs, a.ID)
@@ -289,7 +293,7 @@ func placeRoleAssignments(
 			entities[e.ID] = e
 		}
 	}
-	groups := map[string]*group.Group{}
+	groups := map[string]*tidgroup.Group{}
 	if len(groupIDs) > 0 {
 		found, svcErr := groupSvc.GetGroupsByIDs(ctx, utils.UniqueStrings(groupIDs))
 		if svcErr != nil {
@@ -297,7 +301,7 @@ func placeRoleAssignments(
 		}
 		groups = found
 	}
-	var declared map[string]sharing.Policy
+	var declared map[string]tidsharing.Policy
 
 	for i := range role.Assignments {
 		a := &role.Assignments[i]
@@ -305,9 +309,9 @@ func placeRoleAssignments(
 		g, isGroup := groups[a.ID]
 		if a.OUID == "" {
 			switch {
-			case a.Type == AssigneeTypeGroup && isGroup:
+			case a.Type == tidrole.AssigneeTypeGroup && isGroup:
 				a.OUID = g.OUID
-			case a.Type != AssigneeTypeGroup && isEntity:
+			case a.Type != tidrole.AssigneeTypeGroup && isEntity:
 				a.OUID = e.OUID
 			default:
 				continue
@@ -344,9 +348,9 @@ func placeRoleAssignments(
 
 		belongs := true
 		switch {
-		case a.Type == AssigneeTypeGroup && isGroup:
+		case a.Type == tidrole.AssigneeTypeGroup && isGroup:
 			belongs = g.OUID == a.OUID
-		case a.Type != AssigneeTypeGroup && isEntity && e.OUID != a.OUID:
+		case a.Type != tidrole.AssigneeTypeGroup && isEntity && e.OUID != a.OUID:
 			shared, svcErr := isEntitySharedWithOU(ctx, entitySvc, sharingSvc, e, a.OUID)
 			if svcErr != nil {
 				return fmt.Errorf("failed to check whether '%s' is shared with organization unit '%s': %s",
@@ -364,8 +368,8 @@ func placeRoleAssignments(
 
 // declaredPolicies indexes the role's declared sharing policies by id. A stored policy is left out,
 // since it can be withdrawn at runtime.
-func declaredPolicies(policies []sharing.Policy) map[string]sharing.Policy {
-	declared := make(map[string]sharing.Policy, len(policies))
+func declaredPolicies(policies []tidsharing.Policy) map[string]tidsharing.Policy {
+	declared := make(map[string]tidsharing.Policy, len(policies))
 	for _, p := range policies {
 		if p.Declared {
 			declared[p.ID] = p
@@ -378,7 +382,7 @@ func declaredPolicies(policies []sharing.Policy) map[string]sharing.Policy {
 // is declared, along with every policy it was reshared beneath. Losing the role removes an
 // organization unit's assignments, but not one a resource file declares, so a declared assignment is
 // made only where the role's reach cannot be withdrawn at runtime.
-func reachedThroughDeclaredPolicies(policyIDs []string, declared map[string]sharing.Policy) bool {
+func reachedThroughDeclaredPolicies(policyIDs []string, declared map[string]tidsharing.Policy) bool {
 	for _, id := range policyIDs {
 		p, ok := declared[id]
 		for ok && p.ParentPolicyID != "" {
@@ -396,7 +400,7 @@ func parseToRoleWrapper(data []byte) (interface{}, error) {
 	return parseToRole(data)
 }
 
-type roleDeclarativePermission ResourcePermissions
+type roleDeclarativePermission tidrole.ResourcePermissions
 
 type roleDeclarativeResource struct {
 	ID              string                      `yaml:"id"`
@@ -406,23 +410,23 @@ type roleDeclarativeResource struct {
 	OUHandle        string                      `yaml:"ouHandle,omitempty"`
 	ProjectID       string                      `yaml:"projectId,omitempty"`
 	Permissions     []roleDeclarativePermission `yaml:"permissions"`
-	SharingPolicies []sharing.PolicyRequest     `yaml:"sharingPolicies,omitempty"`
-	Assignments     []RoleAssignment            `yaml:"assignments,omitempty"`
+	SharingPolicies []tidsharing.PolicyRequest  `yaml:"sharingPolicies,omitempty"`
+	Assignments     []tidrole.RoleAssignment    `yaml:"assignments,omitempty"`
 }
 
 // toResourcePermissions converts roleDeclarativePermission to ResourcePermissions.
-func toResourcePermissions(perm roleDeclarativePermission) ResourcePermissions {
-	return ResourcePermissions(perm)
+func toResourcePermissions(perm roleDeclarativePermission) tidrole.ResourcePermissions {
+	return tidrole.ResourcePermissions(perm)
 }
 
 // parseToRole parses YAML data to RoleWithPermissionsAndAssignments.
-func parseToRole(data []byte) (*RoleWithPermissionsAndAssignments, error) {
+func parseToRole(data []byte) (*tidrole.RoleWithPermissionsAndAssignments, error) {
 	var roleResource roleDeclarativeResource
 	if err := yaml.Unmarshal(data, &roleResource); err != nil {
 		return nil, err
 	}
 
-	permissions := make([]ResourcePermissions, 0, len(roleResource.Permissions))
+	permissions := make([]tidrole.ResourcePermissions, 0, len(roleResource.Permissions))
 	for _, perm := range roleResource.Permissions {
 		permissions = append(permissions, toResourcePermissions(perm))
 	}
@@ -430,11 +434,11 @@ func parseToRole(data []byte) (*RoleWithPermissionsAndAssignments, error) {
 	// Translate public 'user'/'app'/'agent' assignment types to the internal 'entity' type.
 	for i, a := range roleResource.Assignments {
 		if a.Type.IsEntityType() {
-			roleResource.Assignments[i].Type = assigneeTypeEntity
+			roleResource.Assignments[i].Type = tidrole.AssigneeTypeEntity
 		}
 	}
 
-	role := &RoleWithPermissionsAndAssignments{
+	role := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:          roleResource.ID,
 		Name:        roleResource.Name,
 		Description: roleResource.Description,
@@ -454,7 +458,7 @@ func validateRoleWrapper(
 	data interface{}, fileStore *fileBasedStore, dbStore roleStoreInterface, service RoleServiceInterface,
 	resourceService resourcepkg.ResourceServiceInterface,
 ) error {
-	role, ok := data.(*RoleWithPermissionsAndAssignments)
+	role, ok := data.(*tidrole.RoleWithPermissionsAndAssignments)
 	if !ok {
 		return fmt.Errorf("invalid type: expected *RoleWithPermissionsAndAssignments")
 	}
@@ -479,7 +483,7 @@ func validateRoleWrapper(
 		if assignment.ID == "" {
 			return fmt.Errorf("assignment ID is required")
 		}
-		if assignment.Type != assigneeTypeEntity && assignment.Type != AssigneeTypeGroup {
+		if assignment.Type != tidrole.AssigneeTypeEntity && assignment.Type != tidrole.AssigneeTypeGroup {
 			return fmt.Errorf("invalid assignment type '%s'", assignment.Type)
 		}
 	}
@@ -516,7 +520,7 @@ func validateRoleWrapper(
 // requireResourceServerAvailable refuses a declared role holding permissions of a resource server its organization
 // unit neither owns nor has shared with it. Resource servers and their declared sharing load before roles.
 func requireResourceServerAvailable(resourceService resourcepkg.ResourceServiceInterface,
-	role *RoleWithPermissionsAndAssignments, resourcePerms ResourcePermissions) error {
+	role *tidrole.RoleWithPermissionsAndAssignments, resourcePerms tidrole.ResourcePermissions) error {
 	if resourceService == nil || len(resourcePerms.Permissions) == 0 {
 		return nil
 	}
@@ -536,10 +540,10 @@ func requireResourceServerAvailable(resourceService resourcepkg.ResourceServiceI
 func (e *roleExporter) getAllRoleAssignments(
 	ctx context.Context,
 	roleID string,
-) ([]RoleAssignment, *tidcommon.ServiceError) {
+) ([]tidrole.RoleAssignment, *tidcommon.ServiceError) {
 	offset := 0
 	limit := serverconst.MaxPageSize
-	assignments := []RoleAssignment{}
+	assignments := []tidrole.RoleAssignment{}
 
 	for {
 		list, err := e.assignmentService.GetRoleAssignments(ctx, roleID, "", limit, offset, false)
@@ -552,7 +556,7 @@ func (e *roleExporter) getAllRoleAssignments(
 			if assignment.PolicyID != "" {
 				continue
 			}
-			assignments = append(assignments, RoleAssignment{
+			assignments = append(assignments, tidrole.RoleAssignment{
 				ID:   assignment.ID,
 				Type: assignment.Type,
 				OUID: assignment.OUID,
@@ -599,7 +603,7 @@ func makeRoleSharingParser(
 			return &sharing.DeclaredResourcePolicies{ResourceID: resource.ID}, nil
 		}
 
-		role := &RoleWithPermissionsAndAssignments{
+		role := &tidrole.RoleWithPermissionsAndAssignments{
 			ID: resource.ID, Name: resource.Name, OUID: resource.OUID, OUHandle: resource.OUHandle,
 		}
 		if svcErr := service.ResolveRoleOUHandle(context.Background(), role); svcErr != nil {

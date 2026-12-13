@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/idp"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/idp/idpmock"
@@ -71,7 +70,7 @@ func (s *GoogleTestSuite) TestGetParsesTokenExchange() {
 			ID:   "g-1",
 			Name: "Google",
 			Type: providers.IDPTypeGoogle,
-			Properties: []cmodels.Property{
+			Properties: []providers.Property{
 				mustProperty(s.T(), idp.PropClientSecret, "s3cret", true),
 				mustProperty(s.T(), idp.PropIssuer, "https://accounts.google.com", false),
 				mustProperty(s.T(), idp.PropJwksEndpoint, "https://www.googleapis.com/oauth2/v3/certs", false),
@@ -125,7 +124,7 @@ func (s *GoogleTestSuite) TestCreateMasksSecret() {
 			ID:   "g-1",
 			Name: "My Google",
 			Type: providers.IDPTypeGoogle,
-			Properties: []cmodels.Property{
+			Properties: []providers.Property{
 				mustProperty(s.T(), idp.PropClientID, "client-123", false),
 				mustProperty(s.T(), idp.PropClientSecret, "s3cret", true),
 			},
@@ -153,7 +152,7 @@ func (s *GoogleTestSuite) TestGetRoundTrip() {
 			Name:        "My Google",
 			Description: "Login with Google",
 			Type:        providers.IDPTypeGoogle,
-			Properties: []cmodels.Property{
+			Properties: []providers.Property{
 				mustProperty(s.T(), idp.PropClientID, "client-123", false),
 				mustProperty(s.T(), idp.PropClientSecret, "s3cret", true),
 				mustProperty(s.T(), idp.PropRedirectURI, "https://app/cb", false),

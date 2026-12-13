@@ -19,8 +19,8 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
-	"github.com/thunder-id/thunderid/internal/system/export"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
 )
@@ -347,7 +347,7 @@ func (s *VersionServiceAuditTestSuite) TestAFailedCaptureIsRecorded() {
 		{
 			name: "the configuration holds a secret outside a credential field",
 			arrange: func() {
-				s.f.exporter.response = &export.ExportResponse{Files: []export.ExportFile{
+				s.f.exporter.response = &tidexport.ExportResponse{Files: []tidexport.ExportFile{
 					{Content: application("app-1", "sec:APP_SECRET", "sec:APP_SECRET")},
 				}}
 			},

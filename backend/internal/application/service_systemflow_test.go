@@ -17,6 +17,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
@@ -57,7 +59,7 @@ type secretUpdateFixture struct {
 	service  *applicationService
 	store    *inboundclientmock.InboundClientServiceInterfaceMock
 	entities *entitymock.EntityServiceInterfaceMock
-	update   *model.ApplicationDTO
+	update   *tidapplication.ApplicationDTO
 	order    []string
 }
 
@@ -95,7 +97,7 @@ func (suite *ServiceTestSuite) newSecretUpdateFixtureFor(secret string,
 			{Type: providers.OAuthInboundAuthType, OAuthConfig: oauth},
 		},
 	})
-	f.update = &model.ApplicationDTO{
+	f.update = &tidapplication.ApplicationDTO{
 		ID:   testServiceAppID,
 		Name: "Test App",
 		OUID: testOUID,
@@ -123,7 +125,7 @@ func (suite *ServiceTestSuite) newSecretUpdateFixtureFor(secret string,
 func (f *secretUpdateFixture) storedSecret(matches bool) {
 	if matches {
 		f.entities.On("AuthenticateEntityByID", mock.Anything, testServiceAppID, mock.Anything).
-			Return(&entity.AuthenticateResult{EntityID: testServiceAppID}, "", nil)
+			Return(&tidentity.AuthenticateResult{EntityID: testServiceAppID}, "", nil)
 		return
 	}
 	f.entities.On("AuthenticateEntityByID", mock.Anything, testServiceAppID, mock.Anything).
@@ -242,7 +244,7 @@ func (suite *ServiceTestSuite) TestRegenerateClientSecret_RegeneratesThroughTheE
 func (suite *ServiceTestSuite) TestRegenerateClientSecret_FailedRevocationStillReturnsTheSecret() {
 	entities := entitymock.NewEntityServiceInterfaceMock(suite.T())
 	entities.EXPECT().RegenerateClientSecret(mock.Anything, providers.EntityCategoryApp, testServiceAppID).
-		Return(&entity.ClientSecretRegeneration{ClientSecret: testRegeneratedSecret,
+		Return(&tidentity.ClientSecretRegeneration{ClientSecret: testRegeneratedSecret,
 			RevocationError: &tidcommon.InternalServerError}, nil).Once()
 	bus, published := newRecordingBus(suite.T())
 	service := &applicationService{entityService: entities, bus: bus}
@@ -262,7 +264,8 @@ func (suite *ServiceTestSuite) TestRegenerateClientSecret_ReportsTheRevocation()
 	for _, revoked := range []bool{true, false} {
 		entities := entitymock.NewEntityServiceInterfaceMock(suite.T())
 		entities.EXPECT().RegenerateClientSecret(mock.Anything, providers.EntityCategoryApp, testServiceAppID).
-			Return(&entity.ClientSecretRegeneration{ClientSecret: testRegeneratedSecret, Revoked: revoked}, nil).Once()
+			Return(&tidentity.ClientSecretRegeneration{ClientSecret: testRegeneratedSecret, Revoked: revoked}, nil).
+			Once()
 		bus, _ := newRecordingBus(suite.T())
 		service := &applicationService{entityService: entities, bus: bus}
 

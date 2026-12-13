@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strings"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
@@ -86,8 +88,8 @@ func (e *layoutExporter) GetResourceByID(ctx context.Context, id string) (
 // ValidateResource validates a layout resource.
 func (e *layoutExporter) ValidateResource(ctx context.Context,
 	resource interface{}, id string, logger *log.Logger,
-) (string, *declarativeresource.ExportError) {
-	layout, ok := resource.(*Layout)
+) (string, *tidservices.ExportError) {
+	layout, ok := resource.(*tidlayout.Layout)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(resourceTypeLayout, id)
 	}
@@ -115,7 +117,7 @@ func (e *layoutExporter) ViewResource(_ context.Context, document *yaml.Node) (i
 		if err != nil {
 			return nil, err
 		}
-		return toLayoutGetResponse(&Layout{
+		return toLayoutGetResponse(&tidlayout.Layout{
 			ID:          exported.ID,
 			Handle:      exported.Handle,
 			DisplayName: exported.DisplayName,
@@ -160,7 +162,7 @@ func loadDeclarativeResources(
 			return validateLayoutWrapper(data, dbStore, requireProject)
 		},
 		IDExtractor: func(data interface{}) string {
-			if layout, ok := data.(*Layout); ok {
+			if layout, ok := data.(*tidlayout.Layout); ok {
 				return layout.ID
 			}
 			return ""
@@ -203,7 +205,7 @@ func layoutJSONFromValue(value interface{}) (json.RawMessage, error) {
 }
 
 // parseToLayout converts YAML data into a Layout object.
-func parseToLayout(data []byte) (*Layout, error) {
+func parseToLayout(data []byte) (*tidlayout.Layout, error) {
 	var layoutRequest layoutRequestWithID
 
 	err := yaml.Unmarshal(data, &layoutRequest)
@@ -216,7 +218,7 @@ func parseToLayout(data []byte) (*Layout, error) {
 		return nil, err
 	}
 
-	layout := &Layout{
+	layout := &tidlayout.Layout{
 		ID:          layoutRequest.ID,
 		DisplayName: layoutRequest.DisplayName,
 		Description: layoutRequest.Description,
@@ -235,7 +237,7 @@ func validateLayoutWrapper(dto interface{}, dbStore layoutMgtStoreInterface, req
 	// Declarative resources are validated as they are loaded, outside any request, so there
 	// is no context to carry a deployment id and the configured identifier applies.
 	ctx := context.Background()
-	layout, ok := dto.(*Layout)
+	layout, ok := dto.(*tidlayout.Layout)
 	if !ok {
 		return fmt.Errorf("invalid type: expected *Layout")
 	}
@@ -265,7 +267,7 @@ func validateLayoutWrapper(dto interface{}, dbStore layoutMgtStoreInterface, req
 }
 
 // validateLayoutForDeclarativeResource validates a layout for declarative resource loading.
-func validateLayoutForDeclarativeResource(layout *Layout) error {
+func validateLayoutForDeclarativeResource(layout *tidlayout.Layout) error {
 	if strings.TrimSpace(layout.DisplayName) == "" {
 		return fmt.Errorf("layout display name is required")
 	}

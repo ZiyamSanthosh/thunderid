@@ -14,6 +14,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/config"
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 )
@@ -88,7 +89,7 @@ func (s *StoreTestSuite) TestInsertVariablePassesDeploymentLast() {
 		"API_URL", "https://example.test", "a url", testDeploymentID).
 		Return(int64(1), nil).Once()
 
-	inserted, err := s.store.InsertVariable(context.Background(), Variable{
+	inserted, err := s.store.InsertVariable(context.Background(), tidvariable.Variable{
 		Name: "API_URL", Value: "https://example.test", Description: "a url"})
 
 	s.Require().NoError(err)
@@ -153,7 +154,7 @@ func (s *StoreTestSuite) TestListVariablesPagesInTheDatabase() {
 		append(args, 2, 1)...)...).
 		Return([]map[string]interface{}{{"name": "B"}, {"name": "C"}}, nil).Once()
 
-	page, total, err := s.store.ListVariables(context.Background(), listQuery{limit: 2, offset: 1})
+	page, total, err := s.store.ListVariables(context.Background(), tidvariable.ListQuery{Limit: 2, Offset: 1})
 
 	s.Require().NoError(err)
 	s.Equal(4, total)
@@ -171,7 +172,7 @@ func (s *StoreTestSuite) TestListVariablesPassesAnEscapedPrefix() {
 		Return([]map[string]interface{}{{"name": "DB_HOST"}, {"name": "DB_PORT"}}, nil).Once()
 
 	page, total, err := s.store.ListVariables(context.Background(),
-		listQuery{limit: 10, namePrefix: "DB_"})
+		tidvariable.ListQuery{Limit: 10, NamePrefix: "DB_"})
 
 	s.Require().NoError(err)
 	s.Equal(2, total)
@@ -187,7 +188,7 @@ func (s *StoreTestSuite) TestListSecretsPassesTheNamesAsOneJSONArray() {
 		Return([]map[string]interface{}{{"name": "A"}, {"name": "C"}}, nil).Once()
 
 	page, total, err := s.store.ListSecrets(context.Background(),
-		listQuery{limit: 10, names: []string{"A", "C", "NOT_STORED"}})
+		tidvariable.ListQuery{Limit: 10, Names: []string{"A", "C", "NOT_STORED"}})
 
 	s.Require().NoError(err)
 	s.Equal(2, total)
@@ -199,7 +200,7 @@ func (s *StoreTestSuite) TestListSecretsPassesAnExactName() {
 	s.expectDBClient()
 	s.expectCount(queryCountSecrets, listArgsFor(nil, "A", "", ""), 0)
 
-	page, total, err := s.store.ListSecrets(context.Background(), listQuery{limit: 10, nameEquals: "A"})
+	page, total, err := s.store.ListSecrets(context.Background(), tidvariable.ListQuery{Limit: 10, NameEquals: "A"})
 
 	s.Require().NoError(err)
 	s.Equal(0, total)
@@ -211,7 +212,7 @@ func (s *StoreTestSuite) TestAnOffsetPastTheEndIsAnEmptyPage() {
 	s.expectDBClient()
 	s.expectCount(queryCountVariables, listArgsFor(nil, "", "", ""), 1)
 
-	page, total, err := s.store.ListVariables(context.Background(), listQuery{limit: 10, offset: 500})
+	page, total, err := s.store.ListVariables(context.Background(), tidvariable.ListQuery{Limit: 10, Offset: 500})
 
 	s.Require().NoError(err)
 	s.Equal(1, total)
@@ -251,7 +252,7 @@ func (s *StoreTestSuite) TestUpsertCreatesWhenTheInsertTakesTheName() {
 	s.dbClientMock.On("ExecuteContext", mock.Anything, queryUpsertVariable,
 		"NEW", "v", "", testDeploymentID).Return(int64(1), nil).Once()
 
-	created, err := s.store.UpsertVariable(context.Background(), Variable{Name: "NEW", Value: "v"})
+	created, err := s.store.UpsertVariable(context.Background(), tidvariable.Variable{Name: "NEW", Value: "v"})
 
 	s.Require().NoError(err)
 	s.True(created)
@@ -266,7 +267,7 @@ func (s *StoreTestSuite) TestUpsertReplacesWhenTheInsertFindsTheNameTaken() {
 	s.dbClientMock.On("ExecuteContext", mock.Anything, queryUpdateVariable,
 		"API_URL", "v", "", testDeploymentID).Return(int64(1), nil).Once()
 
-	created, err := s.store.UpsertVariable(context.Background(), Variable{Name: "API_URL", Value: "v"})
+	created, err := s.store.UpsertVariable(context.Background(), tidvariable.Variable{Name: "API_URL", Value: "v"})
 
 	s.Require().NoError(err)
 	s.False(created)
@@ -429,7 +430,7 @@ func (s *StoreTestSuite) TestEveryWriteReportsADatabaseFailure() {
 			name: "insert variable", query: queryInsertVariable,
 			args: []interface{}{"A", "v", "", testDeploymentID},
 			call: func() error {
-				_, err := s.store.InsertVariable(context.Background(), Variable{Name: "A", Value: "v"})
+				_, err := s.store.InsertVariable(context.Background(), tidvariable.Variable{Name: "A", Value: "v"})
 				return err
 			},
 			wantMsg: "failed to insert variable",
@@ -489,7 +490,7 @@ func (s *StoreTestSuite) TestListReportsADatabaseFailure() {
 		append(args, 10, 0)...)...).
 		Return(nil, errors.New("timeout")).Once()
 
-	_, _, err := s.store.ListVariables(context.Background(), listQuery{limit: 10})
+	_, _, err := s.store.ListVariables(context.Background(), tidvariable.ListQuery{Limit: 10})
 
 	s.Require().Error(err)
 	s.Contains(err.Error(), "failed to list variables")
@@ -501,7 +502,7 @@ func (s *StoreTestSuite) TestListSecretsReportsACountFailure() {
 		listArgsFor(nil, "", "", "")...)...).
 		Return(nil, errors.New("timeout")).Once()
 
-	_, _, err := s.store.ListSecrets(context.Background(), listQuery{limit: 10})
+	_, _, err := s.store.ListSecrets(context.Background(), tidvariable.ListQuery{Limit: 10})
 
 	s.Require().Error(err)
 	s.Contains(err.Error(), "failed to count secrets")
@@ -531,7 +532,7 @@ func (s *StoreTestSuite) TestUpsertRetriesWhenTheRowIsDeletedInBetween() {
 	s.dbClientMock.On("ExecuteContext", mock.Anything, queryUpsertVariable,
 		"A", "v", "", testDeploymentID).Return(int64(1), nil).Once()
 
-	created, err := s.store.UpsertVariable(context.Background(), Variable{Name: "A", Value: "v"})
+	created, err := s.store.UpsertVariable(context.Background(), tidvariable.Variable{Name: "A", Value: "v"})
 
 	s.Require().NoError(err)
 	s.True(created)
@@ -546,7 +547,7 @@ func (s *StoreTestSuite) TestUpsertReportsFailureWhenEveryAttemptIsBeaten() {
 	s.dbClientMock.On("ExecuteContext", mock.Anything, queryUpdateVariable,
 		"A", "v", "", testDeploymentID).Return(int64(0), nil).Times(upsertAttempts)
 
-	_, err := s.store.UpsertVariable(context.Background(), Variable{Name: "A", Value: "v"})
+	_, err := s.store.UpsertVariable(context.Background(), tidvariable.Variable{Name: "A", Value: "v"})
 
 	s.Require().Error(err)
 	s.Contains(err.Error(), "deleted during each attempt")
@@ -558,7 +559,7 @@ func (s *StoreTestSuite) TestInsertReportsWhenTheNameIsTaken() {
 	s.dbClientMock.On("ExecuteContext", mock.Anything, queryInsertVariable,
 		"A", "v", "", testDeploymentID).Return(int64(0), nil).Once()
 
-	inserted, err := s.store.InsertVariable(context.Background(), Variable{Name: "A", Value: "v"})
+	inserted, err := s.store.InsertVariable(context.Background(), tidvariable.Variable{Name: "A", Value: "v"})
 
 	s.Require().NoError(err)
 	s.False(inserted)

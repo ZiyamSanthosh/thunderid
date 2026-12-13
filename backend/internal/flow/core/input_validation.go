@@ -6,15 +6,15 @@ package core
 import (
 	"unicode/utf8"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
-	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/system/utils"
 )
 
 // validateInputValues returns a FieldError per failing rule across the given inputs.
-func validateInputValues(inputs []providers.Input, userInputs map[string]string) []common.FieldError {
-	var fieldErrors []common.FieldError
+func validateInputValues(inputs []providers.Input, userInputs map[string]string) []tidflow.FieldError {
+	var fieldErrors []tidflow.FieldError
 
 	for _, input := range inputs {
 		if len(input.Validation) == 0 {
@@ -29,7 +29,7 @@ func validateInputValues(inputs []providers.Input, userInputs map[string]string)
 			if SatisfiesValidationRule(rule, value) {
 				continue
 			}
-			fieldErrors = append(fieldErrors, common.FieldError{
+			fieldErrors = append(fieldErrors, tidflow.FieldError{
 				Identifier: input.Identifier,
 				Message:    resolveRuleMessage(rule),
 			})

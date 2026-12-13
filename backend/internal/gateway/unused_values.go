@@ -13,10 +13,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/thunder-id/thunderid/internal/system/export"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/varname"
 	"github.com/thunder-id/thunderid/internal/variablestore"
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -53,7 +54,7 @@ func (noUnusedValueSweep) Stop() {}
 // valueStoreClient lists and removes the values a gateway's store holds, presenting its key.
 type valueStoreClient interface {
 	ListVariables(ctx context.Context, gw *Gateway, key string,
-		query StoreListQuery) (*variablestore.VariableListResponse, error)
+		query StoreListQuery) (*tidvariable.VariableListResponse, error)
 	ListSecrets(ctx context.Context, gw *Gateway, key string,
 		query StoreListQuery) (*variablestore.SecretListResponse, error)
 	// DeleteVariables and DeleteSecrets remove a batch nameBatches makes in one call and return
@@ -79,7 +80,7 @@ func (goroutineRunner) run(sweep func()) { go sweep() }
 // configurationExporter exports the configuration as it stands, the way a capture reads it, without
 // keeping a version of it.
 type configurationExporter interface {
-	exportConfiguration(ctx context.Context) (*export.ExportResponse, *tidcommon.ServiceError)
+	exportConfiguration(ctx context.Context) (*tidexport.ExportResponse, *tidcommon.ServiceError)
 }
 
 // sweepTimeout bounds one sweep of a gateway's store. What a sweep did not reach is left for the

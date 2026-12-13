@@ -20,13 +20,17 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // notificationTemplateRenderer resolves a notification template by handle.
 type notificationTemplateRenderer interface {
-	Resolve(ctx context.Context, channel notificationtemplate.ChannelType, handle string,
+	Resolve(ctx context.Context, channel tidnotificationtemplate.ChannelType, handle string,
 		in notificationtemplate.RenderInput) (*notificationtemplate.ResolvedContent, *tidcommon.ServiceError)
 }
 
@@ -34,8 +38,8 @@ type notificationTemplateRenderer interface {
 type LockNotifierInterface interface {
 	// NotifyLockFormed schedules a notice for a committed lock. It must not block or affect the
 	// authentication response.
-	NotifyLockFormed(ctx context.Context, entity GovernedEntity, method providers.AuthenticationMethod,
-		episode LockEpisode)
+	NotifyLockFormed(ctx context.Context, entity tidgovernance.GovernedEntity, method providers.AuthenticationMethod,
+		episode tidgovernance.LockEpisode)
 	// Stop refuses new notices and lets the queued ones finish within the shutdown budget, then
 	// records anything abandoned as dropped. It is safe to call more than once.
 	Stop()
@@ -94,8 +98,8 @@ func newLockEmailNotifier(source accountAccessSourceInterface, serverConfig serv
 
 // NotifyLockFormed queues a notice, or records why it did not. Settings are checked here and again at
 // delivery.
-func (n *lockEmailNotifier) NotifyLockFormed(ctx context.Context, entity GovernedEntity,
-	method providers.AuthenticationMethod, episode LockEpisode) {
+func (n *lockEmailNotifier) NotifyLockFormed(ctx context.Context, entity tidgovernance.GovernedEntity,
+	method providers.AuthenticationMethod, episode tidgovernance.LockEpisode) {
 	if lockEmailFor(n.source.Current(ctx), entity.Category) == nil {
 		n.record(ctx, entity.ID, method, outcomeDisabled)
 		return
@@ -214,7 +218,7 @@ func (n *lockEmailNotifier) deliver(notice lockNotice) {
 		return
 	}
 
-	rendered, svcErr := n.templates.Resolve(ctx, notificationtemplate.ChannelTypeEmail, handle,
+	rendered, svcErr := n.templates.Resolve(ctx, tidnotificationtemplate.ChannelTypeEmail, handle,
 		notificationtemplate.RenderInput{Data: data})
 	if svcErr != nil {
 		n.record(ctx, notice.entityID, notice.method, outcomeTemplateFailed, log.String("errorCode", svcErr.Code))
@@ -257,7 +261,7 @@ func (n *lockEmailNotifier) record(ctx context.Context, entityID string, method 
 // defaultSenderID reads the default email sender from the notification section, or "" when none is
 // set.
 func (n *lockEmailNotifier) defaultSenderID(ctx context.Context) (string, *tidcommon.ServiceError) {
-	value, svcErr := n.serverConfig.GetMergedConfig(ctx, string(serverconfig.ConfigNameNotification))
+	value, svcErr := n.serverConfig.GetMergedConfig(ctx, string(tidserverconfig.ConfigNameNotification))
 	if svcErr != nil {
 		return "", svcErr
 	}
@@ -273,7 +277,7 @@ func (n *lockEmailNotifier) primaryEmailAttribute(ctx context.Context,
 	}
 	// The notice has no caller, so the type is read with runtime privilege.
 	entityType, svcErr := n.entityTypes.GetEntityTypeByHandle(security.WithRuntimeContext(ctx),
-		entitytype.TypeCategoryUser, userType)
+		tidentitytype.TypeCategoryUser, userType)
 	if svcErr != nil {
 		return "", svcErr
 	}

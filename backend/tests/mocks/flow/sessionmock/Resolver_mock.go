@@ -9,7 +9,7 @@ import (
 	"time"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/flow/session"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 )
 
 // NewResolverMock creates a new instance of ResolverMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.

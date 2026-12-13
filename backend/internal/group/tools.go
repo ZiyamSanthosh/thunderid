@@ -12,6 +12,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/entity"
@@ -159,8 +160,12 @@ func RegisterMCPTools(server *mcp.Server, groupService GroupServiceInterface,
 		ouService:        ouService,
 		revokesOnRemoval: revokesOnRemoval,
 	}
-	memberTypes := []string{string(MemberTypeUser), string(MemberTypeApp), string(MemberTypeAgent),
-		string(MemberTypeGroup)}
+	memberTypes := []string{
+		string(tidgroup.MemberTypeUser),
+		string(tidgroup.MemberTypeApp),
+		string(tidgroup.MemberTypeAgent),
+		string(tidgroup.MemberTypeGroup),
+	}
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "list_groups",
@@ -227,7 +232,7 @@ func (t *groupTools) listGroups(ctx context.Context, _ *mcp.CallToolRequest, inp
 		if input.OUID != "" {
 			filters = map[string]interface{}{filter.AttributeOUID: input.OUID}
 		}
-		var list *GroupListResponse
+		var list *tidgroup.GroupListResponse
 		var svcErr *tidcommon.ServiceError
 		if input.ProjectID != "" {
 			list, svcErr = t.groupService.GetGroupListByProject(ctx, input.ProjectID, limit, input.Offset, filters,
@@ -303,7 +308,7 @@ func (t *groupTools) searchGroupIDs(ctx context.Context, input listGroupsMCPInpu
 		}
 	}
 
-	if MemberType(input.Member.Type) == MemberTypeGroup {
+	if tidgroup.MemberType(input.Member.Type) == tidgroup.MemberTypeGroup {
 		ancestors, svcErr := t.groupService.GetTransitiveAncestorGroups(ctx, input.Member.ID)
 		if svcErr != nil {
 			return nil, errors.New(svcErr.ErrorDescription.String())
@@ -368,7 +373,7 @@ func (t *groupTools) createGroup(ctx context.Context, _ *mcp.CallToolRequest, in
 		}
 		ouID = ou.ID
 	}
-	created, svcErr := t.groupService.CreateGroup(ctx, CreateGroupRequest{
+	created, svcErr := t.groupService.CreateGroup(ctx, tidgroup.CreateGroupRequest{
 		Name: input.Name, Description: input.Description, OUID: ouID, ProjectID: input.ProjectID,
 		Members: membersOf(input.Members)})
 	if svcErr != nil {
@@ -460,7 +465,7 @@ func (t *groupTools) removeMember(ctx context.Context, groupID string, member gr
 			"who belongs through a nested group leaves when removed from that group", member.Type)
 	}
 	if _, svcErr := t.groupService.RemoveGroupMembers(ctx, groupID,
-		[]Member{{ID: member.ID, Type: MemberType(member.Type)}}); svcErr != nil {
+		[]tidgroup.Member{{ID: member.ID, Type: tidgroup.MemberType(member.Type)}}); svcErr != nil {
 		return errors.New(svcErr.ErrorDescription.String())
 	}
 	return nil
@@ -478,16 +483,16 @@ func pageLimit(limit, offset int) (int, error) {
 }
 
 // describeGroup describes a group without its members.
-func describeGroup(g *Group) *groupMCPDetails {
+func describeGroup(g *tidgroup.Group) *groupMCPDetails {
 	return &groupMCPDetails{ID: g.ID, Name: g.Name, Description: g.Description, OUID: g.OUID,
 		ProjectID: g.ProjectID, ReadOnly: g.IsReadOnly}
 }
 
 // membersOf turns the tool's member inputs into group members.
-func membersOf(inputs []groupMemberMCPInput) []Member {
-	members := make([]Member, 0, len(inputs))
+func membersOf(inputs []groupMemberMCPInput) []tidgroup.Member {
+	members := make([]tidgroup.Member, 0, len(inputs))
 	for _, m := range inputs {
-		members = append(members, Member{ID: m.ID, Type: MemberType(m.Type)})
+		members = append(members, tidgroup.Member{ID: m.ID, Type: tidgroup.MemberType(m.Type)})
 	}
 	return members
 }

@@ -19,6 +19,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
 	"github.com/thunder-id/thunderid/tests/mocks/oumock"
@@ -79,7 +81,7 @@ func (discardingBus) Publish(context.Context, *eventbus.Event) error {
 
 // auditEvents names the audit events and target type of one entity type category.
 type auditEvents struct {
-	category   TypeCategory
+	category   tidentitytype.TypeCategory
 	targetType string
 	create     string
 	update     string
@@ -87,9 +89,9 @@ type auditEvents struct {
 }
 
 var (
-	userTypeEvents = auditEvents{TypeCategoryUser, audit.TargetTypeUserType,
+	userTypeEvents = auditEvents{tidentitytype.TypeCategoryUser, audit.TargetTypeUserType,
 		audit.EventUserTypeCreate, audit.EventUserTypeUpdate, audit.EventUserTypeDelete}
-	agentTypeEvents = auditEvents{TypeCategoryAgent, audit.TargetTypeAgentType,
+	agentTypeEvents = auditEvents{tidentitytype.TypeCategoryAgent, audit.TargetTypeAgentType,
 		audit.EventAgentTypeCreate, audit.EventAgentTypeUpdate, audit.EventAgentTypeDelete}
 )
 
@@ -150,14 +152,16 @@ func (s *EntityTypeServiceAuditTestSuite) ouExists() {
 
 // created makes a create of a type in category find no type with its handle and store it once, or fail
 // to store it with storeErr.
-func (s *EntityTypeServiceAuditTestSuite) created(category TypeCategory, storeErr error) {
+func (s *EntityTypeServiceAuditTestSuite) created(category tidentitytype.TypeCategory, storeErr error) {
 	s.ouExists()
 	s.access(true)
 	s.store.On("GetEntityTypeByHandle", mock.Anything, category, createRequest().Handle).
-		Return(EntityType{}, ErrEntityTypeNotFound).Once()
-	if category == TypeCategoryAgent {
-		s.store.On("GetEntityTypeListByOUIDs", mock.Anything, TypeCategoryAgent, []string{testOUID1}, 1, 0).
-			Return([]EntityTypeListItem{}, nil).Once()
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
+	if category == tidentitytype.TypeCategoryAgent {
+		s.store.On("GetEntityTypeListByOUIDs", mock.Anything, tidentitytype.TypeCategoryAgent, []string{testOUID1}, 1,
+			0).
+			Return([]tidentitytype.EntityTypeListItem{}, nil).
+			Once()
 	}
 	s.store.On("CreateEntityType", mock.Anything, mock.Anything).Return(storeErr).Once()
 }
@@ -173,19 +177,23 @@ func auditedSchema() json.RawMessage {
 	return json.RawMessage(`{"` + testAuditAttribute + `":{"type":"string","unique":true}}`)
 }
 
-func createRequest() CreateEntityTypeRequestWithID {
-	return CreateEntityTypeRequestWithID{
+func createRequest() tidentitytype.CreateEntityTypeRequestWithID {
+	return tidentitytype.CreateEntityTypeRequestWithID{
 		Handle: "contractor", DisplayName: testAuditDisplayName, OUID: testOUID1, Schema: auditedSchema(),
 	}
 }
 
-func updateRequest() UpdateEntityTypeRequest {
-	return UpdateEntityTypeRequest{DisplayName: testAuditDisplayName, OUID: testOUID1, Schema: auditedSchema()}
+func updateRequest() tidentitytype.UpdateEntityTypeRequest {
+	return tidentitytype.UpdateEntityTypeRequest{
+		DisplayName: testAuditDisplayName,
+		OUID:        testOUID1,
+		Schema:      auditedSchema(),
+	}
 }
 
 // storedType is the entity type the store holds under testAuditTypeID.
-func storedType(category TypeCategory) EntityType {
-	return EntityType{ID: testAuditTypeID, Category: category, Handle: createRequest().Handle,
+func storedType(category tidentitytype.TypeCategory) tidentitytype.EntityType {
+	return tidentitytype.EntityType{ID: testAuditTypeID, Category: category, Handle: createRequest().Handle,
 		DisplayName: "Contractors", OUID: testOUID1, Schema: auditedSchema()}
 }
 
@@ -234,14 +242,14 @@ func (s *EntityTypeServiceAuditTestSuite) TestCreateEntityType_PublishesTheSameN
 	cases := []struct {
 		name    string
 		events  auditEvents
-		request func() CreateEntityTypeRequestWithID
+		request func() tidentitytype.CreateEntityTypeRequestWithID
 		arrange func()
 		outcome audit.Outcome
 	}{
 		{
 			name:   "the handle is invalid",
 			events: userTypeEvents,
-			request: func() CreateEntityTypeRequestWithID {
+			request: func() tidentitytype.CreateEntityTypeRequestWithID {
 				req := createRequest()
 				req.Handle = "Not A Handle"
 				return req
@@ -255,10 +263,12 @@ func (s *EntityTypeServiceAuditTestSuite) TestCreateEntityType_PublishesTheSameN
 			arrange: func() {
 				s.ouExists()
 				s.access(true)
-				s.store.On("GetEntityTypeByHandle", mock.Anything, TypeCategoryAgent, "contractor").
-					Return(EntityType{}, ErrEntityTypeNotFound).Once()
-				s.store.On("GetEntityTypeListByOUIDs", mock.Anything, TypeCategoryAgent, []string{testOUID1}, 1, 0).
-					Return([]EntityTypeListItem{{ID: "other-agent-type"}}, nil).Once()
+				s.store.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryAgent, "contractor").
+					Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
+				s.store.On("GetEntityTypeListByOUIDs", mock.Anything, tidentitytype.TypeCategoryAgent,
+					[]string{testOUID1}, 1, 0).
+					Return([]tidentitytype.EntityTypeListItem{{ID: "other-agent-type"}}, nil).
+					Once()
 			},
 			outcome: audit.OutcomeFailed("usrs_1021"),
 		},
@@ -266,7 +276,7 @@ func (s *EntityTypeServiceAuditTestSuite) TestCreateEntityType_PublishesTheSameN
 			name:    "the store fails",
 			events:  userTypeEvents,
 			request: createRequest,
-			arrange: func() { s.created(TypeCategoryUser, errors.New("store failure")) },
+			arrange: func() { s.created(tidentitytype.TypeCategoryUser, errors.New("store failure")) },
 			outcome: audit.OutcomeFailed("sse_5000"),
 		},
 		{
@@ -298,7 +308,7 @@ func (s *EntityTypeServiceAuditTestSuite) TestCreateEntityType_PublishesTheSameN
 }
 
 func (s *EntityTypeServiceAuditTestSuite) TestUpdateEntityType_PublishesOneEventPerAttempt() {
-	existing := func(category TypeCategory, allowed bool) {
+	existing := func(category tidentitytype.TypeCategory, allowed bool) {
 		s.store.On("IsEntityTypeDeclarative", category, testAuditTypeID).Return(false).Once()
 		s.ouExists()
 		s.store.On("GetEntityTypeByID", mock.Anything, category, testAuditTypeID).
@@ -315,8 +325,8 @@ func (s *EntityTypeServiceAuditTestSuite) TestUpdateEntityType_PublishesOneEvent
 			name:   "a user type is updated",
 			events: userTypeEvents,
 			arrange: func() {
-				existing(TypeCategoryUser, true)
-				s.store.On("UpdateEntityTypeByID", mock.Anything, TypeCategoryUser, testAuditTypeID,
+				existing(tidentitytype.TypeCategoryUser, true)
+				s.store.On("UpdateEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, testAuditTypeID,
 					mock.Anything).Return(nil).Once()
 			},
 			outcome: audit.OutcomeSucceeded,
@@ -325,8 +335,8 @@ func (s *EntityTypeServiceAuditTestSuite) TestUpdateEntityType_PublishesOneEvent
 			name:   "an agent type is updated",
 			events: agentTypeEvents,
 			arrange: func() {
-				existing(TypeCategoryAgent, true)
-				s.store.On("UpdateEntityTypeByID", mock.Anything, TypeCategoryAgent, testAuditTypeID,
+				existing(tidentitytype.TypeCategoryAgent, true)
+				s.store.On("UpdateEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryAgent, testAuditTypeID,
 					mock.Anything).Return(nil).Once()
 			},
 			outcome: audit.OutcomeSucceeded,
@@ -334,17 +344,19 @@ func (s *EntityTypeServiceAuditTestSuite) TestUpdateEntityType_PublishesOneEvent
 		{
 			name:    "the caller may not change the user type",
 			events:  userTypeEvents,
-			arrange: func() { existing(TypeCategoryUser, false) },
+			arrange: func() { existing(tidentitytype.TypeCategoryUser, false) },
 			outcome: audit.OutcomeDenied("forbidden"),
 		},
 		{
 			name:   "the user type does not exist",
 			events: userTypeEvents,
 			arrange: func() {
-				s.store.On("IsEntityTypeDeclarative", TypeCategoryUser, testAuditTypeID).Return(false).Once()
+				s.store.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryUser, testAuditTypeID).
+					Return(false).
+					Once()
 				s.ouExists()
-				s.store.On("GetEntityTypeByID", mock.Anything, TypeCategoryUser, testAuditTypeID).
-					Return(EntityType{}, ErrEntityTypeNotFound).Once()
+				s.store.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, testAuditTypeID).
+					Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
 			},
 			outcome: audit.OutcomeFailed("usrs_1002"),
 		},
@@ -352,7 +364,9 @@ func (s *EntityTypeServiceAuditTestSuite) TestUpdateEntityType_PublishesOneEvent
 			name:   "the user type is declarative",
 			events: userTypeEvents,
 			arrange: func() {
-				s.store.On("IsEntityTypeDeclarative", TypeCategoryUser, testAuditTypeID).Return(true).Once()
+				s.store.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryUser, testAuditTypeID).
+					Return(true).
+					Once()
 			},
 			outcome: audit.OutcomeFailed("usrs_1008"),
 		},
@@ -360,8 +374,8 @@ func (s *EntityTypeServiceAuditTestSuite) TestUpdateEntityType_PublishesOneEvent
 			name:   "the store fails",
 			events: userTypeEvents,
 			arrange: func() {
-				existing(TypeCategoryUser, true)
-				s.store.On("UpdateEntityTypeByID", mock.Anything, TypeCategoryUser, testAuditTypeID,
+				existing(tidentitytype.TypeCategoryUser, true)
+				s.store.On("UpdateEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, testAuditTypeID,
 					mock.Anything).Return(errors.New("store failure")).Once()
 			},
 			outcome: audit.OutcomeFailed("sse_5000"),
@@ -384,8 +398,8 @@ func (s *EntityTypeServiceAuditTestSuite) TestUpdateEntityType_PublishesOneEvent
 
 func (s *EntityTypeServiceAuditTestSuite) TestDeleteEntityType_PublishesOneEventPerAttempt() {
 	existing := func(allowed bool) {
-		s.store.On("GetEntityTypeByID", mock.Anything, TypeCategoryUser, testAuditTypeID).
-			Return(storedType(TypeCategoryUser), nil).Once()
+		s.store.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, testAuditTypeID).
+			Return(storedType(tidentitytype.TypeCategoryUser), nil).Once()
 		s.access(allowed)
 	}
 	cases := []struct {
@@ -399,8 +413,10 @@ func (s *EntityTypeServiceAuditTestSuite) TestDeleteEntityType_PublishesOneEvent
 			events: userTypeEvents,
 			arrange: func() {
 				existing(true)
-				s.store.On("IsEntityTypeDeclarative", TypeCategoryUser, testAuditTypeID).Return(false).Once()
-				s.store.On("DeleteEntityTypeByID", mock.Anything, TypeCategoryUser, testAuditTypeID).
+				s.store.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryUser, testAuditTypeID).
+					Return(false).
+					Once()
+				s.store.On("DeleteEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, testAuditTypeID).
 					Return(nil).Once()
 			},
 			outcome: audit.OutcomeSucceeded,
@@ -416,7 +432,9 @@ func (s *EntityTypeServiceAuditTestSuite) TestDeleteEntityType_PublishesOneEvent
 			events: userTypeEvents,
 			arrange: func() {
 				existing(true)
-				s.store.On("IsEntityTypeDeclarative", TypeCategoryUser, testAuditTypeID).Return(true).Once()
+				s.store.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryUser, testAuditTypeID).
+					Return(true).
+					Once()
 			},
 			outcome: audit.OutcomeFailed("usrs_1008"),
 		},
@@ -425,8 +443,10 @@ func (s *EntityTypeServiceAuditTestSuite) TestDeleteEntityType_PublishesOneEvent
 			events: userTypeEvents,
 			arrange: func() {
 				existing(true)
-				s.store.On("IsEntityTypeDeclarative", TypeCategoryUser, testAuditTypeID).Return(false).Once()
-				s.store.On("DeleteEntityTypeByID", mock.Anything, TypeCategoryUser, testAuditTypeID).
+				s.store.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryUser, testAuditTypeID).
+					Return(false).
+					Once()
+				s.store.On("DeleteEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, testAuditTypeID).
 					Return(errors.New("store failure")).Once()
 			},
 			outcome: audit.OutcomeFailed("sse_5000"),
@@ -435,15 +455,17 @@ func (s *EntityTypeServiceAuditTestSuite) TestDeleteEntityType_PublishesOneEvent
 			name:   "an agent type no one uses is deleted",
 			events: agentTypeEvents,
 			arrange: func() {
-				s.store.On("GetEntityTypeByID", mock.Anything, TypeCategoryAgent, testAuditTypeID).
-					Return(storedType(TypeCategoryAgent), nil).Once()
+				s.store.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryAgent, testAuditTypeID).
+					Return(storedType(tidentitytype.TypeCategoryAgent), nil).Once()
 				s.access(true)
-				s.store.On("IsEntityTypeDeclarative", TypeCategoryAgent, testAuditTypeID).Return(false).Once()
+				s.store.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryAgent, testAuditTypeID).
+					Return(false).
+					Once()
 				registry := resourcedependencymock.NewRegistryMock(s.T())
 				registry.On("GetDependencies", mock.Anything, resourcedependency.ResourceTypeAgentType, "contractor").
 					Return(dependenciesResponse(), nil).Once()
 				s.service.dependencyRegistry = registry
-				s.store.On("DeleteEntityTypeByID", mock.Anything, TypeCategoryAgent, testAuditTypeID).
+				s.store.On("DeleteEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryAgent, testAuditTypeID).
 					Return(nil).Once()
 			},
 			outcome: audit.OutcomeSucceeded,
@@ -452,13 +474,15 @@ func (s *EntityTypeServiceAuditTestSuite) TestDeleteEntityType_PublishesOneEvent
 			name:   "the agent type is in use",
 			events: agentTypeEvents,
 			arrange: func() {
-				s.store.On("GetEntityTypeByID", mock.Anything, TypeCategoryAgent, testAuditTypeID).
-					Return(storedType(TypeCategoryAgent), nil).Once()
+				s.store.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryAgent, testAuditTypeID).
+					Return(storedType(tidentitytype.TypeCategoryAgent), nil).Once()
 				s.access(true)
-				s.store.On("IsEntityTypeDeclarative", TypeCategoryAgent, testAuditTypeID).Return(false).Once()
+				s.store.On("IsEntityTypeDeclarative", tidentitytype.TypeCategoryAgent, testAuditTypeID).
+					Return(false).
+					Once()
 				registry := resourcedependencymock.NewRegistryMock(s.T())
 				registry.On("GetDependencies", mock.Anything, resourcedependency.ResourceTypeAgentType, "contractor").
-					Return(dependenciesResponse(resourcedependency.ResourceDependency{
+					Return(dependenciesResponse(tidservices.ResourceDependency{
 						ResourceType:     resourcedependency.ResourceTypeAgent,
 						ID:               "agent-1",
 						BehaviorOnDelete: resourcedependency.BehaviorRestrict,
@@ -486,11 +510,11 @@ func (s *EntityTypeServiceAuditTestSuite) TestDeleteEntityType_PublishesOneEvent
 // succeeded delete for any ID it chooses. The store answers a missing ID with ErrEntityTypeNotFound.
 func (s *EntityTypeServiceAuditTestSuite) TestDeleteEntityType_PublishesNothingForAMissingType() {
 	published := s.record()
-	s.store.On("GetEntityTypeByID", mock.Anything, TypeCategoryUser, testAuditTypeID).
-		Return(EntityType{}, ErrEntityTypeNotFound).Once()
+	s.store.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, testAuditTypeID).
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
 	s.access(true)
 
-	svcErr := s.service.DeleteEntityType(adminContext(), TypeCategoryUser, testAuditTypeID)
+	svcErr := s.service.DeleteEntityType(adminContext(), tidentitytype.TypeCategoryUser, testAuditTypeID)
 
 	s.Nil(svcErr)
 	s.Empty(published())
@@ -501,11 +525,11 @@ func (s *EntityTypeServiceAuditTestSuite) TestDeleteEntityType_PublishesNothingF
 // recorded as denied even for an ID that matches no user type.
 func (s *EntityTypeServiceAuditTestSuite) TestDeleteEntityType_PublishesARefusalForAMissingType() {
 	published := s.record()
-	s.store.On("GetEntityTypeByID", mock.Anything, TypeCategoryUser, testAuditTypeID).
-		Return(EntityType{}, ErrEntityTypeNotFound).Once()
+	s.store.On("GetEntityTypeByID", mock.Anything, tidentitytype.TypeCategoryUser, testAuditTypeID).
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound).Once()
 	s.access(false)
 
-	svcErr := s.service.DeleteEntityType(adminContext(), TypeCategoryUser, testAuditTypeID)
+	svcErr := s.service.DeleteEntityType(adminContext(), tidentitytype.TypeCategoryUser, testAuditTypeID)
 
 	s.Equal(&tidcommon.ErrorUnauthorized, svcErr)
 	s.requireOnlyEvent(published(), audit.EventUserTypeDelete, audit.TargetTypeUserType, audit.ActionDelete,
@@ -517,9 +541,9 @@ func (s *EntityTypeServiceAuditTestSuite) TestCreateEntityType_SucceedsWhenTheBu
 	failing := eventbusmock.NewEventBusInterfaceMock(s.T())
 	failing.EXPECT().Publish(mock.Anything, mock.Anything).Return(errors.New("audit queue is full")).Once()
 	s.service.bus = failing
-	s.created(TypeCategoryUser, nil)
+	s.created(tidentitytype.TypeCategoryUser, nil)
 
-	created, svcErr := s.service.CreateEntityType(adminContext(), TypeCategoryUser,
+	created, svcErr := s.service.CreateEntityType(adminContext(), tidentitytype.TypeCategoryUser,
 		createRequest())
 
 	s.Nil(svcErr)

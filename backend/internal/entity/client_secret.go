@@ -11,22 +11,10 @@ import (
 	oauthutils "github.com/thunder-id/thunderid/internal/oauth/oauth2/utils"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
-
-// ClientSecretRegeneration is a client secret just generated and stored. It is the only time the secret
-// can be read, since it is hashed on write.
-type ClientSecretRegeneration struct {
-	ClientSecret string
-	// Revoked reports that the system flows ran around the write and revoked what the old secret issued,
-	// up to the write. It is false where system flows are off, as on a control plane, and when the
-	// revocation after the write failed.
-	Revoked bool
-	// RevocationError is set when the secret is stored but revoking the tokens issued while it was written
-	// failed. Regenerating again revokes them.
-	RevocationError *tidcommon.ServiceError
-}
 
 // ClientSecretHolderInterface is implemented by the service that owns the entities of one category that
 // authenticate with a client secret. It decides whether the caller may regenerate an entity's secret: the
@@ -61,7 +49,7 @@ func (s *entityService) validateClientSecretRegeneration(ctx context.Context, ca
 // the post flow is returned in the result with the secret, since the secret is stored by then and nobody
 // could read it again.
 func (s *entityService) RegenerateClientSecret(ctx context.Context, category providers.EntityCategory,
-	entityID string) (*ClientSecretRegeneration, *tidcommon.ServiceError) {
+	entityID string) (*tidentity.ClientSecretRegeneration, *tidcommon.ServiceError) {
 	if svcErr := s.validateClientSecretRegeneration(ctx, category, entityID); svcErr != nil {
 		return nil, svcErr
 	}
@@ -95,7 +83,7 @@ func (s *entityService) RegenerateClientSecret(ctx context.Context, category pro
 	}
 	revoked := s.systemFlows != nil && postErr == nil &&
 		config.GetServerRuntime().Config.OAuth.TokenRevocation.IsEnabled()
-	return &ClientSecretRegeneration{ClientSecret: secret, Revoked: revoked, RevocationError: postErr}, nil
+	return &tidentity.ClientSecretRegeneration{ClientSecret: secret, Revoked: revoked, RevocationError: postErr}, nil
 }
 
 // RotateClientSecret runs write, which replaces the entity's client secret, between the system flows that

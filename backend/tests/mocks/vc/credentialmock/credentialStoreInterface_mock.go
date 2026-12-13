@@ -8,7 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/vc/credential"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 )
 
 // newCredentialStoreInterfaceMock creates a new instance of credentialStoreInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.

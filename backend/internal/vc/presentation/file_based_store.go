@@ -8,6 +8,7 @@ import (
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 )
 
 type definitionFileBasedStore struct {
@@ -26,7 +27,7 @@ func newDefinitionFileBasedStore() *definitionFileBasedStore {
 // are loaded through definitionStorer; the management API cannot reach this method because
 // the service refuses creates while the store is in declarative-only mode.
 func (f *definitionFileBasedStore) CreatePresentationDefinition(
-	_ context.Context, dto PresentationDefinitionDTO,
+	_ context.Context, dto tidpresentation.PresentationDefinitionDTO,
 ) error {
 	return f.GenericFileBasedStore.Create(dto.ID, &dto)
 }
@@ -39,7 +40,7 @@ type definitionStorer struct {
 
 // Create implements declarativeresource.Storer for the resource loader.
 func (s *definitionStorer) Create(id string, data interface{}) error {
-	dto, ok := data.(*PresentationDefinitionDTO)
+	dto, ok := data.(*tidpresentation.PresentationDefinitionDTO)
 	if !ok {
 		return ErrDefinitionDataCorrupted
 	}
@@ -52,12 +53,12 @@ func (s *definitionStorer) Create(id string, data interface{}) error {
 // GetByID retrieves a presentation definition by ID from the file-based store.
 func (f *definitionFileBasedStore) GetPresentationDefinitionByID(
 	_ context.Context, id string,
-) (*PresentationDefinitionDTO, error) {
+) (*tidpresentation.PresentationDefinitionDTO, error) {
 	data, err := f.GenericFileBasedStore.Get(id)
 	if err != nil {
 		return nil, ErrNotFound
 	}
-	dto, ok := data.(*PresentationDefinitionDTO)
+	dto, ok := data.(*tidpresentation.PresentationDefinitionDTO)
 	if !ok {
 		declarativeresource.LogTypeAssertionError("presentation definition", id)
 		return nil, ErrDefinitionDataCorrupted
@@ -70,28 +71,28 @@ func (f *definitionFileBasedStore) GetPresentationDefinitionByID(
 // GetByHandle retrieves a presentation definition by handle from the file-based store.
 func (f *definitionFileBasedStore) GetPresentationDefinitionByHandle(
 	_ context.Context, handle string,
-) (*PresentationDefinitionDTO, error) {
+) (*tidpresentation.PresentationDefinitionDTO, error) {
 	data, err := f.GenericFileBasedStore.GetByField(handle, func(d interface{}) string {
-		return d.(*PresentationDefinitionDTO).Handle
+		return d.(*tidpresentation.PresentationDefinitionDTO).Handle
 	})
 	if err != nil {
 		return nil, ErrNotFound
 	}
-	stored := *data.(*PresentationDefinitionDTO)
+	stored := *data.(*tidpresentation.PresentationDefinitionDTO)
 	return &stored, nil
 }
 
 // ListSummaries retrieves minimal listing data from the file-based store.
 func (f *definitionFileBasedStore) ListPresentationDefinitionSummaries(
 	_ context.Context,
-) ([]PresentationDefinitionList, error) {
+) ([]tidpresentation.PresentationDefinitionList, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
 	}
-	summaries := make([]PresentationDefinitionList, 0, len(list))
+	summaries := make([]tidpresentation.PresentationDefinitionList, 0, len(list))
 	for _, item := range list {
-		if dto, ok := item.Data.(*PresentationDefinitionDTO); ok {
+		if dto, ok := item.Data.(*tidpresentation.PresentationDefinitionDTO); ok {
 			summaries = append(summaries, toSummary(*dto))
 		}
 	}
@@ -102,12 +103,12 @@ func (f *definitionFileBasedStore) ListPresentationDefinitionSummaries(
 // organization unit owns from the file-based store.
 func (f *definitionFileBasedStore) ListPresentationDefinitionSummariesByOUID(
 	ctx context.Context, ouID string,
-) ([]PresentationDefinitionList, error) {
+) ([]tidpresentation.PresentationDefinitionList, error) {
 	summaries, err := f.ListPresentationDefinitionSummaries(ctx)
 	if err != nil {
 		return nil, err
 	}
-	owned := make([]PresentationDefinitionList, 0, len(summaries))
+	owned := make([]tidpresentation.PresentationDefinitionList, 0, len(summaries))
 	for _, summary := range summaries {
 		if summary.OUID == ouID {
 			owned = append(owned, summary)
@@ -120,12 +121,12 @@ func (f *definitionFileBasedStore) ListPresentationDefinitionSummariesByOUID(
 // of a project from the file-based store.
 func (f *definitionFileBasedStore) ListPresentationDefinitionSummariesByProject(
 	ctx context.Context, projectID string,
-) ([]PresentationDefinitionList, error) {
+) ([]tidpresentation.PresentationDefinitionList, error) {
 	summaries, err := f.ListPresentationDefinitionSummaries(ctx)
 	if err != nil {
 		return nil, err
 	}
-	inProject := make([]PresentationDefinitionList, 0, len(summaries))
+	inProject := make([]tidpresentation.PresentationDefinitionList, 0, len(summaries))
 	for _, summary := range summaries {
 		if summary.ProjectID == projectID {
 			inProject = append(inProject, summary)
@@ -147,15 +148,17 @@ func (f *definitionFileBasedStore) CountPresentationDefinitionsByProject(
 }
 
 // List retrieves all presentation definitions from the file-based store.
-func (f *definitionFileBasedStore) ListPresentationDefinitions(_ context.Context) ([]PresentationDefinitionDTO, error) {
+func (f *definitionFileBasedStore) ListPresentationDefinitions(
+	_ context.Context,
+) ([]tidpresentation.PresentationDefinitionDTO, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
 	}
 
-	defs := make([]PresentationDefinitionDTO, 0, len(list))
+	defs := make([]tidpresentation.PresentationDefinitionDTO, 0, len(list))
 	for _, item := range list {
-		if dto, ok := item.Data.(*PresentationDefinitionDTO); ok {
+		if dto, ok := item.Data.(*tidpresentation.PresentationDefinitionDTO); ok {
 			defs = append(defs, *dto)
 		}
 	}
@@ -163,7 +166,10 @@ func (f *definitionFileBasedStore) ListPresentationDefinitions(_ context.Context
 }
 
 // Update is not supported in the file-based store.
-func (f *definitionFileBasedStore) UpdatePresentationDefinition(_ context.Context, _ PresentationDefinitionDTO) error {
+func (f *definitionFileBasedStore) UpdatePresentationDefinition(
+	_ context.Context,
+	_ tidpresentation.PresentationDefinitionDTO,
+) error {
 	return ErrDefinitionIsImmutable
 }
 

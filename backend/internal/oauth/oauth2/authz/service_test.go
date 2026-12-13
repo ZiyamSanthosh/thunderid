@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -432,7 +433,7 @@ func (suite *AuthorizeServiceTestSuite) TestOUQualifiedAuthorize_UnknownAndUnsha
 	suite.mockAuthReqStore.EXPECT().AddRequest(mock.Anything, mock.Anything).Return(testAuthID, nil)
 	var startedFor []string
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).
-		Run(func(ctx context.Context, _ *flowexec.FlowInitContext) {
+		Run(func(ctx context.Context, _ *tidflowexec.FlowInitContext) {
 			startedFor = append(startedFor, sysContext.GetAccessingOUID(ctx))
 		}).
 		Return("", &flowexec.ErrorInvalidOrganizationUnit).Times(2)
@@ -529,9 +530,9 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_Ex
 	suite.mockResourceService.EXPECT().ValidatePermissions(mock.Anything, "rs-api", mock.Anything).
 		Return([]string{}, nil)
 
-	var captured *flowexec.FlowInitContext
+	var captured *tidflowexec.FlowInitContext
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).
-		Run(func(_ context.Context, ic *flowexec.FlowInitContext) { captured = ic }).
+		Run(func(_ context.Context, ic *tidflowexec.FlowInitContext) { captured = ic }).
 		Return("test-flow-id", nil)
 	suite.mockAuthReqStore.EXPECT().AddRequest(mock.Anything, mock.Anything).Return(testAuthID, nil)
 
@@ -552,9 +553,9 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_De
 	suite.mockValidator.On("validateInitialAuthorizationRequest", mock.Anything, mock.Anything, app).
 		Return(false, "", "")
 
-	var captured *flowexec.FlowInitContext
+	var captured *tidflowexec.FlowInitContext
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).
-		Run(func(_ context.Context, ic *flowexec.FlowInitContext) { captured = ic }).
+		Run(func(_ context.Context, ic *tidflowexec.FlowInitContext) { captured = ic }).
 		Return("test-flow-id", nil)
 	suite.mockAuthReqStore.EXPECT().AddRequest(mock.Anything, mock.Anything).Return(testAuthID, nil)
 
@@ -574,9 +575,9 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_St
 	suite.mockValidator.On("validateInitialAuthorizationRequest", mock.Anything, mock.Anything, app).
 		Return(false, "", "")
 
-	var captured *flowexec.FlowInitContext
+	var captured *tidflowexec.FlowInitContext
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).
-		Run(func(_ context.Context, ic *flowexec.FlowInitContext) { captured = ic }).
+		Run(func(_ context.Context, ic *tidflowexec.FlowInitContext) { captured = ic }).
 		Return("test-flow-id", nil)
 	suite.mockAuthReqStore.EXPECT().AddRequest(mock.Anything, mock.Anything).Return(testAuthID, nil)
 
@@ -627,9 +628,9 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_OI
 	suite.mockValidator.On("validateInitialAuthorizationRequest", mock.Anything, mock.Anything, app).
 		Return(false, "", "")
 
-	var captured *flowexec.FlowInitContext
+	var captured *tidflowexec.FlowInitContext
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).
-		Run(func(_ context.Context, ic *flowexec.FlowInitContext) { captured = ic }).
+		Run(func(_ context.Context, ic *tidflowexec.FlowInitContext) { captured = ic }).
 		Return("test-flow-id", nil)
 	suite.mockAuthReqStore.EXPECT().AddRequest(mock.Anything, mock.Anything).Return(testAuthID, nil)
 
@@ -775,7 +776,7 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_Se
 		Return(false, "", "")
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything,
 		mock.AnythingOfType("*flowexec.FlowInitContext")).
-		Run(func(_ context.Context, initContext *flowexec.FlowInitContext) {
+		Run(func(_ context.Context, initContext *tidflowexec.FlowInitContext) {
 			assert.Equal(suite.T(), "test-app-id", initContext.ApplicationID)
 			assert.Equal(suite.T(), string(providers.FlowTypeAuthentication), initContext.FlowType)
 			assert.Equal(suite.T(), "test-client-id", initContext.RuntimeData[flowcm.RuntimeKeyClientID])
@@ -2147,7 +2148,7 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_No
 		Return(false, "", "")
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything,
 		mock.AnythingOfType("*flowexec.FlowInitContext")).
-		Run(func(_ context.Context, initContext *flowexec.FlowInitContext) {
+		Run(func(_ context.Context, initContext *tidflowexec.FlowInitContext) {
 			assert.NotContains(suite.T(), initContext.RuntimeData, flowcm.RuntimeKeyRequestedAuthClasses)
 		}).
 		Return("test-flow-id", nil)
@@ -2167,7 +2168,7 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_Ac
 		Return(false, "", "")
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything,
 		mock.AnythingOfType("*flowexec.FlowInitContext")).
-		Run(func(_ context.Context, initContext *flowexec.FlowInitContext) {
+		Run(func(_ context.Context, initContext *tidflowexec.FlowInitContext) {
 			assert.NotContains(suite.T(), initContext.RuntimeData, flowcm.RuntimeKeyRequestedAuthClasses)
 		}).
 		Return("test-flow-id", nil)
@@ -2197,7 +2198,7 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_Ac
 		Return(false, "", "")
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything,
 		mock.AnythingOfType("*flowexec.FlowInitContext")).
-		Run(func(_ context.Context, initContext *flowexec.FlowInitContext) {
+		Run(func(_ context.Context, initContext *tidflowexec.FlowInitContext) {
 			assert.Equal(suite.T(),
 				[]string{"urn:thunder:acr:generated-code", "urn:thunder:acr:password"},
 				strings.Fields(initContext.RuntimeData[flowcm.RuntimeKeyRequestedAuthClasses]))
@@ -2228,7 +2229,7 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_Ac
 		Return(false, "", "")
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything,
 		mock.AnythingOfType("*flowexec.FlowInitContext")).
-		Run(func(_ context.Context, initContext *flowexec.FlowInitContext) {
+		Run(func(_ context.Context, initContext *tidflowexec.FlowInitContext) {
 			effective := initContext.RuntimeData[flowcm.RuntimeKeyRequestedAuthClasses]
 			assert.Equal(suite.T(), []string{"urn:thunder:acr:password"}, strings.Fields(effective))
 			assert.NotContains(suite.T(), effective, "urn:thunder:acr:biometrics")
@@ -2257,7 +2258,7 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_Ac
 		Return(false, "", "")
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything,
 		mock.AnythingOfType("*flowexec.FlowInitContext")).
-		Run(func(_ context.Context, initContext *flowexec.FlowInitContext) {
+		Run(func(_ context.Context, initContext *tidflowexec.FlowInitContext) {
 			assert.ElementsMatch(suite.T(), defaults,
 				strings.Fields(initContext.RuntimeData[flowcm.RuntimeKeyRequestedAuthClasses]))
 		}).
@@ -2287,7 +2288,7 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_Ac
 		Return(false, "", "")
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything,
 		mock.AnythingOfType("*flowexec.FlowInitContext")).
-		Run(func(_ context.Context, initContext *flowexec.FlowInitContext) {
+		Run(func(_ context.Context, initContext *tidflowexec.FlowInitContext) {
 			assert.Equal(suite.T(),
 				[]string{"urn:thunder:acr:password", "urn:thunder:acr:generated-code"},
 				strings.Fields(initContext.RuntimeData[flowcm.RuntimeKeyRequestedAuthClasses]))
@@ -2315,7 +2316,7 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_Ac
 		Return(false, "", "")
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything,
 		mock.AnythingOfType("*flowexec.FlowInitContext")).
-		Run(func(_ context.Context, initContext *flowexec.FlowInitContext) {
+		Run(func(_ context.Context, initContext *tidflowexec.FlowInitContext) {
 			assert.Equal(suite.T(),
 				"urn:thunder:acr:password",
 				initContext.RuntimeData[flowcm.RuntimeKeyRequestedAuthClasses])
@@ -2764,8 +2765,8 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_Un
 }
 
 func (suite *AuthorizeServiceTestSuite) TestFromFlowSessionData_KeepsTheTimeLeft() {
-	got := fromFlowSessionData([]flowexec.IssuedSessionData{{
-		SessionData: flowexec.SessionData{FlowIdentifier: "77e0937879f72858", SessionHandle: "handle-1"},
+	got := fromFlowSessionData([]tidflowexec.IssuedSessionData{{
+		SessionData: tidflowexec.SessionData{FlowIdentifier: "77e0937879f72858", SessionHandle: "handle-1"},
 		ExpiresIn:   600,
 	}})
 
@@ -2921,7 +2922,7 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_Au
 }
 
 func (suite *AuthorizeServiceTestSuite) runAuthorizationDetailsRequest(
-	msg *OAuthMessage) (authRequestContext, *flowexec.FlowInitContext) {
+	msg *OAuthMessage) (authRequestContext, *tidflowexec.FlowInitContext) {
 	app := suite.testApp()
 	suite.mockInboundClient.EXPECT().GetOAuthClientByClientID(mock.Anything, "test-client-id").Return(app, nil)
 	suite.mockValidator.On("validateInitialAuthorizationRequest", mock.Anything, mock.Anything, app).
@@ -2936,9 +2937,9 @@ func (suite *AuthorizeServiceTestSuite) runAuthorizationDetailsRequest(
 	suite.mockAuthReqStore.EXPECT().AddRequest(mock.Anything, mock.Anything).
 		Run(func(_ context.Context, value authRequestContext) { storedCtx = value }).
 		Return(testAuthID, nil)
-	var captured *flowexec.FlowInitContext
+	var captured *tidflowexec.FlowInitContext
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).
-		Run(func(_ context.Context, ic *flowexec.FlowInitContext) { captured = ic }).
+		Run(func(_ context.Context, ic *tidflowexec.FlowInitContext) { captured = ic }).
 		Return("test-flow-id", nil)
 
 	svc := suite.newService()
@@ -2958,9 +2959,9 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_No
 	suite.mockValidator.On("validateInitialAuthorizationRequest", mock.Anything, mock.Anything, app).
 		Return(false, "", "")
 	suite.mockAuthReqStore.EXPECT().AddRequest(mock.Anything, mock.Anything).Return(testAuthID, nil)
-	var captured *flowexec.FlowInitContext
+	var captured *tidflowexec.FlowInitContext
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).
-		Run(func(_ context.Context, ic *flowexec.FlowInitContext) { captured = ic }).
+		Run(func(_ context.Context, ic *tidflowexec.FlowInitContext) { captured = ic }).
 		Return("test-flow-id", nil)
 	authzDetails := authzdetailprovidermock.NewAuthorizationDetailProviderMock(suite.T())
 
@@ -3046,9 +3047,9 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_PA
 	app := suite.testApp()
 	suite.mockInboundClient.EXPECT().GetOAuthClientByClientID(mock.Anything, "test-client-id").Return(app, nil)
 	suite.mockAuthReqStore.EXPECT().AddRequest(mock.Anything, mock.Anything).Return(testAuthID, nil)
-	var captured *flowexec.FlowInitContext
+	var captured *tidflowexec.FlowInitContext
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).
-		Run(func(_ context.Context, ic *flowexec.FlowInitContext) { captured = ic }).
+		Run(func(_ context.Context, ic *tidflowexec.FlowInitContext) { captured = ic }).
 		Return("test-flow-id", nil)
 	authzDetails := authzdetailprovidermock.NewAuthorizationDetailProviderMock(suite.T())
 	authzDetails.EXPECT().PrepareAuthorizationDetails(mock.Anything, json.RawMessage(svcAuthorizationDetails)).
@@ -3100,7 +3101,7 @@ func encodedPreparedDetails() string {
 	return string(encoded)
 }
 
-func (suite *AuthorizeServiceTestSuite) assertPreparedDetailsSeeded(captured *flowexec.FlowInitContext) {
+func (suite *AuthorizeServiceTestSuite) assertPreparedDetailsSeeded(captured *tidflowexec.FlowInitContext) {
 	assert.Equal(suite.T(), encodedPreparedDetails(),
 		captured.RuntimeData[flowcm.RuntimeKeyRequestedAuthorizationDetails])
 }
@@ -3208,14 +3209,14 @@ func (suite *AuthorizeServiceTestSuite) metadataDocumentApp(redirectURI string) 
 
 // initiateStandardRequest sends an authorization request for app and returns the flow it starts.
 func (suite *AuthorizeServiceTestSuite) initiateStandardRequest(
-	app *providers.OAuthClient, redirectURI string) *flowexec.FlowInitContext {
+	app *providers.OAuthClient, redirectURI string) *tidflowexec.FlowInitContext {
 	suite.mockInboundClient.EXPECT().GetOAuthClientByClientID(mock.Anything, app.ClientID).Return(app, nil)
 	suite.mockValidator.On("validateInitialAuthorizationRequest", mock.Anything, mock.Anything, app).
 		Return(false, "", "")
 	suite.mockAuthReqStore.EXPECT().AddRequest(mock.Anything, mock.Anything).Return(testAuthID, nil)
-	var captured *flowexec.FlowInitContext
+	var captured *tidflowexec.FlowInitContext
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).
-		Run(func(_ context.Context, ic *flowexec.FlowInitContext) { captured = ic }).
+		Run(func(_ context.Context, ic *tidflowexec.FlowInitContext) { captured = ic }).
 		Return("test-flow-id", nil)
 
 	msg := suite.testMsg()
@@ -3267,9 +3268,9 @@ func (suite *AuthorizeServiceTestSuite) TestHandleInitialAuthorizationRequest_PA
 	app := suite.metadataDocumentApp(redirectURI)
 	suite.mockInboundClient.EXPECT().GetOAuthClientByClientID(mock.Anything, app.ClientID).Return(app, nil)
 	suite.mockAuthReqStore.EXPECT().AddRequest(mock.Anything, mock.Anything).Return(testAuthID, nil)
-	var captured *flowexec.FlowInitContext
+	var captured *tidflowexec.FlowInitContext
 	suite.mockFlowExecService.EXPECT().InitiateFlow(mock.Anything, mock.Anything).
-		Run(func(_ context.Context, ic *flowexec.FlowInitContext) { captured = ic }).
+		Run(func(_ context.Context, ic *tidflowexec.FlowInitContext) { captured = ic }).
 		Return("test-flow-id", nil)
 
 	svc := suite.newService()

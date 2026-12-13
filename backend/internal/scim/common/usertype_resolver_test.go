@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/entitytype"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/entitytypemock"
 )
@@ -31,8 +32,8 @@ func TestUsertypeResolverTestSuite(t *testing.T) {
 func (suite *UsertypeResolverTestSuite) TestResolveCoreUserType_ConfiguredID_ResolvesToThatType() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityType", mock.Anything, entitytype.TypeCategoryUser, "type-employee", false).
-		Return(&entitytype.EntityType{ID: "type-employee", Handle: "employee", DisplayName: "Employee Staff"},
+	mockET.On("GetEntityType", mock.Anything, tidentitytype.TypeCategoryUser, "type-employee", false).
+		Return(&tidentitytype.EntityType{ID: "type-employee", Handle: "employee", DisplayName: "Employee Staff"},
 			(*tidcommon.ServiceError)(nil))
 
 	name, svcErr := ResolveCoreUserType(context.Background(), mockET, "type-employee")
@@ -46,8 +47,8 @@ func (suite *UsertypeResolverTestSuite) TestResolveCoreUserType_ConfiguredID_Res
 func (suite *UsertypeResolverTestSuite) TestResolveCoreUserType_ConfiguredID_NotFound_ReturnsError() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityType", mock.Anything, entitytype.TypeCategoryUser, "missing-id", false).
-		Return((*entitytype.EntityType)(nil), &entitytype.ErrorUserTypeNotFound)
+	mockET.On("GetEntityType", mock.Anything, tidentitytype.TypeCategoryUser, "missing-id", false).
+		Return((*tidentitytype.EntityType)(nil), &entitytype.ErrorUserTypeNotFound)
 
 	name, svcErr := ResolveCoreUserType(context.Background(), mockET, "missing-id")
 
@@ -60,10 +61,10 @@ func (suite *UsertypeResolverTestSuite) TestResolveCoreUserType_ConfiguredID_Not
 func (suite *UsertypeResolverTestSuite) TestResolveCoreUserType_Unset_SingleUserType_FallsBack() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, 0, false).
-		Return(&entitytype.EntityTypeListResponse{
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, 0, false).
+		Return(&tidentitytype.EntityTypeListResponse{
 			TotalResults: 1,
-			Types: []entitytype.EntityTypeListItem{
+			Types: []tidentitytype.EntityTypeListItem{
 				{Handle: "employee", DisplayName: "Employee Staff", OUID: "ou-1"},
 			},
 		}, (*tidcommon.ServiceError)(nil))
@@ -80,10 +81,10 @@ func (suite *UsertypeResolverTestSuite) TestResolveCoreUserType_Unset_SingleUser
 func (suite *UsertypeResolverTestSuite) TestResolveCoreUserType_Unset_MultipleUserTypes_ReturnsMissingCustomSchema() {
 	t := suite.T()
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, mock.Anything, 0, false).
-		Return(&entitytype.EntityTypeListResponse{
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, 0, false).
+		Return(&tidentitytype.EntityTypeListResponse{
 			TotalResults: 2,
-			Types: []entitytype.EntityTypeListItem{
+			Types: []tidentitytype.EntityTypeListItem{
 				{Handle: "employee", OUID: "ou-1"},
 				{Handle: "contractor", OUID: "ou-2"},
 			},

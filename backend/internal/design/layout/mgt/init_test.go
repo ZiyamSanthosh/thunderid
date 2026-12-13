@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"testing"
 
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/assert"
@@ -28,17 +29,19 @@ func TestLayoutInitTestSuite(t *testing.T) {
 func (suite *LayoutInitTestSuite) TestRegisterRoutes() {
 	mux := http.NewServeMux()
 	mockSvc := &mockLayoutService{
-		getLayoutListFunc: func(limit, offset int) (*LayoutList, *tidcommon.ServiceError) {
-			return &LayoutList{Layouts: []Layout{}, Links: []Link{}}, nil
+		getLayoutListFunc: func(limit, offset int) (*tidlayout.LayoutList, *tidcommon.ServiceError) {
+			return &tidlayout.LayoutList{Layouts: []tidlayout.Layout{}, Links: []tidlayout.Link{}}, nil
 		},
-		createLayoutFunc: func(layout CreateLayoutRequestWithID) (*Layout, *tidcommon.ServiceError) {
-			return &Layout{}, nil
+		createLayoutFunc: func(layout tidlayout.CreateLayoutRequestWithID) (*tidlayout.Layout,
+			*tidcommon.ServiceError) {
+			return &tidlayout.Layout{}, nil
 		},
-		getLayoutFunc: func(id string) (*Layout, *tidcommon.ServiceError) {
-			return &Layout{}, nil
+		getLayoutFunc: func(id string) (*tidlayout.Layout, *tidcommon.ServiceError) {
+			return &tidlayout.Layout{}, nil
 		},
-		updateLayoutFunc: func(id string, layout UpdateLayoutRequest) (*Layout, *tidcommon.ServiceError) {
-			return &Layout{}, nil
+		updateLayoutFunc: func(id string, layout tidlayout.UpdateLayoutRequest) (*tidlayout.Layout,
+			*tidcommon.ServiceError) {
+			return &tidlayout.Layout{}, nil
 		},
 		deleteLayoutFunc: func(id string) *tidcommon.ServiceError {
 			return nil

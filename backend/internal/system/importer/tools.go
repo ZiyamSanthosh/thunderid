@@ -8,6 +8,8 @@ import (
 	"fmt"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
 )
 
 // RegisterMCPTools registers the import as an MCP tool that answers as POST /import does.
@@ -19,8 +21,8 @@ func RegisterMCPTools(server *mcp.Server, service ImportServiceInterface) {
 			`resource in content, filling its placeholders from variables, and remove the resources in deletions. ` +
 			`Run it with dryRun first and show the user what it would change.`,
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: &destructive},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ImportRequest) (
-		*mcp.CallToolResult, *ImportResponse, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in tidimporter.ImportRequest) (
+		*mcp.CallToolResult, *tidimporter.ImportResponse, error) {
 		imported, svcErr := service.ImportResources(ctx, &in)
 		if svcErr != nil {
 			reason := svcErr.ErrorDescription.DefaultValue

@@ -14,6 +14,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -25,16 +26,16 @@ const (
 // resolverSetup says what a PermissionResolverMock answers. entities and roles answer per ID where a test needs it,
 // and delimiters left nil reports every resource server named as ":"-delimited, as the system one is.
 type resolverSetup struct {
-	entityPerms security.PermissionSet
+	entityPerms tidservices.PermissionSet
 	entityErr   error
-	entities    map[string]security.PermissionSet
+	entities    map[string]tidservices.PermissionSet
 
-	groupPerms security.PermissionSet
+	groupPerms tidservices.PermissionSet
 	groupErr   error
 
-	rolePerms security.PermissionSet
+	rolePerms tidservices.PermissionSet
 	roleErr   error
-	roles     map[string]security.PermissionSet
+	roles     map[string]tidservices.PermissionSet
 
 	delimiters map[string]string
 }
@@ -42,7 +43,7 @@ type resolverSetup struct {
 // newResolver returns a PermissionResolverMock answering as setup says, so tests can count the lookups it took.
 func newResolver(t *testing.T, setup resolverSetup) *PermissionResolverMock {
 	resolver := NewPermissionResolverMock(t)
-	entity := func(_ context.Context, entityID string) (security.PermissionSet, error) {
+	entity := func(_ context.Context, entityID string) (tidservices.PermissionSet, error) {
 		if setup.entityErr != nil {
 			return nil, setup.entityErr
 		}
@@ -55,7 +56,7 @@ func newResolver(t *testing.T, setup resolverSetup) *PermissionResolverMock {
 	resolver.EXPECT().ResolveHeldByEntity(mock.Anything, mock.Anything).RunAndReturn(entity).Maybe()
 	resolver.EXPECT().ResolveForGroup(mock.Anything, mock.Anything).Return(setup.groupPerms, setup.groupErr).Maybe()
 	resolver.EXPECT().ResolveForRole(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, roleID string) (security.PermissionSet, error) {
+		func(_ context.Context, roleID string) (tidservices.PermissionSet, error) {
 			if setup.roles != nil {
 				return setup.roles[roleID], setup.roleErr
 			}
@@ -189,10 +190,10 @@ func TestCanGrantMembership_Coverage(t *testing.T) {
 	// write, which the assistant does not hold, so adding anyone to it is refused.
 	t.Run("AssistantCannotAddAnyoneToLibrarianGroup", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			groupPerms: security.PermissionSet{
+			groupPerms: tidservices.PermissionSet{
 				escRSSystem: {"system:user", "system:group"},
 			},
-			entityPerms: security.PermissionSet{
+			entityPerms: tidservices.PermissionSet{
 				escRSSystem: {"system:group", "system:user:view"},
 			},
 		})
@@ -208,8 +209,8 @@ func TestCanGrantMembership_Coverage(t *testing.T) {
 	// Self-assignment is the same comparison; the guard never branches on who benefits.
 	t.Run("AssistantCannotAddSelfEither", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			groupPerms:  security.PermissionSet{escRSSystem: {"system:user"}},
-			entityPerms: security.PermissionSet{escRSSystem: {"system:group", "system:user:view"}},
+			groupPerms:  tidservices.PermissionSet{escRSSystem: {"system:user"}},
+			entityPerms: tidservices.PermissionSet{escRSSystem: {"system:group", "system:user:view"}},
 		})
 		svc := newGuardService(resolver)
 
@@ -222,8 +223,8 @@ func TestCanGrantMembership_Coverage(t *testing.T) {
 
 	t.Run("GrantOfExactlyWhatTheCallerHoldsIsAllowed", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			groupPerms:  security.PermissionSet{escRSSystem: {"system:group"}},
-			entityPerms: security.PermissionSet{escRSSystem: {"system:group", "system:user:view"}},
+			groupPerms:  tidservices.PermissionSet{escRSSystem: {"system:group"}},
+			entityPerms: tidservices.PermissionSet{escRSSystem: {"system:group", "system:user:view"}},
 		})
 		svc := newGuardService(resolver)
 
@@ -235,8 +236,8 @@ func TestCanGrantMembership_Coverage(t *testing.T) {
 
 	t.Run("GrantOfAChildScopeOfWhatTheCallerHoldsIsAllowed", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			groupPerms:  security.PermissionSet{escRSSystem: {"system:group:view"}},
-			entityPerms: security.PermissionSet{escRSSystem: {"system:group"}},
+			groupPerms:  tidservices.PermissionSet{escRSSystem: {"system:group:view"}},
+			entityPerms: tidservices.PermissionSet{escRSSystem: {"system:group"}},
 		})
 		svc := newGuardService(resolver)
 
@@ -248,7 +249,7 @@ func TestCanGrantMembership_Coverage(t *testing.T) {
 
 	// Most groups carry no roles. This is the hot path and must not resolve the caller at all.
 	t.Run("GroupConferringNothingIsAllowedWithoutResolvingTheCaller", func(t *testing.T) {
-		resolver := newResolver(t, resolverSetup{groupPerms: security.PermissionSet{}})
+		resolver := newResolver(t, resolverSetup{groupPerms: tidservices.PermissionSet{}})
 		svc := newGuardService(resolver)
 
 		svcErr := svc.CanGrantMembership(callerWith("david", "system:group"),
@@ -261,7 +262,7 @@ func TestCanGrantMembership_Coverage(t *testing.T) {
 
 	t.Run("GroupWithEmptyPermissionListsCountsAsConferringNothing", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			groupPerms: security.PermissionSet{escRSSystem: {}, escRSPayroll: {}},
+			groupPerms: tidservices.PermissionSet{escRSSystem: {}, escRSPayroll: {}},
 		})
 		svc := newGuardService(resolver)
 
@@ -276,8 +277,8 @@ func TestCanGrantMembership_Coverage(t *testing.T) {
 	// business resource server, so a non-root caller cannot use it to grant there.
 	t.Run("PermissionsDoNotCoverAcrossResourceServers", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			groupPerms:  security.PermissionSet{escRSPayroll: {"payroll:read"}},
-			entityPerms: security.PermissionSet{escRSSystem: {"system:group", "system:user"}},
+			groupPerms:  tidservices.PermissionSet{escRSPayroll: {"payroll:read"}},
+			entityPerms: tidservices.PermissionSet{escRSSystem: {"system:group", "system:user"}},
 		})
 		svc := newGuardService(resolver)
 
@@ -290,11 +291,11 @@ func TestCanGrantMembership_Coverage(t *testing.T) {
 
 	t.Run("CoverageAcrossMultipleResourceServersIsAllowedWhenAllAreHeld", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			groupPerms: security.PermissionSet{
+			groupPerms: tidservices.PermissionSet{
 				escRSSystem:  {"system:group"},
 				escRSPayroll: {"payroll:read"},
 			},
-			entityPerms: security.PermissionSet{
+			entityPerms: tidservices.PermissionSet{
 				escRSSystem:  {"system:group"},
 				escRSPayroll: {"payroll"},
 			},
@@ -309,8 +310,8 @@ func TestCanGrantMembership_Coverage(t *testing.T) {
 
 	t.Run("RolesUseTheSameComparison", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			rolePerms:   security.PermissionSet{escRSSystem: {"system"}},
-			entityPerms: security.PermissionSet{escRSSystem: {"system:group"}},
+			rolePerms:   tidservices.PermissionSet{escRSSystem: {"system"}},
+			entityPerms: tidservices.PermissionSet{escRSSystem: {"system:group"}},
 		})
 		svc := newGuardService(resolver)
 
@@ -345,7 +346,7 @@ func TestCanGrantMembership_FailuresAreRefusals(t *testing.T) {
 
 	t.Run("CallerLookupErrorIsRefused", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			groupPerms: security.PermissionSet{escRSSystem: {"system:user"}},
+			groupPerms: tidservices.PermissionSet{escRSSystem: {"system:user"}},
 			entityErr:  errors.New("database unavailable"),
 		})
 		svc := newGuardService(resolver)
@@ -360,8 +361,8 @@ func TestCanGrantMembership_FailuresAreRefusals(t *testing.T) {
 	// A caller whose subject does not resolve to a local principal holds nothing we can verify.
 	t.Run("CallerWithNoResolvablePermissionsIsRefused", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			groupPerms:  security.PermissionSet{escRSSystem: {"system:user"}},
-			entityPerms: security.PermissionSet{},
+			groupPerms:  tidservices.PermissionSet{escRSSystem: {"system:user"}},
+			entityPerms: tidservices.PermissionSet{},
 		})
 		svc := newGuardService(resolver)
 
@@ -374,7 +375,7 @@ func TestCanGrantMembership_FailuresAreRefusals(t *testing.T) {
 
 	t.Run("UnauthenticatedCallerIsRefused", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			groupPerms: security.PermissionSet{escRSSystem: {"system:user"}},
+			groupPerms: tidservices.PermissionSet{escRSSystem: {"system:user"}},
 		})
 		svc := newGuardService(resolver)
 
@@ -395,7 +396,7 @@ func TestCanGrantPermissions(t *testing.T) {
 		svc := newGuardService(newResolver(t, resolverSetup{}))
 
 		svcErr := svc.CanGrantPermissions(security.WithRuntimeContext(context.Background()),
-			security.PermissionSet{escRSSystem: {"system"}})
+			tidservices.PermissionSet{escRSSystem: {"system"}})
 
 		assert.Nil(t, svcErr)
 	})
@@ -404,7 +405,7 @@ func TestCanGrantPermissions(t *testing.T) {
 		svc := newGuardService(nil)
 
 		svcErr := svc.CanGrantPermissions(callerWith("user1", "system:group"),
-			security.PermissionSet{escRSSystem: {"system:group"}})
+			tidservices.PermissionSet{escRSSystem: {"system:group"}})
 
 		require.NotNil(t, svcErr)
 		assert.Equal(t, tidcommon.InternalServerError.Code, svcErr.Code)
@@ -415,7 +416,7 @@ func TestCanGrantPermissions(t *testing.T) {
 		svc := newGuardService(resolver)
 
 		svcErr := svc.CanGrantPermissions(callerWith("admin", "system"),
-			security.PermissionSet{escRSPayroll: {"payroll:write"}})
+			tidservices.PermissionSet{escRSPayroll: {"payroll:write"}})
 
 		assert.Nil(t, svcErr)
 		assert.Zero(t, entityCalls(resolver))
@@ -425,12 +426,12 @@ func TestCanGrantPermissions(t *testing.T) {
 	// adding someone to a group that confers it.
 	t.Run("CallerCannotDefineARoleExceedingItsOwnPermissions", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			entityPerms: security.PermissionSet{escRSSystem: {"system:group"}},
+			entityPerms: tidservices.PermissionSet{escRSSystem: {"system:group"}},
 		})
 		svc := newGuardService(resolver)
 
 		svcErr := svc.CanGrantPermissions(callerWith("david", "system:group"),
-			security.PermissionSet{escRSSystem: {"system:user"}})
+			tidservices.PermissionSet{escRSSystem: {"system:user"}})
 
 		require.NotNil(t, svcErr)
 		assert.Equal(t, ErrorGrantNotPermitted.Code, svcErr.Code)
@@ -440,7 +441,7 @@ func TestCanGrantPermissions(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{})
 		svc := newGuardService(resolver)
 
-		svcErr := svc.CanGrantPermissions(callerWith("david", "system:group"), security.PermissionSet{})
+		svcErr := svc.CanGrantPermissions(callerWith("david", "system:group"), tidservices.PermissionSet{})
 
 		assert.Nil(t, svcErr)
 		assert.Zero(t, entityCalls(resolver))
@@ -450,12 +451,12 @@ func TestCanGrantPermissions(t *testing.T) {
 	// letting it through.
 	t.Run("MalformedGrantIsRefused", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			entityPerms: security.PermissionSet{escRSSystem: {"system"}},
+			entityPerms: tidservices.PermissionSet{escRSSystem: {"system"}},
 		})
 		svc := newGuardService(resolver)
 
 		svcErr := svc.CanGrantPermissions(callerWith("david", "system:group"),
-			security.PermissionSet{escRSSystem: {""}})
+			tidservices.PermissionSet{escRSSystem: {""}})
 
 		require.NotNil(t, svcErr)
 		assert.Equal(t, ErrorGrantNotPermitted.Code, svcErr.Code)
@@ -468,7 +469,7 @@ func TestCanGrantPermissions(t *testing.T) {
 
 func TestSetPermissionResolver(t *testing.T) {
 	t.Run("NilResolverDoesNotClearAnInjectedOne", func(t *testing.T) {
-		resolver := newResolver(t, resolverSetup{groupPerms: security.PermissionSet{}})
+		resolver := newResolver(t, resolverSetup{groupPerms: tidservices.PermissionSet{}})
 		svc := newGuardService(resolver)
 
 		svc.SetPermissionResolver(nil)
@@ -486,16 +487,16 @@ func TestSetPermissionResolver(t *testing.T) {
 func TestGrantsNothing(t *testing.T) {
 	tests := []struct {
 		name    string
-		granted security.PermissionSet
+		granted tidservices.PermissionSet
 		want    bool
 	}{
 		{name: "Nil", granted: nil, want: true},
-		{name: "Empty", granted: security.PermissionSet{}, want: true},
-		{name: "AllEmptyLists", granted: security.PermissionSet{escRSSystem: {}}, want: true},
-		{name: "OnePermission", granted: security.PermissionSet{escRSSystem: {"system"}}, want: false},
+		{name: "Empty", granted: tidservices.PermissionSet{}, want: true},
+		{name: "AllEmptyLists", granted: tidservices.PermissionSet{escRSSystem: {}}, want: true},
+		{name: "OnePermission", granted: tidservices.PermissionSet{escRSSystem: {"system"}}, want: false},
 		{
 			name:    "OneNonEmptyAmongEmpties",
-			granted: security.PermissionSet{escRSSystem: {}, escRSPayroll: {"payroll:read"}},
+			granted: tidservices.PermissionSet{escRSSystem: {}, escRSPayroll: {"payroll:read"}},
 			want:    false,
 		},
 	}
@@ -512,8 +513,8 @@ func TestGrantableMemberships(t *testing.T) {
 	// resolved once for the whole list.
 	t.Run("NonRootCallerGetsOnlyTheRolesItCovers", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			entityPerms: security.PermissionSet{escRSSystem: {"system:user"}},
-			roles: map[string]security.PermissionSet{
+			entityPerms: tidservices.PermissionSet{escRSSystem: {"system:user"}},
+			roles: map[string]tidservices.PermissionSet{
 				"user-admin":    {escRSSystem: {"system:user"}},
 				"payroll-admin": {escRSPayroll: {"payroll:write"}},
 				"empty":         {},
@@ -546,7 +547,7 @@ func TestGrantableMemberships(t *testing.T) {
 	})
 
 	t.Run("AnUnauthenticatedCallerGetsOnlyRolesConferringNothing", func(t *testing.T) {
-		resolver := newResolver(t, resolverSetup{roles: map[string]security.PermissionSet{
+		resolver := newResolver(t, resolverSetup{roles: map[string]tidservices.PermissionSet{
 			"user-admin": {escRSSystem: {"system:user"}},
 			"empty":      {},
 		}})
@@ -575,7 +576,7 @@ func TestGrantableMemberships(t *testing.T) {
 		for name, setup := range map[string]resolverSetup{
 			"caller": {
 				entityErr: errors.New("store down"),
-				roles:     map[string]security.PermissionSet{"user-admin": {escRSSystem: {"system:user"}}},
+				roles:     map[string]tidservices.PermissionSet{"user-admin": {escRSSystem: {"system:user"}}},
 			},
 			"role": {roleErr: errors.New("store down")},
 		} {
@@ -605,13 +606,13 @@ func TestGrantableMemberships(t *testing.T) {
 // Missing metadata must not enable parent coverage.
 func TestCanGrantPermissions_ExactWhenMatchingMetadataIsUnavailable(t *testing.T) {
 	resolver := newResolver(t, resolverSetup{
-		entityPerms: security.PermissionSet{escRSSystem: {"reservations"}},
+		entityPerms: tidservices.PermissionSet{escRSSystem: {"reservations"}},
 		delimiters:  map[string]string{},
 	})
 	svc := newGuardService(resolver)
 
 	svcErr := svc.CanGrantPermissions(callerWith("david", "system:group"),
-		security.PermissionSet{escRSSystem: {"reservations:create"}})
+		tidservices.PermissionSet{escRSSystem: {"reservations:create"}})
 
 	require.NotNil(t, svcErr)
 	assert.Equal(t, ErrorGrantNotPermitted.Code, svcErr.Code)
@@ -620,13 +621,13 @@ func TestCanGrantPermissions_ExactWhenMatchingMetadataIsUnavailable(t *testing.T
 // A resolved delimiter can represent enabled hierarchy or legacy delegation.
 func TestCanGrantPermissions_CoveredByResolvedDelimiter(t *testing.T) {
 	resolver := newResolver(t, resolverSetup{
-		entityPerms: security.PermissionSet{escRSSystem: {"reservations"}},
+		entityPerms: tidservices.PermissionSet{escRSSystem: {"reservations"}},
 		delimiters:  map[string]string{escRSSystem: ":"},
 	})
 	svc := newGuardService(resolver)
 
 	svcErr := svc.CanGrantPermissions(callerWith("david", "system:group"),
-		security.PermissionSet{escRSSystem: {"reservations:create"}})
+		tidservices.PermissionSet{escRSSystem: {"reservations:create"}})
 
 	assert.Nil(t, svcErr)
 }
@@ -645,8 +646,8 @@ func TestGrantableMemberships_UsesResolvedDelimiters(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			resolver := newResolver(t, resolverSetup{
-				entityPerms: security.PermissionSet{tc.server: {tc.held}},
-				rolePerms:   security.PermissionSet{tc.server: {tc.required}},
+				entityPerms: tidservices.PermissionSet{tc.server: {tc.held}},
+				rolePerms:   tidservices.PermissionSet{tc.server: {tc.required}},
 				delimiters:  tc.delimiters,
 			})
 			service := newGuardService(resolver)
@@ -682,10 +683,10 @@ func TestCanControlEntity(t *testing.T) {
 	// counts every assignment.
 	t.Run("ComparesEverythingTheEntityHoldsWithWhatTheCallerMayUse", func(t *testing.T) {
 		resolver := NewPermissionResolverMock(t)
-		resolver.EXPECT().ResolveHeldByEntity(mock.Anything, "bob").Return(security.PermissionSet{
+		resolver.EXPECT().ResolveHeldByEntity(mock.Anything, "bob").Return(tidservices.PermissionSet{
 			escRSSystem: {"system:user:view"}, escRSPayroll: {"payroll:write"},
 		}, nil).Once()
-		resolver.EXPECT().ResolveForEntity(mock.Anything, "david").Return(security.PermissionSet{
+		resolver.EXPECT().ResolveForEntity(mock.Anything, "david").Return(tidservices.PermissionSet{
 			escRSSystem: {"system:user"},
 		}, nil).Once()
 		resolver.EXPECT().ResolveDelimiters(mock.Anything, mock.Anything).Return(map[string]string{}).Maybe()
@@ -699,7 +700,7 @@ func TestCanControlEntity(t *testing.T) {
 
 	t.Run("AssistantCannotControlAdministratorEntity", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			entities: map[string]security.PermissionSet{
+			entities: map[string]tidservices.PermissionSet{
 				"david": {escRSSystem: {"system:user:update"}},
 				"admin": {escRSSystem: {"system:user", "system:group"}},
 			},
@@ -715,7 +716,7 @@ func TestCanControlEntity(t *testing.T) {
 
 	t.Run("AdminCanControlEntityWhosePermissionsAreCovered", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			entities: map[string]security.PermissionSet{
+			entities: map[string]tidservices.PermissionSet{
 				"admin": {escRSSystem: {"system:user"}},
 				"bob":   {escRSSystem: {"system:user:view"}},
 			},
@@ -730,7 +731,7 @@ func TestCanControlEntity(t *testing.T) {
 
 	t.Run("AdminCanControlUnprivilegedEntityConferringNothing", func(t *testing.T) {
 		resolver := newResolver(t, resolverSetup{
-			entities: map[string]security.PermissionSet{
+			entities: map[string]tidservices.PermissionSet{
 				"admin":   {escRSSystem: {"system:user"}},
 				"regular": {},
 			},

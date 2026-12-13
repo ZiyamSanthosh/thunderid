@@ -16,6 +16,7 @@ import (
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -145,7 +146,7 @@ func (s *scimDiscoveryService) ListSchemas(
 	if remaining > 0 && entityOffset < dynamicTotal {
 		runtimeCtx := security.WithRuntimeContext(ctx)
 		page, svcErr := s.userTypeService.GetEntityTypeList(
-			runtimeCtx, entitytype.TypeCategoryUser, remaining, entityOffset, false,
+			runtimeCtx, tidentitytype.TypeCategoryUser, remaining, entityOffset, false,
 		)
 		if svcErr != nil {
 			s.logger.Error(ctx, "Failed to list user types for SCIM schema page",
@@ -155,7 +156,7 @@ func (s *scimDiscoveryService) ListSchemas(
 
 		for _, item := range page.Types {
 			et, svcErr := s.userTypeService.GetEntityTypeByHandle(
-				runtimeCtx, entitytype.TypeCategoryUser, item.Handle,
+				runtimeCtx, tidentitytype.TypeCategoryUser, item.Handle,
 			)
 			if svcErr != nil {
 				s.logger.Warn(ctx, "Failed to load user type for SCIM schema list, skipping",
@@ -327,7 +328,7 @@ func (s *scimDiscoveryService) listUserTypeHandles(ctx context.Context) ([]strin
 	offset := 0
 	for {
 		page, svcErr := s.userTypeService.GetEntityTypeList(
-			runtimeCtx, entitytype.TypeCategoryUser, serverconst.MaxPageSize, offset, false,
+			runtimeCtx, tidentitytype.TypeCategoryUser, serverconst.MaxPageSize, offset, false,
 		)
 		if svcErr != nil {
 			s.logger.Error(runtimeCtx, "Failed to list user types",
@@ -351,13 +352,13 @@ func (s *scimDiscoveryService) listUserTypeHandles(ctx context.Context) ([]strin
 // resolveCoreUserEntityType resolves the designated core user type and loads its EntityType record.
 func (s *scimDiscoveryService) resolveCoreUserEntityType(
 	ctx context.Context,
-) (*entitytype.EntityType, *tidcommon.ServiceError) {
+) (*tidentitytype.EntityType, *tidcommon.ServiceError) {
 	runtimeCtx := security.WithRuntimeContext(ctx)
 	name, svcErr := scim.ResolveCoreUserType(runtimeCtx, s.userTypeService, s.cfg.CoreUserTypeID)
 	if svcErr != nil {
 		return nil, svcErr
 	}
-	et, svcErr := s.userTypeService.GetEntityTypeByHandle(runtimeCtx, entitytype.TypeCategoryUser, name)
+	et, svcErr := s.userTypeService.GetEntityTypeByHandle(runtimeCtx, tidentitytype.TypeCategoryUser, name)
 	if svcErr != nil {
 		return nil, scim.BuildUserTypeErrorToSCIM(svcErr)
 	}
@@ -367,11 +368,11 @@ func (s *scimDiscoveryService) resolveCoreUserEntityType(
 // resolveCoreUserTypeAndTotal resolves the designated core user type and the total user-type count.
 func (s *scimDiscoveryService) resolveCoreUserTypeAndTotal(
 	ctx context.Context,
-) (*entitytype.EntityType, int, *tidcommon.ServiceError) {
+) (*tidentitytype.EntityType, int, *tidcommon.ServiceError) {
 	runtimeCtx := security.WithRuntimeContext(ctx)
 
 	page, svcErr := s.userTypeService.GetEntityTypeList(
-		runtimeCtx, entitytype.TypeCategoryUser, 1, 0, false,
+		runtimeCtx, tidentitytype.TypeCategoryUser, 1, 0, false,
 	)
 	if svcErr != nil {
 		return nil, 0, scim.BuildUserTypeErrorToSCIM(svcErr)
@@ -379,7 +380,7 @@ func (s *scimDiscoveryService) resolveCoreUserTypeAndTotal(
 
 	if s.cfg.CoreUserTypeID != "" {
 		et, svcErr := s.userTypeService.GetEntityType(
-			runtimeCtx, entitytype.TypeCategoryUser, s.cfg.CoreUserTypeID, false)
+			runtimeCtx, tidentitytype.TypeCategoryUser, s.cfg.CoreUserTypeID, false)
 		if svcErr != nil {
 			s.logger.Debug(ctx, "Core user type unavailable, omitting SCIM core User schema",
 				log.Any("error", scim.BuildUserTypeErrorToSCIM(svcErr)))
@@ -394,7 +395,7 @@ func (s *scimDiscoveryService) resolveCoreUserTypeAndTotal(
 		return nil, page.TotalResults, nil
 	}
 	et, svcErr := s.userTypeService.GetEntityTypeByHandle(
-		runtimeCtx, entitytype.TypeCategoryUser, page.Types[0].Handle,
+		runtimeCtx, tidentitytype.TypeCategoryUser, page.Types[0].Handle,
 	)
 	if svcErr != nil {
 		s.logger.Debug(ctx, "Core user type unavailable, omitting SCIM core User schema",

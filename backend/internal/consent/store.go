@@ -13,15 +13,16 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidconsent "github.com/thunder-id/thunderid/pkg/thunderid/services/consent"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // consentStoreInterface defines the persistence operations for consent records.
 type consentStoreInterface interface {
-	CreateConsent(ctx context.Context, consent *Consent) error
-	GetConsent(ctx context.Context, id string) (*Consent, error)
-	UpdateConsent(ctx context.Context, consent *Consent) error
-	SearchConsents(ctx context.Context, filters ConsentFilter) ([]*Consent, error)
+	CreateConsent(ctx context.Context, consent *tidconsent.Consent) error
+	GetConsent(ctx context.Context, id string) (*tidconsent.Consent, error)
+	UpdateConsent(ctx context.Context, consent *tidconsent.Consent) error
+	SearchConsents(ctx context.Context, filters tidconsent.ConsentFilter) ([]*tidconsent.Consent, error)
 }
 
 // consentStore is the default database-backed implementation of consentStoreInterface.
@@ -53,7 +54,7 @@ func newConsentStore() (consentStoreInterface, providers.Transactioner, error) {
 }
 
 // CreateConsent persists a consent record and its authorization records.
-func (s *consentStore) CreateConsent(ctx context.Context, consent *Consent) error {
+func (s *consentStore) CreateConsent(ctx context.Context, consent *tidconsent.Consent) error {
 	dbClient, err := s.dbProvider.GetRuntimePersistentDBClient()
 	if err != nil {
 		return fmt.Errorf("failed to get database client: %w", err)
@@ -90,7 +91,7 @@ func (s *consentStore) CreateConsent(ctx context.Context, consent *Consent) erro
 }
 
 // GetConsent retrieves a consent record and its authorization records by id.
-func (s *consentStore) GetConsent(ctx context.Context, id string) (*Consent, error) {
+func (s *consentStore) GetConsent(ctx context.Context, id string) (*tidconsent.Consent, error) {
 	dbClient, err := s.dbProvider.GetRuntimePersistentDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)
@@ -120,7 +121,7 @@ func (s *consentStore) GetConsent(ctx context.Context, id string) (*Consent, err
 }
 
 // UpdateConsent updates an existing consent record and replaces its authorization records.
-func (s *consentStore) UpdateConsent(ctx context.Context, consent *Consent) error {
+func (s *consentStore) UpdateConsent(ctx context.Context, consent *tidconsent.Consent) error {
 	dbClient, err := s.dbProvider.GetRuntimePersistentDBClient()
 	if err != nil {
 		return fmt.Errorf("failed to get database client: %w", err)
@@ -163,7 +164,10 @@ func (s *consentStore) UpdateConsent(ctx context.Context, consent *Consent) erro
 }
 
 // SearchConsents retrieves consent records matching the given filters, each with its authorizations.
-func (s *consentStore) SearchConsents(ctx context.Context, filters ConsentFilter) ([]*Consent, error) {
+func (s *consentStore) SearchConsents(
+	ctx context.Context,
+	filters tidconsent.ConsentFilter,
+) ([]*tidconsent.Consent, error) {
 	dbClient, err := s.dbProvider.GetRuntimePersistentDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)
@@ -175,7 +179,7 @@ func (s *consentStore) SearchConsents(ctx context.Context, filters ConsentFilter
 		return nil, fmt.Errorf("failed to execute search query: %w", err)
 	}
 
-	consents := make([]*Consent, 0, len(results))
+	consents := make([]*tidconsent.Consent, 0, len(results))
 	consentIDs := make([]string, 0, len(results))
 	for _, row := range results {
 		consent, err := buildConsentFromResultRow(row)
@@ -203,7 +207,7 @@ func (s *consentStore) SearchConsents(ctx context.Context, filters ConsentFilter
 
 func (s *consentStore) insertAuthorizations(
 	ctx context.Context, dbClient provider.DBClientInterface, consentID string,
-	authorizations []ConsentAuthorization,
+	authorizations []tidconsent.ConsentAuthorization,
 ) error {
 	if len(authorizations) == 0 {
 		return nil
@@ -220,14 +224,14 @@ func (s *consentStore) insertAuthorizations(
 // grouped by consent ID.
 func (s *consentStore) getAuthorizations(
 	ctx context.Context, dbClient provider.DBClientInterface, consentIDs []string,
-) (map[string][]ConsentAuthorization, error) {
+) (map[string][]tidconsent.ConsentAuthorization, error) {
 	query, args := buildGetConsentAuthorizationsQuery(consentIDs, s.scope(ctx))
 	results, err := dbClient.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get consent authorizations: %w", err)
 	}
 
-	authorizationsByConsent := make(map[string][]ConsentAuthorization)
+	authorizationsByConsent := make(map[string][]tidconsent.ConsentAuthorization)
 	for _, row := range results {
 		consentID, err := parseStringColumn(row, "consent_id")
 		if err != nil {
@@ -244,7 +248,7 @@ func (s *consentStore) getAuthorizations(
 }
 
 // buildConsentFromResultRow constructs a Consent (without authorizations) from a database result row.
-func buildConsentFromResultRow(row map[string]interface{}) (*Consent, error) {
+func buildConsentFromResultRow(row map[string]interface{}) (*tidconsent.Consent, error) {
 	id, err := parseStringColumn(row, "id")
 	if err != nil {
 		return nil, err
@@ -268,10 +272,10 @@ func buildConsentFromResultRow(row map[string]interface{}) (*Consent, error) {
 		return nil, err
 	}
 
-	return &Consent{
+	return &tidconsent.Consent{
 		ID:           id,
 		GroupID:      groupID,
-		Status:       ConsentStatus(status),
+		Status:       tidconsent.ConsentStatus(status),
 		ValidityTime: validityTime,
 		Purposes:     purposes,
 		Properties:   unmarshalProperties(row["properties"]),
@@ -279,40 +283,40 @@ func buildConsentFromResultRow(row map[string]interface{}) (*Consent, error) {
 }
 
 // buildAuthorizationFromResultRow constructs a ConsentAuthorization from a database result row.
-func buildAuthorizationFromResultRow(row map[string]interface{}) (ConsentAuthorization, error) {
+func buildAuthorizationFromResultRow(row map[string]interface{}) (tidconsent.ConsentAuthorization, error) {
 	id, err := parseStringColumn(row, "id")
 	if err != nil {
-		return ConsentAuthorization{}, err
+		return tidconsent.ConsentAuthorization{}, err
 	}
 	userID, err := parseStringColumn(row, "user_id")
 	if err != nil {
-		return ConsentAuthorization{}, err
+		return tidconsent.ConsentAuthorization{}, err
 	}
 	authorizationType, err := parseStringColumn(row, "type")
 	if err != nil {
-		return ConsentAuthorization{}, err
+		return tidconsent.ConsentAuthorization{}, err
 	}
 	status, err := parseStringColumn(row, "status")
 	if err != nil {
-		return ConsentAuthorization{}, err
+		return tidconsent.ConsentAuthorization{}, err
 	}
 
 	updatedTime, err := parseUnixColumn(row, "updated_time")
 	if err != nil {
-		return ConsentAuthorization{}, err
+		return tidconsent.ConsentAuthorization{}, err
 	}
 
-	return ConsentAuthorization{
+	return tidconsent.ConsentAuthorization{
 		ID:          id,
 		UserID:      userID,
-		Type:        ConsentAuthorizationType(authorizationType),
-		Status:      ConsentAuthorizationStatus(status),
+		Type:        tidconsent.ConsentAuthorizationType(authorizationType),
+		Status:      tidconsent.ConsentAuthorizationStatus(status),
 		UpdatedTime: updatedTime,
 	}, nil
 }
 
 // marshalPurposes serializes the per-element approval decisions for storage in the PURPOSES column.
-func marshalPurposes(purposes []ConsentPurposeItem) (string, error) {
+func marshalPurposes(purposes []tidconsent.ConsentPurposeItem) (string, error) {
 	data, err := json.Marshal(purposes)
 	if err != nil {
 		return "", fmt.Errorf("failed to marshal consent purposes: %w", err)
@@ -321,7 +325,7 @@ func marshalPurposes(purposes []ConsentPurposeItem) (string, error) {
 }
 
 // unmarshalPurposes deserializes the PURPOSES column value into the consent purpose items.
-func unmarshalPurposes(value interface{}) ([]ConsentPurposeItem, error) {
+func unmarshalPurposes(value interface{}) ([]tidconsent.ConsentPurposeItem, error) {
 	var raw string
 	switch v := value.(type) {
 	case nil:
@@ -338,7 +342,7 @@ func unmarshalPurposes(value interface{}) ([]ConsentPurposeItem, error) {
 		return nil, nil
 	}
 
-	var purposes []ConsentPurposeItem
+	var purposes []tidconsent.ConsentPurposeItem
 	if err := json.Unmarshal([]byte(raw), &purposes); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal consent purposes: %w", err)
 	}
@@ -347,8 +351,8 @@ func unmarshalPurposes(value interface{}) ([]ConsentPurposeItem, error) {
 }
 
 // marshalProperties encodes the properties for the PROPERTIES column, or NULL when none is set.
-func marshalProperties(properties ConsentProperties) (interface{}, error) {
-	if properties == (ConsentProperties{}) {
+func marshalProperties(properties tidconsent.ConsentProperties) (interface{}, error) {
+	if properties == (tidconsent.ConsentProperties{}) {
 		return nil, nil
 	}
 	data, err := json.Marshal(properties)
@@ -361,7 +365,7 @@ func marshalProperties(properties ConsentProperties) (interface{}, error) {
 // unmarshalProperties decodes the PROPERTIES column. NULL, from a consent recorded before the column existed,
 // and a value that cannot be read both decode to empty properties: they are kept for audit only, so they must
 // not stop the consent from being used.
-func unmarshalProperties(value interface{}) ConsentProperties {
+func unmarshalProperties(value interface{}) tidconsent.ConsentProperties {
 	var raw string
 	switch v := value.(type) {
 	case string:
@@ -370,12 +374,12 @@ func unmarshalProperties(value interface{}) ConsentProperties {
 		raw = string(v)
 	}
 
-	var properties ConsentProperties
+	var properties tidconsent.ConsentProperties
 	if strings.TrimSpace(raw) == "" {
 		return properties
 	}
 	if err := json.Unmarshal([]byte(raw), &properties); err != nil {
-		return ConsentProperties{}
+		return tidconsent.ConsentProperties{}
 	}
 	return properties
 }

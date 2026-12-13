@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -21,52 +23,50 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/agent/model"
 	inboundmodel "github.com/thunder-id/thunderid/internal/inboundclient/model"
 	"github.com/thunder-id/thunderid/internal/system/error/apierror"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	"github.com/thunder-id/thunderid/internal/system/security"
-	"github.com/thunder-id/thunderid/internal/system/utils"
 	"github.com/thunder-id/thunderid/tests/mocks/agentmock"
 )
 
 type InlineStubAgentService struct {
 	OnCreateAgent func(
 		ctx context.Context, agent *providers.Agent,
-	) (*model.AgentCompleteResponse, *tidcommon.ServiceError)
+	) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError)
 	OnUpdateAgent func(
-		ctx context.Context, id string, req *model.UpdateAgentRequest,
-	) (*model.AgentCompleteResponse, *tidcommon.ServiceError)
+		ctx context.Context, id string, req *tidagent.UpdateAgentRequest,
+	) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError)
 	OnGetAgent func(
 		ctx context.Context, id string, inc bool,
-	) (*model.AgentGetResponse, *tidcommon.ServiceError)
+	) (*tidagent.AgentGetResponse, *tidcommon.ServiceError)
 	OnDeleteAgent  func(ctx context.Context, id string) *tidcommon.ServiceError
 	OnGetAgentList func(
 		ctx context.Context, limit, offset int, filters map[string]interface{}, inc bool,
-	) (*model.AgentListResponse, *tidcommon.ServiceError)
+	) (*tidagent.AgentListResponse, *tidcommon.ServiceError)
 	OnGetAgentListByProject func(
 		ctx context.Context, projectID string, limit, offset int, filters map[string]interface{}, inc bool,
-	) (*model.AgentListResponse, *tidcommon.ServiceError)
+	) (*tidagent.AgentListResponse, *tidcommon.ServiceError)
 	OnGetAgentGroups func(
 		ctx context.Context, id string, limit, offset int,
-	) (*model.AgentGroupListResponse, *tidcommon.ServiceError)
+	) (*tidagent.AgentGroupListResponse, *tidcommon.ServiceError)
 	OnGetAgentRoles func(
 		ctx context.Context, id string, limit, offset int,
-	) (*model.AgentRoleListResponse, *tidcommon.ServiceError)
+	) (*tidagent.AgentRoleListResponse, *tidcommon.ServiceError)
 }
 
 func (s *InlineStubAgentService) GetAgentByClientID(
-	context.Context, string, bool) (*model.AgentGetResponse, *tidcommon.ServiceError) {
-	return &model.AgentGetResponse{}, nil
+	context.Context, string, bool) (*tidagent.AgentGetResponse, *tidcommon.ServiceError) {
+	return &tidagent.AgentGetResponse{}, nil
 }
 
 func (s *InlineStubAgentService) GetAgentListByOwner(context.Context, string, int, int,
-	map[string]interface{}, bool) (*model.AgentListResponse, *tidcommon.ServiceError) {
-	return &model.AgentListResponse{}, nil
+	map[string]interface{}, bool) (*tidagent.AgentListResponse, *tidcommon.ServiceError) {
+	return &tidagent.AgentListResponse{}, nil
 }
 
 func (s *InlineStubAgentService) RegenerateAgentSecret(context.Context, string) (
-	*model.ClientSecretResponse, *tidcommon.ServiceError) {
+	*tidagent.ClientSecretResponse, *tidcommon.ServiceError) {
 	return nil, nil
 }
 
@@ -76,11 +76,11 @@ func (s *InlineStubAgentService) ValidateClientSecretRegeneration(context.Contex
 }
 
 func (s *InlineStubAgentService) CreateAgent(
-	ctx context.Context, agent *providers.Agent) (*model.AgentCompleteResponse, *tidcommon.ServiceError) {
+	ctx context.Context, agent *providers.Agent) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 	if s.OnCreateAgent != nil {
 		return s.OnCreateAgent(ctx, agent)
 	}
-	return &model.AgentCompleteResponse{}, nil
+	return &tidagent.AgentCompleteResponse{}, nil
 }
 
 func (s *InlineStubAgentService) UpdateAgentCredentials(
@@ -96,20 +96,20 @@ func (s *InlineStubAgentService) UpdateOwnedAgentCredentials(
 }
 
 func (s *InlineStubAgentService) UpdateAgent(
-	ctx context.Context, id string, req *model.UpdateAgentRequest,
-) (*model.AgentCompleteResponse, *tidcommon.ServiceError) {
+	ctx context.Context, id string, req *tidagent.UpdateAgentRequest,
+) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 	if s.OnUpdateAgent != nil {
 		return s.OnUpdateAgent(ctx, id, req)
 	}
-	return &model.AgentCompleteResponse{}, nil
+	return &tidagent.AgentCompleteResponse{}, nil
 }
 
 func (s *InlineStubAgentService) GetAgent(
-	ctx context.Context, id string, inc bool) (*model.AgentGetResponse, *tidcommon.ServiceError) {
+	ctx context.Context, id string, inc bool) (*tidagent.AgentGetResponse, *tidcommon.ServiceError) {
 	if s.OnGetAgent != nil {
 		return s.OnGetAgent(ctx, id, inc)
 	}
-	return &model.AgentGetResponse{}, nil
+	return &tidagent.AgentGetResponse{}, nil
 }
 
 func (s *InlineStubAgentService) DeleteAgent(
@@ -122,36 +122,36 @@ func (s *InlineStubAgentService) DeleteAgent(
 
 func (s *InlineStubAgentService) GetAgentList(
 	ctx context.Context, limit, offset int, filters map[string]interface{}, inc bool,
-) (*model.AgentListResponse, *tidcommon.ServiceError) {
+) (*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 	if s.OnGetAgentList != nil {
 		return s.OnGetAgentList(ctx, limit, offset, filters, inc)
 	}
-	return &model.AgentListResponse{Agents: []model.BasicAgentResponse{}, Links: []utils.Link{}}, nil
+	return &tidagent.AgentListResponse{Agents: []tidagent.BasicAgentResponse{}, Links: []tidservices.Link{}}, nil
 }
 
 func (s *InlineStubAgentService) GetAgentListByProject(
 	ctx context.Context, projectID string, limit, offset int, filters map[string]interface{}, inc bool,
-) (*model.AgentListResponse, *tidcommon.ServiceError) {
+) (*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 	if s.OnGetAgentListByProject != nil {
 		return s.OnGetAgentListByProject(ctx, projectID, limit, offset, filters, inc)
 	}
-	return &model.AgentListResponse{Agents: []model.BasicAgentResponse{}, Links: []utils.Link{}}, nil
+	return &tidagent.AgentListResponse{Agents: []tidagent.BasicAgentResponse{}, Links: []tidservices.Link{}}, nil
 }
 
 func (s *InlineStubAgentService) GetAgentGroups(
-	ctx context.Context, id string, limit, offset int) (*model.AgentGroupListResponse, *tidcommon.ServiceError) {
+	ctx context.Context, id string, limit, offset int) (*tidagent.AgentGroupListResponse, *tidcommon.ServiceError) {
 	if s.OnGetAgentGroups != nil {
 		return s.OnGetAgentGroups(ctx, id, limit, offset)
 	}
-	return &model.AgentGroupListResponse{}, nil
+	return &tidagent.AgentGroupListResponse{}, nil
 }
 
 func (s *InlineStubAgentService) GetAgentRoles(
-	ctx context.Context, id string, limit, offset int) (*model.AgentRoleListResponse, *tidcommon.ServiceError) {
+	ctx context.Context, id string, limit, offset int) (*tidagent.AgentRoleListResponse, *tidcommon.ServiceError) {
 	if s.OnGetAgentRoles != nil {
 		return s.OnGetAgentRoles(ctx, id, limit, offset)
 	}
-	return &model.AgentRoleListResponse{}, nil
+	return &tidagent.AgentRoleListResponse{}, nil
 }
 
 func (s *InlineStubAgentService) ValidateAgent(
@@ -161,7 +161,7 @@ func (s *InlineStubAgentService) ValidateAgent(
 }
 
 func (s *InlineStubAgentService) GetResourceDependencies(
-	ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error) {
 	return nil, nil
 }
 
@@ -175,19 +175,19 @@ func (s *InlineStubAgentService) GetClientRules(
 
 func (s *InlineStubAgentService) GetOwnedAgent(
 	ctx context.Context, ownerID, agentID string, includeDisplay bool,
-) (*model.AgentGetResponse, *tidcommon.ServiceError) {
+) (*tidagent.AgentGetResponse, *tidcommon.ServiceError) {
 	return nil, nil
 }
 
 func (s *InlineStubAgentService) GetOwnedAgents(
 	ctx context.Context, ownerID string, kind providers.AgentKind, limit, offset int,
-) (*model.AgentListResponse, *tidcommon.ServiceError) {
+) (*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 	return nil, nil
 }
 
 func (s *InlineStubAgentService) UpdateOwnedAgent(
-	ctx context.Context, ownerID, agentID string, kind providers.AgentKind, req *model.UpdateOwnedAgentRequest,
-) (*model.AgentCompleteResponse, *tidcommon.ServiceError) {
+	ctx context.Context, ownerID, agentID string, kind providers.AgentKind, req *tidagent.UpdateOwnedAgentRequest,
+) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 	return nil, nil
 }
 
@@ -225,8 +225,8 @@ func TestHandleAgentPostRequest_Success(t *testing.T) {
 	stubService := &InlineStubAgentService{
 		OnCreateAgent: func(
 			ctx context.Context, agent *providers.Agent,
-		) (*model.AgentCompleteResponse, *tidcommon.ServiceError) {
-			return &model.AgentCompleteResponse{ID: "agent-123"}, nil
+		) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
+			return &tidagent.AgentCompleteResponse{ID: "agent-123"}, nil
 		},
 	}
 	handler := newAgentHandler(stubService)
@@ -255,9 +255,9 @@ func TestHandleAgentPostRequest_PassesDelegatedToTheService(t *testing.T) {
 			stubService := &InlineStubAgentService{
 				OnCreateAgent: func(
 					ctx context.Context, agent *providers.Agent,
-				) (*model.AgentCompleteResponse, *tidcommon.ServiceError) {
+				) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 					received = agent
-					return &model.AgentCompleteResponse{ID: "agent-123"}, nil
+					return &tidagent.AgentCompleteResponse{ID: "agent-123"}, nil
 				},
 			}
 			handler := newAgentHandler(stubService)
@@ -279,9 +279,9 @@ func TestHandleAgentPostRequest_PassesValidUntil(t *testing.T) {
 	stubService := &InlineStubAgentService{
 		OnCreateAgent: func(
 			ctx context.Context, agent *providers.Agent,
-		) (*model.AgentCompleteResponse, *tidcommon.ServiceError) {
+		) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 			received = agent.ValidUntil
-			return &model.AgentCompleteResponse{ID: "agent-123"}, nil
+			return &tidagent.AgentCompleteResponse{ID: "agent-123"}, nil
 		},
 	}
 	handler := newAgentHandler(stubService)
@@ -304,10 +304,10 @@ func TestHandleAgentPutRequest_DistinguishesAbsentAndNullValidUntil(t *testing.T
 		var received json.RawMessage
 		stubService := &InlineStubAgentService{
 			OnUpdateAgent: func(
-				ctx context.Context, id string, req *model.UpdateAgentRequest,
-			) (*model.AgentCompleteResponse, *tidcommon.ServiceError) {
+				ctx context.Context, id string, req *tidagent.UpdateAgentRequest,
+			) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 				received = req.ValidUntil
-				return &model.AgentCompleteResponse{ID: id}, nil
+				return &tidagent.AgentCompleteResponse{ID: id}, nil
 			},
 		}
 		handler := newAgentHandler(stubService)
@@ -326,9 +326,9 @@ func TestHandleAgentPostRequest_PassesTheProject(t *testing.T) {
 	stubService := &InlineStubAgentService{
 		OnCreateAgent: func(
 			ctx context.Context, agent *providers.Agent,
-		) (*model.AgentCompleteResponse, *tidcommon.ServiceError) {
+		) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 			received = agent
-			return &model.AgentCompleteResponse{ID: "agent-123"}, nil
+			return &tidagent.AgentCompleteResponse{ID: "agent-123"}, nil
 		},
 	}
 	handler := newAgentHandler(stubService)
@@ -413,10 +413,13 @@ func TestHandleAgentPutRequest_Success(t *testing.T) {
 
 func TestHandleAgentPutRequest_ReportsTheDerivedStatus(t *testing.T) {
 	mockSvc := agentmock.NewAgentServiceInterfaceMock(t)
-	mockSvc.EXPECT().UpdateAgent(mock.Anything, "agent-123", mock.MatchedBy(func(req *model.UpdateAgentRequest) bool {
-		return string(req.Attributes) == `{"name":"Updated Valid Name"}`
-	})).Return(&model.AgentCompleteResponse{ID: "agent-123",
-		Status: &providers.AccessStatusReport{Value: providers.AccessStatusActive}}, nil).Once()
+	mockSvc.EXPECT().
+		UpdateAgent(mock.Anything, "agent-123", mock.MatchedBy(func(req *tidagent.UpdateAgentRequest) bool {
+			return string(req.Attributes) == `{"name":"Updated Valid Name"}`
+		})).
+		Return(&tidagent.AgentCompleteResponse{ID: "agent-123",
+			Status: &providers.AccessStatusReport{Value: providers.AccessStatusActive}}, nil).
+		Once()
 	handler := newAgentHandler(mockSvc)
 	body := `{"attributes":{"name":"Updated Valid Name"},"status":{"value":"SUSPENDED"}}`
 	req := httptest.NewRequest(http.MethodPut, "/agents/agent-123", bytes.NewBufferString(body))
@@ -436,8 +439,8 @@ func TestHandleAgentPutRequest_ReportsTheDerivedStatus(t *testing.T) {
 func TestHandleAgentPutRequest_ValidationError(t *testing.T) {
 	stubService := &InlineStubAgentService{
 		OnUpdateAgent: func(
-			ctx context.Context, id string, req *model.UpdateAgentRequest,
-		) (*model.AgentCompleteResponse, *tidcommon.ServiceError) {
+			ctx context.Context, id string, req *tidagent.UpdateAgentRequest,
+		) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 			return nil, &tidcommon.ServiceError{
 				Code: "AGENT-4001",
 				Type: tidcommon.ClientErrorType,
@@ -506,9 +509,9 @@ func TestHandleAgentPostRequest_KindForwarded(t *testing.T) {
 			stubService := &InlineStubAgentService{
 				OnCreateAgent: func(
 					ctx context.Context, agent *providers.Agent,
-				) (*model.AgentCompleteResponse, *tidcommon.ServiceError) {
+				) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 					forwarded = agent.Kind
-					return &model.AgentCompleteResponse{}, nil
+					return &tidagent.AgentCompleteResponse{}, nil
 				},
 			}
 			handler := newAgentHandler(stubService)
@@ -572,7 +575,7 @@ func TestHandleAgentDeleteRequest_MissingID(t *testing.T) {
 func TestHandleClientSecretRegenerateRequest_ReturnsTheSecret(t *testing.T) {
 	service := agentmock.NewAgentServiceInterfaceMock(t)
 	service.EXPECT().RegenerateAgentSecret(mock.Anything, "agent-123").
-		Return(&model.ClientSecretResponse{ClientSecret: "fresh", RevocationIncomplete: true}, nil).Once()
+		Return(&tidagent.ClientSecretResponse{ClientSecret: "fresh", RevocationIncomplete: true}, nil).Once()
 	handler := newAgentHandler(service)
 	req := httptest.NewRequest(http.MethodPost, "/agents/agent-123/client-secret/regenerate", nil)
 	req.SetPathValue("id", "agent-123")
@@ -816,9 +819,9 @@ func TestHandleAgentListRequest_WithOrganizationUnitFilter(t *testing.T) {
 	stubService := &InlineStubAgentService{
 		OnGetAgentList: func(
 			ctx context.Context, limit, offset int, filters map[string]interface{}, inc bool,
-		) (*model.AgentListResponse, *tidcommon.ServiceError) {
+		) (*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 			gotFilters = filters
-			return &model.AgentListResponse{}, nil
+			return &tidagent.AgentListResponse{}, nil
 		},
 	}
 	handler := newAgentHandler(stubService)
@@ -836,16 +839,16 @@ func TestHandleAgentListRequest_WithProject(t *testing.T) {
 	stubService := &InlineStubAgentService{
 		OnGetAgentList: func(
 			ctx context.Context, limit, offset int, filters map[string]interface{}, inc bool,
-		) (*model.AgentListResponse, *tidcommon.ServiceError) {
+		) (*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 			t.Fatal("GetAgentList must not be called when a project is given")
 			return nil, nil
 		},
 		OnGetAgentListByProject: func(
 			ctx context.Context, projectID string, limit, offset int, filters map[string]interface{}, inc bool,
-		) (*model.AgentListResponse, *tidcommon.ServiceError) {
+		) (*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 			gotProjectID = projectID
 			gotFilters = filters
-			return &model.AgentListResponse{}, nil
+			return &tidagent.AgentListResponse{}, nil
 		},
 	}
 	handler := newAgentHandler(stubService)
@@ -925,9 +928,9 @@ func TestHandleOwnedAgentRequests_CallerGuards(t *testing.T) {
 func TestHandleOwnedAgentRequests_PassTheCallerAndKind(t *testing.T) {
 	svc := agentmock.NewAgentServiceInterfaceMock(t)
 	svc.EXPECT().GetOwnedAgents(mock.Anything, "user-1", providers.AgentKindPersonalAssistant, 5, 10).
-		Return(&model.AgentListResponse{TotalResults: 1}, nil).Once()
+		Return(&tidagent.AgentListResponse{TotalResults: 1}, nil).Once()
 	svc.EXPECT().GetOwnedAgent(mock.Anything, "user-1", "agent-1", false).
-		Return(&model.AgentGetResponse{ID: "agent-1"}, nil).Once()
+		Return(&tidagent.AgentGetResponse{ID: "agent-1"}, nil).Once()
 	handler := newAgentHandler(svc)
 
 	w := httptest.NewRecorder()
@@ -947,10 +950,10 @@ func TestHandleOwnedAgentRequests_PassTheCallerAndKind(t *testing.T) {
 func TestHandleOwnedAgentPutRequest(t *testing.T) {
 	svc := agentmock.NewAgentServiceInterfaceMock(t)
 	svc.EXPECT().UpdateOwnedAgent(mock.Anything, "user-1", "agent-1", providers.AgentKindPersonalAssistant,
-		mock.MatchedBy(func(req *model.UpdateOwnedAgentRequest) bool {
+		mock.MatchedBy(func(req *tidagent.UpdateOwnedAgentRequest) bool {
 			return req.Description == "new" &&
 				slices.Equal(req.GrantTypes, []providers.GrantType{providers.GrantTypeAuthorizationCode})
-		})).Return(&model.AgentCompleteResponse{ID: "agent-1"}, nil).Once()
+		})).Return(&tidagent.AgentCompleteResponse{ID: "agent-1"}, nil).Once()
 	handler := newAgentHandler(svc)
 
 	req := ownerRequestWithBody(http.MethodPut, "/users/me/agents/agent-1",
@@ -1000,7 +1003,7 @@ func TestHandleOwnedAgentDeleteRequest(t *testing.T) {
 func TestHandleOwnedAgentListRequest_Kind(t *testing.T) {
 	svc := agentmock.NewAgentServiceInterfaceMock(t)
 	svc.EXPECT().GetOwnedAgents(mock.Anything, "user-1", providers.AgentKind(""), 0, 0).
-		Return(&model.AgentListResponse{}, nil).Once()
+		Return(&tidagent.AgentListResponse{}, nil).Once()
 	handler := newAgentHandler(svc)
 
 	w := httptest.NewRecorder()
@@ -1123,7 +1126,7 @@ func TestHandleAgentListRequest_ServiceError(t *testing.T) {
 	stubService := &InlineStubAgentService{
 		OnGetAgentList: func(
 			ctx context.Context, limit, offset int, filters map[string]interface{}, inc bool,
-		) (*model.AgentListResponse, *tidcommon.ServiceError) {
+		) (*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 			return nil, &tidcommon.InternalServerError
 		},
 	}
@@ -1174,7 +1177,7 @@ func TestHandleAgentGroupsRequest_ServiceError(t *testing.T) {
 	stubService := &InlineStubAgentService{
 		OnGetAgentGroups: func(
 			ctx context.Context, id string, limit, offset int,
-		) (*model.AgentGroupListResponse, *tidcommon.ServiceError) {
+		) (*tidagent.AgentGroupListResponse, *tidcommon.ServiceError) {
 			return nil, &ErrorAgentNotFound
 		},
 	}
@@ -1227,7 +1230,7 @@ func TestHandleAgentRolesRequest_ServiceError(t *testing.T) {
 	stubService := &InlineStubAgentService{
 		OnGetAgentRoles: func(
 			ctx context.Context, id string, limit, offset int,
-		) (*model.AgentRoleListResponse, *tidcommon.ServiceError) {
+		) (*tidagent.AgentRoleListResponse, *tidcommon.ServiceError) {
 			return nil, &ErrorAgentNotFound
 		},
 	}

@@ -7,6 +7,7 @@ package flowexecmock
 import (
 	mock "github.com/stretchr/testify/mock"
 	"github.com/thunder-id/thunderid/internal/flow/flowexec"
+	flowexec0 "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -47,22 +48,22 @@ func (_m *flowEngineInterfaceMock) EXPECT() *flowEngineInterfaceMock_Expecter {
 }
 
 // Execute provides a mock function for the type flowEngineInterfaceMock
-func (_mock *flowEngineInterfaceMock) Execute(ctx *flowexec.EngineContext) (flowexec.FlowStep, *common.ServiceError) {
+func (_mock *flowEngineInterfaceMock) Execute(ctx *flowexec.EngineContext) (flowexec0.FlowStep, *common.ServiceError) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Execute")
 	}
 
-	var r0 flowexec.FlowStep
+	var r0 flowexec0.FlowStep
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(*flowexec.EngineContext) (flowexec.FlowStep, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(*flowexec.EngineContext) (flowexec0.FlowStep, *common.ServiceError)); ok {
 		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(*flowexec.EngineContext) flowexec.FlowStep); ok {
+	if returnFunc, ok := ret.Get(0).(func(*flowexec.EngineContext) flowexec0.FlowStep); ok {
 		r0 = returnFunc(ctx)
 	} else {
-		r0 = ret.Get(0).(flowexec.FlowStep)
+		r0 = ret.Get(0).(flowexec0.FlowStep)
 	}
 	if returnFunc, ok := ret.Get(1).(func(*flowexec.EngineContext) *common.ServiceError); ok {
 		r1 = returnFunc(ctx)
@@ -98,12 +99,12 @@ func (_c *flowEngineInterfaceMock_Execute_Call) Run(run func(ctx *flowexec.Engin
 	return _c
 }
 
-func (_c *flowEngineInterfaceMock_Execute_Call) Return(flowStep flowexec.FlowStep, serviceError *common.ServiceError) *flowEngineInterfaceMock_Execute_Call {
+func (_c *flowEngineInterfaceMock_Execute_Call) Return(flowStep flowexec0.FlowStep, serviceError *common.ServiceError) *flowEngineInterfaceMock_Execute_Call {
 	_c.Call.Return(flowStep, serviceError)
 	return _c
 }
 
-func (_c *flowEngineInterfaceMock_Execute_Call) RunAndReturn(run func(ctx *flowexec.EngineContext) (flowexec.FlowStep, *common.ServiceError)) *flowEngineInterfaceMock_Execute_Call {
+func (_c *flowEngineInterfaceMock_Execute_Call) RunAndReturn(run func(ctx *flowexec.EngineContext) (flowexec0.FlowStep, *common.ServiceError)) *flowEngineInterfaceMock_Execute_Call {
 	_c.Call.Return(run)
 	return _c
 }

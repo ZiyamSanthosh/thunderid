@@ -17,13 +17,14 @@ import (
 
 	authnprovidercm "github.com/thunder-id/thunderid/internal/authnprovider/common"
 	"github.com/thunder-id/thunderid/internal/entity"
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/eventlistener"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
-	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidsession "github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/actorprovidermock"
@@ -122,10 +123,10 @@ func runTx(m *serviceMocks) {
 		func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) })
 }
 
-func liveStoreSession() *Session {
-	return &Session{
+func liveStoreSession() *tidsession.Session {
+	return &tidsession.Session{
 		SessionID: "sess-1", SubjectID: "user-1", HandleID: "handle-abc",
-		FlowID: "flow-1", FlowVersion: 3, State: StateActive,
+		FlowID: "flow-1", FlowVersion: 3, State: tidsession.StateActive,
 	}
 }
 
@@ -196,20 +197,20 @@ func (suite *ServiceTestSuite) TestResolve_StoreError() {
 
 func (suite *ServiceTestSuite) TestAbsoluteDeadlineForApp() {
 	now := time.Date(2026, 11, 18, 10, 0, 0, 0, time.UTC)
-	withDeadlines := func(idle, absolute time.Time) *Session {
+	withDeadlines := func(idle, absolute time.Time) *tidsession.Session {
 		s := liveStoreSession()
 		s.IdleExpiresAt, s.AbsoluteExpiresAt = idle, absolute
 		return s
 	}
 	ended := liveStoreSession()
-	ended.State = StateEnded
+	ended.State = tidsession.StateEnded
 	// The application takes part under an organization unit, which a refresh token may not record.
 	joined := []Participant{{SessionID: "sess-1", AppID: "app-1", OUID: "ou-1"}}
 
 	// A nil participants list means the case must not reach the participant lookup.
 	cases := []struct {
 		name         string
-		stored       *Session
+		stored       *tidsession.Session
 		participants []Participant
 		expLive      bool
 		expDeadline  time.Time
@@ -249,7 +250,7 @@ func (suite *ServiceTestSuite) TestAbsoluteDeadlineForApp_TimeoutsInEffect() {
 	now := time.Date(2026, 11, 18, 10, 0, 0, 0, time.UTC)
 	timeouts := newTimeouts(Config{}, deploymentLimits{})
 	timeouts.Idle, timeouts.Absolute = 30*time.Minute, time.Hour
-	withTimes := func(lastActive, created time.Time) *Session {
+	withTimes := func(lastActive, created time.Time) *tidsession.Session {
 		s := liveStoreSession()
 		s.LastActiveAt, s.CreatedAt = lastActive, created
 		return s
@@ -257,7 +258,7 @@ func (suite *ServiceTestSuite) TestAbsoluteDeadlineForApp_TimeoutsInEffect() {
 
 	cases := []struct {
 		name        string
-		stored      *Session
+		stored      *tidsession.Session
 		expLive     bool
 		expDeadline time.Time
 	}{
@@ -318,17 +319,17 @@ func (suite *ServiceTestSuite) TestAbsoluteDeadline() {
 	now := time.Date(2026, 11, 18, 10, 0, 0, 0, time.UTC)
 	timeouts := newTimeouts(Config{}, deploymentLimits{})
 	timeouts.Idle, timeouts.Absolute = 30*time.Minute, time.Hour
-	withTimes := func(created, absolute time.Time) *Session {
+	withTimes := func(created, absolute time.Time) *tidsession.Session {
 		s := liveStoreSession()
 		s.CreatedAt, s.LastActiveAt, s.AbsoluteExpiresAt = created, now, absolute
 		return s
 	}
 	ended := liveStoreSession()
-	ended.State = StateEnded
+	ended.State = tidsession.StateEnded
 
 	cases := []struct {
 		name          string
-		stored        *Session
+		stored        *tidsession.Session
 		readsTimeouts bool
 		expLive       bool
 		expDeadline   time.Time
@@ -379,7 +380,7 @@ func (suite *ServiceTestSuite) TestFindCheckpoint_Present() {
 	sc := &SessionContext{SessionID: "sess-1", CheckpointID: "session"}
 	m.store.EXPECT().GetByCheckpoint(mock.Anything, "sess-1", "session").Return(sc, nil)
 
-	got, err := svc.FindCheckpoint(context.Background(), &Session{SessionID: "sess-1"}, "session")
+	got, err := svc.FindCheckpoint(context.Background(), &tidsession.Session{SessionID: "sess-1"}, "session")
 	suite.Require().NoError(err)
 	suite.Same(sc, got)
 }
@@ -388,7 +389,7 @@ func (suite *ServiceTestSuite) TestFindCheckpoint_Absent() {
 	svc, m := suite.newService()
 	m.store.EXPECT().GetByCheckpoint(mock.Anything, "sess-1", "session").Return(nil, nil)
 
-	got, err := svc.FindCheckpoint(context.Background(), &Session{SessionID: "sess-1"}, "session")
+	got, err := svc.FindCheckpoint(context.Background(), &tidsession.Session{SessionID: "sess-1"}, "session")
 	suite.Require().NoError(err)
 	suite.Nil(got)
 }
@@ -398,7 +399,7 @@ func (suite *ServiceTestSuite) TestFindCheckpoint_ReadError() {
 	m.store.EXPECT().GetByCheckpoint(mock.Anything, mock.Anything, mock.Anything).
 		Return(nil, errors.New("store down"))
 
-	_, err := svc.FindCheckpoint(context.Background(), &Session{SessionID: "sess-1"}, "session")
+	_, err := svc.FindCheckpoint(context.Background(), &tidsession.Session{SessionID: "sess-1"}, "session")
 
 	suite.Require().Error(err)
 	suite.Contains(err.Error(), "failed to read SSO session checkpoint")
@@ -429,11 +430,11 @@ func (suite *ServiceTestSuite) TestSaveCheckpoint_Establishes() {
 	svc, m := suite.newService()
 	// Model the establish sequence: GetByExecutionID returns nil until Create persists the row, then
 	// returns it (so the re-read finds this call's own session and reports Created).
-	var created *Session
+	var created *tidsession.Session
 	m.store.EXPECT().GetByExecutionID(mock.Anything, mock.Anything).RunAndReturn(
-		func(context.Context, string) (*Session, error) { return created, nil })
+		func(context.Context, string) (*tidsession.Session, error) { return created, nil })
 	m.store.EXPECT().Create(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, s Session) error { created = &s; return nil })
+		func(_ context.Context, s tidsession.Session) error { created = &s; return nil })
 	runTx(m)
 	m.store.EXPECT().CreateContext(mock.Anything, mock.Anything).Return(nil)
 	m.store.EXPECT().Record(mock.Anything, mock.Anything).Return("", nil)
@@ -445,11 +446,11 @@ func (suite *ServiceTestSuite) TestSaveCheckpoint_Establishes() {
 	suite.Require().NotNil(created)
 	suite.Equal(created.AbsoluteExpiresAt, res.AbsoluteExpiresAt, "the result says when the new session ends")
 	suite.True(res.AuthenticatedAtRefreshed, "a new session's authentication time is this sign-in's")
-	suite.Equal(TypeSSO, created.Type)
+	suite.Equal(tidsession.TypeSSO, created.Type)
 	suite.Equal("user-1", created.SubjectID)
 	suite.Equal("flow-1", created.FlowID)
 	suite.Equal(3, created.FlowVersion)
-	suite.Equal(StateActive, created.State)
+	suite.Equal(tidsession.StateActive, created.State)
 	suite.True(created.IdleExpiresAt.After(created.CreatedAt))
 	suite.True(created.AbsoluteExpiresAt.After(created.IdleExpiresAt))
 	suite.Equal("Mozilla/5.0 (Macintosh) Chrome/140.0", created.Properties.UserAgent)
@@ -460,7 +461,7 @@ func (suite *ServiceTestSuite) TestSaveCheckpoint_Establishes() {
 func (suite *ServiceTestSuite) TestSaveCheckpoint_AttachesToExisting() {
 	svc, m := suite.newService()
 	existing := liveStoreSession()
-	existing.Properties = SessionProperties{
+	existing.Properties = tidsession.SessionProperties{
 		UserAgent: "Mozilla/5.0 (Macintosh) Chrome/140.0", CreationIP: "192.0.2.1", LastActiveIP: "192.0.2.1",
 	}
 	existing.AbsoluteExpiresAt = time.Now().Add(2 * time.Hour).UTC()
@@ -473,9 +474,10 @@ func (suite *ServiceTestSuite) TestSaveCheckpoint_AttachesToExisting() {
 	// Saving a checkpoint into an existing session means the subject just authenticated again, so the
 	// session's authentication time moves forward with it.
 	var touchedAt, touchedIdle time.Time
-	var touched SessionProperties
+	var touched tidsession.SessionProperties
 	m.store.EXPECT().TouchAuthenticatedAt(mock.Anything, "sess-1", mock.Anything, mock.Anything, mock.Anything).
-		RunAndReturn(func(_ context.Context, _ string, at, idle time.Time, properties SessionProperties) error {
+		RunAndReturn(func(_ context.Context, _ string, at, idle time.Time,
+			properties tidsession.SessionProperties) error {
 			touchedAt, touchedIdle, touched = at, idle, properties
 			return nil
 		})
@@ -632,11 +634,11 @@ func (suite *ServiceTestSuite) TestSaveCheckpoint_NewSessionDoesNotTouch() {
 	svc, m := suite.newService()
 	// Same establish sequence as TestSaveCheckpoint_Establishes: no session exists, so this call
 	// mints one and re-reads its own row.
-	var created *Session
+	var created *tidsession.Session
 	m.store.EXPECT().GetByExecutionID(mock.Anything, mock.Anything).RunAndReturn(
-		func(context.Context, string) (*Session, error) { return created, nil })
+		func(context.Context, string) (*tidsession.Session, error) { return created, nil })
 	m.store.EXPECT().Create(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, s Session) error { created = &s; return nil })
+		func(_ context.Context, s tidsession.Session) error { created = &s; return nil })
 	runTx(m)
 	m.store.EXPECT().CreateContext(mock.Anything, mock.Anything).Return(nil)
 	m.store.EXPECT().Record(mock.Anything, mock.Anything).Return("", nil)
@@ -676,11 +678,11 @@ func (suite *ServiceTestSuite) TestSaveCheckpoint_EstablishError() {
 
 func (suite *ServiceTestSuite) TestSaveCheckpoint_ContextWriteError() {
 	svc, m := suite.newService()
-	var created *Session
+	var created *tidsession.Session
 	m.store.EXPECT().GetByExecutionID(mock.Anything, mock.Anything).RunAndReturn(
-		func(context.Context, string) (*Session, error) { return created, nil })
+		func(context.Context, string) (*tidsession.Session, error) { return created, nil })
 	m.store.EXPECT().Create(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, s Session) error { created = &s; return nil })
+		func(_ context.Context, s tidsession.Session) error { created = &s; return nil })
 	runTx(m)
 	m.store.EXPECT().CreateContext(mock.Anything, mock.Anything).Return(errors.New("db down"))
 
@@ -803,15 +805,15 @@ func (suite *ServiceTestSuite) TestLoadCheckpoint_Success() {
 	originalIdle := time.Unix(1700000600, 0).UTC()
 	originalAbsolute := time.Unix(1700050000, 0).UTC()
 	svc, m := suite.newService()
-	m.store.EXPECT().GetByHandle(mock.Anything, "handle-abc").Return(&Session{
+	m.store.EXPECT().GetByHandle(mock.Anything, "handle-abc").Return(&tidsession.Session{
 		SessionID: "sess-1", HandleID: "handle-abc", AuthenticatedAt: time.Unix(1700000000, 0).UTC(),
-		IdleExpiresAt: originalIdle, AbsoluteExpiresAt: originalAbsolute, State: StateActive,
+		IdleExpiresAt: originalIdle, AbsoluteExpiresAt: originalAbsolute, State: tidsession.StateActive,
 	}, nil)
 	m.store.EXPECT().GetByCheckpoint(mock.Anything, "sess-1", "session").
 		Return(&SessionContext{SessionID: "sess-1"}, nil)
-	var updated *Session
+	var updated *tidsession.Session
 	m.store.EXPECT().Update(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, s *Session) error { updated = s; return nil })
+		func(_ context.Context, s *tidsession.Session) error { updated = s; return nil })
 	var recorded Participant
 	m.store.EXPECT().Record(mock.Anything, mock.Anything).RunAndReturn(
 		func(_ context.Context, p Participant) (string, error) { recorded = p; return p.TokenFamilyID, nil })
@@ -887,8 +889,8 @@ func (suite *ServiceTestSuite) TestLoadCheckpoint_UsesForwardedReads() {
 // not belong to the handle being loaded, rather than trusting whatever arrived.
 func (suite *ServiceTestSuite) TestLoadCheckpoint_ReadsWhenForwardedSessionIsAnotherHandle() {
 	svc, m := suite.newService()
-	m.store.EXPECT().GetByHandle(mock.Anything, "handle-xyz").Return(&Session{
-		SessionID: "sess-2", HandleID: "handle-xyz", State: StateActive,
+	m.store.EXPECT().GetByHandle(mock.Anything, "handle-xyz").Return(&tidsession.Session{
+		SessionID: "sess-2", HandleID: "handle-xyz", State: tidsession.StateActive,
 	}, nil)
 	m.store.EXPECT().GetByCheckpoint(mock.Anything, "sess-2", "session").
 		Return(&SessionContext{SessionID: "sess-2", CheckpointID: "session"}, nil)
@@ -952,7 +954,7 @@ func (suite *ServiceTestSuite) TestLoadCheckpoint_MissingSession() {
 func (suite *ServiceTestSuite) TestLoadCheckpoint_MissingContext() {
 	svc, m := suite.newService()
 	m.store.EXPECT().GetByHandle(mock.Anything, mock.Anything).
-		Return(&Session{SessionID: "sess-1", HandleID: "handle-abc", State: StateActive}, nil)
+		Return(&tidsession.Session{SessionID: "sess-1", HandleID: "handle-abc", State: tidsession.StateActive}, nil)
 	m.store.EXPECT().GetByCheckpoint(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 
 	_, err := svc.LoadCheckpoint(context.Background(), loadInput())
@@ -964,7 +966,7 @@ func (suite *ServiceTestSuite) TestLoadCheckpoint_MissingContext() {
 func (suite *ServiceTestSuite) TestLoadCheckpoint_ParticipantErrorWithTokenFamilyIsFatal() {
 	svc, m := suite.newService()
 	m.store.EXPECT().GetByHandle(mock.Anything, mock.Anything).
-		Return(&Session{SessionID: "sess-1", HandleID: "handle-abc", State: StateActive}, nil)
+		Return(&tidsession.Session{SessionID: "sess-1", HandleID: "handle-abc", State: tidsession.StateActive}, nil)
 	m.store.EXPECT().GetByCheckpoint(mock.Anything, mock.Anything, mock.Anything).
 		Return(&SessionContext{SessionID: "sess-1"}, nil)
 	m.store.EXPECT().Update(mock.Anything, mock.Anything).Return(nil)
@@ -982,7 +984,7 @@ func (suite *ServiceTestSuite) TestLoadCheckpoint_ParticipantErrorWithTokenFamil
 func (suite *ServiceTestSuite) TestLoadCheckpoint_ParticipantErrorWithoutTokenFamilyIsNonFatal() {
 	svc, m := suite.newService()
 	m.store.EXPECT().GetByHandle(mock.Anything, mock.Anything).
-		Return(&Session{SessionID: "sess-1", HandleID: "handle-abc", State: StateActive}, nil)
+		Return(&tidsession.Session{SessionID: "sess-1", HandleID: "handle-abc", State: tidsession.StateActive}, nil)
 	m.store.EXPECT().GetByCheckpoint(mock.Anything, mock.Anything, mock.Anything).
 		Return(&SessionContext{SessionID: "sess-1"}, nil)
 	m.store.EXPECT().Update(mock.Anything, mock.Anything).Return(nil)
@@ -1081,8 +1083,8 @@ func (suite *ServiceTestSuite) TestLoadCheckpoint_ThrottledRefreshSkipsUpdate() 
 	// UPDATE is skipped. No Update expectation is set: the store mock fails the test if the throttled
 	// path writes.
 	recent := time.Now().UTC()
-	m.store.EXPECT().GetByHandle(mock.Anything, "handle-abc").Return(&Session{
-		SessionID: "sess-1", HandleID: "handle-abc", State: StateActive, LastActiveAt: recent,
+	m.store.EXPECT().GetByHandle(mock.Anything, "handle-abc").Return(&tidsession.Session{
+		SessionID: "sess-1", HandleID: "handle-abc", State: tidsession.StateActive, LastActiveAt: recent,
 	}, nil)
 	m.store.EXPECT().GetByCheckpoint(mock.Anything, "sess-1", "session").
 		Return(&SessionContext{SessionID: "sess-1"}, nil)
@@ -1102,15 +1104,15 @@ func (suite *ServiceTestSuite) TestLoadCheckpoint_WritesAfterRefreshWindow() {
 	// The last persisted activity refresh is older than the activity-refresh window, so the activity refresh persists.
 	stale := time.Now().UTC().Add(-2 * defaultActivityRefreshInterval)
 	originalIdle := stale.Add(time.Minute)
-	m.store.EXPECT().GetByHandle(mock.Anything, "handle-abc").Return(&Session{
-		SessionID: "sess-1", HandleID: "handle-abc", State: StateActive,
+	m.store.EXPECT().GetByHandle(mock.Anything, "handle-abc").Return(&tidsession.Session{
+		SessionID: "sess-1", HandleID: "handle-abc", State: tidsession.StateActive,
 		LastActiveAt: stale, IdleExpiresAt: originalIdle,
 	}, nil)
 	m.store.EXPECT().GetByCheckpoint(mock.Anything, "sess-1", "session").
 		Return(&SessionContext{SessionID: "sess-1"}, nil)
-	var updated *Session
+	var updated *tidsession.Session
 	m.store.EXPECT().Update(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, s *Session) error { updated = s; return nil })
+		func(_ context.Context, s *tidsession.Session) error { updated = s; return nil })
 	m.store.EXPECT().Record(mock.Anything, mock.Anything).Return("", nil)
 
 	_, err := svc.LoadCheckpoint(context.Background(), noTFIDLoadInput())
@@ -1124,19 +1126,19 @@ func (suite *ServiceTestSuite) TestLoadCheckpoint_WritesAfterRefreshWindow() {
 func (suite *ServiceTestSuite) TestLoadCheckpoint_RefreshRecordsClientIP() {
 	svc, m := suite.newService()
 	stale := time.Now().UTC().Add(-2 * defaultActivityRefreshInterval)
-	m.store.EXPECT().GetByHandle(mock.Anything, "handle-abc").Return(&Session{
-		SessionID: "sess-1", HandleID: "handle-abc", State: StateActive,
+	m.store.EXPECT().GetByHandle(mock.Anything, "handle-abc").Return(&tidsession.Session{
+		SessionID: "sess-1", HandleID: "handle-abc", State: tidsession.StateActive,
 		LastActiveAt: stale,
-		Properties: SessionProperties{
+		Properties: tidsession.SessionProperties{
 			UserAgent: "Mozilla/5.0 (Macintosh) Chrome/140.0", CreationIP: "203.0.113.10",
 			LastActiveIP: "203.0.113.10",
 		},
 	}, nil)
 	m.store.EXPECT().GetByCheckpoint(mock.Anything, "sess-1", "session").
 		Return(&SessionContext{SessionID: "sess-1"}, nil)
-	var updated *Session
+	var updated *tidsession.Session
 	m.store.EXPECT().Update(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, s *Session) error { updated = s; return nil })
+		func(_ context.Context, s *tidsession.Session) error { updated = s; return nil })
 	m.store.EXPECT().Record(mock.Anything, mock.Anything).Return("", nil)
 
 	in := noTFIDLoadInput()
@@ -1154,15 +1156,15 @@ func (suite *ServiceTestSuite) TestLoadCheckpoint_RefreshRecordsClientIP() {
 func (suite *ServiceTestSuite) TestLoadCheckpoint_RefreshKeepsKnownIPWhenClientHasNone() {
 	svc, m := suite.newService()
 	stale := time.Now().UTC().Add(-2 * defaultActivityRefreshInterval)
-	m.store.EXPECT().GetByHandle(mock.Anything, "handle-abc").Return(&Session{
-		SessionID: "sess-1", HandleID: "handle-abc", State: StateActive,
-		LastActiveAt: stale, Properties: SessionProperties{LastActiveIP: "203.0.113.10"},
+	m.store.EXPECT().GetByHandle(mock.Anything, "handle-abc").Return(&tidsession.Session{
+		SessionID: "sess-1", HandleID: "handle-abc", State: tidsession.StateActive,
+		LastActiveAt: stale, Properties: tidsession.SessionProperties{LastActiveIP: "203.0.113.10"},
 	}, nil)
 	m.store.EXPECT().GetByCheckpoint(mock.Anything, "sess-1", "session").
 		Return(&SessionContext{SessionID: "sess-1"}, nil)
-	var updated *Session
+	var updated *tidsession.Session
 	m.store.EXPECT().Update(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, s *Session) error { updated = s; return nil })
+		func(_ context.Context, s *tidsession.Session) error { updated = s; return nil })
 	m.store.EXPECT().Record(mock.Anything, mock.Anything).Return("", nil)
 
 	_, err := svc.LoadCheckpoint(context.Background(), noTFIDLoadInput())
@@ -1329,7 +1331,7 @@ func (suite *ServiceTestSuite) TestTerminateBySubject_DeletesAllSessionsInOneTra
 		logger:          log.GetLogger(),
 	}
 
-	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]Session{
+	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]tidsession.Session{
 		{SessionID: "sess-1", SubjectID: "user-1"},
 		{SessionID: "sess-2", SubjectID: "user-1"},
 	}, nil)
@@ -1366,7 +1368,7 @@ func (suite *ServiceTestSuite) TestTerminateBySubject_DeleteFailureRollsBackBatc
 		logger:        log.GetLogger(),
 	}
 
-	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]Session{
+	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]tidsession.Session{
 		{SessionID: "sess-1", SubjectID: "user-1"},
 	}, nil)
 	m.tx.EXPECT().Transact(mock.Anything, mock.Anything).RunAndReturn(
@@ -1518,8 +1520,8 @@ func reuseCtx(ouID string) context.Context {
 }
 
 // reusedSession is a session user-2 signed in with.
-func reusedSession() *Session {
-	return &Session{SessionID: "sess-1", SubjectID: "user-2"}
+func reusedSession() *tidsession.Session {
+	return &tidsession.Session{SessionID: "sess-1", SubjectID: "user-2"}
 }
 
 // withLastUsedOU makes the session's only participant one that signed in to ou-last.
@@ -1967,7 +1969,7 @@ func (suite *ServiceTestSuite) TestTerminate_RevocationFailureFailsTheTerminatio
 
 func (suite *ServiceTestSuite) TestTerminateBySubject_NotifiesOncePerSessionAfterCommit() {
 	svc, m, listener := suite.newServiceWithListener(nil)
-	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]Session{
+	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]tidsession.Session{
 		{SessionID: "sess-1", SubjectID: "user-1"},
 		{SessionID: "sess-2", SubjectID: "user-1"},
 	}, nil)
@@ -2018,7 +2020,7 @@ func (suite *ServiceTestSuite) TestTerminateBySubject_NotifiesAParticipantThatJo
 	svc, m, listener := suite.newServiceWithListener(nil)
 	early := Participant{SessionID: "sess-1", AppID: "app-1", TokenFamilyID: "tfid-a"}
 	late := Participant{SessionID: "sess-1", AppID: "app-2", TokenFamilyID: "tfid-late"}
-	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]Session{
+	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]tidsession.Session{
 		{SessionID: "sess-1", SubjectID: "user-1"},
 	}, nil)
 	// A read taken before the delete sees only the early participant.
@@ -2041,7 +2043,7 @@ func (suite *ServiceTestSuite) TestTerminateBySubject_NotifiesAParticipantThatJo
 
 func (suite *ServiceTestSuite) TestTerminateBySubject_ParticipantDeleteErrorFailsTheBatch() {
 	svc, m, listener := suite.newServiceWithListener(nil)
-	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]Session{{SessionID: "sess-1"}}, nil)
+	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]tidsession.Session{{SessionID: "sess-1"}}, nil)
 	runTx(m)
 	m.store.EXPECT().DeleteSession(mock.Anything, "sess-1").Return(true, nil)
 	m.store.EXPECT().Delete(mock.Anything, "sess-1").Return(nil)
@@ -2056,7 +2058,7 @@ func (suite *ServiceTestSuite) TestTerminateBySubject_ParticipantDeleteErrorFail
 
 func (suite *ServiceTestSuite) TestTerminateBySubject_TransactionFailureDoesNotNotify() {
 	svc, m, listener := suite.newServiceWithListener(nil)
-	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]Session{{SessionID: "sess-1"}}, nil)
+	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]tidsession.Session{{SessionID: "sess-1"}}, nil)
 	runTx(m)
 	m.store.EXPECT().DeleteSession(mock.Anything, "sess-1").Return(false, errors.New("db down"))
 
@@ -2085,7 +2087,7 @@ func (suite *ServiceTestSuite) TestTerminate_DoesNotNotifyWhenAnotherTermination
 // Only the sessions this call actually removed are announced; one already removed elsewhere is skipped.
 func (suite *ServiceTestSuite) TestTerminateBySubject_NotifiesOnlyForRowsItRemoved() {
 	svc, m, listener := suite.newServiceWithListener(nil)
-	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]Session{
+	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]tidsession.Session{
 		{SessionID: "sess-1", SubjectID: "user-1"},
 		{SessionID: "sess-2", SubjectID: "user-1"},
 	}, nil)
@@ -2112,7 +2114,7 @@ func (suite *ServiceTestSuite) TestTerminateBySubject_NotifiesOnlyForRowsItRemov
 func (suite *ServiceTestSuite) TestTerminateBySubject_NotifiesOnlyForLiveSessions() {
 	svc, m, listener := suite.newServiceWithListener(nil)
 	now := time.Now()
-	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]Session{
+	m.store.EXPECT().ListBySubject(mock.Anything, "user-1").Return([]tidsession.Session{
 		{SessionID: "live", IdleExpiresAt: now.Add(time.Hour), AbsoluteExpiresAt: now.Add(2 * time.Hour)},
 		{SessionID: "idle", IdleExpiresAt: now.Add(-time.Minute), AbsoluteExpiresAt: now.Add(time.Hour)},
 		{SessionID: "ended", IdleExpiresAt: now.Add(time.Hour), AbsoluteExpiresAt: now.Add(-time.Minute)},
@@ -2151,9 +2153,9 @@ func (suite *ServiceTestSuite) TestCreateDirect_RecordsTheSessionAndItsParticipa
 	svc, m := suite.newService()
 	svc.timeouts = readTimeouts(suite.T())
 	runTx(m)
-	var created Session
+	var created tidsession.Session
 	m.store.EXPECT().Create(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, s Session) error { created = s; return nil })
+		func(_ context.Context, s tidsession.Session) error { created = s; return nil })
 	var recorded Participant
 	m.store.EXPECT().Record(mock.Anything, mock.Anything).RunAndReturn(
 		func(_ context.Context, p Participant) (string, error) { recorded = p; return p.TokenFamilyID, nil })
@@ -2162,13 +2164,13 @@ func (suite *ServiceTestSuite) TestCreateDirect_RecordsTheSessionAndItsParticipa
 
 	suite.Require().NoError(err)
 	suite.Equal("direct-1", created.SessionID)
-	suite.Equal(TypeDirect, created.Type)
+	suite.Equal(tidsession.TypeDirect, created.Type)
 	suite.Equal("user-1", created.SubjectID)
 	suite.Equal("flow-1", created.FlowID)
 	suite.Equal(3, created.FlowVersion)
 	suite.Empty(created.FlowExecutionID, "a direct session records no flow execution")
 	suite.Empty(created.HandleID, "a direct session has no handle to resume it by")
-	suite.Equal(StateActive, created.State)
+	suite.Equal(tidsession.StateActive, created.State)
 	defaults := newTimeouts(Config{}, deploymentLimits{})
 	suite.Equal(created.CreatedAt.Add(defaults.Idle), created.IdleExpiresAt)
 	suite.Equal(created.CreatedAt.Add(defaults.Absolute), created.AbsoluteExpiresAt)
@@ -2235,11 +2237,11 @@ var noOU *string
 // listNow is the time the listing tests read live sessions at.
 var listNow = time.Date(2026, 6, 16, 10, 0, 0, 0, time.UTC)
 
-func liveListedSession(id string) Session {
-	return Session{
+func liveListedSession(id string) tidsession.Session {
+	return tidsession.Session{
 		SessionID:         id,
 		SubjectID:         "user-1",
-		State:             StateActive,
+		State:             tidsession.StateActive,
 		IdleExpiresAt:     listNow.Add(time.Minute),
 		AbsoluteExpiresAt: listNow.Add(time.Hour),
 	}
@@ -2250,7 +2252,7 @@ func (suite *ServiceTestSuite) TestListLiveBySubject_GroupsParticipantsBySession
 	ctx := context.Background()
 	m.store.EXPECT().CountLiveBySubject(ctx, "user-1", noOU, listNow).Return(5, nil)
 	m.store.EXPECT().ListLiveBySubject(ctx, "user-1", noOU, listNow, 2, 2).
-		Return([]Session{liveListedSession("sess-2"), liveListedSession("sess-1")}, nil)
+		Return([]tidsession.Session{liveListedSession("sess-2"), liveListedSession("sess-1")}, nil)
 	m.store.EXPECT().ListBySessionIDs(ctx, []string{"sess-2", "sess-1"}).Return([]Participant{
 		{SessionID: "sess-1", AppID: "app-a"},
 		{SessionID: "sess-2", AppID: "app-b"},
@@ -2274,7 +2276,7 @@ func (suite *ServiceTestSuite) TestListLiveByApp_KeepsOnlyTheOUsParticipants() {
 	ctx := context.Background()
 	m.store.EXPECT().CountLiveByApp(ctx, "app-2", new("ou-1"), listNow).Return(6, nil)
 	m.store.EXPECT().ListLiveByApp(ctx, "app-2", new("ou-1"), listNow, 10, 5).
-		Return([]Session{liveListedSession("sess-1")}, nil)
+		Return([]tidsession.Session{liveListedSession("sess-1")}, nil)
 	m.store.EXPECT().ListBySessionIDs(ctx, []string{"sess-1"}).Return([]Participant{
 		{SessionID: "sess-1", AppID: "app-2", OUID: "ou-1"},
 		{SessionID: "sess-1", AppID: "app-2", OUID: "ou-2"},
@@ -2296,7 +2298,7 @@ func (suite *ServiceTestSuite) TestListLiveBySubject_NoOUScopeKeepsOnlyNoOUParti
 	ctx := context.Background()
 	m.store.EXPECT().CountLiveBySubject(ctx, "user-2", new(""), listNow).Return(1, nil)
 	m.store.EXPECT().ListLiveBySubject(ctx, "user-2", new(""), listNow, 30, 0).
-		Return([]Session{liveListedSession("sess-1")}, nil)
+		Return([]tidsession.Session{liveListedSession("sess-1")}, nil)
 	m.store.EXPECT().ListBySessionIDs(ctx, []string{"sess-1"}).Return([]Participant{
 		{SessionID: "sess-1", AppID: "app-1"},
 		{SessionID: "sess-1", AppID: "app-1", OUID: "ou-1"},
@@ -2363,7 +2365,7 @@ func (suite *ServiceTestSuite) TestListLive_StoreErrors() {
 		svc, m := suite.newService()
 		m.store.EXPECT().CountLiveByApp(ctx, "app-1", noOU, listNow).Return(1, nil)
 		m.store.EXPECT().ListLiveByApp(ctx, "app-1", noOU, listNow, 30, 0).
-			Return([]Session{liveListedSession("sess-1")}, nil)
+			Return([]tidsession.Session{liveListedSession("sess-1")}, nil)
 		m.store.EXPECT().ListBySessionIDs(ctx, []string{"sess-1"}).Return(nil, storeErr)
 		_, err := svc.listLiveByApp(ctx, "app-1", noOU, listNow, 30, 0)
 		suite.ErrorIs(err, storeErr)
@@ -2386,11 +2388,11 @@ func (suite *ServiceTestSuite) TestGetSubjectParticipantByTokenFamily() {
 }
 
 // listedSession is a live session of user-1, with every recorded property, that the store returns.
-func listedSession(id string) Session {
+func listedSession(id string) tidsession.Session {
 	base := time.Date(2026, 6, 16, 10, 0, 0, 0, time.UTC)
-	return Session{
+	return tidsession.Session{
 		SessionID:         id,
-		Type:              TypeSSO,
+		Type:              tidsession.TypeSSO,
 		SubjectID:         "user-1",
 		FlowID:            "flow-1",
 		HandleID:          "handle-secret",
@@ -2399,19 +2401,19 @@ func listedSession(id string) Session {
 		LastActiveAt:      base.Add(time.Minute),
 		IdleExpiresAt:     base.Add(31 * time.Minute),
 		AbsoluteExpiresAt: base.Add(8 * time.Hour),
-		Properties: SessionProperties{
+		Properties: tidsession.SessionProperties{
 			UserAgent:    "Mozilla/5.0",
 			CreationIP:   "198.51.100.7",
 			LastActiveIP: "203.0.113.10",
 		},
-		State: StateActive,
+		State: tidsession.StateActive,
 	}
 }
 
 // expectLivePage makes the store answer one page of live sessions, listed by subject or, when byApp is set,
 // by application: the total, the sessions, and the participants read for them.
 func expectLivePage(m *serviceMocks, byApp bool, key string, ouID *string, limit, offset, total int,
-	sessions []Session, participants ...Participant) {
+	sessions []tidsession.Session, participants ...Participant) {
 	sessionIDs := make([]string, 0, len(sessions))
 	for _, sess := range sessions {
 		sessionIDs = append(sessionIDs, sess.SessionID)
@@ -2448,7 +2450,7 @@ func expectUserDisplay(m *serviceMocks) {
 		ID: "user-1", Category: providers.EntityCategoryUser, Type: "employee",
 		Attributes: json.RawMessage(`{"name":"Alice"}`),
 	}}, nil).Once()
-	m.entityTypes.EXPECT().GetDisplayAttributesByHandles(mock.Anything, entitytype.TypeCategoryUser,
+	m.entityTypes.EXPECT().GetDisplayAttributesByHandles(mock.Anything, tidentitytype.TypeCategoryUser,
 		[]string{"employee"}).Return(map[string]string{"employee": "name"}, nil).Once()
 }
 
@@ -2490,7 +2492,7 @@ func expectUserProfile(m *serviceMocks, display string) {
 		ID: "user-1", Category: providers.EntityCategoryUser, Type: "employee",
 		Attributes: json.RawMessage(`{"name":"` + display + `"}`),
 	}, nil).Once()
-	m.entityTypes.EXPECT().GetDisplayAttributesByHandles(mock.Anything, entitytype.TypeCategoryUser,
+	m.entityTypes.EXPECT().GetDisplayAttributesByHandles(mock.Anything, tidentitytype.TypeCategoryUser,
 		[]string{"employee"}).Return(map[string]string{"employee": "name"}, nil).Once()
 }
 
@@ -2503,7 +2505,7 @@ func expectAgentProfile(m *serviceMocks, display string) {
 }
 
 // agentSession is a live session of agent-1, which signed in as itself, as the store returns it.
-func agentSession(id string) Session {
+func agentSession(id string) tidsession.Session {
 	sess := listedSession(id)
 	sess.SubjectID = "agent-1"
 	return sess
@@ -2517,7 +2519,7 @@ func expectApp(m *serviceMocks, appID, name string) {
 
 // expectAgentTypeDisplay makes the default agent type display its agents' name.
 func expectAgentTypeDisplay(m *serviceMocks) {
-	m.entityTypes.EXPECT().GetDisplayAttributesByHandles(mock.Anything, entitytype.TypeCategoryAgent,
+	m.entityTypes.EXPECT().GetDisplayAttributesByHandles(mock.Anything, tidentitytype.TypeCategoryAgent,
 		[]string{"default"}).Return(map[string]string{"default": "name"}, nil).Once()
 }
 
@@ -2533,9 +2535,20 @@ func expectAgentLogo(m *serviceMocks, agentID, logoURL string) {
 func (suite *ServiceTestSuite) TestListSessions_NamesAgentParticipants() {
 	svc, m := suite.newService()
 	expectUserProfile(m, "Alice")
-	expectLivePage(m, false, "user-1", noOU, 30, 0, 2, []Session{listedSession("sess-1"), listedSession("sess-2")},
-		Participant{SessionID: "sess-1", AppID: "app-a"}, Participant{SessionID: "sess-1", AppID: "agent-1"},
-		Participant{SessionID: "sess-2", AppID: "agent-1"}, Participant{SessionID: "sess-2", AppID: "agent-2"})
+	expectLivePage(
+		m,
+		false,
+		"user-1",
+		noOU,
+		30,
+		0,
+		2,
+		[]tidsession.Session{listedSession("sess-1"), listedSession("sess-2")},
+		Participant{SessionID: "sess-1", AppID: "app-a"},
+		Participant{SessionID: "sess-1", AppID: "agent-1"},
+		Participant{SessionID: "sess-2", AppID: "agent-1"},
+		Participant{SessionID: "sess-2", AppID: "agent-2"},
+	)
 	expectParticipants(m, []string{"app-a", "agent-1", "agent-2"}, appEntity("app-a"),
 		agentEntity("agent-1", "Trip Planner"), agentEntity("agent-2", "Mail Assistant"))
 	expectApp(m, "app-a", "App A")
@@ -2579,7 +2592,7 @@ func (suite *ServiceTestSuite) TestListSessions_UnresolvedParticipantIsListedWit
 	for name, expectEntities := range cases {
 		suite.Run(name, func() {
 			svc, m := suite.newService()
-			expectLivePage(m, true, "gone-1", noOU, 30, 0, 1, []Session{listedSession("sess-1")},
+			expectLivePage(m, true, "gone-1", noOU, 30, 0, 1, []tidsession.Session{listedSession("sess-1")},
 				Participant{SessionID: "sess-1", AppID: "gone-1"})
 			m.entities.EXPECT().GetEntitiesByIDs(mock.Anything, []string{"user-1"}).
 				Return([]providers.Entity{}, nil).Once()
@@ -2597,7 +2610,7 @@ func (suite *ServiceTestSuite) TestListSessions_UnresolvedParticipantIsListedWit
 // A failed read of an agent's inbound client leaves only its logo out.
 func (suite *ServiceTestSuite) TestListSessions_AgentLogoReadFails() {
 	svc, m := suite.newService()
-	expectLivePage(m, true, "agent-1", noOU, 30, 0, 1, []Session{listedSession("sess-1")},
+	expectLivePage(m, true, "agent-1", noOU, 30, 0, 1, []tidsession.Session{listedSession("sess-1")},
 		Participant{SessionID: "sess-1", AppID: "agent-1"})
 	m.entities.EXPECT().GetEntitiesByIDs(mock.Anything, []string{"user-1"}).Return([]providers.Entity{}, nil).Once()
 	expectParticipants(m, []string{"agent-1"}, agentEntity("agent-1", "Trip Planner"))
@@ -2615,7 +2628,7 @@ func (suite *ServiceTestSuite) TestListSessions_AgentLogoReadFails() {
 func (suite *ServiceTestSuite) TestListSessions_ByUser() {
 	svc, m := suite.newService()
 	expectUserProfile(m, "Alice")
-	expectLivePage(m, false, "user-1", noOU, 30, 0, 1, []Session{listedSession("sess-1")},
+	expectLivePage(m, false, "user-1", noOU, 30, 0, 1, []tidsession.Session{listedSession("sess-1")},
 		Participant{SessionID: "sess-1", AppID: "app-a", TokenFamilyID: "tfid-secret"},
 		Participant{SessionID: "sess-1", AppID: "app-b"})
 	// The caller may hold only the session permission, so participants and applications are read as the runtime.
@@ -2634,7 +2647,7 @@ func (suite *ServiceTestSuite) TestListSessions_ByUser() {
 	suite.Require().Len(resp.Sessions, 1)
 	got := resp.Sessions[0]
 	suite.Equal("sess-1", got.ID)
-	suite.Equal(TypeSSO, got.Type)
+	suite.Equal(tidsession.TypeSSO, got.Type)
 	suite.Equal(providers.EntityCategoryUser, got.SubjectType)
 	suite.Equal("user-1", got.SubjectID)
 	suite.Equal("Alice", got.SubjectDisplayName)
@@ -2657,7 +2670,7 @@ func (suite *ServiceTestSuite) TestListSessions_ByUser() {
 func (suite *ServiceTestSuite) TestListSessions_ByAgent() {
 	svc, m := suite.newService()
 	expectAgentProfile(m, "Report Bot")
-	expectLivePage(m, false, "agent-1", noOU, 1, 0, 2, []Session{agentSession("sess-1")},
+	expectLivePage(m, false, "agent-1", noOU, 1, 0, 2, []tidsession.Session{agentSession("sess-1")},
 		Participant{SessionID: "sess-1", AppID: "app-a"})
 	expectParticipants(m, []string{"app-a"}, appEntity("app-a"))
 	expectApp(m, "app-a", "App A")
@@ -2671,16 +2684,16 @@ func (suite *ServiceTestSuite) TestListSessions_ByAgent() {
 	suite.Equal(providers.EntityCategoryAgent, got.SubjectType)
 	suite.Equal("agent-1", got.SubjectID)
 	suite.Equal("Report Bot", got.SubjectDisplayName)
-	suite.Contains(resp.Links, sysutils.Link{Href: "/sessions?offset=1&limit=1&agentId=agent-1", Rel: "next"})
+	suite.Contains(resp.Links, tidservices.Link{Href: "/sessions?offset=1&limit=1&agentId=agent-1", Rel: "next"})
 }
 
 // A user's direct sessions are listed with their SSO sessions, each with its type.
 func (suite *ServiceTestSuite) TestListSessions_ListsDirectSessions() {
 	svc, m := suite.newService()
 	direct := listedSession("sess-2")
-	direct.Type = TypeDirect
+	direct.Type = tidsession.TypeDirect
 	expectUserProfile(m, "Alice")
-	expectLivePage(m, false, "user-1", noOU, 30, 0, 2, []Session{listedSession("sess-1"), direct},
+	expectLivePage(m, false, "user-1", noOU, 30, 0, 2, []tidsession.Session{listedSession("sess-1"), direct},
 		Participant{SessionID: "sess-1", AppID: "app-a"}, Participant{SessionID: "sess-2", AppID: "app-b"})
 	expectParticipants(m, []string{"app-a", "app-b"}, appEntity("app-a"), appEntity("app-b"))
 	expectApp(m, "app-a", "App A")
@@ -2691,8 +2704,8 @@ func (suite *ServiceTestSuite) TestListSessions_ListsDirectSessions() {
 	suite.Require().Nil(svcErr)
 	suite.Equal(2, resp.TotalResults)
 	suite.Require().Len(resp.Sessions, 2)
-	suite.Equal(TypeSSO, resp.Sessions[0].Type)
-	suite.Equal(TypeDirect, resp.Sessions[1].Type)
+	suite.Equal(tidsession.TypeSSO, resp.Sessions[0].Type)
+	suite.Equal(tidsession.TypeDirect, resp.Sessions[1].Type)
 	suite.Equal([]participantResponse{{AppID: "app-b", Type: providers.EntityCategoryApp, AppName: "App B"}},
 		resp.Sessions[1].Participants)
 }
@@ -2727,7 +2740,7 @@ func (suite *ServiceTestSuite) TestListSessions_ASubjectOfAnotherKindListsNone()
 func (suite *ServiceTestSuite) TestListSessions_ListsTheSessionsOfADeletedSubject() {
 	svc, m := suite.newService()
 	m.entities.EXPECT().GetEntityProfile(mock.Anything, "agent-1").Return(nil, entity.ErrEntityNotFound).Once()
-	expectLivePage(m, false, "agent-1", noOU, 30, 0, 1, []Session{agentSession("sess-1")})
+	expectLivePage(m, false, "agent-1", noOU, 30, 0, 1, []tidsession.Session{agentSession("sess-1")})
 
 	resp, svcErr := svc.ListSessions(adminContext("", "system"), "", "agent-1", "", 30, 0)
 
@@ -2740,7 +2753,7 @@ func (suite *ServiceTestSuite) TestListSessions_ListsTheSessionsOfADeletedSubjec
 func (suite *ServiceTestSuite) TestListSessions_ByAppResolvesEachNameOnce() {
 	svc, m := suite.newService()
 	expectLivePage(m, true, "app-a", noOU, 20, 20, 45,
-		[]Session{listedSession("sess-1"), listedSession("sess-2")},
+		[]tidsession.Session{listedSession("sess-1"), listedSession("sess-2")},
 		Participant{SessionID: "sess-1", AppID: "app-a"}, Participant{SessionID: "sess-2", AppID: "app-a"})
 	m.entities.EXPECT().GetEntitiesByIDs(mock.Anything, []string{"user-1"}).Return(nil, errors.New("db down")).Once()
 	expectParticipants(m, []string{"app-a"}, appEntity("app-a"))
@@ -2752,7 +2765,7 @@ func (suite *ServiceTestSuite) TestListSessions_ByAppResolvesEachNameOnce() {
 	suite.Equal(45, resp.TotalResults)
 	suite.Equal(21, resp.StartIndex)
 	suite.Equal(2, resp.Count)
-	suite.Contains(resp.Links, sysutils.Link{Href: "/sessions?offset=40&limit=20&appId=app-a", Rel: "next"})
+	suite.Contains(resp.Links, tidservices.Link{Href: "/sessions?offset=40&limit=20&appId=app-a", Rel: "next"})
 	suite.Empty(resp.Sessions[0].SubjectDisplayName, "a failed read leaves the name out")
 	suite.Empty(resp.Sessions[0].SubjectType, "a failed read leaves the type out")
 }
@@ -2760,7 +2773,16 @@ func (suite *ServiceTestSuite) TestListSessions_ByAppResolvesEachNameOnce() {
 // Listing by application shows each session's subject, user or agent, with its type.
 func (suite *ServiceTestSuite) TestListSessions_ByAppShowsEachSubjectsType() {
 	svc, m := suite.newService()
-	expectLivePage(m, true, "app-a", noOU, 30, 0, 2, []Session{listedSession("sess-1"), agentSession("sess-2")})
+	expectLivePage(
+		m,
+		true,
+		"app-a",
+		noOU,
+		30,
+		0,
+		2,
+		[]tidsession.Session{listedSession("sess-1"), agentSession("sess-2")},
+	)
 	m.entities.EXPECT().GetEntitiesByIDs(mock.Anything, []string{"user-1", "agent-1"}).Return([]providers.Entity{
 		{ID: "user-1", Category: providers.EntityCategoryUser, Type: "employee"},
 		{ID: "agent-1", Category: providers.EntityCategoryAgent, Type: "assistant"},
@@ -2781,7 +2803,7 @@ func (suite *ServiceTestSuite) TestListSessions_ByAppShowsEachSubjectsType() {
 func (suite *ServiceTestSuite) TestListSessions_OrgAdminSeesItsOwnOU() {
 	svc, m := suite.newService()
 	m.entities.EXPECT().GetEntityProfile(mock.Anything, "user-1").Return(nil, entity.ErrEntityNotFound).Once()
-	expectLivePage(m, false, "user-1", new("ou-1"), 30, 0, 1, []Session{listedSession("sess-1")},
+	expectLivePage(m, false, "user-1", new("ou-1"), 30, 0, 1, []tidsession.Session{listedSession("sess-1")},
 		Participant{SessionID: "sess-1", AppID: "app-a", OUID: "ou-1"},
 		Participant{SessionID: "sess-1", AppID: "app-b", OUID: "ou-2"})
 	expectParticipants(m, []string{"app-a"}, appEntity("app-a"))
@@ -2874,9 +2896,9 @@ func (suite *ServiceTestSuite) TestListOwnSessions_ScopedByTheTokensParticipant(
 	m.store.EXPECT().GetSubjectParticipantByTokenFamily(mock.Anything, "user-1", "tfid-mine").
 		Return(&Participant{SessionID: "sess-2", AppID: "app-a", OUID: "ou-1"}, nil)
 	direct := listedSession("sess-2")
-	direct.Type = TypeDirect
+	direct.Type = tidsession.TypeDirect
 	expectLivePage(m, false, "user-1", new("ou-1"), 30, 0, 2,
-		[]Session{listedSession("sess-1"), direct},
+		[]tidsession.Session{listedSession("sess-1"), direct},
 		Participant{SessionID: "sess-1", AppID: "app-a", OUID: "ou-1", TokenFamilyID: "tfid-other"},
 		Participant{SessionID: "sess-2", AppID: "app-a", OUID: "ou-1", TokenFamilyID: "tfid-mine"})
 	expectOwnSubject(m)
@@ -2887,11 +2909,11 @@ func (suite *ServiceTestSuite) TestListOwnSessions_ScopedByTheTokensParticipant(
 
 	suite.Require().Nil(svcErr)
 	suite.Require().Len(resp.Sessions, 2)
-	suite.Equal(TypeSSO, resp.Sessions[0].Type)
+	suite.Equal(tidsession.TypeSSO, resp.Sessions[0].Type)
 	suite.Equal(providers.EntityCategoryUser, resp.Sessions[0].SubjectType, "own sessions show the caller's type")
 	suite.Require().NotNil(resp.Sessions[0].IsCurrent)
 	suite.False(*resp.Sessions[0].IsCurrent)
-	suite.Equal(TypeDirect, resp.Sessions[1].Type)
+	suite.Equal(tidsession.TypeDirect, resp.Sessions[1].Type)
 	suite.Require().NotNil(resp.Sessions[1].IsCurrent)
 	suite.True(*resp.Sessions[1].IsCurrent)
 	suite.Empty(resp.Sessions[1].SubjectDisplayName, "own sessions don't resolve the user's name")
@@ -2908,7 +2930,7 @@ func (suite *ServiceTestSuite) TestListOwnSessions_CallerUnread() {
 			svc, m := suite.newService()
 			m.store.EXPECT().GetSubjectParticipantByTokenFamily(mock.Anything, "user-1", "tfid-mine").
 				Return(&Participant{SessionID: "sess-1", AppID: "app-a", OUID: "ou-1"}, nil)
-			expectLivePage(m, false, "user-1", new("ou-1"), 30, 0, 1, []Session{listedSession("sess-1")},
+			expectLivePage(m, false, "user-1", new("ou-1"), 30, 0, 1, []tidsession.Session{listedSession("sess-1")},
 				Participant{SessionID: "sess-1", AppID: "app-a", OUID: "ou-1", TokenFamilyID: "tfid-mine"})
 			m.entities.EXPECT().GetEntityProfile(mock.Anything, "user-1").Return(nil, readErr).Once()
 			expectParticipants(m, []string{"app-a"}, appEntity("app-a"))
@@ -2928,7 +2950,7 @@ func (suite *ServiceTestSuite) TestListOwnSessions_NamesAgentParticipant() {
 	svc, m := suite.newService()
 	m.store.EXPECT().GetSubjectParticipantByTokenFamily(mock.Anything, "user-1", "tfid-mine").
 		Return(&Participant{SessionID: "sess-1", AppID: "agent-1", OUID: "ou-1"}, nil)
-	expectLivePage(m, false, "user-1", new("ou-1"), 30, 0, 1, []Session{listedSession("sess-1")},
+	expectLivePage(m, false, "user-1", new("ou-1"), 30, 0, 1, []tidsession.Session{listedSession("sess-1")},
 		Participant{SessionID: "sess-1", AppID: "agent-1", OUID: "ou-1", TokenFamilyID: "tfid-mine"})
 	expectOwnSubject(m)
 	expectParticipants(m, []string{"agent-1"}, agentEntity("agent-1", "Trip Planner"))
@@ -3005,8 +3027,13 @@ func expectDeleted(m *serviceMocks, sessionID string, participants ...Participan
 }
 
 // ssoSession is a live SSO session of user-1 with the given ID.
-func ssoSession(sessionID string) Session {
-	return Session{SessionID: sessionID, Type: TypeSSO, SubjectID: "user-1", State: StateActive}
+func ssoSession(sessionID string) tidsession.Session {
+	return tidsession.Session{
+		SessionID: sessionID,
+		Type:      tidsession.TypeSSO,
+		SubjectID: "user-1",
+		State:     tidsession.StateActive,
+	}
 }
 
 func (suite *ServiceTestSuite) TestRevokeSession_RevokesFamiliesAndNotifies() {
@@ -3046,7 +3073,7 @@ func (suite *ServiceTestSuite) TestRevokeSession_RevokesNothingOutOfReach() {
 	endedSession.State = "TERMINATED"
 	tests := []struct {
 		name  string
-		sess  *Session
+		sess  *tidsession.Session
 		owner string
 	}{
 		{"missing session", nil, ""},
@@ -3071,7 +3098,7 @@ func (suite *ServiceTestSuite) TestRevokeSession_RevokesNothingOutOfReach() {
 // A session within its stored deadlines is listed, so it is revoked even past a timeout lowered since: its tokens
 // may still work, and only revoking its family stops them.
 func (suite *ServiceTestSuite) TestRevokeSession_RevokesAListedSessionPastTheTimeoutsInEffect() {
-	listed := func() *Session {
+	listed := func() *tidsession.Session {
 		sess := liveStoreSession()
 		sess.IdleExpiresAt = time.Now().Add(time.Hour)
 		sess.AbsoluteExpiresAt = time.Now().Add(time.Hour)
@@ -3081,7 +3108,7 @@ func (suite *ServiceTestSuite) TestRevokeSession_RevokesAListedSessionPastTheTim
 	idleSession.LastActiveAt = time.Now().Add(-defaultIdleTimeout - time.Minute)
 	oldSession := listed()
 	oldSession.CreatedAt = time.Now().Add(-defaultAbsoluteTimeout - time.Minute)
-	for name, sess := range map[string]*Session{"past the idle timeout": idleSession,
+	for name, sess := range map[string]*tidsession.Session{"past the idle timeout": idleSession,
 		"past the absolute timeout": oldSession} {
 		suite.Run(name, func() {
 			svc, m, revoker := suite.newServiceWithRevoker()
@@ -3197,9 +3224,9 @@ func (suite *ServiceTestSuite) TestRevokeSession_Errors() {
 func (suite *ServiceTestSuite) TestRevokeBySubject_RevokesEveryLiveSession() {
 	svc, m, revoker := suite.newServiceWithRevoker()
 	direct := ssoSession("sess-2")
-	direct.Type = TypeDirect
+	direct.Type = tidsession.TypeDirect
 	m.store.EXPECT().ListAllLiveBySubject(mock.Anything, "user-1", mock.AnythingOfType("time.Time")).
-		Return([]Session{ssoSession("sess-1"), direct}, nil)
+		Return([]tidsession.Session{ssoSession("sess-1"), direct}, nil)
 	m.tx.EXPECT().Transact(mock.Anything, mock.Anything).RunAndReturn(
 		func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) }).Once()
 	expectDeleted(m, "sess-1", Participant{SessionID: "sess-1", AppID: "app-1", TokenFamilyID: "tfid-a"})
@@ -3218,7 +3245,7 @@ func (suite *ServiceTestSuite) TestRevokeBySubject_RevokesEveryLiveSession() {
 func (suite *ServiceTestSuite) TestRevokeBySubject_ParticipantDeleteErrorFailsTheRevocation() {
 	svc, m, listener := suite.newServiceWithListener(nil)
 	m.store.EXPECT().ListAllLiveBySubject(mock.Anything, "user-1", mock.Anything).
-		Return([]Session{ssoSession("sess-1")}, nil)
+		Return([]tidsession.Session{ssoSession("sess-1")}, nil)
 	runTx(m)
 	m.store.EXPECT().DeleteSession(mock.Anything, "sess-1").Return(true, nil).Once()
 	m.store.EXPECT().Delete(mock.Anything, "sess-1").Return(nil).Once()
@@ -3233,7 +3260,7 @@ func (suite *ServiceTestSuite) TestRevokeBySubject_ParticipantDeleteErrorFailsTh
 func (suite *ServiceTestSuite) TestRevokeBySubject_ParticipantReadErrorUnderAnOUFailsBeforeDeletes() {
 	svc, m, listener := suite.newServiceWithListener(nil)
 	m.store.EXPECT().ListAllLiveBySubject(mock.Anything, "user-1", mock.Anything).
-		Return([]Session{ssoSession("sess-1")}, nil)
+		Return([]tidsession.Session{ssoSession("sess-1")}, nil)
 	runTx(m)
 	m.store.EXPECT().ListBySessionIDs(mock.Anything, []string{"sess-1"}).Return(nil, errors.New("db down")).Once()
 	ouID := "ou-1"
@@ -3247,7 +3274,7 @@ func (suite *ServiceTestSuite) TestRevokeBySubject_ParticipantReadErrorUnderAnOU
 
 func (suite *ServiceTestSuite) TestRevokeBySubject_KeepsTheGivenSession() {
 	svc, m, listener := suite.newServiceWithListener(nil)
-	m.store.EXPECT().ListAllLiveBySubject(mock.Anything, "user-1", mock.Anything).Return([]Session{
+	m.store.EXPECT().ListAllLiveBySubject(mock.Anything, "user-1", mock.Anything).Return([]tidsession.Session{
 		ssoSession("sess-1"),
 		ssoSession("sess-2"),
 	}, nil)
@@ -3277,7 +3304,7 @@ func (suite *ServiceTestSuite) TestRevokeBySubject_UnderAnOU() {
 		{SessionID: "sess-3", AppID: "app-2", OUID: "ou-2", TokenFamilyID: "tfid-d"},
 	}
 	svc, m, revoker := suite.newServiceWithRevoker()
-	m.store.EXPECT().ListAllLiveBySubject(mock.Anything, "user-1", mock.Anything).Return([]Session{
+	m.store.EXPECT().ListAllLiveBySubject(mock.Anything, "user-1", mock.Anything).Return([]tidsession.Session{
 		ssoSession("sess-1"), ssoSession("sess-2"), ssoSession("sess-3"),
 	}, nil)
 	runTx(m)
@@ -3298,7 +3325,9 @@ func (suite *ServiceTestSuite) TestRevokeBySubject_UnderAnOU() {
 func (suite *ServiceTestSuite) TestRevokeBySubject_NothingToRevoke() {
 	suite.Run("no sessions", func() {
 		svc, m := suite.newService()
-		m.store.EXPECT().ListAllLiveBySubject(mock.Anything, "user-1", mock.Anything).Return([]Session{}, nil)
+		m.store.EXPECT().
+			ListAllLiveBySubject(mock.Anything, "user-1", mock.Anything).
+			Return([]tidsession.Session{}, nil)
 		ended, err := svc.revokeBySubject(context.Background(), "user-1", new("ou-1"), "")
 		suite.Require().NoError(err)
 		suite.Empty(ended)
@@ -3307,7 +3336,7 @@ func (suite *ServiceTestSuite) TestRevokeBySubject_NothingToRevoke() {
 	suite.Run("only the kept session", func() {
 		svc, m := suite.newService()
 		m.store.EXPECT().ListAllLiveBySubject(mock.Anything, "user-1", mock.Anything).
-			Return([]Session{ssoSession("sess-1")}, nil)
+			Return([]tidsession.Session{ssoSession("sess-1")}, nil)
 		ended, err := svc.revokeBySubject(context.Background(), "user-1", nil, "sess-1")
 		suite.Require().NoError(err)
 		suite.Empty(ended)
@@ -3325,7 +3354,7 @@ func (suite *ServiceTestSuite) TestRevokeBySubject_Errors() {
 	suite.Run("transaction fails", func() {
 		svc, m := suite.newService()
 		m.store.EXPECT().ListAllLiveBySubject(mock.Anything, "user-1", mock.Anything).
-			Return([]Session{ssoSession("sess-1")}, nil)
+			Return([]tidsession.Session{ssoSession("sess-1")}, nil)
 		runTx(m)
 		m.store.EXPECT().DeleteSession(mock.Anything, "sess-1").Return(false, errors.New("db down"))
 		_, err := svc.revokeBySubject(context.Background(), "user-1", nil, "")
@@ -3516,7 +3545,7 @@ func (suite *ServiceTestSuite) TestRevokeSubjectSessionsAPI() {
 		svc, m := suite.newService()
 		expectUserProfile(m, "Bob")
 		m.store.EXPECT().ListAllLiveBySubject(mock.Anything, "user-1", mock.Anything).
-			Return([]Session{ssoSession("sess-1"), ssoSession("sess-2")}, nil)
+			Return([]tidsession.Session{ssoSession("sess-1"), ssoSession("sess-2")}, nil)
 		runTx(m)
 		expectDeleted(m, "sess-1")
 		expectDeleted(m, "sess-2")
@@ -3534,7 +3563,7 @@ func (suite *ServiceTestSuite) TestRevokeSubjectSessionsAPI() {
 		svc, m := suite.newService()
 		expectAgentProfile(m, "Report Bot")
 		m.store.EXPECT().ListAllLiveBySubject(mock.Anything, "agent-1", mock.Anything).
-			Return([]Session{agentSession("sess-1")}, nil)
+			Return([]tidsession.Session{agentSession("sess-1")}, nil)
 		runTx(m)
 		expectDeleted(m, "sess-1")
 
@@ -3548,7 +3577,9 @@ func (suite *ServiceTestSuite) TestRevokeSubjectSessionsAPI() {
 	suite.Run("none to revoke", func() {
 		svc, m := suite.newService()
 		expectSubject(m, "user-1", providers.EntityCategoryUser)
-		m.store.EXPECT().ListAllLiveBySubject(mock.Anything, "user-1", mock.Anything).Return([]Session{}, nil)
+		m.store.EXPECT().
+			ListAllLiveBySubject(mock.Anything, "user-1", mock.Anything).
+			Return([]tidsession.Session{}, nil)
 		resp, svcErr := svc.RevokeSubjectSessions(adminContext("", "system"), "user-1", "")
 		suite.Require().Nil(svcErr)
 		suite.NotNil(resp.Sessions)
@@ -3567,7 +3598,7 @@ func (suite *ServiceTestSuite) TestRevokeSubjectSessionsAPI() {
 		svc, m := suite.newService()
 		m.entities.EXPECT().GetEntityProfile(mock.Anything, "agent-1").Return(nil, entity.ErrEntityNotFound).Once()
 		m.store.EXPECT().ListAllLiveBySubject(mock.Anything, "agent-1", mock.Anything).
-			Return([]Session{agentSession("sess-1")}, nil)
+			Return([]tidsession.Session{agentSession("sess-1")}, nil)
 		runTx(m)
 		expectDeleted(m, "sess-1")
 		resp, svcErr := svc.RevokeSubjectSessions(adminContext("", "system"), "", "agent-1")
@@ -3610,7 +3641,7 @@ func (suite *ServiceTestSuite) TestRevokeSubjectSessionsAPI() {
 // its own sign-in was recorded under. Any other is left as it is, without an error.
 func (suite *ServiceTestSuite) TestRevokeOwnSessionAPI() {
 	mine := &Participant{SessionID: "sess-1", AppID: "app-1", OUID: "ou-1", TokenFamilyID: "tfid-mine"}
-	other := &Session{SessionID: "sess-2", SubjectID: "user-1", State: StateActive}
+	other := &tidsession.Session{SessionID: "sess-2", SubjectID: "user-1", State: tidsession.StateActive}
 	suite.Run("revoked", func() {
 		svc, m := suite.newService()
 		m.store.EXPECT().GetSubjectParticipantByTokenFamily(mock.Anything, "user-1", "tfid-mine").Return(mine, nil)
@@ -3637,8 +3668,8 @@ func (suite *ServiceTestSuite) TestRevokeOwnSessionAPI() {
 	suite.Run("another user's", func() {
 		svc, m := suite.newService()
 		m.store.EXPECT().GetSubjectParticipantByTokenFamily(mock.Anything, "user-1", "tfid-mine").Return(mine, nil)
-		m.store.EXPECT().GetByID(mock.Anything, "sess-2").Return(&Session{SessionID: "sess-2",
-			SubjectID: "user-2", State: StateActive}, nil)
+		m.store.EXPECT().GetByID(mock.Anything, "sess-2").Return(&tidsession.Session{SessionID: "sess-2",
+			SubjectID: "user-2", State: tidsession.StateActive}, nil)
 		resp, svcErr := svc.RevokeOwnSession(selfContext("tfid-mine"), "sess-2")
 		suite.Nil(svcErr)
 		suite.Empty(resp.Sessions)
@@ -3678,7 +3709,7 @@ func (suite *ServiceTestSuite) TestRevokeOwnSessionAPI() {
 
 func (suite *ServiceTestSuite) TestRevokeOwnSessionsAPI() {
 	mine := &Participant{SessionID: "sess-1", AppID: "app-1", OUID: "ou-1", TokenFamilyID: "tfid-mine"}
-	sessions := []Session{ssoSession("sess-1"), ssoSession("sess-2")}
+	sessions := []tidsession.Session{ssoSession("sess-1"), ssoSession("sess-2")}
 	suite.Run("all under the caller's unit", func() {
 		svc, m := suite.newService()
 		m.store.EXPECT().GetSubjectParticipantByTokenFamily(mock.Anything, "user-1", "tfid-mine").Return(mine, nil)

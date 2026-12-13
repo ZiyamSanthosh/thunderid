@@ -9,6 +9,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/system/log"
@@ -52,7 +53,12 @@ type ResourceExporter interface {
 
 	// ValidateResource validates the resource and extracts its name
 	// Returns: resource name, export error
-	ValidateResource(ctx context.Context, resource interface{}, id string, logger *log.Logger) (string, *ExportError)
+	ValidateResource(
+		ctx context.Context,
+		resource interface{},
+		id string,
+		logger *log.Logger,
+	) (string, *tidservices.ExportError)
 
 	// GetResourceRules returns the parameterization rules for this resource type
 	GetResourceRules() *ResourceRules
@@ -170,17 +176,9 @@ func DecodeView[T, V any](document *yaml.Node, view func(*T) (V, error)) (V, err
 	return view(&decoded)
 }
 
-// ExportError represents errors that occurred during export.
-type ExportError struct {
-	ResourceType string `json:"resourceType"`
-	ResourceID   string `json:"resourceId,omitempty"`
-	Error        string `json:"error"`
-	Code         string `json:"code,omitempty"`
-}
-
 // CreateTypeError creates a standardized type assertion error.
-func CreateTypeError(resourceType, resourceID string) *ExportError {
-	return &ExportError{
+func CreateTypeError(resourceType, resourceID string) *tidservices.ExportError {
+	return &tidservices.ExportError{
 		ResourceType: resourceType,
 		ResourceID:   resourceID,
 		Error:        "Invalid resource type",
@@ -190,11 +188,14 @@ func CreateTypeError(resourceType, resourceID string) *ExportError {
 
 // ValidateResourceName validates that a resource name is not empty and returns an error if it is.
 func ValidateResourceName(
-	ctx context.Context, name, resourceType, resourceID, errorCode string, logger *log.Logger) *ExportError {
+	ctx context.Context,
+	name, resourceType, resourceID, errorCode string,
+	logger *log.Logger,
+) *tidservices.ExportError {
 	if name == "" {
 		logger.Warn(ctx, resourceType+" missing name, skipping export",
 			log.String("resourceID", resourceID))
-		return &ExportError{
+		return &tidservices.ExportError{
 			ResourceType: resourceType,
 			ResourceID:   resourceID,
 			Error:        resourceType + " name is empty",

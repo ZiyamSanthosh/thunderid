@@ -19,7 +19,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/thunder-id/thunderid/internal/authzdetail/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/log"
@@ -29,6 +28,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidauthzdetail "github.com/thunder-id/thunderid/pkg/thunderid/services/authzdetail"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -62,12 +63,12 @@ type AuthorizationDetailMgtServiceInterface interface {
 	GetAuthorizationDetailType(ctx context.Context, id string) (*providers.AuthorizationDetailType,
 		*tidcommon.ServiceError)
 	// ListAuthorizationDetailTypes lists the registered types, a page at a time.
-	ListAuthorizationDetailTypes(ctx context.Context, limit, offset int) (*AuthorizationDetailTypePage,
+	ListAuthorizationDetailTypes(ctx context.Context, limit, offset int) (*tidauthzdetail.AuthorizationDetailTypePage,
 		*tidcommon.ServiceError)
 	// ListAuthorizationDetailTypesByProject lists the types of a project, a page at a time. A project that does
 	// not exist has none.
 	ListAuthorizationDetailTypesByProject(ctx context.Context, projectID string, limit, offset int) (
-		*AuthorizationDetailTypePage, *tidcommon.ServiceError)
+		*tidauthzdetail.AuthorizationDetailTypePage, *tidcommon.ServiceError)
 	// ProjectHasAuthorizationDetailTypes reports whether a type belongs to the project.
 	ProjectHasAuthorizationDetailTypes(ctx context.Context, projectID string) (bool, *tidcommon.ServiceError)
 	// UpdateAuthorizationDetailType updates a type.
@@ -237,7 +238,7 @@ func refuseReadOnly(ctx context.Context, t *providers.AuthorizationDetailType,
 
 // ListAuthorizationDetailTypes lists the registered types, a page at a time.
 func (s *authorizationDetailMgtService) ListAuthorizationDetailTypes(ctx context.Context,
-	limit, offset int) (*AuthorizationDetailTypePage, *tidcommon.ServiceError) {
+	limit, offset int) (*tidauthzdetail.AuthorizationDetailTypePage, *tidcommon.ServiceError) {
 	return s.listTypePage(ctx, limit, offset,
 		func() (int, error) { return s.typeStore.CountTypes(ctx) },
 		func() ([]providers.AuthorizationDetailType, error) {
@@ -248,7 +249,7 @@ func (s *authorizationDetailMgtService) ListAuthorizationDetailTypes(ctx context
 // ListAuthorizationDetailTypesByProject lists the types of a project, a page at a time. An empty project ID names
 // no project, so it lists none rather than every type.
 func (s *authorizationDetailMgtService) ListAuthorizationDetailTypesByProject(ctx context.Context,
-	projectID string, limit, offset int) (*AuthorizationDetailTypePage, *tidcommon.ServiceError) {
+	projectID string, limit, offset int) (*tidauthzdetail.AuthorizationDetailTypePage, *tidcommon.ServiceError) {
 	if projectID == "" {
 		return s.listTypePage(ctx, limit, offset, func() (int, error) { return 0, nil },
 			func() ([]providers.AuthorizationDetailType, error) { return []providers.AuthorizationDetailType{}, nil })
@@ -275,7 +276,7 @@ func (s *authorizationDetailMgtService) ProjectHasAuthorizationDetailTypes(ctx c
 // listTypePage reads a page of types and their total, and marks the ones a control plane deployed.
 func (s *authorizationDetailMgtService) listTypePage(ctx context.Context, limit, offset int,
 	count func() (int, error), list func() ([]providers.AuthorizationDetailType, error),
-) (*AuthorizationDetailTypePage, *tidcommon.ServiceError) {
+) (*tidauthzdetail.AuthorizationDetailTypePage, *tidcommon.ServiceError) {
 	if limit < 1 || limit > serverconst.MaxPageSize || offset < 0 {
 		return nil, &ErrorInvalidPagination
 	}
@@ -303,7 +304,7 @@ func (s *authorizationDetailMgtService) listTypePage(ctx context.Context, limit,
 		s.logger.Error(ctx, "Failed to read which authorization details types a control plane deployed",
 			log.Error(err))
 	}
-	return &AuthorizationDetailTypePage{TotalResults: total, Types: types}, nil
+	return &tidauthzdetail.AuthorizationDetailTypePage{TotalResults: total, Types: types}, nil
 }
 
 // UpdateAuthorizationDetailType updates a type. Its processor credential is taken as the caller sent it: an
@@ -614,12 +615,12 @@ func isValidProcessorConfig(cfg *providers.AuthorizationDetailProcessor) bool {
 
 // sentAuthenticationProperties returns a processor credential as the caller sent it, as the properties a type
 // carries to the service, or nil when none was sent. The service resolves them into the credential it stores.
-func sentAuthenticationProperties(authentication *outboundauth.Authentication) ([]cmodels.Property,
+func sentAuthenticationProperties(authentication *tidservices.Authentication) ([]providers.Property,
 	*tidcommon.ServiceError) {
 	if authentication == nil {
 		return nil, nil
 	}
-	properties, err := outboundauth.ToProperties(authentication.Config())
+	properties, err := outboundauth.ToProperties(outboundauth.ConfigOf(authentication))
 	if err != nil {
 		return nil, &ErrorInvalidProcessorAuthentication
 	}
@@ -636,7 +637,7 @@ func setProcessorAuthentication(t *providers.AuthorizationDetailType,
 	}
 	processor := *t.Processor
 	t.Processor = &processor
-	var sent *outboundauth.Authentication
+	var sent *tidservices.Authentication
 	// A stored credential passed back unchanged was not sent again, so it cannot follow a new endpoint; one that
 	// is sent is encrypted afresh and never equals the stored properties.
 	if len(t.Processor.AuthenticationProperties) > 0 && (existing == nil ||
@@ -645,7 +646,7 @@ func setProcessorAuthentication(t *providers.AuthorizationDetailType,
 		if err != nil {
 			return &ErrorInvalidProcessorAuthentication
 		}
-		sent = &outboundauth.Authentication{Type: string(config.Type), Properties: config.Properties}
+		sent = &tidservices.Authentication{Type: string(config.Type), Properties: config.Properties}
 	}
 	properties, svcErr := processorAuthenticationProperties(sent, t.Processor, existing)
 	if svcErr != nil {
@@ -657,10 +658,10 @@ func setProcessorAuthentication(t *providers.AuthorizationDetailType,
 
 // processorAuthenticationProperties returns the processor authentication to store, keeping omitted or
 // masked credentials only while the endpoint is unchanged.
-func processorAuthenticationProperties(request *outboundauth.Authentication,
-	processor, existing *providers.AuthorizationDetailProcessor) ([]cmodels.Property, *tidcommon.ServiceError) {
+func processorAuthenticationProperties(request *tidservices.Authentication,
+	processor, existing *providers.AuthorizationDetailProcessor) ([]providers.Property, *tidcommon.ServiceError) {
 	if existing == nil {
-		config, err := httpauth.Canonicalize(request.Config())
+		config, err := httpauth.Canonicalize(outboundauth.ConfigOf(request))
 		if err != nil {
 			return nil, &ErrorInvalidProcessorAuthentication
 		}

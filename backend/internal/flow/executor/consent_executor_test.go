@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -2574,7 +2575,7 @@ func (suite *ConsentExecutorTestSuite) TestExecute_HasInputs_RecordConsentFailsW
 // A verification claim is offered only beside a contact attribute of the user's type, and a name the
 // type's schema defines itself keeps its own value.
 func (suite *ConsentExecutorTestSuite) TestOfferVerificationClaims_OnlyForContactAttributes() {
-	suite.mockEntityTypeSvc.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "customer",
+	suite.mockEntityTypeSvc.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "customer",
 		entitytype.AttributeFilter{AllowNonCredential: true}).Return([]entitytype.AttributeInfo{
 		{Attribute: "email", Type: "email"},
 		{Attribute: "mobile", Type: "mobile"},
@@ -2611,7 +2612,7 @@ func (suite *ConsentExecutorTestSuite) TestOfferVerificationClaims_NoneForAnAgen
 }
 
 func (suite *ConsentExecutorTestSuite) TestOfferVerificationClaims_SchemaReadFailureIsAnError() {
-	suite.mockEntityTypeSvc.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "customer",
+	suite.mockEntityTypeSvc.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "customer",
 		mock.Anything).Return(nil, &tidcommon.InternalServerError).Once()
 	available := &providers.AttributesResponse{Attributes: map[string]*providers.AttributeResponse{"email": nil}}
 

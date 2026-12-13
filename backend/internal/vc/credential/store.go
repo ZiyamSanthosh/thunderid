@@ -11,20 +11,27 @@ import (
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 )
 
 // credentialStoreInterface persists managed credential configurations in configdb.
 type credentialStoreInterface interface {
-	CreateCredentialConfiguration(ctx context.Context, dto CredentialConfigurationDTO) error
-	GetCredentialConfigurationByID(ctx context.Context, id string) (*CredentialConfigurationDTO, error)
-	GetCredentialConfigurationByHandle(ctx context.Context, handle string) (*CredentialConfigurationDTO, error)
-	ListCredentialConfigurations(ctx context.Context) ([]CredentialConfigurationDTO, error)
-	ListCredentialConfigurationSummaries(ctx context.Context) ([]CredentialConfigurationList, error)
-	ListCredentialConfigurationSummariesByOUID(ctx context.Context, ouID string) ([]CredentialConfigurationList, error)
+	CreateCredentialConfiguration(ctx context.Context, dto tidcredential.CredentialConfigurationDTO) error
+	GetCredentialConfigurationByID(ctx context.Context, id string) (*tidcredential.CredentialConfigurationDTO, error)
+	GetCredentialConfigurationByHandle(
+		ctx context.Context,
+		handle string,
+	) (*tidcredential.CredentialConfigurationDTO, error)
+	ListCredentialConfigurations(ctx context.Context) ([]tidcredential.CredentialConfigurationDTO, error)
+	ListCredentialConfigurationSummaries(ctx context.Context) ([]tidcredential.CredentialConfigurationList, error)
+	ListCredentialConfigurationSummariesByOUID(
+		ctx context.Context,
+		ouID string,
+	) ([]tidcredential.CredentialConfigurationList, error)
 	ListCredentialConfigurationSummariesByProject(
-		ctx context.Context, projectID string) ([]CredentialConfigurationList, error)
+		ctx context.Context, projectID string) ([]tidcredential.CredentialConfigurationList, error)
 	CountCredentialConfigurationsByProject(ctx context.Context, projectID string) (int, error)
-	UpdateCredentialConfiguration(ctx context.Context, dto CredentialConfigurationDTO) error
+	UpdateCredentialConfiguration(ctx context.Context, dto tidcredential.CredentialConfigurationDTO) error
 	DeleteCredentialConfiguration(ctx context.Context, id string) error
 	IsCredentialConfigurationDeclarative(ctx context.Context, id string) (bool, error)
 }
@@ -47,7 +54,10 @@ func (s *credentialStore) scope(ctx context.Context) string {
 }
 
 // CreateCredentialConfiguration persists a new credential configuration in the database.
-func (s *credentialStore) CreateCredentialConfiguration(ctx context.Context, dto CredentialConfigurationDTO) error {
+func (s *credentialStore) CreateCredentialConfiguration(
+	ctx context.Context,
+	dto tidcredential.CredentialConfigurationDTO,
+) error {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return fmt.Errorf("failed to get database client: %w", err)
@@ -68,21 +78,21 @@ func (s *credentialStore) CreateCredentialConfiguration(ctx context.Context, dto
 // GetCredentialConfigurationByID retrieves a credential configuration from the database by its ID.
 func (s *credentialStore) GetCredentialConfigurationByID(
 	ctx context.Context, id string,
-) (*CredentialConfigurationDTO, error) {
+) (*tidcredential.CredentialConfigurationDTO, error) {
 	return s.getOne(ctx, queryGetConfigurationByID, id)
 }
 
 // GetCredentialConfigurationByHandle retrieves a credential configuration from the database by its handle.
 func (s *credentialStore) GetCredentialConfigurationByHandle(
 	ctx context.Context, handle string,
-) (*CredentialConfigurationDTO, error) {
+) (*tidcredential.CredentialConfigurationDTO, error) {
 	return s.getOne(ctx, queryGetConfigurationByHandle, handle)
 }
 
 // getOne executes the given query with the identifier and returns a single credential configuration, or ErrNotFound.
 func (s *credentialStore) getOne(
 	ctx context.Context, query dbmodel.DBQuery, identifier string,
-) (*CredentialConfigurationDTO, error) {
+) (*tidcredential.CredentialConfigurationDTO, error) {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)
@@ -98,7 +108,9 @@ func (s *credentialStore) getOne(
 }
 
 // ListCredentialConfigurations retrieves all credential configurations from the database.
-func (s *credentialStore) ListCredentialConfigurations(ctx context.Context) ([]CredentialConfigurationDTO, error) {
+func (s *credentialStore) ListCredentialConfigurations(
+	ctx context.Context,
+) ([]tidcredential.CredentialConfigurationDTO, error) {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)
@@ -107,7 +119,7 @@ func (s *credentialStore) ListCredentialConfigurations(ctx context.Context) ([]C
 	if err != nil {
 		return nil, fmt.Errorf("failed to list credential configurations: %w", err)
 	}
-	configs := make([]CredentialConfigurationDTO, 0, len(results))
+	configs := make([]tidcredential.CredentialConfigurationDTO, 0, len(results))
 	for _, row := range results {
 		dto, err := buildConfigurationDTOFromRow(row)
 		if err != nil {
@@ -121,7 +133,7 @@ func (s *credentialStore) ListCredentialConfigurations(ctx context.Context) ([]C
 // ListCredentialConfigurationSummaries retrieves summary views of all credential configurations from the database.
 func (s *credentialStore) ListCredentialConfigurationSummaries(
 	ctx context.Context,
-) ([]CredentialConfigurationList, error) {
+) ([]tidcredential.CredentialConfigurationList, error) {
 	return s.listSummaries(ctx, queryListConfigurationSummaries, s.scope(ctx))
 }
 
@@ -129,7 +141,7 @@ func (s *credentialStore) ListCredentialConfigurationSummaries(
 // organization unit owns in the config database.
 func (s *credentialStore) ListCredentialConfigurationSummariesByOUID(
 	ctx context.Context, ouID string,
-) ([]CredentialConfigurationList, error) {
+) ([]tidcredential.CredentialConfigurationList, error) {
 	return s.listSummaries(ctx, queryListConfigurationSummariesByOUID, ouID, s.scope(ctx))
 }
 
@@ -137,7 +149,7 @@ func (s *credentialStore) ListCredentialConfigurationSummariesByOUID(
 // project in the config database.
 func (s *credentialStore) ListCredentialConfigurationSummariesByProject(
 	ctx context.Context, projectID string,
-) ([]CredentialConfigurationList, error) {
+) ([]tidcredential.CredentialConfigurationList, error) {
 	return s.listSummaries(ctx, queryListConfigurationSummariesByProject, projectID, s.scope(ctx))
 }
 
@@ -168,7 +180,10 @@ func (s *credentialStore) CountCredentialConfigurationsByProject(ctx context.Con
 }
 
 // UpdateCredentialConfiguration persists changes to an existing credential configuration in the database.
-func (s *credentialStore) UpdateCredentialConfiguration(ctx context.Context, dto CredentialConfigurationDTO) error {
+func (s *credentialStore) UpdateCredentialConfiguration(
+	ctx context.Context,
+	dto tidcredential.CredentialConfigurationDTO,
+) error {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return fmt.Errorf("failed to get database client: %w", err)
@@ -207,7 +222,7 @@ func (s *credentialStore) IsCredentialConfigurationDeclarative(_ context.Context
 // listSummaries runs a summary list query and maps its rows.
 func (s *credentialStore) listSummaries(
 	ctx context.Context, query dbmodel.DBQuery, args ...any,
-) ([]CredentialConfigurationList, error) {
+) ([]tidcredential.CredentialConfigurationList, error) {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)
@@ -216,9 +231,9 @@ func (s *credentialStore) listSummaries(
 	if err != nil {
 		return nil, fmt.Errorf("failed to list credential configuration summaries: %w", err)
 	}
-	summaries := make([]CredentialConfigurationList, 0, len(results))
+	summaries := make([]tidcredential.CredentialConfigurationList, 0, len(results))
 	for _, row := range results {
-		summaries = append(summaries, CredentialConfigurationList{
+		summaries = append(summaries, tidcredential.CredentialConfigurationList{
 			ID:        columnString(row["id"]),
 			Handle:    columnString(row["handle"]),
 			OUID:      columnString(row["ou_id"]),
@@ -232,7 +247,7 @@ func (s *credentialStore) listSummaries(
 }
 
 // marshalConfiguration serializes the claims and display to JSON columns.
-func marshalConfiguration(dto CredentialConfigurationDTO) (claims, display interface{}, err error) {
+func marshalConfiguration(dto tidcredential.CredentialConfigurationDTO) (claims, display interface{}, err error) {
 	if len(dto.Claims) > 0 {
 		b, mErr := json.Marshal(dto.Claims)
 		if mErr != nil {
@@ -267,8 +282,8 @@ func nullableInt(v *int) interface{} {
 }
 
 // buildConfigurationDTOFromRow reconstructs a DTO from a result row.
-func buildConfigurationDTOFromRow(row map[string]interface{}) (*CredentialConfigurationDTO, error) {
-	dto := &CredentialConfigurationDTO{
+func buildConfigurationDTOFromRow(row map[string]interface{}) (*tidcredential.CredentialConfigurationDTO, error) {
+	dto := &tidcredential.CredentialConfigurationDTO{
 		ID:          columnString(row["id"]),
 		Handle:      columnString(row["handle"]),
 		OUID:        columnString(row["ou_id"]),
@@ -284,7 +299,7 @@ func buildConfigurationDTOFromRow(row map[string]interface{}) (*CredentialConfig
 		}
 	}
 	if displayBytes := columnBytes(row["display"]); len(displayBytes) > 0 {
-		var d CredentialDisplay
+		var d tidcredential.CredentialDisplay
 		if err := json.Unmarshal(displayBytes, &d); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal display: %w", err)
 		}

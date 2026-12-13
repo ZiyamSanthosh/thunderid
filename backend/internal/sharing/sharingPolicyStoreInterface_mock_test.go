@@ -8,6 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 )
 
 // newSharingPolicyStoreInterfaceMock creates a new instance of sharingPolicyStoreInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -47,7 +48,7 @@ func (_m *sharingPolicyStoreInterfaceMock) EXPECT() *sharingPolicyStoreInterface
 }
 
 // CountPoliciesForResource provides a mock function for the type sharingPolicyStoreInterfaceMock
-func (_mock *sharingPolicyStoreInterfaceMock) CountPoliciesForResource(ctx context.Context, rt ResourceType, resourceID string) (int, error) {
+func (_mock *sharingPolicyStoreInterfaceMock) CountPoliciesForResource(ctx context.Context, rt sharing.ResourceType, resourceID string) (int, error) {
 	ret := _mock.Called(ctx, rt, resourceID)
 
 	if len(ret) == 0 {
@@ -56,15 +57,15 @@ func (_mock *sharingPolicyStoreInterfaceMock) CountPoliciesForResource(ctx conte
 
 	var r0 int
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string) (int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string) (int, error)); ok {
 		return returnFunc(ctx, rt, resourceID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string) int); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string) int); ok {
 		r0 = returnFunc(ctx, rt, resourceID)
 	} else {
 		r0 = ret.Get(0).(int)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ResourceType, string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, sharing.ResourceType, string) error); ok {
 		r1 = returnFunc(ctx, rt, resourceID)
 	} else {
 		r1 = ret.Error(1)
@@ -79,21 +80,21 @@ type sharingPolicyStoreInterfaceMock_CountPoliciesForResource_Call struct {
 
 // CountPoliciesForResource is a helper method to define mock.On call
 //   - ctx context.Context
-//   - rt ResourceType
+//   - rt sharing.ResourceType
 //   - resourceID string
 func (_e *sharingPolicyStoreInterfaceMock_Expecter) CountPoliciesForResource(ctx any, rt any, resourceID any) *sharingPolicyStoreInterfaceMock_CountPoliciesForResource_Call {
 	return &sharingPolicyStoreInterfaceMock_CountPoliciesForResource_Call{Call: _e.mock.On("CountPoliciesForResource", ctx, rt, resourceID)}
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_CountPoliciesForResource_Call) Run(run func(ctx context.Context, rt ResourceType, resourceID string)) *sharingPolicyStoreInterfaceMock_CountPoliciesForResource_Call {
+func (_c *sharingPolicyStoreInterfaceMock_CountPoliciesForResource_Call) Run(run func(ctx context.Context, rt sharing.ResourceType, resourceID string)) *sharingPolicyStoreInterfaceMock_CountPoliciesForResource_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ResourceType
+		var arg1 sharing.ResourceType
 		if args[1] != nil {
-			arg1 = args[1].(ResourceType)
+			arg1 = args[1].(sharing.ResourceType)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -113,13 +114,13 @@ func (_c *sharingPolicyStoreInterfaceMock_CountPoliciesForResource_Call) Return(
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_CountPoliciesForResource_Call) RunAndReturn(run func(ctx context.Context, rt ResourceType, resourceID string) (int, error)) *sharingPolicyStoreInterfaceMock_CountPoliciesForResource_Call {
+func (_c *sharingPolicyStoreInterfaceMock_CountPoliciesForResource_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string) (int, error)) *sharingPolicyStoreInterfaceMock_CountPoliciesForResource_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // CreatePolicy provides a mock function for the type sharingPolicyStoreInterfaceMock
-func (_mock *sharingPolicyStoreInterfaceMock) CreatePolicy(ctx context.Context, p Policy) error {
+func (_mock *sharingPolicyStoreInterfaceMock) CreatePolicy(ctx context.Context, p sharing.Policy) error {
 	ret := _mock.Called(ctx, p)
 
 	if len(ret) == 0 {
@@ -127,7 +128,7 @@ func (_mock *sharingPolicyStoreInterfaceMock) CreatePolicy(ctx context.Context, 
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, Policy) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.Policy) error); ok {
 		r0 = returnFunc(ctx, p)
 	} else {
 		r0 = ret.Error(0)
@@ -142,20 +143,20 @@ type sharingPolicyStoreInterfaceMock_CreatePolicy_Call struct {
 
 // CreatePolicy is a helper method to define mock.On call
 //   - ctx context.Context
-//   - p Policy
+//   - p sharing.Policy
 func (_e *sharingPolicyStoreInterfaceMock_Expecter) CreatePolicy(ctx any, p any) *sharingPolicyStoreInterfaceMock_CreatePolicy_Call {
 	return &sharingPolicyStoreInterfaceMock_CreatePolicy_Call{Call: _e.mock.On("CreatePolicy", ctx, p)}
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_CreatePolicy_Call) Run(run func(ctx context.Context, p Policy)) *sharingPolicyStoreInterfaceMock_CreatePolicy_Call {
+func (_c *sharingPolicyStoreInterfaceMock_CreatePolicy_Call) Run(run func(ctx context.Context, p sharing.Policy)) *sharingPolicyStoreInterfaceMock_CreatePolicy_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 Policy
+		var arg1 sharing.Policy
 		if args[1] != nil {
-			arg1 = args[1].(Policy)
+			arg1 = args[1].(sharing.Policy)
 		}
 		run(
 			arg0,
@@ -170,13 +171,13 @@ func (_c *sharingPolicyStoreInterfaceMock_CreatePolicy_Call) Return(err error) *
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_CreatePolicy_Call) RunAndReturn(run func(ctx context.Context, p Policy) error) *sharingPolicyStoreInterfaceMock_CreatePolicy_Call {
+func (_c *sharingPolicyStoreInterfaceMock_CreatePolicy_Call) RunAndReturn(run func(ctx context.Context, p sharing.Policy) error) *sharingPolicyStoreInterfaceMock_CreatePolicy_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // DeleteField provides a mock function for the type sharingPolicyStoreInterfaceMock
-func (_mock *sharingPolicyStoreInterfaceMock) DeleteField(ctx context.Context, rt ResourceType, resourceID string, fieldKey string) error {
+func (_mock *sharingPolicyStoreInterfaceMock) DeleteField(ctx context.Context, rt sharing.ResourceType, resourceID string, fieldKey string) error {
 	ret := _mock.Called(ctx, rt, resourceID, fieldKey)
 
 	if len(ret) == 0 {
@@ -184,7 +185,7 @@ func (_mock *sharingPolicyStoreInterfaceMock) DeleteField(ctx context.Context, r
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string, string) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string) error); ok {
 		r0 = returnFunc(ctx, rt, resourceID, fieldKey)
 	} else {
 		r0 = ret.Error(0)
@@ -199,22 +200,22 @@ type sharingPolicyStoreInterfaceMock_DeleteField_Call struct {
 
 // DeleteField is a helper method to define mock.On call
 //   - ctx context.Context
-//   - rt ResourceType
+//   - rt sharing.ResourceType
 //   - resourceID string
 //   - fieldKey string
 func (_e *sharingPolicyStoreInterfaceMock_Expecter) DeleteField(ctx any, rt any, resourceID any, fieldKey any) *sharingPolicyStoreInterfaceMock_DeleteField_Call {
 	return &sharingPolicyStoreInterfaceMock_DeleteField_Call{Call: _e.mock.On("DeleteField", ctx, rt, resourceID, fieldKey)}
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_DeleteField_Call) Run(run func(ctx context.Context, rt ResourceType, resourceID string, fieldKey string)) *sharingPolicyStoreInterfaceMock_DeleteField_Call {
+func (_c *sharingPolicyStoreInterfaceMock_DeleteField_Call) Run(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, fieldKey string)) *sharingPolicyStoreInterfaceMock_DeleteField_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ResourceType
+		var arg1 sharing.ResourceType
 		if args[1] != nil {
-			arg1 = args[1].(ResourceType)
+			arg1 = args[1].(sharing.ResourceType)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -239,13 +240,13 @@ func (_c *sharingPolicyStoreInterfaceMock_DeleteField_Call) Return(err error) *s
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_DeleteField_Call) RunAndReturn(run func(ctx context.Context, rt ResourceType, resourceID string, fieldKey string) error) *sharingPolicyStoreInterfaceMock_DeleteField_Call {
+func (_c *sharingPolicyStoreInterfaceMock_DeleteField_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, fieldKey string) error) *sharingPolicyStoreInterfaceMock_DeleteField_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // DeleteOverlayValue provides a mock function for the type sharingPolicyStoreInterfaceMock
-func (_mock *sharingPolicyStoreInterfaceMock) DeleteOverlayValue(ctx context.Context, rt ResourceType, resourceID string, ouID string, fieldKey string) error {
+func (_mock *sharingPolicyStoreInterfaceMock) DeleteOverlayValue(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKey string) error {
 	ret := _mock.Called(ctx, rt, resourceID, ouID, fieldKey)
 
 	if len(ret) == 0 {
@@ -253,7 +254,7 @@ func (_mock *sharingPolicyStoreInterfaceMock) DeleteOverlayValue(ctx context.Con
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string, string, string) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string, string) error); ok {
 		r0 = returnFunc(ctx, rt, resourceID, ouID, fieldKey)
 	} else {
 		r0 = ret.Error(0)
@@ -268,7 +269,7 @@ type sharingPolicyStoreInterfaceMock_DeleteOverlayValue_Call struct {
 
 // DeleteOverlayValue is a helper method to define mock.On call
 //   - ctx context.Context
-//   - rt ResourceType
+//   - rt sharing.ResourceType
 //   - resourceID string
 //   - ouID string
 //   - fieldKey string
@@ -276,15 +277,15 @@ func (_e *sharingPolicyStoreInterfaceMock_Expecter) DeleteOverlayValue(ctx any, 
 	return &sharingPolicyStoreInterfaceMock_DeleteOverlayValue_Call{Call: _e.mock.On("DeleteOverlayValue", ctx, rt, resourceID, ouID, fieldKey)}
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_DeleteOverlayValue_Call) Run(run func(ctx context.Context, rt ResourceType, resourceID string, ouID string, fieldKey string)) *sharingPolicyStoreInterfaceMock_DeleteOverlayValue_Call {
+func (_c *sharingPolicyStoreInterfaceMock_DeleteOverlayValue_Call) Run(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKey string)) *sharingPolicyStoreInterfaceMock_DeleteOverlayValue_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ResourceType
+		var arg1 sharing.ResourceType
 		if args[1] != nil {
-			arg1 = args[1].(ResourceType)
+			arg1 = args[1].(sharing.ResourceType)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -314,13 +315,13 @@ func (_c *sharingPolicyStoreInterfaceMock_DeleteOverlayValue_Call) Return(err er
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_DeleteOverlayValue_Call) RunAndReturn(run func(ctx context.Context, rt ResourceType, resourceID string, ouID string, fieldKey string) error) *sharingPolicyStoreInterfaceMock_DeleteOverlayValue_Call {
+func (_c *sharingPolicyStoreInterfaceMock_DeleteOverlayValue_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKey string) error) *sharingPolicyStoreInterfaceMock_DeleteOverlayValue_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // DeleteOverlayValuesForOU provides a mock function for the type sharingPolicyStoreInterfaceMock
-func (_mock *sharingPolicyStoreInterfaceMock) DeleteOverlayValuesForOU(ctx context.Context, rt ResourceType, resourceID string, ouID string) error {
+func (_mock *sharingPolicyStoreInterfaceMock) DeleteOverlayValuesForOU(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string) error {
 	ret := _mock.Called(ctx, rt, resourceID, ouID)
 
 	if len(ret) == 0 {
@@ -328,7 +329,7 @@ func (_mock *sharingPolicyStoreInterfaceMock) DeleteOverlayValuesForOU(ctx conte
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string, string) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string) error); ok {
 		r0 = returnFunc(ctx, rt, resourceID, ouID)
 	} else {
 		r0 = ret.Error(0)
@@ -343,22 +344,22 @@ type sharingPolicyStoreInterfaceMock_DeleteOverlayValuesForOU_Call struct {
 
 // DeleteOverlayValuesForOU is a helper method to define mock.On call
 //   - ctx context.Context
-//   - rt ResourceType
+//   - rt sharing.ResourceType
 //   - resourceID string
 //   - ouID string
 func (_e *sharingPolicyStoreInterfaceMock_Expecter) DeleteOverlayValuesForOU(ctx any, rt any, resourceID any, ouID any) *sharingPolicyStoreInterfaceMock_DeleteOverlayValuesForOU_Call {
 	return &sharingPolicyStoreInterfaceMock_DeleteOverlayValuesForOU_Call{Call: _e.mock.On("DeleteOverlayValuesForOU", ctx, rt, resourceID, ouID)}
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_DeleteOverlayValuesForOU_Call) Run(run func(ctx context.Context, rt ResourceType, resourceID string, ouID string)) *sharingPolicyStoreInterfaceMock_DeleteOverlayValuesForOU_Call {
+func (_c *sharingPolicyStoreInterfaceMock_DeleteOverlayValuesForOU_Call) Run(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string)) *sharingPolicyStoreInterfaceMock_DeleteOverlayValuesForOU_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ResourceType
+		var arg1 sharing.ResourceType
 		if args[1] != nil {
-			arg1 = args[1].(ResourceType)
+			arg1 = args[1].(sharing.ResourceType)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -383,7 +384,7 @@ func (_c *sharingPolicyStoreInterfaceMock_DeleteOverlayValuesForOU_Call) Return(
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_DeleteOverlayValuesForOU_Call) RunAndReturn(run func(ctx context.Context, rt ResourceType, resourceID string, ouID string) error) *sharingPolicyStoreInterfaceMock_DeleteOverlayValuesForOU_Call {
+func (_c *sharingPolicyStoreInterfaceMock_DeleteOverlayValuesForOU_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string) error) *sharingPolicyStoreInterfaceMock_DeleteOverlayValuesForOU_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -446,7 +447,7 @@ func (_c *sharingPolicyStoreInterfaceMock_DeletePolicy_Call) RunAndReturn(run fu
 }
 
 // GetOverlayValues provides a mock function for the type sharingPolicyStoreInterfaceMock
-func (_mock *sharingPolicyStoreInterfaceMock) GetOverlayValues(ctx context.Context, rt ResourceType, resourceID string, ouID string) (map[string][]string, error) {
+func (_mock *sharingPolicyStoreInterfaceMock) GetOverlayValues(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string) (map[string][]string, error) {
 	ret := _mock.Called(ctx, rt, resourceID, ouID)
 
 	if len(ret) == 0 {
@@ -455,17 +456,17 @@ func (_mock *sharingPolicyStoreInterfaceMock) GetOverlayValues(ctx context.Conte
 
 	var r0 map[string][]string
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string, string) (map[string][]string, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string) (map[string][]string, error)); ok {
 		return returnFunc(ctx, rt, resourceID, ouID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string, string) map[string][]string); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string) map[string][]string); ok {
 		r0 = returnFunc(ctx, rt, resourceID, ouID)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(map[string][]string)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ResourceType, string, string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, sharing.ResourceType, string, string) error); ok {
 		r1 = returnFunc(ctx, rt, resourceID, ouID)
 	} else {
 		r1 = ret.Error(1)
@@ -480,22 +481,22 @@ type sharingPolicyStoreInterfaceMock_GetOverlayValues_Call struct {
 
 // GetOverlayValues is a helper method to define mock.On call
 //   - ctx context.Context
-//   - rt ResourceType
+//   - rt sharing.ResourceType
 //   - resourceID string
 //   - ouID string
 func (_e *sharingPolicyStoreInterfaceMock_Expecter) GetOverlayValues(ctx any, rt any, resourceID any, ouID any) *sharingPolicyStoreInterfaceMock_GetOverlayValues_Call {
 	return &sharingPolicyStoreInterfaceMock_GetOverlayValues_Call{Call: _e.mock.On("GetOverlayValues", ctx, rt, resourceID, ouID)}
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_GetOverlayValues_Call) Run(run func(ctx context.Context, rt ResourceType, resourceID string, ouID string)) *sharingPolicyStoreInterfaceMock_GetOverlayValues_Call {
+func (_c *sharingPolicyStoreInterfaceMock_GetOverlayValues_Call) Run(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string)) *sharingPolicyStoreInterfaceMock_GetOverlayValues_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ResourceType
+		var arg1 sharing.ResourceType
 		if args[1] != nil {
-			arg1 = args[1].(ResourceType)
+			arg1 = args[1].(sharing.ResourceType)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -520,28 +521,28 @@ func (_c *sharingPolicyStoreInterfaceMock_GetOverlayValues_Call) Return(stringTo
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_GetOverlayValues_Call) RunAndReturn(run func(ctx context.Context, rt ResourceType, resourceID string, ouID string) (map[string][]string, error)) *sharingPolicyStoreInterfaceMock_GetOverlayValues_Call {
+func (_c *sharingPolicyStoreInterfaceMock_GetOverlayValues_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string) (map[string][]string, error)) *sharingPolicyStoreInterfaceMock_GetOverlayValues_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetPolicy provides a mock function for the type sharingPolicyStoreInterfaceMock
-func (_mock *sharingPolicyStoreInterfaceMock) GetPolicy(ctx context.Context, id string) (Policy, error) {
+func (_mock *sharingPolicyStoreInterfaceMock) GetPolicy(ctx context.Context, id string) (sharing.Policy, error) {
 	ret := _mock.Called(ctx, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetPolicy")
 	}
 
-	var r0 Policy
+	var r0 sharing.Policy
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (Policy, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (sharing.Policy, error)); ok {
 		return returnFunc(ctx, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) Policy); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) sharing.Policy); ok {
 		r0 = returnFunc(ctx, id)
 	} else {
-		r0 = ret.Get(0).(Policy)
+		r0 = ret.Get(0).(sharing.Policy)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
 		r1 = returnFunc(ctx, id)
@@ -581,35 +582,35 @@ func (_c *sharingPolicyStoreInterfaceMock_GetPolicy_Call) Run(run func(ctx conte
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_GetPolicy_Call) Return(policy Policy, err error) *sharingPolicyStoreInterfaceMock_GetPolicy_Call {
+func (_c *sharingPolicyStoreInterfaceMock_GetPolicy_Call) Return(policy sharing.Policy, err error) *sharingPolicyStoreInterfaceMock_GetPolicy_Call {
 	_c.Call.Return(policy, err)
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_GetPolicy_Call) RunAndReturn(run func(ctx context.Context, id string) (Policy, error)) *sharingPolicyStoreInterfaceMock_GetPolicy_Call {
+func (_c *sharingPolicyStoreInterfaceMock_GetPolicy_Call) RunAndReturn(run func(ctx context.Context, id string) (sharing.Policy, error)) *sharingPolicyStoreInterfaceMock_GetPolicy_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetPolicyByInitiator provides a mock function for the type sharingPolicyStoreInterfaceMock
-func (_mock *sharingPolicyStoreInterfaceMock) GetPolicyByInitiator(ctx context.Context, rt ResourceType, resourceID string, initiatingOUID string) (Policy, error) {
+func (_mock *sharingPolicyStoreInterfaceMock) GetPolicyByInitiator(ctx context.Context, rt sharing.ResourceType, resourceID string, initiatingOUID string) (sharing.Policy, error) {
 	ret := _mock.Called(ctx, rt, resourceID, initiatingOUID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetPolicyByInitiator")
 	}
 
-	var r0 Policy
+	var r0 sharing.Policy
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string, string) (Policy, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string) (sharing.Policy, error)); ok {
 		return returnFunc(ctx, rt, resourceID, initiatingOUID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string, string) Policy); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string) sharing.Policy); ok {
 		r0 = returnFunc(ctx, rt, resourceID, initiatingOUID)
 	} else {
-		r0 = ret.Get(0).(Policy)
+		r0 = ret.Get(0).(sharing.Policy)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ResourceType, string, string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, sharing.ResourceType, string, string) error); ok {
 		r1 = returnFunc(ctx, rt, resourceID, initiatingOUID)
 	} else {
 		r1 = ret.Error(1)
@@ -624,22 +625,22 @@ type sharingPolicyStoreInterfaceMock_GetPolicyByInitiator_Call struct {
 
 // GetPolicyByInitiator is a helper method to define mock.On call
 //   - ctx context.Context
-//   - rt ResourceType
+//   - rt sharing.ResourceType
 //   - resourceID string
 //   - initiatingOUID string
 func (_e *sharingPolicyStoreInterfaceMock_Expecter) GetPolicyByInitiator(ctx any, rt any, resourceID any, initiatingOUID any) *sharingPolicyStoreInterfaceMock_GetPolicyByInitiator_Call {
 	return &sharingPolicyStoreInterfaceMock_GetPolicyByInitiator_Call{Call: _e.mock.On("GetPolicyByInitiator", ctx, rt, resourceID, initiatingOUID)}
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_GetPolicyByInitiator_Call) Run(run func(ctx context.Context, rt ResourceType, resourceID string, initiatingOUID string)) *sharingPolicyStoreInterfaceMock_GetPolicyByInitiator_Call {
+func (_c *sharingPolicyStoreInterfaceMock_GetPolicyByInitiator_Call) Run(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, initiatingOUID string)) *sharingPolicyStoreInterfaceMock_GetPolicyByInitiator_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ResourceType
+		var arg1 sharing.ResourceType
 		if args[1] != nil {
-			arg1 = args[1].(ResourceType)
+			arg1 = args[1].(sharing.ResourceType)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -659,37 +660,37 @@ func (_c *sharingPolicyStoreInterfaceMock_GetPolicyByInitiator_Call) Run(run fun
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_GetPolicyByInitiator_Call) Return(policy Policy, err error) *sharingPolicyStoreInterfaceMock_GetPolicyByInitiator_Call {
+func (_c *sharingPolicyStoreInterfaceMock_GetPolicyByInitiator_Call) Return(policy sharing.Policy, err error) *sharingPolicyStoreInterfaceMock_GetPolicyByInitiator_Call {
 	_c.Call.Return(policy, err)
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_GetPolicyByInitiator_Call) RunAndReturn(run func(ctx context.Context, rt ResourceType, resourceID string, initiatingOUID string) (Policy, error)) *sharingPolicyStoreInterfaceMock_GetPolicyByInitiator_Call {
+func (_c *sharingPolicyStoreInterfaceMock_GetPolicyByInitiator_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, initiatingOUID string) (sharing.Policy, error)) *sharingPolicyStoreInterfaceMock_GetPolicyByInitiator_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListAllPoliciesForResource provides a mock function for the type sharingPolicyStoreInterfaceMock
-func (_mock *sharingPolicyStoreInterfaceMock) ListAllPoliciesForResource(ctx context.Context, rt ResourceType, resourceID string) ([]Policy, error) {
+func (_mock *sharingPolicyStoreInterfaceMock) ListAllPoliciesForResource(ctx context.Context, rt sharing.ResourceType, resourceID string) ([]sharing.Policy, error) {
 	ret := _mock.Called(ctx, rt, resourceID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListAllPoliciesForResource")
 	}
 
-	var r0 []Policy
+	var r0 []sharing.Policy
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string) ([]Policy, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string) ([]sharing.Policy, error)); ok {
 		return returnFunc(ctx, rt, resourceID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string) []Policy); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string) []sharing.Policy); ok {
 		r0 = returnFunc(ctx, rt, resourceID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]Policy)
+			r0 = ret.Get(0).([]sharing.Policy)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ResourceType, string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, sharing.ResourceType, string) error); ok {
 		r1 = returnFunc(ctx, rt, resourceID)
 	} else {
 		r1 = ret.Error(1)
@@ -704,21 +705,21 @@ type sharingPolicyStoreInterfaceMock_ListAllPoliciesForResource_Call struct {
 
 // ListAllPoliciesForResource is a helper method to define mock.On call
 //   - ctx context.Context
-//   - rt ResourceType
+//   - rt sharing.ResourceType
 //   - resourceID string
 func (_e *sharingPolicyStoreInterfaceMock_Expecter) ListAllPoliciesForResource(ctx any, rt any, resourceID any) *sharingPolicyStoreInterfaceMock_ListAllPoliciesForResource_Call {
 	return &sharingPolicyStoreInterfaceMock_ListAllPoliciesForResource_Call{Call: _e.mock.On("ListAllPoliciesForResource", ctx, rt, resourceID)}
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_ListAllPoliciesForResource_Call) Run(run func(ctx context.Context, rt ResourceType, resourceID string)) *sharingPolicyStoreInterfaceMock_ListAllPoliciesForResource_Call {
+func (_c *sharingPolicyStoreInterfaceMock_ListAllPoliciesForResource_Call) Run(run func(ctx context.Context, rt sharing.ResourceType, resourceID string)) *sharingPolicyStoreInterfaceMock_ListAllPoliciesForResource_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ResourceType
+		var arg1 sharing.ResourceType
 		if args[1] != nil {
-			arg1 = args[1].(ResourceType)
+			arg1 = args[1].(sharing.ResourceType)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -733,18 +734,18 @@ func (_c *sharingPolicyStoreInterfaceMock_ListAllPoliciesForResource_Call) Run(r
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_ListAllPoliciesForResource_Call) Return(policys []Policy, err error) *sharingPolicyStoreInterfaceMock_ListAllPoliciesForResource_Call {
+func (_c *sharingPolicyStoreInterfaceMock_ListAllPoliciesForResource_Call) Return(policys []sharing.Policy, err error) *sharingPolicyStoreInterfaceMock_ListAllPoliciesForResource_Call {
 	_c.Call.Return(policys, err)
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_ListAllPoliciesForResource_Call) RunAndReturn(run func(ctx context.Context, rt ResourceType, resourceID string) ([]Policy, error)) *sharingPolicyStoreInterfaceMock_ListAllPoliciesForResource_Call {
+func (_c *sharingPolicyStoreInterfaceMock_ListAllPoliciesForResource_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string) ([]sharing.Policy, error)) *sharingPolicyStoreInterfaceMock_ListAllPoliciesForResource_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListOverlayValuesForResource provides a mock function for the type sharingPolicyStoreInterfaceMock
-func (_mock *sharingPolicyStoreInterfaceMock) ListOverlayValuesForResource(ctx context.Context, rt ResourceType, resourceID string) (map[string]map[string][]string, error) {
+func (_mock *sharingPolicyStoreInterfaceMock) ListOverlayValuesForResource(ctx context.Context, rt sharing.ResourceType, resourceID string) (map[string]map[string][]string, error) {
 	ret := _mock.Called(ctx, rt, resourceID)
 
 	if len(ret) == 0 {
@@ -753,17 +754,17 @@ func (_mock *sharingPolicyStoreInterfaceMock) ListOverlayValuesForResource(ctx c
 
 	var r0 map[string]map[string][]string
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string) (map[string]map[string][]string, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string) (map[string]map[string][]string, error)); ok {
 		return returnFunc(ctx, rt, resourceID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string) map[string]map[string][]string); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string) map[string]map[string][]string); ok {
 		r0 = returnFunc(ctx, rt, resourceID)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(map[string]map[string][]string)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ResourceType, string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, sharing.ResourceType, string) error); ok {
 		r1 = returnFunc(ctx, rt, resourceID)
 	} else {
 		r1 = ret.Error(1)
@@ -778,21 +779,21 @@ type sharingPolicyStoreInterfaceMock_ListOverlayValuesForResource_Call struct {
 
 // ListOverlayValuesForResource is a helper method to define mock.On call
 //   - ctx context.Context
-//   - rt ResourceType
+//   - rt sharing.ResourceType
 //   - resourceID string
 func (_e *sharingPolicyStoreInterfaceMock_Expecter) ListOverlayValuesForResource(ctx any, rt any, resourceID any) *sharingPolicyStoreInterfaceMock_ListOverlayValuesForResource_Call {
 	return &sharingPolicyStoreInterfaceMock_ListOverlayValuesForResource_Call{Call: _e.mock.On("ListOverlayValuesForResource", ctx, rt, resourceID)}
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_ListOverlayValuesForResource_Call) Run(run func(ctx context.Context, rt ResourceType, resourceID string)) *sharingPolicyStoreInterfaceMock_ListOverlayValuesForResource_Call {
+func (_c *sharingPolicyStoreInterfaceMock_ListOverlayValuesForResource_Call) Run(run func(ctx context.Context, rt sharing.ResourceType, resourceID string)) *sharingPolicyStoreInterfaceMock_ListOverlayValuesForResource_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ResourceType
+		var arg1 sharing.ResourceType
 		if args[1] != nil {
-			arg1 = args[1].(ResourceType)
+			arg1 = args[1].(sharing.ResourceType)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -812,32 +813,32 @@ func (_c *sharingPolicyStoreInterfaceMock_ListOverlayValuesForResource_Call) Ret
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_ListOverlayValuesForResource_Call) RunAndReturn(run func(ctx context.Context, rt ResourceType, resourceID string) (map[string]map[string][]string, error)) *sharingPolicyStoreInterfaceMock_ListOverlayValuesForResource_Call {
+func (_c *sharingPolicyStoreInterfaceMock_ListOverlayValuesForResource_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string) (map[string]map[string][]string, error)) *sharingPolicyStoreInterfaceMock_ListOverlayValuesForResource_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListPoliciesForResource provides a mock function for the type sharingPolicyStoreInterfaceMock
-func (_mock *sharingPolicyStoreInterfaceMock) ListPoliciesForResource(ctx context.Context, rt ResourceType, resourceID string, limit int, offset int) ([]Policy, error) {
+func (_mock *sharingPolicyStoreInterfaceMock) ListPoliciesForResource(ctx context.Context, rt sharing.ResourceType, resourceID string, limit int, offset int) ([]sharing.Policy, error) {
 	ret := _mock.Called(ctx, rt, resourceID, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListPoliciesForResource")
 	}
 
-	var r0 []Policy
+	var r0 []sharing.Policy
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string, int, int) ([]Policy, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, int, int) ([]sharing.Policy, error)); ok {
 		return returnFunc(ctx, rt, resourceID, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string, int, int) []Policy); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, int, int) []sharing.Policy); ok {
 		r0 = returnFunc(ctx, rt, resourceID, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]Policy)
+			r0 = ret.Get(0).([]sharing.Policy)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ResourceType, string, int, int) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, sharing.ResourceType, string, int, int) error); ok {
 		r1 = returnFunc(ctx, rt, resourceID, limit, offset)
 	} else {
 		r1 = ret.Error(1)
@@ -852,7 +853,7 @@ type sharingPolicyStoreInterfaceMock_ListPoliciesForResource_Call struct {
 
 // ListPoliciesForResource is a helper method to define mock.On call
 //   - ctx context.Context
-//   - rt ResourceType
+//   - rt sharing.ResourceType
 //   - resourceID string
 //   - limit int
 //   - offset int
@@ -860,15 +861,15 @@ func (_e *sharingPolicyStoreInterfaceMock_Expecter) ListPoliciesForResource(ctx 
 	return &sharingPolicyStoreInterfaceMock_ListPoliciesForResource_Call{Call: _e.mock.On("ListPoliciesForResource", ctx, rt, resourceID, limit, offset)}
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesForResource_Call) Run(run func(ctx context.Context, rt ResourceType, resourceID string, limit int, offset int)) *sharingPolicyStoreInterfaceMock_ListPoliciesForResource_Call {
+func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesForResource_Call) Run(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, limit int, offset int)) *sharingPolicyStoreInterfaceMock_ListPoliciesForResource_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ResourceType
+		var arg1 sharing.ResourceType
 		if args[1] != nil {
-			arg1 = args[1].(ResourceType)
+			arg1 = args[1].(sharing.ResourceType)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -893,34 +894,34 @@ func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesForResource_Call) Run(run 
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesForResource_Call) Return(policys []Policy, err error) *sharingPolicyStoreInterfaceMock_ListPoliciesForResource_Call {
+func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesForResource_Call) Return(policys []sharing.Policy, err error) *sharingPolicyStoreInterfaceMock_ListPoliciesForResource_Call {
 	_c.Call.Return(policys, err)
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesForResource_Call) RunAndReturn(run func(ctx context.Context, rt ResourceType, resourceID string, limit int, offset int) ([]Policy, error)) *sharingPolicyStoreInterfaceMock_ListPoliciesForResource_Call {
+func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesForResource_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, limit int, offset int) ([]sharing.Policy, error)) *sharingPolicyStoreInterfaceMock_ListPoliciesForResource_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListPoliciesIssuedBy provides a mock function for the type sharingPolicyStoreInterfaceMock
-func (_mock *sharingPolicyStoreInterfaceMock) ListPoliciesIssuedBy(ctx context.Context, ouID string) ([]Policy, error) {
+func (_mock *sharingPolicyStoreInterfaceMock) ListPoliciesIssuedBy(ctx context.Context, ouID string) ([]sharing.Policy, error) {
 	ret := _mock.Called(ctx, ouID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListPoliciesIssuedBy")
 	}
 
-	var r0 []Policy
+	var r0 []sharing.Policy
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]Policy, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]sharing.Policy, error)); ok {
 		return returnFunc(ctx, ouID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []Policy); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []sharing.Policy); ok {
 		r0 = returnFunc(ctx, ouID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]Policy)
+			r0 = ret.Get(0).([]sharing.Policy)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -961,37 +962,37 @@ func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesIssuedBy_Call) Run(run fun
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesIssuedBy_Call) Return(policys []Policy, err error) *sharingPolicyStoreInterfaceMock_ListPoliciesIssuedBy_Call {
+func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesIssuedBy_Call) Return(policys []sharing.Policy, err error) *sharingPolicyStoreInterfaceMock_ListPoliciesIssuedBy_Call {
 	_c.Call.Return(policys, err)
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesIssuedBy_Call) RunAndReturn(run func(ctx context.Context, ouID string) ([]Policy, error)) *sharingPolicyStoreInterfaceMock_ListPoliciesIssuedBy_Call {
+func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesIssuedBy_Call) RunAndReturn(run func(ctx context.Context, ouID string) ([]sharing.Policy, error)) *sharingPolicyStoreInterfaceMock_ListPoliciesIssuedBy_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListPoliciesRelevantToChain provides a mock function for the type sharingPolicyStoreInterfaceMock
-func (_mock *sharingPolicyStoreInterfaceMock) ListPoliciesRelevantToChain(ctx context.Context, rt ResourceType, resourceID string, chainOUIDs []string) ([]Policy, error) {
+func (_mock *sharingPolicyStoreInterfaceMock) ListPoliciesRelevantToChain(ctx context.Context, rt sharing.ResourceType, resourceID string, chainOUIDs []string) ([]sharing.Policy, error) {
 	ret := _mock.Called(ctx, rt, resourceID, chainOUIDs)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListPoliciesRelevantToChain")
 	}
 
-	var r0 []Policy
+	var r0 []sharing.Policy
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string, []string) ([]Policy, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, []string) ([]sharing.Policy, error)); ok {
 		return returnFunc(ctx, rt, resourceID, chainOUIDs)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string, []string) []Policy); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, []string) []sharing.Policy); ok {
 		r0 = returnFunc(ctx, rt, resourceID, chainOUIDs)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]Policy)
+			r0 = ret.Get(0).([]sharing.Policy)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ResourceType, string, []string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, sharing.ResourceType, string, []string) error); ok {
 		r1 = returnFunc(ctx, rt, resourceID, chainOUIDs)
 	} else {
 		r1 = ret.Error(1)
@@ -1006,22 +1007,22 @@ type sharingPolicyStoreInterfaceMock_ListPoliciesRelevantToChain_Call struct {
 
 // ListPoliciesRelevantToChain is a helper method to define mock.On call
 //   - ctx context.Context
-//   - rt ResourceType
+//   - rt sharing.ResourceType
 //   - resourceID string
 //   - chainOUIDs []string
 func (_e *sharingPolicyStoreInterfaceMock_Expecter) ListPoliciesRelevantToChain(ctx any, rt any, resourceID any, chainOUIDs any) *sharingPolicyStoreInterfaceMock_ListPoliciesRelevantToChain_Call {
 	return &sharingPolicyStoreInterfaceMock_ListPoliciesRelevantToChain_Call{Call: _e.mock.On("ListPoliciesRelevantToChain", ctx, rt, resourceID, chainOUIDs)}
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesRelevantToChain_Call) Run(run func(ctx context.Context, rt ResourceType, resourceID string, chainOUIDs []string)) *sharingPolicyStoreInterfaceMock_ListPoliciesRelevantToChain_Call {
+func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesRelevantToChain_Call) Run(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, chainOUIDs []string)) *sharingPolicyStoreInterfaceMock_ListPoliciesRelevantToChain_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ResourceType
+		var arg1 sharing.ResourceType
 		if args[1] != nil {
-			arg1 = args[1].(ResourceType)
+			arg1 = args[1].(sharing.ResourceType)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -1041,18 +1042,18 @@ func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesRelevantToChain_Call) Run(
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesRelevantToChain_Call) Return(policys []Policy, err error) *sharingPolicyStoreInterfaceMock_ListPoliciesRelevantToChain_Call {
+func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesRelevantToChain_Call) Return(policys []sharing.Policy, err error) *sharingPolicyStoreInterfaceMock_ListPoliciesRelevantToChain_Call {
 	_c.Call.Return(policys, err)
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesRelevantToChain_Call) RunAndReturn(run func(ctx context.Context, rt ResourceType, resourceID string, chainOUIDs []string) ([]Policy, error)) *sharingPolicyStoreInterfaceMock_ListPoliciesRelevantToChain_Call {
+func (_c *sharingPolicyStoreInterfaceMock_ListPoliciesRelevantToChain_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, chainOUIDs []string) ([]sharing.Policy, error)) *sharingPolicyStoreInterfaceMock_ListPoliciesRelevantToChain_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ReplacePolicyContents provides a mock function for the type sharingPolicyStoreInterfaceMock
-func (_mock *sharingPolicyStoreInterfaceMock) ReplacePolicyContents(ctx context.Context, p Policy, expectedVersion int) error {
+func (_mock *sharingPolicyStoreInterfaceMock) ReplacePolicyContents(ctx context.Context, p sharing.Policy, expectedVersion int) error {
 	ret := _mock.Called(ctx, p, expectedVersion)
 
 	if len(ret) == 0 {
@@ -1060,7 +1061,7 @@ func (_mock *sharingPolicyStoreInterfaceMock) ReplacePolicyContents(ctx context.
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, Policy, int) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.Policy, int) error); ok {
 		r0 = returnFunc(ctx, p, expectedVersion)
 	} else {
 		r0 = ret.Error(0)
@@ -1075,21 +1076,21 @@ type sharingPolicyStoreInterfaceMock_ReplacePolicyContents_Call struct {
 
 // ReplacePolicyContents is a helper method to define mock.On call
 //   - ctx context.Context
-//   - p Policy
+//   - p sharing.Policy
 //   - expectedVersion int
 func (_e *sharingPolicyStoreInterfaceMock_Expecter) ReplacePolicyContents(ctx any, p any, expectedVersion any) *sharingPolicyStoreInterfaceMock_ReplacePolicyContents_Call {
 	return &sharingPolicyStoreInterfaceMock_ReplacePolicyContents_Call{Call: _e.mock.On("ReplacePolicyContents", ctx, p, expectedVersion)}
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_ReplacePolicyContents_Call) Run(run func(ctx context.Context, p Policy, expectedVersion int)) *sharingPolicyStoreInterfaceMock_ReplacePolicyContents_Call {
+func (_c *sharingPolicyStoreInterfaceMock_ReplacePolicyContents_Call) Run(run func(ctx context.Context, p sharing.Policy, expectedVersion int)) *sharingPolicyStoreInterfaceMock_ReplacePolicyContents_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 Policy
+		var arg1 sharing.Policy
 		if args[1] != nil {
-			arg1 = args[1].(Policy)
+			arg1 = args[1].(sharing.Policy)
 		}
 		var arg2 int
 		if args[2] != nil {
@@ -1109,13 +1110,13 @@ func (_c *sharingPolicyStoreInterfaceMock_ReplacePolicyContents_Call) Return(err
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_ReplacePolicyContents_Call) RunAndReturn(run func(ctx context.Context, p Policy, expectedVersion int) error) *sharingPolicyStoreInterfaceMock_ReplacePolicyContents_Call {
+func (_c *sharingPolicyStoreInterfaceMock_ReplacePolicyContents_Call) RunAndReturn(run func(ctx context.Context, p sharing.Policy, expectedVersion int) error) *sharingPolicyStoreInterfaceMock_ReplacePolicyContents_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // SetOverlayValue provides a mock function for the type sharingPolicyStoreInterfaceMock
-func (_mock *sharingPolicyStoreInterfaceMock) SetOverlayValue(ctx context.Context, rt ResourceType, resourceID string, ouID string, fieldKey string, value []string) error {
+func (_mock *sharingPolicyStoreInterfaceMock) SetOverlayValue(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKey string, value []string) error {
 	ret := _mock.Called(ctx, rt, resourceID, ouID, fieldKey, value)
 
 	if len(ret) == 0 {
@@ -1123,7 +1124,7 @@ func (_mock *sharingPolicyStoreInterfaceMock) SetOverlayValue(ctx context.Contex
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ResourceType, string, string, string, []string) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string, string, []string) error); ok {
 		r0 = returnFunc(ctx, rt, resourceID, ouID, fieldKey, value)
 	} else {
 		r0 = ret.Error(0)
@@ -1138,7 +1139,7 @@ type sharingPolicyStoreInterfaceMock_SetOverlayValue_Call struct {
 
 // SetOverlayValue is a helper method to define mock.On call
 //   - ctx context.Context
-//   - rt ResourceType
+//   - rt sharing.ResourceType
 //   - resourceID string
 //   - ouID string
 //   - fieldKey string
@@ -1147,15 +1148,15 @@ func (_e *sharingPolicyStoreInterfaceMock_Expecter) SetOverlayValue(ctx any, rt 
 	return &sharingPolicyStoreInterfaceMock_SetOverlayValue_Call{Call: _e.mock.On("SetOverlayValue", ctx, rt, resourceID, ouID, fieldKey, value)}
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_SetOverlayValue_Call) Run(run func(ctx context.Context, rt ResourceType, resourceID string, ouID string, fieldKey string, value []string)) *sharingPolicyStoreInterfaceMock_SetOverlayValue_Call {
+func (_c *sharingPolicyStoreInterfaceMock_SetOverlayValue_Call) Run(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKey string, value []string)) *sharingPolicyStoreInterfaceMock_SetOverlayValue_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ResourceType
+		var arg1 sharing.ResourceType
 		if args[1] != nil {
-			arg1 = args[1].(ResourceType)
+			arg1 = args[1].(sharing.ResourceType)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -1190,7 +1191,7 @@ func (_c *sharingPolicyStoreInterfaceMock_SetOverlayValue_Call) Return(err error
 	return _c
 }
 
-func (_c *sharingPolicyStoreInterfaceMock_SetOverlayValue_Call) RunAndReturn(run func(ctx context.Context, rt ResourceType, resourceID string, ouID string, fieldKey string, value []string) error) *sharingPolicyStoreInterfaceMock_SetOverlayValue_Call {
+func (_c *sharingPolicyStoreInterfaceMock_SetOverlayValue_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKey string, value []string) error) *sharingPolicyStoreInterfaceMock_SetOverlayValue_Call {
 	_c.Call.Return(run)
 	return _c
 }

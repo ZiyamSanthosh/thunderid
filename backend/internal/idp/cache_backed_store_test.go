@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/system/cache"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
+	tididp "github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/cachemock"
 )
@@ -41,12 +41,12 @@ func (s *CacheBackedIDPStoreTestSuite) SetupTest() {
 }
 
 func makeIDPWithIssuer(id, name, issuer string) *providers.IDPDTO {
-	prop, _ := cmodels.NewProperty(PropIssuer, issuer, false)
+	prop, _ := providers.NewProperty(PropIssuer, issuer, false)
 	return &providers.IDPDTO{
 		ID:         id,
 		Name:       name,
 		Type:       providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*prop},
+		Properties: []providers.Property{*prop},
 	}
 }
 
@@ -159,13 +159,13 @@ func (s *CacheBackedIDPStoreTestSuite) TestUpdateIdentityProvider_InvalidatesOld
 	oldIssuer := "https://old.example.com"
 	newIssuer := "https://new.example.com"
 
-	oldProp, _ := cmodels.NewProperty(PropIssuer, oldIssuer, false)
+	oldProp, _ := providers.NewProperty(PropIssuer, oldIssuer, false)
 	oldIDP := &providers.IDPDTO{ID: "idp-1", Name: "Old IDP", Type: providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*oldProp}}
+		Properties: []providers.Property{*oldProp}}
 
-	newProp, _ := cmodels.NewProperty(PropIssuer, newIssuer, false)
+	newProp, _ := providers.NewProperty(PropIssuer, newIssuer, false)
 	newIDP := &providers.IDPDTO{ID: "idp-1", Name: "Updated IDP", Type: providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*newProp}}
+		Properties: []providers.Property{*newProp}}
 
 	s.mockInner.On("GetIdentityProvider", mock.Anything, "idp-1").Return(oldIDP, nil)
 	s.mockInner.On("UpdateIdentityProvider", mock.Anything, newIDP).Return(nil)
@@ -226,7 +226,7 @@ func (s *CacheBackedIDPStoreTestSuite) TestGetIdentityProviderByName_PopulatesID
 
 // TestGetIdentityProviderList_NoCaching tests GetIdentityProviderList is a pure delegate.
 func (s *CacheBackedIDPStoreTestSuite) TestGetIdentityProviderList_NoCaching() {
-	list := []BasicIDPDTO{{ID: "idp-1", Name: "IDP 1"}}
+	list := []tididp.BasicIDPDTO{{ID: "idp-1", Name: "IDP 1"}}
 	s.mockInner.On("GetIdentityProviderList", mock.Anything).Return(list, nil)
 
 	result, err := s.cachedStore.GetIdentityProviderList(context.Background())
@@ -301,12 +301,12 @@ func (s *CacheBackedIDPStoreTestSuite) TestInvalidateIDP_NilIDP() {
 }
 
 func (s *CacheBackedIDPStoreTestSuite) TestInvalidateIDP_PropertyWithEmptyValue() {
-	prop, _ := cmodels.NewProperty("empty_prop", "", false)
+	prop, _ := providers.NewProperty("empty_prop", "", false)
 	idp := &providers.IDPDTO{
 		ID:         "idp-empty-prop",
 		Name:       "IDP Empty Prop",
 		Type:       providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*prop},
+		Properties: []providers.Property{*prop},
 	}
 
 	s.idCache.On("Delete", mock.Anything, cache.CacheKey{Key: "idp-empty-prop"}).Return(nil)
@@ -345,9 +345,9 @@ func (s *CacheBackedIDPStoreTestSuite) TestUpdateIdentityProvider_InnerGetError(
 }
 
 func (s *CacheBackedIDPStoreTestSuite) TestUpdateIdentityProvider_InnerUpdateError() {
-	oldProp, _ := cmodels.NewProperty(PropIssuer, "https://old.example.com", false)
+	oldProp, _ := providers.NewProperty(PropIssuer, "https://old.example.com", false)
 	oldIDP := &providers.IDPDTO{ID: "idp-1", Name: "Old", Type: providers.IDPTypeOIDC,
-		Properties: []cmodels.Property{*oldProp}}
+		Properties: []providers.Property{*oldProp}}
 
 	newIDP := &providers.IDPDTO{ID: "idp-1", Name: "New", Type: providers.IDPTypeOIDC}
 

@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -375,7 +376,7 @@ func (s *CompositeStoreTestSuite) TestGetEntityListByOUIDs_Error() {
 }
 
 func (s *CompositeStoreTestSuite) TestGetEntityListBySystemAttributes_MergesStores() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 	e1 := compEntity("e1", "ou1")
 	e2 := compEntity("e2", "ou1")
 	s.dbStore.On("GetEntityListCountBySystemAttributes", mock.Anything, "agent", sysQuery).Return(1, nil)
@@ -395,7 +396,7 @@ func (s *CompositeStoreTestSuite) TestGetEntityListBySystemAttributes_MergesStor
 }
 
 func (s *CompositeStoreTestSuite) TestGetEntityListBySystemAttributes_LimitExceeded() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 	limit := serverconst.MaxCompositeStoreRecords + 1
 	s.dbStore.On("GetEntityListCountBySystemAttributes", mock.Anything, "agent", sysQuery).Return(limit, nil)
 	s.fileStore.On("GetEntityListCountBySystemAttributes", mock.Anything, "agent", sysQuery).Return(0, nil)
@@ -405,14 +406,14 @@ func (s *CompositeStoreTestSuite) TestGetEntityListBySystemAttributes_LimitExcee
 }
 
 func (s *CompositeStoreTestSuite) TestGetEntityListBySystemAttributes_Error() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 	s.dbStore.On("GetEntityListCountBySystemAttributes", mock.Anything, "agent", sysQuery).Return(0, s.testErr)
 	_, err := s.store.GetEntityListBySystemAttributes(s.ctx, "agent", sysQuery, 10, 0)
 	s.Error(err)
 }
 
 func (s *CompositeStoreTestSuite) TestGetEntityListBySystemAttributesAndOUIDs_MergesStores() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 	ouIDs := []string{"ou1"}
 	e1 := compEntity("e1", "ou1")
 	e2 := compEntity("e2", "ou1")
@@ -435,7 +436,7 @@ func (s *CompositeStoreTestSuite) TestGetEntityListBySystemAttributesAndOUIDs_Me
 }
 
 func (s *CompositeStoreTestSuite) TestGetEntityListBySystemAttributesAndOUIDs_LimitExceeded() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 	ouIDs := []string{"ou1"}
 	limit := serverconst.MaxCompositeStoreRecords + 1
 	s.dbStore.On("GetEntityListCountBySystemAttributesAndOUIDs", mock.Anything, "agent", sysQuery, ouIDs).
@@ -448,7 +449,7 @@ func (s *CompositeStoreTestSuite) TestGetEntityListBySystemAttributesAndOUIDs_Li
 }
 
 func (s *CompositeStoreTestSuite) TestGetEntityListBySystemAttributesAndOUIDs_Error() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 	ouIDs := []string{"ou1"}
 	s.dbStore.On("GetEntityListCountBySystemAttributesAndOUIDs", mock.Anything, "agent", sysQuery, ouIDs).
 		Return(0, s.testErr)

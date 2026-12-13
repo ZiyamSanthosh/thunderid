@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/mock"
 
-	oupkg "github.com/thunder-id/thunderid/internal/ou"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -42,7 +42,7 @@ func (suite *ResourceServiceTestSuite) captured(capturer *recordingCapturer) *pr
 
 func (suite *ResourceServiceTestSuite) expectCreate(rs providers.ResourceServer, storeErr error) {
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, rs.OUID).
-		Return(oupkg.OrganizationUnit{ID: rs.OUID}, nil)
+		Return(tidou.OrganizationUnit{ID: rs.OUID}, nil)
 	suite.mockStore.On("CheckResourceServerNameExists", mock.Anything, rs.Name).Return(false, nil)
 	suite.mockStore.On("CheckResourceServerIdentifierExists", mock.Anything, rs.Identifier).Return(false, nil)
 	suite.mockStore.On("CreateResourceServer", mock.Anything, mock.AnythingOfType("string"),
@@ -88,7 +88,7 @@ func (suite *ResourceServiceTestSuite) TestUpdateResourceServer_CapturesTheUpdat
 	suite.mockStore.On("CheckResourceServerIdentifierExists", mock.Anything,
 		"https://orders.example.com").Return(false, nil)
 	suite.mockOU.On("GetOrganizationUnit", mock.Anything, "ou-123").
-		Return(oupkg.OrganizationUnit{ID: "ou-123"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou-123"}, nil)
 	suite.mockStore.On("UpdateResourceServer", mock.Anything, "rs-123", mock.Anything).Return(nil)
 
 	result, svcErr := suite.service.UpdateResourceServer(context.Background(), "rs-123", providers.ResourceServer{

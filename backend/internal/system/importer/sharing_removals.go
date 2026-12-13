@@ -13,24 +13,14 @@ import (
 	flowmgt "github.com/thunder-id/thunderid/internal/flow/mgt"
 	"github.com/thunder-id/thunderid/internal/resource"
 	"github.com/thunder-id/thunderid/internal/role"
-	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/user"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 )
 
-// SharingPolicyRemoval names a sharing policy the document no longer carries for a resource, so the import removes it
-// from the resource once the resource itself is written.
-type SharingPolicyRemoval struct {
-	// ResourceType is the type of the resource the policy governs, as the resource's own document names it.
-	ResourceType string `json:"resourceType"`
-	// ID is the id of the resource.
-	ID string `json:"id"`
-	// InitiatingOUID is the organization unit that issued the policy, empty for the resource's owner.
-	InitiatingOUID string `json:"initiatingOuId,omitempty"`
-}
-
 // sharingTypeOf returns the sharing resource type of a resource type that can be shared.
-func sharingTypeOf(resourceType string) (sharing.ResourceType, bool) {
+func sharingTypeOf(resourceType string) (tidsharing.ResourceType, bool) {
 	switch resourceType {
 	case resourceTypeFlow:
 		return flowmgt.FlowSharingType, true
@@ -56,13 +46,13 @@ type removalTarget struct{ resourceType, id string }
 // document write each unit, and the owner may be written as an explicit id in one and left blank in the other, which
 // reads as a drop. The units a document still names let the removal tell that case from a real one.
 type removalPlan struct {
-	removals []SharingPolicyRemoval
+	removals []tidimporter.SharingPolicyRemoval
 	named    map[removalTarget][]string
 }
 
 // newRemovalPlan reads, from each document, the units it still carries a sharing policy for. It returns nil when the
 // request removes nothing, which includes a dry run.
-func newRemovalPlan(removals []SharingPolicyRemoval, docs []parsedDocument, dryRun bool) *removalPlan {
+func newRemovalPlan(removals []tidimporter.SharingPolicyRemoval, docs []parsedDocument, dryRun bool) *removalPlan {
 	if len(removals) == 0 || dryRun {
 		return nil
 	}
@@ -122,7 +112,7 @@ func (p *removalPlan) stillNamed(resourceType string, ids ...string) []string {
 // are left out here, as their policies were removed before they were written. It returns how many outcomes turned
 // from imported to failed.
 func (s *importService) removeDroppedSharing(
-	ctx context.Context, plan *removalPlan, results []ImportItemOutcome, dryRun bool,
+	ctx context.Context, plan *removalPlan, results []tidimporter.ImportItemOutcome, dryRun bool,
 ) int {
 	if plan == nil || dryRun {
 		return 0
@@ -179,7 +169,7 @@ type sharingRemovalFailure struct {
 // removed or why it was refused.
 func (s *importService) removeSharingOf(
 	ctx context.Context, resourceType, id string, initiatingOUIDs, stillNamed []string,
-) ([]RemovedSharingPolicy, *sharingRemovalFailure) {
+) ([]tidimporter.RemovedSharingPolicy, *sharingRemovalFailure) {
 	rt, ok := sharingTypeOf(resourceType)
 	if !ok {
 		return nil, &sharingRemovalFailure{ErrorInvalidImportRequest.Code,
@@ -205,9 +195,9 @@ func (s *importService) removeSharingOf(
 		return nil, &sharingRemovalFailure{replayErr.Err.Code,
 			fmt.Sprintf("%s: %s", what, replayErr.Err.ErrorDescription.DefaultValue)}
 	}
-	removed := make([]RemovedSharingPolicy, 0, len(replay.Removed))
+	removed := make([]tidimporter.RemovedSharingPolicy, 0, len(replay.Removed))
 	for _, policy := range replay.Removed {
-		removed = append(removed, RemovedSharingPolicy{
+		removed = append(removed, tidimporter.RemovedSharingPolicy{
 			PolicyID: policy.PolicyID, InitiatingOUID: policy.InitiatingOUID, Reshare: policy.Reshare})
 	}
 	return removed, nil

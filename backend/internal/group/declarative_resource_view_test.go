@@ -10,6 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
+
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 )
 
 func viewDocument(t *testing.T, content string) *yaml.Node {
@@ -19,7 +21,7 @@ func viewDocument(t *testing.T, content string) *yaml.Node {
 	return root.Content[0]
 }
 
-func exportedGroup(t *testing.T, members []Member) *yaml.Node {
+func exportedGroup(t *testing.T, members []tidgroup.Member) *yaml.Node {
 	t.Helper()
 	exported, err := yaml.Marshal(&groupDeclarativeResource{
 		ID: "group-1", Name: "Admins", Description: "var:GROUP_ADMINS_DESCRIPTION", OUID: "ou-1",
@@ -32,10 +34,10 @@ func exportedGroup(t *testing.T, members []Member) *yaml.Node {
 // An exported group is shown as a read returns it, with its references as they are and no members.
 func TestViewResourceShowsAnExportedGroupAsItsRead(t *testing.T) {
 	view, err := newGroupExporter(nil).ViewResource(context.Background(),
-		exportedGroup(t, []Member{{ID: "user-1", Type: MemberTypeUser}}))
+		exportedGroup(t, []tidgroup.Member{{ID: "user-1", Type: tidgroup.MemberTypeUser}}))
 
 	require.NoError(t, err)
-	grp, ok := view.(*Group)
+	grp, ok := view.(*tidgroup.Group)
 	require.True(t, ok)
 	assert.Equal(t, "group-1", grp.ID)
 	assert.Equal(t, "Admins", grp.Name)
@@ -47,13 +49,16 @@ func TestViewResourceShowsAnExportedGroupAsItsRead(t *testing.T) {
 
 // A group's one part, its members, is shown as one page holding every member the export carries.
 func TestViewResourcePartsShowsAnExportedGroupsMembers(t *testing.T) {
-	members := []Member{{ID: "user-1", Type: MemberTypeUser}, {ID: "group-2", Type: MemberTypeGroup}}
+	members := []tidgroup.Member{
+		{ID: "user-1", Type: tidgroup.MemberTypeUser},
+		{ID: "group-2", Type: tidgroup.MemberTypeGroup},
+	}
 
 	parts, err := newGroupExporter(nil).ViewResourceParts(context.Background(), exportedGroup(t, members))
 
 	require.NoError(t, err)
 	require.Len(t, parts, 1)
-	page, ok := parts["members"].(*MemberListResponse)
+	page, ok := parts["members"].(*tidgroup.MemberListResponse)
 	require.True(t, ok)
 	assert.Equal(t, 2, page.TotalResults)
 	assert.Equal(t, 1, page.StartIndex)
@@ -64,7 +69,7 @@ func TestViewResourcePartsShowsAnExportedGroupsMembers(t *testing.T) {
 	parts, err = newGroupExporter(nil).ViewResourceParts(context.Background(), exportedGroup(t, nil))
 
 	require.NoError(t, err)
-	page, ok = parts["members"].(*MemberListResponse)
+	page, ok = parts["members"].(*tidgroup.MemberListResponse)
 	require.True(t, ok)
 	assert.Equal(t, 0, page.TotalResults)
 	assert.NotNil(t, page.Members)

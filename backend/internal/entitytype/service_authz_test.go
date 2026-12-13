@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/mock"
@@ -72,7 +73,7 @@ func TestAuthzTestSuite(t *testing.T) {
 func (s *AuthzTestSuite) TestGetEntityTypeList_AllAllowed() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("GetEntityTypeListCount", mock.Anything, mock.Anything).Return(2, nil)
-	storeMock.On("GetEntityTypeList", mock.Anything, mock.Anything, 10, 0).Return([]EntityTypeListItem{
+	storeMock.On("GetEntityTypeList", mock.Anything, mock.Anything, 10, 0).Return([]tidentitytype.EntityTypeListItem{
 		{ID: "s1", Handle: "schema1", DisplayName: "schema1", OUID: testOUID1},
 		{ID: "s2", Handle: "schema2", DisplayName: "schema2", OUID: testOUID2},
 	}, nil)
@@ -84,7 +85,7 @@ func (s *AuthzTestSuite) TestGetEntityTypeList_AllAllowed() {
 		authzService:    newAllowAllAuthz(s.T()),
 	}
 
-	resp, svcErr := svc.GetEntityTypeList(context.Background(), TypeCategoryUser, 10, 0, false)
+	resp, svcErr := svc.GetEntityTypeList(context.Background(), tidentitytype.TypeCategoryUser, 10, 0, false)
 	s.Require().Nil(svcErr)
 	s.Require().NotNil(resp)
 	s.Equal(2, resp.TotalResults)
@@ -95,7 +96,7 @@ func (s *AuthzTestSuite) TestGetEntityTypeList_FilteredByOUIDs() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("GetEntityTypeListCountByOUIDs", mock.Anything, mock.Anything, []string{testOUID1}).Return(1, nil)
 	storeMock.On("GetEntityTypeListByOUIDs", mock.Anything, mock.Anything, []string{testOUID1}, 10, 0).
-		Return([]EntityTypeListItem{
+		Return([]tidentitytype.EntityTypeListItem{
 			{ID: "s1", Handle: "schema1", DisplayName: "schema1", OUID: testOUID1},
 		}, nil)
 
@@ -111,7 +112,7 @@ func (s *AuthzTestSuite) TestGetEntityTypeList_FilteredByOUIDs() {
 		authzService:    authzMock,
 	}
 
-	resp, svcErr := svc.GetEntityTypeList(context.Background(), TypeCategoryUser, 10, 0, false)
+	resp, svcErr := svc.GetEntityTypeList(context.Background(), tidentitytype.TypeCategoryUser, 10, 0, false)
 	s.Require().Nil(svcErr)
 	s.Require().NotNil(resp)
 	s.Equal(1, resp.TotalResults)
@@ -132,7 +133,7 @@ func (s *AuthzTestSuite) TestGetEntityTypeList_EmptyAccessibleOUIDs() {
 		authzService:    authzMock,
 	}
 
-	resp, svcErr := svc.GetEntityTypeList(context.Background(), TypeCategoryUser, 10, 0, false)
+	resp, svcErr := svc.GetEntityTypeList(context.Background(), tidentitytype.TypeCategoryUser, 10, 0, false)
 	s.Require().Nil(svcErr)
 	s.Require().NotNil(resp)
 	s.Equal(0, resp.TotalResults)
@@ -147,7 +148,7 @@ func (s *AuthzTestSuite) TestGetEntityTypeList_AuthzServiceError() {
 		authzService:    newAuthzError(s.T()),
 	}
 
-	resp, svcErr := svc.GetEntityTypeList(context.Background(), TypeCategoryUser, 10, 0, false)
+	resp, svcErr := svc.GetEntityTypeList(context.Background(), tidentitytype.TypeCategoryUser, 10, 0, false)
 	s.Nil(resp)
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
@@ -156,7 +157,7 @@ func (s *AuthzTestSuite) TestGetEntityTypeList_AuthzServiceError() {
 func (s *AuthzTestSuite) TestGetEntityTypeList_NilAuthzService() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("GetEntityTypeListCount", mock.Anything, mock.Anything).Return(1, nil)
-	storeMock.On("GetEntityTypeList", mock.Anything, mock.Anything, 10, 0).Return([]EntityTypeListItem{
+	storeMock.On("GetEntityTypeList", mock.Anything, mock.Anything, 10, 0).Return([]tidentitytype.EntityTypeListItem{
 		{ID: "s1", Handle: "schema1", DisplayName: "schema1", OUID: testOUID1},
 	}, nil)
 
@@ -167,7 +168,7 @@ func (s *AuthzTestSuite) TestGetEntityTypeList_NilAuthzService() {
 		authzService:    nil,
 	}
 
-	resp, svcErr := svc.GetEntityTypeList(context.Background(), TypeCategoryUser, 10, 0, false)
+	resp, svcErr := svc.GetEntityTypeList(context.Background(), tidentitytype.TypeCategoryUser, 10, 0, false)
 	s.Require().Nil(svcErr)
 	s.Require().NotNil(resp)
 	s.Equal(1, resp.TotalResults)
@@ -196,12 +197,16 @@ func (s *AuthzTestSuite) TestCreateEntityType_Denied() {
 		authzService:    authzMock,
 	}
 
-	result, svcErr := svc.CreateEntityType(context.Background(), TypeCategoryUser, CreateEntityTypeRequestWithID{
-		Handle:      "test-schema",
-		DisplayName: "test-schema",
-		OUID:        testOUID1,
-		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
-	})
+	result, svcErr := svc.CreateEntityType(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		tidentitytype.CreateEntityTypeRequestWithID{
+			Handle:      "test-schema",
+			DisplayName: "test-schema",
+			OUID:        testOUID1,
+			Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
+		},
+	)
 	s.Nil(result)
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
@@ -223,12 +228,16 @@ func (s *AuthzTestSuite) TestCreateEntityType_AuthzError() {
 		authzService:    newAuthzError(s.T()),
 	}
 
-	result, svcErr := svc.CreateEntityType(context.Background(), TypeCategoryUser, CreateEntityTypeRequestWithID{
-		Handle:      "test-schema",
-		DisplayName: "test-schema",
-		OUID:        testOUID1,
-		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
-	})
+	result, svcErr := svc.CreateEntityType(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		tidentitytype.CreateEntityTypeRequestWithID{
+			Handle:      "test-schema",
+			DisplayName: "test-schema",
+			OUID:        testOUID1,
+			Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
+		},
+	)
 	s.Nil(result)
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
@@ -239,7 +248,7 @@ func (s *AuthzTestSuite) TestCreateEntityType_AuthzError() {
 func (s *AuthzTestSuite) TestGetEntityType_Denied() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("GetEntityTypeByID", mock.Anything, mock.Anything, "schema-1").
-		Return(EntityType{ID: "schema-1", OUID: testOUID1}, nil)
+		Return(tidentitytype.EntityType{ID: "schema-1", OUID: testOUID1}, nil)
 
 	authzMock := sysauthzmock.NewSystemAuthorizationServiceInterfaceMock(s.T())
 	authzMock.On("IsActionAllowed", mock.Anything, security.ActionReadUserType,
@@ -253,7 +262,7 @@ func (s *AuthzTestSuite) TestGetEntityType_Denied() {
 		authzService:    authzMock,
 	}
 
-	result, svcErr := svc.GetEntityType(context.Background(), TypeCategoryUser, "schema-1", false)
+	result, svcErr := svc.GetEntityType(context.Background(), tidentitytype.TypeCategoryUser, "schema-1", false)
 	s.Nil(result)
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
@@ -262,7 +271,7 @@ func (s *AuthzTestSuite) TestGetEntityType_Denied() {
 func (s *AuthzTestSuite) TestGetEntityType_AuthzError() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("GetEntityTypeByID", mock.Anything, mock.Anything, "schema-1").
-		Return(EntityType{ID: "schema-1", OUID: testOUID1}, nil)
+		Return(tidentitytype.EntityType{ID: "schema-1", OUID: testOUID1}, nil)
 
 	svc := &entityTypeService{
 		bus:             discardingBus{},
@@ -271,7 +280,7 @@ func (s *AuthzTestSuite) TestGetEntityType_AuthzError() {
 		authzService:    newAuthzError(s.T()),
 	}
 
-	result, svcErr := svc.GetEntityType(context.Background(), TypeCategoryUser, "schema-1", false)
+	result, svcErr := svc.GetEntityType(context.Background(), tidentitytype.TypeCategoryUser, "schema-1", false)
 	s.Nil(result)
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
@@ -282,7 +291,8 @@ func (s *AuthzTestSuite) TestGetEntityType_AuthzError() {
 func (s *AuthzTestSuite) TestGetEntityTypeByHandle_Denied() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, "employee").
-		Return(EntityType{ID: "schema-1", Handle: "employee", DisplayName: "employee", OUID: testOUID2}, nil)
+		Return(tidentitytype.EntityType{ID: "schema-1", Handle: "employee", DisplayName: "employee", OUID: testOUID2},
+			nil)
 
 	authzMock := sysauthzmock.NewSystemAuthorizationServiceInterfaceMock(s.T())
 	authzMock.On("IsActionAllowed", mock.Anything, security.ActionReadUserType,
@@ -296,7 +306,7 @@ func (s *AuthzTestSuite) TestGetEntityTypeByHandle_Denied() {
 		authzService:    authzMock,
 	}
 
-	result, svcErr := svc.GetEntityTypeByHandle(context.Background(), TypeCategoryUser, "employee")
+	result, svcErr := svc.GetEntityTypeByHandle(context.Background(), tidentitytype.TypeCategoryUser, "employee")
 	s.Nil(result)
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
@@ -305,7 +315,8 @@ func (s *AuthzTestSuite) TestGetEntityTypeByHandle_Denied() {
 func (s *AuthzTestSuite) TestGetEntityTypeByHandle_AuthzError() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, "employee").
-		Return(EntityType{ID: "schema-1", Handle: "employee", DisplayName: "employee", OUID: testOUID2}, nil)
+		Return(tidentitytype.EntityType{ID: "schema-1", Handle: "employee", DisplayName: "employee", OUID: testOUID2},
+			nil)
 
 	svc := &entityTypeService{
 		bus:             discardingBus{},
@@ -314,7 +325,7 @@ func (s *AuthzTestSuite) TestGetEntityTypeByHandle_AuthzError() {
 		authzService:    newAuthzError(s.T()),
 	}
 
-	result, svcErr := svc.GetEntityTypeByHandle(context.Background(), TypeCategoryUser, "employee")
+	result, svcErr := svc.GetEntityTypeByHandle(context.Background(), tidentitytype.TypeCategoryUser, "employee")
 	s.Nil(result)
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
@@ -328,7 +339,7 @@ func (s *AuthzTestSuite) TestUpdateEntityType_Denied() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("IsEntityTypeDeclarative", mock.Anything, mock.Anything).Return(false).Maybe()
 	storeMock.On("GetEntityTypeByID", mock.Anything, mock.Anything, "schema-1").
-		Return(EntityType{
+		Return(tidentitytype.EntityType{
 			ID:          "schema-1",
 			Handle:      "employee",
 			DisplayName: "employee",
@@ -353,12 +364,17 @@ func (s *AuthzTestSuite) TestUpdateEntityType_Denied() {
 		authzService:    authzMock,
 	}
 
-	result, svcErr := svc.UpdateEntityType(context.Background(), TypeCategoryUser, "schema-1", UpdateEntityTypeRequest{
-		Handle:      "employee",
-		DisplayName: "employee",
-		OUID:        testOUID1,
-		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
-	})
+	result, svcErr := svc.UpdateEntityType(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		"schema-1",
+		tidentitytype.UpdateEntityTypeRequest{
+			Handle:      "employee",
+			DisplayName: "employee",
+			OUID:        testOUID1,
+			Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
+		},
+	)
 	s.Nil(result)
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
@@ -370,7 +386,7 @@ func (s *AuthzTestSuite) TestUpdateEntityType_AuthzError() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("IsEntityTypeDeclarative", mock.Anything, mock.Anything).Return(false).Maybe()
 	storeMock.On("GetEntityTypeByID", mock.Anything, mock.Anything, "schema-1").
-		Return(EntityType{
+		Return(tidentitytype.EntityType{
 			ID:          "schema-1",
 			Handle:      "employee",
 			DisplayName: "employee",
@@ -390,12 +406,17 @@ func (s *AuthzTestSuite) TestUpdateEntityType_AuthzError() {
 		authzService:    newAuthzError(s.T()),
 	}
 
-	result, svcErr := svc.UpdateEntityType(context.Background(), TypeCategoryUser, "schema-1", UpdateEntityTypeRequest{
-		Handle:      "employee",
-		DisplayName: "employee",
-		OUID:        testOUID1,
-		Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
-	})
+	result, svcErr := svc.UpdateEntityType(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		"schema-1",
+		tidentitytype.UpdateEntityTypeRequest{
+			Handle:      "employee",
+			DisplayName: "employee",
+			OUID:        testOUID1,
+			Schema:      json.RawMessage(`{"email":{"type":"string"}}`),
+		},
+	)
 	s.Nil(result)
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
@@ -409,7 +430,7 @@ func (s *AuthzTestSuite) TestDeleteEntityType_Denied() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("IsEntityTypeDeclarative", mock.Anything, mock.Anything).Return(false).Maybe()
 	storeMock.On("GetEntityTypeByID", mock.Anything, mock.Anything, "schema-1").
-		Return(EntityType{
+		Return(tidentitytype.EntityType{
 			ID:   "schema-1",
 			OUID: testOUID1,
 		}, nil)
@@ -426,7 +447,7 @@ func (s *AuthzTestSuite) TestDeleteEntityType_Denied() {
 		authzService:    authzMock,
 	}
 
-	svcErr := svc.DeleteEntityType(context.Background(), TypeCategoryUser, "schema-1")
+	svcErr := svc.DeleteEntityType(context.Background(), tidentitytype.TypeCategoryUser, "schema-1")
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
 }
@@ -437,7 +458,7 @@ func (s *AuthzTestSuite) TestDeleteEntityType_AuthzError() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("IsEntityTypeDeclarative", mock.Anything, mock.Anything).Return(false).Maybe()
 	storeMock.On("GetEntityTypeByID", mock.Anything, mock.Anything, "schema-1").
-		Return(EntityType{
+		Return(tidentitytype.EntityType{
 			ID:   "schema-1",
 			OUID: testOUID1,
 		}, nil)
@@ -449,7 +470,7 @@ func (s *AuthzTestSuite) TestDeleteEntityType_AuthzError() {
 		authzService:    newAuthzError(s.T()),
 	}
 
-	svcErr := svc.DeleteEntityType(context.Background(), TypeCategoryUser, "schema-1")
+	svcErr := svc.DeleteEntityType(context.Background(), tidentitytype.TypeCategoryUser, "schema-1")
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
 }
@@ -460,7 +481,7 @@ func (s *AuthzTestSuite) TestDeleteEntityType_NotFound_StillChecksAuthz() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("IsEntityTypeDeclarative", mock.Anything, mock.Anything).Return(false).Maybe()
 	storeMock.On("GetEntityTypeByID", mock.Anything, mock.Anything, "nonexistent").
-		Return(EntityType{}, ErrEntityTypeNotFound)
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound)
 
 	authzMock := sysauthzmock.NewSystemAuthorizationServiceInterfaceMock(s.T())
 	// Expect delete authz check with empty OU (schema doesn't exist, so no OU to check against).
@@ -475,7 +496,7 @@ func (s *AuthzTestSuite) TestDeleteEntityType_NotFound_StillChecksAuthz() {
 		authzService:    authzMock,
 	}
 
-	svcErr := svc.DeleteEntityType(context.Background(), TypeCategoryUser, "nonexistent")
+	svcErr := svc.DeleteEntityType(context.Background(), tidentitytype.TypeCategoryUser, "nonexistent")
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code,
 		"delete of nonexistent schema should still return unauthorized for denied callers")
@@ -487,7 +508,7 @@ func (s *AuthzTestSuite) TestDeleteEntityType_NotFound_Authorized_ReturnsNil() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("IsEntityTypeDeclarative", mock.Anything, mock.Anything).Return(false).Maybe()
 	storeMock.On("GetEntityTypeByID", mock.Anything, mock.Anything, "nonexistent").
-		Return(EntityType{}, ErrEntityTypeNotFound)
+		Return(tidentitytype.EntityType{}, ErrEntityTypeNotFound)
 
 	authzMock := sysauthzmock.NewSystemAuthorizationServiceInterfaceMock(s.T())
 	authzMock.On("IsActionAllowed", mock.Anything, security.ActionDeleteUserType,
@@ -501,7 +522,7 @@ func (s *AuthzTestSuite) TestDeleteEntityType_NotFound_Authorized_ReturnsNil() {
 		authzService:    authzMock,
 	}
 
-	svcErr := svc.DeleteEntityType(context.Background(), TypeCategoryUser, "nonexistent")
+	svcErr := svc.DeleteEntityType(context.Background(), tidentitytype.TypeCategoryUser, "nonexistent")
 	s.Nil(svcErr, "authorized caller deleting nonexistent schema should get nil (idempotent)")
 }
 
@@ -510,7 +531,7 @@ func (s *AuthzTestSuite) TestDeleteEntityType_NotFound_Authorized_ReturnsNil() {
 func (s *AuthzTestSuite) TestGetEntityType_NilAuthz_NoError() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("GetEntityTypeByID", mock.Anything, mock.Anything, "schema-1").
-		Return(EntityType{ID: "schema-1", Handle: "test", DisplayName: "test", OUID: testOUID1}, nil)
+		Return(tidentitytype.EntityType{ID: "schema-1", Handle: "test", DisplayName: "test", OUID: testOUID1}, nil)
 
 	svc := &entityTypeService{
 		bus:             discardingBus{},
@@ -519,7 +540,7 @@ func (s *AuthzTestSuite) TestGetEntityType_NilAuthz_NoError() {
 		authzService:    nil,
 	}
 
-	result, svcErr := svc.GetEntityType(context.Background(), TypeCategoryUser, "schema-1", false)
+	result, svcErr := svc.GetEntityType(context.Background(), tidentitytype.TypeCategoryUser, "schema-1", false)
 	s.Require().Nil(svcErr)
 	s.Require().NotNil(result)
 	s.Equal("schema-1", result.ID)
@@ -529,7 +550,7 @@ func (s *AuthzTestSuite) TestGetEntityType_WithIncludeDisplay() {
 	s.Run("populates OUHandle when includeDisplay is true", func() {
 		storeMock := newEntityTypeStoreInterfaceMock(s.T())
 		storeMock.On("GetEntityTypeByID", mock.Anything, mock.Anything, "schema-1").
-			Return(EntityType{ID: "schema-1", Handle: "test", DisplayName: "test", OUID: testOUID1}, nil)
+			Return(tidentitytype.EntityType{ID: "schema-1", Handle: "test", DisplayName: "test", OUID: testOUID1}, nil)
 
 		ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
 		ouServiceMock.On(
@@ -546,7 +567,7 @@ func (s *AuthzTestSuite) TestGetEntityType_WithIncludeDisplay() {
 		}
 
 		result, svcErr := svc.GetEntityType(
-			context.Background(), TypeCategoryUser, "schema-1", true)
+			context.Background(), tidentitytype.TypeCategoryUser, "schema-1", true)
 		s.Require().Nil(svcErr)
 		s.Require().NotNil(result)
 		s.Equal("root", result.OUHandle)
@@ -556,7 +577,7 @@ func (s *AuthzTestSuite) TestGetEntityType_WithIncludeDisplay() {
 	s.Run("does not populate OUHandle when includeDisplay is false", func() {
 		storeMock := newEntityTypeStoreInterfaceMock(s.T())
 		storeMock.On("GetEntityTypeByID", mock.Anything, mock.Anything, "schema-1").
-			Return(EntityType{ID: "schema-1", Handle: "test", DisplayName: "test", OUID: testOUID1}, nil)
+			Return(tidentitytype.EntityType{ID: "schema-1", Handle: "test", DisplayName: "test", OUID: testOUID1}, nil)
 
 		svc := &entityTypeService{
 			bus:             discardingBus{},
@@ -566,7 +587,7 @@ func (s *AuthzTestSuite) TestGetEntityType_WithIncludeDisplay() {
 		}
 
 		result, svcErr := svc.GetEntityType(
-			context.Background(), TypeCategoryUser, "schema-1", false)
+			context.Background(), tidentitytype.TypeCategoryUser, "schema-1", false)
 		s.Require().Nil(svcErr)
 		s.Require().NotNil(result)
 		s.Equal("", result.OUHandle)
@@ -575,7 +596,7 @@ func (s *AuthzTestSuite) TestGetEntityType_WithIncludeDisplay() {
 	s.Run("returns schema with empty ouHandle when OU handle resolution fails", func() {
 		storeMock := newEntityTypeStoreInterfaceMock(s.T())
 		storeMock.On("GetEntityTypeByID", mock.Anything, mock.Anything, "schema-1").
-			Return(EntityType{ID: "schema-1", Handle: "test", DisplayName: "test", OUID: testOUID1}, nil)
+			Return(tidentitytype.EntityType{ID: "schema-1", Handle: "test", DisplayName: "test", OUID: testOUID1}, nil)
 
 		ouServiceMock := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
 		ouServiceMock.On(
@@ -595,7 +616,7 @@ func (s *AuthzTestSuite) TestGetEntityType_WithIncludeDisplay() {
 		}
 
 		result, svcErr := svc.GetEntityType(
-			context.Background(), TypeCategoryUser, "schema-1", true)
+			context.Background(), tidentitytype.TypeCategoryUser, "schema-1", true)
 		s.Require().Nil(svcErr)
 		s.Require().NotNil(result)
 		s.Equal("schema-1", result.ID)
@@ -607,7 +628,7 @@ func (s *AuthzTestSuite) TestGetEntityTypeList_WithIncludeDisplay() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("GetEntityTypeListCount", mock.Anything, mock.Anything).Return(2, nil)
 	storeMock.On("GetEntityTypeList", mock.Anything, mock.Anything, 10, 0).Return(
-		[]EntityTypeListItem{
+		[]tidentitytype.EntityTypeListItem{
 			{ID: "s1", Handle: "schema1", DisplayName: "schema1", OUID: testOUID1},
 			{ID: "s2", Handle: "schema2", DisplayName: "schema2", OUID: testOUID2},
 		}, nil)
@@ -637,7 +658,7 @@ func (s *AuthzTestSuite) TestGetEntityTypeList_WithIncludeDisplay() {
 	}
 
 	resp, svcErr := svc.GetEntityTypeList(
-		context.Background(), TypeCategoryUser, 10, 0, true)
+		context.Background(), tidentitytype.TypeCategoryUser, 10, 0, true)
 	s.Require().Nil(svcErr)
 	s.Require().NotNil(resp)
 	s.Require().Len(resp.Types, 2)
@@ -649,7 +670,7 @@ func (s *AuthzTestSuite) TestGetEntityTypeList_WithIncludeDisplay() {
 func (s *AuthzTestSuite) TestGetEntityTypeByHandle_NilAuthz_NoError() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("GetEntityTypeByHandle", mock.Anything, mock.Anything, "employee").
-		Return(EntityType{ID: "schema-1", Handle: "employee", DisplayName: "employee"}, nil)
+		Return(tidentitytype.EntityType{ID: "schema-1", Handle: "employee", DisplayName: "employee"}, nil)
 
 	svc := &entityTypeService{
 		bus:             discardingBus{},
@@ -658,7 +679,7 @@ func (s *AuthzTestSuite) TestGetEntityTypeByHandle_NilAuthz_NoError() {
 		authzService:    nil,
 	}
 
-	result, svcErr := svc.GetEntityTypeByHandle(context.Background(), TypeCategoryUser, "employee")
+	result, svcErr := svc.GetEntityTypeByHandle(context.Background(), tidentitytype.TypeCategoryUser, "employee")
 	s.Require().Nil(svcErr)
 	s.Require().NotNil(result)
 }
@@ -669,7 +690,7 @@ func (s *AuthzTestSuite) TestDeleteEntityType_NilAuthz_NoError() {
 	storeMock := newEntityTypeStoreInterfaceMock(s.T())
 	storeMock.On("IsEntityTypeDeclarative", mock.Anything, mock.Anything).Return(false).Maybe()
 	storeMock.On("GetEntityTypeByID", mock.Anything, mock.Anything, "schema-1").
-		Return(EntityType{ID: "schema-1", OUID: testOUID1}, nil)
+		Return(tidentitytype.EntityType{ID: "schema-1", OUID: testOUID1}, nil)
 	storeMock.On("DeleteEntityTypeByID", mock.Anything, mock.Anything, "schema-1").Return(nil)
 
 	svc := &entityTypeService{
@@ -679,6 +700,6 @@ func (s *AuthzTestSuite) TestDeleteEntityType_NilAuthz_NoError() {
 		authzService:    nil,
 	}
 
-	svcErr := svc.DeleteEntityType(context.Background(), TypeCategoryUser, "schema-1")
+	svcErr := svc.DeleteEntityType(context.Background(), tidentitytype.TypeCategoryUser, "schema-1")
 	s.Nil(svcErr)
 }

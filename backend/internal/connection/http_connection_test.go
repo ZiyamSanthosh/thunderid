@@ -12,6 +12,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth/httpauth"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
 )
 
 type HTTPConnectionMappingTestSuite struct {
@@ -28,7 +30,7 @@ func (s *HTTPConnectionMappingTestSuite) SetupTest() {
 }
 
 func (s *HTTPConnectionMappingTestSuite) TestRequestRoundTripsWithPasswordMasked() {
-	headers := []httpconnection.Header{{Name: "Accept", Value: "application/json, text/plain"}}
+	headers := []tidhttpconnection.Header{{Name: "Accept", Value: "application/json, text/plain"}}
 	dto, err := httpToDTO(httpConnectionRequest{
 		Name:           "Risk Engine",
 		URL:            "https://risk.example.com/evaluate",
@@ -62,23 +64,23 @@ func (s *HTTPConnectionMappingTestSuite) TestUnknownAuthenticationTypeIsRejected
 	_, err := httpToDTO(httpConnectionRequest{
 		Name:           "Risk Engine",
 		URL:            "https://risk.example.com",
-		Authentication: &outboundauth.Authentication{Type: "kerberos"},
+		Authentication: &tidservices.Authentication{Type: "kerberos"},
 	})
 	s.ErrorIs(err, errUnsupportedAuthenticationType)
 }
 
 func (s *HTTPConnectionMappingTestSuite) TestBearerAndAPIKeyReadWithSecretsMasked() {
 	cases := map[string]struct {
-		auth *outboundauth.Authentication
+		auth *tidservices.Authentication
 		want map[string]string
 	}{
 		"bearer": {
-			auth: &outboundauth.Authentication{Type: string(outboundauth.TypeBearer),
+			auth: &tidservices.Authentication{Type: string(outboundauth.TypeBearer),
 				Properties: map[string]string{outboundauth.FieldBearerToken: "bearer-secret"}},
 			want: map[string]string{outboundauth.FieldBearerToken: maskedSecretValue},
 		},
 		"api_key": {
-			auth: &outboundauth.Authentication{Type: string(outboundauth.TypeAPIKey),
+			auth: &tidservices.Authentication{Type: string(outboundauth.TypeAPIKey),
 				Properties: map[string]string{"x-tenant-key": "api-key-secret", "X-Region-Key": "region-secret"}},
 			want: map[string]string{"X-Tenant-Key": maskedSecretValue, "X-Region-Key": maskedSecretValue},
 		},
@@ -105,13 +107,13 @@ func (s *HTTPConnectionMappingTestSuite) TestBearerAndAPIKeyReadWithSecretsMaske
 // The mask is what every read returns, so a client that sends a read back unchanged must not have it
 // stored as the password or token, nor have it read as "keep the stored one" (AC2.11).
 func (s *HTTPConnectionMappingTestSuite) TestMaskedPasswordOrTokenIsRefused() {
-	for name, auth := range map[string]*outboundauth.Authentication{
+	for name, auth := range map[string]*tidservices.Authentication{
 		"basic": basicAuthRequest("svc", maskedSecretValue),
 		"bearer": {Type: string(outboundauth.TypeBearer),
 			Properties: map[string]string{outboundauth.FieldBearerToken: maskedSecretValue}},
 	} {
 		for operation, mapRequest := range map[string]func(httpConnectionRequest) (
-			*httpconnection.HTTPConnection, error){"create": httpToDTO, "update": httpUpdateToDTO} {
+			*tidhttpconnection.HTTPConnection, error){"create": httpToDTO, "update": httpUpdateToDTO} {
 			s.Run(name+" "+operation, func() {
 				_, err := mapRequest(httpConnectionRequest{Name: "Risk", URL: "https://risk.example.com",
 					Authentication: auth})
@@ -126,7 +128,7 @@ func (s *HTTPConnectionMappingTestSuite) TestMaskedPasswordOrTokenIsRefused() {
 // HTTP binding defines; on create there is nothing to keep.
 func (s *HTTPConnectionMappingTestSuite) TestMaskedAPIKeyValueIsAcceptedOnlyOnUpdate() {
 	request := httpConnectionRequest{Name: "Risk", URL: "https://risk.example.com",
-		Authentication: &outboundauth.Authentication{Type: string(outboundauth.TypeAPIKey),
+		Authentication: &tidservices.Authentication{Type: string(outboundauth.TypeAPIKey),
 			Properties: map[string]string{"X-Tenant-Key": maskedSecretValue}}}
 
 	_, err := httpToDTO(request)
@@ -140,7 +142,7 @@ func (s *HTTPConnectionMappingTestSuite) TestEveryHTTPBindingMethodIsAccepted() 
 	for _, authType := range httpauth.SupportedTypes() {
 		s.Run(string(authType), func() {
 			_, err := httpUpdateToDTO(httpConnectionRequest{Name: "Risk", URL: "https://risk.example.com",
-				Authentication: &outboundauth.Authentication{Type: string(authType)}})
+				Authentication: &tidservices.Authentication{Type: string(authType)}})
 			s.NotErrorIs(err, errUnsupportedAuthenticationType)
 		})
 	}
@@ -149,7 +151,7 @@ func (s *HTTPConnectionMappingTestSuite) TestEveryHTTPBindingMethodIsAccepted() 
 func (s *HTTPConnectionMappingTestSuite) TestOUCarriedThroughMapping() {
 	dto, err := httpRequestToDTO(httpConnectionRequest{
 		Name: "n", OUID: "ou-1", URL: "https://risk.example.com",
-		Authentication: &outboundauth.Authentication{Type: string(outboundauth.TypeNone)},
+		Authentication: &tidservices.Authentication{Type: string(outboundauth.TypeNone)},
 	}, false)
 	s.Require().NoError(err)
 	s.Equal("ou-1", dto.OUID)

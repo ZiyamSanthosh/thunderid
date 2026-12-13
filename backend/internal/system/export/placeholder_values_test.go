@@ -13,10 +13,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/thunder-id/thunderid/internal/agent"
-	agentmodel "github.com/thunder-id/thunderid/internal/agent/model"
 	"github.com/thunder-id/thunderid/internal/application"
-	"github.com/thunder-id/thunderid/internal/entity"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/applicationmock"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
@@ -62,7 +63,7 @@ func TestPlaceholderValuesNameWhatTheReferenceExportWrites(t *testing.T) {
 	assert.Equal(t, map[string]string{tv("APPLICATION", "CLIENT_SECRET"): "the-secret"}, secrets)
 
 	exported, svcErr := svc.ExportResources(context.Background(),
-		&ExportRequest{Applications: []string{testResourceID}})
+		&tidexport.ExportRequest{Applications: []string{testResourceID}})
 	require.Nil(t, svcErr)
 	require.Len(t, exported.Files, 1)
 	for name := range variables {
@@ -105,7 +106,7 @@ func TestPlaceholderValuesLeaveOutAnEmptyList(t *testing.T) {
 
 		assert.NotContains(t, variables, tv("APPLICATION", "REDIRECT_URIS"))
 		exported, svcErr := svc.ExportResources(context.Background(),
-			&ExportRequest{Applications: []string{testResourceID}})
+			&tidexport.ExportRequest{Applications: []string{testResourceID}})
 		require.Nil(t, svcErr)
 		require.Len(t, exported.Files, 1)
 		assert.NotContains(t, exported.Files[0].Content, tv("APPLICATION", "REDIRECT_URIS"))
@@ -174,7 +175,7 @@ func TestExportOfAClientWithoutASecretNamesNone(t *testing.T) {
 			assert.Empty(t, secrets)
 
 			exported, svcErr := svc.ExportResources(context.Background(),
-				&ExportRequest{Applications: []string{testResourceID}})
+				&tidexport.ExportRequest{Applications: []string{testResourceID}})
 			require.Nil(t, svcErr)
 			require.Len(t, exported.Files, 1)
 			assert.NotContains(t, exported.Files[0].Content, tv("APPLICATION", "CLIENT_SECRET"))
@@ -184,7 +185,7 @@ func TestExportOfAClientWithoutASecretNamesNone(t *testing.T) {
 			svc := referenceExportService(t, agent.NewAgentExporterForTest(nil, nil, nil))
 
 			variables, secrets, err := svc.PlaceholderValues(context.Background(), resourceTypeAgent,
-				&agentmodel.AgentGetResponse{
+				&tidagent.AgentGetResponse{
 					ID:      testResourceID,
 					Display: "My Agent",
 					InboundAuthConfig: []providers.InboundAuthConfigWithSecret{{
@@ -233,7 +234,7 @@ func TestPlaceholderValuesOfAnAgent(t *testing.T) {
 	svc := referenceExportService(t, agent.NewAgentExporterForTest(nil, nil, nil))
 
 	variables, secrets, err := svc.PlaceholderValues(context.Background(), resourceTypeAgent,
-		&agentmodel.AgentGetResponse{
+		&tidagent.AgentGetResponse{
 			ID:      testResourceID,
 			Display: "My App",
 			InboundAuthConfig: []providers.InboundAuthConfigWithSecret{{
@@ -265,7 +266,7 @@ func TestPlaceholderValuesRefuseAResourceOfTheWrongShape(t *testing.T) {
 	svc := referenceExportService(t, application.NewApplicationExporterForTest(nil, nil, nil))
 
 	_, _, err := svc.PlaceholderValues(context.Background(), resourceTypeApplication,
-		&agentmodel.AgentGetResponse{Display: "My App"})
+		&tidagent.AgentGetResponse{Display: "My App"})
 
 	assert.Error(t, err)
 }
@@ -357,7 +358,7 @@ func TestSecretFieldsMatchWhereTheExportWritesSecrets(t *testing.T) {
 		model    interface{}
 	}{
 		"application": {application.NewApplicationExporterForTest(nil, nil, nil), &providers.Application{}},
-		"agent":       {agent.NewAgentExporterForTest(nil, nil, nil), &agentmodel.AgentGetResponse{}},
+		"agent":       {agent.NewAgentExporterForTest(nil, nil, nil), &tidagent.AgentGetResponse{}},
 	} {
 		lister, ok := tc.exporter.(declarativeresource.SecretFieldLister)
 		require.True(t, ok, name)
@@ -372,9 +373,9 @@ func TestSecretFieldsMatchWhereTheExportWritesSecrets(t *testing.T) {
 func TestReferenceExportRefersToAHeldFlowSecret(t *testing.T) {
 	cases := []struct {
 		name string
-		held []entity.StoredCredential
+		held []tidentity.StoredCredential
 	}{
-		{name: "an application that holds one", held: []entity.StoredCredential{{Value: "hashed"}}},
+		{name: "an application that holds one", held: []tidentity.StoredCredential{{Value: "hashed"}}},
 		{name: "an application that holds none"},
 	}
 	for _, tc := range cases {
@@ -389,7 +390,7 @@ func TestReferenceExportRefersToAHeldFlowSecret(t *testing.T) {
 				application.NewApplicationExporterForTest(appService, entityService, sharingWithNoPolicies(t)))
 
 			exported, svcErr := svc.ExportResources(context.Background(),
-				&ExportRequest{Applications: []string{testResourceID}})
+				&tidexport.ExportRequest{Applications: []string{testResourceID}})
 			require.Nil(t, svcErr)
 			require.Len(t, exported.Files, 1)
 

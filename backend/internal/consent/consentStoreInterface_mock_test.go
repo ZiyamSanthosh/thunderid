@@ -8,6 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/consent"
 )
 
 // newConsentStoreInterfaceMock creates a new instance of consentStoreInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -47,16 +48,16 @@ func (_m *consentStoreInterfaceMock) EXPECT() *consentStoreInterfaceMock_Expecte
 }
 
 // CreateConsent provides a mock function for the type consentStoreInterfaceMock
-func (_mock *consentStoreInterfaceMock) CreateConsent(ctx context.Context, consent *Consent) error {
-	ret := _mock.Called(ctx, consent)
+func (_mock *consentStoreInterfaceMock) CreateConsent(ctx context.Context, consent1 *consent.Consent) error {
+	ret := _mock.Called(ctx, consent1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateConsent")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *Consent) error); ok {
-		r0 = returnFunc(ctx, consent)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *consent.Consent) error); ok {
+		r0 = returnFunc(ctx, consent1)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -70,20 +71,20 @@ type consentStoreInterfaceMock_CreateConsent_Call struct {
 
 // CreateConsent is a helper method to define mock.On call
 //   - ctx context.Context
-//   - consent *Consent
-func (_e *consentStoreInterfaceMock_Expecter) CreateConsent(ctx any, consent any) *consentStoreInterfaceMock_CreateConsent_Call {
-	return &consentStoreInterfaceMock_CreateConsent_Call{Call: _e.mock.On("CreateConsent", ctx, consent)}
+//   - consent1 *consent.Consent
+func (_e *consentStoreInterfaceMock_Expecter) CreateConsent(ctx any, consent1 any) *consentStoreInterfaceMock_CreateConsent_Call {
+	return &consentStoreInterfaceMock_CreateConsent_Call{Call: _e.mock.On("CreateConsent", ctx, consent1)}
 }
 
-func (_c *consentStoreInterfaceMock_CreateConsent_Call) Run(run func(ctx context.Context, consent *Consent)) *consentStoreInterfaceMock_CreateConsent_Call {
+func (_c *consentStoreInterfaceMock_CreateConsent_Call) Run(run func(ctx context.Context, consent1 *consent.Consent)) *consentStoreInterfaceMock_CreateConsent_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *Consent
+		var arg1 *consent.Consent
 		if args[1] != nil {
-			arg1 = args[1].(*Consent)
+			arg1 = args[1].(*consent.Consent)
 		}
 		run(
 			arg0,
@@ -98,29 +99,29 @@ func (_c *consentStoreInterfaceMock_CreateConsent_Call) Return(err error) *conse
 	return _c
 }
 
-func (_c *consentStoreInterfaceMock_CreateConsent_Call) RunAndReturn(run func(ctx context.Context, consent *Consent) error) *consentStoreInterfaceMock_CreateConsent_Call {
+func (_c *consentStoreInterfaceMock_CreateConsent_Call) RunAndReturn(run func(ctx context.Context, consent1 *consent.Consent) error) *consentStoreInterfaceMock_CreateConsent_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetConsent provides a mock function for the type consentStoreInterfaceMock
-func (_mock *consentStoreInterfaceMock) GetConsent(ctx context.Context, id string) (*Consent, error) {
+func (_mock *consentStoreInterfaceMock) GetConsent(ctx context.Context, id string) (*consent.Consent, error) {
 	ret := _mock.Called(ctx, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetConsent")
 	}
 
-	var r0 *Consent
+	var r0 *consent.Consent
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*Consent, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*consent.Consent, error)); ok {
 		return returnFunc(ctx, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *Consent); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *consent.Consent); ok {
 		r0 = returnFunc(ctx, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Consent)
+			r0 = ret.Get(0).(*consent.Consent)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -161,37 +162,37 @@ func (_c *consentStoreInterfaceMock_GetConsent_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *consentStoreInterfaceMock_GetConsent_Call) Return(consent *Consent, err error) *consentStoreInterfaceMock_GetConsent_Call {
-	_c.Call.Return(consent, err)
+func (_c *consentStoreInterfaceMock_GetConsent_Call) Return(consent1 *consent.Consent, err error) *consentStoreInterfaceMock_GetConsent_Call {
+	_c.Call.Return(consent1, err)
 	return _c
 }
 
-func (_c *consentStoreInterfaceMock_GetConsent_Call) RunAndReturn(run func(ctx context.Context, id string) (*Consent, error)) *consentStoreInterfaceMock_GetConsent_Call {
+func (_c *consentStoreInterfaceMock_GetConsent_Call) RunAndReturn(run func(ctx context.Context, id string) (*consent.Consent, error)) *consentStoreInterfaceMock_GetConsent_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // SearchConsents provides a mock function for the type consentStoreInterfaceMock
-func (_mock *consentStoreInterfaceMock) SearchConsents(ctx context.Context, filters ConsentFilter) ([]*Consent, error) {
+func (_mock *consentStoreInterfaceMock) SearchConsents(ctx context.Context, filters consent.ConsentFilter) ([]*consent.Consent, error) {
 	ret := _mock.Called(ctx, filters)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SearchConsents")
 	}
 
-	var r0 []*Consent
+	var r0 []*consent.Consent
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ConsentFilter) ([]*Consent, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, consent.ConsentFilter) ([]*consent.Consent, error)); ok {
 		return returnFunc(ctx, filters)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ConsentFilter) []*Consent); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, consent.ConsentFilter) []*consent.Consent); ok {
 		r0 = returnFunc(ctx, filters)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]*Consent)
+			r0 = ret.Get(0).([]*consent.Consent)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ConsentFilter) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, consent.ConsentFilter) error); ok {
 		r1 = returnFunc(ctx, filters)
 	} else {
 		r1 = ret.Error(1)
@@ -206,20 +207,20 @@ type consentStoreInterfaceMock_SearchConsents_Call struct {
 
 // SearchConsents is a helper method to define mock.On call
 //   - ctx context.Context
-//   - filters ConsentFilter
+//   - filters consent.ConsentFilter
 func (_e *consentStoreInterfaceMock_Expecter) SearchConsents(ctx any, filters any) *consentStoreInterfaceMock_SearchConsents_Call {
 	return &consentStoreInterfaceMock_SearchConsents_Call{Call: _e.mock.On("SearchConsents", ctx, filters)}
 }
 
-func (_c *consentStoreInterfaceMock_SearchConsents_Call) Run(run func(ctx context.Context, filters ConsentFilter)) *consentStoreInterfaceMock_SearchConsents_Call {
+func (_c *consentStoreInterfaceMock_SearchConsents_Call) Run(run func(ctx context.Context, filters consent.ConsentFilter)) *consentStoreInterfaceMock_SearchConsents_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ConsentFilter
+		var arg1 consent.ConsentFilter
 		if args[1] != nil {
-			arg1 = args[1].(ConsentFilter)
+			arg1 = args[1].(consent.ConsentFilter)
 		}
 		run(
 			arg0,
@@ -229,27 +230,27 @@ func (_c *consentStoreInterfaceMock_SearchConsents_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *consentStoreInterfaceMock_SearchConsents_Call) Return(consents []*Consent, err error) *consentStoreInterfaceMock_SearchConsents_Call {
+func (_c *consentStoreInterfaceMock_SearchConsents_Call) Return(consents []*consent.Consent, err error) *consentStoreInterfaceMock_SearchConsents_Call {
 	_c.Call.Return(consents, err)
 	return _c
 }
 
-func (_c *consentStoreInterfaceMock_SearchConsents_Call) RunAndReturn(run func(ctx context.Context, filters ConsentFilter) ([]*Consent, error)) *consentStoreInterfaceMock_SearchConsents_Call {
+func (_c *consentStoreInterfaceMock_SearchConsents_Call) RunAndReturn(run func(ctx context.Context, filters consent.ConsentFilter) ([]*consent.Consent, error)) *consentStoreInterfaceMock_SearchConsents_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UpdateConsent provides a mock function for the type consentStoreInterfaceMock
-func (_mock *consentStoreInterfaceMock) UpdateConsent(ctx context.Context, consent *Consent) error {
-	ret := _mock.Called(ctx, consent)
+func (_mock *consentStoreInterfaceMock) UpdateConsent(ctx context.Context, consent1 *consent.Consent) error {
+	ret := _mock.Called(ctx, consent1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateConsent")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *Consent) error); ok {
-		r0 = returnFunc(ctx, consent)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *consent.Consent) error); ok {
+		r0 = returnFunc(ctx, consent1)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -263,20 +264,20 @@ type consentStoreInterfaceMock_UpdateConsent_Call struct {
 
 // UpdateConsent is a helper method to define mock.On call
 //   - ctx context.Context
-//   - consent *Consent
-func (_e *consentStoreInterfaceMock_Expecter) UpdateConsent(ctx any, consent any) *consentStoreInterfaceMock_UpdateConsent_Call {
-	return &consentStoreInterfaceMock_UpdateConsent_Call{Call: _e.mock.On("UpdateConsent", ctx, consent)}
+//   - consent1 *consent.Consent
+func (_e *consentStoreInterfaceMock_Expecter) UpdateConsent(ctx any, consent1 any) *consentStoreInterfaceMock_UpdateConsent_Call {
+	return &consentStoreInterfaceMock_UpdateConsent_Call{Call: _e.mock.On("UpdateConsent", ctx, consent1)}
 }
 
-func (_c *consentStoreInterfaceMock_UpdateConsent_Call) Run(run func(ctx context.Context, consent *Consent)) *consentStoreInterfaceMock_UpdateConsent_Call {
+func (_c *consentStoreInterfaceMock_UpdateConsent_Call) Run(run func(ctx context.Context, consent1 *consent.Consent)) *consentStoreInterfaceMock_UpdateConsent_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *Consent
+		var arg1 *consent.Consent
 		if args[1] != nil {
-			arg1 = args[1].(*Consent)
+			arg1 = args[1].(*consent.Consent)
 		}
 		run(
 			arg0,
@@ -291,7 +292,7 @@ func (_c *consentStoreInterfaceMock_UpdateConsent_Call) Return(err error) *conse
 	return _c
 }
 
-func (_c *consentStoreInterfaceMock_UpdateConsent_Call) RunAndReturn(run func(ctx context.Context, consent *Consent) error) *consentStoreInterfaceMock_UpdateConsent_Call {
+func (_c *consentStoreInterfaceMock_UpdateConsent_Call) RunAndReturn(run func(ctx context.Context, consent1 *consent.Consent) error) *consentStoreInterfaceMock_UpdateConsent_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -14,10 +14,10 @@ import (
 	"github.com/thunder-id/thunderid/internal/connection/authzenpdp"
 	"github.com/thunder-id/thunderid/internal/idp"
 	"github.com/thunder-id/thunderid/internal/notification"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 type MappingTestSuite struct {
@@ -61,7 +61,7 @@ func (s *MappingTestSuite) TestAppendPropertyEncryptsSecret() {
 }
 
 func (s *MappingTestSuite) TestPropertyValuesMasksSecret() {
-	props := []cmodels.Property{
+	props := []providers.Property{
 		mustProperty(s.T(), idp.PropClientID, "client-1", false),
 		mustProperty(s.T(), idp.PropClientSecret, "s3cret", true),
 	}
@@ -73,7 +73,7 @@ func (s *MappingTestSuite) TestPropertyValuesMasksSecret() {
 
 func (s *MappingTestSuite) TestMergeStoredSecretsKeepsOmitted() {
 	// Secret omitted from the request → carried over from the stored connection.
-	existing := []cmodels.Property{mustProperty(s.T(), idp.PropClientSecret, "stored", true)}
+	existing := []providers.Property{mustProperty(s.T(), idp.PropClientSecret, "stored", true)}
 
 	merged := mergeStoredSecrets(nil, existing)
 	s.Len(merged, 1)
@@ -84,8 +84,8 @@ func (s *MappingTestSuite) TestMergeStoredSecretsKeepsOmitted() {
 
 func (s *MappingTestSuite) TestMergeStoredSecretsUsesProvidedValue() {
 	// Secret present in the request → used verbatim; stored value not carried over.
-	incoming := []cmodels.Property{mustProperty(s.T(), idp.PropClientSecret, "new", true)}
-	existing := []cmodels.Property{mustProperty(s.T(), idp.PropClientSecret, "stored", true)}
+	incoming := []providers.Property{mustProperty(s.T(), idp.PropClientSecret, "new", true)}
+	existing := []providers.Property{mustProperty(s.T(), idp.PropClientSecret, "stored", true)}
 
 	merged := mergeStoredSecrets(incoming, existing)
 	s.Len(merged, 1)
@@ -96,7 +96,7 @@ func (s *MappingTestSuite) TestMergeStoredSecretsUsesProvidedValue() {
 
 func (s *MappingTestSuite) TestMergeStoredSecretsOnlyBackfillsSecrets() {
 	// A non-secret property omitted from the request is NOT carried over.
-	existing := []cmodels.Property{mustProperty(s.T(), idp.PropRedirectURI, "https://app/cb", false)}
+	existing := []providers.Property{mustProperty(s.T(), idp.PropRedirectURI, "https://app/cb", false)}
 
 	merged := mergeStoredSecrets(nil, existing)
 	s.Empty(merged)
@@ -104,8 +104,8 @@ func (s *MappingTestSuite) TestMergeStoredSecretsOnlyBackfillsSecrets() {
 
 // authBag builds a property bag carrying an authentication method and, optionally, its stored
 // password.
-func (s *MappingTestSuite) authBag(authType outboundauth.Type, password string) []cmodels.Property {
-	props := []cmodels.Property{
+func (s *MappingTestSuite) authBag(authType outboundauth.Type, password string) []providers.Property {
+	props := []providers.Property{
 		mustProperty(s.T(), "authentication_type", string(authType), false),
 	}
 	if password != "" {
@@ -117,7 +117,7 @@ func (s *MappingTestSuite) authBag(authType outboundauth.Type, password string) 
 
 // secretValue returns the value of the authentication password in a merged bag, and whether it
 // is present at all.
-func (s *MappingTestSuite) secretValue(props []cmodels.Property) (string, bool) {
+func (s *MappingTestSuite) secretValue(props []providers.Property) (string, bool) {
 	for i := range props {
 		if props[i].GetName() != "authentication_password" {
 			continue
@@ -152,7 +152,7 @@ func (s *MappingTestSuite) TestMergeStoredSecretsDropsAuthSecretWhenSwitchedToNo
 
 // The same applies to switching between two authenticating methods.
 func (s *MappingTestSuite) TestMergeStoredSecretsDropsAuthSecretWhenTypeChanges() {
-	incoming := []cmodels.Property{
+	incoming := []providers.Property{
 		mustProperty(s.T(), "authentication_type", "bearer", false),
 	}
 	existing := s.authBag(outboundauth.TypeBasic, "stored")

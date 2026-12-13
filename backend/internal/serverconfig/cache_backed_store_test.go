@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/system/cache"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/tests/mocks/cachemock"
 )
 
@@ -36,13 +37,13 @@ func (suite *CacheBackedStoreTestSuite) SetupTest() {
 	suite.cached = &cachedBackStore{configCache: suite.mockCache, inner: suite.mockInner}
 }
 
-var corsCacheKey = cache.CacheKey{Key: string(ConfigNameCORS)}
+var corsCacheKey = cache.CacheKey{Key: string(tidserverconfig.ConfigNameCORS)}
 
 func (suite *CacheBackedStoreTestSuite) TestGetServerConfig_CacheHit() {
 	suite.mockCache.EXPECT().Get(mock.Anything, corsCacheKey).
-		Return(&ServerConfig{Name: ConfigNameCORS, Value: corsValue}, true)
+		Return(&ServerConfig{Name: tidserverconfig.ConfigNameCORS, Value: corsValue}, true)
 
-	layers, err := suite.cached.GetServerConfig(suite.ctx, ConfigNameCORS)
+	layers, err := suite.cached.GetServerConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), corsValue, layers.Writable)
 	suite.mockInner.AssertNotCalled(suite.T(), "GetServerConfig", mock.Anything, mock.Anything)
@@ -50,48 +51,48 @@ func (suite *CacheBackedStoreTestSuite) TestGetServerConfig_CacheHit() {
 
 func (suite *CacheBackedStoreTestSuite) TestGetServerConfig_CacheMiss_PopulatesCache() {
 	suite.mockCache.EXPECT().Get(mock.Anything, corsCacheKey).Return(nil, false)
-	suite.mockInner.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockInner.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{Writable: corsValue}, nil)
 	suite.mockCache.EXPECT().Set(mock.Anything, corsCacheKey, mock.Anything).Return(nil)
 
-	layers, err := suite.cached.GetServerConfig(suite.ctx, ConfigNameCORS)
+	layers, err := suite.cached.GetServerConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), corsValue, layers.Writable)
 }
 
 func (suite *CacheBackedStoreTestSuite) TestGetServerConfig_MissUnset_CachesNegativeLookup() {
 	suite.mockCache.EXPECT().Get(mock.Anything, corsCacheKey).Return(nil, false)
-	suite.mockInner.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).Return(storeLayers{}, nil)
+	suite.mockInner.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).Return(storeLayers{}, nil)
 	suite.mockCache.EXPECT().Set(mock.Anything, corsCacheKey, mock.Anything).Return(nil)
 
-	layers, err := suite.cached.GetServerConfig(suite.ctx, ConfigNameCORS)
+	layers, err := suite.cached.GetServerConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
 	assert.NoError(suite.T(), err)
 	assert.Nil(suite.T(), layers.Writable)
 }
 
 func (suite *CacheBackedStoreTestSuite) TestGetServerConfig_InnerError() {
 	suite.mockCache.EXPECT().Get(mock.Anything, corsCacheKey).Return(nil, false)
-	suite.mockInner.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockInner.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{}, errors.New("db error"))
 
-	_, err := suite.cached.GetServerConfig(suite.ctx, ConfigNameCORS)
+	_, err := suite.cached.GetServerConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
 	assert.Error(suite.T(), err)
 	suite.mockCache.AssertNotCalled(suite.T(), "Set", mock.Anything, mock.Anything, mock.Anything)
 }
 
 func (suite *CacheBackedStoreTestSuite) TestGetServerConfig_CacheSetError_StillReturns() {
 	suite.mockCache.EXPECT().Get(mock.Anything, corsCacheKey).Return(nil, false)
-	suite.mockInner.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockInner.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{Writable: corsValue}, nil)
 	suite.mockCache.EXPECT().Set(mock.Anything, corsCacheKey, mock.Anything).Return(errors.New("cache error"))
 
-	layers, err := suite.cached.GetServerConfig(suite.ctx, ConfigNameCORS)
+	layers, err := suite.cached.GetServerConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), corsValue, layers.Writable)
 }
 
 func (suite *CacheBackedStoreTestSuite) TestUpsertServerConfig_InvalidatesKey() {
-	cfg := ServerConfig{Name: ConfigNameCORS, Value: corsValue}
+	cfg := ServerConfig{Name: tidserverconfig.ConfigNameCORS, Value: corsValue}
 	suite.mockInner.EXPECT().UpsertServerConfig(mock.Anything, cfg).Return(nil)
 	suite.mockCache.EXPECT().Delete(mock.Anything, corsCacheKey).Return(nil)
 
@@ -99,7 +100,7 @@ func (suite *CacheBackedStoreTestSuite) TestUpsertServerConfig_InvalidatesKey() 
 }
 
 func (suite *CacheBackedStoreTestSuite) TestUpsertServerConfig_InnerError_NoInvalidate() {
-	cfg := ServerConfig{Name: ConfigNameCORS, Value: corsValue}
+	cfg := ServerConfig{Name: tidserverconfig.ConfigNameCORS, Value: corsValue}
 	suite.mockInner.EXPECT().UpsertServerConfig(mock.Anything, cfg).Return(errors.New("db error"))
 
 	assert.Error(suite.T(), suite.cached.UpsertServerConfig(suite.ctx, cfg))
@@ -107,7 +108,7 @@ func (suite *CacheBackedStoreTestSuite) TestUpsertServerConfig_InnerError_NoInva
 }
 
 func (suite *CacheBackedStoreTestSuite) TestUpsertServerConfig_CacheDeleteError_StillSucceeds() {
-	cfg := ServerConfig{Name: ConfigNameCORS, Value: corsValue}
+	cfg := ServerConfig{Name: tidserverconfig.ConfigNameCORS, Value: corsValue}
 	suite.mockInner.EXPECT().UpsertServerConfig(mock.Anything, cfg).Return(nil)
 	suite.mockCache.EXPECT().Delete(mock.Anything, corsCacheKey).Return(errors.New("cache error"))
 
@@ -121,7 +122,7 @@ func (suite *CacheBackedStoreTestSuite) TestNewCachedBackStore() {
 // A conditional write drops the cached layer whether or not it wrote, so a lost write reads the database
 // next.
 func (suite *CacheBackedStoreTestSuite) TestReplaceServerConfigIf_InvalidatesKey() {
-	cfg := ServerConfig{Name: ConfigNameCORS, Value: corsValue}
+	cfg := ServerConfig{Name: tidserverconfig.ConfigNameCORS, Value: corsValue}
 	suite.mockInner.EXPECT().ReplaceServerConfigIf(mock.Anything, cfg, json.RawMessage(nil)).Return(false, nil)
 	suite.mockCache.EXPECT().Delete(mock.Anything, corsCacheKey).Return(nil)
 

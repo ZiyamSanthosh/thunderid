@@ -8,7 +8,8 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/role"
+	role0 "github.com/thunder-id/thunderid/internal/role"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 )
 
 // newRoleStoreInterfaceMock creates a new instance of roleStoreInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -613,7 +614,7 @@ func (_c *roleStoreInterfaceMock_DeleteAssignmentsInOU_Call) RunAndReturn(run fu
 }
 
 // DeleteMandatedAssignments provides a mock function for the type roleStoreInterfaceMock
-func (_mock *roleStoreInterfaceMock) DeleteMandatedAssignments(ctx context.Context, policyID string, filter role.MandatedFilter) error {
+func (_mock *roleStoreInterfaceMock) DeleteMandatedAssignments(ctx context.Context, policyID string, filter role0.MandatedFilter) error {
 	ret := _mock.Called(ctx, policyID, filter)
 
 	if len(ret) == 0 {
@@ -621,7 +622,7 @@ func (_mock *roleStoreInterfaceMock) DeleteMandatedAssignments(ctx context.Conte
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, role.MandatedFilter) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, role0.MandatedFilter) error); ok {
 		r0 = returnFunc(ctx, policyID, filter)
 	} else {
 		r0 = ret.Error(0)
@@ -637,12 +638,12 @@ type roleStoreInterfaceMock_DeleteMandatedAssignments_Call struct {
 // DeleteMandatedAssignments is a helper method to define mock.On call
 //   - ctx context.Context
 //   - policyID string
-//   - filter role.MandatedFilter
+//   - filter role0.MandatedFilter
 func (_e *roleStoreInterfaceMock_Expecter) DeleteMandatedAssignments(ctx any, policyID any, filter any) *roleStoreInterfaceMock_DeleteMandatedAssignments_Call {
 	return &roleStoreInterfaceMock_DeleteMandatedAssignments_Call{Call: _e.mock.On("DeleteMandatedAssignments", ctx, policyID, filter)}
 }
 
-func (_c *roleStoreInterfaceMock_DeleteMandatedAssignments_Call) Run(run func(ctx context.Context, policyID string, filter role.MandatedFilter)) *roleStoreInterfaceMock_DeleteMandatedAssignments_Call {
+func (_c *roleStoreInterfaceMock_DeleteMandatedAssignments_Call) Run(run func(ctx context.Context, policyID string, filter role0.MandatedFilter)) *roleStoreInterfaceMock_DeleteMandatedAssignments_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -652,9 +653,9 @@ func (_c *roleStoreInterfaceMock_DeleteMandatedAssignments_Call) Run(run func(ct
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 role.MandatedFilter
+		var arg2 role0.MandatedFilter
 		if args[2] != nil {
-			arg2 = args[2].(role.MandatedFilter)
+			arg2 = args[2].(role0.MandatedFilter)
 		}
 		run(
 			arg0,
@@ -670,7 +671,7 @@ func (_c *roleStoreInterfaceMock_DeleteMandatedAssignments_Call) Return(err erro
 	return _c
 }
 
-func (_c *roleStoreInterfaceMock_DeleteMandatedAssignments_Call) RunAndReturn(run func(ctx context.Context, policyID string, filter role.MandatedFilter) error) *roleStoreInterfaceMock_DeleteMandatedAssignments_Call {
+func (_c *roleStoreInterfaceMock_DeleteMandatedAssignments_Call) RunAndReturn(run func(ctx context.Context, policyID string, filter role0.MandatedFilter) error) *roleStoreInterfaceMock_DeleteMandatedAssignments_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2837,23 +2838,23 @@ func (_c *roleStoreInterfaceMock_IsRoleExist_Call) RunAndReturn(run func(ctx con
 }
 
 // ListMandatedAssignments provides a mock function for the type roleStoreInterfaceMock
-func (_mock *roleStoreInterfaceMock) ListMandatedAssignments(ctx context.Context, policyID string) ([]role.MandatedAssignment, error) {
+func (_mock *roleStoreInterfaceMock) ListMandatedAssignments(ctx context.Context, policyID string) ([]role0.MandatedAssignment, error) {
 	ret := _mock.Called(ctx, policyID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListMandatedAssignments")
 	}
 
-	var r0 []role.MandatedAssignment
+	var r0 []role0.MandatedAssignment
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]role.MandatedAssignment, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]role0.MandatedAssignment, error)); ok {
 		return returnFunc(ctx, policyID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []role.MandatedAssignment); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []role0.MandatedAssignment); ok {
 		r0 = returnFunc(ctx, policyID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]role.MandatedAssignment)
+			r0 = ret.Get(0).([]role0.MandatedAssignment)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -2894,12 +2895,12 @@ func (_c *roleStoreInterfaceMock_ListMandatedAssignments_Call) Run(run func(ctx 
 	return _c
 }
 
-func (_c *roleStoreInterfaceMock_ListMandatedAssignments_Call) Return(mandatedAssignments []role.MandatedAssignment, err error) *roleStoreInterfaceMock_ListMandatedAssignments_Call {
+func (_c *roleStoreInterfaceMock_ListMandatedAssignments_Call) Return(mandatedAssignments []role0.MandatedAssignment, err error) *roleStoreInterfaceMock_ListMandatedAssignments_Call {
 	_c.Call.Return(mandatedAssignments, err)
 	return _c
 }
 
-func (_c *roleStoreInterfaceMock_ListMandatedAssignments_Call) RunAndReturn(run func(ctx context.Context, policyID string) ([]role.MandatedAssignment, error)) *roleStoreInterfaceMock_ListMandatedAssignments_Call {
+func (_c *roleStoreInterfaceMock_ListMandatedAssignments_Call) RunAndReturn(run func(ctx context.Context, policyID string) ([]role0.MandatedAssignment, error)) *roleStoreInterfaceMock_ListMandatedAssignments_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -3059,23 +3060,23 @@ func (_c *roleStoreInterfaceMock_ListMandatedAssignmentsOfAssignee_Call) RunAndR
 }
 
 // ListMandatedRoleUnits provides a mock function for the type roleStoreInterfaceMock
-func (_mock *roleStoreInterfaceMock) ListMandatedRoleUnits(ctx context.Context) ([]role.MandatedRoleUnit, error) {
+func (_mock *roleStoreInterfaceMock) ListMandatedRoleUnits(ctx context.Context) ([]role0.MandatedRoleUnit, error) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListMandatedRoleUnits")
 	}
 
-	var r0 []role.MandatedRoleUnit
+	var r0 []role0.MandatedRoleUnit
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]role.MandatedRoleUnit, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]role0.MandatedRoleUnit, error)); ok {
 		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []role.MandatedRoleUnit); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []role0.MandatedRoleUnit); ok {
 		r0 = returnFunc(ctx)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]role.MandatedRoleUnit)
+			r0 = ret.Get(0).([]role0.MandatedRoleUnit)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
@@ -3110,12 +3111,12 @@ func (_c *roleStoreInterfaceMock_ListMandatedRoleUnits_Call) Run(run func(ctx co
 	return _c
 }
 
-func (_c *roleStoreInterfaceMock_ListMandatedRoleUnits_Call) Return(mandatedRoleUnits []role.MandatedRoleUnit, err error) *roleStoreInterfaceMock_ListMandatedRoleUnits_Call {
+func (_c *roleStoreInterfaceMock_ListMandatedRoleUnits_Call) Return(mandatedRoleUnits []role0.MandatedRoleUnit, err error) *roleStoreInterfaceMock_ListMandatedRoleUnits_Call {
 	_c.Call.Return(mandatedRoleUnits, err)
 	return _c
 }
 
-func (_c *roleStoreInterfaceMock_ListMandatedRoleUnits_Call) RunAndReturn(run func(ctx context.Context) ([]role.MandatedRoleUnit, error)) *roleStoreInterfaceMock_ListMandatedRoleUnits_Call {
+func (_c *roleStoreInterfaceMock_ListMandatedRoleUnits_Call) RunAndReturn(run func(ctx context.Context) ([]role0.MandatedRoleUnit, error)) *roleStoreInterfaceMock_ListMandatedRoleUnits_Call {
 	_c.Call.Return(run)
 	return _c
 }

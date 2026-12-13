@@ -10,6 +10,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/cache"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 )
 
 const serverConfigCacheName = "ServerConfigByNameCache"
@@ -34,7 +35,7 @@ func newCachedBackStore(inner serverConfigStoreInterface,
 	}
 }
 
-func (c *cachedBackStore) GetServerConfig(ctx context.Context, name ConfigName) (storeLayers, error) {
+func (c *cachedBackStore) GetServerConfig(ctx context.Context, name tidserverconfig.ConfigName) (storeLayers, error) {
 	key := cache.CacheKey{Key: string(name)}
 	if cached, ok := c.configCache.Get(ctx, key); ok {
 		return storeLayers{Writable: cached.Value}, nil
@@ -79,7 +80,7 @@ func (c *cachedBackStore) cacheServerConfig(ctx context.Context, cfg ServerConfi
 	}
 }
 
-func (c *cachedBackStore) invalidateServerConfig(ctx context.Context, name ConfigName) {
+func (c *cachedBackStore) invalidateServerConfig(ctx context.Context, name tidserverconfig.ConfigName) {
 	if name == "" {
 		return
 	}

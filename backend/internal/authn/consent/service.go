@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	tidconsent "github.com/thunder-id/thunderid/pkg/thunderid/services/consent"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -72,7 +73,7 @@ func (s *consentEnforcerService) ResolveConsent(ctx context.Context, ouID, appID
 	logger.Debug(ctx, "Resolving consent for user")
 
 	// List consent purposes for this application.
-	purposeFilter := &consent.PurposeFilter{
+	purposeFilter := &tidconsent.PurposeFilter{
 		GroupID: appID,
 	}
 
@@ -109,13 +110,13 @@ func (s *consentEnforcerService) ResolveConsent(ctx context.Context, ouID, appID
 	// Build the set of elements that already have active consent. When forceReprompt is set, existing
 	// consent is ignored so every required claim is prompted again; the lookup is skipped entirely.
 	var consentedElements map[string]bool
-	var existingConsents []*consent.Consent
+	var existingConsents []*tidconsent.Consent
 	if !forceReprompt {
 		// Search for existing consent records for this user and application
-		filter := consent.ConsentFilter{
+		filter := tidconsent.ConsentFilter{
 			GroupID:       appID,
 			UserID:        userID,
-			ConsentStatus: consent.ConsentStatusActive,
+			ConsentStatus: tidconsent.ConsentStatusActive,
 		}
 		var searchErr *tidcommon.ServiceError
 		existingConsents, searchErr = s.consentService.SearchConsents(ctx, filter)
@@ -232,10 +233,10 @@ func (s *consentEnforcerService) RecordConsent(ctx context.Context, ouID, appID,
 	essentialElements := buildEssentialElementSet(sessionData)
 	hasEssentialDenial := hasEssentialDenials(decisions, essentialElements)
 
-	filter := consent.ConsentFilter{
+	filter := tidconsent.ConsentFilter{
 		GroupID:       appID,
 		UserID:        userID,
-		ConsentStatus: consent.ConsentStatusActive,
+		ConsentStatus: tidconsent.ConsentStatusActive,
 	}
 	existingConsents, svcErr := s.consentService.SearchConsents(ctx, filter)
 	if svcErr != nil {
@@ -273,12 +274,12 @@ func (s *consentEnforcerService) RecordConsent(ctx context.Context, ouID, appID,
 		validityTime = time.Now().Unix() + min(validityPeriod, MaxValidityPeriod)
 	}
 
-	var properties consent.ConsentProperties
+	var properties tidconsent.ConsentProperties
 	if decisions.OneTime {
 		properties.OneTime = true
 	}
 
-	var consentRecord *consent.Consent
+	var consentRecord *tidconsent.Consent
 	if len(existingConsents) > 0 {
 		consentRecord, svcErr = s.updateExistingConsent(ctx, appID, userID,
 			existingConsents, newPurposeItems, detailElements, validityTime, properties, sessionData)
@@ -303,24 +304,24 @@ func (s *consentEnforcerService) RecordConsent(ctx context.Context, ouID, appID,
 
 // updateExistingConsent merges fresh decisions, replacing superseded permission approvals.
 func (s *consentEnforcerService) updateExistingConsent(ctx context.Context, appID, userID string,
-	existingConsents []*consent.Consent, newPurposeItems []providers.ConsentPurposeItem,
-	detailElements map[string][]consent.ConsentElementApproval, validityTime int64,
-	properties consent.ConsentProperties, session *consentSessionData,
-) (*consent.Consent, *tidcommon.ServiceError) {
+	existingConsents []*tidconsent.Consent, newPurposeItems []providers.ConsentPurposeItem,
+	detailElements map[string][]tidconsent.ConsentElementApproval, validityTime int64,
+	properties tidconsent.ConsentProperties, session *consentSessionData,
+) (*tidconsent.Consent, *tidcommon.ServiceError) {
 	logger := s.logger.With(log.String("appID", appID), log.MaskedString(log.LoggerKeyUserID, userID),
 		log.Int("existingConsentCount", len(existingConsents)))
 	logger.Debug(ctx, "Existing consent record found; updating with new decisions")
 
 	// Build the consent request payload
-	req := &consent.ConsentRequest{
+	req := &tidconsent.ConsentRequest{
 		GroupID:      appID,
 		ValidityTime: validityTime,
 		Properties:   properties,
-		Authorizations: []consent.ConsentAuthorizationRequest{
+		Authorizations: []tidconsent.ConsentAuthorizationRequest{
 			{
 				UserID: userID,
-				Type:   consent.AuthorizationTypeAuthorization,
-				Status: consent.AuthorizationStatusApproved,
+				Type:   tidconsent.AuthorizationTypeAuthorization,
+				Status: tidconsent.AuthorizationStatusApproved,
 			},
 		},
 	}
@@ -348,21 +349,21 @@ func (s *consentEnforcerService) updateExistingConsent(ctx context.Context, appI
 
 // createNewConsent creates a new consent record with the given purpose items, validity time and properties.
 func (s *consentEnforcerService) createNewConsent(ctx context.Context, appID, userID string,
-	newPurposeItems []providers.ConsentPurposeItem, detailElements map[string][]consent.ConsentElementApproval,
-	validityTime int64, properties consent.ConsentProperties) (*consent.Consent, *tidcommon.ServiceError) {
+	newPurposeItems []providers.ConsentPurposeItem, detailElements map[string][]tidconsent.ConsentElementApproval,
+	validityTime int64, properties tidconsent.ConsentProperties) (*tidconsent.Consent, *tidcommon.ServiceError) {
 	logger := s.logger.With(log.String("appID", appID), log.MaskedString(log.LoggerKeyUserID, userID))
 	logger.Debug(ctx, "Creating new consent record")
 
 	// Build the consent request payload
-	req := &consent.ConsentRequest{
+	req := &tidconsent.ConsentRequest{
 		GroupID:      appID,
 		ValidityTime: validityTime,
 		Properties:   properties,
-		Authorizations: []consent.ConsentAuthorizationRequest{
+		Authorizations: []tidconsent.ConsentAuthorizationRequest{
 			{
 				UserID: userID,
-				Type:   consent.AuthorizationTypeAuthorization,
-				Status: consent.AuthorizationStatusApproved,
+				Type:   tidconsent.AuthorizationTypeAuthorization,
+				Status: tidconsent.AuthorizationStatusApproved,
 			},
 		},
 	}
@@ -595,9 +596,9 @@ func submittedElementApprovals(elements []providers.ElementDecision) map[string]
 
 // withoutSupersededPermissionDecisions removes superseded subtrees and approvals covering fresh refusals.
 func withoutSupersededPermissionDecisions(
-	existing []consent.ConsentPurposeItem, incoming []providers.ConsentPurposeItem, session *consentSessionData,
-) []consent.ConsentPurposeItem {
-	updated := make([]consent.ConsentPurposeItem, 0, len(existing))
+	existing []tidconsent.ConsentPurposeItem, incoming []providers.ConsentPurposeItem, session *consentSessionData,
+) []tidconsent.ConsentPurposeItem {
+	updated := make([]tidconsent.ConsentPurposeItem, 0, len(existing))
 	for _, purpose := range existing {
 		for _, prompted := range session.Purposes {
 			if prompted.PurposeName != purpose.Name || prompted.PermissionDelimiter == "" ||
@@ -605,7 +606,7 @@ func withoutSupersededPermissionDecisions(
 				continue
 			}
 			refused := refusedPermissionNames(incoming, purpose.Name)
-			kept := make([]consent.ConsentElementApproval, 0, len(purpose.Elements))
+			kept := make([]tidconsent.ConsentElementApproval, 0, len(purpose.Elements))
 			for _, element := range purpose.Elements {
 				coversRefusal := element.IsUserApproved && slices.ContainsFunc(refused, func(name string) bool {
 					return security.PermissionCovers(element.Name, name, prompted.PermissionDelimiter)
@@ -665,7 +666,7 @@ func hasEssentialDenials(decisions *providers.ConsentDecisions, essentialElement
 	return false
 }
 
-func convertToProvidersConsent(c *consent.Consent) *providers.Consent {
+func convertToProvidersConsent(c *tidconsent.Consent) *providers.Consent {
 	if c == nil {
 		return nil
 	}
@@ -708,13 +709,13 @@ func convertToProvidersConsent(c *consent.Consent) *providers.Consent {
 	}
 }
 
-func buildConsentedElementSet(consents []*consent.Consent) map[string]bool {
+func buildConsentedElementSet(consents []*tidconsent.Consent) map[string]bool {
 	consentedSet := make(map[string]bool)
 	for _, c := range consents {
 		for _, p := range c.Purposes {
 			for _, e := range p.Elements {
 				// Authorization detail approvals are matched by value, never by name.
-				if e.IsUserApproved && e.Namespace != consent.NamespaceAuthorizationDetail {
+				if e.IsUserApproved && e.Namespace != tidconsent.NamespaceAuthorizationDetail {
 					consentedSet[purposeElementKey(p.Name, e.Name)] = true
 				}
 			}
@@ -761,7 +762,7 @@ func purposeElementKey(purposeName, elementName string) string {
 
 // buildPurposePrompts dispatches each purpose to the per-namespace builder and returns the
 // prompts that still require user consent. Purposes whose Namespace was not inferred are skipped.
-func buildPurposePrompts(purposes []consent.ConsentPurpose, essentialAttributes, optionalAttributes []string,
+func buildPurposePrompts(purposes []tidconsent.ConsentPurpose, essentialAttributes, optionalAttributes []string,
 	consentedElements map[string]bool, userAttributeSet map[string]bool,
 	authorizedPermissions []string, delimiter string) []providers.ConsentPurposePrompt {
 	promptPurposes := make([]providers.ConsentPurposePrompt, 0, len(purposes))
@@ -782,7 +783,7 @@ func buildPurposePrompts(purposes []consent.ConsentPurpose, essentialAttributes,
 	return promptPurposes
 }
 
-func deriveConsentPromptTypeFromPurpose(purpose consent.ConsentPurpose) string {
+func deriveConsentPromptTypeFromPurpose(purpose tidconsent.ConsentPurpose) string {
 	if strings.HasPrefix(purpose.Name, consent.PermissionPurposeNamePrefix) {
 		return consentPromptTypePermissions
 	}
@@ -795,7 +796,7 @@ func deriveConsentPromptTypeFromPurpose(purpose consent.ConsentPurpose) string {
 // buildAttributePurposePrompt builds a ConsentPurposePrompt for an attribute purpose. It applies
 // the requested attribute filter, the user-profile presence filter, and skips elements that
 // already have active consent.
-func buildAttributePurposePrompt(purpose consent.ConsentPurpose,
+func buildAttributePurposePrompt(purpose tidconsent.ConsentPurpose,
 	essentialAttributes, optionalAttributes []string,
 	consentedElements, userAttributeSet map[string]bool) (providers.ConsentPurposePrompt, bool) {
 	essential := make([]providers.PromptElement, 0, len(purpose.Elements))
@@ -840,7 +841,7 @@ func buildAttributePurposePrompt(purpose consent.ConsentPurpose,
 }
 
 // buildPermissionPurposePrompt prompts undecided permissions, keeping hierarchical branches whole.
-func buildPermissionPurposePrompt(purpose consent.ConsentPurpose,
+func buildPermissionPurposePrompt(purpose tidconsent.ConsentPurpose,
 	consentedElements map[string]bool, authorizedPermissions []string,
 	delimiter string) (providers.ConsentPurposePrompt, bool) {
 	prompted := make([]string, 0, len(purpose.Elements))
@@ -923,21 +924,21 @@ func computePermissionParents(permissions []string, delimiter string) map[string
 
 // mergeConsentPurposes merges existing consent purposes with new decisions.
 func mergeConsentPurposes(
-	existing []consent.ConsentPurposeItem, incoming []providers.ConsentPurposeItem,
-) []consent.ConsentPurposeItem {
-	existingMap := make(map[string]*consent.ConsentPurposeItem, len(existing))
+	existing []tidconsent.ConsentPurposeItem, incoming []providers.ConsentPurposeItem,
+) []tidconsent.ConsentPurposeItem {
+	existingMap := make(map[string]*tidconsent.ConsentPurposeItem, len(existing))
 	for i := range existing {
 		existingMap[existing[i].Name] = &existing[i]
 	}
 	coveredPurposes := make(map[string]bool, len(incoming))
 
-	merged := make([]consent.ConsentPurposeItem, 0, len(existing)+len(incoming))
+	merged := make([]tidconsent.ConsentPurposeItem, 0, len(existing)+len(incoming))
 	for _, newPurpose := range incoming {
 		coveredPurposes[newPurpose.Name] = true
 
 		existingPurpose, hasExisting := existingMap[newPurpose.Name]
 
-		mergedElemMap := make(map[string]consent.ConsentElementApproval)
+		mergedElemMap := make(map[string]tidconsent.ConsentElementApproval)
 		order := make([]string, 0, len(newPurpose.Elements))
 
 		if hasExisting {
@@ -950,9 +951,9 @@ func mergeConsentPurposes(
 			if _, seen := mergedElemMap[e.Name]; !seen {
 				order = append(order, e.Name)
 			}
-			mergedElemMap[e.Name] = consent.ConsentElementApproval{
+			mergedElemMap[e.Name] = tidconsent.ConsentElementApproval{
 				Name:           e.Name,
-				Namespace:      consent.Namespace(e.Namespace),
+				Namespace:      tidconsent.Namespace(e.Namespace),
 				IsUserApproved: e.IsUserApproved,
 			}
 		}
@@ -961,11 +962,11 @@ func mergeConsentPurposes(
 			continue
 		}
 
-		mergedElements := make([]consent.ConsentElementApproval, 0, len(mergedElemMap))
+		mergedElements := make([]tidconsent.ConsentElementApproval, 0, len(mergedElemMap))
 		for _, name := range order {
 			mergedElements = append(mergedElements, mergedElemMap[name])
 		}
-		merged = append(merged, consent.ConsentPurposeItem{
+		merged = append(merged, tidconsent.ConsentPurposeItem{
 			Name:     newPurpose.Name,
 			Elements: mergedElements,
 		})
@@ -976,12 +977,12 @@ func mergeConsentPurposes(
 		if coveredPurposes[ep.Name] {
 			continue
 		}
-		filtered := make([]consent.ConsentElementApproval, 0, len(ep.Elements))
+		filtered := make([]tidconsent.ConsentElementApproval, 0, len(ep.Elements))
 		filtered = append(filtered, ep.Elements...)
 		if len(filtered) == 0 {
 			continue
 		}
-		merged = append(merged, consent.ConsentPurposeItem{Name: ep.Name, Elements: filtered})
+		merged = append(merged, tidconsent.ConsentPurposeItem{Name: ep.Name, Elements: filtered})
 	}
 
 	return merged
@@ -1073,7 +1074,7 @@ func namespaceFromPurposeName(name string) providers.Namespace {
 
 func (s *consentEnforcerService) buildPermissionsPurpose(
 	appID, appName string, authorizedPermissions []string,
-) *consent.ConsentPurpose {
+) *tidconsent.ConsentPurpose {
 	if len(authorizedPermissions) == 0 {
 		return nil
 	}
@@ -1082,7 +1083,7 @@ func (s *consentEnforcerService) buildPermissionsPurpose(
 	purposeName := consent.PermissionPurposeName(appID)
 	purposeDescription := "Permission consent purpose for application " + appName
 
-	return &consent.ConsentPurpose{
+	return &tidconsent.ConsentPurpose{
 		Name:        purposeName,
 		Description: purposeDescription,
 		GroupID:     appID,
@@ -1090,12 +1091,12 @@ func (s *consentEnforcerService) buildPermissionsPurpose(
 	}
 }
 
-func permissionsToPurposeElements(permissions []string) []consent.PurposeElement {
-	out := make([]consent.PurposeElement, 0, len(permissions))
+func permissionsToPurposeElements(permissions []string) []tidconsent.PurposeElement {
+	out := make([]tidconsent.PurposeElement, 0, len(permissions))
 	for _, p := range permissions {
-		out = append(out, consent.PurposeElement{
+		out = append(out, tidconsent.PurposeElement{
 			Name:        p,
-			Namespace:   consent.NamespacePermission,
+			Namespace:   tidconsent.NamespacePermission,
 			IsMandatory: false,
 		})
 	}
@@ -1118,7 +1119,7 @@ func elementNames(elements []providers.PromptElement) []string {
 // approval covers, or returns nil when all are covered.
 func (s *consentEnforcerService) authorizationDetailPurpose(ctx context.Context, appID, appName string,
 	details []providers.AuthorizationDetail,
-	records []*consent.Consent) (*providers.ConsentPurposePrompt, *tidcommon.ServiceError) {
+	records []*tidconsent.Consent) (*providers.ConsentPurposePrompt, *tidcommon.ServiceError) {
 	if len(details) == 0 {
 		return nil, nil
 	}
@@ -1158,10 +1159,10 @@ func (s *consentEnforcerService) authorizationDetailPurpose(ctx context.Context,
 // elements keyed by purpose.
 func (s *consentEnforcerService) decideAuthorizationDetails(ctx context.Context, appID string,
 	session *consentSessionData, decisions *providers.ConsentDecisions,
-	records []*consent.Consent) ([]providers.AuthorizationDetail,
-	map[string][]consent.ConsentElementApproval, *tidcommon.ServiceError) {
+	records []*tidconsent.Consent) ([]providers.AuthorizationDetail,
+	map[string][]tidconsent.ConsentElementApproval, *tidcommon.ServiceError) {
 	granted := []providers.AuthorizationDetail{}
-	elements := map[string][]consent.ConsentElementApproval{}
+	elements := map[string][]tidconsent.ConsentElementApproval{}
 	// Every detail's type must still be the one the request started on, whether or not it is granted, and an
 	// approval must still cover a covered detail, since one may have been revoked while the prompt was open.
 	coveredPurpose := consent.AuthorizationDetailPurposeName(appID)
@@ -1214,7 +1215,7 @@ func (s *consentEnforcerService) decideAuthorizationDetails(ctx context.Context,
 	// A new approval of a type replaces the type's earlier approvals, so the covered details of that type are
 	// recorded with it, keeping them covered on later requests.
 	for _, detail := range covered {
-		if slices.ContainsFunc(elements[coveredPurpose], func(e consent.ConsentElementApproval) bool {
+		if slices.ContainsFunc(elements[coveredPurpose], func(e tidconsent.ConsentElementApproval) bool {
 			return elementDetailType(e) == detail.Type
 		}) {
 			elements[coveredPurpose] = append(elements[coveredPurpose], detailApproval(detail))
@@ -1224,10 +1225,10 @@ func (s *consentEnforcerService) decideAuthorizationDetails(ctx context.Context,
 }
 
 // detailApproval returns the consent element recording the user's approval of a granted authorization detail.
-func detailApproval(detail providers.AuthorizationDetail) consent.ConsentElementApproval {
-	return consent.ConsentElementApproval{
+func detailApproval(detail providers.AuthorizationDetail) tidconsent.ConsentElementApproval {
+	return tidconsent.ConsentElementApproval{
 		Name:           detail.ID,
-		Namespace:      consent.NamespaceAuthorizationDetail,
+		Namespace:      tidconsent.NamespaceAuthorizationDetail,
 		IsUserApproved: true,
 		TypeID:         detail.TypeID,
 		TypeVersion:    detail.TypeVersion,
@@ -1315,7 +1316,7 @@ func approvedDetailDecision(decisions *providers.ConsentDecisions,
 }
 
 // approvedAuthorizationDetails returns the authorization details approved in the given consent records.
-func approvedAuthorizationDetails(records []*consent.Consent, purposeName string) []authzdetail.Approval {
+func approvedAuthorizationDetails(records []*tidconsent.Consent, purposeName string) []authzdetail.Approval {
 	var approved []authzdetail.Approval
 	for _, record := range records {
 		for _, purpose := range record.Purposes {
@@ -1323,7 +1324,7 @@ func approvedAuthorizationDetails(records []*consent.Consent, purposeName string
 				continue
 			}
 			for _, element := range purpose.Elements {
-				if element.Namespace != consent.NamespaceAuthorizationDetail || !element.IsUserApproved {
+				if element.Namespace != tidconsent.NamespaceAuthorizationDetail || !element.IsUserApproved {
 					continue
 				}
 				approved = append(approved, authzdetail.Approval{TypeID: element.TypeID,
@@ -1335,7 +1336,7 @@ func approvedAuthorizationDetails(records []*consent.Consent, purposeName string
 }
 
 // elementDetailType returns the type value of the detail a consent element approves.
-func elementDetailType(element consent.ConsentElementApproval) string {
+func elementDetailType(element tidconsent.ConsentElementApproval) string {
 	var detail struct {
 		Type string `json:"type"`
 	}
@@ -1348,23 +1349,23 @@ func elementDetailType(element consent.ConsentElementApproval) string {
 // supersedes reports whether an added approval replaces an existing one: the user's latest approval of a type
 // replaces their earlier approvals of that type for the application, so reuse follows the latest decision,
 // including one that narrowed a value an earlier approval allowed.
-func supersedes(added, existing consent.ConsentElementApproval) bool {
-	return existing.Namespace == consent.NamespaceAuthorizationDetail &&
+func supersedes(added, existing tidconsent.ConsentElementApproval) bool {
+	return existing.Namespace == tidconsent.NamespaceAuthorizationDetail &&
 		elementDetailType(existing) == elementDetailType(added)
 }
 
 // mergeAuthorizationDetailPurposes adds the elements to their purposes, dropping existing elements they
 // supersede. Elements added together never supersede each other.
-func mergeAuthorizationDetailPurposes(existing []consent.ConsentPurposeItem,
-	elements map[string][]consent.ConsentElementApproval) []consent.ConsentPurposeItem {
+func mergeAuthorizationDetailPurposes(existing []tidconsent.ConsentPurposeItem,
+	elements map[string][]tidconsent.ConsentElementApproval) []tidconsent.ConsentPurposeItem {
 	if len(elements) == 0 {
 		return existing
 	}
-	merged := make([]consent.ConsentPurposeItem, 0, len(existing)+len(elements))
+	merged := make([]tidconsent.ConsentPurposeItem, 0, len(existing)+len(elements))
 	for _, purpose := range existing {
 		if added, ok := elements[purpose.Name]; ok {
-			superseded := func(e consent.ConsentElementApproval) bool {
-				return slices.ContainsFunc(added, func(a consent.ConsentElementApproval) bool {
+			superseded := func(e tidconsent.ConsentElementApproval) bool {
+				return slices.ContainsFunc(added, func(a tidconsent.ConsentElementApproval) bool {
 					return supersedes(a, e)
 				})
 			}
@@ -1374,8 +1375,8 @@ func mergeAuthorizationDetailPurposes(existing []consent.ConsentPurposeItem,
 		merged = append(merged, purpose)
 	}
 	for _, name := range slices.Sorted(maps.Keys(elements)) {
-		if !slices.ContainsFunc(existing, func(p consent.ConsentPurposeItem) bool { return p.Name == name }) {
-			merged = append(merged, consent.ConsentPurposeItem{Name: name, Elements: elements[name]})
+		if !slices.ContainsFunc(existing, func(p tidconsent.ConsentPurposeItem) bool { return p.Name == name }) {
+			merged = append(merged, tidconsent.ConsentPurposeItem{Name: name, Elements: elements[name]})
 		}
 	}
 	return merged

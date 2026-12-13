@@ -8,6 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -48,7 +49,7 @@ func (_m *groupStoreInterfaceMock) EXPECT() *groupStoreInterfaceMock_Expecter {
 }
 
 // AddGroupMembers provides a mock function for the type groupStoreInterfaceMock
-func (_mock *groupStoreInterfaceMock) AddGroupMembers(ctx context.Context, groupID string, members []Member) error {
+func (_mock *groupStoreInterfaceMock) AddGroupMembers(ctx context.Context, groupID string, members []group.Member) error {
 	ret := _mock.Called(ctx, groupID, members)
 
 	if len(ret) == 0 {
@@ -56,7 +57,7 @@ func (_mock *groupStoreInterfaceMock) AddGroupMembers(ctx context.Context, group
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []Member) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []group.Member) error); ok {
 		r0 = returnFunc(ctx, groupID, members)
 	} else {
 		r0 = ret.Error(0)
@@ -72,12 +73,12 @@ type groupStoreInterfaceMock_AddGroupMembers_Call struct {
 // AddGroupMembers is a helper method to define mock.On call
 //   - ctx context.Context
 //   - groupID string
-//   - members []Member
+//   - members []group.Member
 func (_e *groupStoreInterfaceMock_Expecter) AddGroupMembers(ctx any, groupID any, members any) *groupStoreInterfaceMock_AddGroupMembers_Call {
 	return &groupStoreInterfaceMock_AddGroupMembers_Call{Call: _e.mock.On("AddGroupMembers", ctx, groupID, members)}
 }
 
-func (_c *groupStoreInterfaceMock_AddGroupMembers_Call) Run(run func(ctx context.Context, groupID string, members []Member)) *groupStoreInterfaceMock_AddGroupMembers_Call {
+func (_c *groupStoreInterfaceMock_AddGroupMembers_Call) Run(run func(ctx context.Context, groupID string, members []group.Member)) *groupStoreInterfaceMock_AddGroupMembers_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -87,9 +88,9 @@ func (_c *groupStoreInterfaceMock_AddGroupMembers_Call) Run(run func(ctx context
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 []Member
+		var arg2 []group.Member
 		if args[2] != nil {
-			arg2 = args[2].([]Member)
+			arg2 = args[2].([]group.Member)
 		}
 		run(
 			arg0,
@@ -105,7 +106,7 @@ func (_c *groupStoreInterfaceMock_AddGroupMembers_Call) Return(err error) *group
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_AddGroupMembers_Call) RunAndReturn(run func(ctx context.Context, groupID string, members []Member) error) *groupStoreInterfaceMock_AddGroupMembers_Call {
+func (_c *groupStoreInterfaceMock_AddGroupMembers_Call) RunAndReturn(run func(ctx context.Context, groupID string, members []group.Member) error) *groupStoreInterfaceMock_AddGroupMembers_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -243,8 +244,8 @@ func (_c *groupStoreInterfaceMock_CheckGroupNameConflictForUpdate_Call) RunAndRe
 }
 
 // CreateGroup provides a mock function for the type groupStoreInterfaceMock
-func (_mock *groupStoreInterfaceMock) CreateGroup(ctx context.Context, group GroupDAO) error {
-	ret := _mock.Called(ctx, group)
+func (_mock *groupStoreInterfaceMock) CreateGroup(ctx context.Context, group1 GroupDAO) error {
+	ret := _mock.Called(ctx, group1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateGroup")
@@ -252,7 +253,7 @@ func (_mock *groupStoreInterfaceMock) CreateGroup(ctx context.Context, group Gro
 
 	var r0 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, GroupDAO) error); ok {
-		r0 = returnFunc(ctx, group)
+		r0 = returnFunc(ctx, group1)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -266,12 +267,12 @@ type groupStoreInterfaceMock_CreateGroup_Call struct {
 
 // CreateGroup is a helper method to define mock.On call
 //   - ctx context.Context
-//   - group GroupDAO
-func (_e *groupStoreInterfaceMock_Expecter) CreateGroup(ctx any, group any) *groupStoreInterfaceMock_CreateGroup_Call {
-	return &groupStoreInterfaceMock_CreateGroup_Call{Call: _e.mock.On("CreateGroup", ctx, group)}
+//   - group1 GroupDAO
+func (_e *groupStoreInterfaceMock_Expecter) CreateGroup(ctx any, group1 any) *groupStoreInterfaceMock_CreateGroup_Call {
+	return &groupStoreInterfaceMock_CreateGroup_Call{Call: _e.mock.On("CreateGroup", ctx, group1)}
 }
 
-func (_c *groupStoreInterfaceMock_CreateGroup_Call) Run(run func(ctx context.Context, group GroupDAO)) *groupStoreInterfaceMock_CreateGroup_Call {
+func (_c *groupStoreInterfaceMock_CreateGroup_Call) Run(run func(ctx context.Context, group1 GroupDAO)) *groupStoreInterfaceMock_CreateGroup_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -294,7 +295,7 @@ func (_c *groupStoreInterfaceMock_CreateGroup_Call) Return(err error) *groupStor
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_CreateGroup_Call) RunAndReturn(run func(ctx context.Context, group GroupDAO) error) *groupStoreInterfaceMock_CreateGroup_Call {
+func (_c *groupStoreInterfaceMock_CreateGroup_Call) RunAndReturn(run func(ctx context.Context, group1 GroupDAO) error) *groupStoreInterfaceMock_CreateGroup_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1001,23 +1002,23 @@ func (_c *groupStoreInterfaceMock_GetGroupListCountByProject_Call) RunAndReturn(
 }
 
 // GetGroupMember provides a mock function for the type groupStoreInterfaceMock
-func (_mock *groupStoreInterfaceMock) GetGroupMember(ctx context.Context, groupID string, memberID string) (*Member, error) {
+func (_mock *groupStoreInterfaceMock) GetGroupMember(ctx context.Context, groupID string, memberID string) (*group.Member, error) {
 	ret := _mock.Called(ctx, groupID, memberID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroupMember")
 	}
 
-	var r0 *Member
+	var r0 *group.Member
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*Member, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*group.Member, error)); ok {
 		return returnFunc(ctx, groupID, memberID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *Member); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *group.Member); ok {
 		r0 = returnFunc(ctx, groupID, memberID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Member)
+			r0 = ret.Get(0).(*group.Member)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
@@ -1064,12 +1065,12 @@ func (_c *groupStoreInterfaceMock_GetGroupMember_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroupMember_Call) Return(member *Member, err error) *groupStoreInterfaceMock_GetGroupMember_Call {
+func (_c *groupStoreInterfaceMock_GetGroupMember_Call) Return(member *group.Member, err error) *groupStoreInterfaceMock_GetGroupMember_Call {
 	_c.Call.Return(member, err)
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroupMember_Call) RunAndReturn(run func(ctx context.Context, groupID string, memberID string) (*Member, error)) *groupStoreInterfaceMock_GetGroupMember_Call {
+func (_c *groupStoreInterfaceMock_GetGroupMember_Call) RunAndReturn(run func(ctx context.Context, groupID string, memberID string) (*group.Member, error)) *groupStoreInterfaceMock_GetGroupMember_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1141,23 +1142,23 @@ func (_c *groupStoreInterfaceMock_GetGroupMemberCount_Call) RunAndReturn(run fun
 }
 
 // GetGroupMembers provides a mock function for the type groupStoreInterfaceMock
-func (_mock *groupStoreInterfaceMock) GetGroupMembers(ctx context.Context, groupID string, limit int, offset int) ([]Member, error) {
+func (_mock *groupStoreInterfaceMock) GetGroupMembers(ctx context.Context, groupID string, limit int, offset int) ([]group.Member, error) {
 	ret := _mock.Called(ctx, groupID, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGroupMembers")
 	}
 
-	var r0 []Member
+	var r0 []group.Member
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]Member, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]group.Member, error)); ok {
 		return returnFunc(ctx, groupID, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []Member); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []group.Member); ok {
 		r0 = returnFunc(ctx, groupID, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]Member)
+			r0 = ret.Get(0).([]group.Member)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) error); ok {
@@ -1210,12 +1211,12 @@ func (_c *groupStoreInterfaceMock_GetGroupMembers_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroupMembers_Call) Return(members []Member, err error) *groupStoreInterfaceMock_GetGroupMembers_Call {
+func (_c *groupStoreInterfaceMock_GetGroupMembers_Call) Return(members []group.Member, err error) *groupStoreInterfaceMock_GetGroupMembers_Call {
 	_c.Call.Return(members, err)
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_GetGroupMembers_Call) RunAndReturn(run func(ctx context.Context, groupID string, limit int, offset int) ([]Member, error)) *groupStoreInterfaceMock_GetGroupMembers_Call {
+func (_c *groupStoreInterfaceMock_GetGroupMembers_Call) RunAndReturn(run func(ctx context.Context, groupID string, limit int, offset int) ([]group.Member, error)) *groupStoreInterfaceMock_GetGroupMembers_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1851,7 +1852,7 @@ func (_c *groupStoreInterfaceMock_IsGroupMemberDeclarative_Call) RunAndReturn(ru
 }
 
 // RemoveGroupMembers provides a mock function for the type groupStoreInterfaceMock
-func (_mock *groupStoreInterfaceMock) RemoveGroupMembers(ctx context.Context, groupID string, members []Member) error {
+func (_mock *groupStoreInterfaceMock) RemoveGroupMembers(ctx context.Context, groupID string, members []group.Member) error {
 	ret := _mock.Called(ctx, groupID, members)
 
 	if len(ret) == 0 {
@@ -1859,7 +1860,7 @@ func (_mock *groupStoreInterfaceMock) RemoveGroupMembers(ctx context.Context, gr
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []Member) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []group.Member) error); ok {
 		r0 = returnFunc(ctx, groupID, members)
 	} else {
 		r0 = ret.Error(0)
@@ -1875,12 +1876,12 @@ type groupStoreInterfaceMock_RemoveGroupMembers_Call struct {
 // RemoveGroupMembers is a helper method to define mock.On call
 //   - ctx context.Context
 //   - groupID string
-//   - members []Member
+//   - members []group.Member
 func (_e *groupStoreInterfaceMock_Expecter) RemoveGroupMembers(ctx any, groupID any, members any) *groupStoreInterfaceMock_RemoveGroupMembers_Call {
 	return &groupStoreInterfaceMock_RemoveGroupMembers_Call{Call: _e.mock.On("RemoveGroupMembers", ctx, groupID, members)}
 }
 
-func (_c *groupStoreInterfaceMock_RemoveGroupMembers_Call) Run(run func(ctx context.Context, groupID string, members []Member)) *groupStoreInterfaceMock_RemoveGroupMembers_Call {
+func (_c *groupStoreInterfaceMock_RemoveGroupMembers_Call) Run(run func(ctx context.Context, groupID string, members []group.Member)) *groupStoreInterfaceMock_RemoveGroupMembers_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1890,9 +1891,9 @@ func (_c *groupStoreInterfaceMock_RemoveGroupMembers_Call) Run(run func(ctx cont
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 []Member
+		var arg2 []group.Member
 		if args[2] != nil {
-			arg2 = args[2].([]Member)
+			arg2 = args[2].([]group.Member)
 		}
 		run(
 			arg0,
@@ -1908,14 +1909,14 @@ func (_c *groupStoreInterfaceMock_RemoveGroupMembers_Call) Return(err error) *gr
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_RemoveGroupMembers_Call) RunAndReturn(run func(ctx context.Context, groupID string, members []Member) error) *groupStoreInterfaceMock_RemoveGroupMembers_Call {
+func (_c *groupStoreInterfaceMock_RemoveGroupMembers_Call) RunAndReturn(run func(ctx context.Context, groupID string, members []group.Member) error) *groupStoreInterfaceMock_RemoveGroupMembers_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UpdateGroup provides a mock function for the type groupStoreInterfaceMock
-func (_mock *groupStoreInterfaceMock) UpdateGroup(ctx context.Context, group GroupDAO) error {
-	ret := _mock.Called(ctx, group)
+func (_mock *groupStoreInterfaceMock) UpdateGroup(ctx context.Context, group1 GroupDAO) error {
+	ret := _mock.Called(ctx, group1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateGroup")
@@ -1923,7 +1924,7 @@ func (_mock *groupStoreInterfaceMock) UpdateGroup(ctx context.Context, group Gro
 
 	var r0 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, GroupDAO) error); ok {
-		r0 = returnFunc(ctx, group)
+		r0 = returnFunc(ctx, group1)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -1937,12 +1938,12 @@ type groupStoreInterfaceMock_UpdateGroup_Call struct {
 
 // UpdateGroup is a helper method to define mock.On call
 //   - ctx context.Context
-//   - group GroupDAO
-func (_e *groupStoreInterfaceMock_Expecter) UpdateGroup(ctx any, group any) *groupStoreInterfaceMock_UpdateGroup_Call {
-	return &groupStoreInterfaceMock_UpdateGroup_Call{Call: _e.mock.On("UpdateGroup", ctx, group)}
+//   - group1 GroupDAO
+func (_e *groupStoreInterfaceMock_Expecter) UpdateGroup(ctx any, group1 any) *groupStoreInterfaceMock_UpdateGroup_Call {
+	return &groupStoreInterfaceMock_UpdateGroup_Call{Call: _e.mock.On("UpdateGroup", ctx, group1)}
 }
 
-func (_c *groupStoreInterfaceMock_UpdateGroup_Call) Run(run func(ctx context.Context, group GroupDAO)) *groupStoreInterfaceMock_UpdateGroup_Call {
+func (_c *groupStoreInterfaceMock_UpdateGroup_Call) Run(run func(ctx context.Context, group1 GroupDAO)) *groupStoreInterfaceMock_UpdateGroup_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1965,7 +1966,7 @@ func (_c *groupStoreInterfaceMock_UpdateGroup_Call) Return(err error) *groupStor
 	return _c
 }
 
-func (_c *groupStoreInterfaceMock_UpdateGroup_Call) RunAndReturn(run func(ctx context.Context, group GroupDAO) error) *groupStoreInterfaceMock_UpdateGroup_Call {
+func (_c *groupStoreInterfaceMock_UpdateGroup_Call) RunAndReturn(run func(ctx context.Context, group1 GroupDAO) error) *groupStoreInterfaceMock_UpdateGroup_Call {
 	_c.Call.Return(run)
 	return _c
 }

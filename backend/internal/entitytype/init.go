@@ -16,6 +16,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/managedresource"
 	"github.com/thunder-id/thunderid/internal/system/middleware"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -53,8 +54,8 @@ func Initialize(
 		}
 	}
 
-	userTypeHandler := newEntityTypeHandler(entityTypeService, TypeCategoryUser)
-	agentTypeHandler := newEntityTypeHandler(entityTypeService, TypeCategoryAgent)
+	userTypeHandler := newEntityTypeHandler(entityTypeService, tidentitytype.TypeCategoryUser)
+	agentTypeHandler := newEntityTypeHandler(entityTypeService, tidentitytype.TypeCategoryAgent)
 	registerUserTypeRoutes(mux, userTypeHandler)
 	registerAgentTypeRoutes(mux, agentTypeHandler)
 
@@ -62,8 +63,8 @@ func Initialize(
 		registerMCPTools(mcpServer, entityTypeService)
 	}
 
-	userTypeExporter := newEntityTypeExporter(entityTypeService, TypeCategoryUser)
-	agentTypeExporter := newEntityTypeExporter(entityTypeService, TypeCategoryAgent)
+	userTypeExporter := newEntityTypeExporter(entityTypeService, tidentitytype.TypeCategoryUser)
+	agentTypeExporter := newEntityTypeExporter(entityTypeService, tidentitytype.TypeCategoryAgent)
 	return entityTypeService, userTypeExporter, agentTypeExporter, nil
 }
 
@@ -96,8 +97,8 @@ func Initialize(
 //   - If declarative_resources.enabled = false: behaves as MUTABLE mode
 func initializeStore(storeMode serverconst.StoreMode, cacheManager cache.CacheManagerInterface) (
 	entityTypeStoreInterface, providers.Transactioner, error) {
-	entityTypeByIDCache := cache.GetCache[*EntityType](cacheManager, "EntityTypeByIDCache")
-	entityTypeByHandleCache := cache.GetCache[*EntityType](cacheManager, "EntityTypeByHandleCache")
+	entityTypeByIDCache := cache.GetCache[*tidentitytype.EntityType](cacheManager, "EntityTypeByIDCache")
+	entityTypeByHandleCache := cache.GetCache[*tidentitytype.EntityType](cacheManager, "EntityTypeByHandleCache")
 
 	switch storeMode {
 	case serverconst.StoreModeComposite:

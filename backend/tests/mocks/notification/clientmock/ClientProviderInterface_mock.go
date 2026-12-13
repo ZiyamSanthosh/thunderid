@@ -7,11 +7,11 @@ package clientmock
 import (
 	"context"
 
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	mock "github.com/stretchr/testify/mock"
 	"github.com/thunder-id/thunderid/internal/notification/client"
-	"github.com/thunder-id/thunderid/internal/notification/common"
 )
 
 // NewClientProviderInterfaceMock creates a new instance of ClientProviderInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -42,7 +42,7 @@ func (_m *ClientProviderInterfaceMock) EXPECT() *ClientProviderInterfaceMock_Exp
 }
 
 // GetClient provides a mock function for the type ClientProviderInterfaceMock
-func (_mock *ClientProviderInterfaceMock) GetClient(ctx context.Context, sender common.NotificationSenderDTO) (client.NotificationClientInterface, *tidcommon.ServiceError) {
+func (_mock *ClientProviderInterfaceMock) GetClient(ctx context.Context, sender tidnotificationsender.NotificationSenderDTO) (client.NotificationClientInterface, *tidcommon.ServiceError) {
 	ret := _mock.Called(ctx, sender)
 
 	if len(ret) == 0 {
@@ -51,17 +51,17 @@ func (_mock *ClientProviderInterfaceMock) GetClient(ctx context.Context, sender 
 
 	var r0 client.NotificationClientInterface
 	var r1 *tidcommon.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, common.NotificationSenderDTO) (client.NotificationClientInterface, *tidcommon.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, tidnotificationsender.NotificationSenderDTO) (client.NotificationClientInterface, *tidcommon.ServiceError)); ok {
 		return returnFunc(ctx, sender)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, common.NotificationSenderDTO) client.NotificationClientInterface); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, tidnotificationsender.NotificationSenderDTO) client.NotificationClientInterface); ok {
 		r0 = returnFunc(ctx, sender)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(client.NotificationClientInterface)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, common.NotificationSenderDTO) *tidcommon.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, tidnotificationsender.NotificationSenderDTO) *tidcommon.ServiceError); ok {
 		r1 = returnFunc(ctx, sender)
 	} else {
 		if ret.Get(1) != nil {
@@ -83,15 +83,15 @@ func (_e *ClientProviderInterfaceMock_Expecter) GetClient(ctx interface{}, sende
 	return &ClientProviderInterfaceMock_GetClient_Call{Call: _e.mock.On("GetClient", ctx, sender)}
 }
 
-func (_c *ClientProviderInterfaceMock_GetClient_Call) Run(run func(ctx context.Context, sender common.NotificationSenderDTO)) *ClientProviderInterfaceMock_GetClient_Call {
+func (_c *ClientProviderInterfaceMock_GetClient_Call) Run(run func(ctx context.Context, sender tidnotificationsender.NotificationSenderDTO)) *ClientProviderInterfaceMock_GetClient_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 common.NotificationSenderDTO
+		var arg1 tidnotificationsender.NotificationSenderDTO
 		if args[1] != nil {
-			arg1 = args[1].(common.NotificationSenderDTO)
+			arg1 = args[1].(tidnotificationsender.NotificationSenderDTO)
 		}
 		run(
 			arg0,
@@ -106,7 +106,7 @@ func (_c *ClientProviderInterfaceMock_GetClient_Call) Return(notificationClientI
 	return _c
 }
 
-func (_c *ClientProviderInterfaceMock_GetClient_Call) RunAndReturn(run func(ctx context.Context, sender common.NotificationSenderDTO) (client.NotificationClientInterface, *tidcommon.ServiceError)) *ClientProviderInterfaceMock_GetClient_Call {
+func (_c *ClientProviderInterfaceMock_GetClient_Call) RunAndReturn(run func(ctx context.Context, sender tidnotificationsender.NotificationSenderDTO) (client.NotificationClientInterface, *tidcommon.ServiceError)) *ClientProviderInterfaceMock_GetClient_Call {
 	_c.Call.Return(run)
 	return _c
 }

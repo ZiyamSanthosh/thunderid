@@ -8,6 +8,7 @@ import (
 	"errors"
 	"testing"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/stretchr/testify/assert"
@@ -53,8 +54,11 @@ func (s *CompositeStoreTestSuite) createTestFlow(id, name string) *providers.Com
 	}
 }
 
-func (s *CompositeStoreTestSuite) createBasicTestFlow(id, handle, name string, readOnly bool) BasicFlowDefinition {
-	return BasicFlowDefinition{
+func (s *CompositeStoreTestSuite) createBasicTestFlow(
+	id, handle, name string,
+	readOnly bool,
+) tidflow.BasicFlowDefinition {
+	return tidflow.BasicFlowDefinition{
 		ID:         id,
 		Handle:     handle,
 		Name:       name,
@@ -65,7 +69,7 @@ func (s *CompositeStoreTestSuite) createBasicTestFlow(id, handle, name string, r
 
 // CreateFlow tests
 func (s *CompositeStoreTestSuite) TestCreateFlow_RoutedToDBOnly() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   testFlowHandle,
 		Name:     "Test Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -158,13 +162,13 @@ func (s *CompositeStoreTestSuite) TestListFlows_MergeAndDeduplicate() {
 	flowType := ""
 
 	// DB flows
-	dbFlows := []BasicFlowDefinition{
+	dbFlows := []tidflow.BasicFlowDefinition{
 		s.createBasicTestFlow("flow-1", "auth-flow", "Auth Flow", false),
 		s.createBasicTestFlow("flow-2", "signup-flow", "Signup Flow", false),
 	}
 
 	// File flows (one duplicate ID, one new)
-	fileFlows := []BasicFlowDefinition{
+	fileFlows := []tidflow.BasicFlowDefinition{
 		s.createBasicTestFlow("flow-1", "auth-flow", "Auth Flow Override", true),
 		s.createBasicTestFlow("flow-3", "custom-flow", "Custom Flow", true),
 	}
@@ -225,11 +229,14 @@ func (s *CompositeStoreTestSuite) TestListActiveFlowsWithNodes_MergeAndDeduplica
 }
 
 func (s *CompositeStoreTestSuite) TestListFlows_MarkDBAsReadWrite() {
-	dbFlows := []BasicFlowDefinition{
+	dbFlows := []tidflow.BasicFlowDefinition{
 		s.createBasicTestFlow("flow-1", "auth-flow", "Auth Flow", false),
 	}
 	s.mockDBStore.EXPECT().ListFlows(mock.Anything, 10000, 0, "").Return(dbFlows, 1, nil).Once()
-	s.mockFileStore.EXPECT().ListFlows(mock.Anything, 10000, 0, "").Return([]BasicFlowDefinition{}, 0, nil).Once()
+	s.mockFileStore.EXPECT().
+		ListFlows(mock.Anything, 10000, 0, "").
+		Return([]tidflow.BasicFlowDefinition{}, 0, nil).
+		Once()
 
 	result, _, err := s.compositeStore.ListFlows(context.Background(), 10, 0, "")
 
@@ -239,10 +246,10 @@ func (s *CompositeStoreTestSuite) TestListFlows_MarkDBAsReadWrite() {
 }
 
 func (s *CompositeStoreTestSuite) TestListFlows_MarkFileAsReadOnly() {
-	fileFlows := []BasicFlowDefinition{
+	fileFlows := []tidflow.BasicFlowDefinition{
 		s.createBasicTestFlow("flow-1", "auth-flow", "Auth Flow", false),
 	}
-	s.mockDBStore.EXPECT().ListFlows(mock.Anything, 10000, 0, "").Return([]BasicFlowDefinition{}, 0, nil).Once()
+	s.mockDBStore.EXPECT().ListFlows(mock.Anything, 10000, 0, "").Return([]tidflow.BasicFlowDefinition{}, 0, nil).Once()
 	s.mockFileStore.EXPECT().ListFlows(mock.Anything, 10000, 0, "").Return(fileFlows, 1, nil).Once()
 
 	result, _, err := s.compositeStore.ListFlows(context.Background(), 10, 0, "")
@@ -255,7 +262,7 @@ func (s *CompositeStoreTestSuite) TestListFlows_MarkFileAsReadOnly() {
 // UpdateFlow tests - routed to DB only
 func (s *CompositeStoreTestSuite) TestUpdateFlow_RoutedToDBOnly() {
 	flowID := testFlowID
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   testFlowHandle,
 		Name:     "Updated Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -308,7 +315,7 @@ func (s *CompositeStoreTestSuite) TestGetFlowByID_DBErrorAndFileError() {
 }
 
 // Helper function to find a flow by ID in a list
-func findFlowByID(flows []BasicFlowDefinition, id string) *BasicFlowDefinition {
+func findFlowByID(flows []tidflow.BasicFlowDefinition, id string) *tidflow.BasicFlowDefinition {
 	for i := range flows {
 		if flows[i].ID == id {
 			return &flows[i]
@@ -321,7 +328,7 @@ func findFlowByID(flows []BasicFlowDefinition, id string) *BasicFlowDefinition {
 
 // ListFlows error handling tests
 func (s *CompositeStoreTestSuite) TestListFlows_FileStoreError() {
-	dbFlows := []BasicFlowDefinition{
+	dbFlows := []tidflow.BasicFlowDefinition{
 		s.createBasicTestFlow("flow-1", "auth-flow", "Auth Flow", false),
 	}
 	fileError := errors.New("file read error")
@@ -444,7 +451,7 @@ func (s *CompositeStoreTestSuite) TestIsFlowExistsByHandle_NotFoundBothStores() 
 // Version management tests (all delegate to DB store)
 func (s *CompositeStoreTestSuite) TestListFlowVersions_Success() {
 	flowID := testFlowID
-	versions := []BasicFlowVersion{
+	versions := []tidflow.BasicFlowVersion{
 		{Version: 1, CreatedAt: "2025-01-01"},
 		{Version: 2, CreatedAt: "2025-01-02"},
 	}
@@ -474,7 +481,7 @@ func (s *CompositeStoreTestSuite) TestListFlowVersions_Error() {
 func (s *CompositeStoreTestSuite) TestGetFlowVersion_Success() {
 	flowID := testFlowID
 	version := 1
-	flowVersion := &FlowVersion{
+	flowVersion := &tidflow.FlowVersion{
 		Version:   version,
 		CreatedAt: "2025-01-01",
 	}
@@ -532,7 +539,7 @@ func (s *CompositeStoreTestSuite) TestRestoreFlowVersion_Error() {
 
 // Write operation error tests
 func (s *CompositeStoreTestSuite) TestCreateFlow_Error() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   testFlowHandle,
 		Name:     "Test Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -551,7 +558,7 @@ func (s *CompositeStoreTestSuite) TestCreateFlow_Error() {
 
 func (s *CompositeStoreTestSuite) TestUpdateFlow_Error() {
 	flowID := testFlowID
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   testFlowHandle,
 		Name:     "Updated Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -614,29 +621,29 @@ func (s *CompositeStoreTestSuite) TestGetFlowByHandle_FileStoreReturnsNilFlow() 
 
 // Test mergeAndDeduplicateFlows with empty slices
 func (s *CompositeStoreTestSuite) TestMergeAndDeduplicateFlows_BothEmpty() {
-	result := mergeAndDeduplicateFlows([]BasicFlowDefinition{}, []BasicFlowDefinition{})
+	result := mergeAndDeduplicateFlows([]tidflow.BasicFlowDefinition{}, []tidflow.BasicFlowDefinition{})
 
 	s.NotNil(result)
 	s.Empty(result)
 }
 
 func (s *CompositeStoreTestSuite) TestMergeAndDeduplicateFlows_EmptyDB() {
-	fileFlows := []BasicFlowDefinition{
+	fileFlows := []tidflow.BasicFlowDefinition{
 		s.createBasicTestFlow("flow-1", "file-flow", "File Flow", false),
 	}
 
-	result := mergeAndDeduplicateFlows([]BasicFlowDefinition{}, fileFlows)
+	result := mergeAndDeduplicateFlows([]tidflow.BasicFlowDefinition{}, fileFlows)
 
 	s.Len(result, 1)
 	s.True(result[0].IsReadOnly, "Flow from file should be marked as read-only")
 }
 
 func (s *CompositeStoreTestSuite) TestMergeAndDeduplicateFlows_EmptyFile() {
-	dbFlows := []BasicFlowDefinition{
+	dbFlows := []tidflow.BasicFlowDefinition{
 		s.createBasicTestFlow("flow-1", "db-flow", "DB Flow", true),
 	}
 
-	result := mergeAndDeduplicateFlows(dbFlows, []BasicFlowDefinition{})
+	result := mergeAndDeduplicateFlows(dbFlows, []tidflow.BasicFlowDefinition{})
 
 	s.Len(result, 1)
 	s.False(result[0].IsReadOnly, "Flow from DB should be marked as mutable")
@@ -644,12 +651,12 @@ func (s *CompositeStoreTestSuite) TestMergeAndDeduplicateFlows_EmptyFile() {
 
 // Test duplicate IDs in same store (defensive programming)
 func (s *CompositeStoreTestSuite) TestMergeAndDeduplicateFlows_DuplicateInDB() {
-	dbFlows := []BasicFlowDefinition{
+	dbFlows := []tidflow.BasicFlowDefinition{
 		s.createBasicTestFlow("flow-1", "flow-a", "Flow A", false),
 		s.createBasicTestFlow("flow-1", "flow-b", "Flow B", false), // Duplicate ID
 	}
 
-	result := mergeAndDeduplicateFlows(dbFlows, []BasicFlowDefinition{})
+	result := mergeAndDeduplicateFlows(dbFlows, []tidflow.BasicFlowDefinition{})
 
 	// Should deduplicate - only first occurrence kept
 	s.Len(result, 1)
@@ -657,12 +664,12 @@ func (s *CompositeStoreTestSuite) TestMergeAndDeduplicateFlows_DuplicateInDB() {
 }
 
 func (s *CompositeStoreTestSuite) TestMergeAndDeduplicateFlows_DuplicateInFile() {
-	fileFlows := []BasicFlowDefinition{
+	fileFlows := []tidflow.BasicFlowDefinition{
 		s.createBasicTestFlow("flow-1", "flow-a", "Flow A", true),
 		s.createBasicTestFlow("flow-1", "flow-b", "Flow B", true), // Duplicate ID
 	}
 
-	result := mergeAndDeduplicateFlows([]BasicFlowDefinition{}, fileFlows)
+	result := mergeAndDeduplicateFlows([]tidflow.BasicFlowDefinition{}, fileFlows)
 
 	// Should deduplicate - only first occurrence kept
 	s.Len(result, 1)
@@ -671,8 +678,8 @@ func (s *CompositeStoreTestSuite) TestMergeAndDeduplicateFlows_DuplicateInFile()
 }
 
 func (s *CompositeStoreTestSuite) TestListFlowsByOU_MergesBothStoresAndPages() {
-	dbFlows := []BasicFlowDefinition{s.createBasicTestFlow("flow-1", "auth", "Auth", false)}
-	fileFlows := []BasicFlowDefinition{
+	dbFlows := []tidflow.BasicFlowDefinition{s.createBasicTestFlow("flow-1", "auth", "Auth", false)}
+	fileFlows := []tidflow.BasicFlowDefinition{
 		s.createBasicTestFlow("flow-1", "auth", "Auth Override", true),
 		s.createBasicTestFlow("flow-2", "signup", "Signup", true),
 	}
@@ -704,9 +711,9 @@ func (s *CompositeStoreTestSuite) TestListFlowsByOU_ReportsEitherStoreFailing() 
 func (s *CompositeStoreTestSuite) TestListFlowsByIDs_MergesBothStores() {
 	ids := []string{"flow-1", "flow-2"}
 	s.mockDBStore.EXPECT().ListFlowsByIDs(mock.Anything, ids, "").
-		Return([]BasicFlowDefinition{s.createBasicTestFlow("flow-1", "a", "A", false)}, nil).Once()
+		Return([]tidflow.BasicFlowDefinition{s.createBasicTestFlow("flow-1", "a", "A", false)}, nil).Once()
 	s.mockFileStore.EXPECT().ListFlowsByIDs(mock.Anything, ids, "").
-		Return([]BasicFlowDefinition{s.createBasicTestFlow("flow-2", "b", "B", true)}, nil).Once()
+		Return([]tidflow.BasicFlowDefinition{s.createBasicTestFlow("flow-2", "b", "B", true)}, nil).Once()
 
 	flows, err := s.compositeStore.ListFlowsByIDs(context.Background(), ids, "")
 
@@ -727,8 +734,8 @@ func (s *CompositeStoreTestSuite) TestListFlowsByIDs_ReportsEitherStoreFailing()
 }
 
 func (s *CompositeStoreTestSuite) TestListFlowsByProject_MergesBothStoresAndPages() {
-	dbFlows := []BasicFlowDefinition{s.createBasicTestFlow("flow-1", "auth", "Auth", false)}
-	fileFlows := []BasicFlowDefinition{
+	dbFlows := []tidflow.BasicFlowDefinition{s.createBasicTestFlow("flow-1", "auth", "Auth", false)}
+	fileFlows := []tidflow.BasicFlowDefinition{
 		s.createBasicTestFlow("flow-1", "auth", "Auth Override", true),
 		s.createBasicTestFlow("flow-2", "signup", "Signup", true),
 	}

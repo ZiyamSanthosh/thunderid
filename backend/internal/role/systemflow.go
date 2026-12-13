@@ -6,7 +6,7 @@ package role
 import (
 	"context"
 
-	flowcommon "github.com/thunder-id/thunderid/internal/flow/common"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -21,7 +21,7 @@ const (
 
 // systemFlowProvider runs a system flow to completion. The flow engine implements it.
 type systemFlowProvider interface {
-	ExecuteSystemFlow(ctx context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+	ExecuteSystemFlow(ctx context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 		*tidcommon.ServiceError)
 }
 
@@ -32,7 +32,7 @@ func runSystemFlow(ctx context.Context, provider systemFlowProvider, handle stri
 	if provider == nil {
 		return nil, nil
 	}
-	result, svcErr := provider.ExecuteSystemFlow(ctx, &flowcommon.SystemFlowContext{
+	result, svcErr := provider.ExecuteSystemFlow(ctx, &tidflow.SystemFlowContext{
 		Handle: handle, Inputs: inputs, RuntimeData: runtimeData})
 	if svcErr != nil {
 		return nil, svcErr

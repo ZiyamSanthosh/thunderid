@@ -10,7 +10,8 @@ import (
 
 	"github.com/stretchr/testify/mock"
 
-	flowcommon "github.com/thunder-id/thunderid/internal/flow/common"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -18,23 +19,23 @@ import (
 // removalOf readies the suite to remove testUserID1 from role1 in its owner's organization unit while
 // the role holds the given assignments there, with the system flows mocked, and returns the request and
 // the flow engine.
-func (suite *RoleAssignmentServiceTestSuite) removalOf(held []RoleAssignment) (
-	[]RoleAssignment, *systemFlowProviderMock) {
+func (suite *RoleAssignmentServiceTestSuite) removalOf(held []tidrole.RoleAssignment) (
+	[]tidrole.RoleAssignment, *systemFlowProviderMock) {
 	flows := newSystemFlowProviderMock(suite.T())
 	suite.Require().NoError(SetAssignmentSystemFlowProvider(suite.service, flows))
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).
 		Return([]providers.Entity{ownedUser()}, nil)
 	suite.ownedRole("role1")
 	suite.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", testOwnerOU).
-		Return([]RoleAssignment{}, nil)
+		Return([]tidrole.RoleAssignment{}, nil)
 	suite.mockStore.On("GetDirectAssignments", mock.Anything, "role1", testOwnerOU, []string{testUserID1}).
 		Return(held, nil).Once()
-	return []RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser}}, flows
+	return []tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeUser}}, flows
 }
 
 // heldByOwner is testUserID1's assignment to role1 in its owner's organization unit, as stored.
-func heldByOwner() []RoleAssignment {
-	return []RoleAssignment{{ID: testUserID1, Type: assigneeTypeEntity, OUID: testOwnerOU}}
+func heldByOwner() []tidrole.RoleAssignment {
+	return []tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testOwnerOU}}
 }
 
 // Removing a held assignment runs the pre flow with the role, the assignee and the organization unit
@@ -49,13 +50,13 @@ func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_RunsThePreAnd
 	}
 	shared := map[string]string{"revocationPlan": "plan"}
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything,
-		&flowcommon.SystemFlowContext{Handle: systemFlowRoleAssignmentRemovalPre, Inputs: inputs}).
-		Run(func(context.Context, *flowcommon.SystemFlowContext) { order = append(order, "pre") }).
-		Return(&flowcommon.SystemFlowResult{RuntimeData: shared}, nil).Once()
+		&tidflow.SystemFlowContext{Handle: systemFlowRoleAssignmentRemovalPre, Inputs: inputs}).
+		Run(func(context.Context, *tidflow.SystemFlowContext) { order = append(order, "pre") }).
+		Return(&tidflow.SystemFlowResult{RuntimeData: shared}, nil).Once()
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything,
-		&flowcommon.SystemFlowContext{Handle: systemFlowRevocationPost, Inputs: inputs, RuntimeData: shared}).
-		Run(func(context.Context, *flowcommon.SystemFlowContext) { order = append(order, "post") }).
-		Return(&flowcommon.SystemFlowResult{}, nil).Once()
+		&tidflow.SystemFlowContext{Handle: systemFlowRevocationPost, Inputs: inputs, RuntimeData: shared}).
+		Run(func(context.Context, *tidflow.SystemFlowContext) { order = append(order, "post") }).
+		Return(&tidflow.SystemFlowResult{}, nil).Once()
 	suite.mockStore.On("RemoveAssignments", mock.Anything, "role1", stored).
 		Run(func(mock.Arguments) { order = append(order, "write") }).Return(nil)
 
@@ -69,9 +70,9 @@ func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_RunsThePreAnd
 
 // A removal naming more assignments than a request may remove is refused before anything is read.
 func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_TooManyAssignmentsIsRefused() {
-	request := make([]RoleAssignment, MaxRemovedAssignments+1)
+	request := make([]tidrole.RoleAssignment, MaxRemovedAssignments+1)
 	for i := range request {
-		request[i] = RoleAssignment{ID: testUserID1, Type: AssigneeTypeUser}
+		request[i] = tidrole.RoleAssignment{ID: testUserID1, Type: tidrole.AssigneeTypeUser}
 	}
 
 	err := suite.service.RemoveAssignments(context.Background(), "role1", "", request)
@@ -85,12 +86,12 @@ func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_AnAssigneeNam
 	stored := heldByOwner()
 	request, flows := suite.removalOf(stored)
 	request = append(request, request[0])
-	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *flowcommon.SystemFlowContext) bool {
+	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *tidflow.SystemFlowContext) bool {
 		return c.Handle == systemFlowRoleAssignmentRemovalPre
-	})).Return(&flowcommon.SystemFlowResult{}, nil).Once()
-	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *flowcommon.SystemFlowContext) bool {
+	})).Return(&tidflow.SystemFlowResult{}, nil).Once()
+	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *tidflow.SystemFlowContext) bool {
 		return c.Handle == systemFlowRevocationPost
-	})).Return(&flowcommon.SystemFlowResult{}, nil).Once()
+	})).Return(&tidflow.SystemFlowResult{}, nil).Once()
 	suite.mockStore.On("RemoveAssignments", mock.Anything, "role1", mock.Anything).Return(nil)
 
 	err := suite.service.RemoveAssignments(context.Background(), "role1", "", request)
@@ -102,7 +103,10 @@ func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_AnAssigneeNam
 // assignees' post flows still run.
 func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_FailedPostFlowIsReported() {
 	const otherUser = "user2"
-	stored := append(heldByOwner(), RoleAssignment{ID: otherUser, Type: assigneeTypeEntity, OUID: testOwnerOU})
+	stored := append(
+		heldByOwner(),
+		tidrole.RoleAssignment{ID: otherUser, Type: tidrole.AssigneeTypeEntity, OUID: testOwnerOU},
+	)
 	flows := newSystemFlowProviderMock(suite.T())
 	suite.Require().NoError(SetAssignmentSystemFlowProvider(suite.service, flows))
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, mock.MatchedBy(func(ids []string) bool {
@@ -112,22 +116,22 @@ func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_FailedPostFlo
 		{ID: otherUser, Category: providers.EntityCategoryUser, OUID: testOwnerOU}}, nil)
 	suite.ownedRole("role1")
 	suite.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", testOwnerOU).
-		Return([]RoleAssignment{}, nil)
+		Return([]tidrole.RoleAssignment{}, nil)
 	suite.mockStore.On("GetDirectAssignments", mock.Anything, "role1", testOwnerOU,
 		[]string{testUserID1, otherUser}).Return(stored, nil).Once()
-	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *flowcommon.SystemFlowContext) bool {
+	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *tidflow.SystemFlowContext) bool {
 		return c.Handle == systemFlowRoleAssignmentRemovalPre
-	})).Return(&flowcommon.SystemFlowResult{}, nil).Twice()
-	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *flowcommon.SystemFlowContext) bool {
+	})).Return(&tidflow.SystemFlowResult{}, nil).Twice()
+	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *tidflow.SystemFlowContext) bool {
 		return c.Handle == systemFlowRevocationPost && c.Inputs[systemFlowInputAssignee] == testUserID1
 	})).Return(nil, &tidcommon.InternalServerError).Once()
-	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *flowcommon.SystemFlowContext) bool {
+	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *tidflow.SystemFlowContext) bool {
 		return c.Handle == systemFlowRevocationPost && c.Inputs[systemFlowInputAssignee] == otherUser
-	})).Return(&flowcommon.SystemFlowResult{}, nil).Once()
+	})).Return(&tidflow.SystemFlowResult{}, nil).Once()
 	suite.mockStore.On("RemoveAssignments", mock.Anything, "role1", stored).Return(nil)
 
-	err := suite.service.RemoveAssignments(context.Background(), "role1", "", []RoleAssignment{
-		{ID: testUserID1, Type: AssigneeTypeUser}, {ID: otherUser, Type: AssigneeTypeUser}})
+	err := suite.service.RemoveAssignments(context.Background(), "role1", "", []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser}, {ID: otherUser, Type: tidrole.AssigneeTypeUser}})
 
 	suite.Equal(&tidcommon.InternalServerError, err)
 }
@@ -165,7 +169,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestRemoveAssignments_FailedHeldRea
 		Return(nil, errors.New("store error"))
 
 	err := suite.service.RemoveAssignments(context.Background(), "role1", "",
-		[]RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser}})
+		[]tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeUser}})
 
 	suite.Equal(&tidcommon.InternalServerError, err)
 	suite.mockStore.AssertNotCalled(suite.T(), "RemoveAssignments", mock.Anything, mock.Anything, mock.Anything)
@@ -181,7 +185,7 @@ func (suite *RoleAssignmentServiceTestSuite) TestAddAssignments_RunsNoFlow() {
 	suite.mockStore.On("AddAssignments", mock.Anything, "role1", heldByOwner()).Return(nil)
 
 	err := suite.service.AddAssignments(context.Background(), "role1", "",
-		[]RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser}})
+		[]tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeUser}})
 
 	suite.Nil(err)
 }

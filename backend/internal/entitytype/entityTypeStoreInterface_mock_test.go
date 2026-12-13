@@ -8,6 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 )
 
 // newEntityTypeStoreInterfaceMock creates a new instance of entityTypeStoreInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -47,7 +48,7 @@ func (_m *entityTypeStoreInterfaceMock) EXPECT() *entityTypeStoreInterfaceMock_E
 }
 
 // CreateEntityType provides a mock function for the type entityTypeStoreInterfaceMock
-func (_mock *entityTypeStoreInterfaceMock) CreateEntityType(ctx context.Context, entityType EntityType) error {
+func (_mock *entityTypeStoreInterfaceMock) CreateEntityType(ctx context.Context, entityType entitytype.EntityType) error {
 	ret := _mock.Called(ctx, entityType)
 
 	if len(ret) == 0 {
@@ -55,7 +56,7 @@ func (_mock *entityTypeStoreInterfaceMock) CreateEntityType(ctx context.Context,
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, EntityType) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.EntityType) error); ok {
 		r0 = returnFunc(ctx, entityType)
 	} else {
 		r0 = ret.Error(0)
@@ -70,20 +71,20 @@ type entityTypeStoreInterfaceMock_CreateEntityType_Call struct {
 
 // CreateEntityType is a helper method to define mock.On call
 //   - ctx context.Context
-//   - entityType EntityType
+//   - entityType entitytype.EntityType
 func (_e *entityTypeStoreInterfaceMock_Expecter) CreateEntityType(ctx any, entityType any) *entityTypeStoreInterfaceMock_CreateEntityType_Call {
 	return &entityTypeStoreInterfaceMock_CreateEntityType_Call{Call: _e.mock.On("CreateEntityType", ctx, entityType)}
 }
 
-func (_c *entityTypeStoreInterfaceMock_CreateEntityType_Call) Run(run func(ctx context.Context, entityType EntityType)) *entityTypeStoreInterfaceMock_CreateEntityType_Call {
+func (_c *entityTypeStoreInterfaceMock_CreateEntityType_Call) Run(run func(ctx context.Context, entityType entitytype.EntityType)) *entityTypeStoreInterfaceMock_CreateEntityType_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 EntityType
+		var arg1 entitytype.EntityType
 		if args[1] != nil {
-			arg1 = args[1].(EntityType)
+			arg1 = args[1].(entitytype.EntityType)
 		}
 		run(
 			arg0,
@@ -98,13 +99,13 @@ func (_c *entityTypeStoreInterfaceMock_CreateEntityType_Call) Return(err error) 
 	return _c
 }
 
-func (_c *entityTypeStoreInterfaceMock_CreateEntityType_Call) RunAndReturn(run func(ctx context.Context, entityType EntityType) error) *entityTypeStoreInterfaceMock_CreateEntityType_Call {
+func (_c *entityTypeStoreInterfaceMock_CreateEntityType_Call) RunAndReturn(run func(ctx context.Context, entityType entitytype.EntityType) error) *entityTypeStoreInterfaceMock_CreateEntityType_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // DeleteEntityTypeByID provides a mock function for the type entityTypeStoreInterfaceMock
-func (_mock *entityTypeStoreInterfaceMock) DeleteEntityTypeByID(ctx context.Context, category TypeCategory, schemaID string) error {
+func (_mock *entityTypeStoreInterfaceMock) DeleteEntityTypeByID(ctx context.Context, category entitytype.TypeCategory, schemaID string) error {
 	ret := _mock.Called(ctx, category, schemaID)
 
 	if len(ret) == 0 {
@@ -112,7 +113,7 @@ func (_mock *entityTypeStoreInterfaceMock) DeleteEntityTypeByID(ctx context.Cont
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string) error); ok {
 		r0 = returnFunc(ctx, category, schemaID)
 	} else {
 		r0 = ret.Error(0)
@@ -127,21 +128,21 @@ type entityTypeStoreInterfaceMock_DeleteEntityTypeByID_Call struct {
 
 // DeleteEntityTypeByID is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - schemaID string
 func (_e *entityTypeStoreInterfaceMock_Expecter) DeleteEntityTypeByID(ctx any, category any, schemaID any) *entityTypeStoreInterfaceMock_DeleteEntityTypeByID_Call {
 	return &entityTypeStoreInterfaceMock_DeleteEntityTypeByID_Call{Call: _e.mock.On("DeleteEntityTypeByID", ctx, category, schemaID)}
 }
 
-func (_c *entityTypeStoreInterfaceMock_DeleteEntityTypeByID_Call) Run(run func(ctx context.Context, category TypeCategory, schemaID string)) *entityTypeStoreInterfaceMock_DeleteEntityTypeByID_Call {
+func (_c *entityTypeStoreInterfaceMock_DeleteEntityTypeByID_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, schemaID string)) *entityTypeStoreInterfaceMock_DeleteEntityTypeByID_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -161,13 +162,13 @@ func (_c *entityTypeStoreInterfaceMock_DeleteEntityTypeByID_Call) Return(err err
 	return _c
 }
 
-func (_c *entityTypeStoreInterfaceMock_DeleteEntityTypeByID_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, schemaID string) error) *entityTypeStoreInterfaceMock_DeleteEntityTypeByID_Call {
+func (_c *entityTypeStoreInterfaceMock_DeleteEntityTypeByID_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, schemaID string) error) *entityTypeStoreInterfaceMock_DeleteEntityTypeByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetDisplayAttributesByHandles provides a mock function for the type entityTypeStoreInterfaceMock
-func (_mock *entityTypeStoreInterfaceMock) GetDisplayAttributesByHandles(ctx context.Context, category TypeCategory, handles []string) (map[string]string, error) {
+func (_mock *entityTypeStoreInterfaceMock) GetDisplayAttributesByHandles(ctx context.Context, category entitytype.TypeCategory, handles []string) (map[string]string, error) {
 	ret := _mock.Called(ctx, category, handles)
 
 	if len(ret) == 0 {
@@ -176,17 +177,17 @@ func (_mock *entityTypeStoreInterfaceMock) GetDisplayAttributesByHandles(ctx con
 
 	var r0 map[string]string
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, []string) (map[string]string, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, []string) (map[string]string, error)); ok {
 		return returnFunc(ctx, category, handles)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, []string) map[string]string); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, []string) map[string]string); ok {
 		r0 = returnFunc(ctx, category, handles)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(map[string]string)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, []string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, []string) error); ok {
 		r1 = returnFunc(ctx, category, handles)
 	} else {
 		r1 = ret.Error(1)
@@ -201,21 +202,21 @@ type entityTypeStoreInterfaceMock_GetDisplayAttributesByHandles_Call struct {
 
 // GetDisplayAttributesByHandles is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - handles []string
 func (_e *entityTypeStoreInterfaceMock_Expecter) GetDisplayAttributesByHandles(ctx any, category any, handles any) *entityTypeStoreInterfaceMock_GetDisplayAttributesByHandles_Call {
 	return &entityTypeStoreInterfaceMock_GetDisplayAttributesByHandles_Call{Call: _e.mock.On("GetDisplayAttributesByHandles", ctx, category, handles)}
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetDisplayAttributesByHandles_Call) Run(run func(ctx context.Context, category TypeCategory, handles []string)) *entityTypeStoreInterfaceMock_GetDisplayAttributesByHandles_Call {
+func (_c *entityTypeStoreInterfaceMock_GetDisplayAttributesByHandles_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, handles []string)) *entityTypeStoreInterfaceMock_GetDisplayAttributesByHandles_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 []string
 		if args[2] != nil {
@@ -235,30 +236,30 @@ func (_c *entityTypeStoreInterfaceMock_GetDisplayAttributesByHandles_Call) Retur
 	return _c
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetDisplayAttributesByHandles_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, handles []string) (map[string]string, error)) *entityTypeStoreInterfaceMock_GetDisplayAttributesByHandles_Call {
+func (_c *entityTypeStoreInterfaceMock_GetDisplayAttributesByHandles_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, handles []string) (map[string]string, error)) *entityTypeStoreInterfaceMock_GetDisplayAttributesByHandles_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetEntityTypeByHandle provides a mock function for the type entityTypeStoreInterfaceMock
-func (_mock *entityTypeStoreInterfaceMock) GetEntityTypeByHandle(ctx context.Context, category TypeCategory, handle string) (EntityType, error) {
+func (_mock *entityTypeStoreInterfaceMock) GetEntityTypeByHandle(ctx context.Context, category entitytype.TypeCategory, handle string) (entitytype.EntityType, error) {
 	ret := _mock.Called(ctx, category, handle)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetEntityTypeByHandle")
 	}
 
-	var r0 EntityType
+	var r0 entitytype.EntityType
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string) (EntityType, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string) (entitytype.EntityType, error)); ok {
 		return returnFunc(ctx, category, handle)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string) EntityType); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string) entitytype.EntityType); ok {
 		r0 = returnFunc(ctx, category, handle)
 	} else {
-		r0 = ret.Get(0).(EntityType)
+		r0 = ret.Get(0).(entitytype.EntityType)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, string) error); ok {
 		r1 = returnFunc(ctx, category, handle)
 	} else {
 		r1 = ret.Error(1)
@@ -273,21 +274,21 @@ type entityTypeStoreInterfaceMock_GetEntityTypeByHandle_Call struct {
 
 // GetEntityTypeByHandle is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - handle string
 func (_e *entityTypeStoreInterfaceMock_Expecter) GetEntityTypeByHandle(ctx any, category any, handle any) *entityTypeStoreInterfaceMock_GetEntityTypeByHandle_Call {
 	return &entityTypeStoreInterfaceMock_GetEntityTypeByHandle_Call{Call: _e.mock.On("GetEntityTypeByHandle", ctx, category, handle)}
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetEntityTypeByHandle_Call) Run(run func(ctx context.Context, category TypeCategory, handle string)) *entityTypeStoreInterfaceMock_GetEntityTypeByHandle_Call {
+func (_c *entityTypeStoreInterfaceMock_GetEntityTypeByHandle_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, handle string)) *entityTypeStoreInterfaceMock_GetEntityTypeByHandle_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -302,35 +303,35 @@ func (_c *entityTypeStoreInterfaceMock_GetEntityTypeByHandle_Call) Run(run func(
 	return _c
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetEntityTypeByHandle_Call) Return(entityType EntityType, err error) *entityTypeStoreInterfaceMock_GetEntityTypeByHandle_Call {
+func (_c *entityTypeStoreInterfaceMock_GetEntityTypeByHandle_Call) Return(entityType entitytype.EntityType, err error) *entityTypeStoreInterfaceMock_GetEntityTypeByHandle_Call {
 	_c.Call.Return(entityType, err)
 	return _c
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetEntityTypeByHandle_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, handle string) (EntityType, error)) *entityTypeStoreInterfaceMock_GetEntityTypeByHandle_Call {
+func (_c *entityTypeStoreInterfaceMock_GetEntityTypeByHandle_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, handle string) (entitytype.EntityType, error)) *entityTypeStoreInterfaceMock_GetEntityTypeByHandle_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetEntityTypeByID provides a mock function for the type entityTypeStoreInterfaceMock
-func (_mock *entityTypeStoreInterfaceMock) GetEntityTypeByID(ctx context.Context, category TypeCategory, schemaID string) (EntityType, error) {
+func (_mock *entityTypeStoreInterfaceMock) GetEntityTypeByID(ctx context.Context, category entitytype.TypeCategory, schemaID string) (entitytype.EntityType, error) {
 	ret := _mock.Called(ctx, category, schemaID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetEntityTypeByID")
 	}
 
-	var r0 EntityType
+	var r0 entitytype.EntityType
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string) (EntityType, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string) (entitytype.EntityType, error)); ok {
 		return returnFunc(ctx, category, schemaID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string) EntityType); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string) entitytype.EntityType); ok {
 		r0 = returnFunc(ctx, category, schemaID)
 	} else {
-		r0 = ret.Get(0).(EntityType)
+		r0 = ret.Get(0).(entitytype.EntityType)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, string) error); ok {
 		r1 = returnFunc(ctx, category, schemaID)
 	} else {
 		r1 = ret.Error(1)
@@ -345,21 +346,21 @@ type entityTypeStoreInterfaceMock_GetEntityTypeByID_Call struct {
 
 // GetEntityTypeByID is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - schemaID string
 func (_e *entityTypeStoreInterfaceMock_Expecter) GetEntityTypeByID(ctx any, category any, schemaID any) *entityTypeStoreInterfaceMock_GetEntityTypeByID_Call {
 	return &entityTypeStoreInterfaceMock_GetEntityTypeByID_Call{Call: _e.mock.On("GetEntityTypeByID", ctx, category, schemaID)}
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetEntityTypeByID_Call) Run(run func(ctx context.Context, category TypeCategory, schemaID string)) *entityTypeStoreInterfaceMock_GetEntityTypeByID_Call {
+func (_c *entityTypeStoreInterfaceMock_GetEntityTypeByID_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, schemaID string)) *entityTypeStoreInterfaceMock_GetEntityTypeByID_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -374,37 +375,37 @@ func (_c *entityTypeStoreInterfaceMock_GetEntityTypeByID_Call) Run(run func(ctx 
 	return _c
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetEntityTypeByID_Call) Return(entityType EntityType, err error) *entityTypeStoreInterfaceMock_GetEntityTypeByID_Call {
+func (_c *entityTypeStoreInterfaceMock_GetEntityTypeByID_Call) Return(entityType entitytype.EntityType, err error) *entityTypeStoreInterfaceMock_GetEntityTypeByID_Call {
 	_c.Call.Return(entityType, err)
 	return _c
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetEntityTypeByID_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, schemaID string) (EntityType, error)) *entityTypeStoreInterfaceMock_GetEntityTypeByID_Call {
+func (_c *entityTypeStoreInterfaceMock_GetEntityTypeByID_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, schemaID string) (entitytype.EntityType, error)) *entityTypeStoreInterfaceMock_GetEntityTypeByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetEntityTypeList provides a mock function for the type entityTypeStoreInterfaceMock
-func (_mock *entityTypeStoreInterfaceMock) GetEntityTypeList(ctx context.Context, category TypeCategory, limit int, offset int) ([]EntityTypeListItem, error) {
+func (_mock *entityTypeStoreInterfaceMock) GetEntityTypeList(ctx context.Context, category entitytype.TypeCategory, limit int, offset int) ([]entitytype.EntityTypeListItem, error) {
 	ret := _mock.Called(ctx, category, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetEntityTypeList")
 	}
 
-	var r0 []EntityTypeListItem
+	var r0 []entitytype.EntityTypeListItem
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, int, int) ([]EntityTypeListItem, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, int, int) ([]entitytype.EntityTypeListItem, error)); ok {
 		return returnFunc(ctx, category, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, int, int) []EntityTypeListItem); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, int, int) []entitytype.EntityTypeListItem); ok {
 		r0 = returnFunc(ctx, category, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]EntityTypeListItem)
+			r0 = ret.Get(0).([]entitytype.EntityTypeListItem)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, int, int) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, int, int) error); ok {
 		r1 = returnFunc(ctx, category, limit, offset)
 	} else {
 		r1 = ret.Error(1)
@@ -419,22 +420,22 @@ type entityTypeStoreInterfaceMock_GetEntityTypeList_Call struct {
 
 // GetEntityTypeList is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - limit int
 //   - offset int
 func (_e *entityTypeStoreInterfaceMock_Expecter) GetEntityTypeList(ctx any, category any, limit any, offset any) *entityTypeStoreInterfaceMock_GetEntityTypeList_Call {
 	return &entityTypeStoreInterfaceMock_GetEntityTypeList_Call{Call: _e.mock.On("GetEntityTypeList", ctx, category, limit, offset)}
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetEntityTypeList_Call) Run(run func(ctx context.Context, category TypeCategory, limit int, offset int)) *entityTypeStoreInterfaceMock_GetEntityTypeList_Call {
+func (_c *entityTypeStoreInterfaceMock_GetEntityTypeList_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, limit int, offset int)) *entityTypeStoreInterfaceMock_GetEntityTypeList_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 int
 		if args[2] != nil {
@@ -454,37 +455,37 @@ func (_c *entityTypeStoreInterfaceMock_GetEntityTypeList_Call) Run(run func(ctx 
 	return _c
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetEntityTypeList_Call) Return(entityTypeListItems []EntityTypeListItem, err error) *entityTypeStoreInterfaceMock_GetEntityTypeList_Call {
+func (_c *entityTypeStoreInterfaceMock_GetEntityTypeList_Call) Return(entityTypeListItems []entitytype.EntityTypeListItem, err error) *entityTypeStoreInterfaceMock_GetEntityTypeList_Call {
 	_c.Call.Return(entityTypeListItems, err)
 	return _c
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetEntityTypeList_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, limit int, offset int) ([]EntityTypeListItem, error)) *entityTypeStoreInterfaceMock_GetEntityTypeList_Call {
+func (_c *entityTypeStoreInterfaceMock_GetEntityTypeList_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, limit int, offset int) ([]entitytype.EntityTypeListItem, error)) *entityTypeStoreInterfaceMock_GetEntityTypeList_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetEntityTypeListByOUIDs provides a mock function for the type entityTypeStoreInterfaceMock
-func (_mock *entityTypeStoreInterfaceMock) GetEntityTypeListByOUIDs(ctx context.Context, category TypeCategory, ouIDs []string, limit int, offset int) ([]EntityTypeListItem, error) {
+func (_mock *entityTypeStoreInterfaceMock) GetEntityTypeListByOUIDs(ctx context.Context, category entitytype.TypeCategory, ouIDs []string, limit int, offset int) ([]entitytype.EntityTypeListItem, error) {
 	ret := _mock.Called(ctx, category, ouIDs, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetEntityTypeListByOUIDs")
 	}
 
-	var r0 []EntityTypeListItem
+	var r0 []entitytype.EntityTypeListItem
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, []string, int, int) ([]EntityTypeListItem, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, []string, int, int) ([]entitytype.EntityTypeListItem, error)); ok {
 		return returnFunc(ctx, category, ouIDs, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, []string, int, int) []EntityTypeListItem); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, []string, int, int) []entitytype.EntityTypeListItem); ok {
 		r0 = returnFunc(ctx, category, ouIDs, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]EntityTypeListItem)
+			r0 = ret.Get(0).([]entitytype.EntityTypeListItem)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, []string, int, int) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, []string, int, int) error); ok {
 		r1 = returnFunc(ctx, category, ouIDs, limit, offset)
 	} else {
 		r1 = ret.Error(1)
@@ -499,7 +500,7 @@ type entityTypeStoreInterfaceMock_GetEntityTypeListByOUIDs_Call struct {
 
 // GetEntityTypeListByOUIDs is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - ouIDs []string
 //   - limit int
 //   - offset int
@@ -507,15 +508,15 @@ func (_e *entityTypeStoreInterfaceMock_Expecter) GetEntityTypeListByOUIDs(ctx an
 	return &entityTypeStoreInterfaceMock_GetEntityTypeListByOUIDs_Call{Call: _e.mock.On("GetEntityTypeListByOUIDs", ctx, category, ouIDs, limit, offset)}
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListByOUIDs_Call) Run(run func(ctx context.Context, category TypeCategory, ouIDs []string, limit int, offset int)) *entityTypeStoreInterfaceMock_GetEntityTypeListByOUIDs_Call {
+func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListByOUIDs_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, ouIDs []string, limit int, offset int)) *entityTypeStoreInterfaceMock_GetEntityTypeListByOUIDs_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 []string
 		if args[2] != nil {
@@ -540,18 +541,18 @@ func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListByOUIDs_Call) Run(run fu
 	return _c
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListByOUIDs_Call) Return(entityTypeListItems []EntityTypeListItem, err error) *entityTypeStoreInterfaceMock_GetEntityTypeListByOUIDs_Call {
+func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListByOUIDs_Call) Return(entityTypeListItems []entitytype.EntityTypeListItem, err error) *entityTypeStoreInterfaceMock_GetEntityTypeListByOUIDs_Call {
 	_c.Call.Return(entityTypeListItems, err)
 	return _c
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListByOUIDs_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, ouIDs []string, limit int, offset int) ([]EntityTypeListItem, error)) *entityTypeStoreInterfaceMock_GetEntityTypeListByOUIDs_Call {
+func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListByOUIDs_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, ouIDs []string, limit int, offset int) ([]entitytype.EntityTypeListItem, error)) *entityTypeStoreInterfaceMock_GetEntityTypeListByOUIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetEntityTypeListCount provides a mock function for the type entityTypeStoreInterfaceMock
-func (_mock *entityTypeStoreInterfaceMock) GetEntityTypeListCount(ctx context.Context, category TypeCategory) (int, error) {
+func (_mock *entityTypeStoreInterfaceMock) GetEntityTypeListCount(ctx context.Context, category entitytype.TypeCategory) (int, error) {
 	ret := _mock.Called(ctx, category)
 
 	if len(ret) == 0 {
@@ -560,15 +561,15 @@ func (_mock *entityTypeStoreInterfaceMock) GetEntityTypeListCount(ctx context.Co
 
 	var r0 int
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory) (int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory) (int, error)); ok {
 		return returnFunc(ctx, category)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory) int); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory) int); ok {
 		r0 = returnFunc(ctx, category)
 	} else {
 		r0 = ret.Get(0).(int)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory) error); ok {
 		r1 = returnFunc(ctx, category)
 	} else {
 		r1 = ret.Error(1)
@@ -583,20 +584,20 @@ type entityTypeStoreInterfaceMock_GetEntityTypeListCount_Call struct {
 
 // GetEntityTypeListCount is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 func (_e *entityTypeStoreInterfaceMock_Expecter) GetEntityTypeListCount(ctx any, category any) *entityTypeStoreInterfaceMock_GetEntityTypeListCount_Call {
 	return &entityTypeStoreInterfaceMock_GetEntityTypeListCount_Call{Call: _e.mock.On("GetEntityTypeListCount", ctx, category)}
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListCount_Call) Run(run func(ctx context.Context, category TypeCategory)) *entityTypeStoreInterfaceMock_GetEntityTypeListCount_Call {
+func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListCount_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory)) *entityTypeStoreInterfaceMock_GetEntityTypeListCount_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		run(
 			arg0,
@@ -611,13 +612,13 @@ func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListCount_Call) Return(n int
 	return _c
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListCount_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory) (int, error)) *entityTypeStoreInterfaceMock_GetEntityTypeListCount_Call {
+func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListCount_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory) (int, error)) *entityTypeStoreInterfaceMock_GetEntityTypeListCount_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetEntityTypeListCountByOUIDs provides a mock function for the type entityTypeStoreInterfaceMock
-func (_mock *entityTypeStoreInterfaceMock) GetEntityTypeListCountByOUIDs(ctx context.Context, category TypeCategory, ouIDs []string) (int, error) {
+func (_mock *entityTypeStoreInterfaceMock) GetEntityTypeListCountByOUIDs(ctx context.Context, category entitytype.TypeCategory, ouIDs []string) (int, error) {
 	ret := _mock.Called(ctx, category, ouIDs)
 
 	if len(ret) == 0 {
@@ -626,15 +627,15 @@ func (_mock *entityTypeStoreInterfaceMock) GetEntityTypeListCountByOUIDs(ctx con
 
 	var r0 int
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, []string) (int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, []string) (int, error)); ok {
 		return returnFunc(ctx, category, ouIDs)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, []string) int); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, []string) int); ok {
 		r0 = returnFunc(ctx, category, ouIDs)
 	} else {
 		r0 = ret.Get(0).(int)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, []string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, []string) error); ok {
 		r1 = returnFunc(ctx, category, ouIDs)
 	} else {
 		r1 = ret.Error(1)
@@ -649,21 +650,21 @@ type entityTypeStoreInterfaceMock_GetEntityTypeListCountByOUIDs_Call struct {
 
 // GetEntityTypeListCountByOUIDs is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - ouIDs []string
 func (_e *entityTypeStoreInterfaceMock_Expecter) GetEntityTypeListCountByOUIDs(ctx any, category any, ouIDs any) *entityTypeStoreInterfaceMock_GetEntityTypeListCountByOUIDs_Call {
 	return &entityTypeStoreInterfaceMock_GetEntityTypeListCountByOUIDs_Call{Call: _e.mock.On("GetEntityTypeListCountByOUIDs", ctx, category, ouIDs)}
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListCountByOUIDs_Call) Run(run func(ctx context.Context, category TypeCategory, ouIDs []string)) *entityTypeStoreInterfaceMock_GetEntityTypeListCountByOUIDs_Call {
+func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListCountByOUIDs_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, ouIDs []string)) *entityTypeStoreInterfaceMock_GetEntityTypeListCountByOUIDs_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 []string
 		if args[2] != nil {
@@ -683,13 +684,13 @@ func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListCountByOUIDs_Call) Retur
 	return _c
 }
 
-func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListCountByOUIDs_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, ouIDs []string) (int, error)) *entityTypeStoreInterfaceMock_GetEntityTypeListCountByOUIDs_Call {
+func (_c *entityTypeStoreInterfaceMock_GetEntityTypeListCountByOUIDs_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, ouIDs []string) (int, error)) *entityTypeStoreInterfaceMock_GetEntityTypeListCountByOUIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // IsEntityTypeDeclarative provides a mock function for the type entityTypeStoreInterfaceMock
-func (_mock *entityTypeStoreInterfaceMock) IsEntityTypeDeclarative(category TypeCategory, schemaID string) bool {
+func (_mock *entityTypeStoreInterfaceMock) IsEntityTypeDeclarative(category entitytype.TypeCategory, schemaID string) bool {
 	ret := _mock.Called(category, schemaID)
 
 	if len(ret) == 0 {
@@ -697,7 +698,7 @@ func (_mock *entityTypeStoreInterfaceMock) IsEntityTypeDeclarative(category Type
 	}
 
 	var r0 bool
-	if returnFunc, ok := ret.Get(0).(func(TypeCategory, string) bool); ok {
+	if returnFunc, ok := ret.Get(0).(func(entitytype.TypeCategory, string) bool); ok {
 		r0 = returnFunc(category, schemaID)
 	} else {
 		r0 = ret.Get(0).(bool)
@@ -711,17 +712,17 @@ type entityTypeStoreInterfaceMock_IsEntityTypeDeclarative_Call struct {
 }
 
 // IsEntityTypeDeclarative is a helper method to define mock.On call
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - schemaID string
 func (_e *entityTypeStoreInterfaceMock_Expecter) IsEntityTypeDeclarative(category any, schemaID any) *entityTypeStoreInterfaceMock_IsEntityTypeDeclarative_Call {
 	return &entityTypeStoreInterfaceMock_IsEntityTypeDeclarative_Call{Call: _e.mock.On("IsEntityTypeDeclarative", category, schemaID)}
 }
 
-func (_c *entityTypeStoreInterfaceMock_IsEntityTypeDeclarative_Call) Run(run func(category TypeCategory, schemaID string)) *entityTypeStoreInterfaceMock_IsEntityTypeDeclarative_Call {
+func (_c *entityTypeStoreInterfaceMock_IsEntityTypeDeclarative_Call) Run(run func(category entitytype.TypeCategory, schemaID string)) *entityTypeStoreInterfaceMock_IsEntityTypeDeclarative_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 TypeCategory
+		var arg0 entitytype.TypeCategory
 		if args[0] != nil {
-			arg0 = args[0].(TypeCategory)
+			arg0 = args[0].(entitytype.TypeCategory)
 		}
 		var arg1 string
 		if args[1] != nil {
@@ -740,13 +741,13 @@ func (_c *entityTypeStoreInterfaceMock_IsEntityTypeDeclarative_Call) Return(b bo
 	return _c
 }
 
-func (_c *entityTypeStoreInterfaceMock_IsEntityTypeDeclarative_Call) RunAndReturn(run func(category TypeCategory, schemaID string) bool) *entityTypeStoreInterfaceMock_IsEntityTypeDeclarative_Call {
+func (_c *entityTypeStoreInterfaceMock_IsEntityTypeDeclarative_Call) RunAndReturn(run func(category entitytype.TypeCategory, schemaID string) bool) *entityTypeStoreInterfaceMock_IsEntityTypeDeclarative_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UpdateEntityTypeByID provides a mock function for the type entityTypeStoreInterfaceMock
-func (_mock *entityTypeStoreInterfaceMock) UpdateEntityTypeByID(ctx context.Context, category TypeCategory, schemaID string, entityType EntityType) error {
+func (_mock *entityTypeStoreInterfaceMock) UpdateEntityTypeByID(ctx context.Context, category entitytype.TypeCategory, schemaID string, entityType entitytype.EntityType) error {
 	ret := _mock.Called(ctx, category, schemaID, entityType)
 
 	if len(ret) == 0 {
@@ -754,7 +755,7 @@ func (_mock *entityTypeStoreInterfaceMock) UpdateEntityTypeByID(ctx context.Cont
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string, EntityType) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string, entitytype.EntityType) error); ok {
 		r0 = returnFunc(ctx, category, schemaID, entityType)
 	} else {
 		r0 = ret.Error(0)
@@ -769,30 +770,30 @@ type entityTypeStoreInterfaceMock_UpdateEntityTypeByID_Call struct {
 
 // UpdateEntityTypeByID is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - schemaID string
-//   - entityType EntityType
+//   - entityType entitytype.EntityType
 func (_e *entityTypeStoreInterfaceMock_Expecter) UpdateEntityTypeByID(ctx any, category any, schemaID any, entityType any) *entityTypeStoreInterfaceMock_UpdateEntityTypeByID_Call {
 	return &entityTypeStoreInterfaceMock_UpdateEntityTypeByID_Call{Call: _e.mock.On("UpdateEntityTypeByID", ctx, category, schemaID, entityType)}
 }
 
-func (_c *entityTypeStoreInterfaceMock_UpdateEntityTypeByID_Call) Run(run func(ctx context.Context, category TypeCategory, schemaID string, entityType EntityType)) *entityTypeStoreInterfaceMock_UpdateEntityTypeByID_Call {
+func (_c *entityTypeStoreInterfaceMock_UpdateEntityTypeByID_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, schemaID string, entityType entitytype.EntityType)) *entityTypeStoreInterfaceMock_UpdateEntityTypeByID_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 string
 		if args[2] != nil {
 			arg2 = args[2].(string)
 		}
-		var arg3 EntityType
+		var arg3 entitytype.EntityType
 		if args[3] != nil {
-			arg3 = args[3].(EntityType)
+			arg3 = args[3].(entitytype.EntityType)
 		}
 		run(
 			arg0,
@@ -809,7 +810,7 @@ func (_c *entityTypeStoreInterfaceMock_UpdateEntityTypeByID_Call) Return(err err
 	return _c
 }
 
-func (_c *entityTypeStoreInterfaceMock_UpdateEntityTypeByID_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, schemaID string, entityType EntityType) error) *entityTypeStoreInterfaceMock_UpdateEntityTypeByID_Call {
+func (_c *entityTypeStoreInterfaceMock_UpdateEntityTypeByID_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, schemaID string, entityType entitytype.EntityType) error) *entityTypeStoreInterfaceMock_UpdateEntityTypeByID_Call {
 	_c.Call.Return(run)
 	return _c
 }

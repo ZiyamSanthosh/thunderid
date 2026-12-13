@@ -6,6 +6,7 @@ package core
 import (
 	"encoding/json"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -244,7 +245,7 @@ func (n *taskExecutionNode) buildNodeResponse(execResp *providers.ExecutorRespon
 		nodeResp.Inputs = make([]providers.Input, 0)
 	}
 	if nodeResp.Actions == nil {
-		nodeResp.Actions = make([]common.Action, 0)
+		nodeResp.Actions = make([]tidflow.Action, 0)
 	}
 
 	switch execResp.Status {

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -659,7 +660,7 @@ func (_c *entityStoreInterfaceMock_GetEntityListByProject_Call) RunAndReturn(run
 }
 
 // GetEntityListBySystemAttributes provides a mock function for the type entityStoreInterfaceMock
-func (_mock *entityStoreInterfaceMock) GetEntityListBySystemAttributes(ctx context.Context, category string, sysQuery SystemAttributeQuery, limit int, offset int) ([]providers.Entity, error) {
+func (_mock *entityStoreInterfaceMock) GetEntityListBySystemAttributes(ctx context.Context, category string, sysQuery entity.SystemAttributeQuery, limit int, offset int) ([]providers.Entity, error) {
 	ret := _mock.Called(ctx, category, sysQuery, limit, offset)
 
 	if len(ret) == 0 {
@@ -668,17 +669,17 @@ func (_mock *entityStoreInterfaceMock) GetEntityListBySystemAttributes(ctx conte
 
 	var r0 []providers.Entity
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, SystemAttributeQuery, int, int) ([]providers.Entity, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, entity.SystemAttributeQuery, int, int) ([]providers.Entity, error)); ok {
 		return returnFunc(ctx, category, sysQuery, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, SystemAttributeQuery, int, int) []providers.Entity); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, entity.SystemAttributeQuery, int, int) []providers.Entity); ok {
 		r0 = returnFunc(ctx, category, sysQuery, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]providers.Entity)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, SystemAttributeQuery, int, int) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, entity.SystemAttributeQuery, int, int) error); ok {
 		r1 = returnFunc(ctx, category, sysQuery, limit, offset)
 	} else {
 		r1 = ret.Error(1)
@@ -694,14 +695,14 @@ type entityStoreInterfaceMock_GetEntityListBySystemAttributes_Call struct {
 // GetEntityListBySystemAttributes is a helper method to define mock.On call
 //   - ctx context.Context
 //   - category string
-//   - sysQuery SystemAttributeQuery
+//   - sysQuery entity.SystemAttributeQuery
 //   - limit int
 //   - offset int
 func (_e *entityStoreInterfaceMock_Expecter) GetEntityListBySystemAttributes(ctx any, category any, sysQuery any, limit any, offset any) *entityStoreInterfaceMock_GetEntityListBySystemAttributes_Call {
 	return &entityStoreInterfaceMock_GetEntityListBySystemAttributes_Call{Call: _e.mock.On("GetEntityListBySystemAttributes", ctx, category, sysQuery, limit, offset)}
 }
 
-func (_c *entityStoreInterfaceMock_GetEntityListBySystemAttributes_Call) Run(run func(ctx context.Context, category string, sysQuery SystemAttributeQuery, limit int, offset int)) *entityStoreInterfaceMock_GetEntityListBySystemAttributes_Call {
+func (_c *entityStoreInterfaceMock_GetEntityListBySystemAttributes_Call) Run(run func(ctx context.Context, category string, sysQuery entity.SystemAttributeQuery, limit int, offset int)) *entityStoreInterfaceMock_GetEntityListBySystemAttributes_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -711,9 +712,9 @@ func (_c *entityStoreInterfaceMock_GetEntityListBySystemAttributes_Call) Run(run
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 SystemAttributeQuery
+		var arg2 entity.SystemAttributeQuery
 		if args[2] != nil {
-			arg2 = args[2].(SystemAttributeQuery)
+			arg2 = args[2].(entity.SystemAttributeQuery)
 		}
 		var arg3 int
 		if args[3] != nil {
@@ -739,13 +740,13 @@ func (_c *entityStoreInterfaceMock_GetEntityListBySystemAttributes_Call) Return(
 	return _c
 }
 
-func (_c *entityStoreInterfaceMock_GetEntityListBySystemAttributes_Call) RunAndReturn(run func(ctx context.Context, category string, sysQuery SystemAttributeQuery, limit int, offset int) ([]providers.Entity, error)) *entityStoreInterfaceMock_GetEntityListBySystemAttributes_Call {
+func (_c *entityStoreInterfaceMock_GetEntityListBySystemAttributes_Call) RunAndReturn(run func(ctx context.Context, category string, sysQuery entity.SystemAttributeQuery, limit int, offset int) ([]providers.Entity, error)) *entityStoreInterfaceMock_GetEntityListBySystemAttributes_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetEntityListBySystemAttributesAndOUIDs provides a mock function for the type entityStoreInterfaceMock
-func (_mock *entityStoreInterfaceMock) GetEntityListBySystemAttributesAndOUIDs(ctx context.Context, category string, sysQuery SystemAttributeQuery, ouIDs []string, limit int, offset int) ([]providers.Entity, error) {
+func (_mock *entityStoreInterfaceMock) GetEntityListBySystemAttributesAndOUIDs(ctx context.Context, category string, sysQuery entity.SystemAttributeQuery, ouIDs []string, limit int, offset int) ([]providers.Entity, error) {
 	ret := _mock.Called(ctx, category, sysQuery, ouIDs, limit, offset)
 
 	if len(ret) == 0 {
@@ -754,17 +755,17 @@ func (_mock *entityStoreInterfaceMock) GetEntityListBySystemAttributesAndOUIDs(c
 
 	var r0 []providers.Entity
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, SystemAttributeQuery, []string, int, int) ([]providers.Entity, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, entity.SystemAttributeQuery, []string, int, int) ([]providers.Entity, error)); ok {
 		return returnFunc(ctx, category, sysQuery, ouIDs, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, SystemAttributeQuery, []string, int, int) []providers.Entity); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, entity.SystemAttributeQuery, []string, int, int) []providers.Entity); ok {
 		r0 = returnFunc(ctx, category, sysQuery, ouIDs, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]providers.Entity)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, SystemAttributeQuery, []string, int, int) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, entity.SystemAttributeQuery, []string, int, int) error); ok {
 		r1 = returnFunc(ctx, category, sysQuery, ouIDs, limit, offset)
 	} else {
 		r1 = ret.Error(1)
@@ -780,7 +781,7 @@ type entityStoreInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call struc
 // GetEntityListBySystemAttributesAndOUIDs is a helper method to define mock.On call
 //   - ctx context.Context
 //   - category string
-//   - sysQuery SystemAttributeQuery
+//   - sysQuery entity.SystemAttributeQuery
 //   - ouIDs []string
 //   - limit int
 //   - offset int
@@ -788,7 +789,7 @@ func (_e *entityStoreInterfaceMock_Expecter) GetEntityListBySystemAttributesAndO
 	return &entityStoreInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call{Call: _e.mock.On("GetEntityListBySystemAttributesAndOUIDs", ctx, category, sysQuery, ouIDs, limit, offset)}
 }
 
-func (_c *entityStoreInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call) Run(run func(ctx context.Context, category string, sysQuery SystemAttributeQuery, ouIDs []string, limit int, offset int)) *entityStoreInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call {
+func (_c *entityStoreInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call) Run(run func(ctx context.Context, category string, sysQuery entity.SystemAttributeQuery, ouIDs []string, limit int, offset int)) *entityStoreInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -798,9 +799,9 @@ func (_c *entityStoreInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call)
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 SystemAttributeQuery
+		var arg2 entity.SystemAttributeQuery
 		if args[2] != nil {
-			arg2 = args[2].(SystemAttributeQuery)
+			arg2 = args[2].(entity.SystemAttributeQuery)
 		}
 		var arg3 []string
 		if args[3] != nil {
@@ -831,7 +832,7 @@ func (_c *entityStoreInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call)
 	return _c
 }
 
-func (_c *entityStoreInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call) RunAndReturn(run func(ctx context.Context, category string, sysQuery SystemAttributeQuery, ouIDs []string, limit int, offset int) ([]providers.Entity, error)) *entityStoreInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call {
+func (_c *entityStoreInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call) RunAndReturn(run func(ctx context.Context, category string, sysQuery entity.SystemAttributeQuery, ouIDs []string, limit int, offset int) ([]providers.Entity, error)) *entityStoreInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1145,7 +1146,7 @@ func (_c *entityStoreInterfaceMock_GetEntityListCountByProject_Call) RunAndRetur
 }
 
 // GetEntityListCountBySystemAttributes provides a mock function for the type entityStoreInterfaceMock
-func (_mock *entityStoreInterfaceMock) GetEntityListCountBySystemAttributes(ctx context.Context, category string, sysQuery SystemAttributeQuery) (int, error) {
+func (_mock *entityStoreInterfaceMock) GetEntityListCountBySystemAttributes(ctx context.Context, category string, sysQuery entity.SystemAttributeQuery) (int, error) {
 	ret := _mock.Called(ctx, category, sysQuery)
 
 	if len(ret) == 0 {
@@ -1154,15 +1155,15 @@ func (_mock *entityStoreInterfaceMock) GetEntityListCountBySystemAttributes(ctx 
 
 	var r0 int
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, SystemAttributeQuery) (int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, entity.SystemAttributeQuery) (int, error)); ok {
 		return returnFunc(ctx, category, sysQuery)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, SystemAttributeQuery) int); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, entity.SystemAttributeQuery) int); ok {
 		r0 = returnFunc(ctx, category, sysQuery)
 	} else {
 		r0 = ret.Get(0).(int)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, SystemAttributeQuery) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, entity.SystemAttributeQuery) error); ok {
 		r1 = returnFunc(ctx, category, sysQuery)
 	} else {
 		r1 = ret.Error(1)
@@ -1178,12 +1179,12 @@ type entityStoreInterfaceMock_GetEntityListCountBySystemAttributes_Call struct {
 // GetEntityListCountBySystemAttributes is a helper method to define mock.On call
 //   - ctx context.Context
 //   - category string
-//   - sysQuery SystemAttributeQuery
+//   - sysQuery entity.SystemAttributeQuery
 func (_e *entityStoreInterfaceMock_Expecter) GetEntityListCountBySystemAttributes(ctx any, category any, sysQuery any) *entityStoreInterfaceMock_GetEntityListCountBySystemAttributes_Call {
 	return &entityStoreInterfaceMock_GetEntityListCountBySystemAttributes_Call{Call: _e.mock.On("GetEntityListCountBySystemAttributes", ctx, category, sysQuery)}
 }
 
-func (_c *entityStoreInterfaceMock_GetEntityListCountBySystemAttributes_Call) Run(run func(ctx context.Context, category string, sysQuery SystemAttributeQuery)) *entityStoreInterfaceMock_GetEntityListCountBySystemAttributes_Call {
+func (_c *entityStoreInterfaceMock_GetEntityListCountBySystemAttributes_Call) Run(run func(ctx context.Context, category string, sysQuery entity.SystemAttributeQuery)) *entityStoreInterfaceMock_GetEntityListCountBySystemAttributes_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1193,9 +1194,9 @@ func (_c *entityStoreInterfaceMock_GetEntityListCountBySystemAttributes_Call) Ru
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 SystemAttributeQuery
+		var arg2 entity.SystemAttributeQuery
 		if args[2] != nil {
-			arg2 = args[2].(SystemAttributeQuery)
+			arg2 = args[2].(entity.SystemAttributeQuery)
 		}
 		run(
 			arg0,
@@ -1211,13 +1212,13 @@ func (_c *entityStoreInterfaceMock_GetEntityListCountBySystemAttributes_Call) Re
 	return _c
 }
 
-func (_c *entityStoreInterfaceMock_GetEntityListCountBySystemAttributes_Call) RunAndReturn(run func(ctx context.Context, category string, sysQuery SystemAttributeQuery) (int, error)) *entityStoreInterfaceMock_GetEntityListCountBySystemAttributes_Call {
+func (_c *entityStoreInterfaceMock_GetEntityListCountBySystemAttributes_Call) RunAndReturn(run func(ctx context.Context, category string, sysQuery entity.SystemAttributeQuery) (int, error)) *entityStoreInterfaceMock_GetEntityListCountBySystemAttributes_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetEntityListCountBySystemAttributesAndOUIDs provides a mock function for the type entityStoreInterfaceMock
-func (_mock *entityStoreInterfaceMock) GetEntityListCountBySystemAttributesAndOUIDs(ctx context.Context, category string, sysQuery SystemAttributeQuery, ouIDs []string) (int, error) {
+func (_mock *entityStoreInterfaceMock) GetEntityListCountBySystemAttributesAndOUIDs(ctx context.Context, category string, sysQuery entity.SystemAttributeQuery, ouIDs []string) (int, error) {
 	ret := _mock.Called(ctx, category, sysQuery, ouIDs)
 
 	if len(ret) == 0 {
@@ -1226,15 +1227,15 @@ func (_mock *entityStoreInterfaceMock) GetEntityListCountBySystemAttributesAndOU
 
 	var r0 int
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, SystemAttributeQuery, []string) (int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, entity.SystemAttributeQuery, []string) (int, error)); ok {
 		return returnFunc(ctx, category, sysQuery, ouIDs)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, SystemAttributeQuery, []string) int); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, entity.SystemAttributeQuery, []string) int); ok {
 		r0 = returnFunc(ctx, category, sysQuery, ouIDs)
 	} else {
 		r0 = ret.Get(0).(int)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, SystemAttributeQuery, []string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, entity.SystemAttributeQuery, []string) error); ok {
 		r1 = returnFunc(ctx, category, sysQuery, ouIDs)
 	} else {
 		r1 = ret.Error(1)
@@ -1250,13 +1251,13 @@ type entityStoreInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call 
 // GetEntityListCountBySystemAttributesAndOUIDs is a helper method to define mock.On call
 //   - ctx context.Context
 //   - category string
-//   - sysQuery SystemAttributeQuery
+//   - sysQuery entity.SystemAttributeQuery
 //   - ouIDs []string
 func (_e *entityStoreInterfaceMock_Expecter) GetEntityListCountBySystemAttributesAndOUIDs(ctx any, category any, sysQuery any, ouIDs any) *entityStoreInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call {
 	return &entityStoreInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call{Call: _e.mock.On("GetEntityListCountBySystemAttributesAndOUIDs", ctx, category, sysQuery, ouIDs)}
 }
 
-func (_c *entityStoreInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call) Run(run func(ctx context.Context, category string, sysQuery SystemAttributeQuery, ouIDs []string)) *entityStoreInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call {
+func (_c *entityStoreInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call) Run(run func(ctx context.Context, category string, sysQuery entity.SystemAttributeQuery, ouIDs []string)) *entityStoreInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1266,9 +1267,9 @@ func (_c *entityStoreInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 SystemAttributeQuery
+		var arg2 entity.SystemAttributeQuery
 		if args[2] != nil {
-			arg2 = args[2].(SystemAttributeQuery)
+			arg2 = args[2].(entity.SystemAttributeQuery)
 		}
 		var arg3 []string
 		if args[3] != nil {
@@ -1289,7 +1290,7 @@ func (_c *entityStoreInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_
 	return _c
 }
 
-func (_c *entityStoreInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call) RunAndReturn(run func(ctx context.Context, category string, sysQuery SystemAttributeQuery, ouIDs []string) (int, error)) *entityStoreInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call {
+func (_c *entityStoreInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call) RunAndReturn(run func(ctx context.Context, category string, sysQuery entity.SystemAttributeQuery, ouIDs []string) (int, error)) *entityStoreInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1715,8 +1716,8 @@ func (_c *entityStoreInterfaceMock_LockEntity_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *entityStoreInterfaceMock_LockEntity_Call) Return(entity providers.Entity, err error) *entityStoreInterfaceMock_LockEntity_Call {
-	_c.Call.Return(entity, err)
+func (_c *entityStoreInterfaceMock_LockEntity_Call) Return(entity1 providers.Entity, err error) *entityStoreInterfaceMock_LockEntity_Call {
+	_c.Call.Return(entity1, err)
 	return _c
 }
 
@@ -2128,8 +2129,8 @@ func (_c *entityStoreInterfaceMock_UpdateCredentials_Call) RunAndReturn(run func
 }
 
 // UpdateEntity provides a mock function for the type entityStoreInterfaceMock
-func (_mock *entityStoreInterfaceMock) UpdateEntity(ctx context.Context, entity *providers.Entity) error {
-	ret := _mock.Called(ctx, entity)
+func (_mock *entityStoreInterfaceMock) UpdateEntity(ctx context.Context, entity1 *providers.Entity) error {
+	ret := _mock.Called(ctx, entity1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateEntity")
@@ -2137,7 +2138,7 @@ func (_mock *entityStoreInterfaceMock) UpdateEntity(ctx context.Context, entity 
 
 	var r0 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, *providers.Entity) error); ok {
-		r0 = returnFunc(ctx, entity)
+		r0 = returnFunc(ctx, entity1)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -2151,12 +2152,12 @@ type entityStoreInterfaceMock_UpdateEntity_Call struct {
 
 // UpdateEntity is a helper method to define mock.On call
 //   - ctx context.Context
-//   - entity *providers.Entity
-func (_e *entityStoreInterfaceMock_Expecter) UpdateEntity(ctx any, entity any) *entityStoreInterfaceMock_UpdateEntity_Call {
-	return &entityStoreInterfaceMock_UpdateEntity_Call{Call: _e.mock.On("UpdateEntity", ctx, entity)}
+//   - entity1 *providers.Entity
+func (_e *entityStoreInterfaceMock_Expecter) UpdateEntity(ctx any, entity1 any) *entityStoreInterfaceMock_UpdateEntity_Call {
+	return &entityStoreInterfaceMock_UpdateEntity_Call{Call: _e.mock.On("UpdateEntity", ctx, entity1)}
 }
 
-func (_c *entityStoreInterfaceMock_UpdateEntity_Call) Run(run func(ctx context.Context, entity *providers.Entity)) *entityStoreInterfaceMock_UpdateEntity_Call {
+func (_c *entityStoreInterfaceMock_UpdateEntity_Call) Run(run func(ctx context.Context, entity1 *providers.Entity)) *entityStoreInterfaceMock_UpdateEntity_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -2179,7 +2180,7 @@ func (_c *entityStoreInterfaceMock_UpdateEntity_Call) Return(err error) *entityS
 	return _c
 }
 
-func (_c *entityStoreInterfaceMock_UpdateEntity_Call) RunAndReturn(run func(ctx context.Context, entity *providers.Entity) error) *entityStoreInterfaceMock_UpdateEntity_Call {
+func (_c *entityStoreInterfaceMock_UpdateEntity_Call) RunAndReturn(run func(ctx context.Context, entity1 *providers.Entity) error) *entityStoreInterfaceMock_UpdateEntity_Call {
 	_c.Call.Return(run)
 	return _c
 }

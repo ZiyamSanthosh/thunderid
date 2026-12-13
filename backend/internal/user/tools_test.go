@@ -13,8 +13,11 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/entitytype"
-	oupkg "github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tiduser "github.com/thunder-id/thunderid/pkg/thunderid/services/user"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
@@ -55,7 +58,7 @@ func (s *UserToolsTestSuite) connect(withCreate bool) {
 	s.resources = resourcemock.NewResourceServiceInterfaceMock(s.T())
 	s.ous = oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
 	// A person needs a username and an email; the password is a credential.
-	s.entityTypes.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "person", mock.Anything).Return(
+	s.entityTypes.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "person", mock.Anything).Return(
 		[]entitytype.AttributeInfo{
 			{Attribute: "username", Required: true},
 			{Attribute: "email", Required: true},
@@ -139,7 +142,7 @@ func (s *UserToolsTestSuite) TestRegisterMCPTools_WithoutCreate() {
 func (s *UserToolsTestSuite) TestListUsers() {
 	s.Run("by an attribute", func() {
 		s.users.On("GetUserList", mock.Anything, 30, 0, map[string]interface{}{"email": "alice@example.com"}, true).
-			Return(&UserListResponse{TotalResults: 1, Users: []providers.User{*alice()}},
+			Return(&tiduser.UserListResponse{TotalResults: 1, Users: []providers.User{*alice()}},
 				(*tidcommon.ServiceError)(nil)).Once()
 		var out userListMCPResponse
 		s.structured(s.call("list_users", map[string]any{"attribute": "email", "value": "alice@example.com"}), &out)
@@ -150,7 +153,7 @@ func (s *UserToolsTestSuite) TestListUsers() {
 
 	s.Run("by organization unit", func() {
 		s.users.On("GetUserList", mock.Anything, 5, 10, map[string]interface{}{"ouId": "ou-1"}, true).
-			Return(&UserListResponse{TotalResults: 12}, (*tidcommon.ServiceError)(nil)).Once()
+			Return(&tiduser.UserListResponse{TotalResults: 12}, (*tidcommon.ServiceError)(nil)).Once()
 		var out userListMCPResponse
 		s.structured(s.call("list_users", map[string]any{"ouId": "ou-1", "limit": 5, "offset": 10}), &out)
 		s.Equal(12, out.TotalResults)
@@ -160,7 +163,7 @@ func (s *UserToolsTestSuite) TestListUsers() {
 		inProject := alice()
 		inProject.ProjectID = "project-1"
 		s.users.On("GetUserListByProject", mock.Anything, "project-1", 30, 0, map[string]interface{}{}, true).
-			Return(&UserListResponse{TotalResults: 1, Users: []providers.User{*inProject}},
+			Return(&tiduser.UserListResponse{TotalResults: 1, Users: []providers.User{*inProject}},
 				(*tidcommon.ServiceError)(nil)).Once()
 		var out userListMCPResponse
 		s.structured(s.call("list_users", map[string]any{"projectId": "project-1"}), &out)
@@ -222,7 +225,7 @@ func (s *UserToolsTestSuite) TestGetUser_Permissions() {
 
 	s.Run("lists what the user may use", func() {
 		s.roles.On("GetUsablePermissions", mock.Anything, toolUserID, []string{"g1", "g2"}).
-			Return(security.PermissionSet{"rs-1": {"orders:update", "orders:read"}},
+			Return(tidservices.PermissionSet{"rs-1": {"orders:update", "orders:read"}},
 				(*tidcommon.ServiceError)(nil)).Once()
 		s.resources.On("GetResourceServer", mock.Anything, "rs-1").Return(&providers.ResourceServer{
 			Identifier: "https://api.example.com/orders", Name: "Orders"}, (*tidcommon.ServiceError)(nil)).Once()
@@ -239,7 +242,7 @@ func (s *UserToolsTestSuite) TestGetUser_Permissions() {
 
 	s.Run("a failed read", func() {
 		s.roles.On("GetUsablePermissions", mock.Anything, toolUserID, []string{"g1", "g2"}).
-			Return(security.PermissionSet(nil), &tidcommon.InternalServerError).Once()
+			Return(tidservices.PermissionSet(nil), &tidcommon.InternalServerError).Once()
 
 		s.Contains(s.errorText(s.call("get_user", map[string]any{"userId": toolUserID,
 			"include": []string{"permissions"}})), "their permissions could not be read")
@@ -275,7 +278,7 @@ func (s *UserToolsTestSuite) TestUpdateUser() {
 func (s *UserToolsTestSuite) TestCreateUser() {
 	s.Run("in the Default organization unit", func() {
 		s.ous.On("GetOrganizationUnitByPath", mock.Anything, defaultOUHandle).
-			Return(oupkg.OrganizationUnit{ID: "ou-default"}, (*tidcommon.ServiceError)(nil)).Once()
+			Return(tidou.OrganizationUnit{ID: "ou-default"}, (*tidcommon.ServiceError)(nil)).Once()
 		var created *providers.User
 		s.users.On("CreateUser", mock.Anything, mock.Anything).
 			Run(func(args mock.Arguments) { created = args.Get(1).(*providers.User) }).
@@ -330,7 +333,7 @@ func (s *UserToolsTestSuite) TestCreateUser() {
 
 	s.Run("an unknown user type", func() {
 		s.connect(true)
-		s.entityTypes.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "robot", mock.Anything).
+		s.entityTypes.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "robot", mock.Anything).
 			Return([]entitytype.AttributeInfo(nil), &entitytype.ErrorEntityTypeNotFound).Once()
 		s.Contains(s.errorText(s.call("create_user", map[string]any{"userType": "robot",
 			"attributes": map[string]any{"username": "r"}})), "list_user_types")
@@ -363,7 +366,7 @@ func (s *UserToolsTestSuite) TestCreateUser() {
 // A user type that requires a credential can't be created here, since no credential goes through these
 // tools, so create_user says so before creating anything.
 func (s *UserToolsTestSuite) TestCreateUser_RefusesATypeThatRequiresACredential() {
-	s.entityTypes.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "staff", mock.Anything).Return(
+	s.entityTypes.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "staff", mock.Anything).Return(
 		[]entitytype.AttributeInfo{
 			{Attribute: "username", Required: true},
 			{Attribute: "password", Credential: true, Required: true},

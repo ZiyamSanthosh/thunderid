@@ -18,7 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/vc/presentation"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 )
 
 type OpenID4VPTrustStoreTestSuite struct {
@@ -82,7 +82,7 @@ func (suite *OpenID4VPTrustStoreTestSuite) TestBuildTrustStoreVerifiesChain() {
 	t := suite.T()
 	root, rootKey := newTestRootCA(t)
 
-	store, err := buildTrustStore([]presentation.TrustedAuthority{{Name: "root-a", Certificate: certPEM(root)}})
+	store, err := buildTrustStore([]tidpresentation.TrustedAuthority{{Name: "root-a", Certificate: certPEM(root)}})
 	suite.Require().NoError(err)
 	suite.Require().NotNil(store)
 
@@ -103,7 +103,7 @@ func (suite *OpenID4VPTrustStoreTestSuite) TestBuildTrustStoreAcceptsPinnedIssue
 	root, rootKey := newTestRootCA(t)
 	chain := leafChainTo(t, root, rootKey)
 
-	store, err := buildTrustStore([]presentation.TrustedAuthority{{Name: "issuer", Certificate: certPEM(chain[0])}})
+	store, err := buildTrustStore([]tidpresentation.TrustedAuthority{{Name: "issuer", Certificate: certPEM(chain[0])}})
 	suite.Require().NoError(err)
 
 	leaf, err := store.verifyChain(chain, time.Now())
@@ -118,7 +118,7 @@ func (suite *OpenID4VPTrustStoreTestSuite) TestBuildTrustStoreWithoutAuthorities
 }
 
 func (suite *OpenID4VPTrustStoreTestSuite) TestBuildTrustStoreRejectsInvalidCertificate() {
-	_, err := buildTrustStore([]presentation.TrustedAuthority{{Name: "broken", Certificate: "not pem"}})
+	_, err := buildTrustStore([]tidpresentation.TrustedAuthority{{Name: "broken", Certificate: "not pem"}})
 	suite.ErrorContains(err, "broken")
 }
 

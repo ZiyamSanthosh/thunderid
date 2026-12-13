@@ -18,6 +18,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/database/model"
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 	"github.com/thunder-id/thunderid/tests/mocks/transactionmock"
@@ -26,8 +27,8 @@ import (
 // testPermanentUnlockAt and testPostSuspensionReason are the values governance writes for the
 // post-suspension hold; the store passes them through.
 const (
-	testPermanentUnlockAt                                  = "9999-12-31T23:59:59Z"
-	testPostSuspensionReason identitygovernance.LockReason = "POST_SUSPENDED"
+	testPermanentUnlockAt                             = "9999-12-31T23:59:59Z"
+	testPostSuspensionReason tidgovernance.LockReason = "POST_SUSPENDED"
 )
 
 type RuntimeStoreTestSuite struct {
@@ -278,8 +279,8 @@ func (s *RuntimeStoreTestSuite) TestWritesReportStoreFailures() {
 		"reset":  func() error { return s.store.ResetRuntimeData(s.ctx, "e1", "") },
 		"delete": func() error { return s.store.DeleteRuntimeData(s.ctx, "e1") },
 		"form lock": func() error {
-			_, err := s.store.FormAccessLock(s.ctx, "e1", testMethod, identitygovernance.LockEntry{},
-				identitygovernance.LockEpisode{}, s.now)
+			_, err := s.store.FormAccessLock(s.ctx, "e1", testMethod, tidgovernance.LockEntry{},
+				tidgovernance.LockEpisode{}, s.now)
 			return err
 		},
 		"clear": func() error {
@@ -300,7 +301,7 @@ func (s *RuntimeStoreTestSuite) TestWritesReportStoreFailures() {
 		},
 		"release onto a hold": func() error {
 			_, err := s.store.ClearAccessSuspension(s.ctx, "e1",
-				&identitygovernance.AccountHold{UnlockAt: testPermanentUnlockAt}, "")
+				&tidgovernance.AccountHold{UnlockAt: testPermanentUnlockAt}, "")
 			return err
 		},
 	}
@@ -348,7 +349,7 @@ func (s *RuntimeStoreTestSuite) TestIncrementAccessFailureReturnsTheCounters() {
 
 	s.Require().NoError(err)
 	s.True(recorded)
-	s.Equal(identitygovernance.LockEntry{FailureCount: 3, LockCount: 2, UnlockAt: "2026-09-08T09:55:00Z",
+	s.Equal(tidgovernance.LockEntry{FailureCount: 3, LockCount: 2, UnlockAt: "2026-09-08T09:55:00Z",
 		ConsecutiveFailures: 9, Revision: 12}, observed)
 }
 
@@ -365,7 +366,7 @@ func (s *RuntimeStoreTestSuite) TestIncrementAccessFailureWithNoRowRecordsNothin
 
 	s.Require().NoError(err)
 	s.False(recorded)
-	s.Equal(identitygovernance.LockEntry{}, observed)
+	s.Equal(tidgovernance.LockEntry{}, observed)
 }
 
 func (s *RuntimeStoreTestSuite) TestIncrementAccessFailureFailures() {
@@ -424,8 +425,8 @@ func (s *RuntimeStoreTestSuite) TestAnUnregisteredMethodIsRefused() {
 		_, _, err := s.store.IncrementAccessFailure(s.ctx, "e1", method, s.now, s.now)
 		s.ErrorIs(err, errInvalidAuthenticationMethod, "increment %q", method)
 
-		_, err = s.store.FormAccessLock(s.ctx, "e1", method, identitygovernance.LockEntry{},
-			identitygovernance.LockEpisode{}, s.now)
+		_, err = s.store.FormAccessLock(s.ctx, "e1", method, tidgovernance.LockEntry{},
+			tidgovernance.LockEpisode{}, s.now)
 		s.ErrorIs(err, errInvalidAuthenticationMethod, "formation %q", method)
 
 		s.ErrorIs(s.store.ClearAccessState(s.ctx, "e1", []providers.AuthenticationMethod{testMethod, method}),
@@ -436,8 +437,8 @@ func (s *RuntimeStoreTestSuite) TestAnUnregisteredMethodIsRefused() {
 
 // The formation is guarded on the observed counters and revision, and reports whether it applied.
 func (s *RuntimeStoreTestSuite) TestFormAccessLockIsGuardedOnTheObservedCounters() {
-	observed := identitygovernance.LockEntry{FailureCount: 5, LockCount: 1, Revision: 8}
-	episode := identitygovernance.LockEpisode{LockCount: 2, UnlockAt: "2026-09-08T10:15:00Z"}
+	observed := tidgovernance.LockEntry{FailureCount: 5, LockCount: 1, Revision: 8}
+	episode := tidgovernance.LockEpisode{LockCount: 2, UnlockAt: "2026-09-08T10:15:00Z"}
 	for rowsAffected, formed := range map[int64]bool{1: true, 0: false} {
 		s.Run(fmt.Sprint(formed), func() {
 			s.SetupTest()
@@ -586,7 +587,7 @@ func (s *RuntimeStoreTestSuite) TestRecordAccessLoginPassesTheWindow() {
 // A release with no hold clears only the suspension; with a hold the same statement writes it. Either is
 // guarded on the observed placement.
 func (s *RuntimeStoreTestSuite) TestClearAccessSuspensionWritesTheHoldInTheSameStatement() {
-	hold := &identitygovernance.AccountHold{UnlockAt: testPermanentUnlockAt,
+	hold := &tidgovernance.AccountHold{UnlockAt: testPermanentUnlockAt,
 		Reason: testPostSuspensionReason}
 	s.Run("without a hold", func() {
 		s.SetupTest()

@@ -11,7 +11,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
 	"github.com/thunder-id/thunderid/internal/idp"
 	"github.com/thunder-id/thunderid/internal/notification"
-	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/sharing"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
@@ -19,6 +18,10 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -26,7 +29,7 @@ import (
 )
 
 // ConnectionSharingType is the sharing framework's identifier for connections of every kind.
-const ConnectionSharingType sharing.ResourceType = resourceTypeConnection
+const ConnectionSharingType tidsharing.ResourceType = resourceTypeConnection
 
 // connectionSharingDeclaration is how a connection participates in sharing.
 //
@@ -43,7 +46,7 @@ func newConnectionSharingDeclaration(service *service) *connectionSharingDeclara
 }
 
 // ResourceType identifies connections to the sharing framework.
-func (d *connectionSharingDeclaration) ResourceType() sharing.ResourceType {
+func (d *connectionSharingDeclaration) ResourceType() tidsharing.ResourceType {
 	return ConnectionSharingType
 }
 
@@ -127,7 +130,7 @@ func (s *service) idpOwner(idpType providers.IDPType) ownerLookup {
 
 // senderOwner returns the lookup for notification-sender-backed connections of one provider.
 func (s *service) senderOwner(
-	senderType ncommon.NotificationSenderType, provider ncommon.NotificationProviderType,
+	senderType tidnotificationsender.NotificationSenderType, provider tidnotificationsender.NotificationProviderType,
 ) ownerLookup {
 	return func(ctx context.Context, id string) (connectionOwner, *tidcommon.ServiceError) {
 		dto, svcErr := s.findSenderByProvider(ctx, senderType, provider, id)
@@ -179,13 +182,13 @@ func translateSharingError(svcErr *tidcommon.ServiceError) *tidcommon.ServiceErr
 // policy id alone would reach any policy in the deployment through any connection's path.
 func (s *service) requireOwnPolicy(
 	ctx context.Context, connectionID, policyID string,
-) (sharing.Policy, *tidcommon.ServiceError) {
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	policy, svcErr := s.sharingService.GetPolicy(ctx, policyID)
 	if svcErr != nil {
-		return sharing.Policy{}, translateSharingError(svcErr)
+		return tidsharing.Policy{}, translateSharingError(svcErr)
 	}
 	if policy.ResourceType != ConnectionSharingType || policy.ResourceID != connectionID {
-		return sharing.Policy{}, &ErrorSharingPolicyNotFound
+		return tidsharing.Policy{}, &ErrorSharingPolicyNotFound
 	}
 	return policy, nil
 }
@@ -193,10 +196,10 @@ func (s *service) requireOwnPolicy(
 // createSharingPolicy records which organization units may use a connection. A policy is the initiating
 // organization unit's decision, so that unit is the one the caller must be allowed to act for.
 func (s *service) createSharingPolicy(
-	ctx context.Context, owner ownerLookup, connectionID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, owner ownerLookup, connectionID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	connection, svcErr := owner(ctx, connectionID)
-	var policy sharing.Policy
+	var policy tidsharing.Policy
 	if svcErr == nil {
 		policy, svcErr = s.recordSharingPolicy(ctx, connection.ouID, connectionID, req)
 	}
@@ -212,22 +215,22 @@ func (s *service) createSharingPolicy(
 // recordSharingPolicy records a sharing policy of a connection owned by owningOUID without publishing its
 // audit event.
 func (s *service) recordSharingPolicy(
-	ctx context.Context, owningOUID, connectionID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, owningOUID, connectionID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	initiatingOUID := req.InitiatingOUID
 	if initiatingOUID == "" {
 		initiatingOUID = owningOUID
 	}
 	if svcErr := s.checkConnectionAccess(ctx, security.ActionUpdateConnection, initiatingOUID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if svcErr := declarativeresource.CheckDeclarativeCreate(); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	// A deployed connection's own sharing is deployed with it.
 	if initiatingOUID == owningOUID {
 		if svcErr := s.refuseManaged(ctx, connectionID); svcErr != nil {
-			return sharing.Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 	}
 	policy, svcErr := s.sharingService.CreatePolicy(ctx, ConnectionSharingType, connectionID, owningOUID, req)
@@ -238,18 +241,18 @@ func (s *service) recordSharingPolicy(
 // its connection; any other organization unit sees its own.
 func (s *service) getSharingPolicy(
 	ctx context.Context, owner ownerLookup, connectionID, policyID string,
-) (sharing.Policy, *tidcommon.ServiceError) {
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	connection, svcErr := owner(ctx, connectionID)
 	if svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	policy, svcErr := s.requireOwnPolicy(ctx, connectionID, policyID)
 	if svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if svcErr := sysauthz.CheckActionInAnyOU(ctx, s.authzService, s.logger, security.ActionReadConnection,
 		security.ResourceTypeConnection, connection.ouID, policy.InitiatingOUID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	return policy, nil
 }
@@ -259,10 +262,10 @@ func (s *service) getSharingPolicy(
 // organization units made.
 func (s *service) listSharingPolicies(
 	ctx context.Context, owner ownerLookup, connectionID string, limit, offset int,
-) (sharing.PolicyList, *tidcommon.ServiceError) {
+) (tidsharing.PolicyList, *tidcommon.ServiceError) {
 	connection, svcErr := owner(ctx, connectionID)
 	if svcErr != nil {
-		return sharing.PolicyList{}, svcErr
+		return tidsharing.PolicyList{}, svcErr
 	}
 	return sharing.ListReadablePolicies(ctx, s.sharingService, ConnectionSharingType, connectionID, connection.ouID,
 		limit, offset, func(ouID string) *tidcommon.ServiceError {
@@ -273,10 +276,10 @@ func (s *service) listSharingPolicies(
 // updateSharingPolicy replaces a sharing policy's contents. Only the organization unit whose decision it
 // is may change it.
 func (s *service) updateSharingPolicy(
-	ctx context.Context, owner ownerLookup, connectionID, policyID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, owner ownerLookup, connectionID, policyID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	connection, svcErr := owner(ctx, connectionID)
-	var updated sharing.Policy
+	var updated tidsharing.Policy
 	if svcErr == nil {
 		updated, svcErr = s.replaceSharingPolicy(ctx, connection.ouID, connectionID, policyID, req)
 	}
@@ -288,22 +291,22 @@ func (s *service) updateSharingPolicy(
 // replaceSharingPolicy replaces a sharing policy of a connection owned by owningOUID without publishing its
 // audit event.
 func (s *service) replaceSharingPolicy(
-	ctx context.Context, owningOUID, connectionID, policyID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, owningOUID, connectionID, policyID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	policy, svcErr := s.requireOwnPolicy(ctx, connectionID, policyID)
 	if svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if svcErr := s.checkConnectionAccess(ctx, security.ActionUpdateConnection,
 		policy.InitiatingOUID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if svcErr := declarativeresource.CheckDeclarativeUpdate(); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if policy.InitiatingOUID == owningOUID {
 		if svcErr := s.refuseManaged(ctx, connectionID); svcErr != nil {
-			return sharing.Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 	}
 	updated, svcErr := s.sharingService.UpdatePolicy(ctx, policyID, req)
@@ -373,29 +376,29 @@ func (s *service) publishSharingPolicyEvent(ctx context.Context, name string, ac
 // declares no overlay fields, so the answer is visibility.
 func (s *service) resolveSharingOverlay(
 	ctx context.Context, owner ownerLookup, connectionID, ouID string,
-) (sharing.ResolvedOverlay, *tidcommon.ServiceError) {
+) (tidsharing.ResolvedOverlay, *tidcommon.ServiceError) {
 	connection, svcErr := owner(ctx, connectionID)
 	if svcErr != nil {
-		return sharing.ResolvedOverlay{}, svcErr
+		return tidsharing.ResolvedOverlay{}, svcErr
 	}
 	if ouID == "" {
-		return sharing.ResolvedOverlay{}, &ErrorMissingOUIDParameter
+		return tidsharing.ResolvedOverlay{}, &ErrorMissingOUIDParameter
 	}
 	if svcErr := sysauthz.CheckActionInAnyOU(ctx, s.authzService, s.logger, security.ActionReadConnection,
 		security.ResourceTypeConnection, connection.ouID, ouID); svcErr != nil {
-		return sharing.ResolvedOverlay{}, svcErr
+		return tidsharing.ResolvedOverlay{}, svcErr
 	}
 	overlay, svcErr := s.sharingService.ResolveOverlayRules(ctx, ConnectionSharingType, connectionID, ouID)
 	if svcErr != nil {
 		// An id naming no organization unit leaves nothing to resolve either, and answering it as
 		// a malformed policy would describe a mistake the caller did not make.
 		if svcErr.Code == oupkg.ErrorOrganizationUnitNotFound.Code {
-			return sharing.ResolvedOverlay{}, &ErrorConnectionNotSharedToOU
+			return tidsharing.ResolvedOverlay{}, &ErrorConnectionNotSharedToOU
 		}
-		return sharing.ResolvedOverlay{}, translateSharingError(svcErr)
+		return tidsharing.ResolvedOverlay{}, translateSharingError(svcErr)
 	}
 	if !overlay.Visible {
-		return sharing.ResolvedOverlay{}, &ErrorConnectionNotSharedToOU
+		return tidsharing.ResolvedOverlay{}, &ErrorConnectionNotSharedToOU
 	}
 	return overlay, nil
 }
@@ -444,7 +447,7 @@ func (s *service) purgeOrphanedPolicies(
 
 // ParseConnectionSharingPolicies decodes the sharing policies a connection document carries. Used by the
 // runtime import service, which replays them once the connection itself is written.
-func ParseConnectionSharingPolicies(node *yaml.Node) ([]sharing.PolicyRequest, error) {
+func ParseConnectionSharingPolicies(node *yaml.Node) ([]tidsharing.PolicyRequest, error) {
 	var model connectionExportModel
 	if err := node.Decode(&model); err != nil {
 		return nil, fmt.Errorf("failed to parse connection document: %w", err)
@@ -512,11 +515,11 @@ func declaredConnectionIdentity(dto interface{}) (string, string, string) {
 	switch d := dto.(type) {
 	case *providers.IDPDTO:
 		return d.ID, d.Name, d.OUID
-	case *ncommon.NotificationSenderDTO:
+	case *tidnotificationsender.NotificationSenderDTO:
 		return d.ID, d.Name, d.OUID
-	case *authzenpdp.AuthZENPDPConnection:
+	case *tidauthzenpdp.AuthZENPDPConnection:
 		return d.ID, d.Name, d.OUID
-	case *httpconnection.HTTPConnection:
+	case *tidhttpconnection.HTTPConnection:
 		return d.ID, d.Name, d.OUID
 	}
 	return "", "", ""

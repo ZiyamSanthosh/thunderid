@@ -21,6 +21,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth/httpauth"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -29,17 +31,17 @@ import (
 type AuthZENPDPServiceInterface interface {
 	CreateAuthZENPDPConnection(
 		ctx context.Context,
-		request ConnectionRequest,
-	) (*AuthZENPDPConnection, *tidcommon.ServiceError)
+		request tidauthzenpdp.ConnectionRequest,
+	) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError)
 	UpdateAuthZENPDPConnection(
 		ctx context.Context,
 		id string,
-		request ConnectionRequest,
-	) (*AuthZENPDPConnection, *tidcommon.ServiceError)
+		request tidauthzenpdp.ConnectionRequest,
+	) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError)
 	DeleteAuthZENPDPConnection(ctx context.Context, id string) *tidcommon.ServiceError
-	ListAuthZENPDPs(ctx context.Context) ([]AuthZENPDPConnection, *tidcommon.ServiceError)
-	GetAuthZENPDP(ctx context.Context, id string) (*AuthZENPDPConnection, *tidcommon.ServiceError)
-	ResolveConnectionOU(ctx context.Context, connection *AuthZENPDPConnection) *tidcommon.ServiceError
+	ListAuthZENPDPs(ctx context.Context) ([]tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError)
+	GetAuthZENPDP(ctx context.Context, id string) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError)
+	ResolveConnectionOU(ctx context.Context, connection *tidauthzenpdp.AuthZENPDPConnection) *tidcommon.ServiceError
 }
 
 // AuthZENPDPService provides storage operations for AuthZEN PDP connections.
@@ -54,7 +56,7 @@ type AuthZENPDPService struct {
 }
 
 // ownerErrors are the errors given when the organization unit of an AuthZEN PDP connection is refused.
-var ownerErrors = ou.OwnerErrors{
+var ownerErrors = tidou.OwnerErrors{
 	Required: ErrorOURequired,
 	NotFound: ErrorInvalidOU,
 	Changed:  ErrorOUUpdateNotAllowed,
@@ -91,8 +93,8 @@ func newAuthZENPDPService(
 // CreateAuthZENPDPConnection validates and stores an AuthZEN PDP connection.
 func (s *AuthZENPDPService) CreateAuthZENPDPConnection(
 	ctx context.Context,
-	request ConnectionRequest,
-) (*AuthZENPDPConnection, *tidcommon.ServiceError) {
+	request tidauthzenpdp.ConnectionRequest,
+) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 	created, svcErr := s.createAuthZENPDPConnection(ctx, request)
 	var connectionID string
 	if svcErr == nil {
@@ -106,8 +108,8 @@ func (s *AuthZENPDPService) CreateAuthZENPDPConnection(
 // event.
 func (s *AuthZENPDPService) createAuthZENPDPConnection(
 	ctx context.Context,
-	request ConnectionRequest,
-) (*AuthZENPDPConnection, *tidcommon.ServiceError) {
+	request tidauthzenpdp.ConnectionRequest,
+) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 	connection, err := ConnectionFromRequest(request, s.defaults)
 	if err != nil {
 		return nil, &ErrorInvalidAuthentication
@@ -157,8 +159,8 @@ func (s *AuthZENPDPService) createAuthZENPDPConnection(
 func (s *AuthZENPDPService) UpdateAuthZENPDPConnection(
 	ctx context.Context,
 	id string,
-	request ConnectionRequest,
-) (*AuthZENPDPConnection, *tidcommon.ServiceError) {
+	request tidauthzenpdp.ConnectionRequest,
+) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 	updated, svcErr := s.updateAuthZENPDPConnection(ctx, id, request)
 	s.publishConnectionEvent(ctx, audit.EventConnectionUpdate, audit.ActionUpdate, id, svcErr)
 	return updated, svcErr
@@ -169,8 +171,8 @@ func (s *AuthZENPDPService) UpdateAuthZENPDPConnection(
 func (s *AuthZENPDPService) updateAuthZENPDPConnection(
 	ctx context.Context,
 	id string,
-	request ConnectionRequest,
-) (*AuthZENPDPConnection, *tidcommon.ServiceError) {
+	request tidauthzenpdp.ConnectionRequest,
+) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 	if svcErr := declarativeresource.CheckDeclarativeUpdate(); svcErr != nil {
 		return nil, svcErr
 	}
@@ -244,7 +246,7 @@ func (s *AuthZENPDPService) updateAuthZENPDPConnection(
 // handle, and a handle is resolved to the id of the unit it names; when both are given the id wins. A connection has to
 // name an organization unit, and it has to exist.
 func (s *AuthZENPDPService) ResolveConnectionOU(
-	ctx context.Context, connection *AuthZENPDPConnection,
+	ctx context.Context, connection *tidauthzenpdp.AuthZENPDPConnection,
 ) *tidcommon.ServiceError {
 	ouID, svcErr := s.ouService.ResolveOwner(ctx, connection.OUID, connection.OUHandle, ownerErrors)
 	if svcErr != nil {
@@ -297,7 +299,9 @@ func (s *AuthZENPDPService) publishConnectionEvent(ctx context.Context, name str
 }
 
 // ListAuthZENPDPs returns all AuthZEN PDP connections.
-func (s *AuthZENPDPService) ListAuthZENPDPs(ctx context.Context) ([]AuthZENPDPConnection, *tidcommon.ServiceError) {
+func (s *AuthZENPDPService) ListAuthZENPDPs(
+	ctx context.Context,
+) ([]tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 	connections, err := s.store.ListAuthZENPDPs(ctx)
 	if err != nil {
 		s.logger.Error(ctx, "Failed to list AuthZEN PDP connections", log.Error(err))
@@ -312,7 +316,7 @@ func (s *AuthZENPDPService) ListAuthZENPDPs(ctx context.Context) ([]AuthZENPDPCo
 // GetAuthZENPDP returns an AuthZEN PDP connection by ID.
 func (s *AuthZENPDPService) GetAuthZENPDP(
 	ctx context.Context, id string,
-) (*AuthZENPDPConnection, *tidcommon.ServiceError) {
+) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 	connection, err := s.store.GetAuthZENPDP(ctx, id)
 	if err != nil {
 		s.logger.Error(ctx, "Failed to get AuthZEN PDP connection", log.Error(err), log.String("connectionID", id))
@@ -328,7 +332,7 @@ func (s *AuthZENPDPService) GetAuthZENPDP(
 // GetAuthZENPDPByName returns an AuthZEN PDP connection by name.
 func (s *AuthZENPDPService) GetAuthZENPDPByName(
 	ctx context.Context, name string,
-) (*AuthZENPDPConnection, error) {
+) (*tidauthzenpdp.AuthZENPDPConnection, error) {
 	connection, err := s.store.GetAuthZENPDPByName(ctx, name)
 	if err != nil || connection == nil {
 		return connection, err
@@ -346,7 +350,7 @@ func retryCountDefault(defaults config.AuthZENPDPConfig) int {
 }
 
 // normalizeEndpoints trims and validates the configured PDP endpoints.
-func normalizeEndpoints(connection *AuthZENPDPConnection) error {
+func normalizeEndpoints(connection *tidauthzenpdp.AuthZENPDPConnection) error {
 	if connection == nil {
 		return fmt.Errorf("connection is required")
 	}
@@ -356,7 +360,7 @@ func normalizeEndpoints(connection *AuthZENPDPConnection) error {
 }
 
 // validateConnection validates the required single and optional batch PDP endpoints.
-func validateConnection(connection AuthZENPDPConnection) error {
+func validateConnection(connection tidauthzenpdp.AuthZENPDPConnection) error {
 	if err := validateEndpoint(connection.Endpoint); err != nil {
 		return fmt.Errorf("invalid access evaluation endpoint: %w", err)
 	}
@@ -404,7 +408,7 @@ func validateAuthenticationEndpoint(endpoint, scheme string) error {
 // validateSubjectAttributeMappings verifies mapped attributes against the declared subject type.
 func (s *AuthZENPDPService) validateSubjectAttributeMappings(
 	ctx context.Context,
-	mappings []SubjectAttributeMapping,
+	mappings []tidauthzenpdp.SubjectAttributeMapping,
 ) *tidcommon.ServiceError {
 	if len(mappings) == 0 {
 		return nil
@@ -461,7 +465,10 @@ func (s *AuthZENPDPService) getSubjectTypeAttributes(
 }
 
 // ConnectionFromRequest converts an API or declarative request into a connection with configured defaults.
-func ConnectionFromRequest(req ConnectionRequest, defaults config.AuthZENPDPConfig) (AuthZENPDPConnection, error) {
+func ConnectionFromRequest(
+	req tidauthzenpdp.ConnectionRequest,
+	defaults config.AuthZENPDPConfig,
+) (tidauthzenpdp.AuthZENPDPConnection, error) {
 	timeoutMS := req.TimeoutMS
 	if timeoutMS <= 0 {
 		timeoutMS = defaults.TimeoutMS
@@ -470,7 +477,7 @@ func ConnectionFromRequest(req ConnectionRequest, defaults config.AuthZENPDPConf
 	if req.RetryCount != nil {
 		retryCount = *req.RetryCount
 	}
-	connection := AuthZENPDPConnection{
+	connection := tidauthzenpdp.AuthZENPDPConnection{
 		ID:                       req.ID,
 		Name:                     strings.TrimSpace(req.Name),
 		Description:              req.Description,
@@ -482,46 +489,50 @@ func ConnectionFromRequest(req ConnectionRequest, defaults config.AuthZENPDPConf
 		RetryCount:               retryCount,
 		SubjectAttributeMappings: sanitizeSubjectAttributeMappings(req.SubjectAttributeMappings),
 	}
-	config, err := httpauth.Canonicalize(req.Authentication.Config())
+	config, err := httpauth.Canonicalize(outboundauth.ConfigOf(req.Authentication))
 	if err != nil {
-		return AuthZENPDPConnection{}, err
+		return tidauthzenpdp.AuthZENPDPConnection{}, err
 	}
 	connection.AuthenticationProperties, err = outboundauth.ToProperties(config)
 	if err != nil {
-		return AuthZENPDPConnection{}, err
+		return tidauthzenpdp.AuthZENPDPConnection{}, err
 	}
 	return connection, nil
 }
 
 // cloneSubjectAttributeMappings returns an independent copy of subject attribute mappings.
-func cloneSubjectAttributeMappings(groups []SubjectAttributeMapping) []SubjectAttributeMapping {
+func cloneSubjectAttributeMappings(
+	groups []tidauthzenpdp.SubjectAttributeMapping,
+) []tidauthzenpdp.SubjectAttributeMapping {
 	if len(groups) == 0 {
 		return nil
 	}
-	clone := make([]SubjectAttributeMapping, 0, len(groups))
+	clone := make([]tidauthzenpdp.SubjectAttributeMapping, 0, len(groups))
 	for _, group := range groups {
-		clone = append(clone, SubjectAttributeMapping{
+		clone = append(clone, tidauthzenpdp.SubjectAttributeMapping{
 			EntityType: group.EntityType,
-			Attributes: append([]SubjectAttributeRow(nil), group.Attributes...),
+			Attributes: append([]tidauthzenpdp.SubjectAttributeRow(nil), group.Attributes...),
 		})
 	}
 	return clone
 }
 
 // sanitizeSubjectAttributeMappings trims mapping values and drops empty attribute rows.
-func sanitizeSubjectAttributeMappings(groups []SubjectAttributeMapping) []SubjectAttributeMapping {
+func sanitizeSubjectAttributeMappings(
+	groups []tidauthzenpdp.SubjectAttributeMapping,
+) []tidauthzenpdp.SubjectAttributeMapping {
 	if len(groups) == 0 {
 		return nil
 	}
-	result := make([]SubjectAttributeMapping, 0, len(groups))
+	result := make([]tidauthzenpdp.SubjectAttributeMapping, 0, len(groups))
 	for _, group := range groups {
-		attributes := make([]SubjectAttributeRow, 0, len(group.Attributes))
+		attributes := make([]tidauthzenpdp.SubjectAttributeRow, 0, len(group.Attributes))
 		for _, attribute := range group.Attributes {
 			name := strings.TrimSpace(attribute.Attribute)
 			if name == "" {
 				continue
 			}
-			attributes = append(attributes, SubjectAttributeRow{
+			attributes = append(attributes, tidauthzenpdp.SubjectAttributeRow{
 				Attribute:    name,
 				PDPAttribute: strings.TrimSpace(attribute.PDPAttribute),
 			})
@@ -530,7 +541,7 @@ func sanitizeSubjectAttributeMappings(groups []SubjectAttributeMapping) []Subjec
 		if entityType == "" && len(attributes) == 0 {
 			continue
 		}
-		result = append(result, SubjectAttributeMapping{
+		result = append(result, tidauthzenpdp.SubjectAttributeMapping{
 			EntityType: entityType,
 			Attributes: attributes,
 		})
@@ -542,7 +553,7 @@ func sanitizeSubjectAttributeMappings(groups []SubjectAttributeMapping) []Subjec
 }
 
 // applyDefaults fills unset settings from stored connections with configured defaults.
-func (s *AuthZENPDPService) applyDefaults(connection *AuthZENPDPConnection) {
+func (s *AuthZENPDPService) applyDefaults(connection *tidauthzenpdp.AuthZENPDPConnection) {
 	if connection.TimeoutMS <= 0 {
 		connection.TimeoutMS = s.defaults.TimeoutMS
 	}

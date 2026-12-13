@@ -14,6 +14,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/core"
 	"github.com/thunder-id/thunderid/internal/revocation"
+	tidrevocation "github.com/thunder-id/thunderid/pkg/thunderid/services/revocation"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -36,7 +37,7 @@ type accessChange struct {
 	ouInput    string
 	notAllowed tidcommon.ServiceError
 	validate   func(e *accessChangeValidator, ctx context.Context, inputs map[string]string) (
-		*revocation.AccessRevocationTarget, *tidcommon.ServiceError, error)
+		*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError, error)
 }
 
 // accessChangesByMode maps the node's mode to the change it prepares.
@@ -219,7 +220,7 @@ func (e *accessChangeValidator) HasRequiredInputs(ctx *providers.NodeContext,
 
 // buildPlan pairs every affected entity with every revoked scope, or declares that nothing is revoked.
 func (e *accessChangeValidator) buildPlan(change accessChange, inputs map[string]string,
-	target *revocation.AccessRevocationTarget) revocationPlan {
+	target *tidrevocation.AccessRevocationTarget) revocationPlan {
 	plan := revocationPlan{
 		Mode:     revocation.ModeBeforeAction,
 		Reason:   change.reason,
@@ -279,7 +280,7 @@ func (e *accessChangeValidator) buildPlan(change accessChange, inputs map[string
 
 // validateRoleAssignmentRemoval validates removing the assignee from the role.
 func (e *accessChangeValidator) validateRoleAssignmentRemoval(ctx context.Context,
-	inputs map[string]string) (*revocation.AccessRevocationTarget, *tidcommon.ServiceError, error) {
+	inputs map[string]string) (*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError, error) {
 	if e.assignments == nil {
 		return nil, nil, errors.New("role service is not configured")
 	}
@@ -290,7 +291,7 @@ func (e *accessChangeValidator) validateRoleAssignmentRemoval(ctx context.Contex
 
 // validateRoleDeletion validates deleting the role.
 func (e *accessChangeValidator) validateRoleDeletion(ctx context.Context,
-	inputs map[string]string) (*revocation.AccessRevocationTarget, *tidcommon.ServiceError, error) {
+	inputs map[string]string) (*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError, error) {
 	if e.roles == nil {
 		return nil, nil, errors.New("role service is not configured")
 	}
@@ -300,7 +301,7 @@ func (e *accessChangeValidator) validateRoleDeletion(ctx context.Context,
 
 // validateRolePermissionRemoval validates replacing the role's permissions with the supplied set.
 func (e *accessChangeValidator) validateRolePermissionRemoval(ctx context.Context,
-	inputs map[string]string) (*revocation.AccessRevocationTarget, *tidcommon.ServiceError, error) {
+	inputs map[string]string) (*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError, error) {
 	permissions, err := decodeRolePermissions(inputs[revocationInputPermissions])
 	if err != nil {
 		return nil, &ErrInvalidRolePermissions, nil
@@ -315,7 +316,7 @@ func (e *accessChangeValidator) validateRolePermissionRemoval(ctx context.Contex
 // validateRoleUnshare finds who loses the role's scopes in the organization unit the role is unshared from. The
 // sharing service has already decided the change may be made.
 func (e *accessChangeValidator) validateRoleUnshare(ctx context.Context,
-	inputs map[string]string) (*revocation.AccessRevocationTarget, *tidcommon.ServiceError, error) {
+	inputs map[string]string) (*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError, error) {
 	if e.roles == nil {
 		return nil, nil, errors.New("role service is not configured")
 	}
@@ -326,7 +327,7 @@ func (e *accessChangeValidator) validateRoleUnshare(ctx context.Context,
 // validateMandateRemoval finds what the assignee loses in the organization unit once a sharing policy stops
 // mandating the role there. The sharing service has already decided the change may be made.
 func (e *accessChangeValidator) validateMandateRemoval(ctx context.Context,
-	inputs map[string]string) (*revocation.AccessRevocationTarget, *tidcommon.ServiceError, error) {
+	inputs map[string]string) (*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError, error) {
 	if e.assignments == nil {
 		return nil, nil, errors.New("role assignment service is not configured")
 	}
@@ -337,7 +338,7 @@ func (e *accessChangeValidator) validateMandateRemoval(ctx context.Context,
 
 // validateGroupDeletion validates deleting the group.
 func (e *accessChangeValidator) validateGroupDeletion(ctx context.Context,
-	inputs map[string]string) (*revocation.AccessRevocationTarget, *tidcommon.ServiceError, error) {
+	inputs map[string]string) (*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError, error) {
 	if e.roles == nil {
 		return nil, nil, errors.New("role service is not configured")
 	}
@@ -347,7 +348,7 @@ func (e *accessChangeValidator) validateGroupDeletion(ctx context.Context,
 
 // validateGroupMembershipRemoval validates removing the member from the group.
 func (e *accessChangeValidator) validateGroupMembershipRemoval(ctx context.Context,
-	inputs map[string]string) (*revocation.AccessRevocationTarget, *tidcommon.ServiceError, error) {
+	inputs map[string]string) (*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError, error) {
 	if e.roles == nil {
 		return nil, nil, errors.New("role service is not configured")
 	}
@@ -358,7 +359,7 @@ func (e *accessChangeValidator) validateGroupMembershipRemoval(ctx context.Conte
 
 // validateActionDeletion validates deleting the action, which revokes its scope deployment-wide.
 func (e *accessChangeValidator) validateActionDeletion(ctx context.Context,
-	inputs map[string]string) (*revocation.AccessRevocationTarget, *tidcommon.ServiceError, error) {
+	inputs map[string]string) (*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError, error) {
 	if e.resources == nil {
 		return nil, nil, errors.New("resource service is not configured")
 	}

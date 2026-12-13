@@ -14,6 +14,7 @@ import (
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 )
 
 // compositeRoleStore implements a composite store that combines file-based (immutable) and
@@ -48,8 +49,8 @@ func (c *compositeRoleStore) GetRoleListCount(ctx context.Context) (int, error) 
 	roles, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		capCount(c.dbStore.GetRoleListCount),
 		capCount(c.fileStore.GetRoleListCount),
-		func(count int) ([]Role, error) { return c.dbStore.GetRoleList(ctx, count, 0) },
-		func(count int) ([]Role, error) { return c.fileStore.GetRoleList(ctx, count, 0) },
+		func(count int) ([]tidrole.Role, error) { return c.dbStore.GetRoleList(ctx, count, 0) },
+		func(count int) ([]tidrole.Role, error) { return c.fileStore.GetRoleList(ctx, count, 0) },
 		mergeRoles,
 		serverconst.MaxCompositeStoreRecords+1,
 		0,
@@ -66,7 +67,7 @@ func (c *compositeRoleStore) GetRoleListCount(ctx context.Context) (int, error) 
 }
 
 // GetRoleList retrieves roles from both stores and merges them.
-func (c *compositeRoleStore) GetRoleList(ctx context.Context, limit, offset int) ([]Role, error) {
+func (c *compositeRoleStore) GetRoleList(ctx context.Context, limit, offset int) ([]tidrole.Role, error) {
 	capCount := func(fn func(context.Context) (int, error)) func() (int, error) {
 		return func() (int, error) {
 			count, err := fn(ctx)
@@ -79,8 +80,8 @@ func (c *compositeRoleStore) GetRoleList(ctx context.Context, limit, offset int)
 	roles, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		capCount(c.dbStore.GetRoleListCount),
 		capCount(c.fileStore.GetRoleListCount),
-		func(count int) ([]Role, error) { return c.dbStore.GetRoleList(ctx, count, 0) },
-		func(count int) ([]Role, error) { return c.fileStore.GetRoleList(ctx, count, 0) },
+		func(count int) ([]tidrole.Role, error) { return c.dbStore.GetRoleList(ctx, count, 0) },
+		func(count int) ([]tidrole.Role, error) { return c.fileStore.GetRoleList(ctx, count, 0) },
 		mergeRoles,
 		limit,
 		offset,
@@ -110,8 +111,8 @@ func (c *compositeRoleStore) GetRoleListCountByOUID(ctx context.Context, ouID st
 	roles, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		capCount(c.dbStore.GetRoleListCountByOUID),
 		capCount(c.fileStore.GetRoleListCountByOUID),
-		func(count int) ([]Role, error) { return c.dbStore.GetRoleListByOUID(ctx, ouID, count, 0) },
-		func(count int) ([]Role, error) { return c.fileStore.GetRoleListByOUID(ctx, ouID, count, 0) },
+		func(count int) ([]tidrole.Role, error) { return c.dbStore.GetRoleListByOUID(ctx, ouID, count, 0) },
+		func(count int) ([]tidrole.Role, error) { return c.fileStore.GetRoleListByOUID(ctx, ouID, count, 0) },
 		mergeRoles,
 		serverconst.MaxCompositeStoreRecords+1,
 		0,
@@ -149,12 +150,14 @@ func (c *compositeRoleStore) GetRoleListCountByProject(ctx context.Context, proj
 // ones an organization unit owns when ouID is set.
 func (c *compositeRoleStore) GetRoleListByProject(
 	ctx context.Context, projectID, ouID string, limit, offset int,
-) ([]Role, error) {
+) ([]tidrole.Role, error) {
 	roles, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		func() (int, error) { return c.dbStore.GetRoleListCountByProject(ctx, projectID, ouID) },
 		func() (int, error) { return c.fileStore.GetRoleListCountByProject(ctx, projectID, ouID) },
-		func(count int) ([]Role, error) { return c.dbStore.GetRoleListByProject(ctx, projectID, ouID, count, 0) },
-		func(count int) ([]Role, error) {
+		func(count int) ([]tidrole.Role, error) {
+			return c.dbStore.GetRoleListByProject(ctx, projectID, ouID, count, 0)
+		},
+		func(count int) ([]tidrole.Role, error) {
 			return c.fileStore.GetRoleListByProject(ctx, projectID, ouID, count, 0)
 		},
 		mergeRoles,
@@ -175,7 +178,7 @@ func (c *compositeRoleStore) GetRoleListByProject(
 // and merges them.
 func (c *compositeRoleStore) GetRoleListByOUID(
 	ctx context.Context, ouID string, limit, offset int,
-) ([]Role, error) {
+) ([]tidrole.Role, error) {
 	capCount := func(fn func(context.Context, string) (int, error)) func() (int, error) {
 		return func() (int, error) {
 			count, err := fn(ctx, ouID)
@@ -188,8 +191,8 @@ func (c *compositeRoleStore) GetRoleListByOUID(
 	roles, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		capCount(c.dbStore.GetRoleListCountByOUID),
 		capCount(c.fileStore.GetRoleListCountByOUID),
-		func(count int) ([]Role, error) { return c.dbStore.GetRoleListByOUID(ctx, ouID, count, 0) },
-		func(count int) ([]Role, error) { return c.fileStore.GetRoleListByOUID(ctx, ouID, count, 0) },
+		func(count int) ([]tidrole.Role, error) { return c.dbStore.GetRoleListByOUID(ctx, ouID, count, 0) },
+		func(count int) ([]tidrole.Role, error) { return c.fileStore.GetRoleListByOUID(ctx, ouID, count, 0) },
 		mergeRoles,
 		limit,
 		offset,
@@ -205,19 +208,19 @@ func (c *compositeRoleStore) GetRoleListByOUID(
 }
 
 // CreateRole creates a new role in the database store only.
-func (c *compositeRoleStore) CreateRole(ctx context.Context, id string, role RoleCreationDetail) error {
+func (c *compositeRoleStore) CreateRole(ctx context.Context, id string, role tidrole.RoleCreationDetail) error {
 	return c.dbStore.CreateRole(ctx, id, role)
 }
 
 // GetRole retrieves a role from either store.
 // Checks database store first, then falls back to file store.
-func (c *compositeRoleStore) GetRole(ctx context.Context, id string) (RoleWithPermissions, error) {
+func (c *compositeRoleStore) GetRole(ctx context.Context, id string) (tidrole.RoleWithPermissions, error) {
 	role, err := declarativeresource.CompositeGetHelper(
-		func() (*RoleWithPermissions, error) {
+		func() (*tidrole.RoleWithPermissions, error) {
 			r, err := c.dbStore.GetRole(ctx, id)
 			return &r, err
 		},
-		func() (*RoleWithPermissions, error) {
+		func() (*tidrole.RoleWithPermissions, error) {
 			r, err := c.fileStore.GetRole(ctx, id)
 			return &r, err
 		},
@@ -226,13 +229,13 @@ func (c *compositeRoleStore) GetRole(ctx context.Context, id string) (RoleWithPe
 	if role != nil {
 		return *role, err
 	}
-	return RoleWithPermissions{}, err
+	return tidrole.RoleWithPermissions{}, err
 }
 
 // GetRolesByNames returns roles matching the given names from both stores. Unlike an ID lookup, a
 // name is not unique across organization units, so both stores are always queried in full rather than
 // stopping once a name is found in one of them.
-func (c *compositeRoleStore) GetRolesByNames(ctx context.Context, names []string) ([]Role, error) {
+func (c *compositeRoleStore) GetRolesByNames(ctx context.Context, names []string) ([]tidrole.Role, error) {
 	dbRoles, err := c.dbStore.GetRolesByNames(ctx, names)
 	if err != nil {
 		return nil, err
@@ -247,7 +250,7 @@ func (c *compositeRoleStore) GetRolesByNames(ctx context.Context, names []string
 }
 
 // GetRolesByIDs retrieves the roles with the given IDs from both stores.
-func (c *compositeRoleStore) GetRolesByIDs(ctx context.Context, ids []string) ([]Role, error) {
+func (c *compositeRoleStore) GetRolesByIDs(ctx context.Context, ids []string) ([]tidrole.Role, error) {
 	dbRoles, err := c.dbStore.GetRolesByIDs(ctx, ids)
 	if err != nil {
 		return nil, err
@@ -285,7 +288,7 @@ func (c *compositeRoleStore) GetRoleAssignments(
 	ctx context.Context,
 	id, ouID string,
 	limit, offset int,
-) ([]RoleAssignment, error) {
+) ([]tidrole.RoleAssignment, error) {
 	return c.getCompositeAssignments(ctx, id, limit, offset,
 		func(ctx context.Context, id string) (int, error) {
 			return c.dbStore.GetRoleAssignmentsCount(ctx, id, ouID)
@@ -293,10 +296,10 @@ func (c *compositeRoleStore) GetRoleAssignments(
 		func(ctx context.Context, id string) (int, error) {
 			return c.fileStore.GetRoleAssignmentsCount(ctx, id, ouID)
 		},
-		func(count int) ([]RoleAssignment, error) {
+		func(count int) ([]tidrole.RoleAssignment, error) {
 			return c.dbStore.GetRoleAssignments(ctx, id, ouID, count, 0)
 		},
-		func(count int) ([]RoleAssignment, error) {
+		func(count int) ([]tidrole.RoleAssignment, error) {
 			return c.fileStore.GetRoleAssignments(ctx, id, ouID, count, 0)
 		},
 	)
@@ -308,7 +311,7 @@ func (c *compositeRoleStore) GetRoleAssignmentsByType(
 	id, ouID string,
 	limit, offset int,
 	assigneeType string,
-) ([]RoleAssignment, error) {
+) ([]tidrole.RoleAssignment, error) {
 	return c.getCompositeAssignments(ctx, id, limit, offset,
 		func(ctx context.Context, id string) (int, error) {
 			return c.dbStore.GetRoleAssignmentsCountByType(ctx, id, ouID, assigneeType)
@@ -316,10 +319,10 @@ func (c *compositeRoleStore) GetRoleAssignmentsByType(
 		func(ctx context.Context, id string) (int, error) {
 			return c.fileStore.GetRoleAssignmentsCountByType(ctx, id, ouID, assigneeType)
 		},
-		func(count int) ([]RoleAssignment, error) {
+		func(count int) ([]tidrole.RoleAssignment, error) {
 			return c.dbStore.GetRoleAssignmentsByType(ctx, id, ouID, count, 0, assigneeType)
 		},
-		func(count int) ([]RoleAssignment, error) {
+		func(count int) ([]tidrole.RoleAssignment, error) {
 			return c.fileStore.GetRoleAssignmentsByType(ctx, id, ouID, count, 0, assigneeType)
 		},
 	)
@@ -331,8 +334,8 @@ func (c *compositeRoleStore) getCompositeAssignments(
 	id string,
 	limit, offset int,
 	dbCountFn, fileCountFn func(context.Context, string) (int, error),
-	dbListFn, fileListFn func(int) ([]RoleAssignment, error),
-) ([]RoleAssignment, error) {
+	dbListFn, fileListFn func(int) ([]tidrole.RoleAssignment, error),
+) ([]tidrole.RoleAssignment, error) {
 	assignments, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		func() (int, error) { return dbCountFn(ctx, id) },
 		func() (int, error) { return fileCountFn(ctx, id) },
@@ -361,10 +364,10 @@ func (c *compositeRoleStore) GetRoleAssignmentsCount(ctx context.Context, id, ou
 		func(ctx context.Context, id string) (int, error) {
 			return c.fileStore.GetRoleAssignmentsCount(ctx, id, ouID)
 		},
-		func(count int) ([]RoleAssignment, error) {
+		func(count int) ([]tidrole.RoleAssignment, error) {
 			return c.dbStore.GetRoleAssignments(ctx, id, ouID, count, 0)
 		},
-		func(count int) ([]RoleAssignment, error) {
+		func(count int) ([]tidrole.RoleAssignment, error) {
 			return c.fileStore.GetRoleAssignments(ctx, id, ouID, count, 0)
 		},
 	)
@@ -381,10 +384,10 @@ func (c *compositeRoleStore) GetRoleAssignmentsCountByType(
 		func(ctx context.Context, id string) (int, error) {
 			return c.fileStore.GetRoleAssignmentsCountByType(ctx, id, ouID, assigneeType)
 		},
-		func(count int) ([]RoleAssignment, error) {
+		func(count int) ([]tidrole.RoleAssignment, error) {
 			return c.dbStore.GetRoleAssignmentsByType(ctx, id, ouID, count, 0, assigneeType)
 		},
-		func(count int) ([]RoleAssignment, error) {
+		func(count int) ([]tidrole.RoleAssignment, error) {
 			return c.fileStore.GetRoleAssignmentsByType(ctx, id, ouID, count, 0, assigneeType)
 		},
 	)
@@ -395,7 +398,7 @@ func (c *compositeRoleStore) getCompositeAssignmentsCount(
 	ctx context.Context,
 	id string,
 	dbCountFn, fileCountFn func(context.Context, string) (int, error),
-	dbListFn, fileListFn func(int) ([]RoleAssignment, error),
+	dbListFn, fileListFn func(int) ([]tidrole.RoleAssignment, error),
 ) (int, error) {
 	assignments, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		func() (int, error) { return dbCountFn(ctx, id) },
@@ -427,7 +430,7 @@ func (c *compositeRoleStore) getCompositeAssignmentsCount(
 
 // UpdateRole updates a role in the database store only.
 // Immutability checks are handled at the service layer.
-func (c *compositeRoleStore) UpdateRole(ctx context.Context, id string, role RoleUpdateDetail) error {
+func (c *compositeRoleStore) UpdateRole(ctx context.Context, id string, role tidrole.RoleUpdateDetail) error {
 	return c.dbStore.UpdateRole(ctx, id, role)
 }
 
@@ -439,13 +442,19 @@ func (c *compositeRoleStore) DeleteRole(ctx context.Context, id string) error {
 
 // DeleteAssignmentsByRoleID deletes all assignments for a role from the database store only, returning
 // the ones it removed. File-based assignments are declarative and are never removed.
-func (c *compositeRoleStore) DeleteAssignmentsByRoleID(ctx context.Context, id string) ([]RoleAssignment, error) {
+func (c *compositeRoleStore) DeleteAssignmentsByRoleID(
+	ctx context.Context,
+	id string,
+) ([]tidrole.RoleAssignment, error) {
 	return c.dbStore.DeleteAssignmentsByRoleID(ctx, id)
 }
 
 // DeleteAssignmentsInOU deletes the assignments made in one organization unit from the database
 // store only. A declared assignment is made in the role's owner, which never loses sight of it.
-func (c *compositeRoleStore) DeleteAssignmentsInOU(ctx context.Context, id, ouID string) ([]RoleAssignment, error) {
+func (c *compositeRoleStore) DeleteAssignmentsInOU(
+	ctx context.Context,
+	id, ouID string,
+) ([]tidrole.RoleAssignment, error) {
 	return c.dbStore.DeleteAssignmentsInOU(ctx, id, ouID)
 }
 
@@ -467,13 +476,13 @@ func (c *compositeRoleStore) HasAssigneeAssignments(
 
 // GetReferencedPermissions returns the permissions referenced by database-backed roles only.
 // Declarative roles are immutable, so their permissions are never pruned.
-func (c *compositeRoleStore) GetReferencedPermissions(ctx context.Context) ([]ResourcePermissions, error) {
+func (c *compositeRoleStore) GetReferencedPermissions(ctx context.Context) ([]tidrole.ResourcePermissions, error) {
 	return c.dbStore.GetReferencedPermissions(ctx)
 }
 
 // GetRolesByPermission returns the roles that grant a permission on a resource server, from both stores.
 func (c *compositeRoleStore) GetRolesByPermission(
-	ctx context.Context, resourceServerID, permission string) ([]Role, error) {
+	ctx context.Context, resourceServerID, permission string) ([]tidrole.Role, error) {
 	dbRoles, err := c.dbStore.GetRolesByPermission(ctx, resourceServerID, permission)
 	if err != nil {
 		return nil, err
@@ -494,18 +503,26 @@ func (c *compositeRoleStore) DeleteRolePermission(
 }
 
 // AddAssignments adds assignments to a role in the database store only.
-func (c *compositeRoleStore) AddAssignments(ctx context.Context, id string, assignments []RoleAssignment) error {
+func (c *compositeRoleStore) AddAssignments(
+	ctx context.Context,
+	id string,
+	assignments []tidrole.RoleAssignment,
+) error {
 	return c.dbStore.AddAssignments(ctx, id, assignments)
 }
 
 // RemoveAssignments removes assignments from a role in the database store only.
-func (c *compositeRoleStore) RemoveAssignments(ctx context.Context, id string, assignments []RoleAssignment) error {
+func (c *compositeRoleStore) RemoveAssignments(
+	ctx context.Context,
+	id string,
+	assignments []tidrole.RoleAssignment,
+) error {
 	return c.dbStore.RemoveAssignments(ctx, id, assignments)
 }
 
 // AddMandatedAssignments adds a mandated assignment in the database store only.
 func (c *compositeRoleStore) AddMandatedAssignments(
-	ctx context.Context, policyID, roleID, ouID string, assignee RoleAssignment) error {
+	ctx context.Context, policyID, roleID, ouID string, assignee tidrole.RoleAssignment) error {
 	return c.dbStore.AddMandatedAssignments(ctx, policyID, roleID, ouID, assignee)
 }
 
@@ -528,21 +545,21 @@ func (c *compositeRoleStore) ListMandatedRoleUnits(ctx context.Context) ([]Manda
 
 // ListMandatedAssignmentsForRole lists the mandated assignments of a role from the database store only.
 func (c *compositeRoleStore) ListMandatedAssignmentsForRole(
-	ctx context.Context, roleID, ouID string) ([]RoleAssignment, error) {
+	ctx context.Context, roleID, ouID string) ([]tidrole.RoleAssignment, error) {
 	return c.dbStore.ListMandatedAssignmentsForRole(ctx, roleID, ouID)
 }
 
 // ListMandatedAssignmentsOfAssignee lists the role's mandated assignments to the assignee from the database store
 // only.
 func (c *compositeRoleStore) ListMandatedAssignmentsOfAssignee(
-	ctx context.Context, roleID, ouID, assigneeID string) ([]RoleAssignment, error) {
+	ctx context.Context, roleID, ouID, assigneeID string) ([]tidrole.RoleAssignment, error) {
 	return c.dbStore.ListMandatedAssignmentsOfAssignee(ctx, roleID, ouID, assigneeID)
 }
 
 // GetDirectAssignments returns the direct assignments of the role in ouID to any of assigneeIDs from
 // both stores.
 func (c *compositeRoleStore) GetDirectAssignments(
-	ctx context.Context, roleID, ouID string, assigneeIDs []string) ([]RoleAssignment, error) {
+	ctx context.Context, roleID, ouID string, assigneeIDs []string) ([]tidrole.RoleAssignment, error) {
 	dbAssignments, err := c.dbStore.GetDirectAssignments(ctx, roleID, ouID, assigneeIDs)
 	if err != nil {
 		return nil, err
@@ -729,9 +746,9 @@ func (c *compositeRoleStore) crossStoreAuthorizedPermissions(
 // assignment was added at runtime. The third case is why no single store can answer this.
 func (c *compositeRoleStore) GetAllPermissionsForAssignees(
 	ctx context.Context, entityID string, groupIDs []string,
-) (map[string][]ResourcePermissions, error) {
+) (map[string][]tidrole.ResourcePermissions, error) {
 	if entityID == "" && len(groupIDs) == 0 {
-		return map[string][]ResourcePermissions{}, nil
+		return map[string][]tidrole.ResourcePermissions{}, nil
 	}
 
 	dbPerms, err := c.dbStore.GetAllPermissionsForAssignees(ctx, entityID, groupIDs)
@@ -779,7 +796,7 @@ func (c *compositeRoleStore) GetEntityRoleAssignmentOUIDs(
 // are unknown.
 func (c *compositeRoleStore) crossStoreAllPermissions(
 	ctx context.Context, entityID string, groupIDs []string,
-) (map[string][]ResourcePermissions, error) {
+) (map[string][]tidrole.ResourcePermissions, error) {
 	ouIDsByRole, err := c.dbStore.GetEntityRoleAssignmentOUIDs(ctx, entityID, groupIDs)
 	if err != nil {
 		return nil, err
@@ -904,9 +921,9 @@ func (c *compositeRoleStore) IsRoleDeclarative(ctx context.Context, roleID strin
 
 // mergeRoles deduplicates and merges roles from database and file stores.
 // Database roles take precedence over file-based roles with the same ID.
-func mergeRoles(dbRoles, fileRoles []Role) []Role {
+func mergeRoles(dbRoles, fileRoles []tidrole.Role) []tidrole.Role {
 	seen := make(map[string]bool)
-	result := make([]Role, 0, len(dbRoles)+len(fileRoles))
+	result := make([]tidrole.Role, 0, len(dbRoles)+len(fileRoles))
 
 	// Add database roles first (they take precedence) - mark as mutable (IsReadOnly=false)
 	for i := range dbRoles {
@@ -929,9 +946,9 @@ func mergeRoles(dbRoles, fileRoles []Role) []Role {
 
 // mergeAssignments deduplicates and merges assignments from database and file stores.
 // Database assignments take precedence over file-based assignments with the same ID and type.
-func mergeAssignments(dbAssignments, fileAssignments []RoleAssignment) []RoleAssignment {
+func mergeAssignments(dbAssignments, fileAssignments []tidrole.RoleAssignment) []tidrole.RoleAssignment {
 	seen := make(map[string]bool)
-	result := make([]RoleAssignment, 0, len(dbAssignments)+len(fileAssignments))
+	result := make([]tidrole.RoleAssignment, 0, len(dbAssignments)+len(fileAssignments))
 
 	// Add database assignments first (they take precedence). A mandated one is keyed apart, so it never
 	// hides a declared direct assignment of the same assignee.

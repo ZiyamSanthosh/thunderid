@@ -19,13 +19,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
-	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
-	"github.com/thunder-id/thunderid/internal/system/export"
 	syshttp "github.com/thunder-id/thunderid/internal/system/http"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // fakeVersionStore holds versions and applied state in memory.
@@ -440,9 +440,9 @@ func (f *fakeVersionStore) DeleteMasters(_ context.Context, gatewayID string) er
 
 // fakeExporter answers a capture with canned files, and a value capture with canned values.
 type fakeExporter struct {
-	response *export.ExportResponse
+	response *tidexport.ExportResponse
 	err      *tidcommon.ServiceError
-	asked    *export.ExportRequest
+	asked    *tidexport.ExportRequest
 	// askedAsRuntime records whether the last export was read as the runtime.
 	askedAsRuntime bool
 
@@ -461,7 +461,7 @@ type valuesRequest struct {
 }
 
 func (f *fakeExporter) ReadResources(ctx context.Context,
-	request *export.ExportRequest) (*export.ExportResponse, *tidcommon.ServiceError) {
+	request *tidexport.ExportRequest) (*tidexport.ExportResponse, *tidcommon.ServiceError) {
 	f.asked = request
 	f.askedAsRuntime = security.IsRuntimeContext(ctx)
 	return f.response, f.err
@@ -555,13 +555,13 @@ func application(id, clientSecret, description string) string {
 		"\ninboundAuthConfig:\n  - type: oauth2\n    config:\n      clientSecret: " + clientSecret
 }
 
-func exportOf(env string, ids ...string) *export.ExportResponse {
-	response := &export.ExportResponse{}
+func exportOf(env string, ids ...string) *tidexport.ExportResponse {
+	response := &tidexport.ExportResponse{}
 	for _, id := range ids {
-		response.Files = append(response.Files, export.ExportFile{Content: unit(id)})
+		response.Files = append(response.Files, tidexport.ExportFile{Content: unit(id)})
 	}
 	if env != "" {
-		response.EnvFile = &export.EnvironmentFile{Content: env}
+		response.EnvFile = &tidexport.EnvironmentFile{Content: env}
 	}
 	return response
 }
@@ -578,12 +578,12 @@ type versionFixture struct {
 // newVersionFixture builds a service administering one registered gateway, gw-1, whose key is sealed.
 func newVersionFixture(t *testing.T) *versionFixture {
 	t.Helper()
-	cmodels.SetConfigCryptoProvider(reversingCrypto{})
-	t.Cleanup(func() { cmodels.SetConfigCryptoProvider(nil) })
+	providers.SetConfigCryptoProvider(reversingCrypto{})
+	t.Cleanup(func() { providers.SetConfigCryptoProvider(nil) })
 
-	property, err := cmodels.NewProperty("key", "the-key", true)
+	property, err := providers.NewProperty("key", "the-key", true)
 	require.NoError(t, err)
-	sealedKey, err := cmodels.SerializePropertiesToJSONArray([]cmodels.Property{*property})
+	sealedKey, err := providers.SerializePropertiesToJSONArray([]providers.Property{*property})
 	require.NoError(t, err)
 
 	f := &versionFixture{
@@ -633,7 +633,7 @@ func TestACaptureSealsTheValuesItCarries(t *testing.T) {
 	v, svcErr := f.svc.Capture(context.Background(), CaptureRequest{})
 
 	require.Nil(t, svcErr)
-	properties, err := cmodels.DeserializePropertiesFromJSON(f.versions.versions[0].variables)
+	properties, err := providers.DeserializePropertiesFromJSON(f.versions.versions[0].variables)
 	require.NoError(t, err)
 	require.Len(t, properties, 1)
 	assert.True(t, properties[0].IsSecret(), "a version's values were not sealed as a secret")
@@ -963,14 +963,14 @@ func TestAVersionIsNamedByAPrefixOfItsHash(t *testing.T) {
 func TestACaptureSkipsWhatTheExportCouldNotWrite(t *testing.T) {
 	f := newVersionFixture(t)
 	f.exporter.response = exportOf("", "ou-a")
-	failed := declarativeresource.ExportError{ResourceType: "user", ResourceID: "user-1", Error: "Missing username"}
-	f.exporter.response.Summary = &export.ExportSummary{Errors: []declarativeresource.ExportError{failed}}
+	failed := tidservices.ExportError{ResourceType: "user", ResourceID: "user-1", Error: "Missing username"}
+	f.exporter.response.Summary = &tidexport.ExportSummary{Errors: []tidservices.ExportError{failed}}
 
 	v, svcErr := f.svc.Capture(context.Background(), CaptureRequest{})
 
 	require.Nil(t, svcErr)
 	assert.Contains(t, v.Resources, "ou-a")
-	assert.Equal(t, []declarativeresource.ExportError{failed}, v.Skipped)
+	assert.Equal(t, []tidservices.ExportError{failed}, v.Skipped)
 	require.Len(t, f.versions.versions, 1)
 }
 
@@ -1463,8 +1463,10 @@ func TestAStoreFailureIsAnInternalErrorForEveryRead(t *testing.T) {
 // captureReferring captures one application that names a variable and a secret held by the gateway.
 func (f *versionFixture) captureReferring(t *testing.T) {
 	t.Helper()
-	f.exporter.response = &export.ExportResponse{Files: []export.ExportFile{{Content: "resource_type: application\n" +
-		"id: app-1\nname: app\nclient_id: var:APP_CLIENT_ID\nclient_secret: \"sec:APP_SECRET\"\n"}}}
+	f.exporter.response = &tidexport.ExportResponse{
+		Files: []tidexport.ExportFile{{Content: "resource_type: application\n" +
+			"id: app-1\nname: app\nclient_id: var:APP_CLIENT_ID\nclient_secret: \"sec:APP_SECRET\"\n"}},
+	}
 	_, svcErr := f.svc.Capture(context.Background(), CaptureRequest{})
 	require.Nil(t, svcErr)
 }
@@ -1562,9 +1564,11 @@ func TestApplyReportsAnotherApplyFinishingFirst(t *testing.T) {
 // reading it keeps no version.
 func TestTheCurrentConfigurationSaysWhereItRefersToValuesWithoutCapturing(t *testing.T) {
 	f := newVersionFixture(t)
-	f.exporter.response = &export.ExportResponse{Files: []export.ExportFile{{Content: "resource_type: application\n" +
-		"id: app-1\nname: Orders\nclientId: var:APPLICATION_ORDERS_CLIENT_ID\nredirectUris:\n" +
-		"  - var:APPLICATION_ORDERS_REDIRECT_URIS"}}}
+	f.exporter.response = &tidexport.ExportResponse{
+		Files: []tidexport.ExportFile{{Content: "resource_type: application\n" +
+			"id: app-1\nname: Orders\nclientId: var:APPLICATION_ORDERS_CLIENT_ID\nredirectUris:\n" +
+			"  - var:APPLICATION_ORDERS_REDIRECT_URIS"}},
+	}
 
 	v, svcErr := f.svc.GetVersion(context.Background(), " current ")
 
@@ -1637,7 +1641,7 @@ func TestAVersionAGatewayRunsStaysSettled(t *testing.T) {
 // An apply refused for a value the gateway lacks sent nothing either, so the version is current again.
 func TestAnApplyRefusedForMissingValuesLeavesTheVersionCurrent(t *testing.T) {
 	f := newVersionFixture(t)
-	f.exporter.response = &export.ExportResponse{Files: []export.ExportFile{
+	f.exporter.response = &tidexport.ExportResponse{Files: []tidexport.ExportFile{
 		{Content: "resource_type: application\nid: app-1\nname: app\nclient_id: var:APP_CLIENT_ID\n"},
 	}}
 	_, svcErr := f.svc.Capture(context.Background(), CaptureRequest{Current: true})
@@ -1647,7 +1651,7 @@ func TestAnApplyRefusedForMissingValuesLeavesTheVersionCurrent(t *testing.T) {
 	require.NotNil(t, svcErr)
 	assert.Equal(t, ErrorMissingValues.Code, svcErr.Code)
 
-	f.exporter.response = &export.ExportResponse{Files: []export.ExportFile{
+	f.exporter.response = &tidexport.ExportResponse{Files: []tidexport.ExportFile{
 		{Content: "resource_type: application\nid: app-1\nname: renamed\nclient_id: var:APP_CLIENT_ID\n"},
 	}}
 	replaced, svcErr := f.svc.Capture(context.Background(), CaptureRequest{Current: true})
@@ -1659,7 +1663,7 @@ func TestAnApplyRefusedForMissingValuesLeavesTheVersionCurrent(t *testing.T) {
 // gateway, so a capture refuses it first, naming where the secret stands, and keeps no version.
 func TestACaptureRefusesASecretOutsideACredentialField(t *testing.T) {
 	f := newVersionFixture(t)
-	f.exporter.response = &export.ExportResponse{Files: []export.ExportFile{
+	f.exporter.response = &tidexport.ExportResponse{Files: []tidexport.ExportFile{
 		{Content: application("app-1", "sec:APP_SECRET", "sec:APP_SECRET")},
 		{Content: unit("ou-a")},
 	}}
@@ -1827,14 +1831,14 @@ func TestAnApplyRemovingManyResourcesNeedsConfirmation(t *testing.T) {
 }
 
 // flowsWithPolicy exports one flow per id, each carrying an owner sharing policy when shared is true.
-func flowsWithPolicy(shared bool, ids ...string) *export.ExportResponse {
-	response := &export.ExportResponse{}
+func flowsWithPolicy(shared bool, ids ...string) *tidexport.ExportResponse {
+	response := &tidexport.ExportResponse{}
 	for _, id := range ids {
 		content := "resource_type: flow\nid: " + id + "\nname: " + id + "\nouId: ou-owner\n"
 		if shared {
 			content += "sharingPolicies:\n  - childUnits:\n      mode: all\n"
 		}
-		response.Files = append(response.Files, export.ExportFile{Content: content})
+		response.Files = append(response.Files, tidexport.ExportFile{Content: content})
 	}
 	return response
 }

@@ -10,15 +10,16 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	syshttp "github.com/thunder-id/thunderid/internal/system/http"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 type CustomClientTestSuite struct {
@@ -49,11 +50,11 @@ func (suite *CustomClientTestSuite) SetupSuite() {
 	}
 }
 
-func (suite *CustomClientTestSuite) getValidCustomSenderJSON() common.NotificationSenderDTO {
-	return common.NotificationSenderDTO{
+func (suite *CustomClientTestSuite) getValidCustomSenderJSON() tidnotificationsender.NotificationSenderDTO {
+	return tidnotificationsender.NotificationSenderDTO{
 		Name:     "Test Custom",
-		Provider: common.NotificationProviderTypeCustom,
-		Properties: []cmodels.Property{
+		Provider: tidnotificationsender.NotificationProviderTypeCustom,
+		Properties: []providers.Property{
 			createProperty("url", "https://api.example.com/sms", false),
 			createProperty("http_method", "POST", false),
 			createProperty("content_type", "JSON", false),
@@ -63,11 +64,11 @@ func (suite *CustomClientTestSuite) getValidCustomSenderJSON() common.Notificati
 	}
 }
 
-func (suite *CustomClientTestSuite) getValidCustomSenderFORM() common.NotificationSenderDTO {
-	return common.NotificationSenderDTO{
+func (suite *CustomClientTestSuite) getValidCustomSenderFORM() tidnotificationsender.NotificationSenderDTO {
+	return tidnotificationsender.NotificationSenderDTO{
 		Name:     "Test Custom Form",
-		Provider: common.NotificationProviderTypeCustom,
-		Properties: []cmodels.Property{
+		Provider: tidnotificationsender.NotificationProviderTypeCustom,
+		Properties: []providers.Property{
 			createProperty("url", "https://api.example.com/sms", false),
 			createProperty("http_method", "POST", false),
 			createProperty("content_type", "FORM", false),
@@ -378,10 +379,10 @@ func (suite *CustomClientTestSuite) TestSendSMSRequestBody() {
 			}))
 			defer server.Close()
 
-			client, err := newCustomClient(context.Background(), common.NotificationSenderDTO{
+			client, err := newCustomClient(context.Background(), tidnotificationsender.NotificationSenderDTO{
 				Name:     "Test Custom",
-				Provider: common.NotificationProviderTypeCustom,
-				Properties: []cmodels.Property{
+				Provider: tidnotificationsender.NotificationProviderTypeCustom,
+				Properties: []providers.Property{
 					createProperty("url", server.URL, false),
 					createProperty("http_method", "POST", false),
 					createProperty("content_type", test.contentType, false),
@@ -445,10 +446,10 @@ func (suite *CustomClientTestSuite) TestSendSMS_NetworkError() {
 }
 
 func (suite *CustomClientTestSuite) TestSendSMS_UnsupportedContentType() {
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		Name:     "Test Custom",
-		Provider: common.NotificationProviderTypeCustom,
-		Properties: []cmodels.Property{
+		Provider: tidnotificationsender.NotificationProviderTypeCustom,
+		Properties: []providers.Property{
 			createProperty("url", "https://api.example.com/sms", false),
 			createProperty("http_method", "POST", false),
 			createProperty("content_type", "XML", false),
@@ -479,10 +480,10 @@ func (suite *CustomClientTestSuite) TestNewCustomClient_WithUnknownProperty() {
 }
 
 func (suite *CustomClientTestSuite) TestNewCustomClient_InvalidAPIKeyHeaders() {
-	sender := common.NotificationSenderDTO{
+	sender := tidnotificationsender.NotificationSenderDTO{
 		Name:     "Test Custom",
-		Provider: common.NotificationProviderTypeCustom,
-		Properties: []cmodels.Property{
+		Provider: tidnotificationsender.NotificationProviderTypeCustom,
+		Properties: []providers.Property{
 			createProperty("url", "https://api.example.com/sms", false),
 			createProperty("http_method", "POST", false),
 			createProperty("content_type", "JSON", false),
@@ -500,10 +501,10 @@ func (suite *CustomClientTestSuite) TestNewCustomClient_InvalidAPIKeyHeaders() {
 // guardTestClient builds a custom client with clients, pointed at url.
 func (suite *CustomClientTestSuite) guardTestClient(clients syshttp.OutboundClientFactoryInterface,
 	url string) MessageClientInterface {
-	client, err := newCustomClient(context.Background(), common.NotificationSenderDTO{
+	client, err := newCustomClient(context.Background(), tidnotificationsender.NotificationSenderDTO{
 		Name:     "custom",
-		Provider: common.NotificationProviderTypeCustom,
-		Properties: []cmodels.Property{
+		Provider: tidnotificationsender.NotificationProviderTypeCustom,
+		Properties: []providers.Property{
 			createProperty(common.CustomPropKeyURL, url, false),
 			createProperty(common.CustomPropKeyHTTPMethod, "POST", false),
 			createProperty(common.CustomPropKeyContentType, "JSON", false),

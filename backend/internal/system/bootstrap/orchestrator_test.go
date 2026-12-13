@@ -10,27 +10,27 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/thunder-id/thunderid/internal/system/importer"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
 // stubImportService records the request it receives and returns a configured result.
 type stubImportService struct {
 	called      bool
-	lastRequest *importer.ImportRequest
-	response    *importer.ImportResponse
+	lastRequest *tidimporter.ImportRequest
+	response    *tidimporter.ImportResponse
 	err         *tidcommon.ServiceError
 }
 
-func (s *stubImportService) ImportResources(_ context.Context, request *importer.ImportRequest) (
-	*importer.ImportResponse, *tidcommon.ServiceError) {
+func (s *stubImportService) ImportResources(_ context.Context, request *tidimporter.ImportRequest) (
+	*tidimporter.ImportResponse, *tidcommon.ServiceError) {
 	s.called = true
 	s.lastRequest = request
 	return s.response, s.err
 }
 
-func (s *stubImportService) DeleteResource(_ context.Context, _ *importer.DeleteResourceRequest) (
-	*importer.DeleteResourceResponse, *tidcommon.ServiceError) {
+func (s *stubImportService) DeleteResource(_ context.Context, _ *tidimporter.DeleteResourceRequest) (
+	*tidimporter.DeleteResourceResponse, *tidcommon.ServiceError) {
 	return nil, nil
 }
 
@@ -41,8 +41,8 @@ func writeFile(t *testing.T, dir, name, content string) {
 	}
 }
 
-func okResponse(imported int) *importer.ImportResponse {
-	return &importer.ImportResponse{Summary: &importer.ImportSummary{Imported: imported}}
+func okResponse(imported int) *tidimporter.ImportResponse {
+	return &tidimporter.ImportResponse{Summary: &tidimporter.ImportSummary{Imported: imported}}
 }
 
 func TestRun_AppliesBundleWithEnvSubstitutionAndOptions(t *testing.T) {
@@ -112,9 +112,9 @@ func TestRun_PropagatesItemFailure(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "a.yaml", "# resource_type: organization_unit\nhandle: default\nname: Default\n")
 
-	stub := &stubImportService{response: &importer.ImportResponse{
-		Summary: &importer.ImportSummary{Imported: 0, Failed: 1},
-		Results: []importer.ImportItemOutcome{{
+	stub := &stubImportService{response: &tidimporter.ImportResponse{
+		Summary: &tidimporter.ImportSummary{Imported: 0, Failed: 1},
+		Results: []tidimporter.ImportItemOutcome{{
 			ResourceType: "organization_unit", ResourceName: "default", Status: "failed",
 			Code: "OU-1", Message: "boom",
 		}},

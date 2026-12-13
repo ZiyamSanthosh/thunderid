@@ -9,6 +9,7 @@ import (
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
+	tididp "github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -41,7 +42,7 @@ func (c *compositeIDPStore) CreateIdentityProvider(ctx context.Context, idp prov
 
 // GetIdentityProviderList retrieves identity providers from both stores and merges the results.
 // Database IDPs are marked as mutable (IsReadOnly=false), file-based IDPs as immutable (IsReadOnly=true).
-func (c *compositeIDPStore) GetIdentityProviderList(ctx context.Context) ([]BasicIDPDTO, error) {
+func (c *compositeIDPStore) GetIdentityProviderList(ctx context.Context) ([]tididp.BasicIDPDTO, error) {
 	dbCount, err := c.dbStore.GetIdentityProviderListCount(ctx)
 	if err != nil {
 		return nil, err
@@ -56,8 +57,8 @@ func (c *compositeIDPStore) GetIdentityProviderList(ctx context.Context) ([]Basi
 	idps, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		func() (int, error) { return dbCount, nil },
 		func() (int, error) { return fileCount, nil },
-		func(count int) ([]BasicIDPDTO, error) { return c.dbStore.GetIdentityProviderList(ctx) },
-		func(count int) ([]BasicIDPDTO, error) { return c.fileStore.GetIdentityProviderList(ctx) },
+		func(count int) ([]tididp.BasicIDPDTO, error) { return c.dbStore.GetIdentityProviderList(ctx) },
+		func(count int) ([]tididp.BasicIDPDTO, error) { return c.fileStore.GetIdentityProviderList(ctx) },
 		mergeAndDeduplicateIDPs,
 		totalCount,
 		0,
@@ -183,9 +184,9 @@ func (c *compositeIDPStore) DeleteIdentityProvider(ctx context.Context, idpID st
 // mergeAndDeduplicateIDPs merges IDPs from both stores and removes duplicates by ID.
 // Database IDPs are marked as mutable (IsReadOnly=false), file-based IDPs as immutable (IsReadOnly=true).
 // While duplicates shouldn't exist by design, this provides defensive programming.
-func mergeAndDeduplicateIDPs(dbIDPs, fileIDPs []BasicIDPDTO) []BasicIDPDTO {
+func mergeAndDeduplicateIDPs(dbIDPs, fileIDPs []tididp.BasicIDPDTO) []tididp.BasicIDPDTO {
 	seen := make(map[string]bool)
-	result := make([]BasicIDPDTO, 0, len(dbIDPs)+len(fileIDPs))
+	result := make([]tididp.BasicIDPDTO, 0, len(dbIDPs)+len(fileIDPs))
 
 	// Add DB IDPs first (they take precedence) - mark as mutable (IsReadOnly=false)
 	for i := range dbIDPs {

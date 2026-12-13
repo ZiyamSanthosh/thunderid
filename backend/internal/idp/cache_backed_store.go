@@ -9,6 +9,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/cache"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tididp "github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -51,7 +52,7 @@ func (s *cacheBackedIDPStore) CreateIdentityProvider(ctx context.Context, idp pr
 }
 
 // GetIdentityProviderList delegates to the inner store without caching.
-func (s *cacheBackedIDPStore) GetIdentityProviderList(ctx context.Context) ([]BasicIDPDTO, error) {
+func (s *cacheBackedIDPStore) GetIdentityProviderList(ctx context.Context) ([]tididp.BasicIDPDTO, error) {
 	return s.inner.GetIdentityProviderList(ctx)
 }
 

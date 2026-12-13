@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/stretchr/testify/suite"
@@ -31,7 +32,7 @@ func (s *FlowInferenceServiceTestSuite) SetupTest() {
 // Test InferRegistrationFlow
 
 func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_Success() {
-	authFlow := &FlowDefinition{
+	authFlow := &tidflow.FlowDefinition{
 		Handle:   "basic-auth-handle",
 		Name:     "Basic Authentication",
 		FlowType: providers.FlowTypeAuthentication,
@@ -79,7 +80,7 @@ func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_Success() {
 }
 
 func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_WithAuthAssert() {
-	authFlow := &FlowDefinition{
+	authFlow := &tidflow.FlowDefinition{
 		Handle:   "sms-auth-handle",
 		Name:     "SMS Authentication",
 		FlowType: providers.FlowTypeAuthentication,
@@ -135,7 +136,7 @@ func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_WithAuthAssert
 }
 
 func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_WithAuthAssertAndMultiplePaths() {
-	authFlow := &FlowDefinition{
+	authFlow := &tidflow.FlowDefinition{
 		Handle:   "multi-path-auth",
 		Name:     "Multi-Path Authentication",
 		FlowType: providers.FlowTypeAuthentication,
@@ -197,7 +198,7 @@ func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_WithAuthAssert
 }
 
 func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_WithExistingProvisioning() {
-	authFlow := &FlowDefinition{
+	authFlow := &tidflow.FlowDefinition{
 		Handle:   "auth-flow-handle",
 		Name:     "Auth Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -224,7 +225,7 @@ func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_WithExistingPr
 }
 
 func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_WithExistingUserTypeResolver() {
-	authFlow := &FlowDefinition{
+	authFlow := &tidflow.FlowDefinition{
 		Handle:   "auth-flow-handle",
 		Name:     "Auth Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -251,7 +252,7 @@ func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_WithExistingUs
 }
 
 func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_CleansAuthProperties() {
-	authFlow := &FlowDefinition{
+	authFlow := &tidflow.FlowDefinition{
 		Handle:   "auth-flow-handle",
 		Name:     "Auth Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -281,7 +282,7 @@ func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_CleansAuthProp
 }
 
 func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_NoStartNode() {
-	authFlow := &FlowDefinition{
+	authFlow := &tidflow.FlowDefinition{
 		Handle:   "invalid-flow-handle",
 		Name:     "Invalid Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -299,7 +300,7 @@ func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_NoStartNode() 
 }
 
 func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_NoEndNode() {
-	authFlow := &FlowDefinition{
+	authFlow := &tidflow.FlowDefinition{
 		Handle:   "invalid-flow-handle",
 		Name:     "Invalid Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -317,7 +318,7 @@ func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_NoEndNode() {
 }
 
 func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_WithActions() {
-	authFlow := &FlowDefinition{
+	authFlow := &tidflow.FlowDefinition{
 		Handle:   "auth-flow-handle",
 		Name:     "Auth Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -346,7 +347,7 @@ func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_WithActions() 
 }
 
 func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_WithOnFailure() {
-	authFlow := &FlowDefinition{
+	authFlow := &tidflow.FlowDefinition{
 		Handle:   "auth-flow-handle",
 		Name:     "Auth Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -373,7 +374,7 @@ func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_WithOnFailure(
 }
 
 func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_WithLayout() {
-	authFlow := &FlowDefinition{
+	authFlow := &tidflow.FlowDefinition{
 		Name:     "Basic Authentication",
 		FlowType: providers.FlowTypeAuthentication,
 		Nodes: []providers.NodeDefinition{
@@ -1298,7 +1299,7 @@ func (s *FlowInferenceServiceTestSuite) TestInsertNodeAfterStart_StartNodeNotFou
 }
 
 func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_InsertProvisioningNodeError() {
-	authFlow := &FlowDefinition{
+	authFlow := &tidflow.FlowDefinition{
 		Handle:   "basic-auth",
 		Name:     "Basic Authentication",
 		FlowType: providers.FlowTypeAuthentication,
@@ -1325,7 +1326,7 @@ func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_InsertProvisio
 }
 
 func (s *FlowInferenceServiceTestSuite) TestInferRegistrationFlow_InsertUserTypeResolverError() {
-	authFlow := &FlowDefinition{
+	authFlow := &tidflow.FlowDefinition{
 		Handle:   "basic-auth",
 		Name:     "Basic Authentication",
 		FlowType: providers.FlowTypeAuthentication,

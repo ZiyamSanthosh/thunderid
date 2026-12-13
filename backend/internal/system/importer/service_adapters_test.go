@@ -13,8 +13,9 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/thunder-id/thunderid/internal/agent"
-	agentmodel "github.com/thunder-id/thunderid/internal/agent/model"
-	"github.com/thunder-id/thunderid/internal/group"
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/agentmock"
 	"github.com/thunder-id/thunderid/tests/mocks/groupmock"
@@ -50,9 +51,9 @@ func userDoc(t *testing.T, body string) parsedDocument {
 	return parsedDocument{ResourceType: resourceTypeUser, Node: node.Content[0]}
 }
 
-func noUpsert() *ImportOptions {
+func noUpsert() *tidimporter.ImportOptions {
 	upsert := false
-	return &ImportOptions{Upsert: &upsert}
+	return &tidimporter.ImportOptions{Upsert: &upsert}
 }
 
 // An exported expired agent is restored as it was, so its past validUntil reaches the agent service.
@@ -61,7 +62,7 @@ func (suite *ServiceAdaptersTestSuite) TestImportAgent_PastLifespanIsRestored() 
 	agentSvc := agentmock.NewAgentServiceInterfaceMock(t)
 	agentSvc.On("CreateAgent", mock.Anything, mock.MatchedBy(func(a *providers.Agent) bool {
 		return a.ValidUntil != nil && *a.ValidUntil == "2020-01-01T00:00:00Z"
-	})).Return(&agentmodel.AgentCompleteResponse{ID: "agent-1"}, nil).Once()
+	})).Return(&tidagent.AgentCompleteResponse{ID: "agent-1"}, nil).Once()
 	svc := &importService{agentService: agentSvc}
 
 	outcome := svc.importAgent(context.Background(), agentDoc(t,
@@ -77,7 +78,7 @@ func (suite *ServiceAdaptersTestSuite) TestImportAgent_KeepsProject() {
 	agentSvc := agentmock.NewAgentServiceInterfaceMock(t)
 	agentSvc.On("CreateAgent", mock.Anything, mock.MatchedBy(func(a *providers.Agent) bool {
 		return a.ProjectID == "project-1"
-	})).Return(&agentmodel.AgentCompleteResponse{ID: "agent-1"}, nil).Once()
+	})).Return(&tidagent.AgentCompleteResponse{ID: "agent-1"}, nil).Once()
 	svc := &importService{agentService: agentSvc}
 
 	outcome := svc.importAgent(context.Background(), agentDoc(t,
@@ -91,16 +92,16 @@ func (suite *ServiceAdaptersTestSuite) TestImportAgent_UpsertKeepsProject() {
 	t := suite.T()
 	agentSvc := agentmock.NewAgentServiceInterfaceMock(t)
 	agentSvc.On("GetAgent", mock.Anything, "agent-1", false).
-		Return(&agentmodel.AgentGetResponse{ID: "agent-1"}, nil).Once()
-	agentSvc.On("UpdateAgent", mock.Anything, "agent-1", mock.MatchedBy(func(r *agentmodel.UpdateAgentRequest) bool {
+		Return(&tidagent.AgentGetResponse{ID: "agent-1"}, nil).Once()
+	agentSvc.On("UpdateAgent", mock.Anything, "agent-1", mock.MatchedBy(func(r *tidagent.UpdateAgentRequest) bool {
 		return r.ProjectID == "project-1"
-	})).Return(&agentmodel.AgentCompleteResponse{ID: "agent-1"}, nil).Once()
+	})).Return(&tidagent.AgentCompleteResponse{ID: "agent-1"}, nil).Once()
 	svc := &importService{agentService: agentSvc}
 	upsert := true
 
 	outcome := svc.importAgent(context.Background(), agentDoc(t,
 		"id: agent-1\ntype: default\nouId: ou-1\nprojectId: project-1\n"),
-		&ImportOptions{Upsert: &upsert}, false, nil)
+		&tidimporter.ImportOptions{Upsert: &upsert}, false, nil)
 
 	assert.Equal(t, statusSuccess, outcome.Status)
 }
@@ -149,7 +150,7 @@ func (suite *ServiceAdaptersTestSuite) TestImportUser_UpsertKeepsProject() {
 
 	outcome := svc.importUser(context.Background(), userDoc(t,
 		"id: user-1\ntype: person\nouId: ou-1\nprojectId: "+testUserProjectID+"\nattributes:\n  username: alice\n"),
-		&ImportOptions{Upsert: &upsert}, false, nil)
+		&tidimporter.ImportOptions{Upsert: &upsert}, false, nil)
 
 	assert.Equal(t, statusSuccess, outcome.Status)
 }
@@ -170,9 +171,9 @@ func groupDoc(t *testing.T, body string) parsedDocument {
 func (suite *ServiceAdaptersTestSuite) TestImportGroup_KeepsProject() {
 	t := suite.T()
 	groupSvc := groupmock.NewGroupServiceInterfaceMock(t)
-	groupSvc.On("CreateGroup", mock.Anything, mock.MatchedBy(func(r group.CreateGroupRequest) bool {
+	groupSvc.On("CreateGroup", mock.Anything, mock.MatchedBy(func(r tidgroup.CreateGroupRequest) bool {
 		return r.ProjectID == testGroupProjectID
-	})).Return(&group.Group{ID: "group-1", Name: "Shoppers"}, nil).Once()
+	})).Return(&tidgroup.Group{ID: "group-1", Name: "Shoppers"}, nil).Once()
 	svc := &importService{groupService: groupSvc}
 
 	outcome := svc.importGroup(context.Background(), groupDoc(t,
@@ -185,16 +186,16 @@ func (suite *ServiceAdaptersTestSuite) TestImportGroup_KeepsProject() {
 func (suite *ServiceAdaptersTestSuite) TestImportGroup_UpsertKeepsProject() {
 	t := suite.T()
 	groupSvc := groupmock.NewGroupServiceInterfaceMock(t)
-	groupSvc.On("GetGroup", mock.Anything, "group-1", false).Return(&group.Group{ID: "group-1"}, nil).Once()
-	groupSvc.On("UpdateGroup", mock.Anything, "group-1", mock.MatchedBy(func(r group.UpdateGroupRequest) bool {
+	groupSvc.On("GetGroup", mock.Anything, "group-1", false).Return(&tidgroup.Group{ID: "group-1"}, nil).Once()
+	groupSvc.On("UpdateGroup", mock.Anything, "group-1", mock.MatchedBy(func(r tidgroup.UpdateGroupRequest) bool {
 		return r.ProjectID == testGroupProjectID
-	})).Return(&group.Group{ID: "group-1", Name: "Shoppers"}, nil).Once()
+	})).Return(&tidgroup.Group{ID: "group-1", Name: "Shoppers"}, nil).Once()
 	svc := &importService{groupService: groupSvc}
 	upsert := true
 
 	outcome := svc.importGroup(context.Background(), groupDoc(t,
 		"id: group-1\nname: Shoppers\nouId: ou-1\nprojectId: "+testGroupProjectID+"\n"),
-		&ImportOptions{Upsert: &upsert}, false)
+		&tidimporter.ImportOptions{Upsert: &upsert}, false)
 
 	assert.Equal(t, statusSuccess, outcome.Status)
 }
@@ -205,15 +206,17 @@ func (suite *ServiceAdaptersTestSuite) TestImportGroup_UpsertWithoutOUKeepsTheGr
 	t := suite.T()
 	groupSvc := groupmock.NewGroupServiceInterfaceMock(t)
 	groupSvc.On("GetGroup", mock.Anything, "group-1", false).
-		Return(&group.Group{ID: "group-1", OUID: "ou-system", ProjectID: testGroupProjectID}, nil).Once()
-	groupSvc.On("UpdateGroup", mock.Anything, "group-1", mock.MatchedBy(func(r group.UpdateGroupRequest) bool {
+		Return(&tidgroup.Group{ID: "group-1", OUID: "ou-system", ProjectID: testGroupProjectID}, nil).Once()
+	groupSvc.On("UpdateGroup", mock.Anything, "group-1", mock.MatchedBy(func(r tidgroup.UpdateGroupRequest) bool {
 		return r.OUID == "ou-system" && r.ProjectID == testGroupProjectID
-	})).Return(&group.Group{ID: "group-1", Name: "Shoppers"}, nil).Once()
+	})).Return(&tidgroup.Group{ID: "group-1", Name: "Shoppers"}, nil).Once()
 	svc := &importService{groupService: groupSvc}
 	upsert := true
 
-	outcome := svc.importGroup(context.Background(), groupDoc(t,
-		"id: group-1\nname: Shoppers\nprojectId: "+testGroupProjectID+"\n"), &ImportOptions{Upsert: &upsert}, false)
+	outcome := svc.importGroup(context.Background(), groupDoc(
+		t,
+		"id: group-1\nname: Shoppers\nprojectId: "+testGroupProjectID+"\n",
+	), &tidimporter.ImportOptions{Upsert: &upsert}, false)
 
 	assert.Equal(t, statusSuccess, outcome.Status)
 }

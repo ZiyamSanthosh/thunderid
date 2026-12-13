@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"strings"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/entitytype/model"
@@ -31,22 +33,28 @@ const (
 // entityTypeExporter implements declarative_resource.ResourceExporter for entity types.
 type entityTypeExporter struct {
 	service  EntityTypeServiceInterface
-	category TypeCategory
+	category tidentitytype.TypeCategory
 }
 
 // newEntityTypeExporter creates a new entity type exporter for the given category.
-func newEntityTypeExporter(service EntityTypeServiceInterface, category TypeCategory) *entityTypeExporter {
+func newEntityTypeExporter(
+	service EntityTypeServiceInterface,
+	category tidentitytype.TypeCategory,
+) *entityTypeExporter {
 	return &entityTypeExporter{service: service, category: category}
 }
 
 // NewEntityTypeExporterForTest creates a new entity type exporter for testing purposes.
-func NewEntityTypeExporterForTest(service EntityTypeServiceInterface, category TypeCategory) *entityTypeExporter {
+func NewEntityTypeExporterForTest(
+	service EntityTypeServiceInterface,
+	category tidentitytype.TypeCategory,
+) *entityTypeExporter {
 	return newEntityTypeExporter(service, category)
 }
 
 // GetResourceType returns the resource type for entity types.
 func (e *entityTypeExporter) GetResourceType() string {
-	if e.category == TypeCategoryAgent {
+	if e.category == tidentitytype.TypeCategoryAgent {
 		return resourceTypeAgentType
 	}
 	return resourceTypeEntityType
@@ -54,7 +62,7 @@ func (e *entityTypeExporter) GetResourceType() string {
 
 // GetParameterizerType returns the parameterizer type for entity types.
 func (e *entityTypeExporter) GetParameterizerType() string {
-	if e.category == TypeCategoryAgent {
+	if e.category == tidentitytype.TypeCategoryAgent {
 		return paramTypeAgentType
 	}
 	return paramTypEntityType
@@ -102,8 +110,8 @@ func (e *entityTypeExporter) GetResourceByID(ctx context.Context, id string) (
 // ValidateResource validates a entity type resource.
 func (e *entityTypeExporter) ValidateResource(ctx context.Context,
 	resource interface{}, id string, logger *log.Logger,
-) (string, *declarativeresource.ExportError) {
-	schema, ok := resource.(*EntityType)
+) (string, *tidservices.ExportError) {
+	schema, ok := resource.(*tidentitytype.EntityType)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(e.GetResourceType(), id)
 	}
@@ -141,7 +149,7 @@ func (e *entityTypeExporter) ViewResource(_ context.Context, document *yaml.Node
 			return nil, fmt.Errorf("schema field contains invalid JSON")
 		}
 
-		return &EntityType{
+		return &tidentitytype.EntityType{
 			ID:                    exported.ID,
 			Category:              e.category,
 			Handle:                exported.Handle,
@@ -193,7 +201,7 @@ func loadDeclarativeResources(
 		Parser:        parseToEntityTypeDTOWrapper,
 		Validator:     validateEntityTypeWrapper(service),
 		IDExtractor: func(data interface{}) string {
-			return data.(*EntityType).ID
+			return data.(*tidentitytype.EntityType).ID
 		},
 	}
 
@@ -219,7 +227,7 @@ func validateUniqueDeclarativeHandles(
 
 	seen := make(map[string]string, len(list))
 	for _, item := range list {
-		entityType, ok := item.Data.(*EntityType)
+		entityType, ok := item.Data.(*tidentitytype.EntityType)
 		if !ok {
 			continue
 		}
@@ -258,8 +266,8 @@ func validateOneDeclarativeAgentTypePerOU(
 
 	seen := make(map[string]string, len(list))
 	for _, item := range list {
-		entityType, ok := item.Data.(*EntityType)
-		if !ok || entityType.Category != TypeCategoryAgent {
+		entityType, ok := item.Data.(*tidentitytype.EntityType)
+		if !ok || entityType.Category != tidentitytype.TypeCategoryAgent {
 			continue
 		}
 		if existingHandle, exists := seen[entityType.OUID]; exists {
@@ -273,7 +281,7 @@ func validateOneDeclarativeAgentTypePerOU(
 			continue
 		}
 		existing, err := dbStore.GetEntityTypeListByOUIDs(
-			context.Background(), TypeCategoryAgent, []string{entityType.OUID}, 1, 0)
+			context.Background(), tidentitytype.TypeCategoryAgent, []string{entityType.OUID}, 1, 0)
 		if err != nil {
 			return fmt.Errorf("failed to check the organization unit of agent type %q: %w", entityType.Handle, err)
 		}
@@ -292,7 +300,7 @@ func parseToEntityTypeDTOWrapper(data []byte) (interface{}, error) {
 	return parseToEntityTypeDTO(data)
 }
 
-func parseToEntityTypeDTO(data []byte) (*EntityType, error) {
+func parseToEntityTypeDTO(data []byte) (*tidentitytype.EntityType, error) {
 	var schemaRequest EntityTypeRequestWithID
 	err := yaml.Unmarshal(data, &schemaRequest)
 	if err != nil {
@@ -318,13 +326,13 @@ func parseToEntityTypeDTO(data []byte) (*EntityType, error) {
 
 	category := schemaRequest.Category
 	if category == "" {
-		category = TypeCategoryUser
+		category = tidentitytype.TypeCategoryUser
 	}
 	if !category.IsValid() {
 		return nil, fmt.Errorf("invalid entity type category %q", string(category))
 	}
 
-	schemaDTO := &EntityType{
+	schemaDTO := &tidentitytype.EntityType{
 		ID:                    schemaRequest.ID,
 		Category:              category,
 		Handle:                schemaRequest.Handle,
@@ -343,7 +351,7 @@ func parseToEntityTypeDTO(data []byte) (*EntityType, error) {
 // When a service is provided, OU handles are resolved before validation runs.
 func validateEntityTypeWrapper(service EntityTypeServiceInterface) func(interface{}) error {
 	return func(dto interface{}) error {
-		schemaDTO, ok := dto.(*EntityType)
+		schemaDTO, ok := dto.(*tidentitytype.EntityType)
 		if !ok {
 			return fmt.Errorf("invalid type: expected *EntityType")
 		}
@@ -357,7 +365,7 @@ func validateEntityTypeWrapper(service EntityTypeServiceInterface) func(interfac
 	}
 }
 
-func validateEntityType(schemaDTO *EntityType) error {
+func validateEntityType(schemaDTO *tidentitytype.EntityType) error {
 	if !utils.IsValidHandle(schemaDTO.Handle) {
 		return fmt.Errorf("entity type handle %q is invalid: it must contain only lowercase letters, "+
 			"numbers, hyphens and underscores, and start and end with a letter or a number", schemaDTO.Handle)

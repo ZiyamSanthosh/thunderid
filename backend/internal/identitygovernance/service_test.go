@@ -19,6 +19,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidgovernance "github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/observabilityprovidermock"
@@ -83,13 +84,13 @@ func (s *ServiceTestSuite) at(offset time.Duration) string {
 }
 
 // activeEntity is an ordinary user with no lock state.
-func (s *ServiceTestSuite) activeEntity() GovernedEntity {
-	return GovernedEntity{
+func (s *ServiceTestSuite) activeEntity() tidgovernance.GovernedEntity {
+	return tidgovernance.GovernedEntity{
 		ID:          "e1",
 		Category:    providers.EntityCategoryUser,
 		Type:        "person",
 		State:       providers.EntityStateActive,
-		AccessState: AccessState{},
+		AccessState: tidgovernance.AccessState{},
 	}
 }
 
@@ -113,7 +114,7 @@ func (s *ServiceTestSuite) expectConfig(cfg accountAccessValue) {
 	s.source.EXPECT().Current(mock.Anything).Return(cfg).Maybe()
 }
 
-func (s *ServiceTestSuite) expectRead(entity GovernedEntity) {
+func (s *ServiceTestSuite) expectRead(entity tidgovernance.GovernedEntity) {
 	s.port.On("GetGovernedEntity", mock.Anything, entity.ID, true).Return(&entity, nil).Maybe()
 }
 
@@ -176,7 +177,7 @@ func (s *ServiceTestSuite) TestAStateOtherThanSuspendedIsNotAHold() {
 func (s *ServiceTestSuite) TestASuspensionMemberHoldsUnderAnyState() {
 	entity := s.activeEntity()
 	entity.State = providers.EntityState("SOME_FUTURE_STATE")
-	entity.AccessState.Suspend = &SuspendState{SuspendedAt: s.at(-time.Hour)}
+	entity.AccessState.Suspend = &tidgovernance.SuspendState{SuspendedAt: s.at(-time.Hour)}
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 
@@ -208,7 +209,11 @@ func (s *ServiceTestSuite) TestAnOwnerSuspensionHoldsAtEveryPlane() {
 // A method lock refuses at the authentication plane as a lock.
 func (s *ServiceTestSuite) TestCredentialHoldRefusesAtTheCredentialPlane() {
 	entity := s.activeEntity()
-	putLockEntry(&entity.AccessState, testMethod, LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+	putLockEntry(
+		&entity.AccessState,
+		testMethod,
+		tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)},
+	)
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 
@@ -221,7 +226,11 @@ func (s *ServiceTestSuite) TestCredentialHoldRefusesAtTheCredentialPlane() {
 // A locked password does not hold a passkey.
 func (s *ServiceTestSuite) TestALockedMethodDoesNotHoldAnother() {
 	entity := s.activeEntity()
-	putLockEntry(&entity.AccessState, testMethod, LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+	putLockEntry(
+		&entity.AccessState,
+		testMethod,
+		tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)},
+	)
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 
@@ -233,7 +242,7 @@ func (s *ServiceTestSuite) TestALockedMethodDoesNotHoldAnother() {
 
 func (s *ServiceTestSuite) TestALockExpiresWithoutAWrite() {
 	entity := s.activeEntity()
-	putLockEntry(&entity.AccessState, testMethod, LockEntry{LockCount: 1, UnlockAt: s.at(-time.Second)})
+	putLockEntry(&entity.AccessState, testMethod, tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(-time.Second)})
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 
@@ -246,7 +255,11 @@ func (s *ServiceTestSuite) TestALockExpiresWithoutAWrite() {
 // that names no method.
 func (s *ServiceTestSuite) TestACredentialHoldDoesNotReachOtherPlanesByDefault() {
 	entity := s.activeEntity()
-	putLockEntry(&entity.AccessState, testMethod, LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+	putLockEntry(
+		&entity.AccessState,
+		testMethod,
+		tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)},
+	)
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 
@@ -269,7 +282,7 @@ func (s *ServiceTestSuite) TestAccountGranularityHoldsEveryAuthenticationMethod(
 	cfg.User.LockGranularity = new(granularityAccount)
 
 	entity := s.activeEntity()
-	putLockEntry(&entity.AccessState, AuthenticationMethodAccount, LockEntry{
+	putLockEntry(&entity.AccessState, AuthenticationMethodAccount, tidgovernance.LockEntry{
 		LockCount: 1, UnlockAt: s.at(5 * time.Minute),
 	})
 	s.expectRead(entity)
@@ -292,7 +305,7 @@ func (s *ServiceTestSuite) TestAccountGranularityAloneDoesNotReachSessionsOrIssu
 	cfg.User.LockGranularity = new(granularityAccount)
 
 	entity := s.activeEntity()
-	putLockEntry(&entity.AccessState, AuthenticationMethodAccount, LockEntry{
+	putLockEntry(&entity.AccessState, AuthenticationMethodAccount, tidgovernance.LockEntry{
 		LockCount: 1, UnlockAt: s.at(5 * time.Minute),
 	})
 	s.expectRead(entity)
@@ -311,7 +324,7 @@ func (s *ServiceTestSuite) TestAnAccountWideLockHoldsOnlyTheCredentialAndDispatc
 	cfg.User.LockGranularity = new(granularityAccount)
 
 	entity := s.activeEntity()
-	putLockEntry(&entity.AccessState, AuthenticationMethodAccount, LockEntry{
+	putLockEntry(&entity.AccessState, AuthenticationMethodAccount, tidgovernance.LockEntry{
 		LockCount: 1, UnlockAt: s.at(5 * time.Minute),
 	})
 	s.expectRead(entity)
@@ -342,9 +355,13 @@ func (s *ServiceTestSuite) TestAnAccountWideLockHoldsOnlyTheCredentialAndDispatc
 // which is how a locked account gets out. It still holds a password, which can be guessed.
 func (s *ServiceTestSuite) TestAtTheRecoveryPlaneALockHoldsOnlyAGuessableSecret() {
 	entity := s.activeEntity()
-	putLockEntry(&entity.AccessState, testMethod, LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+	putLockEntry(
+		&entity.AccessState,
+		testMethod,
+		tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)},
+	)
 	putLockEntry(&entity.AccessState, providers.AuthenticationMethodOTP,
-		LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+		tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 
@@ -363,7 +380,10 @@ func (s *ServiceTestSuite) TestAtTheRecoveryPlaneALockHoldsOnlyAGuessableSecret(
 // passkey or a code gets past it at the recovery plane. A password does not.
 func (s *ServiceTestSuite) TestThePostSuspensionHoldGivesWayToARecoveryProof() {
 	entity := s.activeEntity()
-	entity.AccessState.Lock.Account = &LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension}
+	entity.AccessState.Lock.Account = &tidgovernance.LockEntry{
+		UnlockAt: permanentUnlockAt,
+		Reason:   lockReasonPostSuspension,
+	}
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 
@@ -412,7 +432,7 @@ func (s *ServiceTestSuite) TestAWrongRecoveryCodeIsNotCounted() {
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 	s.port.On("IncrementFailure", mock.Anything, entity.ID, testMethod, mock.Anything, mock.Anything).
-		Return(LockEntry{FailureCount: 1}, true, nil).Once()
+		Return(tidgovernance.LockEntry{FailureCount: 1}, true, nil).Once()
 
 	s.Require().Nil(s.admittedFailure(s.svc.RecordFailure(s.ctx, entity.ID, providers.AccessPlaneRecovery,
 		providers.AuthenticationMethodOTP)))
@@ -453,7 +473,7 @@ func (s *ServiceTestSuite) TestRecordingResolvesThePolicyFromItsOwnRead() {
 	}}
 	s.expectConfig(cfg)
 	s.port.On("IncrementFailure", mock.Anything, stored.ID, testMethod, s.now, s.now.Add(-10*time.Minute)).
-		Return(LockEntry{FailureCount: 1}, true, nil).Once()
+		Return(tidgovernance.LockEntry{FailureCount: 1}, true, nil).Once()
 
 	s.Require().Nil(s.admittedFailure(s.svc.RecordFailure(s.ctx, stored.ID, providers.AccessPlaneAuthentication,
 		testMethod)))
@@ -465,7 +485,7 @@ func (s *ServiceTestSuite) TestTheWindowStartIsTheWindowBeforeNow() {
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 	s.port.On("IncrementFailure", mock.Anything, entity.ID, testMethod, s.now, s.now.Add(-15*time.Minute)).
-		Return(LockEntry{FailureCount: 1}, true, nil).Once()
+		Return(tidgovernance.LockEntry{FailureCount: 1}, true, nil).Once()
 
 	s.Require().Nil(s.admittedFailure(s.svc.RecordFailure(s.ctx, entity.ID, providers.AccessPlaneAuthentication,
 		testMethod)))
@@ -480,7 +500,7 @@ func (s *ServiceTestSuite) TestAZeroWindowNeverResetsTheCounterOnTime() {
 	s.expectRead(entity)
 	s.expectConfig(cfg)
 	s.port.On("IncrementFailure", mock.Anything, entity.ID, testMethod, s.now, time.Time{}).
-		Return(LockEntry{FailureCount: 5}, true, nil).Once()
+		Return(tidgovernance.LockEntry{FailureCount: 5}, true, nil).Once()
 	s.port.On("FormLock", mock.Anything, entity.ID, testMethod, mock.Anything, mock.Anything, s.now).
 		Return(true, nil).Once()
 
@@ -521,7 +541,7 @@ func (s *ServiceTestSuite) TestFailureBelowTheThresholdFormsNoLock() {
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 	s.port.On("IncrementFailure", mock.Anything, entity.ID, testMethod, mock.Anything, mock.Anything).
-		Return(LockEntry{FailureCount: 4}, true, nil).Once()
+		Return(tidgovernance.LockEntry{FailureCount: 4}, true, nil).Once()
 
 	s.Require().Nil(s.admittedFailure(s.svc.RecordFailure(s.ctx, entity.ID, providers.AccessPlaneAuthentication,
 		testMethod)))
@@ -532,19 +552,19 @@ func (s *ServiceTestSuite) TestFailureBelowTheThresholdFormsNoLock() {
 // At the threshold a lock forms with the escalation's duration, guarded on the observed counters.
 func (s *ServiceTestSuite) TestFailureAtTheThresholdFormsALock() {
 	entity := s.activeEntity()
-	observed := LockEntry{FailureCount: 5}
+	observed := tidgovernance.LockEntry{FailureCount: 5}
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 	s.port.On("IncrementFailure", mock.Anything, entity.ID, testMethod, mock.Anything, mock.Anything).
 		Return(observed, true, nil).Once()
 
-	var written LockEpisode
-	var guard LockEntry
+	var written tidgovernance.LockEpisode
+	var guard tidgovernance.LockEntry
 	s.port.On("FormLock", mock.Anything, entity.ID, testMethod,
 		mock.Anything, mock.Anything, mock.Anything).
 		Run(func(args mock.Arguments) {
-			guard, _ = args.Get(3).(LockEntry)
-			written, _ = args.Get(4).(LockEpisode)
+			guard, _ = args.Get(3).(tidgovernance.LockEntry)
+			written, _ = args.Get(4).(tidgovernance.LockEpisode)
 		}).Return(true, nil).Once()
 
 	s.Require().Nil(s.admittedFailure(s.svc.RecordFailure(s.ctx, entity.ID, providers.AccessPlaneAuthentication,
@@ -559,15 +579,20 @@ func (s *ServiceTestSuite) TestFailureAtTheConsecutiveCeilingFormsAPermanentLock
 	cfg := methodGranularityConfig()
 	cfg.User.Default.MaxConsecutiveFailures = new(12)
 	entity := s.activeEntity()
-	observed := LockEntry{FailureCount: 2, LockCount: 2, UnlockAt: s.at(-time.Minute), ConsecutiveFailures: 12}
+	observed := tidgovernance.LockEntry{
+		FailureCount:        2,
+		LockCount:           2,
+		UnlockAt:            s.at(-time.Minute),
+		ConsecutiveFailures: 12,
+	}
 	s.expectRead(entity)
 	s.expectConfig(cfg)
 	s.port.On("IncrementFailure", mock.Anything, entity.ID, testMethod, mock.Anything, mock.Anything).
 		Return(observed, true, nil).Once()
 
-	var written LockEpisode
+	var written tidgovernance.LockEpisode
 	s.port.On("FormLock", mock.Anything, entity.ID, testMethod, observed, mock.Anything, mock.Anything).
-		Run(func(args mock.Arguments) { written, _ = args.Get(4).(LockEpisode) }).Return(true, nil).Once()
+		Run(func(args mock.Arguments) { written, _ = args.Get(4).(tidgovernance.LockEpisode) }).Return(true, nil).Once()
 
 	s.Require().Nil(s.admittedFailure(s.svc.RecordFailure(s.ctx, entity.ID, providers.AccessPlaneAuthentication,
 		testMethod)))
@@ -580,7 +605,7 @@ func (s *ServiceTestSuite) TestFailureDuringALiveLockFormsNothing() {
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 	s.port.On("IncrementFailure", mock.Anything, entity.ID, testMethod, mock.Anything, mock.Anything).
-		Return(LockEntry{FailureCount: 9, LockCount: 1, UnlockAt: s.at(5 * time.Minute)}, true, nil).
+		Return(tidgovernance.LockEntry{FailureCount: 9, LockCount: 1, UnlockAt: s.at(5 * time.Minute)}, true, nil).
 		Once()
 
 	s.Require().Nil(s.admittedFailure(s.svc.RecordFailure(s.ctx, entity.ID, providers.AccessPlaneAuthentication,
@@ -594,7 +619,7 @@ func (s *ServiceTestSuite) TestFailureOnAMissingRowIsNotAnError() {
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 	s.port.On("IncrementFailure", mock.Anything, entity.ID, testMethod, mock.Anything, mock.Anything).
-		Return(LockEntry{}, false, nil).Once()
+		Return(tidgovernance.LockEntry{}, false, nil).Once()
 
 	s.Require().Nil(s.admittedFailure(s.svc.RecordFailure(s.ctx, entity.ID, providers.AccessPlaneAuthentication,
 		testMethod)))
@@ -611,7 +636,7 @@ func (s *ServiceTestSuite) TestFailureUnderAccountGranularityCountsUnderTheReser
 	s.expectConfig(cfg)
 	s.port.On("IncrementFailure", mock.Anything, entity.ID,
 		AuthenticationMethodAccount, mock.Anything, mock.Anything).
-		Return(LockEntry{FailureCount: 1}, true, nil).Once()
+		Return(tidgovernance.LockEntry{FailureCount: 1}, true, nil).Once()
 
 	s.Require().Nil(s.admittedFailure(s.svc.RecordFailure(s.ctx, entity.ID, providers.AccessPlaneAuthentication,
 		testMethod)))
@@ -625,7 +650,7 @@ func (s *ServiceTestSuite) TestFailureWindowIsPassedAsAnInstant() {
 	var windowStart time.Time
 	s.port.On("IncrementFailure", mock.Anything, entity.ID, testMethod, mock.Anything, mock.Anything).
 		Run(func(args mock.Arguments) { windowStart, _ = args.Get(4).(time.Time) }).
-		Return(LockEntry{FailureCount: 1}, true, nil).Once()
+		Return(tidgovernance.LockEntry{FailureCount: 1}, true, nil).Once()
 
 	s.Require().Nil(s.admittedFailure(s.svc.RecordFailure(s.ctx, entity.ID, providers.AccessPlaneAuthentication,
 		testMethod)))
@@ -636,7 +661,7 @@ func (s *ServiceTestSuite) TestFailureWindowIsPassedAsAnInstant() {
 func (s *ServiceTestSuite) TestAdmittedStepClearsOnlyObservedMethodEntry() {
 	entity := s.activeEntity()
 	entity.Revision = 7
-	putLockEntry(&entity.AccessState, testMethod, LockEntry{FailureCount: 2})
+	putLockEntry(&entity.AccessState, testMethod, tidgovernance.LockEntry{FailureCount: 2})
 	s.port.On("GetGovernedEntity", mock.Anything, entity.ID, true).Return(&entity, nil).Once()
 	s.expectConfig(methodGranularityConfig())
 	s.port.On("ClearAccessStateIfUnchanged", mock.Anything, entity.ID, testMethod, int64(7)).Return(true, nil).Once()
@@ -678,7 +703,7 @@ func (s *ServiceTestSuite) TestDisabledPolicyReleasesAnExistingLock() {
 	cfg.User.Default.Enabled = new(false)
 
 	entity := s.activeEntity()
-	putLockEntry(&entity.AccessState, testMethod, LockEntry{LockCount: 3, UnlockAt: s.at(24 * time.Hour)})
+	putLockEntry(&entity.AccessState, testMethod, tidgovernance.LockEntry{LockCount: 3, UnlockAt: s.at(24 * time.Hour)})
 	s.expectRead(entity)
 	s.expectConfig(cfg)
 
@@ -719,7 +744,7 @@ func (s *ServiceTestSuite) TestResetOnACleanAccountWritesNothing() {
 
 func (s *ServiceTestSuite) TestResetIgnoresStateUnderAnUnrelatedMethod() {
 	other := s.activeEntity()
-	putLockEntry(&other.AccessState, providers.AuthenticationMethodOTP, LockEntry{FailureCount: 3})
+	putLockEntry(&other.AccessState, providers.AuthenticationMethodOTP, tidgovernance.LockEntry{FailureCount: 3})
 	s.expectRead(other)
 
 	s.expectConfig(methodGranularityConfig())
@@ -776,10 +801,10 @@ func (s *ServiceTestSuite) TestSuspendOfAnUnknownIdentityIsAClientError() {
 
 // The first placement time and note are kept.
 func (s *ServiceTestSuite) TestRepeatingSuspendSucceedsWithoutWriting() {
-	for name, mutate := range map[string]func(*GovernedEntity){
-		"both stores":   func(*GovernedEntity) {},
-		"document only": func(e *GovernedEntity) { e.State = providers.EntityStateActive },
-		"column only":   func(e *GovernedEntity) { e.AccessState.Suspend = nil },
+	for name, mutate := range map[string]func(*tidgovernance.GovernedEntity){
+		"both stores":   func(*tidgovernance.GovernedEntity) {},
+		"document only": func(e *tidgovernance.GovernedEntity) { e.State = providers.EntityStateActive },
+		"column only":   func(e *tidgovernance.GovernedEntity) { e.AccessState.Suspend = nil },
 	} {
 		s.SetupTest()
 		entity := s.suspendedEntity()
@@ -792,17 +817,17 @@ func (s *ServiceTestSuite) TestRepeatingSuspendSucceedsWithoutWriting() {
 }
 
 // suspendedEntity is an account carrying the suspension in both of its stores.
-func (s *ServiceTestSuite) suspendedEntity() GovernedEntity {
+func (s *ServiceTestSuite) suspendedEntity() tidgovernance.GovernedEntity {
 	entity := s.activeEntity()
 	entity.State = providers.EntityStateSuspended
-	entity.AccessState.Suspend = &SuspendState{SuspendedAt: s.at(-time.Hour)}
+	entity.AccessState.Suspend = &tidgovernance.SuspendState{SuspendedAt: s.at(-time.Hour)}
 	return entity
 }
 
 // ownerSuspendedEntity is an account its owner holds suspended, with no suspension by the organization.
-func (s *ServiceTestSuite) ownerSuspendedEntity() GovernedEntity {
+func (s *ServiceTestSuite) ownerSuspendedEntity() tidgovernance.GovernedEntity {
 	entity := s.activeEntity()
-	entity.AccessState.OwnerSuspend = &OwnerSuspendState{SuspendedAt: s.at(-2 * time.Hour)}
+	entity.AccessState.OwnerSuspend = &tidgovernance.OwnerSuspendState{SuspendedAt: s.at(-2 * time.Hour)}
 	return entity
 }
 
@@ -840,7 +865,7 @@ func (s *ServiceTestSuite) TestTheOrganizationsSuspensionIgnoresTheOwnersHold() 
 func (s *ServiceTestSuite) TestEachPartyLiftsOnlyItsOwnSuspension() {
 	both := s.suspendedEntity()
 	both.Category = providers.EntityCategoryAgent
-	both.AccessState.OwnerSuspend = &OwnerSuspendState{SuspendedAt: s.at(-2 * time.Hour)}
+	both.AccessState.OwnerSuspend = &tidgovernance.OwnerSuspendState{SuspendedAt: s.at(-2 * time.Hour)}
 
 	s.expectRead(both)
 	s.port.On("ClearOwnerSuspension", mock.Anything, "e1").Return(true, nil).Once()
@@ -849,7 +874,9 @@ func (s *ServiceTestSuite) TestEachPartyLiftsOnlyItsOwnSuspension() {
 
 	s.SetupTest()
 	s.expectRead(both)
-	s.port.On("ClearSuspension", mock.Anything, "e1", (*AccountHold)(nil), s.at(-time.Hour)).Return(true, nil).Once()
+	s.port.On("ClearSuspension", mock.Anything, "e1", (*tidgovernance.AccountHold)(nil), s.at(-time.Hour)).
+		Return(true, nil).
+		Once()
 	s.Require().Nil(s.svc.Unsuspend(s.ctx, "e1"))
 	s.port.AssertNotCalled(s.T(), "ClearOwnerSuspension", mock.Anything, mock.Anything)
 }
@@ -896,9 +923,9 @@ func (s *ServiceTestSuite) TestAnOwnerSuspensionWriteFailureIsAServerError() {
 }
 
 func (s *ServiceTestSuite) TestEitherSuspensionStoreAloneHolds() {
-	for name, mutate := range map[providers.AuthenticationMethod]func(*GovernedEntity){
-		"document only": func(e *GovernedEntity) { e.State = providers.EntityStateActive },
-		"column only":   func(e *GovernedEntity) { e.AccessState.Suspend = nil },
+	for name, mutate := range map[providers.AuthenticationMethod]func(*tidgovernance.GovernedEntity){
+		"document only": func(e *tidgovernance.GovernedEntity) { e.State = providers.EntityStateActive },
+		"column only":   func(e *tidgovernance.GovernedEntity) { e.AccessState.Suspend = nil },
 	} {
 		s.SetupTest()
 
@@ -951,7 +978,10 @@ func (s *ServiceTestSuite) TestASuspensionAppliesWithLockingSwitchedOff() {
 // expects seedMissing false, so a seeding read fails the test.
 func (s *ServiceTestSuite) TestAccessHoldReadsWithoutWriting() {
 	locked := s.activeEntity()
-	locked.AccessState.Lock.Account = &LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension}
+	locked.AccessState.Lock.Account = &tidgovernance.LockEntry{
+		UnlockAt: permanentUnlockAt,
+		Reason:   lockReasonPostSuspension,
+	}
 	documentOnly := s.suspendedEntity()
 	documentOnly.State = providers.EntityStateActive
 	columnOnly := s.suspendedEntity()
@@ -966,7 +996,7 @@ func (s *ServiceTestSuite) TestAccessHoldReadsWithoutWriting() {
 	suspendedAndExpired.ValidUntil = expired.ValidUntil
 
 	for name, tc := range map[string]struct {
-		entity GovernedEntity
+		entity tidgovernance.GovernedEntity
 		want   providers.AccessRefusalReason
 	}{
 		"active":                {entity: s.activeEntity(), want: ""},
@@ -1019,11 +1049,11 @@ func (s *ServiceTestSuite) TestSuspendResolvesTheSourceBeforeWriting() {
 func (s *ServiceTestSuite) TestUnsuspendOnAUserLandsOnTheAccountHold() {
 	s.expectRead(s.suspendedEntity())
 
-	var written *AccountHold
+	var written *tidgovernance.AccountHold
 	var order []string
 	s.port.On("ClearSuspension", mock.Anything, "e1", mock.Anything, mock.Anything).
 		Run(func(args mock.Arguments) {
-			written, _ = args.Get(2).(*AccountHold)
+			written, _ = args.Get(2).(*tidgovernance.AccountHold)
 			order = append(order, "document")
 		}).
 		Return(true, nil).Once()
@@ -1045,9 +1075,9 @@ func (s *ServiceTestSuite) TestUnsuspendOnAnAgentOrApplicationLandsActive() {
 		entity.Category = category
 		s.expectRead(entity)
 
-		var written *AccountHold
+		var written *tidgovernance.AccountHold
 		s.port.On("ClearSuspension", mock.Anything, "e1", mock.Anything, mock.Anything).
-			Run(func(args mock.Arguments) { written, _ = args.Get(2).(*AccountHold) }).
+			Run(func(args mock.Arguments) { written, _ = args.Get(2).(*tidgovernance.AccountHold) }).
 			Return(true, nil).Once()
 
 		s.Require().Nil(s.svc.Unsuspend(s.ctx, "e1"))
@@ -1059,7 +1089,7 @@ func (s *ServiceTestSuite) TestUnsuspendOnAnAgentOrApplicationLandsActive() {
 func (s *ServiceTestSuite) TestThePostSuspensionHoldHoldsEveryAuthenticationMethod() {
 	entity := s.activeEntity()
 	putLockEntry(&entity.AccessState, AuthenticationMethodAccount,
-		LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension})
+		tidgovernance.LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension})
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 
@@ -1083,7 +1113,7 @@ func (s *ServiceTestSuite) TestThePostSuspensionHoldSurvivesLockingBeingSwitched
 
 	entity := s.activeEntity()
 	putLockEntry(&entity.AccessState, AuthenticationMethodAccount,
-		LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension})
+		tidgovernance.LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension})
 	s.expectRead(entity)
 	s.expectConfig(cfg)
 
@@ -1099,7 +1129,11 @@ func (s *ServiceTestSuite) TestAnAccountWideFailureLockDoesNotSurviveLockingBein
 	cfg.User.Default.Enabled = new(false)
 
 	entity := s.activeEntity()
-	putLockEntry(&entity.AccessState, AuthenticationMethodAccount, LockEntry{LockCount: 3, UnlockAt: permanentUnlockAt})
+	putLockEntry(
+		&entity.AccessState,
+		AuthenticationMethodAccount,
+		tidgovernance.LockEntry{LockCount: 3, UnlockAt: permanentUnlockAt},
+	)
 	s.expectRead(entity)
 	s.expectConfig(cfg)
 
@@ -1113,7 +1147,7 @@ func (s *ServiceTestSuite) TestAnAccountWideFailureLockDoesNotSurviveLockingBein
 func (s *ServiceTestSuite) TestThePostSuspensionHoldNeverHoldsRecovery() {
 	entity := s.activeEntity()
 	putLockEntry(&entity.AccessState, AuthenticationMethodAccount,
-		LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension})
+		tidgovernance.LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension})
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 
@@ -1125,7 +1159,7 @@ func (s *ServiceTestSuite) TestThePostSuspensionHoldNeverHoldsRecovery() {
 func (s *ServiceTestSuite) TestNoFailureIsCountedUnderALiveAccountHold() {
 	entity := s.activeEntity()
 	putLockEntry(&entity.AccessState, AuthenticationMethodAccount,
-		LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension})
+		tidgovernance.LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension})
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 
@@ -1177,9 +1211,9 @@ func (s *ServiceTestSuite) TestTheAccountEntryWinsUnderBothGranularities() {
 		entity := s.activeEntity()
 		// A lapsed method entry under a live account entry, as a granularity change can leave.
 		putLockEntry(&entity.AccessState, testMethod,
-			LockEntry{LockCount: 2, UnlockAt: s.at(-time.Hour)})
+			tidgovernance.LockEntry{LockCount: 2, UnlockAt: s.at(-time.Hour)})
 		putLockEntry(&entity.AccessState, AuthenticationMethodAccount,
-			LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+			tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
 		s.expectRead(entity)
 		s.expectConfig(cfg)
 
@@ -1194,9 +1228,9 @@ func (s *ServiceTestSuite) TestTheAccountEntryWinsUnderBothGranularities() {
 func (s *ServiceTestSuite) TestALapsedAccountEntryFallsThroughToTheAuthenticationMethod() {
 	entity := s.activeEntity()
 	putLockEntry(&entity.AccessState, AuthenticationMethodAccount,
-		LockEntry{LockCount: 1, UnlockAt: s.at(-time.Hour)})
+		tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(-time.Hour)})
 	putLockEntry(&entity.AccessState, testMethod,
-		LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+		tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 
@@ -1206,21 +1240,25 @@ func (s *ServiceTestSuite) TestALapsedAccountEntryFallsThroughToTheAuthenticatio
 }
 
 // putLockEntry records one lock entry under the member the method maps to.
-func putLockEntry(state *AccessState, method providers.AuthenticationMethod, entry LockEntry) {
+func putLockEntry(
+	state *tidgovernance.AccessState,
+	method providers.AuthenticationMethod,
+	entry tidgovernance.LockEntry,
+) {
 	if method == AuthenticationMethodAccount {
 		held := entry
 		state.Lock.Account = &held
 		return
 	}
 	if state.Lock.AuthenticationMethods == nil {
-		state.Lock.AuthenticationMethods = make(map[providers.AuthenticationMethod]LockEntry)
+		state.Lock.AuthenticationMethods = make(map[providers.AuthenticationMethod]tidgovernance.LockEntry)
 	}
 	state.Lock.AuthenticationMethods[method] = entry
 }
 
 // lockedState builds a document holding one entry.
-func lockedState(method providers.AuthenticationMethod, entry LockEntry) AccessState {
-	var state AccessState
+func lockedState(method providers.AuthenticationMethod, entry tidgovernance.LockEntry) tidgovernance.AccessState {
+	var state tidgovernance.AccessState
 	putLockEntry(&state, method, entry)
 	return state
 }
@@ -1248,14 +1286,14 @@ func accountGranularityConfig() accountAccessValue {
 	}
 }
 
-func (s *ServiceTestSuite) lockedAccountWide() GovernedEntity {
-	return GovernedEntity{
+func (s *ServiceTestSuite) lockedAccountWide() tidgovernance.GovernedEntity {
+	return tidgovernance.GovernedEntity{
 		ID:       "e1",
 		Category: providers.EntityCategoryUser,
 		Type:     "person",
 		State:    providers.EntityStateActive,
 		AccessState: lockedState(AuthenticationMethodAccount,
-			LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)}),
+			tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)}),
 	}
 }
 
@@ -1292,7 +1330,7 @@ func (s *ServiceTestSuite) TestAFederatedSignInObeysOnlyAnAccountWideLock() {
 	passwordOnly := s.lockedAccountWide()
 	passwordOnly.ID = "e2"
 	passwordOnly.AccessState = lockedState(providers.AuthenticationMethodCredential,
-		LockEntry{LockCount: 1, UnlockAt: s.at(time.Minute)})
+		tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(time.Minute)})
 	s.port.On("GetGovernedEntity", mock.Anything, passwordOnly.ID, true).Return(&passwordOnly, nil).Once()
 	decision, err = svc.EvaluateAccess(s.ctx, passwordOnly.ID, providers.AccessPlaneAuthentication,
 		providers.AuthenticationMethodFederated)
@@ -1323,9 +1361,9 @@ func (s *ServiceTestSuite) TestALockIsNotReachedWithNoAuthenticationMethodPresen
 // Under account granularity a password failure uses the account block's threshold, not the credential block's.
 func (s *ServiceTestSuite) TestAccountGranularityUsesOneThresholdForEveryAuthenticationMethod() {
 	svc := s.serviceWith(accountGranularityConfig())
-	entity := GovernedEntity{
+	entity := tidgovernance.GovernedEntity{
 		ID: "e1", Category: providers.EntityCategoryUser, State: providers.EntityStateActive,
-		AccessState: AccessState{},
+		AccessState: tidgovernance.AccessState{},
 	}
 
 	s.port.On("GetGovernedEntity", mock.Anything, entity.ID, true).Return(&entity, nil).Maybe()
@@ -1337,7 +1375,7 @@ func (s *ServiceTestSuite) TestAccountGranularityUsesOneThresholdForEveryAuthent
 	} {
 		s.port.On("IncrementFailure", mock.Anything, entity.ID,
 			AuthenticationMethodAccount, s.now, s.now.Add(-15*time.Minute)).
-			Return(LockEntry{FailureCount: 4}, true, nil).Once()
+			Return(tidgovernance.LockEntry{FailureCount: 4}, true, nil).Once()
 
 		s.Require().Nil(s.admittedFailure(svc.RecordFailure(s.ctx, entity.ID, providers.AccessPlaneAuthentication,
 			method)))
@@ -1350,20 +1388,20 @@ func (s *ServiceTestSuite) TestAccountGranularityUsesOneThresholdForEveryAuthent
 
 func (s *ServiceTestSuite) TestAccountGranularityFormsTheLockFromTheAccountEscalation() {
 	svc := s.serviceWith(accountGranularityConfig())
-	entity := GovernedEntity{
+	entity := tidgovernance.GovernedEntity{
 		ID: "e1", Category: providers.EntityCategoryUser, State: providers.EntityStateActive,
-		AccessState: AccessState{},
+		AccessState: tidgovernance.AccessState{},
 	}
 
 	s.port.On("GetGovernedEntity", mock.Anything, entity.ID, true).Return(&entity, nil).Maybe()
 	s.port.On("IncrementFailure", mock.Anything, entity.ID,
 		AuthenticationMethodAccount, mock.Anything, mock.Anything).
-		Return(LockEntry{FailureCount: 5}, true, nil).Once()
+		Return(tidgovernance.LockEntry{FailureCount: 5}, true, nil).Once()
 
-	var episode LockEpisode
+	var episode tidgovernance.LockEpisode
 	s.port.On("FormLock", mock.Anything, entity.ID, AuthenticationMethodAccount,
 		mock.Anything, mock.Anything, mock.Anything).
-		Run(func(args mock.Arguments) { episode, _ = args.Get(4).(LockEpisode) }).
+		Run(func(args mock.Arguments) { episode, _ = args.Get(4).(tidgovernance.LockEpisode) }).
 		Return(true, nil).Once()
 
 	s.Require().Nil(s.admittedFailure(svc.RecordFailure(s.ctx, entity.ID, providers.AccessPlaneAuthentication,
@@ -1385,16 +1423,16 @@ func (s *ServiceTestSuite) TestAccountGranularityStillDoesNotCountUncountableAut
 // Each method counts under its own key, with the category default's window and threshold.
 func (s *ServiceTestSuite) TestAuthenticationMethodGranularityCountsEachMethodUnderTheCategoryDefault() {
 	svc := s.serviceWith(testAccountAccessConfig())
-	entity := GovernedEntity{
+	entity := tidgovernance.GovernedEntity{
 		ID: "e1", Category: providers.EntityCategoryUser, State: providers.EntityStateActive,
-		AccessState: AccessState{},
+		AccessState: tidgovernance.AccessState{},
 	}
 
 	// The default's window is 15 minutes and its threshold 5, so a fifth failure forms the lock.
 	s.port.On("GetGovernedEntity", mock.Anything, entity.ID, true).Return(&entity, nil).Maybe()
 	s.port.On("IncrementFailure", mock.Anything, entity.ID,
 		providers.AuthenticationMethodOTP, s.now, s.now.Add(-15*time.Minute)).
-		Return(LockEntry{FailureCount: 5}, true, nil).Once()
+		Return(tidgovernance.LockEntry{FailureCount: 5}, true, nil).Once()
 	s.port.On("FormLock", mock.Anything, entity.ID, providers.AuthenticationMethodOTP,
 		mock.Anything, mock.Anything, mock.Anything).Return(true, nil).Once()
 
@@ -1404,10 +1442,10 @@ func (s *ServiceTestSuite) TestAuthenticationMethodGranularityCountsEachMethodUn
 
 func (s *ServiceTestSuite) TestAuthenticationMethodGranularityKeepsMethodsIsolated() {
 	svc := s.serviceWith(testAccountAccessConfig())
-	entity := GovernedEntity{
+	entity := tidgovernance.GovernedEntity{
 		ID: "e1", Category: providers.EntityCategoryUser, State: providers.EntityStateActive,
 		AccessState: lockedState(providers.AuthenticationMethodCredential,
-			LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)}),
+			tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)}),
 	}
 	s.port.On("GetGovernedEntity", mock.Anything, entity.ID, true).Return(&entity, nil).Maybe()
 
@@ -1437,7 +1475,7 @@ func (s *ServiceTestSuite) TestAuthenticationMethodGranularityKeepsMethodsIsolat
 // An explicitly disabled agent policy is no error and writes nothing.
 func (s *ServiceTestSuite) TestAgentCategoryCountsNothing() {
 	svc := s.serviceWith(testAccountAccessConfig())
-	entity := GovernedEntity{
+	entity := tidgovernance.GovernedEntity{
 		ID: "a1", Category: providers.EntityCategoryAgent, State: providers.EntityStateActive,
 	}
 	s.port.On("GetGovernedEntity", mock.Anything, entity.ID, true).Return(&entity, nil).Maybe()
@@ -1455,10 +1493,10 @@ func (s *ServiceTestSuite) TestAgentCategoryCountsNothing() {
 
 // A lock formed under method granularity is not read after switching to account granularity.
 func (s *ServiceTestSuite) TestAAuthenticationMethodLockGoesInertWhenGranularityFlips() {
-	entity := GovernedEntity{
+	entity := tidgovernance.GovernedEntity{
 		ID: "e1", Category: providers.EntityCategoryUser, State: providers.EntityStateActive,
 		AccessState: lockedState(providers.AuthenticationMethodCredential,
-			LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)}),
+			tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)}),
 	}
 	s.port.On("GetGovernedEntity", mock.Anything, entity.ID, true).Return(&entity, nil).Maybe()
 
@@ -1488,12 +1526,12 @@ func (s *ServiceTestSuite) TestStepAndGrantClearTheirOwnKeysInEitherMode() {
 			svc.now = func() time.Time { return s.now }
 
 			// Both keys hold lapsed state.
-			port.On("GetGovernedEntity", mock.Anything, "e1", true).Return(&GovernedEntity{
+			port.On("GetGovernedEntity", mock.Anything, "e1", true).Return(&tidgovernance.GovernedEntity{
 				ID: "e1", Category: providers.EntityCategoryUser, State: providers.EntityStateActive,
-				AccessState: AccessState{
-					Lock: LockState{
-						Account: &LockEntry{LockCount: 1},
-						AuthenticationMethods: map[providers.AuthenticationMethod]LockEntry{
+				AccessState: tidgovernance.AccessState{
+					Lock: tidgovernance.LockState{
+						Account: &tidgovernance.LockEntry{LockCount: 1},
+						AuthenticationMethods: map[providers.AuthenticationMethod]tidgovernance.LockEntry{
 							providers.AuthenticationMethodCredential: {LockCount: 1},
 						},
 					},
@@ -1661,7 +1699,7 @@ func (s *ServiceTestSuite) TestAdmitAuthenticationStepResetsOnlyAfterAdmission()
 		s.Run(fmt.Sprintf("reset error %v", resetErr), func() {
 			s.SetupTest()
 			entity := s.activeEntity()
-			putLockEntry(&entity.AccessState, testMethod, LockEntry{FailureCount: 2})
+			putLockEntry(&entity.AccessState, testMethod, tidgovernance.LockEntry{FailureCount: 2})
 			read := s.port.On("GetGovernedEntity", mock.Anything, entity.ID, true).Return(&entity, nil).Once()
 			current := s.source.EXPECT().Current(mock.Anything).Return(methodGranularityConfig()).Once()
 			s.port.On("ClearAccessStateIfUnchanged", mock.Anything, entity.ID, testMethod, int64(0)).
@@ -1682,7 +1720,11 @@ func (s *ServiceTestSuite) TestAdmitAuthenticationStepUngovernedSubjectDoesNoIO(
 // A completed sign-in clears a lapsed account-wide record: the counter and the escalation.
 func (s *ServiceTestSuite) TestAdmitSignInClearsALapsedAccountRecord() {
 	entity := s.activeEntity()
-	entity.AccessState.Lock.Account = &LockEntry{FailureCount: 2, LockCount: 1, UnlockAt: s.at(-time.Second)}
+	entity.AccessState.Lock.Account = &tidgovernance.LockEntry{
+		FailureCount: 2,
+		LockCount:    1,
+		UnlockAt:     s.at(-time.Second),
+	}
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 	s.port.On("ClearAccessStateIfUnchanged", mock.Anything, entity.ID, AuthenticationMethodAccount, int64(0)).
@@ -1702,7 +1744,7 @@ func (s *ServiceTestSuite) TestAdmitSignInNeverClearsALiveLock() {
 		s.Run(name, func() {
 			s.SetupTest()
 			entity := s.activeEntity()
-			entity.AccessState.Lock.Account = &LockEntry{LockCount: 1, UnlockAt: unlockAt}
+			entity.AccessState.Lock.Account = &tidgovernance.LockEntry{LockCount: 1, UnlockAt: unlockAt}
 			s.expectRead(entity)
 			s.expectConfig(methodGranularityConfig())
 
@@ -1719,7 +1761,7 @@ func (s *ServiceTestSuite) TestAdmitSignInNeverClearsALiveLock() {
 func (s *ServiceTestSuite) TestAdmitSignInRefusesWithoutClearing() {
 	entity := s.activeEntity()
 	entity.State = providers.EntityStateSuspended
-	entity.AccessState.Lock.Account = &LockEntry{FailureCount: 2}
+	entity.AccessState.Lock.Account = &tidgovernance.LockEntry{FailureCount: 2}
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 
@@ -1748,7 +1790,7 @@ func (s *ServiceTestSuite) TestAdmitSignInClearFailureStillAdmits() {
 		s.Run(name, func() {
 			s.SetupTest()
 			entity := s.activeEntity()
-			entity.AccessState.Lock.Account = &LockEntry{FailureCount: 2}
+			entity.AccessState.Lock.Account = &tidgovernance.LockEntry{FailureCount: 2}
 			s.expectRead(entity)
 			s.expectConfig(methodGranularityConfig())
 			s.port.On("ClearAccessStateIfUnchanged", mock.Anything, entity.ID, AuthenticationMethodAccount, int64(0)).
@@ -1774,8 +1816,8 @@ func (s *ServiceTestSuite) TestAdmitSignInFailsClosedAndSkipsTheUngoverned() {
 	s.True(decision.Admitted)
 }
 
-func governedSubject(category providers.EntityCategory) GovernedEntity {
-	return GovernedEntity{ID: "e1", Category: category, OUID: "ou-a", State: providers.EntityStateActive}
+func governedSubject(category providers.EntityCategory) tidgovernance.GovernedEntity {
+	return tidgovernance.GovernedEntity{ID: "e1", Category: category, OUID: "ou-a", State: providers.EntityStateActive}
 }
 
 func callerContext(subject string) context.Context {
@@ -1931,8 +1973,8 @@ func (s *ServiceTestSuite) notifyingService() (*identityGovernanceService, *Lock
 	return svc, notifier
 }
 
-func (s *ServiceTestSuite) governedUser() GovernedEntity {
-	return GovernedEntity{
+func (s *ServiceTestSuite) governedUser() tidgovernance.GovernedEntity {
+	return tidgovernance.GovernedEntity{
 		ID:       "user-1",
 		Category: providers.EntityCategoryUser,
 		Type:     "member",
@@ -1946,7 +1988,7 @@ func (s *ServiceTestSuite) expectFailureReaching(count int) {
 	s.port.EXPECT().GetGovernedEntity(mock.Anything, entity.ID, true).Return(&entity, nil)
 	s.port.EXPECT().IncrementFailure(mock.Anything, entity.ID,
 		providers.AuthenticationMethodCredential, mock.Anything, mock.Anything).
-		Return(LockEntry{FailureCount: count}, true, nil)
+		Return(tidgovernance.LockEntry{FailureCount: count}, true, nil)
 }
 
 // A committed lock notifies with the method that was held.
@@ -1955,9 +1997,9 @@ func (s *ServiceTestSuite) TestCommittedLockNotifies() {
 	s.expectFailureReaching(3)
 	s.port.EXPECT().FormLock(mock.Anything, "user-1", providers.AuthenticationMethodCredential,
 		mock.Anything, mock.Anything, mock.Anything).Return(true, nil)
-	notifier.EXPECT().NotifyLockFormed(mock.Anything, mock.MatchedBy(func(e GovernedEntity) bool {
+	notifier.EXPECT().NotifyLockFormed(mock.Anything, mock.MatchedBy(func(e tidgovernance.GovernedEntity) bool {
 		return e.ID == "user-1"
-	}), providers.AuthenticationMethodCredential, mock.MatchedBy(func(episode LockEpisode) bool {
+	}), providers.AuthenticationMethodCredential, mock.MatchedBy(func(episode tidgovernance.LockEpisode) bool {
 		return episode.Duration == 5*time.Minute && episode.UnlockAt == s.now.Add(5*time.Minute).Format(time.RFC3339)
 	})).Return()
 
@@ -1990,7 +2032,7 @@ func (s *ServiceTestSuite) TestAFailedFormationDoesNotNotify() {
 func (s *ServiceTestSuite) TestFailureUnderALiveHoldDoesNotNotify() {
 	svc, notifier := s.notifyingService()
 	entity := s.governedUser()
-	entity.AccessState = AccessState{Lock: LockState{Account: &LockEntry{
+	entity.AccessState = tidgovernance.AccessState{Lock: tidgovernance.LockState{Account: &tidgovernance.LockEntry{
 		UnlockAt: s.now.Add(5 * time.Minute).UTC().Format(time.RFC3339),
 	}}}
 	s.port.EXPECT().GetGovernedEntity(mock.Anything, entity.ID, true).Return(&entity, nil)
@@ -2091,7 +2133,7 @@ func (s *ServiceTestSuite) TestNoLockFormedPublishesNothing() {
 			mock.Anything, mock.Anything, mock.Anything).Return(false, nil)
 		locked := s.governedUser()
 		putLockEntry(&locked.AccessState, providers.AuthenticationMethodCredential,
-			LockEntry{FailureCount: 3, LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+			tidgovernance.LockEntry{FailureCount: 3, LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
 		s.port.EXPECT().GetGovernedEntity(mock.Anything, "user-1", true).Return(&locked, nil)
 
 		s.Require().Nil(s.admittedFailure(svc.RecordFailure(s.ctx, "user-1", providers.AccessPlaneAuthentication,
@@ -2116,9 +2158,9 @@ func (s *ServiceTestSuite) TestACleanAccountIsAnsweredWithoutAPolicy() {
 func (s *ServiceTestSuite) TestAnApplicationIsAnsweredWithoutAPolicy() {
 	entity := s.activeEntity()
 	entity.Category = providers.EntityCategoryApp
-	entity.AccessState = AccessState{
-		Lock: LockState{
-			AuthenticationMethods: map[providers.AuthenticationMethod]LockEntry{
+	entity.AccessState = tidgovernance.AccessState{
+		Lock: tidgovernance.LockState{
+			AuthenticationMethods: map[providers.AuthenticationMethod]tidgovernance.LockEntry{
 				providers.AuthenticationMethodSystemCredential: {UnlockAt: s.at(time.Hour)},
 			},
 		},
@@ -2213,7 +2255,7 @@ func (s *ServiceTestSuite) TestARefusedLifecycleOperationIsPublishedAsAFailure()
 	agent := governedSubject(providers.EntityCategoryAgent)
 	for _, tc := range []struct {
 		name    string
-		entity  GovernedEntity
+		entity  tidgovernance.GovernedEntity
 		allowed bool
 		run     func(*identityGovernanceService) *tidcommon.ServiceError
 		want    providers.EventType
@@ -2368,9 +2410,9 @@ func (s *ServiceTestSuite) TestANonDisclosingPolicyNamesNoHold() {
 	policy := s.svc.resolvePolicy(s.ctx, s.activeEntity(), testMethod)
 	policy.discloseAccountHold = discloseNever
 	locked := s.activeEntity()
-	locked.AccessState = lockedState(testMethod, LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+	locked.AccessState = lockedState(testMethod, tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
 
-	for _, entity := range []GovernedEntity{s.suspendedEntity(), locked} {
+	for _, entity := range []tidgovernance.GovernedEntity{s.suspendedEntity(), locked} {
 		decision := s.svc.decideUnder(s.ctx, entity, providers.AccessPlaneAuthentication, testMethod, policy)
 
 		s.Equal(providers.AccessDecision{}, decision)
@@ -2381,7 +2423,7 @@ func (s *ServiceTestSuite) TestANonDisclosingPolicyNamesNoHold() {
 func (s *ServiceTestSuite) TestALockRefusalNamesTheLock() {
 	s.expectConfig(methodGranularityConfig())
 	entity := s.activeEntity()
-	entity.AccessState = lockedState(testMethod, LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+	entity.AccessState = lockedState(testMethod, tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
 	s.expectRead(entity)
 
 	decision, err := s.svc.EvaluateAccess(s.ctx, "e1", providers.AccessPlaneAuthentication, testMethod)
@@ -2402,23 +2444,23 @@ func (s *ServiceTestSuite) TestAFailedCounterWriteLeavesTheAttemptAdmitted() {
 		"begin": {beginErr: dbErr, arrange: func() {}},
 		"increment": {arrange: func() {
 			s.port.On("IncrementFailure", mock.Anything, "e1", testMethod, mock.Anything, mock.Anything).
-				Return(LockEntry{}, false, dbErr).Once()
+				Return(tidgovernance.LockEntry{}, false, dbErr).Once()
 		}},
 		"lock write": {arrange: func() {
 			s.port.On("IncrementFailure", mock.Anything, "e1", testMethod, mock.Anything, mock.Anything).
-				Return(LockEntry{FailureCount: 5}, true, nil).Once()
+				Return(tidgovernance.LockEntry{FailureCount: 5}, true, nil).Once()
 			s.port.On("FormLock", mock.Anything, "e1", testMethod, mock.Anything, mock.Anything, mock.Anything).
 				Return(false, dbErr).Once()
 		}},
 		"lost guard": {arrange: func() {
 			s.port.On("IncrementFailure", mock.Anything, "e1", testMethod, mock.Anything, mock.Anything).
-				Return(LockEntry{FailureCount: 5}, true, nil).Once()
+				Return(tidgovernance.LockEntry{FailureCount: 5}, true, nil).Once()
 			s.port.On("FormLock", mock.Anything, "e1", testMethod, mock.Anything, mock.Anything, mock.Anything).
 				Return(false, nil).Once()
 		}},
 		"commit": {commitErr: dbErr, arrange: func() {
 			s.port.On("IncrementFailure", mock.Anything, "e1", testMethod, mock.Anything, mock.Anything).
-				Return(LockEntry{FailureCount: 5}, true, nil).Once()
+				Return(tidgovernance.LockEntry{FailureCount: 5}, true, nil).Once()
 			s.port.On("FormLock", mock.Anything, "e1", testMethod, mock.Anything, mock.Anything, mock.Anything).
 				Return(true, nil).Once()
 		}},
@@ -2462,7 +2504,7 @@ func (s *ServiceTestSuite) TestAFailedCounterWriteLeavesTheAttemptAdmitted() {
 func (s *ServiceTestSuite) TestAFailureOnAHeldIdentityIsRefusedWithoutCounting() {
 	entity := s.activeEntity()
 	putLockEntry(&entity.AccessState, testMethod,
-		LockEntry{FailureCount: 5, LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+		tidgovernance.LockEntry{FailureCount: 5, LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
 	s.port.On("GetGovernedEntity", mock.Anything, entity.ID, true).Return(&entity, nil).Once()
 	s.expectConfig(methodGranularityConfig())
 
@@ -2478,11 +2520,15 @@ func (s *ServiceTestSuite) TestAFailureOnAHeldIdentityIsRefusedWithoutCounting()
 // plane, the account-wide lock included.
 func (s *ServiceTestSuite) TestAtTheVerificationPlaneALockGivesWay() {
 	entity := s.activeEntity()
-	putLockEntry(&entity.AccessState, testMethod, LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+	putLockEntry(
+		&entity.AccessState,
+		testMethod,
+		tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)},
+	)
 	putLockEntry(&entity.AccessState, providers.AuthenticationMethodOTP,
-		LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+		tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
 	putLockEntry(&entity.AccessState, AuthenticationMethodAccount,
-		LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+		tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
 	s.expectRead(entity)
 	s.expectConfig(methodGranularityConfig())
 
@@ -2538,28 +2584,29 @@ func (s *ServiceTestSuite) TestAWrongRecoveryCodeIsAdmittedWithoutARead() {
 func (s *ServiceTestSuite) TestAFailureMeetsEveryLockThatHoldsIt() {
 	disabled := disabledConfig()
 	for name, tc := range map[string]struct {
-		lock  func(*AccessState)
+		lock  func(*tidgovernance.AccessState)
 		cfg   accountAccessValue
 		plane providers.AccessPlane
 	}{
 		"account-wide lock under method granularity": {
-			lock: func(a *AccessState) {
-				putLockEntry(a, AuthenticationMethodAccount, LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+			lock: func(a *tidgovernance.AccessState) {
+				putLockEntry(a, AuthenticationMethodAccount,
+					tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
 			},
 			cfg:   methodGranularityConfig(),
 			plane: providers.AccessPlaneAuthentication,
 		},
 		"password lock at the recovery plane": {
-			lock: func(a *AccessState) {
-				putLockEntry(a, testMethod, LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
+			lock: func(a *tidgovernance.AccessState) {
+				putLockEntry(a, testMethod, tidgovernance.LockEntry{LockCount: 1, UnlockAt: s.at(5 * time.Minute)})
 			},
 			cfg:   methodGranularityConfig(),
 			plane: providers.AccessPlaneRecovery,
 		},
 		"post-suspension hold under a disabled policy": {
-			lock: func(a *AccessState) {
+			lock: func(a *tidgovernance.AccessState) {
 				putLockEntry(a, AuthenticationMethodAccount,
-					LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension})
+					tidgovernance.LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension})
 			},
 			cfg:   disabled,
 			plane: providers.AccessPlaneAuthentication,
@@ -2615,7 +2662,7 @@ func (s *ServiceTestSuite) TestAFailureOnAFreeIdentityIsCountedAndAdmitted() {
 	s.port.On("GetGovernedEntity", mock.Anything, entity.ID, true).Return(&entity, nil).Once()
 	s.expectConfig(methodGranularityConfig())
 	s.port.On("IncrementFailure", mock.Anything, entity.ID, testMethod, mock.Anything, mock.Anything).
-		Return(LockEntry{FailureCount: 1}, true, nil).Once()
+		Return(tidgovernance.LockEntry{FailureCount: 1}, true, nil).Once()
 
 	decision, err := s.svc.RecordFailure(s.ctx, entity.ID, providers.AccessPlaneAuthentication, testMethod)
 
@@ -2788,11 +2835,12 @@ func (s *ServiceTestSuite) TestReadEntityAccessReportsCurrentStatus() {
 			svc := newIdentityGovernanceService(newEntityStateProviderMock(s.T()), source,
 				transaction.NewNoOpTransactioner(), nil, nil, nil, discardingBus(s.T()))
 			svc.now = func() time.Time { return s.now }
-			stored := RuntimeAttributes{AccessState: AccessState{LastLoginAt: "2026-09-07T10:00:00Z"}}
+			stored := RuntimeAttributes{AccessState: tidgovernance.AccessState{LastLoginAt: "2026-09-07T10:00:00Z"}}
 			if tc.unlockAt != "" {
-				stored.AccessState.Lock.AuthenticationMethods = map[providers.AuthenticationMethod]LockEntry{
+				locks := map[providers.AuthenticationMethod]tidgovernance.LockEntry{
 					providers.AuthenticationMethodCredential: {UnlockAt: tc.unlockAt},
 				}
+				stored.AccessState.Lock.AuthenticationMethods = locks
 			}
 			attributes, err := json.Marshal(stored)
 			s.Require().NoError(err)
@@ -2863,8 +2911,8 @@ func testAccountAccessConfig() accountAccessValue {
 	}
 }
 
-func entityOf(category providers.EntityCategory) GovernedEntity {
-	return GovernedEntity{ID: "e1", Category: category, State: providers.EntityStateActive}
+func entityOf(category providers.EntityCategory) tidgovernance.GovernedEntity {
+	return tidgovernance.GovernedEntity{ID: "e1", Category: category, State: providers.EntityStateActive}
 }
 
 // resolve resolves the lockout policy for a category at a method from one read of cfg.
@@ -3216,7 +3264,10 @@ func (s *ServiceTestSuite) TestAnApplicationFailureIsAdmittedWithoutCounting() {
 	s.expectConfig(methodGranularityConfig())
 	entity := s.activeEntity()
 	entity.Category = providers.EntityCategoryApp
-	entity.AccessState.Lock.Account = &LockEntry{UnlockAt: permanentUnlockAt, Reason: lockReasonPostSuspension}
+	entity.AccessState.Lock.Account = &tidgovernance.LockEntry{
+		UnlockAt: permanentUnlockAt,
+		Reason:   lockReasonPostSuspension,
+	}
 	s.expectRead(entity)
 
 	decision, err := s.svc.RecordFailure(s.ctx, entity.ID, providers.AccessPlaneAuthentication, testMethod)
@@ -3231,7 +3282,7 @@ func (s *ServiceTestSuite) TestAnApplicationFailureIsAdmittedWithoutCounting() {
 func (s *ServiceTestSuite) TestARecordedLockOnAMethodThatDoesNotLockIsIgnored() {
 	s.expectConfig(methodGranularityConfig())
 	entity := s.activeEntity()
-	putLockEntry(&entity.AccessState, providers.AuthenticationMethodPasskey, LockEntry{LockCount: 1,
+	putLockEntry(&entity.AccessState, providers.AuthenticationMethodPasskey, tidgovernance.LockEntry{LockCount: 1,
 		UnlockAt: s.at(time.Hour)})
 	s.expectRead(entity)
 
@@ -3243,7 +3294,7 @@ func (s *ServiceTestSuite) TestARecordedLockOnAMethodThatDoesNotLockIsIgnored() 
 }
 
 // agentWithLifespan is an active agent whose lifespan ends at validUntil; zero does not end.
-func (s *ServiceTestSuite) agentWithLifespan(validUntil time.Time) GovernedEntity {
+func (s *ServiceTestSuite) agentWithLifespan(validUntil time.Time) tidgovernance.GovernedEntity {
 	entity := s.activeEntity()
 	entity.ID = "agent-1"
 	entity.Category = providers.EntityCategoryAgent
@@ -3396,10 +3447,10 @@ func (s *ServiceTestSuite) TestFailureAndLockShareTheTransactionAndPublishAfterC
 	s.port.EXPECT().IncrementFailure(txCtx, "user-1", testMethod, s.now, s.now.Add(-15*time.Minute)).
 		Run(func(context.Context, string, providers.AuthenticationMethod, time.Time, time.Time) {
 			steps = append(steps, "increment")
-		}).Return(LockEntry{FailureCount: 3, Revision: 8}, true, nil).Once()
-	s.port.EXPECT().FormLock(txCtx, "user-1", testMethod, LockEntry{FailureCount: 3, Revision: 8},
-		mock.Anything, s.now).Run(func(context.Context, string, providers.AuthenticationMethod, LockEntry,
-		LockEpisode, time.Time) {
+		}).Return(tidgovernance.LockEntry{FailureCount: 3, Revision: 8}, true, nil).Once()
+	s.port.EXPECT().FormLock(txCtx, "user-1", testMethod, tidgovernance.LockEntry{FailureCount: 3, Revision: 8},
+		mock.Anything, s.now).Run(func(context.Context, string, providers.AuthenticationMethod, tidgovernance.LockEntry,
+		tidgovernance.LockEpisode, time.Time) {
 		steps = append(steps, "form")
 	}).Return(true, nil).Once()
 	observability.EXPECT().IsEnabled().Return(true).Once()
@@ -3410,10 +3461,12 @@ func (s *ServiceTestSuite) TestFailureAndLockShareTheTransactionAndPublishAfterC
 		steps = append(steps, "event")
 	}).Once()
 	notifier.EXPECT().NotifyLockFormed(s.ctx, mock.Anything, testMethod, mock.Anything).
-		Run(func(context.Context, GovernedEntity, providers.AuthenticationMethod, LockEpisode) {
+		Run(func(context.Context, tidgovernance.GovernedEntity, providers.AuthenticationMethod,
+			tidgovernance.LockEpisode) {
 			s.True(committed, "the email notice must follow a successful commit")
 			steps = append(steps, "notice")
-		}).Once()
+		}).
+		Once()
 
 	s.Require().Nil(s.admittedFailure(svc.RecordFailure(s.ctx, "user-1", providers.AccessPlaneAuthentication,
 		testMethod)))
@@ -3433,9 +3486,9 @@ func (s *ServiceTestSuite) TestLockDurationStartsAfterTheCounterAcquiresTheRow()
 	s.port.EXPECT().IncrementFailure(s.ctx, entity.ID, testMethod, s.now, s.now.Add(-15*time.Minute)).
 		Run(func(context.Context, string, providers.AuthenticationMethod, time.Time, time.Time) {
 			clock = lockedAt
-		}).Return(LockEntry{FailureCount: 5, Revision: 8}, true, nil).Once()
-	s.port.EXPECT().FormLock(s.ctx, entity.ID, testMethod, LockEntry{FailureCount: 5, Revision: 8},
-		mock.MatchedBy(func(episode LockEpisode) bool {
+		}).Return(tidgovernance.LockEntry{FailureCount: 5, Revision: 8}, true, nil).Once()
+	s.port.EXPECT().FormLock(s.ctx, entity.ID, testMethod, tidgovernance.LockEntry{FailureCount: 5, Revision: 8},
+		mock.MatchedBy(func(episode tidgovernance.LockEpisode) bool {
 			return episode.UnlockAt == lockedAt.Add(5*time.Minute).Format(time.RFC3339)
 		}), lockedAt).Return(true, nil).Once()
 

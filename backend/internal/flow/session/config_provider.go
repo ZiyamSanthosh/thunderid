@@ -9,6 +9,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/serverconfig"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 )
 
 // timeoutsSource supplies the session timeouts in effect.
@@ -50,7 +51,7 @@ func (s *configProvider) current(ctx context.Context) resolvedTimeouts {
 	seq := s.reads
 	s.mu.Unlock()
 
-	value, svcErr := s.reader.GetMergedConfig(ctx, string(serverconfig.ConfigNameSession))
+	value, svcErr := s.reader.GetMergedConfig(ctx, string(tidserverconfig.ConfigNameSession))
 	if svcErr != nil {
 		s.logger.Warn(ctx, "Failed to read the session server config; using the timeouts last read",
 			log.String("errorCode", svcErr.Code))

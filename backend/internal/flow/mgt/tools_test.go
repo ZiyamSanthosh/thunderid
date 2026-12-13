@@ -4,6 +4,7 @@
 package flowmgt
 
 import (
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -39,7 +40,7 @@ func (suite *FlowToolsTestSuite) TestListFlows_Success() {
 	mockService := NewFlowMgtServiceInterfaceMock(suite.T())
 	tools := &flowTools{flowService: mockService}
 
-	expectedFlows := []BasicFlowDefinition{
+	expectedFlows := []tidflow.BasicFlowDefinition{
 		{
 			ID:       "flow1",
 			Handle:   "basic-login",
@@ -54,7 +55,7 @@ func (suite *FlowToolsTestSuite) TestListFlows_Success() {
 		},
 	}
 
-	mockService.On("ListFlows", mock.Anything, 30, 0, providers.FlowType("")).Return(&FlowListResponse{
+	mockService.On("ListFlows", mock.Anything, 30, 0, providers.FlowType("")).Return(&tidflow.FlowListResponse{
 		TotalResults: 2,
 		Flows:        expectedFlows,
 	}, nil)
@@ -81,7 +82,7 @@ func (suite *FlowToolsTestSuite) TestListFlows_WithFilter() {
 	mockService := NewFlowMgtServiceInterfaceMock(suite.T())
 	tools := &flowTools{flowService: mockService}
 
-	expectedFlows := []BasicFlowDefinition{
+	expectedFlows := []tidflow.BasicFlowDefinition{
 		{
 			ID:       "flow1",
 			Handle:   "basic-login",
@@ -96,7 +97,7 @@ func (suite *FlowToolsTestSuite) TestListFlows_WithFilter() {
 		30,
 		0,
 		providers.FlowTypeAuthentication,
-	).Return(&FlowListResponse{
+	).Return(&tidflow.FlowListResponse{
 		TotalResults: 1,
 		Flows:        expectedFlows,
 	}, nil)
@@ -270,7 +271,7 @@ func (suite *FlowToolsTestSuite) TestCreateFlow_Success() {
 	mockService := NewFlowMgtServiceInterfaceMock(suite.T())
 	tools := &flowTools{flowService: mockService}
 
-	inputFlow := FlowDefinition{
+	inputFlow := tidflow.FlowDefinition{
 		Handle:   "new-flow",
 		Name:     "New Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -312,7 +313,7 @@ func (suite *FlowToolsTestSuite) TestCreateFlow_Error() {
 	mockService := NewFlowMgtServiceInterfaceMock(suite.T())
 	tools := &flowTools{flowService: mockService}
 
-	inputFlow := FlowDefinition{
+	inputFlow := tidflow.FlowDefinition{
 		Handle:   "invalid-flow",
 		Name:     "Invalid Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -378,7 +379,7 @@ func (suite *FlowToolsTestSuite) TestUpdateFlow_Success() {
 	}
 
 	mockService.On("GetFlow", mock.Anything, "flow123").Return(currentFlow, nil)
-	mockService.On("UpdateFlow", mock.Anything, "flow123", &FlowDefinition{
+	mockService.On("UpdateFlow", mock.Anything, "flow123", &tidflow.FlowDefinition{
 		Handle:   "existing-flow",
 		FlowType: providers.FlowTypeAuthentication,
 		OUID:     "ou-1",
@@ -453,7 +454,7 @@ func (suite *FlowToolsTestSuite) TestUpdateFlow_UpdateError() {
 	}
 
 	mockService.On("GetFlow", mock.Anything, "flow123").Return(currentFlow, nil)
-	mockService.On("UpdateFlow", mock.Anything, "flow123", &FlowDefinition{
+	mockService.On("UpdateFlow", mock.Anything, "flow123", &tidflow.FlowDefinition{
 		Handle:   "existing-flow",
 		FlowType: providers.FlowTypeAuthentication,
 		Name:     "Updated Name",
@@ -567,9 +568,10 @@ func (suite *FlowToolsTestSuite) TestListFlows_ForAProject() {
 	mockService := NewFlowMgtServiceInterfaceMock(suite.T())
 	tools := &flowTools{flowService: mockService}
 
-	expectedFlows := []BasicFlowDefinition{{ID: "flow1", ProjectID: "project-1"}}
+	expectedFlows := []tidflow.BasicFlowDefinition{{ID: "flow1", ProjectID: "project-1"}}
 	mockService.EXPECT().ListFlowsByProject(mock.Anything, "project-1", "",
-		providers.FlowTypeAuthentication, 30, 0).Return(&FlowListResponse{TotalResults: 1, Flows: expectedFlows}, nil)
+		providers.FlowTypeAuthentication, 30, 0).
+		Return(&tidflow.FlowListResponse{TotalResults: 1, Flows: expectedFlows}, nil)
 
 	result, output, err := tools.listFlows(context.Background(), &mcp.CallToolRequest{}, listFlowsInput{
 		FlowType:  string(providers.FlowTypeAuthentication),
@@ -599,7 +601,7 @@ func (suite *FlowToolsTestSuite) TestCreateFlow_WithProject() {
 	mockService := NewFlowMgtServiceInterfaceMock(suite.T())
 	tools := &flowTools{flowService: mockService}
 
-	input := FlowDefinition{
+	input := tidflow.FlowDefinition{
 		Handle:    "basic-login",
 		Name:      "Basic Login",
 		FlowType:  providers.FlowTypeAuthentication,

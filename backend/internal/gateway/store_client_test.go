@@ -19,6 +19,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/variablestore"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 )
 
 // storeCall is what a stand-in gateway's store was asked.
@@ -49,11 +50,11 @@ func TestTheStoreClientCallsTheGatewaysVariables(t *testing.T) {
 
 	variable, err := client.GetVariable(ctx, gw, "the-key", "A")
 	require.NoError(t, err)
-	assert.Equal(t, &variablestore.Variable{Name: "A", Value: "1"}, variable)
+	assert.Equal(t, &tidvariable.Variable{Name: "A", Value: "1"}, variable)
 
-	_, err = client.CreateVariable(ctx, gw, "the-key", variablestore.VariableRequest{Name: "A", Value: "1"})
+	_, err = client.CreateVariable(ctx, gw, "the-key", tidvariable.VariableRequest{Name: "A", Value: "1"})
 	require.NoError(t, err)
-	_, created, err := client.SetVariable(ctx, gw, "the-key", "A", variablestore.VariableUpdateRequest{Value: "2"})
+	_, created, err := client.SetVariable(ctx, gw, "the-key", "A", tidvariable.VariableUpdateRequest{Value: "2"})
 	require.NoError(t, err)
 	assert.False(t, created, "a value replaced was reported created")
 	require.NoError(t, client.DeleteVariable(ctx, gw, "the-key", "A"))
@@ -154,7 +155,7 @@ func TestTheStoreClientEscapesTheName(t *testing.T) {
 func TestTheStoreClientReportsWhatWentWrong(t *testing.T) {
 	ctx, client := context.Background(), testGatewayClient()
 	refusing, _ := storeGateway(t, http.StatusConflict, `{"code":"VAR-1005"}`)
-	_, err := client.CreateVariable(ctx, refusing, "k", variablestore.VariableRequest{Name: "A"})
+	_, err := client.CreateVariable(ctx, refusing, "k", tidvariable.VariableRequest{Name: "A"})
 	var refusal *StoreRefusal
 	require.ErrorAs(t, err, &refusal)
 	assert.Equal(t, http.StatusConflict, refusal.Status)

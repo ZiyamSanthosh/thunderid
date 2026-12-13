@@ -8,7 +8,7 @@ import (
 	"context"
 
 	"github.com/thunder-id/thunderid/internal/agent"
-	"github.com/thunder-id/thunderid/internal/agent/model"
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -42,7 +42,7 @@ func (p *defaultAgentMgtProvider) CreateAgent(
 // toProviderAgent converts the agent service's create response into the provider contract shape.
 // Every profile field is copied, not only the ones the service populates today, so a field the
 // service starts returning later is not silently dropped.
-func toProviderAgent(resp *model.AgentCompleteResponse) *providers.Agent {
+func toProviderAgent(resp *tidagent.AgentCompleteResponse) *providers.Agent {
 	if resp == nil {
 		return nil
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/cache"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -244,22 +245,22 @@ func (s *cacheBackedEntityStore) ProjectHasEntities(ctx context.Context, project
 }
 
 func (s *cacheBackedEntityStore) GetEntityListCountBySystemAttributes(ctx context.Context,
-	category string, sysQuery SystemAttributeQuery) (int, error) {
+	category string, sysQuery tidentity.SystemAttributeQuery) (int, error) {
 	return s.store.GetEntityListCountBySystemAttributes(ctx, category, sysQuery)
 }
 
 func (s *cacheBackedEntityStore) GetEntityListBySystemAttributes(ctx context.Context,
-	category string, sysQuery SystemAttributeQuery, limit, offset int) ([]providers.Entity, error) {
+	category string, sysQuery tidentity.SystemAttributeQuery, limit, offset int) ([]providers.Entity, error) {
 	return s.store.GetEntityListBySystemAttributes(ctx, category, sysQuery, limit, offset)
 }
 
 func (s *cacheBackedEntityStore) GetEntityListCountBySystemAttributesAndOUIDs(ctx context.Context,
-	category string, sysQuery SystemAttributeQuery, ouIDs []string) (int, error) {
+	category string, sysQuery tidentity.SystemAttributeQuery, ouIDs []string) (int, error) {
 	return s.store.GetEntityListCountBySystemAttributesAndOUIDs(ctx, category, sysQuery, ouIDs)
 }
 
 func (s *cacheBackedEntityStore) GetEntityListBySystemAttributesAndOUIDs(ctx context.Context,
-	category string, sysQuery SystemAttributeQuery, ouIDs []string, limit, offset int) (
+	category string, sysQuery tidentity.SystemAttributeQuery, ouIDs []string, limit, offset int) (
 	[]providers.Entity, error) {
 	return s.store.GetEntityListBySystemAttributesAndOUIDs(ctx, category, sysQuery, ouIDs, limit, offset)
 }

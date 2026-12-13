@@ -14,6 +14,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/managedresource"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/managedresourcemock"
@@ -50,7 +51,7 @@ func TestDeployedFlowsReadAsReadOnly(t *testing.T) {
 	ctx := context.Background()
 	store := managedresourcemock.NewStoreInterfaceMock(t)
 	svc := &flowMgtService{managed: store, logger: log.GetLogger()}
-	flows := []BasicFlowDefinition{{ID: "f-1"}, {ID: "f-2"}}
+	flows := []tidflow.BasicFlowDefinition{{ID: "f-1"}, {ID: "f-2"}}
 	store.EXPECT().ManagedIDs(ctx, []string{"f-1", "f-2"}, managedresource.TypeFlow).
 		Return(map[string]bool{"f-2": true}, nil).Once()
 	svc.markManaged(ctx, flows)
@@ -59,7 +60,7 @@ func TestDeployedFlowsReadAsReadOnly(t *testing.T) {
 
 	store.EXPECT().ManagedIDs(ctx, []string{"f-1"}, managedresource.TypeFlow).
 		Return(nil, errors.New("marker store unavailable")).Once()
-	unflagged := []BasicFlowDefinition{{ID: "f-1"}}
+	unflagged := []tidflow.BasicFlowDefinition{{ID: "f-1"}}
 	svc.markManaged(ctx, unflagged)
 	assert.False(t, unflagged[0].IsReadOnly)
 }

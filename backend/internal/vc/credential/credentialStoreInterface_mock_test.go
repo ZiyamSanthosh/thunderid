@@ -8,6 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 )
 
 // newCredentialStoreInterfaceMock creates a new instance of credentialStoreInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -113,7 +114,7 @@ func (_c *credentialStoreInterfaceMock_CountCredentialConfigurationsByProject_Ca
 }
 
 // CreateCredentialConfiguration provides a mock function for the type credentialStoreInterfaceMock
-func (_mock *credentialStoreInterfaceMock) CreateCredentialConfiguration(ctx context.Context, dto CredentialConfigurationDTO) error {
+func (_mock *credentialStoreInterfaceMock) CreateCredentialConfiguration(ctx context.Context, dto credential.CredentialConfigurationDTO) error {
 	ret := _mock.Called(ctx, dto)
 
 	if len(ret) == 0 {
@@ -121,7 +122,7 @@ func (_mock *credentialStoreInterfaceMock) CreateCredentialConfiguration(ctx con
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, CredentialConfigurationDTO) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, credential.CredentialConfigurationDTO) error); ok {
 		r0 = returnFunc(ctx, dto)
 	} else {
 		r0 = ret.Error(0)
@@ -136,20 +137,20 @@ type credentialStoreInterfaceMock_CreateCredentialConfiguration_Call struct {
 
 // CreateCredentialConfiguration is a helper method to define mock.On call
 //   - ctx context.Context
-//   - dto CredentialConfigurationDTO
+//   - dto credential.CredentialConfigurationDTO
 func (_e *credentialStoreInterfaceMock_Expecter) CreateCredentialConfiguration(ctx any, dto any) *credentialStoreInterfaceMock_CreateCredentialConfiguration_Call {
 	return &credentialStoreInterfaceMock_CreateCredentialConfiguration_Call{Call: _e.mock.On("CreateCredentialConfiguration", ctx, dto)}
 }
 
-func (_c *credentialStoreInterfaceMock_CreateCredentialConfiguration_Call) Run(run func(ctx context.Context, dto CredentialConfigurationDTO)) *credentialStoreInterfaceMock_CreateCredentialConfiguration_Call {
+func (_c *credentialStoreInterfaceMock_CreateCredentialConfiguration_Call) Run(run func(ctx context.Context, dto credential.CredentialConfigurationDTO)) *credentialStoreInterfaceMock_CreateCredentialConfiguration_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 CredentialConfigurationDTO
+		var arg1 credential.CredentialConfigurationDTO
 		if args[1] != nil {
-			arg1 = args[1].(CredentialConfigurationDTO)
+			arg1 = args[1].(credential.CredentialConfigurationDTO)
 		}
 		run(
 			arg0,
@@ -164,7 +165,7 @@ func (_c *credentialStoreInterfaceMock_CreateCredentialConfiguration_Call) Retur
 	return _c
 }
 
-func (_c *credentialStoreInterfaceMock_CreateCredentialConfiguration_Call) RunAndReturn(run func(ctx context.Context, dto CredentialConfigurationDTO) error) *credentialStoreInterfaceMock_CreateCredentialConfiguration_Call {
+func (_c *credentialStoreInterfaceMock_CreateCredentialConfiguration_Call) RunAndReturn(run func(ctx context.Context, dto credential.CredentialConfigurationDTO) error) *credentialStoreInterfaceMock_CreateCredentialConfiguration_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -227,23 +228,23 @@ func (_c *credentialStoreInterfaceMock_DeleteCredentialConfiguration_Call) RunAn
 }
 
 // GetCredentialConfigurationByHandle provides a mock function for the type credentialStoreInterfaceMock
-func (_mock *credentialStoreInterfaceMock) GetCredentialConfigurationByHandle(ctx context.Context, handle string) (*CredentialConfigurationDTO, error) {
+func (_mock *credentialStoreInterfaceMock) GetCredentialConfigurationByHandle(ctx context.Context, handle string) (*credential.CredentialConfigurationDTO, error) {
 	ret := _mock.Called(ctx, handle)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetCredentialConfigurationByHandle")
 	}
 
-	var r0 *CredentialConfigurationDTO
+	var r0 *credential.CredentialConfigurationDTO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*CredentialConfigurationDTO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*credential.CredentialConfigurationDTO, error)); ok {
 		return returnFunc(ctx, handle)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *CredentialConfigurationDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *credential.CredentialConfigurationDTO); ok {
 		r0 = returnFunc(ctx, handle)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*CredentialConfigurationDTO)
+			r0 = ret.Get(0).(*credential.CredentialConfigurationDTO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -284,34 +285,34 @@ func (_c *credentialStoreInterfaceMock_GetCredentialConfigurationByHandle_Call) 
 	return _c
 }
 
-func (_c *credentialStoreInterfaceMock_GetCredentialConfigurationByHandle_Call) Return(credentialConfigurationDTO *CredentialConfigurationDTO, err error) *credentialStoreInterfaceMock_GetCredentialConfigurationByHandle_Call {
+func (_c *credentialStoreInterfaceMock_GetCredentialConfigurationByHandle_Call) Return(credentialConfigurationDTO *credential.CredentialConfigurationDTO, err error) *credentialStoreInterfaceMock_GetCredentialConfigurationByHandle_Call {
 	_c.Call.Return(credentialConfigurationDTO, err)
 	return _c
 }
 
-func (_c *credentialStoreInterfaceMock_GetCredentialConfigurationByHandle_Call) RunAndReturn(run func(ctx context.Context, handle string) (*CredentialConfigurationDTO, error)) *credentialStoreInterfaceMock_GetCredentialConfigurationByHandle_Call {
+func (_c *credentialStoreInterfaceMock_GetCredentialConfigurationByHandle_Call) RunAndReturn(run func(ctx context.Context, handle string) (*credential.CredentialConfigurationDTO, error)) *credentialStoreInterfaceMock_GetCredentialConfigurationByHandle_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetCredentialConfigurationByID provides a mock function for the type credentialStoreInterfaceMock
-func (_mock *credentialStoreInterfaceMock) GetCredentialConfigurationByID(ctx context.Context, id string) (*CredentialConfigurationDTO, error) {
+func (_mock *credentialStoreInterfaceMock) GetCredentialConfigurationByID(ctx context.Context, id string) (*credential.CredentialConfigurationDTO, error) {
 	ret := _mock.Called(ctx, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetCredentialConfigurationByID")
 	}
 
-	var r0 *CredentialConfigurationDTO
+	var r0 *credential.CredentialConfigurationDTO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*CredentialConfigurationDTO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*credential.CredentialConfigurationDTO, error)); ok {
 		return returnFunc(ctx, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *CredentialConfigurationDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *credential.CredentialConfigurationDTO); ok {
 		r0 = returnFunc(ctx, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*CredentialConfigurationDTO)
+			r0 = ret.Get(0).(*credential.CredentialConfigurationDTO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -352,12 +353,12 @@ func (_c *credentialStoreInterfaceMock_GetCredentialConfigurationByID_Call) Run(
 	return _c
 }
 
-func (_c *credentialStoreInterfaceMock_GetCredentialConfigurationByID_Call) Return(credentialConfigurationDTO *CredentialConfigurationDTO, err error) *credentialStoreInterfaceMock_GetCredentialConfigurationByID_Call {
+func (_c *credentialStoreInterfaceMock_GetCredentialConfigurationByID_Call) Return(credentialConfigurationDTO *credential.CredentialConfigurationDTO, err error) *credentialStoreInterfaceMock_GetCredentialConfigurationByID_Call {
 	_c.Call.Return(credentialConfigurationDTO, err)
 	return _c
 }
 
-func (_c *credentialStoreInterfaceMock_GetCredentialConfigurationByID_Call) RunAndReturn(run func(ctx context.Context, id string) (*CredentialConfigurationDTO, error)) *credentialStoreInterfaceMock_GetCredentialConfigurationByID_Call {
+func (_c *credentialStoreInterfaceMock_GetCredentialConfigurationByID_Call) RunAndReturn(run func(ctx context.Context, id string) (*credential.CredentialConfigurationDTO, error)) *credentialStoreInterfaceMock_GetCredentialConfigurationByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -429,23 +430,23 @@ func (_c *credentialStoreInterfaceMock_IsCredentialConfigurationDeclarative_Call
 }
 
 // ListCredentialConfigurationSummaries provides a mock function for the type credentialStoreInterfaceMock
-func (_mock *credentialStoreInterfaceMock) ListCredentialConfigurationSummaries(ctx context.Context) ([]CredentialConfigurationList, error) {
+func (_mock *credentialStoreInterfaceMock) ListCredentialConfigurationSummaries(ctx context.Context) ([]credential.CredentialConfigurationList, error) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListCredentialConfigurationSummaries")
 	}
 
-	var r0 []CredentialConfigurationList
+	var r0 []credential.CredentialConfigurationList
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]CredentialConfigurationList, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]credential.CredentialConfigurationList, error)); ok {
 		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []CredentialConfigurationList); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []credential.CredentialConfigurationList); ok {
 		r0 = returnFunc(ctx)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]CredentialConfigurationList)
+			r0 = ret.Get(0).([]credential.CredentialConfigurationList)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
@@ -480,34 +481,34 @@ func (_c *credentialStoreInterfaceMock_ListCredentialConfigurationSummaries_Call
 	return _c
 }
 
-func (_c *credentialStoreInterfaceMock_ListCredentialConfigurationSummaries_Call) Return(credentialConfigurationLists []CredentialConfigurationList, err error) *credentialStoreInterfaceMock_ListCredentialConfigurationSummaries_Call {
+func (_c *credentialStoreInterfaceMock_ListCredentialConfigurationSummaries_Call) Return(credentialConfigurationLists []credential.CredentialConfigurationList, err error) *credentialStoreInterfaceMock_ListCredentialConfigurationSummaries_Call {
 	_c.Call.Return(credentialConfigurationLists, err)
 	return _c
 }
 
-func (_c *credentialStoreInterfaceMock_ListCredentialConfigurationSummaries_Call) RunAndReturn(run func(ctx context.Context) ([]CredentialConfigurationList, error)) *credentialStoreInterfaceMock_ListCredentialConfigurationSummaries_Call {
+func (_c *credentialStoreInterfaceMock_ListCredentialConfigurationSummaries_Call) RunAndReturn(run func(ctx context.Context) ([]credential.CredentialConfigurationList, error)) *credentialStoreInterfaceMock_ListCredentialConfigurationSummaries_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListCredentialConfigurationSummariesByOUID provides a mock function for the type credentialStoreInterfaceMock
-func (_mock *credentialStoreInterfaceMock) ListCredentialConfigurationSummariesByOUID(ctx context.Context, ouID string) ([]CredentialConfigurationList, error) {
+func (_mock *credentialStoreInterfaceMock) ListCredentialConfigurationSummariesByOUID(ctx context.Context, ouID string) ([]credential.CredentialConfigurationList, error) {
 	ret := _mock.Called(ctx, ouID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListCredentialConfigurationSummariesByOUID")
 	}
 
-	var r0 []CredentialConfigurationList
+	var r0 []credential.CredentialConfigurationList
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]CredentialConfigurationList, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]credential.CredentialConfigurationList, error)); ok {
 		return returnFunc(ctx, ouID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []CredentialConfigurationList); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []credential.CredentialConfigurationList); ok {
 		r0 = returnFunc(ctx, ouID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]CredentialConfigurationList)
+			r0 = ret.Get(0).([]credential.CredentialConfigurationList)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -548,34 +549,34 @@ func (_c *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByOUI
 	return _c
 }
 
-func (_c *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByOUID_Call) Return(credentialConfigurationLists []CredentialConfigurationList, err error) *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByOUID_Call {
+func (_c *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByOUID_Call) Return(credentialConfigurationLists []credential.CredentialConfigurationList, err error) *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByOUID_Call {
 	_c.Call.Return(credentialConfigurationLists, err)
 	return _c
 }
 
-func (_c *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByOUID_Call) RunAndReturn(run func(ctx context.Context, ouID string) ([]CredentialConfigurationList, error)) *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByOUID_Call {
+func (_c *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByOUID_Call) RunAndReturn(run func(ctx context.Context, ouID string) ([]credential.CredentialConfigurationList, error)) *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByOUID_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListCredentialConfigurationSummariesByProject provides a mock function for the type credentialStoreInterfaceMock
-func (_mock *credentialStoreInterfaceMock) ListCredentialConfigurationSummariesByProject(ctx context.Context, projectID string) ([]CredentialConfigurationList, error) {
+func (_mock *credentialStoreInterfaceMock) ListCredentialConfigurationSummariesByProject(ctx context.Context, projectID string) ([]credential.CredentialConfigurationList, error) {
 	ret := _mock.Called(ctx, projectID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListCredentialConfigurationSummariesByProject")
 	}
 
-	var r0 []CredentialConfigurationList
+	var r0 []credential.CredentialConfigurationList
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]CredentialConfigurationList, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]credential.CredentialConfigurationList, error)); ok {
 		return returnFunc(ctx, projectID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []CredentialConfigurationList); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []credential.CredentialConfigurationList); ok {
 		r0 = returnFunc(ctx, projectID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]CredentialConfigurationList)
+			r0 = ret.Get(0).([]credential.CredentialConfigurationList)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -616,34 +617,34 @@ func (_c *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByPro
 	return _c
 }
 
-func (_c *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByProject_Call) Return(credentialConfigurationLists []CredentialConfigurationList, err error) *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByProject_Call {
+func (_c *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByProject_Call) Return(credentialConfigurationLists []credential.CredentialConfigurationList, err error) *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByProject_Call {
 	_c.Call.Return(credentialConfigurationLists, err)
 	return _c
 }
 
-func (_c *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string) ([]CredentialConfigurationList, error)) *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByProject_Call {
+func (_c *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string) ([]credential.CredentialConfigurationList, error)) *credentialStoreInterfaceMock_ListCredentialConfigurationSummariesByProject_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListCredentialConfigurations provides a mock function for the type credentialStoreInterfaceMock
-func (_mock *credentialStoreInterfaceMock) ListCredentialConfigurations(ctx context.Context) ([]CredentialConfigurationDTO, error) {
+func (_mock *credentialStoreInterfaceMock) ListCredentialConfigurations(ctx context.Context) ([]credential.CredentialConfigurationDTO, error) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListCredentialConfigurations")
 	}
 
-	var r0 []CredentialConfigurationDTO
+	var r0 []credential.CredentialConfigurationDTO
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]CredentialConfigurationDTO, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]credential.CredentialConfigurationDTO, error)); ok {
 		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []CredentialConfigurationDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []credential.CredentialConfigurationDTO); ok {
 		r0 = returnFunc(ctx)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]CredentialConfigurationDTO)
+			r0 = ret.Get(0).([]credential.CredentialConfigurationDTO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
@@ -678,18 +679,18 @@ func (_c *credentialStoreInterfaceMock_ListCredentialConfigurations_Call) Run(ru
 	return _c
 }
 
-func (_c *credentialStoreInterfaceMock_ListCredentialConfigurations_Call) Return(credentialConfigurationDTOs []CredentialConfigurationDTO, err error) *credentialStoreInterfaceMock_ListCredentialConfigurations_Call {
+func (_c *credentialStoreInterfaceMock_ListCredentialConfigurations_Call) Return(credentialConfigurationDTOs []credential.CredentialConfigurationDTO, err error) *credentialStoreInterfaceMock_ListCredentialConfigurations_Call {
 	_c.Call.Return(credentialConfigurationDTOs, err)
 	return _c
 }
 
-func (_c *credentialStoreInterfaceMock_ListCredentialConfigurations_Call) RunAndReturn(run func(ctx context.Context) ([]CredentialConfigurationDTO, error)) *credentialStoreInterfaceMock_ListCredentialConfigurations_Call {
+func (_c *credentialStoreInterfaceMock_ListCredentialConfigurations_Call) RunAndReturn(run func(ctx context.Context) ([]credential.CredentialConfigurationDTO, error)) *credentialStoreInterfaceMock_ListCredentialConfigurations_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UpdateCredentialConfiguration provides a mock function for the type credentialStoreInterfaceMock
-func (_mock *credentialStoreInterfaceMock) UpdateCredentialConfiguration(ctx context.Context, dto CredentialConfigurationDTO) error {
+func (_mock *credentialStoreInterfaceMock) UpdateCredentialConfiguration(ctx context.Context, dto credential.CredentialConfigurationDTO) error {
 	ret := _mock.Called(ctx, dto)
 
 	if len(ret) == 0 {
@@ -697,7 +698,7 @@ func (_mock *credentialStoreInterfaceMock) UpdateCredentialConfiguration(ctx con
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, CredentialConfigurationDTO) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, credential.CredentialConfigurationDTO) error); ok {
 		r0 = returnFunc(ctx, dto)
 	} else {
 		r0 = ret.Error(0)
@@ -712,20 +713,20 @@ type credentialStoreInterfaceMock_UpdateCredentialConfiguration_Call struct {
 
 // UpdateCredentialConfiguration is a helper method to define mock.On call
 //   - ctx context.Context
-//   - dto CredentialConfigurationDTO
+//   - dto credential.CredentialConfigurationDTO
 func (_e *credentialStoreInterfaceMock_Expecter) UpdateCredentialConfiguration(ctx any, dto any) *credentialStoreInterfaceMock_UpdateCredentialConfiguration_Call {
 	return &credentialStoreInterfaceMock_UpdateCredentialConfiguration_Call{Call: _e.mock.On("UpdateCredentialConfiguration", ctx, dto)}
 }
 
-func (_c *credentialStoreInterfaceMock_UpdateCredentialConfiguration_Call) Run(run func(ctx context.Context, dto CredentialConfigurationDTO)) *credentialStoreInterfaceMock_UpdateCredentialConfiguration_Call {
+func (_c *credentialStoreInterfaceMock_UpdateCredentialConfiguration_Call) Run(run func(ctx context.Context, dto credential.CredentialConfigurationDTO)) *credentialStoreInterfaceMock_UpdateCredentialConfiguration_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 CredentialConfigurationDTO
+		var arg1 credential.CredentialConfigurationDTO
 		if args[1] != nil {
-			arg1 = args[1].(CredentialConfigurationDTO)
+			arg1 = args[1].(credential.CredentialConfigurationDTO)
 		}
 		run(
 			arg0,
@@ -740,7 +741,7 @@ func (_c *credentialStoreInterfaceMock_UpdateCredentialConfiguration_Call) Retur
 	return _c
 }
 
-func (_c *credentialStoreInterfaceMock_UpdateCredentialConfiguration_Call) RunAndReturn(run func(ctx context.Context, dto CredentialConfigurationDTO) error) *credentialStoreInterfaceMock_UpdateCredentialConfiguration_Call {
+func (_c *credentialStoreInterfaceMock_UpdateCredentialConfiguration_Call) RunAndReturn(run func(ctx context.Context, dto credential.CredentialConfigurationDTO) error) *credentialStoreInterfaceMock_UpdateCredentialConfiguration_Call {
 	_c.Call.Return(run)
 	return _c
 }

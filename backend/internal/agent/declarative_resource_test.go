@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -16,7 +18,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/agent"
-	"github.com/thunder-id/thunderid/internal/agent/model"
 	"github.com/thunder-id/thunderid/internal/entity"
 	"github.com/thunder-id/thunderid/internal/sharing"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
@@ -60,14 +61,14 @@ func (s *AgentExporterTestSuite) TestGetParameterizerType() {
 
 func (s *AgentExporterTestSuite) TestGetAllResourceIDs_Success() {
 	s.mockService.EXPECT().GetAgentList(mock.Anything, mock.Anything, mock.Anything, mock.Anything, false).
-		Return(&model.AgentListResponse{
-			Agents: []model.BasicAgentResponse{
+		Return(&tidagent.AgentListResponse{
+			Agents: []tidagent.BasicAgentResponse{
 				{ID: "agent1", IsReadOnly: false},
 				{ID: "agent2", IsReadOnly: false},
 			},
 		}, nil).Once()
 	s.mockService.EXPECT().GetAgentList(mock.Anything, mock.Anything, mock.Anything, mock.Anything, false).
-		Return(&model.AgentListResponse{Agents: []model.BasicAgentResponse{}}, nil).Once()
+		Return(&tidagent.AgentListResponse{Agents: []tidagent.BasicAgentResponse{}}, nil).Once()
 
 	ids, err := s.exporter.GetAllResourceIDs(context.Background())
 
@@ -78,14 +79,14 @@ func (s *AgentExporterTestSuite) TestGetAllResourceIDs_Success() {
 
 func (s *AgentExporterTestSuite) TestGetAllResourceIDs_SkipsDeclarative() {
 	s.mockService.EXPECT().GetAgentList(mock.Anything, mock.Anything, mock.Anything, mock.Anything, false).
-		Return(&model.AgentListResponse{
-			Agents: []model.BasicAgentResponse{
+		Return(&tidagent.AgentListResponse{
+			Agents: []tidagent.BasicAgentResponse{
 				{ID: "agent-db", IsReadOnly: false},
 				{ID: "agent-decl", IsReadOnly: true},
 			},
 		}, nil).Once()
 	s.mockService.EXPECT().GetAgentList(mock.Anything, mock.Anything, mock.Anything, mock.Anything, false).
-		Return(&model.AgentListResponse{Agents: []model.BasicAgentResponse{}}, nil).Once()
+		Return(&tidagent.AgentListResponse{Agents: []tidagent.BasicAgentResponse{}}, nil).Once()
 
 	ids, err := s.exporter.GetAllResourceIDs(context.Background())
 
@@ -96,11 +97,11 @@ func (s *AgentExporterTestSuite) TestGetAllResourceIDs_SkipsDeclarative() {
 
 func (s *AgentExporterTestSuite) TestGetAllResourceIDs_EntityNotFound_Included() {
 	s.mockService.EXPECT().GetAgentList(mock.Anything, mock.Anything, mock.Anything, mock.Anything, false).
-		Return(&model.AgentListResponse{
-			Agents: []model.BasicAgentResponse{{ID: "agent-orphan", IsReadOnly: false}},
+		Return(&tidagent.AgentListResponse{
+			Agents: []tidagent.BasicAgentResponse{{ID: "agent-orphan", IsReadOnly: false}},
 		}, nil).Once()
 	s.mockService.EXPECT().GetAgentList(mock.Anything, mock.Anything, mock.Anything, mock.Anything, false).
-		Return(&model.AgentListResponse{Agents: []model.BasicAgentResponse{}}, nil).Once()
+		Return(&tidagent.AgentListResponse{Agents: []tidagent.BasicAgentResponse{}}, nil).Once()
 
 	ids, err := s.exporter.GetAllResourceIDs(context.Background())
 
@@ -124,7 +125,7 @@ func (s *AgentExporterTestSuite) TestGetAllResourceIDs_Error() {
 
 func (s *AgentExporterTestSuite) TestGetAllResourceIDs_EmptyList() {
 	s.mockService.EXPECT().GetAgentList(mock.Anything, mock.Anything, mock.Anything, mock.Anything, false).
-		Return(&model.AgentListResponse{Agents: []model.BasicAgentResponse{}}, nil)
+		Return(&tidagent.AgentListResponse{Agents: []tidagent.BasicAgentResponse{}}, nil)
 
 	ids, err := s.exporter.GetAllResourceIDs(context.Background())
 
@@ -133,10 +134,10 @@ func (s *AgentExporterTestSuite) TestGetAllResourceIDs_EmptyList() {
 }
 
 func (s *AgentExporterTestSuite) TestGetResourceByID_Success() {
-	expected := &model.AgentGetResponse{ID: "agent1", Display: "My Agent"}
+	expected := &tidagent.AgentGetResponse{ID: "agent1", Display: "My Agent"}
 	s.mockService.EXPECT().GetAgent(mock.Anything, "agent1", true).Return(expected, nil)
 	s.mockEntity.EXPECT().GetHeldCredentialTypes(mock.Anything, "agent1").Return(nil, nil)
-	s.mockSharing.EXPECT().ExportPolicies(mock.Anything, sharing.ResourceType("agent"), "agent1").Return(nil, nil)
+	s.mockSharing.EXPECT().ExportPolicies(mock.Anything, tidsharing.ResourceType("agent"), "agent1").Return(nil, nil)
 
 	resource, name, err := s.exporter.GetResourceByID(context.Background(), "agent1")
 
@@ -150,17 +151,17 @@ func (s *AgentExporterTestSuite) TestGetResourceByID_Success() {
 // An agent's sharing policies go with it, so an export of a declared agent keeps them.
 func (s *AgentExporterTestSuite) TestGetResourceByID_WritesTheSharingPolicies() {
 	s.mockService.EXPECT().GetAgent(mock.Anything, "agent1", true).
-		Return(&model.AgentGetResponse{ID: "agent1", Display: "My Agent"}, nil)
+		Return(&tidagent.AgentGetResponse{ID: "agent1", Display: "My Agent"}, nil)
 	s.mockEntity.EXPECT().GetHeldCredentialTypes(mock.Anything, "agent1").Return(nil, nil)
-	request := sharing.PolicyRequest{ID: "agent1-policy-1", OtherTreeRoots: &sharing.OtherTreeRootsRequest{
-		Mode: sharing.OtherTreeRootsSelected, Units: []sharing.RootUnitRequest{{OUID: "ou-2"}}}}
-	s.mockSharing.EXPECT().ExportPolicies(mock.Anything, sharing.ResourceType("agent"), "agent1").
+	request := tidsharing.PolicyRequest{ID: "agent1-policy-1", OtherTreeRoots: &tidsharing.OtherTreeRootsRequest{
+		Mode: tidsharing.OtherTreeRootsSelected, Units: []tidsharing.RootUnitRequest{{OUID: "ou-2"}}}}
+	s.mockSharing.EXPECT().ExportPolicies(mock.Anything, tidsharing.ResourceType("agent"), "agent1").
 		Return([]sharing.ReplayablePolicy{{InitiatingOUID: "ou-1", Request: request}}, nil)
 
 	resource, _, err := s.exporter.GetResourceByID(context.Background(), "agent1")
 	s.Require().Nil(err)
 
-	assert.Equal(s.T(), []sharing.PolicyRequest{request}, resource.(*model.AgentGetResponse).SharingPolicies)
+	assert.Equal(s.T(), []tidsharing.PolicyRequest{request}, resource.(*tidagent.AgentGetResponse).SharingPolicies)
 	document, marshalErr := yaml.Marshal(resource)
 	s.Require().NoError(marshalErr)
 	assert.Contains(s.T(), string(document), "sharingPolicies:\n    - id: agent1-policy-1\n")
@@ -169,9 +170,9 @@ func (s *AgentExporterTestSuite) TestGetResourceByID_WritesTheSharingPolicies() 
 // An export that cannot read the agent's sharing fails rather than writing the agent without it.
 func (s *AgentExporterTestSuite) TestGetResourceByID_SharingReadFailure() {
 	s.mockService.EXPECT().GetAgent(mock.Anything, "agent1", true).
-		Return(&model.AgentGetResponse{ID: "agent1", Display: "My Agent"}, nil)
+		Return(&tidagent.AgentGetResponse{ID: "agent1", Display: "My Agent"}, nil)
 	s.mockEntity.EXPECT().GetHeldCredentialTypes(mock.Anything, "agent1").Return(nil, nil)
-	s.mockSharing.EXPECT().ExportPolicies(mock.Anything, sharing.ResourceType("agent"), "agent1").
+	s.mockSharing.EXPECT().ExportPolicies(mock.Anything, tidsharing.ResourceType("agent"), "agent1").
 		Return(nil, &tidcommon.InternalServerError)
 
 	resource, name, err := s.exporter.GetResourceByID(context.Background(), "agent1")
@@ -191,15 +192,15 @@ func agentVar(credential string) string {
 // stored hash.
 func (s *AgentExporterTestSuite) TestGetResourceByID_ExportsHeldCredentialsAsPlaceholders() {
 	s.mockService.EXPECT().GetAgent(mock.Anything, "agent1", true).
-		Return(&model.AgentGetResponse{ID: "agent1", Display: "My Agent"}, nil)
+		Return(&tidagent.AgentGetResponse{ID: "agent1", Display: "My Agent"}, nil)
 	s.mockEntity.EXPECT().GetHeldCredentialTypes(mock.Anything, "agent1").Return([]string{"password"}, nil)
-	s.mockSharing.EXPECT().ExportPolicies(mock.Anything, sharing.ResourceType("agent"), "agent1").Return(nil, nil)
+	s.mockSharing.EXPECT().ExportPolicies(mock.Anything, tidsharing.ResourceType("agent"), "agent1").Return(nil, nil)
 
 	resource, _, err := s.exporter.GetResourceByID(context.Background(), "agent1")
 
 	assert.Nil(s.T(), err)
 	assert.Equal(s.T(), map[string]interface{}{"password": "{{." + agentVar("password") + "}}"},
-		resource.(*model.AgentGetResponse).Credentials)
+		resource.(*tidagent.AgentGetResponse).Credentials)
 }
 
 // A control plane's export writes each credential as a reference to the secret the gateway holds.
@@ -208,20 +209,20 @@ func (s *AgentExporterTestSuite) TestGetResourceByID_WritesCredentialReferences(
 	s.Require().True(ok, "the exporter writes its credential placeholders itself")
 	writer.WriteValueReferences(true)
 	s.mockService.EXPECT().GetAgent(mock.Anything, "agent1", true).
-		Return(&model.AgentGetResponse{ID: "agent1", Display: "My Agent"}, nil)
+		Return(&tidagent.AgentGetResponse{ID: "agent1", Display: "My Agent"}, nil)
 	s.mockEntity.EXPECT().GetHeldCredentialTypes(mock.Anything, "agent1").Return([]string{"password"}, nil)
-	s.mockSharing.EXPECT().ExportPolicies(mock.Anything, sharing.ResourceType("agent"), "agent1").Return(nil, nil)
+	s.mockSharing.EXPECT().ExportPolicies(mock.Anything, tidsharing.ResourceType("agent"), "agent1").Return(nil, nil)
 
 	resource, _, err := s.exporter.GetResourceByID(context.Background(), "agent1")
 
 	assert.Nil(s.T(), err)
 	assert.Equal(s.T(), map[string]interface{}{"password": "sec:" + agentVar("password")},
-		resource.(*model.AgentGetResponse).Credentials)
+		resource.(*tidagent.AgentGetResponse).Credentials)
 }
 
 func (s *AgentExporterTestSuite) TestGetResourceByID_CredentialReadFailure() {
 	s.mockService.EXPECT().GetAgent(mock.Anything, "agent1", true).
-		Return(&model.AgentGetResponse{ID: "agent1", Display: "My Agent"}, nil)
+		Return(&tidagent.AgentGetResponse{ID: "agent1", Display: "My Agent"}, nil)
 	s.mockEntity.EXPECT().GetHeldCredentialTypes(mock.Anything, "agent1").Return(nil, assert.AnError)
 
 	resource, name, err := s.exporter.GetResourceByID(context.Background(), "agent1")
@@ -235,7 +236,7 @@ func (s *AgentExporterTestSuite) TestGetResourceByID_CredentialReadFailure() {
 // An agent whose type is gone fails its export as a client error, as a write of it would.
 func (s *AgentExporterTestSuite) TestGetResourceByID_TypeGoneFailsAsSchemaValidation() {
 	s.mockService.EXPECT().GetAgent(mock.Anything, "agent1", true).
-		Return(&model.AgentGetResponse{ID: "agent1", Display: "My Agent"}, nil)
+		Return(&tidagent.AgentGetResponse{ID: "agent1", Display: "My Agent"}, nil)
 	s.mockEntity.EXPECT().GetHeldCredentialTypes(mock.Anything, "agent1").
 		Return(nil, entity.ErrSchemaValidationFailed)
 
@@ -255,24 +256,24 @@ func (s *AgentExporterTestSuite) TestSecretFieldsNameTheCredentials() {
 // An unbounded lifespan is exported as its sentinel, so importing it onto an agent with a bound
 // removes the bound instead of leaving it in place.
 func (s *AgentExporterTestSuite) TestGetResourceByID_ExportsUnboundedLifespan() {
-	s.mockService.EXPECT().GetAgent(mock.Anything, "agent1", true).Return(&model.AgentGetResponse{
-		ID: "agent1", Lifespan: &model.Lifespan{Phase: model.LifespanPhaseUnbounded},
+	s.mockService.EXPECT().GetAgent(mock.Anything, "agent1", true).Return(&tidagent.AgentGetResponse{
+		ID: "agent1", Lifespan: &tidagent.Lifespan{Phase: tidagent.LifespanPhaseUnbounded},
 	}, nil)
 	s.mockEntity.EXPECT().GetHeldCredentialTypes(mock.Anything, "agent1").Return(nil, nil)
-	s.mockSharing.EXPECT().ExportPolicies(mock.Anything, sharing.ResourceType("agent"), "agent1").Return(nil, nil)
+	s.mockSharing.EXPECT().ExportPolicies(mock.Anything, tidsharing.ResourceType("agent"), "agent1").Return(nil, nil)
 
 	resource, _, err := s.exporter.GetResourceByID(context.Background(), "agent1")
 
 	assert.Nil(s.T(), err)
-	assert.Equal(s.T(), "9999-12-31T23:59:59Z", resource.(*model.AgentGetResponse).ValidUntil)
+	assert.Equal(s.T(), "9999-12-31T23:59:59Z", resource.(*tidagent.AgentGetResponse).ValidUntil)
 }
 
 // An exported agent keeps its project, so an import places it in the same project.
 func (s *AgentExporterTestSuite) TestGetResourceByID_ExportsProject() {
 	s.mockService.EXPECT().GetAgent(mock.Anything, "agent1", true).Return(
-		&model.AgentGetResponse{ID: "agent1", ProjectID: "project-1"}, nil)
+		&tidagent.AgentGetResponse{ID: "agent1", ProjectID: "project-1"}, nil)
 	s.mockEntity.EXPECT().GetHeldCredentialTypes(mock.Anything, "agent1").Return(nil, nil)
-	s.mockSharing.EXPECT().ExportPolicies(mock.Anything, sharing.ResourceType("agent"), "agent1").Return(nil, nil)
+	s.mockSharing.EXPECT().ExportPolicies(mock.Anything, tidsharing.ResourceType("agent"), "agent1").Return(nil, nil)
 
 	resource, _, err := s.exporter.GetResourceByID(context.Background(), "agent1")
 	s.Require().Nil(err)
@@ -297,7 +298,7 @@ func (s *AgentExporterTestSuite) TestGetResourceByID_Error() {
 }
 
 func (s *AgentExporterTestSuite) TestValidateResource_Success() {
-	a := &model.AgentGetResponse{ID: "agent1", Display: "Valid Agent"}
+	a := &tidagent.AgentGetResponse{ID: "agent1", Display: "Valid Agent"}
 
 	name, err := s.exporter.ValidateResource(context.Background(), a, "agent1", s.logger)
 
@@ -316,7 +317,7 @@ func (s *AgentExporterTestSuite) TestValidateResource_InvalidType() {
 }
 
 func (s *AgentExporterTestSuite) TestValidateResource_EmptyName() {
-	a := &model.AgentGetResponse{ID: "agent1"}
+	a := &tidagent.AgentGetResponse{ID: "agent1"}
 
 	name, err := s.exporter.ValidateResource(context.Background(), a, "agent1", s.logger)
 
@@ -330,7 +331,7 @@ func (s *AgentExporterTestSuite) TestGetResourceRulesForResource_PublicClientNoR
 	pr, ok := s.exporter.(declarativeresource.PerResourceRuler)
 	assert.True(s.T(), ok, "exporter should implement PerResourceRuler")
 
-	a := &model.AgentGetResponse{
+	a := &tidagent.AgentGetResponse{
 		ID:      "agent1",
 		Display: "Public Agent",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -355,7 +356,7 @@ func (s *AgentExporterTestSuite) TestGetResourceRulesForResource_PublicClientWit
 	pr, ok := s.exporter.(declarativeresource.PerResourceRuler)
 	assert.True(s.T(), ok, "exporter should implement PerResourceRuler")
 
-	a := &model.AgentGetResponse{
+	a := &tidagent.AgentGetResponse{
 		ID:      "agent1",
 		Display: "Public Agent",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -381,7 +382,7 @@ func (s *AgentExporterTestSuite) TestGetResourceRulesForResource_ConfidentialCli
 	pr, ok := s.exporter.(declarativeresource.PerResourceRuler)
 	assert.True(s.T(), ok, "exporter should implement PerResourceRuler")
 
-	a := &model.AgentGetResponse{
+	a := &tidagent.AgentGetResponse{
 		ID:      "agent2",
 		Display: "Confidential Agent",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -411,7 +412,7 @@ func (s *AgentExporterTestSuite) TestGetResourceRulesForResource_ClientWithoutSe
 		providers.TokenEndpointAuthMethodNone,
 	} {
 		s.Run(string(method), func() {
-			a := &model.AgentGetResponse{
+			a := &tidagent.AgentGetResponse{
 				ID:      "agent1",
 				Display: "Secretless Agent",
 				InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -437,7 +438,7 @@ func (s *AgentExporterTestSuite) TestGetResourceRulesForResource_ConfidentialCli
 	pr, ok := s.exporter.(declarativeresource.PerResourceRuler)
 	assert.True(s.T(), ok, "exporter should implement PerResourceRuler")
 
-	a := &model.AgentGetResponse{
+	a := &tidagent.AgentGetResponse{
 		ID:      "agent2",
 		Display: "Confidential Agent",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -464,7 +465,7 @@ func (s *AgentExporterTestSuite) TestGetResourceRulesForResource_NoInboundAuthCo
 	pr, ok := s.exporter.(declarativeresource.PerResourceRuler)
 	assert.True(s.T(), ok, "exporter should implement PerResourceRuler")
 
-	a := &model.AgentGetResponse{ID: "agent3", Display: "Entity-only Agent"}
+	a := &tidagent.AgentGetResponse{ID: "agent3", Display: "Entity-only Agent"}
 
 	rules := pr.GetResourceRulesForResource(a)
 
@@ -480,7 +481,7 @@ func (s *AgentExporterTestSuite) TestGetResourceRulesForResource_NilOAuthConfig(
 	pr, ok := s.exporter.(declarativeresource.PerResourceRuler)
 	assert.True(s.T(), ok, "exporter should implement PerResourceRuler")
 
-	a := &model.AgentGetResponse{
+	a := &tidagent.AgentGetResponse{
 		ID:      "agent4",
 		Display: "Agent With Nil OAuth",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -510,7 +511,7 @@ func (s *AgentExporterTestSuite) TestGetResourceRulesForResource_OwnerIsNamedFor
 	owner := &providers.AgentOwner{ID: "jane@example.com", IDType: providers.AgentOwnerIDTypeEmail,
 		IsLocal: providers.AgentOwnerExternal}
 
-	rules := s.referencingRuler().GetResourceRulesForResource(&model.AgentGetResponse{ID: "agent5", Owner: owner})
+	rules := s.referencingRuler().GetResourceRulesForResource(&tidagent.AgentGetResponse{ID: "agent5", Owner: owner})
 
 	assert.Subset(s.T(), rules.Variables, []string{"Owner.ID", "Owner.IDType", "Owner.IsLocal"})
 }
@@ -522,7 +523,7 @@ func (s *AgentExporterTestSuite) TestGetResourceRulesForResource_TemplateExportK
 	owner := &providers.AgentOwner{ID: "#team: ops", IDType: providers.AgentOwnerIDTypeUUID,
 		IsLocal: providers.AgentOwnerExternal}
 
-	rules := pr.GetResourceRulesForResource(&model.AgentGetResponse{ID: "agent8", Owner: owner})
+	rules := pr.GetResourceRulesForResource(&tidagent.AgentGetResponse{ID: "agent8", Owner: owner})
 
 	assert.NotContains(s.T(), rules.Variables, "Owner.ID")
 }
@@ -530,7 +531,7 @@ func (s *AgentExporterTestSuite) TestGetResourceRulesForResource_TemplateExportK
 func (s *AgentExporterTestSuite) TestGetResourceRulesForResource_NoOwnerNamesNone() {
 	pr := s.referencingRuler()
 
-	rules := pr.GetResourceRulesForResource(&model.AgentGetResponse{ID: "agent6"})
+	rules := pr.GetResourceRulesForResource(&tidagent.AgentGetResponse{ID: "agent6"})
 
 	assert.NotContains(s.T(), rules.Variables, "Owner.ID")
 }
@@ -540,7 +541,7 @@ func (s *AgentExporterTestSuite) TestGetResourceRulesForResource_PersonalAgentKe
 	owner := &providers.AgentOwner{ID: "user-1", IDType: providers.AgentOwnerIDTypeUUID,
 		IsLocal: providers.AgentOwnerLocal}
 
-	rules := pr.GetResourceRulesForResource(&model.AgentGetResponse{ID: "agent7", Owner: owner,
+	rules := pr.GetResourceRulesForResource(&tidagent.AgentGetResponse{ID: "agent7", Owner: owner,
 		Kind: providers.AgentKindPersonalAssistant})
 
 	assert.NotContains(s.T(), rules.Variables, "Owner.ID")

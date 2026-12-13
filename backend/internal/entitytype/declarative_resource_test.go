@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/assert"
@@ -34,7 +35,7 @@ func TestEntityTypeExporterTestSuite(t *testing.T) {
 
 func (s *EntityTypeExporterTestSuite) SetupTest() {
 	s.mockService = entitytypemock.NewEntityTypeServiceInterfaceMock(s.T())
-	s.exporter = entitytype.NewEntityTypeExporterForTest(s.mockService, entitytype.TypeCategoryUser)
+	s.exporter = entitytype.NewEntityTypeExporterForTest(s.mockService, tidentitytype.TypeCategoryUser)
 	s.logger = log.GetLogger()
 }
 
@@ -51,19 +52,19 @@ func (s *EntityTypeExporterTestSuite) TestGetParameterizerType() {
 }
 
 func (s *EntityTypeExporterTestSuite) TestGetAllResourceIDs_Success() {
-	expectedResponse := &entitytype.EntityTypeListResponse{
-		Types: []entitytype.EntityTypeListItem{
+	expectedResponse := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{
 			{ID: "schema1", Handle: "schema-1", DisplayName: "Schema 1"},
 			{ID: "schema2", Handle: "schema-2", DisplayName: "Schema 2"},
 		},
 	}
 
 	s.mockService.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytype.TypeCategoryUser, 100, 0, false).
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false).
 		Return(expectedResponse, nil).Once()
 	s.mockService.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytype.TypeCategoryUser, 100, 2, false).
-		Return(&entitytype.EntityTypeListResponse{Types: []entitytype.EntityTypeListItem{}}, nil).Once()
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryUser, 100, 2, false).
+		Return(&tidentitytype.EntityTypeListResponse{Types: []tidentitytype.EntityTypeListItem{}}, nil).Once()
 
 	ids, err := s.exporter.GetAllResourceIDs(context.Background())
 
@@ -83,7 +84,7 @@ func (s *EntityTypeExporterTestSuite) TestGetAllResourceIDs_Error() {
 	}
 
 	s.mockService.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytype.TypeCategoryUser, 100, 0, false).
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false).
 		Return(nil, expectedError)
 
 	ids, err := s.exporter.GetAllResourceIDs(context.Background())
@@ -93,12 +94,12 @@ func (s *EntityTypeExporterTestSuite) TestGetAllResourceIDs_Error() {
 }
 
 func (s *EntityTypeExporterTestSuite) TestGetAllResourceIDs_EmptyList() {
-	expectedResponse := &entitytype.EntityTypeListResponse{
-		Types: []entitytype.EntityTypeListItem{},
+	expectedResponse := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{},
 	}
 
 	s.mockService.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytype.TypeCategoryUser, 100, 0, false).
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false).
 		Return(expectedResponse, nil)
 
 	ids, err := s.exporter.GetAllResourceIDs(context.Background())
@@ -108,14 +109,14 @@ func (s *EntityTypeExporterTestSuite) TestGetAllResourceIDs_EmptyList() {
 }
 
 func (s *EntityTypeExporterTestSuite) TestGetResourceByID_Success() {
-	expectedSchema := &entitytype.EntityType{
+	expectedSchema := &tidentitytype.EntityType{
 		ID:          "schema1",
 		Handle:      "test-schema",
 		DisplayName: "Test Schema",
 	}
 
 	s.mockService.EXPECT().
-		GetEntityType(mock.Anything, entitytype.TypeCategoryUser, "schema1", mock.Anything).
+		GetEntityType(mock.Anything, tidentitytype.TypeCategoryUser, "schema1", mock.Anything).
 		Return(expectedSchema, nil)
 
 	resource, name, err := s.exporter.GetResourceByID(context.Background(), "schema1")
@@ -135,7 +136,7 @@ func (s *EntityTypeExporterTestSuite) TestGetResourceByID_Error() {
 	}
 
 	s.mockService.EXPECT().
-		GetEntityType(mock.Anything, entitytype.TypeCategoryUser, "schema1", mock.Anything).
+		GetEntityType(mock.Anything, tidentitytype.TypeCategoryUser, "schema1", mock.Anything).
 		Return(nil, expectedError)
 
 	resource, name, err := s.exporter.GetResourceByID(context.Background(), "schema1")
@@ -146,7 +147,7 @@ func (s *EntityTypeExporterTestSuite) TestGetResourceByID_Error() {
 }
 
 func (s *EntityTypeExporterTestSuite) TestValidateResource_Success() {
-	schema := &entitytype.EntityType{
+	schema := &tidentitytype.EntityType{
 		ID:          "schema1",
 		Handle:      "valid-schema",
 		DisplayName: "Valid Schema",
@@ -172,7 +173,7 @@ func (s *EntityTypeExporterTestSuite) TestValidateResource_InvalidType() {
 }
 
 func (s *EntityTypeExporterTestSuite) TestValidateResource_EmptyName() {
-	schema := &entitytype.EntityType{
+	schema := &tidentitytype.EntityType{
 		ID:          "schema1",
 		Handle:      "",
 		DisplayName: "",
@@ -189,7 +190,7 @@ func (s *EntityTypeExporterTestSuite) TestValidateResource_EmptyName() {
 }
 
 func (s *EntityTypeExporterTestSuite) TestValidateResource_NoSchema() {
-	schema := &entitytype.EntityType{
+	schema := &tidentitytype.EntityType{
 		ID:          "schema1",
 		Handle:      "test-schema",
 		DisplayName: "Test Schema",
@@ -225,7 +226,7 @@ func TestAgentTypeExporterTestSuite(t *testing.T) {
 
 func (s *AgentTypeExporterTestSuite) SetupTest() {
 	s.mockService = entitytypemock.NewEntityTypeServiceInterfaceMock(s.T())
-	s.exporter = entitytype.NewEntityTypeExporterForTest(s.mockService, entitytype.TypeCategoryAgent)
+	s.exporter = entitytype.NewEntityTypeExporterForTest(s.mockService, tidentitytype.TypeCategoryAgent)
 	s.logger = log.GetLogger()
 }
 
@@ -238,19 +239,19 @@ func (s *AgentTypeExporterTestSuite) TestGetParameterizerType() {
 }
 
 func (s *AgentTypeExporterTestSuite) TestGetAllResourceIDs_Success() {
-	expectedResponse := &entitytype.EntityTypeListResponse{
-		Types: []entitytype.EntityTypeListItem{
+	expectedResponse := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{
 			{ID: "agenttype1", Handle: "agent-type-1", DisplayName: "Agent Type 1"},
 			{ID: "agenttype2", Handle: "agent-type-2", DisplayName: "Agent Type 2"},
 		},
 	}
 
 	s.mockService.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytype.TypeCategoryAgent, 100, 0, false).
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryAgent, 100, 0, false).
 		Return(expectedResponse, nil).Once()
 	s.mockService.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytype.TypeCategoryAgent, 100, 2, false).
-		Return(&entitytype.EntityTypeListResponse{Types: []entitytype.EntityTypeListItem{}}, nil).Once()
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryAgent, 100, 2, false).
+		Return(&tidentitytype.EntityTypeListResponse{Types: []tidentitytype.EntityTypeListItem{}}, nil).Once()
 
 	ids, err := s.exporter.GetAllResourceIDs(context.Background())
 
@@ -269,7 +270,7 @@ func (s *AgentTypeExporterTestSuite) TestGetAllResourceIDs_Error() {
 	}
 
 	s.mockService.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytype.TypeCategoryAgent, 100, 0, false).
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryAgent, 100, 0, false).
 		Return(nil, expectedError)
 
 	ids, err := s.exporter.GetAllResourceIDs(context.Background())
@@ -279,12 +280,12 @@ func (s *AgentTypeExporterTestSuite) TestGetAllResourceIDs_Error() {
 }
 
 func (s *AgentTypeExporterTestSuite) TestGetAllResourceIDs_EmptyList() {
-	expectedResponse := &entitytype.EntityTypeListResponse{
-		Types: []entitytype.EntityTypeListItem{},
+	expectedResponse := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{},
 	}
 
 	s.mockService.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytype.TypeCategoryAgent, 100, 0, false).
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryAgent, 100, 0, false).
 		Return(expectedResponse, nil)
 
 	ids, err := s.exporter.GetAllResourceIDs(context.Background())
@@ -294,19 +295,19 @@ func (s *AgentTypeExporterTestSuite) TestGetAllResourceIDs_EmptyList() {
 }
 
 func (s *AgentTypeExporterTestSuite) TestGetAllResourceIDs_Pagination() {
-	firstPage := &entitytype.EntityTypeListResponse{
-		Types: []entitytype.EntityTypeListItem{
+	firstPage := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{
 			{ID: "agenttype1", Handle: "agent-type-1", DisplayName: "Agent Type 1"},
 			{ID: "agenttype2", Handle: "agent-type-2", DisplayName: "Agent Type 2"},
 		},
 	}
-	secondPage := &entitytype.EntityTypeListResponse{Types: []entitytype.EntityTypeListItem{}}
+	secondPage := &tidentitytype.EntityTypeListResponse{Types: []tidentitytype.EntityTypeListItem{}}
 
 	s.mockService.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytype.TypeCategoryAgent, 100, 0, false).
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryAgent, 100, 0, false).
 		Return(firstPage, nil).Once()
 	s.mockService.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytype.TypeCategoryAgent, 100, 2, false).
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryAgent, 100, 2, false).
 		Return(secondPage, nil).Once()
 
 	ids, err := s.exporter.GetAllResourceIDs(context.Background())
@@ -317,19 +318,19 @@ func (s *AgentTypeExporterTestSuite) TestGetAllResourceIDs_Pagination() {
 }
 
 func (s *AgentTypeExporterTestSuite) TestGetAllResourceIDs_FiltersReadOnly() {
-	response := &entitytype.EntityTypeListResponse{
-		Types: []entitytype.EntityTypeListItem{
+	response := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{
 			{ID: "agenttype-db", IsReadOnly: false},
 			{ID: "agenttype-decl", IsReadOnly: true},
 		},
 	}
 
 	s.mockService.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytype.TypeCategoryAgent, 100, 0, false).
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryAgent, 100, 0, false).
 		Return(response, nil).Once()
 	s.mockService.EXPECT().
-		GetEntityTypeList(mock.Anything, entitytype.TypeCategoryAgent, 100, 2, false).
-		Return(&entitytype.EntityTypeListResponse{Types: []entitytype.EntityTypeListItem{}}, nil).Once()
+		GetEntityTypeList(mock.Anything, tidentitytype.TypeCategoryAgent, 100, 2, false).
+		Return(&tidentitytype.EntityTypeListResponse{Types: []tidentitytype.EntityTypeListItem{}}, nil).Once()
 
 	ids, err := s.exporter.GetAllResourceIDs(context.Background())
 
@@ -339,14 +340,14 @@ func (s *AgentTypeExporterTestSuite) TestGetAllResourceIDs_FiltersReadOnly() {
 }
 
 func (s *AgentTypeExporterTestSuite) TestGetResourceByID_Success() {
-	expectedSchema := &entitytype.EntityType{
+	expectedSchema := &tidentitytype.EntityType{
 		ID:          "agenttype1",
 		Handle:      "test-agent-type",
 		DisplayName: "Test Agent Type",
 	}
 
 	s.mockService.EXPECT().
-		GetEntityType(mock.Anything, entitytype.TypeCategoryAgent, "agenttype1", mock.Anything).
+		GetEntityType(mock.Anything, tidentitytype.TypeCategoryAgent, "agenttype1", mock.Anything).
 		Return(expectedSchema, nil)
 
 	resource, name, err := s.exporter.GetResourceByID(context.Background(), "agenttype1")
@@ -366,7 +367,7 @@ func (s *AgentTypeExporterTestSuite) TestGetResourceByID_Error() {
 	}
 
 	s.mockService.EXPECT().
-		GetEntityType(mock.Anything, entitytype.TypeCategoryAgent, "agenttype1", mock.Anything).
+		GetEntityType(mock.Anything, tidentitytype.TypeCategoryAgent, "agenttype1", mock.Anything).
 		Return(nil, expectedError)
 
 	resource, name, err := s.exporter.GetResourceByID(context.Background(), "agenttype1")
@@ -389,7 +390,7 @@ func (s *AgentTypeExporterTestSuite) TestValidateResource_InvalidType() {
 }
 
 func (s *AgentTypeExporterTestSuite) TestValidateResource_EmptyName() {
-	schema := &entitytype.EntityType{
+	schema := &tidentitytype.EntityType{
 		ID:          "agenttype1",
 		Handle:      "",
 		DisplayName: "",

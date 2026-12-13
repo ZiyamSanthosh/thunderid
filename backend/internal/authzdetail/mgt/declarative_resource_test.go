@@ -25,6 +25,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/secretresolver"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
@@ -479,7 +480,7 @@ func (s *DeclarativeResourceTestSuite) TestTypeExport_PutsProcessorCredentialsIn
 	typ.Processor = &providers.AuthorizationDetailProcessor{Endpoint: testProcessorURL}
 	resource, _, svcErr = exporter.GetResourceByID(context.Background(), "type-1")
 	s.Require().Nil(svcErr)
-	s.Equal(&outboundauth.Authentication{Type: string(outboundauth.TypeNone)},
+	s.Equal(&tidservices.Authentication{Type: string(outboundauth.TypeNone)},
 		resource.(*typeDeclarativeResource).Processor.Authentication, "a processor without credentials exports none")
 	s.Nil(exporter.GetResourceRulesForResource(resource), "a processor without credentials has none")
 }
@@ -586,7 +587,7 @@ processor:
 func (s *DeclarativeResourceTestSuite) TestExportedAPIKeyCredentialImportsBack() {
 	withTestCrypto(s.T())
 	typ := flightType()
-	properties, svcErr := processorAuthenticationProperties(&outboundauth.Authentication{
+	properties, svcErr := processorAuthenticationProperties(&tidservices.Authentication{
 		Type: string(outboundauth.TypeAPIKey), Properties: map[string]string{"X-Api-Key": "the-key"}},
 		&providers.AuthorizationDetailProcessor{Endpoint: testProcessorURL}, nil)
 	s.Require().Nil(svcErr)

@@ -12,12 +12,13 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // marshalSystemAttributes marshals SystemAttributes to a JSON string for DB storage.
 // Returns nil if the input is nil, so the DB column stores NULL.
-func marshalSystemAttributes(sa *SystemAttributes) (interface{}, error) {
+func marshalSystemAttributes(sa *tidentitytype.SystemAttributes) (interface{}, error) {
 	if sa == nil {
 		return nil, nil
 	}
@@ -30,7 +31,7 @@ func marshalSystemAttributes(sa *SystemAttributes) (interface{}, error) {
 
 // parseSystemAttributes parses the SYSTEM_ATTRIBUTES column value into a *SystemAttributes.
 // Returns nil if the column is NULL or empty.
-func parseSystemAttributes(value interface{}) (*SystemAttributes, error) {
+func parseSystemAttributes(value interface{}) (*tidentitytype.SystemAttributes, error) {
 	if value == nil {
 		return nil, nil
 	}
@@ -49,7 +50,7 @@ func parseSystemAttributes(value interface{}) (*SystemAttributes, error) {
 		return nil, nil
 	}
 
-	var sa SystemAttributes
+	var sa tidentitytype.SystemAttributes
 	if err := json.Unmarshal([]byte(raw), &sa); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal system_attributes: %w", err)
 	}
@@ -58,19 +59,31 @@ func parseSystemAttributes(value interface{}) (*SystemAttributes, error) {
 
 // entityTypeStoreInterface defines the interface for entity type store operations.
 type entityTypeStoreInterface interface {
-	GetEntityTypeListCount(ctx context.Context, category TypeCategory) (int, error)
-	GetEntityTypeList(ctx context.Context, category TypeCategory, limit, offset int) ([]EntityTypeListItem, error)
-	GetEntityTypeListByOUIDs(ctx context.Context, category TypeCategory, ouIDs []string,
-		limit, offset int) ([]EntityTypeListItem, error)
-	GetEntityTypeListCountByOUIDs(ctx context.Context, category TypeCategory, ouIDs []string) (int, error)
-	CreateEntityType(ctx context.Context, entityType EntityType) error
-	GetEntityTypeByID(ctx context.Context, category TypeCategory, schemaID string) (EntityType, error)
-	GetEntityTypeByHandle(ctx context.Context, category TypeCategory, handle string) (EntityType, error)
-	UpdateEntityTypeByID(ctx context.Context, category TypeCategory, schemaID string,
-		entityType EntityType) error
-	DeleteEntityTypeByID(ctx context.Context, category TypeCategory, schemaID string) error
-	IsEntityTypeDeclarative(category TypeCategory, schemaID string) bool
-	GetDisplayAttributesByHandles(ctx context.Context, category TypeCategory,
+	GetEntityTypeListCount(ctx context.Context, category tidentitytype.TypeCategory) (int, error)
+	GetEntityTypeList(
+		ctx context.Context,
+		category tidentitytype.TypeCategory,
+		limit, offset int,
+	) ([]tidentitytype.EntityTypeListItem, error)
+	GetEntityTypeListByOUIDs(ctx context.Context, category tidentitytype.TypeCategory, ouIDs []string,
+		limit, offset int) ([]tidentitytype.EntityTypeListItem, error)
+	GetEntityTypeListCountByOUIDs(ctx context.Context, category tidentitytype.TypeCategory, ouIDs []string) (int, error)
+	CreateEntityType(ctx context.Context, entityType tidentitytype.EntityType) error
+	GetEntityTypeByID(
+		ctx context.Context,
+		category tidentitytype.TypeCategory,
+		schemaID string,
+	) (tidentitytype.EntityType, error)
+	GetEntityTypeByHandle(
+		ctx context.Context,
+		category tidentitytype.TypeCategory,
+		handle string,
+	) (tidentitytype.EntityType, error)
+	UpdateEntityTypeByID(ctx context.Context, category tidentitytype.TypeCategory, schemaID string,
+		entityType tidentitytype.EntityType) error
+	DeleteEntityTypeByID(ctx context.Context, category tidentitytype.TypeCategory, schemaID string) error
+	IsEntityTypeDeclarative(category tidentitytype.TypeCategory, schemaID string) bool
+	GetDisplayAttributesByHandles(ctx context.Context, category tidentitytype.TypeCategory,
 		handles []string) (map[string]string, error)
 }
 
@@ -98,7 +111,10 @@ func (s *entityTypeStore) scope(ctx context.Context) string {
 }
 
 // GetEntityTypeListCount retrieves the total count of entity types for the given category.
-func (s *entityTypeStore) GetEntityTypeListCount(ctx context.Context, category TypeCategory) (int, error) {
+func (s *entityTypeStore) GetEntityTypeListCount(
+	ctx context.Context,
+	category tidentitytype.TypeCategory,
+) (int, error) {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return 0, fmt.Errorf("failed to get database client: %w", err)
@@ -122,8 +138,8 @@ func (s *entityTypeStore) GetEntityTypeListCount(ctx context.Context, category T
 }
 
 // GetEntityTypeList retrieves a paginated list of entity types for the given category.
-func (s *entityTypeStore) GetEntityTypeList(ctx context.Context, category TypeCategory,
-	limit, offset int) ([]EntityTypeListItem, error) {
+func (s *entityTypeStore) GetEntityTypeList(ctx context.Context, category tidentitytype.TypeCategory,
+	limit, offset int) ([]tidentitytype.EntityTypeListItem, error) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "EntityTypePersistence"))
 
 	dbClient, err := s.dbProvider.GetConfigDBClient()
@@ -136,7 +152,7 @@ func (s *entityTypeStore) GetEntityTypeList(ctx context.Context, category TypeCa
 		return nil, fmt.Errorf("failed to execute query: %w", err)
 	}
 
-	entityTypes := make([]EntityTypeListItem, 0, len(results))
+	entityTypes := make([]tidentitytype.EntityTypeListItem, 0, len(results))
 	for _, row := range results {
 		entityType, err := parseEntityTypeListItemFromRow(row)
 		if err != nil {
@@ -150,12 +166,12 @@ func (s *entityTypeStore) GetEntityTypeList(ctx context.Context, category TypeCa
 }
 
 // GetEntityTypeListByOUIDs retrieves a paginated list of entity types filtered by OU IDs and category.
-func (s *entityTypeStore) GetEntityTypeListByOUIDs(ctx context.Context, category TypeCategory,
-	ouIDs []string, limit, offset int) ([]EntityTypeListItem, error) {
+func (s *entityTypeStore) GetEntityTypeListByOUIDs(ctx context.Context, category tidentitytype.TypeCategory,
+	ouIDs []string, limit, offset int) ([]tidentitytype.EntityTypeListItem, error) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "EntityTypePersistence"))
 
 	if len(ouIDs) == 0 {
-		return []EntityTypeListItem{}, nil
+		return []tidentitytype.EntityTypeListItem{}, nil
 	}
 
 	dbClient, err := s.dbProvider.GetConfigDBClient()
@@ -175,7 +191,7 @@ func (s *entityTypeStore) GetEntityTypeListByOUIDs(ctx context.Context, category
 		return nil, fmt.Errorf("failed to execute query: %w", err)
 	}
 
-	entityTypes := make([]EntityTypeListItem, 0, len(results))
+	entityTypes := make([]tidentitytype.EntityTypeListItem, 0, len(results))
 	for _, row := range results {
 		entityType, err := parseEntityTypeListItemFromRow(row)
 		if err != nil {
@@ -189,7 +205,7 @@ func (s *entityTypeStore) GetEntityTypeListByOUIDs(ctx context.Context, category
 }
 
 // GetEntityTypeListCountByOUIDs retrieves the total count of entity types filtered by OU IDs and category.
-func (s *entityTypeStore) GetEntityTypeListCountByOUIDs(ctx context.Context, category TypeCategory,
+func (s *entityTypeStore) GetEntityTypeListCountByOUIDs(ctx context.Context, category tidentitytype.TypeCategory,
 	ouIDs []string) (int, error) {
 	if len(ouIDs) == 0 {
 		return 0, nil
@@ -225,7 +241,7 @@ func (s *entityTypeStore) GetEntityTypeListCountByOUIDs(ctx context.Context, cat
 }
 
 // CreateEntityType creates a new entity type. The schema's Category field must be set.
-func (s *entityTypeStore) CreateEntityType(ctx context.Context, entityType EntityType) error {
+func (s *entityTypeStore) CreateEntityType(ctx context.Context, entityType tidentitytype.EntityType) error {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return fmt.Errorf("failed to get database client: %w", err)
@@ -260,48 +276,48 @@ func (s *entityTypeStore) CreateEntityType(ctx context.Context, entityType Entit
 }
 
 // GetEntityTypeByID retrieves an entity type by its ID within a category.
-func (s *entityTypeStore) GetEntityTypeByID(ctx context.Context, category TypeCategory,
-	schemaID string) (EntityType, error) {
+func (s *entityTypeStore) GetEntityTypeByID(ctx context.Context, category tidentitytype.TypeCategory,
+	schemaID string) (tidentitytype.EntityType, error) {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
-		return EntityType{}, fmt.Errorf("failed to get database client: %w", err)
+		return tidentitytype.EntityType{}, fmt.Errorf("failed to get database client: %w", err)
 	}
 
 	results, err := dbClient.QueryContext(ctx, queryGetEntityTypeByID, schemaID, s.scope(ctx), string(category))
 	if err != nil {
-		return EntityType{}, fmt.Errorf("failed to execute query: %w", err)
+		return tidentitytype.EntityType{}, fmt.Errorf("failed to execute query: %w", err)
 	}
 
 	if len(results) == 0 {
-		return EntityType{}, ErrEntityTypeNotFound
+		return tidentitytype.EntityType{}, ErrEntityTypeNotFound
 	}
 
 	return parseEntityTypeFromRow(results[0])
 }
 
 // GetEntityTypeByHandle retrieves an entity type by its handle within a category.
-func (s *entityTypeStore) GetEntityTypeByHandle(ctx context.Context, category TypeCategory,
-	handle string) (EntityType, error) {
+func (s *entityTypeStore) GetEntityTypeByHandle(ctx context.Context, category tidentitytype.TypeCategory,
+	handle string) (tidentitytype.EntityType, error) {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
-		return EntityType{}, fmt.Errorf("failed to get database client: %w", err)
+		return tidentitytype.EntityType{}, fmt.Errorf("failed to get database client: %w", err)
 	}
 
 	results, err := dbClient.QueryContext(ctx, queryGetEntityTypeByHandle, handle, s.scope(ctx), string(category))
 	if err != nil {
-		return EntityType{}, fmt.Errorf("failed to execute query: %w", err)
+		return tidentitytype.EntityType{}, fmt.Errorf("failed to execute query: %w", err)
 	}
 
 	if len(results) == 0 {
-		return EntityType{}, ErrEntityTypeNotFound
+		return tidentitytype.EntityType{}, ErrEntityTypeNotFound
 	}
 
 	return parseEntityTypeFromRow(results[0])
 }
 
 // UpdateEntityTypeByID updates an entity type by its ID within a category.
-func (s *entityTypeStore) UpdateEntityTypeByID(ctx context.Context, category TypeCategory,
-	schemaID string, entityType EntityType) error {
+func (s *entityTypeStore) UpdateEntityTypeByID(ctx context.Context, category tidentitytype.TypeCategory,
+	schemaID string, entityType tidentitytype.EntityType) error {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return fmt.Errorf("failed to get database client: %w", err)
@@ -335,7 +351,7 @@ func (s *entityTypeStore) UpdateEntityTypeByID(ctx context.Context, category Typ
 }
 
 // DeleteEntityTypeByID deletes an entity type by its ID within a category.
-func (s *entityTypeStore) DeleteEntityTypeByID(ctx context.Context, category TypeCategory,
+func (s *entityTypeStore) DeleteEntityTypeByID(ctx context.Context, category tidentitytype.TypeCategory,
 	schemaID string) error {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "EntityTypePersistence"))
 
@@ -358,12 +374,12 @@ func (s *entityTypeStore) DeleteEntityTypeByID(ctx context.Context, category Typ
 }
 
 // IsEntityTypeDeclarative returns false as database-backed schemas are always mutable.
-func (s *entityTypeStore) IsEntityTypeDeclarative(category TypeCategory, schemaID string) bool {
+func (s *entityTypeStore) IsEntityTypeDeclarative(category tidentitytype.TypeCategory, schemaID string) bool {
 	return false
 }
 
 // GetDisplayAttributesByHandles retrieves display attributes for a list of entity type handles within a category.
-func (s *entityTypeStore) GetDisplayAttributesByHandles(ctx context.Context, category TypeCategory,
+func (s *entityTypeStore) GetDisplayAttributesByHandles(ctx context.Context, category tidentitytype.TypeCategory,
 	handles []string) (map[string]string, error) {
 	if len(handles) == 0 {
 		return map[string]string{}, nil
@@ -414,35 +430,35 @@ func (s *entityTypeStore) GetDisplayAttributesByHandles(ctx context.Context, cat
 }
 
 // parseEntityTypeFromRow parses an entity type from a database row.
-func parseEntityTypeFromRow(row map[string]interface{}) (EntityType, error) {
+func parseEntityTypeFromRow(row map[string]interface{}) (tidentitytype.EntityType, error) {
 	schemaID, ok := row["id"].(string)
 	if !ok {
-		return EntityType{}, fmt.Errorf("failed to parse id as string")
+		return tidentitytype.EntityType{}, fmt.Errorf("failed to parse id as string")
 	}
 
 	categoryStr, ok := row["category"].(string)
 	if !ok {
-		return EntityType{}, fmt.Errorf("failed to parse category as string")
+		return tidentitytype.EntityType{}, fmt.Errorf("failed to parse category as string")
 	}
 
 	handle, ok := row["handle"].(string)
 	if !ok {
-		return EntityType{}, fmt.Errorf("failed to parse handle as string")
+		return tidentitytype.EntityType{}, fmt.Errorf("failed to parse handle as string")
 	}
 
 	displayName, ok := row["name"].(string)
 	if !ok {
-		return EntityType{}, fmt.Errorf("failed to parse name as string")
+		return tidentitytype.EntityType{}, fmt.Errorf("failed to parse name as string")
 	}
 
 	oUID, ok := row["ou_id"].(string)
 	if !ok {
-		return EntityType{}, fmt.Errorf("failed to parse ou_id as string")
+		return tidentitytype.EntityType{}, fmt.Errorf("failed to parse ou_id as string")
 	}
 
 	allowSelfRegistration, err := parseBool(row["allow_self_registration"], "allow_self_registration")
 	if err != nil {
-		return EntityType{}, err
+		return tidentitytype.EntityType{}, err
 	}
 
 	var schemaDef string
@@ -452,17 +468,17 @@ func parseEntityTypeFromRow(row map[string]interface{}) (EntityType, error) {
 	case []byte:
 		schemaDef = string(v)
 	default:
-		return EntityType{}, fmt.Errorf("failed to parse schema_def as string")
+		return tidentitytype.EntityType{}, fmt.Errorf("failed to parse schema_def as string")
 	}
 
 	systemAttributes, err := parseSystemAttributes(row["system_attributes"])
 	if err != nil {
-		return EntityType{}, err
+		return tidentitytype.EntityType{}, err
 	}
 
-	entityType := EntityType{
+	entityType := tidentitytype.EntityType{
 		ID:                    schemaID,
-		Category:              TypeCategory(categoryStr),
+		Category:              tidentitytype.TypeCategory(categoryStr),
 		Handle:                handle,
 		DisplayName:           displayName,
 		OUID:                  oUID,
@@ -475,45 +491,45 @@ func parseEntityTypeFromRow(row map[string]interface{}) (EntityType, error) {
 }
 
 // parseEntityTypeListItemFromRow parses a simplified entity type list item from a database row.
-func parseEntityTypeListItemFromRow(row map[string]interface{}) (EntityTypeListItem, error) {
+func parseEntityTypeListItemFromRow(row map[string]interface{}) (tidentitytype.EntityTypeListItem, error) {
 	schemaID, ok := row["id"].(string)
 	if !ok {
-		return EntityTypeListItem{}, fmt.Errorf("failed to parse id as string")
+		return tidentitytype.EntityTypeListItem{}, fmt.Errorf("failed to parse id as string")
 	}
 
 	categoryStr, ok := row["category"].(string)
 	if !ok {
-		return EntityTypeListItem{}, fmt.Errorf("failed to parse category as string")
+		return tidentitytype.EntityTypeListItem{}, fmt.Errorf("failed to parse category as string")
 	}
 
 	handle, ok := row["handle"].(string)
 	if !ok {
-		return EntityTypeListItem{}, fmt.Errorf("failed to parse handle as string")
+		return tidentitytype.EntityTypeListItem{}, fmt.Errorf("failed to parse handle as string")
 	}
 
 	displayName, ok := row["name"].(string)
 	if !ok {
-		return EntityTypeListItem{}, fmt.Errorf("failed to parse name as string")
+		return tidentitytype.EntityTypeListItem{}, fmt.Errorf("failed to parse name as string")
 	}
 
 	oUID, ok := row["ou_id"].(string)
 	if !ok {
-		return EntityTypeListItem{}, fmt.Errorf("failed to parse ou_id as string")
+		return tidentitytype.EntityTypeListItem{}, fmt.Errorf("failed to parse ou_id as string")
 	}
 
 	allowSelfRegistration, err := parseBool(row["allow_self_registration"], "allow_self_registration")
 	if err != nil {
-		return EntityTypeListItem{}, err
+		return tidentitytype.EntityTypeListItem{}, err
 	}
 
 	systemAttributes, err := parseSystemAttributes(row["system_attributes"])
 	if err != nil {
-		return EntityTypeListItem{}, err
+		return tidentitytype.EntityTypeListItem{}, err
 	}
 
-	entityTypeListItem := EntityTypeListItem{
+	entityTypeListItem := tidentitytype.EntityTypeListItem{
 		ID:                    schemaID,
-		Category:              TypeCategory(categoryStr),
+		Category:              tidentitytype.TypeCategory(categoryStr),
 		Handle:                handle,
 		DisplayName:           displayName,
 		OUID:                  oUID,

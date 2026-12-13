@@ -11,7 +11,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/core"
-	"github.com/thunder-id/thunderid/internal/sharing"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -88,7 +88,7 @@ func (e *sharingExecutor) validate(ctx *providers.NodeContext) (*providers.Execu
 	}
 
 	if svcErr := e.sharing.ValidateShareIntoChildOU(
-		ctx.Context, sharing.ResourceType(resourceType), resourceID, owningOUID, targetOUID); svcErr != nil {
+		ctx.Context, tidsharing.ResourceType(resourceType), resourceID, owningOUID, targetOUID); svcErr != nil {
 		return refusalResponse(&providers.ExecutorResponse{}, svcErr, ErrShareFailed, "failed to validate share")
 	}
 	return &providers.ExecutorResponse{
@@ -116,7 +116,7 @@ func (e *sharingExecutor) share(ctx *providers.NodeContext) (*providers.Executor
 		return nil, fmt.Errorf("property %q is required to share", propertyKeyResourceID)
 	}
 
-	if svcErr := e.sharing.ShareIntoChildOU(ctx.Context, sharing.ResourceType(resourceType), resourceID,
+	if svcErr := e.sharing.ShareIntoChildOU(ctx.Context, tidsharing.ResourceType(resourceType), resourceID,
 		targetOUID); svcErr != nil {
 		return refusalResponse(&providers.ExecutorResponse{}, svcErr, ErrShareFailed, "failed to share")
 	}

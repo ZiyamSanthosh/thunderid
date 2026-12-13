@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"testing"
 
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -93,7 +94,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_UserInviteTemplate_Suc
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle,
 		notificationtemplate.RenderInput{
 			Data: map[string]string{
@@ -142,7 +143,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_SelfRegistration_Invit
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailSelfRegHandle,
 		notificationtemplate.RenderInput{
 			Data: map[string]string{
@@ -192,7 +193,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_UsesRuntimeRecipientOv
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle,
 		notificationtemplate.RenderInput{
 			Data: map[string]string{
@@ -239,7 +240,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_EmailFromRuntimeData()
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle,
 		notificationtemplate.RenderInput{
 			Data: map[string]string{
@@ -309,7 +310,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_MissingInviteLink() {
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle,
 		notificationtemplate.RenderInput{Data: map[string]string{}},
 	).Return(&notificationtemplate.ResolvedContent{
@@ -351,7 +352,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_SelfRegistration_Missi
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailSelfRegHandle,
 		notificationtemplate.RenderInput{Data: map[string]string{}},
 	).Return(&notificationtemplate.ResolvedContent{
@@ -469,7 +470,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_TemplateRenderError() 
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle,
 		notificationtemplate.RenderInput{
 			Data: map[string]string{
@@ -546,7 +547,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_ClientError() {
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle,
 		notificationtemplate.RenderInput{
 			Data: map[string]string{
@@ -592,7 +593,7 @@ func bestEffortContext(properties map[string]interface{}) *providers.NodeContext
 
 func (suite *EmailExecutorTestSuite) TestExecute_SendMode_BestEffortCompletesWhenSendFails() {
 	ctx := bestEffortContext(map[string]interface{}{"emailTemplate": emailUserInviteProperty, "bestEffort": true})
-	suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeEmail,
+	suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle, mock.Anything).
 		Return(&notificationtemplate.ResolvedContent{Subject: "s", Body: "b"}, nil)
 	suite.mockNotifSenderSvc.On("SendEmail", mock.Anything, "", mock.Anything).
@@ -615,7 +616,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_BestEffortCompletesWit
 			if senderID != "" {
 				properties["senderId"] = senderID
 			}
-			suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeEmail,
+			suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
 				emailUserInviteHandle, mock.Anything).
 				Return(&notificationtemplate.ResolvedContent{Subject: "s", Body: "b"}, nil)
 			suite.mockNotifSenderSvc.On("SendEmail", mock.Anything, senderID, mock.Anything).
@@ -632,7 +633,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_BestEffortCompletesWit
 
 func (suite *EmailExecutorTestSuite) TestExecute_SendMode_BestEffortCompletesWhenRenderFails() {
 	ctx := bestEffortContext(map[string]interface{}{"emailTemplate": emailUserInviteProperty, "bestEffort": true})
-	suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeEmail,
+	suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle, mock.Anything).
 		Return(nil, &tidcommon.ServiceError{Code: "NTPL-404"})
 
@@ -692,7 +693,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_BestEffortCompletesWhe
 
 func (suite *EmailExecutorTestSuite) TestExecute_SendMode_WithoutBestEffortASendFailureStillFails() {
 	ctx := bestEffortContext(map[string]interface{}{"emailTemplate": emailUserInviteProperty})
-	suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeEmail,
+	suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle, mock.Anything).
 		Return(&notificationtemplate.ResolvedContent{Subject: "s", Body: "b"}, nil)
 	suite.mockNotifSenderSvc.On("SendEmail", mock.Anything, "", mock.Anything).
@@ -738,7 +739,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_ClientErrorsBecomeProv
 
 			suite.mockTemplateRenderer.On("Resolve",
 				ctx.Context,
-				notificationtemplate.ChannelTypeEmail,
+				tidnotificationtemplate.ChannelTypeEmail,
 				emailUserInviteHandle,
 				notificationtemplate.RenderInput{
 					Data: map[string]string{
@@ -789,7 +790,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_UnexpectedError() {
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle,
 		notificationtemplate.RenderInput{
 			Data: map[string]string{
@@ -837,7 +838,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_NoProviderConfigured_R
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle,
 		mock.Anything,
 	).Return(&notificationtemplate.ResolvedContent{Subject: "s", Body: "b"}, nil)
@@ -894,7 +895,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_NoProviderConfigured_U
 					"emailTemplate": emailUserInviteProperty,
 				},
 			}
-			suite.mockTemplateRenderer.On("Resolve", ctx.Context, notificationtemplate.ChannelTypeEmail,
+			suite.mockTemplateRenderer.On("Resolve", ctx.Context, tidnotificationtemplate.ChannelTypeEmail,
 				emailUserInviteHandle, mock.Anything).
 				Return(&notificationtemplate.ResolvedContent{Subject: "s", Body: "b"}, nil)
 			suite.mockNotifSenderSvc.On("SendEmail", mock.Anything, "", mock.Anything).
@@ -959,7 +960,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_ConfiguredSenderID() {
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		"USER_INVITE",
 		mock.Anything,
 	).Return(&notificationtemplate.ResolvedContent{Subject: "s", Body: "b"}, nil)
@@ -1081,7 +1082,7 @@ func (suite *EmailExecutorTestSuite) assertExecuteSendSuccess(ctx *providers.Nod
 
 	suite.mockTemplateRenderer.On("Resolve",
 		mock.Anything,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle,
 		notificationtemplate.RenderInput{Data: expectedTemplateData},
 	).Return(&notificationtemplate.ResolvedContent{
@@ -1194,7 +1195,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_ResolvesEmailFromForwa
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle,
 		notificationtemplate.RenderInput{
 			Data: map[string]string{
@@ -1243,7 +1244,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_UsesNodePropertiesAndF
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle,
 		notificationtemplate.RenderInput{
 			Data: map[string]string{
@@ -1291,7 +1292,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_ResolvesEmailUsingConf
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle,
 		notificationtemplate.RenderInput{
 			Data: map[string]string{
@@ -1342,7 +1343,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_ResolvesEmailFromEntit
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle,
 		notificationtemplate.RenderInput{
 			Data: map[string]string{
@@ -1547,7 +1548,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_CustomHandleFromNodePr
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		"non-existent-template",
 		notificationtemplate.RenderInput{Data: map[string]string{}},
 	).Return(nil, &tidcommon.ServiceError{Code: "TMP-404"})
@@ -1575,7 +1576,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_MissingEmailInputConfi
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle,
 		notificationtemplate.RenderInput{Data: map[string]string{}},
 	).Return(&notificationtemplate.ResolvedContent{
@@ -1617,7 +1618,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_ApplicationNameInTempl
 
 	suite.mockTemplateRenderer.On("Resolve",
 		ctx.Context,
-		notificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeEmail,
 		emailUserInviteHandle,
 		notificationtemplate.RenderInput{Data: expectedTemplateData},
 	).Return(&notificationtemplate.ResolvedContent{
@@ -1876,7 +1877,7 @@ func (suite *EmailExecutorTestSuite) TestExecute_SendMode_IdentifiedUserWithoutA
 
 // expectEmail expects one email to the given address.
 func (suite *EmailExecutorTestSuite) expectEmail(recipient string) {
-	suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeEmail,
+	suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
 		mock.Anything, mock.Anything).
 		Return(&notificationtemplate.ResolvedContent{Subject: "Code", Body: "code"}, nil).Once()
 	suite.mockNotifSenderSvc.On("SendEmail", mock.Anything, "", mock.MatchedBy(func(email notifcm.EmailData) bool {
@@ -1914,7 +1915,7 @@ func (suite *EmailExecutorTestSuite) TestSendAddsToTheDeliveredRecipients() {
 
 	suite.Run("a list that does not decode", func() {
 		suite.SetupTest()
-		suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeEmail,
+		suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
 			mock.Anything, mock.Anything).
 			Return(&notificationtemplate.ResolvedContent{Subject: "Code", Body: "code"}, nil).Maybe()
 
@@ -1927,7 +1928,7 @@ func (suite *EmailExecutorTestSuite) TestSendAddsToTheDeliveredRecipients() {
 
 	suite.Run("a list that does not decode on a best-effort node", func() {
 		suite.SetupTest()
-		suite.mockTemplateRenderer.On("Resolve", mock.Anything, notificationtemplate.ChannelTypeEmail,
+		suite.mockTemplateRenderer.On("Resolve", mock.Anything, tidnotificationtemplate.ChannelTypeEmail,
 			mock.Anything, mock.Anything).
 			Return(&notificationtemplate.ResolvedContent{Subject: "Code", Body: "code"}, nil).Maybe()
 		ctx := suite.deliveryContext(testDeliveryEmail)

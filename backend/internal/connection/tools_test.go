@@ -16,6 +16,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/connection/httpconnectionmock"
 	"github.com/thunder-id/thunderid/tests/mocks/idp/idpmock"
@@ -60,14 +61,14 @@ func (s *HTTPConnectionToolsTestSuite) SetupTest() {
 
 // storedConnection is the connection the HTTP connection service returns: the password is a real
 // encrypted secret property, as it is after a store read.
-func (s *HTTPConnectionToolsTestSuite) storedConnection(url string) *httpconnection.HTTPConnection {
+func (s *HTTPConnectionToolsTestSuite) storedConnection(url string) *tidhttpconnection.HTTPConnection {
 	auth, err := outboundauth.ToProperties(outboundauth.Config{Type: outboundauth.TypeBasic,
 		Properties: map[string]string{outboundauth.FieldBasicUsername: "svc-user",
 			outboundauth.FieldBasicPassword: testHTTPConnectionPassword}})
 	s.Require().NoError(err)
-	return &httpconnection.HTTPConnection{
+	return &tidhttpconnection.HTTPConnection{
 		ID: "http-1", Name: "Risk", Description: "Risk engine", URL: url, TimeoutMS: 5000,
-		Headers: []httpconnection.Header{{Name: "X-Tenant", Value: "acme"}}, AuthProperties: auth,
+		Headers: []tidhttpconnection.Header{{Name: "X-Tenant", Value: "acme"}}, AuthProperties: auth,
 	}
 }
 
@@ -98,17 +99,17 @@ func (s *HTTPConnectionToolsTestSuite) structured(result *mcp.CallToolResult, ou
 
 // captureUpdate makes the HTTP connection service hold the stored connection at storedURL and records
 // the connection the facade hands to UpdateHTTPConnection.
-func (s *HTTPConnectionToolsTestSuite) captureUpdate(storedURL string) *httpconnection.HTTPConnection {
+func (s *HTTPConnectionToolsTestSuite) captureUpdate(storedURL string) *tidhttpconnection.HTTPConnection {
 	stored := s.storedConnection(storedURL)
 	s.mockHTTP.On("GetHTTPConnection", mock.Anything, "http-1").Return(stored, (*tidcommon.ServiceError)(nil))
-	received := &httpconnection.HTTPConnection{}
+	received := &tidhttpconnection.HTTPConnection{}
 	s.mockHTTP.On("UpdateHTTPConnection", mock.Anything, "http-1", mock.Anything).
-		Run(func(args mock.Arguments) { *received = args.Get(2).(httpconnection.HTTPConnection) }).
+		Run(func(args mock.Arguments) { *received = args.Get(2).(tidhttpconnection.HTTPConnection) }).
 		Return(stored, (*tidcommon.ServiceError)(nil))
 	return received
 }
 
-func (s *HTTPConnectionToolsTestSuite) receivedPassword(received *httpconnection.HTTPConnection) string {
+func (s *HTTPConnectionToolsTestSuite) receivedPassword(received *tidhttpconnection.HTTPConnection) string {
 	authConfig, err := outboundauth.FromProperties(received.AuthProperties)
 	s.Require().NoError(err)
 	return authConfig.Get(outboundauth.FieldBasicPassword)
@@ -184,7 +185,7 @@ func (s *HTTPConnectionToolsTestSuite) decodeSchema(schema any, out any) {
 
 func (s *HTTPConnectionToolsTestSuite) TestListReturnsSummariesWithoutSecrets() {
 	s.mockHTTP.On("ListHTTPConnections", mock.Anything).
-		Return([]httpconnection.HTTPConnection{*s.storedConnection(toolsStoredURL)}, (*tidcommon.ServiceError)(nil))
+		Return([]tidhttpconnection.HTTPConnection{*s.storedConnection(toolsStoredURL)}, (*tidcommon.ServiceError)(nil))
 
 	result, raw := s.call("list_http_connections", nil)
 
@@ -198,7 +199,7 @@ func (s *HTTPConnectionToolsTestSuite) TestListReturnsSummariesWithoutSecrets() 
 
 func (s *HTTPConnectionToolsTestSuite) TestListError() {
 	s.mockHTTP.On("ListHTTPConnections", mock.Anything).
-		Return([]httpconnection.HTTPConnection(nil), &tidcommon.InternalServerError)
+		Return([]tidhttpconnection.HTTPConnection(nil), &tidcommon.InternalServerError)
 
 	result, _ := s.call("list_http_connections", nil)
 
@@ -225,7 +226,7 @@ func (s *HTTPConnectionToolsTestSuite) TestGetMasksThePassword() {
 
 func (s *HTTPConnectionToolsTestSuite) TestGetNotFound() {
 	s.mockHTTP.On("GetHTTPConnection", mock.Anything, "missing").
-		Return((*httpconnection.HTTPConnection)(nil), &httpconnection.ErrorNotFound)
+		Return((*tidhttpconnection.HTTPConnection)(nil), &httpconnection.ErrorNotFound)
 
 	result, _ := s.call("get_http_connection_by_id", map[string]any{"id": "missing"})
 
@@ -235,9 +236,9 @@ func (s *HTTPConnectionToolsTestSuite) TestGetNotFound() {
 }
 
 func (s *HTTPConnectionToolsTestSuite) TestCreatePassesThePasswordAndMasksTheOutput() {
-	var received httpconnection.HTTPConnection
+	var received tidhttpconnection.HTTPConnection
 	s.mockHTTP.On("CreateHTTPConnection", mock.Anything, mock.Anything).
-		Run(func(args mock.Arguments) { received = args.Get(1).(httpconnection.HTTPConnection) }).
+		Run(func(args mock.Arguments) { received = args.Get(1).(tidhttpconnection.HTTPConnection) }).
 		Return(s.storedConnection(toolsStoredURL), (*tidcommon.ServiceError)(nil))
 
 	result, raw := s.call("create_http_connection", map[string]any{
@@ -254,7 +255,7 @@ func (s *HTTPConnectionToolsTestSuite) TestCreatePassesThePasswordAndMasksTheOut
 	s.NotContains(raw, testHTTPConnectionPassword)
 	s.Equal(toolsStoredURL, received.URL)
 	s.Equal(5000, received.TimeoutMS)
-	s.Equal([]httpconnection.Header{{Name: "X-Tenant", Value: "acme"}}, received.Headers)
+	s.Equal([]tidhttpconnection.Header{{Name: "X-Tenant", Value: "acme"}}, received.Headers)
 	s.Equal(testHTTPConnectionPassword, s.receivedPassword(&received))
 }
 
@@ -275,8 +276,8 @@ func (s *HTTPConnectionToolsTestSuite) TestCreateMasksBearerAndAPIKeySecrets() {
 		s.Run(name, func() {
 			s.SetupTest()
 			s.mockHTTP.On("CreateHTTPConnection", mock.Anything, mock.Anything).
-				Return(func(_ context.Context, connection httpconnection.HTTPConnection) (
-					*httpconnection.HTTPConnection, *tidcommon.ServiceError) {
+				Return(func(_ context.Context, connection tidhttpconnection.HTTPConnection) (
+					*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError) {
 					connection.ID = "http-1"
 					return &connection, nil
 				})
@@ -297,7 +298,7 @@ func (s *HTTPConnectionToolsTestSuite) TestCreateMasksBearerAndAPIKeySecrets() {
 
 func (s *HTTPConnectionToolsTestSuite) TestCreateReturnsTheValidationError() {
 	s.mockHTTP.On("CreateHTTPConnection", mock.Anything, mock.Anything).
-		Return((*httpconnection.HTTPConnection)(nil), &httpconnection.ErrorInvalidURL)
+		Return((*tidhttpconnection.HTTPConnection)(nil), &httpconnection.ErrorInvalidURL)
 
 	result, _ := s.call("create_http_connection",
 		map[string]any{"name": "Risk", "ouId": "ou-1", "url": "ftp://x"})
@@ -372,7 +373,7 @@ func (s *HTTPConnectionToolsTestSuite) TestUpdateRefusesTheMaskedPasswordReadBac
 
 func (s *HTTPConnectionToolsTestSuite) TestUpdateNotFound() {
 	s.mockHTTP.On("GetHTTPConnection", mock.Anything, "missing").
-		Return((*httpconnection.HTTPConnection)(nil), &httpconnection.ErrorNotFound)
+		Return((*tidhttpconnection.HTTPConnection)(nil), &httpconnection.ErrorNotFound)
 
 	args := basicUpdateArgs(toolsStoredURL, map[string]any{"username": "svc-user"})
 	args["id"] = "missing"

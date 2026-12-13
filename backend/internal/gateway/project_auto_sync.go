@@ -8,8 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/thunder-id/thunderid/internal/serverconfig"
-
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -115,5 +114,5 @@ func (s *versionService) updateSyncSettings(ctx context.Context, update *project
 	if s.syncSettings == nil {
 		return &ErrorProjectNotFound
 	}
-	return s.syncSettings.UpdateConfig(ctx, serverconfig.ConfigNameGateway, update)
+	return s.syncSettings.UpdateConfig(ctx, tidserverconfig.ConfigNameGateway, update)
 }

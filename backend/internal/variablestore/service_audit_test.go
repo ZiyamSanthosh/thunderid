@@ -19,6 +19,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
 )
@@ -121,9 +122,13 @@ func storeKinds() []storeKind {
 			name: "variable", targetType: audit.TargetTypeVariable,
 			create: audit.EventVariableCreate, update: audit.EventVariableUpdate, delete: audit.EventVariableDelete,
 			expectRead: func(m *storeInterfaceMock, held bool) {
-				var variable *Variable
+				var variable *tidvariable.Variable
 				if held {
-					variable = &Variable{Name: testAuditName, Value: testAuditValue, Description: testAuditDescription}
+					variable = &tidvariable.Variable{
+						Name:        testAuditName,
+						Value:       testAuditValue,
+						Description: testAuditDescription,
+					}
 				}
 				m.EXPECT().GetVariable(mock.Anything, testAuditName).Return(variable, nil).Once()
 			},
@@ -140,13 +145,13 @@ func storeKinds() []storeKind {
 				m.EXPECT().DeleteVariable(mock.Anything, testAuditName).Return(deleted, err).Once()
 			},
 			callCreate: func(s ServiceInterface, ctx context.Context, e entry) *common.ServiceError {
-				_, svcErr := s.CreateVariable(ctx, VariableRequest{
+				_, svcErr := s.CreateVariable(ctx, tidvariable.VariableRequest{
 					Name: e.name, Value: e.value, Description: e.description})
 				return svcErr
 			},
 			callUpdate: func(s ServiceInterface, ctx context.Context, e entry) *common.ServiceError {
 				_, _, svcErr := s.UpdateVariable(ctx, e.name,
-					VariableUpdateRequest{Value: e.value, Description: e.description})
+					tidvariable.VariableUpdateRequest{Value: e.value, Description: e.description})
 				return svcErr
 			},
 			callDelete: func(s ServiceInterface, ctx context.Context, name string) *common.ServiceError {

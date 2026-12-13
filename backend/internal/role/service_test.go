@@ -8,6 +8,12 @@ import (
 	"errors"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidrevocation "github.com/thunder-id/thunderid/pkg/thunderid/services/revocation"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/mock"
@@ -135,7 +141,7 @@ func (suite *RoleServiceTestSuite) TearDownTest() {
 
 // GetRoleList Tests
 func (suite *RoleServiceTestSuite) TestGetRoleList_Success() {
-	expectedRoles := []Role{
+	expectedRoles := []tidrole.Role{
 		{ID: "role1", Name: "Admin", OUID: "ou1"},
 		{ID: "role2", Name: "User", OUID: "ou1"},
 	}
@@ -164,7 +170,7 @@ func (suite *RoleServiceTestSuite) TestGetRoleList_Success() {
 // A plain list is every role in the deployment, each read under the organization unit owning it.
 func (suite *RoleServiceTestSuite) TestGetRoleList_UnfilteredRolesAreOwned() {
 	suite.mockStore.On("GetRoleListCount", mock.Anything).Return(1, nil)
-	suite.mockStore.On("GetRoleList", mock.Anything, 10, 0).Return([]Role{{ID: "role1", OUID: "ou1"}}, nil)
+	suite.mockStore.On("GetRoleList", mock.Anything, 10, 0).Return([]tidrole.Role{{ID: "role1", OUID: "ou1"}}, nil)
 	suite.mockOUService.On("GetOrganizationUnitHandlesByIDs", mock.Anything, []string{"ou1"}).
 		Return(map[string]string{"ou1": "default"}, nil)
 
@@ -180,11 +186,11 @@ func (suite *RoleServiceTestSuite) TestGetRoleList_InOU_OwnedThenShared() {
 	filters := map[string]interface{}{"ouId": "ou-child"}
 	suite.mockStore.On("GetRoleListCountByOUID", mock.Anything, "ou-child").Return(1, nil)
 	suite.mockStore.On("GetRoleListByOUID", mock.Anything, "ou-child", 1, 0).
-		Return([]Role{{ID: "own", Name: "Own", OUID: "ou-child"}}, nil)
+		Return([]tidrole.Role{{ID: "own", Name: "Own", OUID: "ou-child"}}, nil)
 	suite.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, "ou-child").
 		Return([]string{"shared-a", "shared-b"}, nil)
 	suite.mockStore.On("GetRolesByIDs", mock.Anything, []string{"shared-a", "shared-b"}).
-		Return([]Role{{ID: "shared-b", OUID: "ou-root"}, {ID: "shared-a", OUID: "ou-root"}}, nil)
+		Return([]tidrole.Role{{ID: "shared-b", OUID: "ou-root"}, {ID: "shared-a", OUID: "ou-root"}}, nil)
 	suite.mockOUService.On("GetOrganizationUnitHandlesByIDs", mock.Anything, []string{"ou-child"}).
 		Return(map[string]string{"ou-child": "child"}, nil)
 
@@ -213,7 +219,7 @@ func (suite *RoleServiceTestSuite) TestGetRoleList_InOU_PageOfSharedOnly() {
 	suite.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, "ou-child").
 		Return([]string{"shared-a", "shared-b"}, nil)
 	suite.mockStore.On("GetRolesByIDs", mock.Anything, []string{"shared-b"}).
-		Return([]Role{{ID: "shared-b", OUID: "ou-root"}}, nil)
+		Return([]tidrole.Role{{ID: "shared-b", OUID: "ou-root"}}, nil)
 	suite.mockOUService.On("GetOrganizationUnitHandlesByIDs", mock.Anything, []string{"ou-child"}).
 		Return(map[string]string{"ou-child": "child"}, nil)
 
@@ -289,13 +295,13 @@ func (suite *RoleServiceTestSuite) TestGetRoleList_InvalidFilter() {
 }
 
 func (suite *RoleServiceTestSuite) TestGetRoleInOU() {
-	owned := RoleWithPermissions{ID: "role1", Name: "Auditor", OUID: "ou1"}
+	owned := tidrole.RoleWithPermissions{ID: "role1", Name: "Auditor", OUID: "ou1"}
 
 	suite.Run("no organization unit reads the role itself", func() {
 		suite.SetupTest()
 		suite.mockStore.On("GetRole", mock.Anything, "role1").Return(owned, nil)
 		suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-			Return(oupkg.OrganizationUnit{ID: "ou1", Handle: "root"}, nil)
+			Return(tidou.OrganizationUnit{ID: "ou1", Handle: "root"}, nil)
 
 		role, err := suite.service.GetRoleInOU(context.Background(), "role1", "")
 
@@ -307,7 +313,7 @@ func (suite *RoleServiceTestSuite) TestGetRoleInOU() {
 		suite.SetupTest()
 		suite.mockStore.On("GetRole", mock.Anything, "role1").Return(owned, nil)
 		suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-			Return(oupkg.OrganizationUnit{ID: "ou1", Handle: "root"}, nil)
+			Return(tidou.OrganizationUnit{ID: "ou1", Handle: "root"}, nil)
 
 		role, err := suite.service.GetRoleInOU(context.Background(), "role1", "ou1")
 
@@ -320,9 +326,9 @@ func (suite *RoleServiceTestSuite) TestGetRoleInOU() {
 		suite.SetupTest()
 		suite.mockStore.On("GetRole", mock.Anything, "role1").Return(owned, nil)
 		suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-			Return(oupkg.OrganizationUnit{ID: "ou1", Handle: "root"}, nil)
+			Return(tidou.OrganizationUnit{ID: "ou1", Handle: "root"}, nil)
 		suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou-child").
-			Return(oupkg.OrganizationUnit{ID: "ou-child", Handle: "child"}, nil)
+			Return(tidou.OrganizationUnit{ID: "ou-child", Handle: "child"}, nil)
 		suite.mockSharingService.EXPECT().IsVisible(mock.Anything, RoleSharingType, "role1", "ou-child").
 			Return(true, nil)
 
@@ -334,11 +340,16 @@ func (suite *RoleServiceTestSuite) TestGetRoleInOU() {
 		suite.Equal("child", role.OUHandle)
 		suite.False(role.IsOwnedByOU)
 	})
-	twoServers := RoleWithPermissions{ID: "role1", Name: "Auditor", OUID: "ou1", Permissions: []ResourcePermissions{
-		{ResourceServerID: "shared-api", Permissions: []string{"read"}},
-		{ResourceServerID: "owner-api", Permissions: []string{"write"}},
-	}}
-	readShared := func(available map[string]*tidcommon.ServiceError) (*RoleWithPermissions,
+	twoServers := tidrole.RoleWithPermissions{
+		ID:   "role1",
+		Name: "Auditor",
+		OUID: "ou1",
+		Permissions: []tidrole.ResourcePermissions{
+			{ResourceServerID: "shared-api", Permissions: []string{"read"}},
+			{ResourceServerID: "owner-api", Permissions: []string{"write"}},
+		},
+	}
+	readShared := func(available map[string]*tidcommon.ServiceError) (*tidrole.RoleWithPermissions,
 		*tidcommon.ServiceError) {
 		suite.mockResourceService.ExpectedCalls = nil
 		for resourceServerID, svcErr := range available {
@@ -348,9 +359,9 @@ func (suite *RoleServiceTestSuite) TestGetRoleInOU() {
 		}
 		suite.mockStore.On("GetRole", mock.Anything, "role1").Return(twoServers, nil)
 		suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-			Return(oupkg.OrganizationUnit{ID: "ou1", Handle: "root"}, nil)
+			Return(tidou.OrganizationUnit{ID: "ou1", Handle: "root"}, nil)
 		suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou-child").
-			Return(oupkg.OrganizationUnit{ID: "ou-child", Handle: "child"}, nil).Maybe()
+			Return(tidou.OrganizationUnit{ID: "ou-child", Handle: "child"}, nil).Maybe()
 		suite.mockSharingService.EXPECT().IsVisible(mock.Anything, RoleSharingType, "role1", "ou-child").
 			Return(true, nil)
 		return suite.service.GetRoleInOU(context.Background(), "role1", "ou-child")
@@ -361,7 +372,7 @@ func (suite *RoleServiceTestSuite) TestGetRoleInOU() {
 		role, err := readShared(map[string]*tidcommon.ServiceError{"shared-api": nil, "owner-api": nil})
 
 		suite.Require().Nil(err)
-		suite.Equal([]ResourcePermissions{{ResourceServerID: "shared-api", Permissions: []string{"read"}}},
+		suite.Equal([]tidrole.ResourcePermissions{{ResourceServerID: "shared-api", Permissions: []string{"read"}}},
 			role.Permissions)
 	})
 	suite.Run("a shared role leaves out a resource server that no longer exists", func() {
@@ -371,7 +382,7 @@ func (suite *RoleServiceTestSuite) TestGetRoleInOU() {
 			"owner-api": &resourcepkg.ErrorResourceServerNotFound})
 
 		suite.Require().Nil(err)
-		suite.Equal([]ResourcePermissions{{ResourceServerID: "shared-api", Permissions: []string{"read"}}},
+		suite.Equal([]tidrole.ResourcePermissions{{ResourceServerID: "shared-api", Permissions: []string{"read"}}},
 			role.Permissions)
 	})
 	suite.Run("a failed availability check fails the shared read", func() {
@@ -386,7 +397,7 @@ func (suite *RoleServiceTestSuite) TestGetRoleInOU() {
 		suite.SetupTest()
 		suite.mockStore.On("GetRole", mock.Anything, "role1").Return(twoServers, nil)
 		suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-			Return(oupkg.OrganizationUnit{ID: "ou1", Handle: "root"}, nil)
+			Return(tidou.OrganizationUnit{ID: "ou1", Handle: "root"}, nil)
 
 		role, err := suite.service.GetRoleInOU(context.Background(), "role1", "ou1")
 
@@ -399,9 +410,9 @@ func (suite *RoleServiceTestSuite) TestGetRoleInOU() {
 		suite.SetupTest()
 		suite.mockStore.On("GetRole", mock.Anything, "role1").Return(owned, nil)
 		suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-			Return(oupkg.OrganizationUnit{ID: "ou1", Handle: "root"}, nil)
+			Return(tidou.OrganizationUnit{ID: "ou1", Handle: "root"}, nil)
 		suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou-child").
-			Return(oupkg.OrganizationUnit{}, &tidcommon.InternalServerError)
+			Return(tidou.OrganizationUnit{}, &tidcommon.InternalServerError)
 		suite.mockSharingService.EXPECT().IsVisible(mock.Anything, RoleSharingType, "role1", "ou-child").
 			Return(true, nil)
 
@@ -422,7 +433,7 @@ func (suite *RoleServiceTestSuite) TestGetRoleInOU() {
 			suite.SetupTest()
 			suite.mockStore.On("GetRole", mock.Anything, "role1").Return(owned, nil)
 			suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-				Return(oupkg.OrganizationUnit{ID: "ou1", Handle: "root"}, nil)
+				Return(tidou.OrganizationUnit{ID: "ou1", Handle: "root"}, nil)
 			suite.mockSharingService.EXPECT().IsVisible(mock.Anything, RoleSharingType, "role1", "stranger").
 				Return(answer.visible, answer.svcErr)
 
@@ -436,7 +447,7 @@ func (suite *RoleServiceTestSuite) TestGetRoleInOU() {
 		suite.SetupTest()
 		suite.mockStore.On("GetRole", mock.Anything, "role1").Return(owned, nil)
 		suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-			Return(oupkg.OrganizationUnit{ID: "ou1", Handle: "root"}, nil)
+			Return(tidou.OrganizationUnit{ID: "ou1", Handle: "root"}, nil)
 		suite.mockSharingService.EXPECT().IsVisible(mock.Anything, RoleSharingType, "role1", "ou-child").
 			Return(false, &tidcommon.InternalServerError)
 
@@ -447,7 +458,7 @@ func (suite *RoleServiceTestSuite) TestGetRoleInOU() {
 	})
 	suite.Run("an unknown role", func() {
 		suite.SetupTest()
-		suite.mockStore.On("GetRole", mock.Anything, "missing").Return(RoleWithPermissions{}, ErrRoleNotFound)
+		suite.mockStore.On("GetRole", mock.Anything, "missing").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 
 		_, err := suite.service.GetRoleInOU(context.Background(), "missing", "ou-child")
 
@@ -495,7 +506,7 @@ func (suite *RoleServiceTestSuite) TestGetRoleList_StoreErrors() {
 				suite.mockStore.On("GetRoleListCount", mock.Anything).Return(10, nil).Once()
 				suite.mockStore.On("GetRoleList", mock.Anything,
 					10, 0).
-					Return([]Role{}, errors.New("database error")).Once()
+					Return([]tidrole.Role{}, errors.New("database error")).Once()
 			},
 		},
 	}
@@ -514,7 +525,7 @@ func (suite *RoleServiceTestSuite) TestGetRoleList_StoreErrors() {
 }
 
 func (suite *RoleServiceTestSuite) TestGetRoleList_OUHandlesError() {
-	expectedRoles := []Role{
+	expectedRoles := []tidrole.Role{
 		{ID: "role1", Name: "Admin", OUID: "ou1"},
 	}
 
@@ -534,17 +545,17 @@ func (suite *RoleServiceTestSuite) TestGetRoleList_OUHandlesError() {
 
 // CreateRole Tests
 func (suite *RoleServiceTestSuite) TestCreateRole_Success() {
-	request := RoleCreationDetail{
+	request := tidrole.RoleCreationDetail{
 		Name:        "Test Role",
 		Description: "Test Description",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1", "perm2"}}},
-		Assignments: []RoleAssignment{
-			{ID: testUserID1, Type: AssigneeTypeUser},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1", "perm2"}}},
+		Assignments: []tidrole.RoleAssignment{
+			{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 		},
 	}
 
-	ou := oupkg.OrganizationUnit{ID: "ou1", Name: "Test OU", Handle: "default"}
+	ou := tidou.OrganizationUnit{ID: "ou1", Name: "Test OU", Handle: "default"}
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1", "perm2"}).Return([]string{}, nil)
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything,
@@ -576,13 +587,13 @@ func (suite *RoleServiceTestSuite) TestCreateRole_Success() {
 
 func (suite *RoleServiceTestSuite) TestCreateRole_UnassignableKind() {
 	agent := personalAgent("agent-1", "ou1")
-	request := RoleCreationDetail{
+	request := tidrole.RoleCreationDetail{
 		Name:        "Test Role",
 		OUID:        "ou1",
-		Assignments: []RoleAssignment{{ID: "agent-1", Type: AssigneeTypeAgent}},
+		Assignments: []tidrole.RoleAssignment{{ID: "agent-1", Type: tidrole.AssigneeTypeAgent}},
 	}
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-		Return(oupkg.OrganizationUnit{ID: "ou1", Handle: "default"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou1", Handle: "default"}, nil)
 	suite.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{"agent-1"}).
 		Return([]providers.Entity{agent}, nil)
 
@@ -596,14 +607,14 @@ func (suite *RoleServiceTestSuite) TestCreateRole_UnassignableKind() {
 func (suite *RoleServiceTestSuite) TestCreateRole_ValidationErrors() {
 	testCases := []struct {
 		name    string
-		request RoleCreationDetail
+		request tidrole.RoleCreationDetail
 		errCode string
 	}{
 		{
 			name: "MissingName",
-			request: RoleCreationDetail{
+			request: tidrole.RoleCreationDetail{
 				OUID: "ou1",
-				Permissions: []ResourcePermissions{{
+				Permissions: []tidrole.ResourcePermissions{{
 					ResourceServerID: "rs1",
 					Permissions:      []string{"perm1"},
 				}},
@@ -612,21 +623,21 @@ func (suite *RoleServiceTestSuite) TestCreateRole_ValidationErrors() {
 		},
 		{
 			name: "InvalidAssignmentType",
-			request: RoleCreationDetail{
+			request: tidrole.RoleCreationDetail{
 				Name:        "Role",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
-				Assignments: []RoleAssignment{{ID: testUserID1, Type: "invalid"}},
+				Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+				Assignments: []tidrole.RoleAssignment{{ID: testUserID1, Type: "invalid"}},
 			},
 			errCode: ErrorInvalidAssigneeType.Code,
 		},
 		{
 			name: "EmptyAssignmentID",
-			request: RoleCreationDetail{
+			request: tidrole.RoleCreationDetail{
 				Name:        "Role",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
-				Assignments: []RoleAssignment{{ID: "", Type: AssigneeTypeUser}},
+				Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+				Assignments: []tidrole.RoleAssignment{{ID: "", Type: tidrole.AssigneeTypeUser}},
 			},
 			errCode: ErrorInvalidRequestFormat.Code,
 		},
@@ -645,19 +656,19 @@ func (suite *RoleServiceTestSuite) TestCreateRole_ValidationErrors() {
 func (suite *RoleServiceTestSuite) TestCreateRole_PermissionValidationErrors() {
 	testCases := []struct {
 		name          string
-		request       RoleCreationDetail
+		request       tidrole.RoleCreationDetail
 		setupMocks    func()
 		expectedError *tidcommon.ServiceError
 	}{
 		{
 			name: "InvalidPermissions",
-			request: RoleCreationDetail{
+			request: tidrole.RoleCreationDetail{
 				Name:        "Test Role",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+				Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 			},
 			setupMocks: func() {
-				ou := oupkg.OrganizationUnit{ID: "ou1"}
+				ou := tidou.OrganizationUnit{ID: "ou1"}
 				suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil).Once()
 				suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 					"rs1", []string{"perm1"}).
@@ -667,13 +678,13 @@ func (suite *RoleServiceTestSuite) TestCreateRole_PermissionValidationErrors() {
 		},
 		{
 			name: "PermissionValidationServiceError",
-			request: RoleCreationDetail{
+			request: tidrole.RoleCreationDetail{
 				Name:        "Test Role",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+				Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 			},
 			setupMocks: func() {
-				ou := oupkg.OrganizationUnit{ID: "ou1"}
+				ou := tidou.OrganizationUnit{ID: "ou1"}
 				suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil).Once()
 				suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 					"rs1", []string{"perm1"}).
@@ -683,13 +694,13 @@ func (suite *RoleServiceTestSuite) TestCreateRole_PermissionValidationErrors() {
 		},
 		{
 			name: "EmptyResourceServerID",
-			request: RoleCreationDetail{
+			request: tidrole.RoleCreationDetail{
 				Name:        "Test Role",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{{ResourceServerID: "", Permissions: []string{"perm1"}}},
+				Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "", Permissions: []string{"perm1"}}},
 			},
 			setupMocks: func() {
-				ou := oupkg.OrganizationUnit{ID: "ou1"}
+				ou := tidou.OrganizationUnit{ID: "ou1"}
 				suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil).Once()
 				// Resource service should not be called for empty resource server ID
 			},
@@ -697,14 +708,14 @@ func (suite *RoleServiceTestSuite) TestCreateRole_PermissionValidationErrors() {
 		},
 		{
 			name: "EmptyPermissionsArray",
-			request: RoleCreationDetail{
+			request: tidrole.RoleCreationDetail{
 				Name:        "Test Role",
 				Description: "Test Description",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{},
+				Permissions: []tidrole.ResourcePermissions{},
 			},
 			setupMocks: func() {
-				ou := oupkg.OrganizationUnit{ID: "ou1"}
+				ou := tidou.OrganizationUnit{ID: "ou1"}
 				suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil).Once()
 				suite.mockStore.On("CheckRoleNameExists", mock.Anything,
 					"ou1", "Test Role").Return(false, nil).Once()
@@ -719,17 +730,17 @@ func (suite *RoleServiceTestSuite) TestCreateRole_PermissionValidationErrors() {
 		},
 		{
 			name: "MultipleResourceServers",
-			request: RoleCreationDetail{
+			request: tidrole.RoleCreationDetail{
 				Name:        "Test Role",
 				Description: "Test Description",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{
+				Permissions: []tidrole.ResourcePermissions{
 					{ResourceServerID: "rs1", Permissions: []string{"perm1"}},
 					{ResourceServerID: "rs2", Permissions: []string{"perm2"}},
 				},
 			},
 			setupMocks: func() {
-				ou := oupkg.OrganizationUnit{ID: "ou1"}
+				ou := tidou.OrganizationUnit{ID: "ou1"}
 				suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil).Once()
 				suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 					"rs1", []string{"perm1"}).
@@ -770,14 +781,14 @@ func (suite *RoleServiceTestSuite) TestCreateRole_PermissionValidationErrors() {
 }
 
 func (suite *RoleServiceTestSuite) TestCreateRole_OrganizationUnitNotFound() {
-	request := RoleCreationDetail{
+	request := tidrole.RoleCreationDetail{
 		Name:        "Test Role",
 		OUID:        "nonexistent",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "nonexistent").
-		Return(oupkg.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound)
+		Return(tidou.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound)
 
 	result, err := suite.service.CreateRole(context.Background(), request)
 
@@ -787,14 +798,14 @@ func (suite *RoleServiceTestSuite) TestCreateRole_OrganizationUnitNotFound() {
 }
 
 func (suite *RoleServiceTestSuite) TestCreateRole_InvalidUserID() {
-	request := RoleCreationDetail{
+	request := tidrole.RoleCreationDetail{
 		Name:        "Test Role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
-		Assignments: []RoleAssignment{{ID: "invalid_user", Type: AssigneeTypeUser}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Assignments: []tidrole.RoleAssignment{{ID: "invalid_user", Type: tidrole.AssigneeTypeUser}},
 	}
 
-	ou := oupkg.OrganizationUnit{ID: "ou1"}
+	ou := tidou.OrganizationUnit{ID: "ou1"}
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil)
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1"}).Return([]string{}, nil)
@@ -810,14 +821,14 @@ func (suite *RoleServiceTestSuite) TestCreateRole_InvalidUserID() {
 }
 
 func (suite *RoleServiceTestSuite) TestCreateRole_InvalidGroupID() {
-	request := RoleCreationDetail{
+	request := tidrole.RoleCreationDetail{
 		Name:        "Test Role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
-		Assignments: []RoleAssignment{{ID: "invalid_group", Type: AssigneeTypeGroup}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Assignments: []tidrole.RoleAssignment{{ID: "invalid_group", Type: tidrole.AssigneeTypeGroup}},
 	}
 
-	ou := oupkg.OrganizationUnit{ID: "ou1"}
+	ou := tidou.OrganizationUnit{ID: "ou1"}
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil)
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1"}).Return([]string{}, nil)
@@ -833,13 +844,13 @@ func (suite *RoleServiceTestSuite) TestCreateRole_InvalidGroupID() {
 }
 
 func (suite *RoleServiceTestSuite) TestCreateRole_StoreError() {
-	request := RoleCreationDetail{
+	request := tidrole.RoleCreationDetail{
 		Name:        "Test Role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
-	ou := oupkg.OrganizationUnit{ID: "ou1"}
+	ou := tidou.OrganizationUnit{ID: "ou1"}
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil)
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1"}).Return([]string{}, nil)
@@ -859,13 +870,13 @@ func (suite *RoleServiceTestSuite) TestCreateRole_StoreError() {
 }
 
 func (suite *RoleServiceTestSuite) TestCreateRole_NameConflict() {
-	request := RoleCreationDetail{
+	request := tidrole.RoleCreationDetail{
 		Name:        "Test Role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
-	ou := oupkg.OrganizationUnit{ID: "ou1"}
+	ou := tidou.OrganizationUnit{ID: "ou1"}
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil)
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1"}).Return([]string{}, nil)
@@ -881,20 +892,20 @@ func (suite *RoleServiceTestSuite) TestCreateRole_NameConflict() {
 
 // A role shared with an organization unit is listed there, so its name is taken there too.
 func (suite *RoleServiceTestSuite) TestCreateRole_NameTakenBySharedRole() {
-	request := RoleCreationDetail{
+	request := tidrole.RoleCreationDetail{
 		Name:        "Test Role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
-	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(oupkg.OrganizationUnit{ID: "ou1"}, nil)
+	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(tidou.OrganizationUnit{ID: "ou1"}, nil)
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1"}).Return([]string{}, nil)
 	suite.mockStore.On("CheckRoleNameExists", mock.Anything, "ou1", "Test Role").Return(false, nil)
 	suite.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, "ou1").
 		Return([]string{"shared1"}, nil)
 	suite.mockStore.On("GetRolesByIDs", mock.Anything, []string{"shared1"}).
-		Return([]Role{{ID: "shared1", Name: "Test Role", OUID: "ou-parent"}}, nil)
+		Return([]tidrole.Role{{ID: "shared1", Name: "Test Role", OUID: "ou-parent"}}, nil)
 
 	result, err := suite.service.CreateRole(context.Background(), request)
 
@@ -905,13 +916,13 @@ func (suite *RoleServiceTestSuite) TestCreateRole_NameTakenBySharedRole() {
 }
 
 func (suite *RoleServiceTestSuite) TestCreateRole_CheckNameExistsError() {
-	request := RoleCreationDetail{
+	request := tidrole.RoleCreationDetail{
 		Name:        "Test Role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
-	ou := oupkg.OrganizationUnit{ID: "ou1"}
+	ou := tidou.OrganizationUnit{ID: "ou1"}
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil)
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1"}).Return([]string{}, nil)
@@ -944,7 +955,7 @@ func (suite *RoleServiceTestSuite) TestCreateRole_DeclarativeMode_Denied() {
 	}
 	defer config.ResetServerRuntime()
 
-	request := RoleCreationDetail{
+	request := tidrole.RoleCreationDetail{
 		Name: "Test Role",
 		OUID: "ou1",
 	}
@@ -973,15 +984,16 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_DeclarativeMode_Denied() {
 	}
 	defer config.ResetServerRuntime()
 
-	request := RoleUpdateDetail{
+	request := tidrole.RoleUpdateDetail{
 		Name:        "Updated Role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1"}).Return([]string{}, nil)
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
 	suite.mockStore.On("IsRoleDeclarative", mock.Anything, "role1").Return(true, nil)
 
 	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1", request)
@@ -993,14 +1005,15 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_DeclarativeMode_Denied() {
 
 func (suite *RoleServiceTestSuite) TestUpdateRole_DeclarativeCheckError_Refused() {
 	config.GetServerRuntime().Config.Role.Store = string(serverconst.StoreModeComposite)
-	request := RoleUpdateDetail{
+	request := tidrole.RoleUpdateDetail{
 		Name:        "Updated Role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1"}).Return([]string{}, nil)
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
 	suite.mockStore.On("IsRoleDeclarative", mock.Anything, "role1").Return(false, errors.New("db down"))
 
 	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1", request)
@@ -1013,17 +1026,17 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_DeclarativeCheckError_Refused(
 
 // GetRoleWithPermissions Tests
 func (suite *RoleServiceTestSuite) TestGetRole_Success() {
-	expectedRole := RoleWithPermissions{
+	expectedRole := tidrole.RoleWithPermissions{
 		ID:          "role1",
 		Name:        "Admin",
 		Description: "Administrator role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1", "perm2"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1", "perm2"}}},
 	}
 
 	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(expectedRole, nil)
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything,
-		"ou1").Return(oupkg.OrganizationUnit{ID: "ou1", Handle: "default"}, nil)
+		"ou1").Return(tidou.OrganizationUnit{ID: "ou1", Handle: "default"}, nil)
 
 	result, err := suite.service.GetRoleWithPermissions(context.Background(), "role1")
 
@@ -1035,7 +1048,7 @@ func (suite *RoleServiceTestSuite) TestGetRole_Success() {
 }
 
 func (suite *RoleServiceTestSuite) TestGetRole_OUHandleError() {
-	expectedRole := RoleWithPermissions{
+	expectedRole := tidrole.RoleWithPermissions{
 		ID:   "role1",
 		Name: "Admin",
 		OUID: "ou1",
@@ -1043,7 +1056,7 @@ func (suite *RoleServiceTestSuite) TestGetRole_OUHandleError() {
 
 	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(expectedRole, nil)
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything,
-		"ou1").Return(oupkg.OrganizationUnit{}, &tidcommon.ServiceError{Code: "INTERNAL_ERROR"})
+		"ou1").Return(tidou.OrganizationUnit{}, &tidcommon.ServiceError{Code: "INTERNAL_ERROR"})
 
 	result, err := suite.service.GetRoleWithPermissions(context.Background(), "role1")
 
@@ -1064,7 +1077,7 @@ func (suite *RoleServiceTestSuite) TestGetRole_MissingID() {
 
 func (suite *RoleServiceTestSuite) TestGetRole_NotFound() {
 	suite.mockStore.On("GetRole", mock.Anything,
-		"nonexistent").Return(RoleWithPermissions{}, ErrRoleNotFound)
+		"nonexistent").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 
 	result, err := suite.service.GetRoleWithPermissions(context.Background(), "nonexistent")
 
@@ -1075,7 +1088,7 @@ func (suite *RoleServiceTestSuite) TestGetRole_NotFound() {
 
 func (suite *RoleServiceTestSuite) TestGetRole_StoreError() {
 	suite.mockStore.On("GetRole", mock.Anything,
-		"role1").Return(RoleWithPermissions{}, errors.New("database error"))
+		"role1").Return(tidrole.RoleWithPermissions{}, errors.New("database error"))
 
 	result, err := suite.service.GetRoleWithPermissions(context.Background(), "role1")
 
@@ -1088,7 +1101,7 @@ func (suite *RoleServiceTestSuite) TestGetRole_StoreError() {
 // IDs removed, keyed by ID, and that an ID naming no role is simply absent from the result.
 func (suite *RoleServiceTestSuite) TestGetRolesByIDs_ReadsOnceKeyedByIDAndLeavesOutUnknownIDs() {
 	suite.mockStore.On("GetRolesByIDs", mock.Anything, []string{"role-1", "role-gone"}).
-		Return([]Role{{ID: "role-1", Name: "admins", OUID: "ou-1"}}, nil).Once()
+		Return([]tidrole.Role{{ID: "role-1", Name: "admins", OUID: "ou-1"}}, nil).Once()
 
 	result, err := suite.service.GetRolesByIDs(context.Background(), []string{"role-1", "role-gone", "role-1"})
 
@@ -1099,7 +1112,7 @@ func (suite *RoleServiceTestSuite) TestGetRolesByIDs_ReadsOnceKeyedByIDAndLeaves
 }
 
 func (suite *RoleServiceTestSuite) TestGetRolesByIDs_NoIDsReturnsAnEmptyMap() {
-	suite.mockStore.On("GetRolesByIDs", mock.Anything, mock.Anything).Return([]Role{}, nil).Once()
+	suite.mockStore.On("GetRolesByIDs", mock.Anything, mock.Anything).Return([]tidrole.Role{}, nil).Once()
 
 	result, err := suite.service.GetRolesByIDs(context.Background(), nil)
 
@@ -1124,7 +1137,7 @@ func (suite *RoleServiceTestSuite) TestGetRolesByIDs_StoreFailureIsAServerError(
 // that name rather than one silently overwriting the other.
 func (suite *RoleServiceTestSuite) TestGetRolesByNames_DedupesInputAndGroupsAmbiguousMatches() {
 	suite.mockStore.On("GetRolesByNames", mock.Anything, []string{"admins"}).
-		Return([]Role{
+		Return([]tidrole.Role{
 			{ID: "role-1", Name: "admins", OUID: "ou-1"},
 			{ID: "role-2", Name: "admins", OUID: "ou-1"},
 		}, nil)
@@ -1137,7 +1150,7 @@ func (suite *RoleServiceTestSuite) TestGetRolesByNames_DedupesInputAndGroupsAmbi
 
 func (suite *RoleServiceTestSuite) TestGetRolesByNames_KeepsOwnedAndSharedRoles() {
 	suite.mockStore.On("GetRolesByNames", mock.Anything, []string{"admins"}).
-		Return([]Role{
+		Return([]tidrole.Role{
 			{ID: "owned", Name: "admins", OUID: "ou-1"},
 			{ID: "shared", Name: "admins", OUID: "ou-root"},
 			{ID: "other", Name: "admins", OUID: "ou-2"},
@@ -1155,7 +1168,7 @@ func (suite *RoleServiceTestSuite) TestGetRolesByNames_KeepsOwnedAndSharedRoles(
 
 func (suite *RoleServiceTestSuite) TestGetRolesByNames_OwnedOnlySkipsSharingLookup() {
 	suite.mockStore.On("GetRolesByNames", mock.Anything, []string{"admins"}).
-		Return([]Role{{ID: "owned", Name: "admins", OUID: "ou-1"}}, nil)
+		Return([]tidrole.Role{{ID: "owned", Name: "admins", OUID: "ou-1"}}, nil)
 
 	result, err := suite.service.GetRolesByNames(context.Background(), []string{"admins"}, "ou-1")
 
@@ -1167,7 +1180,7 @@ func (suite *RoleServiceTestSuite) TestGetRolesByNames_OwnedOnlySkipsSharingLook
 
 func (suite *RoleServiceTestSuite) TestGetRolesByNames_UnknownOUHasNothingShared() {
 	suite.mockStore.On("GetRolesByNames", mock.Anything, []string{"admins"}).
-		Return([]Role{{ID: "other", Name: "admins", OUID: "ou-2"}}, nil)
+		Return([]tidrole.Role{{ID: "other", Name: "admins", OUID: "ou-2"}}, nil)
 	suite.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, "gone").
 		Return(nil, &oupkg.ErrorOrganizationUnitNotFound).Once()
 
@@ -1179,7 +1192,7 @@ func (suite *RoleServiceTestSuite) TestGetRolesByNames_UnknownOUHasNothingShared
 
 func (suite *RoleServiceTestSuite) TestGetRolesByNames_SharingError() {
 	suite.mockStore.On("GetRolesByNames", mock.Anything, []string{"admins"}).
-		Return([]Role{{ID: "other", Name: "admins", OUID: "ou-2"}}, nil)
+		Return([]tidrole.Role{{ID: "other", Name: "admins", OUID: "ou-2"}}, nil)
 	suite.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, "ou-1").
 		Return(nil, &tidcommon.InternalServerError).Once()
 
@@ -1210,10 +1223,10 @@ func (suite *RoleServiceTestSuite) TestGetRolesByNames_StoreError() {
 
 // UpdateRole Tests
 func (suite *RoleServiceTestSuite) TestUpdateRole_MissingRoleID() {
-	request := RoleUpdateDetail{
+	request := tidrole.RoleUpdateDetail{
 		Name:        "New Name",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
 	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "", request)
@@ -1226,14 +1239,14 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_MissingRoleID() {
 func (suite *RoleServiceTestSuite) TestUpdateRole_ValidationErrors() {
 	testCases := []struct {
 		name    string
-		request RoleUpdateDetail
+		request tidrole.RoleUpdateDetail
 		errCode string
 	}{
 		{
 			name: "MissingName",
-			request: RoleUpdateDetail{
+			request: tidrole.RoleUpdateDetail{
 				OUID: "ou1",
-				Permissions: []ResourcePermissions{{
+				Permissions: []tidrole.ResourcePermissions{{
 					ResourceServerID: "rs1",
 					Permissions:      []string{"perm1"},
 				}},
@@ -1253,13 +1266,14 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_ValidationErrors() {
 }
 
 func (suite *RoleServiceTestSuite) TestUpdateRole_GetRoleError() {
-	request := RoleUpdateDetail{
+	request := tidrole.RoleUpdateDetail{
 		Name:        "New Name",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{}, errors.New("database error"))
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{}, errors.New("database error"))
 
 	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1", request)
 
@@ -1269,19 +1283,20 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_GetRoleError() {
 }
 
 func (suite *RoleServiceTestSuite) TestUpdateRole_OUNotFound() {
-	request := RoleUpdateDetail{
+	request := tidrole.RoleUpdateDetail{
 		Name:        "New Name",
 		OUID:        "nonexistent_ou",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1"}).Return([]string{}, nil)
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
 	suite.mockSharingService.EXPECT().IsVisible(mock.Anything, RoleSharingType, "role1", "nonexistent_ou").
 		Return(false, &oupkg.ErrorOrganizationUnitNotFound)
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "nonexistent_ou").
-		Return(oupkg.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound)
+		Return(tidou.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound)
 
 	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1", request)
 
@@ -1291,17 +1306,18 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_OUNotFound() {
 }
 
 func (suite *RoleServiceTestSuite) TestUpdateRole_OUServiceError() {
-	request := RoleUpdateDetail{
+	request := tidrole.RoleUpdateDetail{
 		Name:        "New Name",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1"}).Return([]string{}, nil)
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-		Return(oupkg.OrganizationUnit{}, &tidcommon.ServiceError{Code: "INTERNAL_ERROR"})
+		Return(tidou.OrganizationUnit{}, &tidcommon.ServiceError{Code: "INTERNAL_ERROR"})
 
 	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1", request)
 
@@ -1311,16 +1327,17 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_OUServiceError() {
 }
 
 func (suite *RoleServiceTestSuite) TestUpdateRole_UpdateStoreError() {
-	request := RoleUpdateDetail{
+	request := tidrole.RoleUpdateDetail{
 		Name:        "New Name",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
-	ou := oupkg.OrganizationUnit{ID: "ou1"}
+	ou := tidou.OrganizationUnit{ID: "ou1"}
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1"}).Return([]string{}, nil)
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil)
 	suite.mockStore.On("CheckRoleNameExistsExcludingID", mock.Anything,
 		"ou1", "New Name", "role1").Return(false, nil)
@@ -1339,17 +1356,18 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_UpdateStoreError() {
 
 func (suite *RoleServiceTestSuite) TestUpdateRole_Success() {
 	// This test also verifies permission validation is called correctly during update
-	request := RoleUpdateDetail{
+	request := tidrole.RoleUpdateDetail{
 		Name:        "New Name",
 		Description: "Updated description",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1", "perm2"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1", "perm2"}}},
 	}
 
-	ou := oupkg.OrganizationUnit{ID: "ou1", Handle: "default"}
+	ou := tidou.OrganizationUnit{ID: "ou1", Handle: "default"}
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1", "perm2"}).Return([]string{}, nil)
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil)
 	suite.mockStore.On("CheckRoleNameExistsExcludingID", mock.Anything,
 		"ou1", "New Name", "role1").Return(false, nil)
@@ -1373,13 +1391,13 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_Success() {
 }
 
 func (suite *RoleServiceTestSuite) TestUpdateRole_RoleNotFound() {
-	request := RoleUpdateDetail{
+	request := tidrole.RoleUpdateDetail{
 		Name:        "New Name",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
-	suite.mockStore.On("GetRole", mock.Anything, "nonexistent").Return(RoleWithPermissions{}, ErrRoleNotFound)
+	suite.mockStore.On("GetRole", mock.Anything, "nonexistent").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 
 	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "nonexistent", request)
 
@@ -1389,16 +1407,17 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_RoleNotFound() {
 }
 
 func (suite *RoleServiceTestSuite) TestUpdateRole_NameConflict() {
-	request := RoleUpdateDetail{
+	request := tidrole.RoleUpdateDetail{
 		Name:        "Conflicting Name",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
-	ou := oupkg.OrganizationUnit{ID: "ou1"}
+	ou := tidou.OrganizationUnit{ID: "ou1"}
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1"}).Return([]string{}, nil)
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil)
 	suite.mockStore.On("CheckRoleNameExistsExcludingID", mock.Anything,
 		"ou1", "Conflicting Name",
@@ -1413,11 +1432,12 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_NameConflict() {
 
 // updateWithSharedRoles stubs an update of role1 in ou1, where ou1 owns no role named name and is
 // shared one other role.
-func (suite *RoleServiceTestSuite) updateWithSharedRoles(name string, shared []Role, sharedErr error) {
+func (suite *RoleServiceTestSuite) updateWithSharedRoles(name string, shared []tidrole.Role, sharedErr error) {
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1"}).Return([]string{}, nil)
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
-	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(oupkg.OrganizationUnit{ID: "ou1"}, nil)
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
+	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(tidou.OrganizationUnit{ID: "ou1"}, nil)
 	suite.mockStore.On("CheckRoleNameExistsExcludingID", mock.Anything, "ou1", name, "role1").Return(false, nil)
 	suite.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, "ou1").
 		Return([]string{"shared1"}, nil)
@@ -1426,11 +1446,11 @@ func (suite *RoleServiceTestSuite) updateWithSharedRoles(name string, shared []R
 
 // Renaming a role to the name of one shared with its organization unit is refused.
 func (suite *RoleServiceTestSuite) TestUpdateRole_NameTakenBySharedRole() {
-	suite.updateWithSharedRoles("Shared Name", []Role{{ID: "shared1", Name: "Shared Name"}}, nil)
+	suite.updateWithSharedRoles("Shared Name", []tidrole.Role{{ID: "shared1", Name: "Shared Name"}}, nil)
 
-	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1", RoleUpdateDetail{
+	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1", tidrole.RoleUpdateDetail{
 		Name: "Shared Name", OUID: "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	})
 
 	suite.Nil(result)
@@ -1441,12 +1461,12 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_NameTakenBySharedRole() {
 
 // A shared role with another name leaves the name free.
 func (suite *RoleServiceTestSuite) TestUpdateRole_NameFreeAmongSharedRoles() {
-	suite.updateWithSharedRoles("New Name", []Role{{ID: "shared1", Name: "Other Name"}}, nil)
+	suite.updateWithSharedRoles("New Name", []tidrole.Role{{ID: "shared1", Name: "Other Name"}}, nil)
 	suite.mockStore.On("UpdateRole", mock.Anything, "role1", mock.AnythingOfType("RoleUpdateDetail")).Return(nil)
 
-	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1", RoleUpdateDetail{
+	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1", tidrole.RoleUpdateDetail{
 		Name: "New Name", OUID: "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	})
 
 	suite.Require().Nil(err)
@@ -1456,9 +1476,9 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_NameFreeAmongSharedRoles() {
 func (suite *RoleServiceTestSuite) TestUpdateRole_SharedRoleNamesReadFailure() {
 	suite.updateWithSharedRoles("New Name", nil, errors.New("db down"))
 
-	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1", RoleUpdateDetail{
+	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1", tidrole.RoleUpdateDetail{
 		Name: "New Name", OUID: "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	})
 
 	suite.Nil(result)
@@ -1467,16 +1487,17 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_SharedRoleNamesReadFailure() {
 }
 
 func (suite *RoleServiceTestSuite) TestUpdateRole_CheckNameExistsError() {
-	request := RoleUpdateDetail{
+	request := tidrole.RoleUpdateDetail{
 		Name:        "New Name",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
-	ou := oupkg.OrganizationUnit{ID: "ou1"}
+	ou := tidou.OrganizationUnit{ID: "ou1"}
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1"}).Return([]string{}, nil)
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil)
 	suite.mockStore.On("CheckRoleNameExistsExcludingID", mock.Anything,
 		"ou1", "New Name", "role1").
@@ -1492,16 +1513,16 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_CheckNameExistsError() {
 func (suite *RoleServiceTestSuite) TestUpdateRole_PermissionValidationErrors() {
 	testCases := []struct {
 		name          string
-		request       RoleUpdateDetail
+		request       tidrole.RoleUpdateDetail
 		setupMocks    func()
 		expectedError *tidcommon.ServiceError
 	}{
 		{
 			name: "InvalidPermissionsOnUpdate",
-			request: RoleUpdateDetail{
+			request: tidrole.RoleUpdateDetail{
 				Name:        "Updated Role",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+				Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 			},
 			setupMocks: func() {
 				// Permission validation happens before the role is read in UpdateRole
@@ -1513,10 +1534,10 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_PermissionValidationErrors() {
 		},
 		{
 			name: "PermissionValidationServiceError",
-			request: RoleUpdateDetail{
+			request: tidrole.RoleUpdateDetail{
 				Name:        "Updated Role",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+				Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 			},
 			setupMocks: func() {
 				// Permission validation happens before the role is read in UpdateRole
@@ -1528,10 +1549,10 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_PermissionValidationErrors() {
 		},
 		{
 			name: "EmptyResourceServerIDOnUpdate",
-			request: RoleUpdateDetail{
+			request: tidrole.RoleUpdateDetail{
 				Name:        "Updated Role",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{{ResourceServerID: "", Permissions: []string{"perm1"}}},
+				Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "", Permissions: []string{"perm1"}}},
 			},
 			setupMocks: func() {
 				// Resource service should not be called for empty resource server ID
@@ -1541,17 +1562,17 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_PermissionValidationErrors() {
 		},
 		{
 			name: "MultipleResourceServersOnUpdate",
-			request: RoleUpdateDetail{
+			request: tidrole.RoleUpdateDetail{
 				Name:        "Updated Role",
 				Description: "Updated description",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{
+				Permissions: []tidrole.ResourcePermissions{
 					{ResourceServerID: "rs1", Permissions: []string{"perm1"}},
 					{ResourceServerID: "rs2", Permissions: []string{"perm2"}},
 				},
 			},
 			setupMocks: func() {
-				ou := oupkg.OrganizationUnit{ID: "ou1"}
+				ou := tidou.OrganizationUnit{ID: "ou1"}
 				suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 					"rs1", []string{"perm1"}).
 					Return([]string{}, nil).Once()
@@ -1572,14 +1593,14 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_PermissionValidationErrors() {
 		},
 		{
 			name: "EmptyPermissionsArrayOnUpdate",
-			request: RoleUpdateDetail{
+			request: tidrole.RoleUpdateDetail{
 				Name:        "Updated Role",
 				Description: "Updated description",
 				OUID:        "ou1",
-				Permissions: []ResourcePermissions{},
+				Permissions: []tidrole.ResourcePermissions{},
 			},
 			setupMocks: func() {
-				ou := oupkg.OrganizationUnit{ID: "ou1"}
+				ou := tidou.OrganizationUnit{ID: "ou1"}
 				suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil).Once()
 				suite.mockStore.On("CheckRoleNameExistsExcludingID", mock.Anything,
 					"ou1",
@@ -1600,7 +1621,7 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_PermissionValidationErrors() {
 			// Setup fresh mocks for this test case
 			suite.SetupTest()
 			suite.mockStore.On("GetRole", mock.Anything, "role1").
-				Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil).Maybe()
+				Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil).Maybe()
 			tc.setupMocks()
 
 			result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1", tc.request)
@@ -1620,7 +1641,7 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_PermissionValidationErrors() {
 // A role holds permissions only of resource servers its organization unit owns or is shared, so every role write
 // validates them in the unit the role lives in after the write.
 func (suite *RoleServiceTestSuite) TestRoleWritesValidatePermissionsInTheRolesUnit() {
-	permissions := []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}}
+	permissions := []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}}
 	answersInUnit := func(ouID string, svcErr *tidcommon.ServiceError) {
 		suite.mockResourceService.ExpectedCalls = nil
 		suite.mockResourceService.EXPECT().ValidatePermissionsInOU(mock.Anything, "rs1", ouID, []string{"perm1"}).
@@ -1631,10 +1652,10 @@ func (suite *RoleServiceTestSuite) TestRoleWritesValidatePermissionsInTheRolesUn
 		suite.SetupTest()
 		answersInUnit("ou1", &resourcepkg.ErrorResourceServerNotSharedToOU)
 		suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-			Return(oupkg.OrganizationUnit{ID: "ou1"}, nil).Once()
+			Return(tidou.OrganizationUnit{ID: "ou1"}, nil).Once()
 
 		_, svcErr := suite.service.CreateRole(context.Background(),
-			RoleCreationDetail{Name: "Test Role", OUID: "ou1", Permissions: permissions})
+			tidrole.RoleCreationDetail{Name: "Test Role", OUID: "ou1", Permissions: permissions})
 
 		suite.Require().NotNil(svcErr)
 		suite.Equal(errorResourceServerNotAvailableInOU.Code, svcErr.Code)
@@ -1643,10 +1664,10 @@ func (suite *RoleServiceTestSuite) TestRoleWritesValidatePermissionsInTheRolesUn
 		suite.SetupTest()
 		answersInUnit("ou1", &resourcepkg.ErrorResourceServerNotSharedToOU)
 		suite.mockStore.On("GetRole", mock.Anything, "role1").
-			Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil).Maybe()
+			Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil).Maybe()
 
 		_, svcErr := suite.service.UpdateRoleWithPermissions(context.Background(), "role1",
-			RoleUpdateDetail{Name: "Updated Role", OUID: "ou1", Permissions: permissions})
+			tidrole.RoleUpdateDetail{Name: "Updated Role", OUID: "ou1", Permissions: permissions})
 
 		suite.Require().NotNil(svcErr)
 		suite.Equal(errorResourceServerNotAvailableInOU.Code, svcErr.Code)
@@ -1655,12 +1676,12 @@ func (suite *RoleServiceTestSuite) TestRoleWritesValidatePermissionsInTheRolesUn
 		suite.SetupTest()
 		answersInUnit("ou2", &resourcepkg.ErrorResourceServerNotSharedToOU)
 		suite.mockStore.On("GetRole", mock.Anything, "role1").
-			Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil).Maybe()
+			Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil).Maybe()
 		suite.mockSharingService.EXPECT().IsVisible(mock.Anything, RoleSharingType, "role1", "ou2").
 			Return(false, nil).Maybe()
 
 		_, svcErr := suite.service.UpdateRoleWithPermissions(context.Background(), "role1",
-			RoleUpdateDetail{Name: "Updated Role", OUID: "ou2", Permissions: permissions})
+			tidrole.RoleUpdateDetail{Name: "Updated Role", OUID: "ou2", Permissions: permissions})
 
 		suite.Require().NotNil(svcErr)
 		suite.Equal(errorResourceServerNotAvailableInOU.Code, svcErr.Code)
@@ -1669,10 +1690,10 @@ func (suite *RoleServiceTestSuite) TestRoleWritesValidatePermissionsInTheRolesUn
 		suite.SetupTest()
 		answersInUnit("ou1", &tidcommon.InternalServerError)
 		suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-			Return(oupkg.OrganizationUnit{ID: "ou1"}, nil).Once()
+			Return(tidou.OrganizationUnit{ID: "ou1"}, nil).Once()
 
 		_, svcErr := suite.service.CreateRole(context.Background(),
-			RoleCreationDetail{Name: "Test Role", OUID: "ou1", Permissions: permissions})
+			tidrole.RoleCreationDetail{Name: "Test Role", OUID: "ou1", Permissions: permissions})
 
 		suite.Require().NotNil(svcErr)
 		suite.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
@@ -1682,7 +1703,7 @@ func (suite *RoleServiceTestSuite) TestRoleWritesValidatePermissionsInTheRolesUn
 // DeleteRole Tests
 func (suite *RoleServiceTestSuite) TestDeleteRole_Success() {
 	suite.mockStore.On("GetRole", mock.Anything,
-		"role1").Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		"role1").Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.unmandated()
 	suite.mockSharingService.EXPECT().DeletePoliciesForResource(mock.Anything, RoleSharingType, "role1").
 		Return(nil).Once()
@@ -1698,7 +1719,7 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_Success() {
 
 func (suite *RoleServiceTestSuite) TestDeleteRole_WithAssignments() {
 	suite.mockStore.On("GetRole", mock.Anything,
-		"role1").Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		"role1").Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.unmandated()
 	suite.mockSharingService.EXPECT().DeletePoliciesForResource(mock.Anything, RoleSharingType, "role1").
 		Return(nil).Once()
@@ -1714,7 +1735,7 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_WithAssignments() {
 
 func (suite *RoleServiceTestSuite) TestDeleteRole_NotFound_ReturnsNil() {
 	suite.mockStore.On("GetRole", mock.Anything,
-		"nonexistent").Return(RoleWithPermissions{}, ErrRoleNotFound)
+		"nonexistent").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 
 	err := suite.service.DeleteRole(context.Background(), "nonexistent")
 
@@ -1730,7 +1751,7 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_MissingID() {
 
 func (suite *RoleServiceTestSuite) TestDeleteRole_GetRoleError() {
 	suite.mockStore.On("GetRole", mock.Anything,
-		"role1").Return(RoleWithPermissions{}, errors.New("database error"))
+		"role1").Return(tidrole.RoleWithPermissions{}, errors.New("database error"))
 
 	err := suite.service.DeleteRole(context.Background(), "role1")
 
@@ -1740,7 +1761,7 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_GetRoleError() {
 
 func (suite *RoleServiceTestSuite) TestDeleteRole_GetAssignmentsCountError() {
 	suite.mockStore.On("GetRole", mock.Anything,
-		"role1").Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		"role1").Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.unmandated()
 	suite.mockSharingService.EXPECT().DeletePoliciesForResource(mock.Anything, RoleSharingType, "role1").
 		Return(nil).Once()
@@ -1755,7 +1776,7 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_GetAssignmentsCountError() {
 
 func (suite *RoleServiceTestSuite) TestDeleteRole_StoreError() {
 	suite.mockStore.On("GetRole", mock.Anything,
-		"role1").Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		"role1").Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.unmandated()
 	suite.mockSharingService.EXPECT().DeletePoliciesForResource(mock.Anything, RoleSharingType, "role1").
 		Return(nil).Once()
@@ -1774,7 +1795,7 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_StoreError() {
 // role in place to retry.
 func (suite *RoleServiceTestSuite) TestDeleteRole_SharingPolicyRemovalFails() {
 	suite.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.unmandated()
 	suite.mockSharingService.EXPECT().DeletePoliciesForResource(mock.Anything, RoleSharingType, "role1").
 		Return(&tidcommon.InternalServerError).Once()
@@ -1789,7 +1810,8 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_SharingPolicyRemovalFails() {
 
 // unmandated stubs role1 as mandated by no user sharing policy.
 func (suite *RoleServiceTestSuite) unmandated() {
-	suite.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", "").Return([]RoleAssignment{}, nil)
+	suite.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", "").
+		Return([]tidrole.RoleAssignment{}, nil)
 }
 
 // A role a user share still mandates is not deleted: the share would go on naming a role that no
@@ -1808,9 +1830,9 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_RefusedWhileMandated() {
 		suite.mockSharingService, discardingBus{}, nil)
 	inTx := mock.MatchedBy(func(ctx context.Context) bool { return ctx.Value(txKey{}) != nil })
 	suite.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
-	suite.mockStore.On("ListMandatedAssignmentsForRole", inTx, "role1", "").Return([]RoleAssignment{
-		{ID: testUserID1, Type: assigneeTypeEntity, OUID: "ou-child", PolicyID: "user-policy"},
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+	suite.mockStore.On("ListMandatedAssignmentsForRole", inTx, "role1", "").Return([]tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: "ou-child", PolicyID: "user-policy"},
 	}, nil)
 
 	err := suite.service.DeleteRole(context.Background(), "role1")
@@ -1826,7 +1848,7 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_RefusedWhileMandated() {
 
 func (suite *RoleServiceTestSuite) TestDeleteRole_MandateCheckFailureIsAServerError() {
 	suite.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", "").
 		Return(nil, errors.New("db down"))
 
@@ -1853,7 +1875,7 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_PurgesPoliciesInTheRoleTransac
 		suite.mockSharingService, discardingBus{}, nil)
 	inTx := mock.MatchedBy(func(ctx context.Context) bool { return ctx.Value(txKey{}) != nil })
 	suite.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.unmandated()
 	suite.mockSharingService.EXPECT().DeletePoliciesForResource(inTx, RoleSharingType, "role1").Return(nil).Once()
 	suite.mockStore.On("DeleteAssignmentsByRoleID", inTx, "role1").Return(nil, nil)
@@ -1884,7 +1906,7 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_DeclarativeMode_Denied() {
 	defer config.ResetServerRuntime()
 
 	suite.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.mockStore.On("IsRoleDeclarative", mock.Anything, "role1").Return(true, nil)
 
 	err2 := suite.service.DeleteRole(context.Background(), "role1")
@@ -1896,7 +1918,7 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_DeclarativeMode_Denied() {
 func (suite *RoleServiceTestSuite) TestDeleteRole_DeclarativeCheckError_Refused() {
 	config.GetServerRuntime().Config.Role.Store = string(serverconst.StoreModeComposite)
 	suite.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 	suite.mockStore.On("IsRoleDeclarative", mock.Anything, "role1").Return(false, errors.New("db down"))
 
 	err := suite.service.DeleteRole(context.Background(), "role1")
@@ -1916,7 +1938,7 @@ func (suite *RoleServiceTestSuite) TestDeleteRole_GrantRefused() {
 		discardingBus{}, nil)
 
 	suite.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil)
 
 	err := suite.service.DeleteRole(context.Background(), "role1")
 
@@ -1933,11 +1955,11 @@ func (suite *RoleServiceTestSuite) TestUpdateRoleWithPermissions_GrantRefused() 
 		suite.mockOUService, suite.mockResourceService, suite.transactioner, authzMock, suite.mockSharingService,
 		discardingBus{}, nil)
 
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{
+	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(tidrole.RoleWithPermissions{
 		ID: "role1", Name: "Admin", OUID: "ou1",
 	}, nil)
 
-	_, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1", RoleUpdateDetail{
+	_, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1", tidrole.RoleUpdateDetail{
 		Name: "Admin", OUID: "ou1",
 	})
 
@@ -1947,14 +1969,14 @@ func (suite *RoleServiceTestSuite) TestUpdateRoleWithPermissions_GrantRefused() 
 
 // validateAssignmentIDs Tests
 func (suite *RoleServiceTestSuite) TestValidateAssignmentIDs_UserServiceError() {
-	request := RoleCreationDetail{
+	request := tidrole.RoleCreationDetail{
 		Name:        "Test Role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
-		Assignments: []RoleAssignment{{ID: "user1", Type: AssigneeTypeUser}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Assignments: []tidrole.RoleAssignment{{ID: "user1", Type: tidrole.AssigneeTypeUser}},
 	}
 
-	ou := oupkg.OrganizationUnit{ID: "ou1"}
+	ou := tidou.OrganizationUnit{ID: "ou1"}
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil)
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1"}).Return([]string{}, nil)
@@ -1970,14 +1992,14 @@ func (suite *RoleServiceTestSuite) TestValidateAssignmentIDs_UserServiceError() 
 }
 
 func (suite *RoleServiceTestSuite) TestValidateAssignmentIDs_GroupServiceError() {
-	request := RoleCreationDetail{
+	request := tidrole.RoleCreationDetail{
 		Name:        "Test Role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
-		Assignments: []RoleAssignment{{ID: "group1", Type: AssigneeTypeGroup}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Assignments: []tidrole.RoleAssignment{{ID: "group1", Type: tidrole.AssigneeTypeGroup}},
 	}
 
-	ou := oupkg.OrganizationUnit{ID: "ou1"}
+	ou := tidou.OrganizationUnit{ID: "ou1"}
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").Return(ou, nil)
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
 		"rs1", []string{"perm1"}).Return([]string{}, nil)
@@ -2230,9 +2252,9 @@ func (suite *RoleServiceTestSuite) TestIsRoleDeclarative_StoreReturnsError() {
 // resolved to ou_id via the OU service.
 func (suite *RoleServiceTestSuite) TestResolveRoleOUHandle_OUHandleResolved() {
 	suite.mockOUService.On("GetOrganizationUnitByPath", mock.Anything, "default").
-		Return(oupkg.OrganizationUnit{ID: "ou-resolved"}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(tidou.OrganizationUnit{ID: "ou-resolved"}, (*tidcommon.ServiceError)(nil)).Once()
 
-	role := &RoleWithPermissionsAndAssignments{OUHandle: "default"}
+	role := &tidrole.RoleWithPermissionsAndAssignments{OUHandle: "default"}
 	svcErr := suite.service.ResolveRoleOUHandle(context.Background(), role)
 
 	suite.Nil(svcErr)
@@ -2242,7 +2264,7 @@ func (suite *RoleServiceTestSuite) TestResolveRoleOUHandle_OUHandleResolved() {
 // TestResolveRoleOUHandle_OUIDAlreadySet verifies that no resolution happens when ou_id is set
 // and ou_handle is empty.
 func (suite *RoleServiceTestSuite) TestResolveRoleOUHandle_OUIDAlreadySet() {
-	role := &RoleWithPermissionsAndAssignments{OUID: "ou-direct"}
+	role := &tidrole.RoleWithPermissionsAndAssignments{OUID: "ou-direct"}
 	svcErr := suite.service.ResolveRoleOUHandle(context.Background(), role)
 
 	suite.Nil(svcErr)
@@ -2252,7 +2274,7 @@ func (suite *RoleServiceTestSuite) TestResolveRoleOUHandle_OUIDAlreadySet() {
 // TestResolveRoleOUHandle_BothProvided verifies that when both ou_id and ou_handle are
 // provided, ou_id is retained and the OU service is never called.
 func (suite *RoleServiceTestSuite) TestResolveRoleOUHandle_BothProvided() {
-	role := &RoleWithPermissionsAndAssignments{ID: "r1", Name: "Admin", OUID: "ou-direct", OUHandle: "default"}
+	role := &tidrole.RoleWithPermissionsAndAssignments{ID: "r1", Name: "Admin", OUID: "ou-direct", OUHandle: "default"}
 
 	svcErr := suite.service.ResolveRoleOUHandle(context.Background(), role)
 
@@ -2265,9 +2287,9 @@ func (suite *RoleServiceTestSuite) TestResolveRoleOUHandle_BothProvided() {
 // service is surfaced as ErrorInvalidRequestFormat.
 func (suite *RoleServiceTestSuite) TestResolveRoleOUHandle_OUHandleNotFound() {
 	suite.mockOUService.On("GetOrganizationUnitByPath", mock.Anything, "missing").
-		Return(oupkg.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound).Once()
+		Return(tidou.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound).Once()
 
-	role := &RoleWithPermissionsAndAssignments{OUHandle: "missing"}
+	role := &tidrole.RoleWithPermissionsAndAssignments{OUHandle: "missing"}
 	svcErr := suite.service.ResolveRoleOUHandle(context.Background(), role)
 
 	suite.NotNil(svcErr)
@@ -2277,7 +2299,7 @@ func (suite *RoleServiceTestSuite) TestResolveRoleOUHandle_OUHandleNotFound() {
 // TestResolveRoleOUHandle_NeitherProvided verifies that the call is a no-op when neither
 // ou_id nor ou_handle is provided.
 func (suite *RoleServiceTestSuite) TestResolveRoleOUHandle_NeitherProvided() {
-	role := &RoleWithPermissionsAndAssignments{}
+	role := &tidrole.RoleWithPermissionsAndAssignments{}
 	svcErr := suite.service.ResolveRoleOUHandle(context.Background(), role)
 
 	suite.Nil(svcErr)
@@ -2288,7 +2310,7 @@ func (suite *RoleServiceTestSuite) TestResolveRoleOUHandle_NeitherProvided() {
 // service is nil and ou_handle is supplied (no nil-pointer panic).
 func (suite *RoleServiceTestSuite) TestResolveRoleOUHandle_NilOUService() {
 	svc := &roleService{ouService: nil}
-	role := &RoleWithPermissionsAndAssignments{OUHandle: "default"}
+	role := &tidrole.RoleWithPermissionsAndAssignments{OUHandle: "default"}
 
 	svcErr := svc.ResolveRoleOUHandle(context.Background(), role)
 
@@ -2363,12 +2385,12 @@ func (suite *RoleServiceTestSuite) TestGetResourceDependencies_ReportsNoUsages()
 
 func (suite *RoleServiceTestSuite) TestGetResourceDependencies_OUReportsOwnedRoles() {
 	suite.mockStore.On("GetRoleListByOUID", mock.Anything, "ou1", serverconst.MaxCompositeStoreRecords, 0).
-		Return([]Role{{ID: "role1", Name: "Admin"}, {ID: "role2", Name: "Viewer"}}, nil)
+		Return([]tidrole.Role{{ID: "role1", Name: "Admin"}, {ID: "role2", Name: "Viewer"}}, nil)
 
 	deps, err := suite.service.GetResourceDependencies(context.Background(), resourcedependency.ResourceTypeOU, "ou1")
 
 	suite.NoError(err)
-	suite.Equal([]resourcedependency.ResourceDependency{
+	suite.Equal([]tidservices.ResourceDependency{
 		{
 			ResourceType:     resourcedependency.ResourceTypeRole,
 			ID:               "role1",
@@ -2386,7 +2408,7 @@ func (suite *RoleServiceTestSuite) TestGetResourceDependencies_OUReportsOwnedRol
 
 func (suite *RoleServiceTestSuite) TestGetResourceDependencies_OUWithoutRoles() {
 	suite.mockStore.On("GetRoleListByOUID", mock.Anything, "ou1", serverconst.MaxCompositeStoreRecords, 0).
-		Return([]Role{}, nil)
+		Return([]tidrole.Role{}, nil)
 
 	deps, err := suite.service.GetResourceDependencies(context.Background(), resourcedependency.ResourceTypeOU, "ou1")
 
@@ -2421,7 +2443,7 @@ func (suite *RoleServiceTestSuite) TestCascadeDeleteDependencies_IgnoresUnrelate
 }
 
 func (suite *RoleServiceTestSuite) TestCascadeDeleteDependencies_RemovesOrphanedPermissions() {
-	suite.mockStore.On("GetReferencedPermissions", mock.Anything).Return([]ResourcePermissions{
+	suite.mockStore.On("GetReferencedPermissions", mock.Anything).Return([]tidrole.ResourcePermissions{
 		{ResourceServerID: "rs1", Permissions: []string{"read", "write"}},
 	}, nil)
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
@@ -2437,7 +2459,7 @@ func (suite *RoleServiceTestSuite) TestCascadeDeleteDependencies_RemovesOrphaned
 }
 
 func (suite *RoleServiceTestSuite) TestCascadeDeleteDependencies_KeepsValidPermissions() {
-	suite.mockStore.On("GetReferencedPermissions", mock.Anything).Return([]ResourcePermissions{
+	suite.mockStore.On("GetReferencedPermissions", mock.Anything).Return([]tidrole.ResourcePermissions{
 		{ResourceServerID: "rs1", Permissions: []string{"read"}},
 	}, nil)
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
@@ -2455,7 +2477,7 @@ func (suite *RoleServiceTestSuite) TestCascadeDeleteDependencies_KeepsValidPermi
 // A deleted resource server invalidates every permission scoped to it, so all of them are removed
 // while permissions of other resource servers are left alone.
 func (suite *RoleServiceTestSuite) TestCascadeDeleteDependencies_RemovesAllPermissionsOfDeletedServer() {
-	suite.mockStore.On("GetReferencedPermissions", mock.Anything).Return([]ResourcePermissions{
+	suite.mockStore.On("GetReferencedPermissions", mock.Anything).Return([]tidrole.ResourcePermissions{
 		{ResourceServerID: "rs1", Permissions: []string{"read", "write"}},
 		{ResourceServerID: "rs2", Permissions: []string{"list"}},
 	}, nil)
@@ -2476,7 +2498,7 @@ func (suite *RoleServiceTestSuite) TestCascadeDeleteDependencies_RemovesAllPermi
 
 func (suite *RoleServiceTestSuite) TestCascadeDeleteDependencies_StoreReadError() {
 	suite.mockStore.On("GetReferencedPermissions", mock.Anything).
-		Return([]ResourcePermissions{}, errors.New("database error"))
+		Return([]tidrole.ResourcePermissions{}, errors.New("database error"))
 
 	deleted, err := suite.service.CascadeDeleteDependencies(
 		context.Background(), resourcedependency.ResourceTypeResource, "res1")
@@ -2486,7 +2508,7 @@ func (suite *RoleServiceTestSuite) TestCascadeDeleteDependencies_StoreReadError(
 }
 
 func (suite *RoleServiceTestSuite) TestCascadeDeleteDependencies_ValidationError() {
-	suite.mockStore.On("GetReferencedPermissions", mock.Anything).Return([]ResourcePermissions{
+	suite.mockStore.On("GetReferencedPermissions", mock.Anything).Return([]tidrole.ResourcePermissions{
 		{ResourceServerID: "rs1", Permissions: []string{"read"}},
 	}, nil)
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
@@ -2500,7 +2522,7 @@ func (suite *RoleServiceTestSuite) TestCascadeDeleteDependencies_ValidationError
 }
 
 func (suite *RoleServiceTestSuite) TestCascadeDeleteDependencies_DeleteError() {
-	suite.mockStore.On("GetReferencedPermissions", mock.Anything).Return([]ResourcePermissions{
+	suite.mockStore.On("GetReferencedPermissions", mock.Anything).Return([]tidrole.ResourcePermissions{
 		{ResourceServerID: "rs1", Permissions: []string{"read"}},
 	}, nil)
 	suite.mockResourceService.On("ValidatePermissions", mock.Anything,
@@ -2573,21 +2595,23 @@ func (s *RoleChangeValidationTestSuite) TearDownTest() {
 	config.ResetServerRuntime()
 }
 
-func (s *RoleChangeValidationTestSuite) mutableRoleGranting(permissions []ResourcePermissions) {
+func (s *RoleChangeValidationTestSuite) mutableRoleGranting(permissions []tidrole.ResourcePermissions) {
 	s.store.On("GetRole", mock.Anything, targetRoleID).
-		Return(RoleWithPermissions{ID: targetRoleID, OUID: "ou-1", Permissions: permissions}, nil)
-	s.ous.On("GetOrganizationUnit", mock.Anything, "ou-1").Return(oupkg.OrganizationUnit{ID: "ou-1"}, nil)
+		Return(tidrole.RoleWithPermissions{ID: targetRoleID, OUID: "ou-1", Permissions: permissions}, nil)
+	s.ous.On("GetOrganizationUnit", mock.Anything, "ou-1").Return(tidou.OrganizationUnit{ID: "ou-1"}, nil)
 	s.store.On("IsRoleDeclarative", mock.Anything, targetRoleID).Return(false, nil)
 	s.store.On("ListMandatedAssignmentsForRole", mock.Anything, targetRoleID, "").
-		Return([]RoleAssignment{}, nil).Maybe()
+		Return([]tidrole.RoleAssignment{}, nil).Maybe()
 }
 
 func (s *RoleChangeValidationTestSuite) mutableRoleGrantingLicense() {
-	s.mutableRoleGranting([]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
+	s.mutableRoleGranting(
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}},
+	)
 	stubResourceServer(s.resources, californiaRSID, californiaAud)
 }
 
-func (s *RoleChangeValidationTestSuite) assignedTo(assignments ...RoleAssignment) {
+func (s *RoleChangeValidationTestSuite) assignedTo(assignments ...tidrole.RoleAssignment) {
 	s.store.On("GetRoleAssignmentsCount", mock.Anything, targetRoleID, mock.Anything).Return(len(assignments), nil)
 	if len(assignments) > 0 {
 		s.store.On("GetRoleAssignments", mock.Anything, targetRoleID, mock.Anything, serverconst.MaxPageSize, 0).
@@ -2595,7 +2619,7 @@ func (s *RoleChangeValidationTestSuite) assignedTo(assignments ...RoleAssignment
 	}
 }
 
-func (s *RoleChangeValidationTestSuite) mayChangePermissions(permissions security.PermissionSet) {
+func (s *RoleChangeValidationTestSuite) mayChangePermissions(permissions tidservices.PermissionSet) {
 	for resourceServerID, scopes := range permissions {
 		s.resources.On("ValidatePermissions", mock.Anything, resourceServerID, scopes).Return([]string{}, nil)
 	}
@@ -2607,46 +2631,46 @@ func (s *RoleChangeValidationTestSuite) groupConveying(ancestors ...string) {
 	s.groups.On("GetTransitiveAncestorGroups", mock.Anything, targetGroupID).Return(ancestors, nil)
 	groupIDs := append([]string{targetGroupID}, ancestors...)
 	s.store.On("GetAllPermissionsForAssignees", mock.Anything, "", groupIDs).
-		Return(map[string][]ResourcePermissions{
+		Return(map[string][]tidrole.ResourcePermissions{
 			testOwnerOU: {{ResourceServerID: californiaRSID, Permissions: []string{"license"}}},
 		}, nil)
 	stubResourceServer(s.resources, californiaRSID, californiaAud)
 }
 
-func (s *RoleChangeValidationTestSuite) mayRemoveMember(member group.Member) {
-	s.groups.On("ValidateRemoveGroupMembers", mock.Anything, targetGroupID, []group.Member{member}).Return(nil)
+func (s *RoleChangeValidationTestSuite) mayRemoveMember(member tidgroup.Member) {
+	s.groups.On("ValidateRemoveGroupMembers", mock.Anything, targetGroupID, []tidgroup.Member{member}).Return(nil)
 }
 
 func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_CoversEveryAssignee() {
 	s.mutableRoleGrantingLicense()
 	s.assignedTo(
-		RoleAssignment{ID: targetUserID, Type: assigneeTypeEntity},
-		RoleAssignment{ID: targetGroupID, Type: AssigneeTypeGroup})
+		tidrole.RoleAssignment{ID: targetUserID, Type: tidrole.AssigneeTypeEntity},
+		tidrole.RoleAssignment{ID: targetGroupID, Type: tidrole.AssigneeTypeGroup})
 	stubGroupEntities(s.groups, targetGroupID, "member-1")
 
 	target, svcErr := s.service.ValidateDeleteRole(context.Background(), targetRoleID)
 
 	s.Require().Nil(svcErr)
 	s.ElementsMatch([]string{targetUserID, "member-1"}, target.EntityIDs)
-	s.Equal([]revocation.AudienceScope{{Audience: californiaAud, Scope: "license"}}, target.Scopes)
+	s.Equal([]tidrevocation.AudienceScope{{Audience: californiaAud, Scope: "license"}}, target.Scopes)
 }
 
 // sharedRoleGranting stubs the role and its organization unit, which is all an unshare reads of it.
-func (s *RoleChangeValidationTestSuite) sharedRoleGranting(permissions []ResourcePermissions) {
+func (s *RoleChangeValidationTestSuite) sharedRoleGranting(permissions []tidrole.ResourcePermissions) {
 	s.store.On("GetRole", mock.Anything, targetRoleID).
-		Return(RoleWithPermissions{ID: targetRoleID, OUID: "ou-1", Permissions: permissions}, nil)
-	s.ous.On("GetOrganizationUnit", mock.Anything, "ou-1").Return(oupkg.OrganizationUnit{ID: "ou-1"}, nil)
+		Return(tidrole.RoleWithPermissions{ID: targetRoleID, OUID: "ou-1", Permissions: permissions}, nil)
+	s.ous.On("GetOrganizationUnit", mock.Anything, "ou-1").Return(tidou.OrganizationUnit{ID: "ou-1"}, nil)
 }
 
 func (s *RoleChangeValidationTestSuite) TestGetUnshareRevocationTarget_CoversOnlyTheUnitsHolders() {
-	s.sharedRoleGranting([]ResourcePermissions{
+	s.sharedRoleGranting([]tidrole.ResourcePermissions{
 		{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
 	stubResourceServer(s.resources, californiaRSID, californiaAud)
 	s.store.On("GetRoleAssignmentsCount", mock.Anything, targetRoleID, "ou-a").Return(2, nil)
 	s.store.On("GetRoleAssignments", mock.Anything, targetRoleID, "ou-a", serverconst.MaxPageSize, 0).
-		Return([]RoleAssignment{
-			{ID: targetUserID, Type: assigneeTypeEntity, OUID: "ou-a"},
-			{ID: targetGroupID, Type: AssigneeTypeGroup, OUID: "ou-a"},
+		Return([]tidrole.RoleAssignment{
+			{ID: targetUserID, Type: tidrole.AssigneeTypeEntity, OUID: "ou-a"},
+			{ID: targetGroupID, Type: tidrole.AssigneeTypeGroup, OUID: "ou-a"},
 		}, nil)
 	stubGroupEntities(s.groups, targetGroupID, "member-1")
 
@@ -2654,7 +2678,7 @@ func (s *RoleChangeValidationTestSuite) TestGetUnshareRevocationTarget_CoversOnl
 
 	s.Require().Nil(svcErr)
 	s.ElementsMatch([]string{targetUserID, "member-1"}, target.EntityIDs)
-	s.Equal([]revocation.AudienceScope{{Audience: californiaAud, Scope: "license"}}, target.Scopes)
+	s.Equal([]tidrevocation.AudienceScope{{Audience: californiaAud, Scope: "license"}}, target.Scopes)
 	s.authz.AssertNotCalled(s.T(), "CanGrantMembership", mock.Anything, mock.Anything, mock.Anything)
 }
 
@@ -2671,7 +2695,7 @@ func (s *RoleChangeValidationTestSuite) TestGetUnshareRevocationTarget_RoleWitho
 func (s *RoleChangeValidationTestSuite) TestGetUnshareRevocationTarget_Failures() {
 	s.Run("RoleNotFound", func() {
 		s.SetupTest()
-		s.store.On("GetRole", mock.Anything, targetRoleID).Return(RoleWithPermissions{}, ErrRoleNotFound)
+		s.store.On("GetRole", mock.Anything, targetRoleID).Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 
 		_, svcErr := s.service.GetUnshareRevocationTarget(context.Background(), targetRoleID, "ou-a")
 
@@ -2679,7 +2703,7 @@ func (s *RoleChangeValidationTestSuite) TestGetUnshareRevocationTarget_Failures(
 	})
 	s.Run("AssignmentsUnreadable", func() {
 		s.SetupTest()
-		s.sharedRoleGranting([]ResourcePermissions{
+		s.sharedRoleGranting([]tidrole.ResourcePermissions{
 			{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
 		stubResourceServer(s.resources, californiaRSID, californiaAud)
 		s.store.On("GetRoleAssignmentsCount", mock.Anything, targetRoleID, "ou-a").Return(0, errors.New("db down"))
@@ -2690,7 +2714,7 @@ func (s *RoleChangeValidationTestSuite) TestGetUnshareRevocationTarget_Failures(
 	})
 	s.Run("ResourceServerUnreadable", func() {
 		s.SetupTest()
-		s.sharedRoleGranting([]ResourcePermissions{
+		s.sharedRoleGranting([]tidrole.ResourcePermissions{
 			{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
 		s.resources.On("GetResourceServer", mock.Anything, californiaRSID).
 			Return(nil, &tidcommon.InternalServerError)
@@ -2704,8 +2728,8 @@ func (s *RoleChangeValidationTestSuite) TestGetUnshareRevocationTarget_Failures(
 func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_DeduplicatesAssignees() {
 	s.mutableRoleGrantingLicense()
 	s.assignedTo(
-		RoleAssignment{ID: targetUserID, Type: assigneeTypeEntity},
-		RoleAssignment{ID: targetGroupID, Type: AssigneeTypeGroup})
+		tidrole.RoleAssignment{ID: targetUserID, Type: tidrole.AssigneeTypeEntity},
+		tidrole.RoleAssignment{ID: targetGroupID, Type: tidrole.AssigneeTypeGroup})
 	stubGroupEntities(s.groups, targetGroupID, targetUserID)
 
 	target, svcErr := s.service.ValidateDeleteRole(context.Background(), targetRoleID)
@@ -2735,8 +2759,8 @@ func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_RoleWithoutPermis
 }
 
 func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_RefusesDeclarativeRole() {
-	s.store.On("GetRole", mock.Anything, targetRoleID).Return(RoleWithPermissions{ID: targetRoleID}, nil)
-	s.ous.On("GetOrganizationUnit", mock.Anything, "").Return(oupkg.OrganizationUnit{}, nil)
+	s.store.On("GetRole", mock.Anything, targetRoleID).Return(tidrole.RoleWithPermissions{ID: targetRoleID}, nil)
+	s.ous.On("GetOrganizationUnit", mock.Anything, "").Return(tidou.OrganizationUnit{}, nil)
 	s.store.On("IsRoleDeclarative", mock.Anything, targetRoleID).Return(true, nil)
 
 	_, svcErr := s.service.ValidateDeleteRole(context.Background(), targetRoleID)
@@ -2747,10 +2771,12 @@ func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_RefusesDeclarativ
 
 // A deletion DeleteRole would refuse because a user share mandates the role revokes nothing.
 func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_RefusesAMandatedRole() {
-	s.store.On("ListMandatedAssignmentsForRole", mock.Anything, targetRoleID, "").Return([]RoleAssignment{
-		{ID: targetUserID, Type: assigneeTypeEntity, OUID: "ou-child", PolicyID: "user-policy"},
+	s.store.On("ListMandatedAssignmentsForRole", mock.Anything, targetRoleID, "").Return([]tidrole.RoleAssignment{
+		{ID: targetUserID, Type: tidrole.AssigneeTypeEntity, OUID: "ou-child", PolicyID: "user-policy"},
 	}, nil)
-	s.mutableRoleGranting([]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
+	s.mutableRoleGranting(
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}},
+	)
 
 	target, svcErr := s.service.ValidateDeleteRole(context.Background(), targetRoleID)
 
@@ -2768,7 +2794,7 @@ func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_RequiresARole() {
 }
 
 func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_CarriesARoleReadFailure() {
-	s.store.On("GetRole", mock.Anything, targetRoleID).Return(RoleWithPermissions{}, ErrRoleNotFound)
+	s.store.On("GetRole", mock.Anything, targetRoleID).Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 
 	_, svcErr := s.service.ValidateDeleteRole(context.Background(), targetRoleID)
 
@@ -2777,8 +2803,8 @@ func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_CarriesARoleReadF
 }
 
 func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_DeclarativeCheckFailureIsAServerError() {
-	s.store.On("GetRole", mock.Anything, targetRoleID).Return(RoleWithPermissions{ID: targetRoleID}, nil)
-	s.ous.On("GetOrganizationUnit", mock.Anything, "").Return(oupkg.OrganizationUnit{}, nil)
+	s.store.On("GetRole", mock.Anything, targetRoleID).Return(tidrole.RoleWithPermissions{ID: targetRoleID}, nil)
+	s.ous.On("GetOrganizationUnit", mock.Anything, "").Return(tidou.OrganizationUnit{}, nil)
 	s.store.On("IsRoleDeclarative", mock.Anything, targetRoleID).Return(false, errors.New("db down"))
 
 	_, svcErr := s.service.ValidateDeleteRole(context.Background(), targetRoleID)
@@ -2788,7 +2814,9 @@ func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_DeclarativeCheckF
 }
 
 func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_CarriesAResourceServerLookupFailure() {
-	s.mutableRoleGranting([]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
+	s.mutableRoleGranting(
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}},
+	)
 	s.resources.On("GetResourceServer", mock.Anything, californiaRSID).Return(nil, &tidcommon.InternalServerError)
 
 	_, svcErr := s.service.ValidateDeleteRole(context.Background(), targetRoleID)
@@ -2798,7 +2826,9 @@ func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_CarriesAResourceS
 }
 
 func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_ResourceServerLookupFailureStopsDeletion() {
-	s.mutableRoleGranting([]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
+	s.mutableRoleGranting(
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}},
+	)
 	s.resources.On("GetResourceServer", mock.Anything, californiaRSID).
 		Return((*providers.ResourceServer)(nil), &tidcommon.InternalServerError).Once()
 	s.store.On("GetRoleAssignmentsCount", mock.Anything, targetRoleID).Return(0, nil).Maybe()
@@ -2835,7 +2865,7 @@ func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_AssignmentReadFai
 				Return(nil, errResultLimitExceededInCompositeMode)
 		}, ResultLimitExceededInCompositeMode},
 		"group assignee expansion failure": {func() {
-			s.assignedTo(RoleAssignment{ID: targetGroupID, Type: AssigneeTypeGroup})
+			s.assignedTo(tidrole.RoleAssignment{ID: targetGroupID, Type: tidrole.AssigneeTypeGroup})
 			s.groups.On("GetTransitiveMemberEntities", mock.Anything, targetGroupID).
 				Return(nil, &tidcommon.InternalServerError)
 		}, tidcommon.InternalServerError},
@@ -2855,41 +2885,43 @@ func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_AssignmentReadFai
 }
 
 func (s *RoleChangeValidationTestSuite) TestValidateUpdateRolePermissions_RevokesOnlyTheDroppedPermissions() {
-	s.mutableRoleGranting([]ResourcePermissions{
+	s.mutableRoleGranting([]tidrole.ResourcePermissions{
 		{ResourceServerID: californiaRSID, Permissions: []string{"license", "permits"}}})
 	stubResourceServer(s.resources, californiaRSID, californiaAud)
-	s.assignedTo(RoleAssignment{ID: targetUserID, Type: assigneeTypeEntity})
-	s.mayChangePermissions(security.PermissionSet{californiaRSID: {"license"}})
+	s.assignedTo(tidrole.RoleAssignment{ID: targetUserID, Type: tidrole.AssigneeTypeEntity})
+	s.mayChangePermissions(tidservices.PermissionSet{californiaRSID: {"license"}})
 
 	target, svcErr := s.service.ValidateUpdateRolePermissions(context.Background(), targetRoleID,
-		[]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
 
 	s.Require().Nil(svcErr)
 	s.Equal([]string{targetUserID}, target.EntityIDs)
-	s.Equal([]revocation.AudienceScope{{Audience: californiaAud, Scope: "permits"}}, target.Scopes)
+	s.Equal([]tidrevocation.AudienceScope{{Audience: californiaAud, Scope: "permits"}}, target.Scopes)
 }
 
 func (s *RoleChangeValidationTestSuite) TestValidateUpdateRolePermissions_DropsAScopeMovedToAnotherResourceServer() {
 	s.mutableRoleGrantingLicense()
-	s.assignedTo(RoleAssignment{ID: targetUserID, Type: assigneeTypeEntity})
-	s.mayChangePermissions(security.PermissionSet{ohioRSID: {"license"}})
+	s.assignedTo(tidrole.RoleAssignment{ID: targetUserID, Type: tidrole.AssigneeTypeEntity})
+	s.mayChangePermissions(tidservices.PermissionSet{ohioRSID: {"license"}})
 
 	target, svcErr := s.service.ValidateUpdateRolePermissions(context.Background(), targetRoleID,
-		[]ResourcePermissions{{ResourceServerID: ohioRSID, Permissions: []string{"license"}}})
+		[]tidrole.ResourcePermissions{{ResourceServerID: ohioRSID, Permissions: []string{"license"}}})
 
 	s.Require().Nil(svcErr)
-	s.Equal([]revocation.AudienceScope{{Audience: californiaAud, Scope: "license"}}, target.Scopes)
+	s.Equal([]tidrevocation.AudienceScope{{Audience: californiaAud, Scope: "license"}}, target.Scopes)
 }
 
 func (s *RoleChangeValidationTestSuite) TestValidateUpdateRolePermissions_NothingDroppedRevokesNothing() {
-	s.mutableRoleGranting([]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
-	s.mayChangePermissions(security.PermissionSet{californiaRSID: {"license", "permits"}})
+	s.mutableRoleGranting(
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}},
+	)
+	s.mayChangePermissions(tidservices.PermissionSet{californiaRSID: {"license", "permits"}})
 	// Read to decide whether what the role still grants covers what it stopped listing.
 	s.resources.On("GetResourceServer", mock.Anything, californiaRSID).
 		Return(&providers.ResourceServer{ID: californiaRSID, Identifier: californiaAud}, nil)
 
 	target, svcErr := s.service.ValidateUpdateRolePermissions(context.Background(), targetRoleID,
-		[]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license", "permits"}}})
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license", "permits"}}})
 
 	s.Require().Nil(svcErr)
 	s.Require().NotNil(target)
@@ -2903,7 +2935,7 @@ func (s *RoleChangeValidationTestSuite) TestValidateUpdateRolePermissions_Refuse
 		Return([]string{"license"}, nil)
 
 	_, svcErr := s.service.ValidateUpdateRolePermissions(context.Background(), targetRoleID,
-		[]ResourcePermissions{{ResourceServerID: "rs-unknown", Permissions: []string{"license"}}})
+		[]tidrole.ResourcePermissions{{ResourceServerID: "rs-unknown", Permissions: []string{"license"}}})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorInvalidPermissions.Code, svcErr.Code)
@@ -2917,7 +2949,7 @@ func (s *RoleChangeValidationTestSuite) TestValidateUpdateRolePermissions_Refuse
 		Return(nil, &resourcepkg.ErrorResourceServerNotSharedToOU)
 
 	_, svcErr := s.service.ValidateUpdateRolePermissions(context.Background(), targetRoleID,
-		[]ResourcePermissions{{ResourceServerID: "rs-parent", Permissions: []string{"license"}}})
+		[]tidrole.ResourcePermissions{{ResourceServerID: "rs-parent", Permissions: []string{"license"}}})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(errorResourceServerNotAvailableInOU.Code, svcErr.Code)
@@ -2927,11 +2959,11 @@ func (s *RoleChangeValidationTestSuite) TestValidateUpdateRolePermissions_Refuse
 func (s *RoleChangeValidationTestSuite) TestValidateUpdateRolePermissions_RefusesAnUngrantablePermission() {
 	s.mutableRoleGranting(nil)
 	s.resources.On("ValidatePermissions", mock.Anything, californiaRSID, []string{"license"}).Return([]string{}, nil)
-	s.authz.On("CanGrantPermissions", mock.Anything, security.PermissionSet{californiaRSID: {"license"}}).
+	s.authz.On("CanGrantPermissions", mock.Anything, tidservices.PermissionSet{californiaRSID: {"license"}}).
 		Return(&tidcommon.ErrorUnauthorized)
 
 	_, svcErr := s.service.ValidateUpdateRolePermissions(context.Background(), targetRoleID,
-		[]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
@@ -2965,7 +2997,7 @@ func (s *RoleChangeValidationTestSuite) TestValidateUpdateRolePermissions_Refuse
 	s.mutableRoleGranting(nil)
 
 	target, svcErr := s.service.ValidateUpdateRolePermissions(context.Background(), targetRoleID,
-		[]ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
+		[]tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}})
 
 	s.Nil(target)
 	s.Require().NotNil(svcErr)
@@ -2973,8 +3005,8 @@ func (s *RoleChangeValidationTestSuite) TestValidateUpdateRolePermissions_Refuse
 }
 
 func (s *RoleChangeValidationTestSuite) TestValidateUpdateRolePermissions_RefusesDeclarativeRole() {
-	s.store.On("GetRole", mock.Anything, targetRoleID).Return(RoleWithPermissions{ID: targetRoleID}, nil)
-	s.ous.On("GetOrganizationUnit", mock.Anything, "").Return(oupkg.OrganizationUnit{}, nil)
+	s.store.On("GetRole", mock.Anything, targetRoleID).Return(tidrole.RoleWithPermissions{ID: targetRoleID}, nil)
+	s.ous.On("GetOrganizationUnit", mock.Anything, "").Return(tidou.OrganizationUnit{}, nil)
 	s.store.On("IsRoleDeclarative", mock.Anything, targetRoleID).Return(true, nil)
 
 	_, svcErr := s.service.ValidateUpdateRolePermissions(context.Background(), targetRoleID, nil)
@@ -2993,12 +3025,12 @@ func (s *RoleChangeValidationTestSuite) TestValidateGroupDeletion_CoversEveryMem
 
 	s.Require().Nil(svcErr)
 	s.Equal([]string{"member-1"}, target.EntityIDs)
-	s.Equal([]revocation.AudienceScope{{Audience: californiaAud, Scope: "license"}}, target.Scopes)
+	s.Equal([]tidrevocation.AudienceScope{{Audience: californiaAud, Scope: "license"}}, target.Scopes)
 	s.Empty(target.AssigneeType)
 }
 
 func (s *RoleChangeValidationTestSuite) TestValidateGroupMembershipRemoval_TargetsOnlyTheDepartingMember() {
-	departing := group.Member{ID: targetUserID, Type: group.MemberTypeUser}
+	departing := tidgroup.Member{ID: targetUserID, Type: tidgroup.MemberTypeUser}
 	stubDirectMember(s.groups, targetUserID, &departing)
 	s.mayRemoveMember(departing)
 	s.groupConveying()
@@ -3007,11 +3039,11 @@ func (s *RoleChangeValidationTestSuite) TestValidateGroupMembershipRemoval_Targe
 
 	s.Require().Nil(svcErr)
 	s.Equal([]string{targetUserID}, target.EntityIDs)
-	s.Equal(string(group.MemberTypeUser), target.AssigneeType)
+	s.Equal(string(tidgroup.MemberTypeUser), target.AssigneeType)
 }
 
 func (s *RoleChangeValidationTestSuite) TestValidateGroupMembershipRemoval_ExpandsADepartingGroup() {
-	departing := group.Member{ID: "child-group", Type: group.MemberTypeGroup}
+	departing := tidgroup.Member{ID: "child-group", Type: tidgroup.MemberTypeGroup}
 	stubDirectMember(s.groups, "child-group", &departing)
 	s.mayRemoveMember(departing)
 	s.groupConveying()
@@ -3021,21 +3053,21 @@ func (s *RoleChangeValidationTestSuite) TestValidateGroupMembershipRemoval_Expan
 
 	s.Require().Nil(svcErr)
 	s.Equal([]string{"member-1"}, target.EntityIDs)
-	s.Equal(string(group.MemberTypeGroup), target.AssigneeType)
+	s.Equal(string(tidgroup.MemberTypeGroup), target.AssigneeType)
 }
 
 func (s *RoleChangeValidationTestSuite) TestValidateGroupMembershipRemoval_GroupGrantingNothingExpandsNoMember() {
-	departing := group.Member{ID: "child-group", Type: group.MemberTypeGroup}
+	departing := tidgroup.Member{ID: "child-group", Type: tidgroup.MemberTypeGroup}
 	stubDirectMember(s.groups, "child-group", &departing)
 	s.mayRemoveMember(departing)
 	s.groups.On("GetTransitiveAncestorGroups", mock.Anything, targetGroupID).Return([]string{}, nil).Once()
 	s.store.On("GetAllPermissionsForAssignees", mock.Anything, "", []string{targetGroupID}).
-		Return(map[string][]ResourcePermissions{}, nil).Once()
+		Return(map[string][]tidrole.ResourcePermissions{}, nil).Once()
 
 	target, svcErr := s.service.ValidateGroupMembershipRemoval(context.Background(), targetGroupID, "child-group")
 
 	s.Require().Nil(svcErr)
-	s.Equal(&revocation.AccessRevocationTarget{AssigneeType: string(group.MemberTypeGroup)}, target)
+	s.Equal(&tidrevocation.AccessRevocationTarget{AssigneeType: string(tidgroup.MemberTypeGroup)}, target)
 	s.groups.AssertNotCalled(s.T(), "GetTransitiveMemberEntities", mock.Anything, mock.Anything)
 }
 
@@ -3067,9 +3099,9 @@ func (s *RoleChangeValidationTestSuite) TestValidateGroupChanges_CarryTheGroupSe
 		})
 		s.Run(name+" on member removal", func() {
 			s.SetupTest()
-			departing := group.Member{ID: targetUserID, Type: group.MemberTypeUser}
+			departing := tidgroup.Member{ID: targetUserID, Type: tidgroup.MemberTypeUser}
 			stubDirectMember(s.groups, targetUserID, &departing)
-			s.groups.On("ValidateRemoveGroupMembers", mock.Anything, targetGroupID, []group.Member{departing}).
+			s.groups.On("ValidateRemoveGroupMembers", mock.Anything, targetGroupID, []tidgroup.Member{departing}).
 				Return(refusal)
 
 			_, svcErr := s.service.ValidateGroupMembershipRemoval(context.Background(), targetGroupID, targetUserID)
@@ -3105,7 +3137,7 @@ func (s *RoleChangeValidationTestSuite) TestValidateGroupDeletion_ScopeResolutio
 		"resource server lookup failure": func() {
 			s.groups.On("GetTransitiveAncestorGroups", mock.Anything, targetGroupID).Return([]string{}, nil)
 			s.store.On("GetAllPermissionsForAssignees", mock.Anything, "", []string{targetGroupID}).
-				Return(map[string][]ResourcePermissions{
+				Return(map[string][]tidrole.ResourcePermissions{
 					testOwnerOU: {{ResourceServerID: californiaRSID, Permissions: []string{"license"}}},
 				}, nil)
 			s.resources.On("GetResourceServer", mock.Anything, californiaRSID).
@@ -3141,7 +3173,7 @@ func (s *RoleChangeValidationTestSuite) TestValidateGroupChanges_CarryAMemberExp
 	})
 	s.Run("departing group", func() {
 		s.SetupTest()
-		departing := group.Member{ID: "child-group", Type: group.MemberTypeGroup}
+		departing := tidgroup.Member{ID: "child-group", Type: tidgroup.MemberTypeGroup}
 		stubDirectMember(s.groups, "child-group", &departing)
 		s.mayRemoveMember(departing)
 		s.groupConveying()
@@ -3158,9 +3190,9 @@ func (s *RoleChangeValidationTestSuite) TestValidateGroupChanges_CarryAMemberExp
 // stubSharedRole makes role1 resolve to a role owned by ou-owner, as every sharing call first does.
 func (suite *RoleServiceTestSuite) stubSharedRole() {
 	suite.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", Name: "Support Agent", OUID: "ou-owner"}, nil)
+		Return(tidrole.RoleWithPermissions{ID: "role1", Name: "Support Agent", OUID: "ou-owner"}, nil)
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou-owner").
-		Return(oupkg.OrganizationUnit{ID: "ou-owner", Handle: "owner"}, nil).Maybe()
+		Return(tidou.OrganizationUnit{ID: "ou-owner", Handle: "owner"}, nil).Maybe()
 }
 
 func (suite *RoleServiceTestSuite) useDeclarativeRoleStore() {
@@ -3175,10 +3207,10 @@ func (suite *RoleServiceTestSuite) useDeclarativeRoleStore() {
 // A create is recorded against the role's owner, which the caller does not state.
 func (suite *RoleServiceTestSuite) TestCreateSharingPolicyPassesTheRolesOwner() {
 	suite.stubSharedRole()
-	req := sharing.PolicyRequest{ChildUnits: &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll}}
+	req := tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll}}
 	suite.mockSharingService.EXPECT().
 		CreatePolicy(mock.Anything, RoleSharingType, "role1", "ou-owner", req).
-		Return(sharing.Policy{ID: "p1", ResourceType: RoleSharingType, ResourceID: "role1"}, nil)
+		Return(tidsharing.Policy{ID: "p1", ResourceType: RoleSharingType, ResourceID: "role1"}, nil)
 
 	policy, svcErr := suite.service.CreateSharingPolicy(context.Background(), "role1", req)
 
@@ -3188,9 +3220,9 @@ func (suite *RoleServiceTestSuite) TestCreateSharingPolicyPassesTheRolesOwner() 
 
 // An unknown role answers as one, not as a sharing failure.
 func (suite *RoleServiceTestSuite) TestCreateSharingPolicyOnAnUnknownRoleIsNotFound() {
-	suite.mockStore.On("GetRole", mock.Anything, "missing").Return(RoleWithPermissions{}, ErrRoleNotFound)
+	suite.mockStore.On("GetRole", mock.Anything, "missing").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound)
 
-	_, svcErr := suite.service.CreateSharingPolicy(context.Background(), "missing", sharing.PolicyRequest{})
+	_, svcErr := suite.service.CreateSharingPolicy(context.Background(), "missing", tidsharing.PolicyRequest{})
 
 	suite.Require().NotNil(svcErr)
 	suite.Equal(ErrorRoleNotFound.Code, svcErr.Code)
@@ -3204,14 +3236,14 @@ func (suite *RoleServiceTestSuite) TestCreateSharingPolicyRefusesTheOwnerOfADecl
 	suite.mockStore.On("IsRoleDeclarative", mock.Anything, "role1").Return(true, nil)
 
 	_, svcErr := suite.service.CreateSharingPolicy(context.Background(), "role1",
-		sharing.PolicyRequest{InitiatingOUID: "ou-owner"})
+		tidsharing.PolicyRequest{InitiatingOUID: "ou-owner"})
 	suite.Require().NotNil(svcErr)
 	suite.Equal(ErrorImmutableRole.Code, svcErr.Code)
 
-	reshare := sharing.PolicyRequest{InitiatingOUID: "ou-child"}
+	reshare := tidsharing.PolicyRequest{InitiatingOUID: "ou-child"}
 	suite.mockSharingService.EXPECT().
 		CreatePolicy(mock.Anything, RoleSharingType, "role1", "ou-owner", reshare).
-		Return(sharing.Policy{ID: "p2"}, nil)
+		Return(tidsharing.Policy{ID: "p2"}, nil)
 	policy, svcErr := suite.service.CreateSharingPolicy(context.Background(), "role1", reshare)
 	suite.Require().Nil(svcErr)
 	suite.Equal("p2", policy.ID)
@@ -3222,13 +3254,13 @@ func (suite *RoleServiceTestSuite) TestSharingPolicyWritesAreRefusedInDeclarativ
 	suite.useDeclarativeRoleStore()
 	suite.stubSharedRole()
 	suite.mockSharingService.EXPECT().GetPolicy(mock.Anything, "p1").
-		Return(sharing.Policy{ID: "p1", ResourceType: RoleSharingType, ResourceID: "role1"}, nil)
+		Return(tidsharing.Policy{ID: "p1", ResourceType: RoleSharingType, ResourceID: "role1"}, nil)
 
-	_, svcErr := suite.service.CreateSharingPolicy(context.Background(), "role1", sharing.PolicyRequest{})
+	_, svcErr := suite.service.CreateSharingPolicy(context.Background(), "role1", tidsharing.PolicyRequest{})
 	suite.Require().NotNil(svcErr)
 	suite.Equal(ErrorImmutableRole.Code, svcErr.Code)
 
-	_, svcErr = suite.service.UpdateSharingPolicy(context.Background(), "role1", "p1", sharing.PolicyRequest{})
+	_, svcErr = suite.service.UpdateSharingPolicy(context.Background(), "role1", "p1", tidsharing.PolicyRequest{})
 	suite.Require().NotNil(svcErr)
 	suite.Equal(ErrorImmutableRole.Code, svcErr.Code)
 
@@ -3241,10 +3273,10 @@ func (suite *RoleServiceTestSuite) TestSharingPolicyWritesAreRefusedInDeclarativ
 func (suite *RoleServiceTestSuite) TestSharingPolicyOfAnotherResourceIsNotFound() {
 	for _, tc := range []struct {
 		name   string
-		policy sharing.Policy
+		policy tidsharing.Policy
 	}{
-		{"another role's policy", sharing.Policy{ID: "p1", ResourceType: RoleSharingType, ResourceID: "role2"}},
-		{"an application's policy", sharing.Policy{ID: "p1", ResourceType: "application", ResourceID: "role1"}},
+		{"another role's policy", tidsharing.Policy{ID: "p1", ResourceType: RoleSharingType, ResourceID: "role2"}},
+		{"an application's policy", tidsharing.Policy{ID: "p1", ResourceType: "application", ResourceID: "role1"}},
 	} {
 		suite.Run(tc.name, func() {
 			suite.SetupTest()
@@ -3255,7 +3287,12 @@ func (suite *RoleServiceTestSuite) TestSharingPolicyOfAnotherResourceIsNotFound(
 			suite.Require().NotNil(svcErr)
 			suite.Equal(ErrorSharingPolicyNotFound.Code, svcErr.Code)
 
-			_, svcErr = suite.service.UpdateSharingPolicy(context.Background(), "role1", "p1", sharing.PolicyRequest{})
+			_, svcErr = suite.service.UpdateSharingPolicy(
+				context.Background(),
+				"role1",
+				"p1",
+				tidsharing.PolicyRequest{},
+			)
 			suite.Require().NotNil(svcErr)
 			suite.Equal(ErrorSharingPolicyNotFound.Code, svcErr.Code)
 
@@ -3268,11 +3305,14 @@ func (suite *RoleServiceTestSuite) TestSharingPolicyOfAnotherResourceIsNotFound(
 // An edit of the role's own policy reaches the framework.
 func (suite *RoleServiceTestSuite) TestUpdateSharingPolicyReachesTheFramework() {
 	suite.stubSharedRole()
-	own := sharing.Policy{ID: "p1", ResourceType: RoleSharingType, ResourceID: "role1", Version: 1}
-	req := sharing.PolicyRequest{Version: 1, ChildUnits: &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll}}
+	own := tidsharing.Policy{ID: "p1", ResourceType: RoleSharingType, ResourceID: "role1", Version: 1}
+	req := tidsharing.PolicyRequest{
+		Version:    1,
+		ChildUnits: &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll},
+	}
 	suite.mockSharingService.EXPECT().GetPolicy(mock.Anything, "p1").Return(own, nil)
 	suite.mockSharingService.EXPECT().UpdatePolicy(mock.Anything, "p1", req).
-		Return(sharing.Policy{ID: "p1", Version: 2}, nil)
+		Return(tidsharing.Policy{ID: "p1", Version: 2}, nil)
 
 	policy, svcErr := suite.service.UpdateSharingPolicy(context.Background(), "role1", "p1", req)
 
@@ -3283,7 +3323,7 @@ func (suite *RoleServiceTestSuite) TestUpdateSharingPolicyReachesTheFramework() 
 func (suite *RoleServiceTestSuite) TestDeleteSharingPolicyRemovesTheRolesOwnPolicy() {
 	suite.stubSharedRole()
 	suite.mockSharingService.EXPECT().GetPolicy(mock.Anything, "p1").
-		Return(sharing.Policy{ID: "p1", ResourceType: RoleSharingType, ResourceID: "role1"}, nil)
+		Return(tidsharing.Policy{ID: "p1", ResourceType: RoleSharingType, ResourceID: "role1"}, nil)
 	suite.mockSharingService.EXPECT().DeletePolicy(mock.Anything, "p1").Return(nil)
 
 	suite.Nil(suite.service.DeleteSharingPolicy(context.Background(), "role1", "p1"))
@@ -3293,7 +3333,7 @@ func (suite *RoleServiceTestSuite) TestDeleteSharingPolicyRemovesTheRolesOwnPoli
 func (suite *RoleServiceTestSuite) TestDeleteSharingPolicyIsIdempotent() {
 	suite.stubSharedRole()
 	suite.mockSharingService.EXPECT().GetPolicy(mock.Anything, "gone").
-		Return(sharing.Policy{}, &sharing.ErrorPolicyNotFound)
+		Return(tidsharing.Policy{}, &sharing.ErrorPolicyNotFound)
 
 	suite.Nil(suite.service.DeleteSharingPolicy(context.Background(), "role1", "gone"))
 }
@@ -3301,7 +3341,7 @@ func (suite *RoleServiceTestSuite) TestDeleteSharingPolicyIsIdempotent() {
 // A policy declared in a resource file goes away with the file, not through the API.
 func (suite *RoleServiceTestSuite) TestDeleteSharingPolicyRefusesADeclaredOne() {
 	suite.stubSharedRole()
-	suite.mockSharingService.EXPECT().GetPolicy(mock.Anything, "p1").Return(sharing.Policy{
+	suite.mockSharingService.EXPECT().GetPolicy(mock.Anything, "p1").Return(tidsharing.Policy{
 		ID: "p1", ResourceType: RoleSharingType, ResourceID: "role1", Declared: true}, nil)
 
 	svcErr := suite.service.DeleteSharingPolicy(context.Background(), "role1", "p1")
@@ -3315,10 +3355,10 @@ func (suite *RoleServiceTestSuite) TestDeleteSharingPolicyRefusesADeclaredOne() 
 func (suite *RoleServiceTestSuite) TestSharingChangeRefusedForAMandatedRoleKeepsItsError() {
 	suite.stubSharedRole()
 	suite.mockSharingService.EXPECT().GetPolicy(mock.Anything, "p1").
-		Return(sharing.Policy{ID: "p1", ResourceType: RoleSharingType, ResourceID: "role1"}, nil)
-	req := sharing.PolicyRequest{Version: 1}
+		Return(tidsharing.Policy{ID: "p1", ResourceType: RoleSharingType, ResourceID: "role1"}, nil)
+	req := tidsharing.PolicyRequest{Version: 1}
 	suite.mockSharingService.EXPECT().UpdatePolicy(mock.Anything, "p1", req).
-		Return(sharing.Policy{}, &ErrorRoleMandatedInOU).Once()
+		Return(tidsharing.Policy{}, &ErrorRoleMandatedInOU).Once()
 	suite.mockSharingService.EXPECT().DeletePolicy(mock.Anything, "p1").Return(&ErrorRoleMandatedInOU).Once()
 
 	_, svcErr := suite.service.UpdateSharingPolicy(context.Background(), "role1", "p1", req)
@@ -3333,7 +3373,7 @@ func (suite *RoleServiceTestSuite) TestSharingChangeRefusedForAMandatedRoleKeeps
 func (suite *RoleServiceTestSuite) TestListSharingPoliciesPagesTheRolesPolicies() {
 	suite.stubSharedRole()
 	suite.mockSharingService.EXPECT().GetPolicyList(mock.Anything, RoleSharingType, "role1", 10, 0).
-		Return(sharing.PolicyList{TotalResults: 1, Policies: []sharing.Policy{{ID: "p1"}}}, nil)
+		Return(tidsharing.PolicyList{TotalResults: 1, Policies: []tidsharing.Policy{{ID: "p1"}}}, nil)
 
 	list, svcErr := suite.service.ListSharingPolicies(context.Background(), "role1", 10, 0)
 
@@ -3353,7 +3393,7 @@ func (suite *RoleServiceTestSuite) TestResolveSharingOverlayRequiresAnOrganizati
 func (suite *RoleServiceTestSuite) TestResolveSharingOverlayAnswersAReachedUnit() {
 	suite.stubSharedRole()
 	suite.mockSharingService.EXPECT().ResolveOverlayRules(mock.Anything, RoleSharingType, "role1", "ou-child").
-		Return(sharing.ResolvedOverlay{OUID: "ou-child", Visible: true}, nil)
+		Return(tidsharing.ResolvedOverlay{OUID: "ou-child", Visible: true}, nil)
 
 	overlay, svcErr := suite.service.ResolveSharingOverlay(context.Background(), "role1", "ou-child")
 
@@ -3365,11 +3405,11 @@ func (suite *RoleServiceTestSuite) TestResolveSharingOverlayAnswersAReachedUnit(
 func (suite *RoleServiceTestSuite) TestResolveSharingOverlayRefusesAnUnreachedUnit() {
 	for _, tc := range []struct {
 		name    string
-		overlay sharing.ResolvedOverlay
+		overlay tidsharing.ResolvedOverlay
 		svcErr  *tidcommon.ServiceError
 	}{
-		{"an unreached unit", sharing.ResolvedOverlay{OUID: "stranger"}, nil},
-		{"an unknown unit", sharing.ResolvedOverlay{}, &oupkg.ErrorOrganizationUnitNotFound},
+		{"an unreached unit", tidsharing.ResolvedOverlay{OUID: "stranger"}, nil},
+		{"an unknown unit", tidsharing.ResolvedOverlay{}, &oupkg.ErrorOrganizationUnitNotFound},
 	} {
 		suite.Run(tc.name, func() {
 			suite.SetupTest()
@@ -3423,20 +3463,21 @@ func (suite *RoleServiceTestSuite) TestTranslateSharingError() {
 // moveTarget stubs a role owned by ou1 that ou2 cannot see, so an update naming ou2 moves the role
 // there.
 func (suite *RoleServiceTestSuite) moveTarget() {
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
 	suite.mockSharingService.EXPECT().IsVisible(mock.Anything, RoleSharingType, "role1", "ou2").Return(false, nil)
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou2").
-		Return(oupkg.OrganizationUnit{ID: "ou2"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou2"}, nil)
 	suite.mockStore.On("CheckRoleNameExistsExcludingID", mock.Anything, "ou2", "Role", "role1").Return(false, nil)
 	suite.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, "ou2").
 		Return(nil, nil)
 }
 
 func (suite *RoleServiceTestSuite) TestUpdateRole_SharedRoleCannotMove() {
-	request := RoleUpdateDetail{Name: "Role", OUID: "ou2", Permissions: []ResourcePermissions{}}
+	request := tidrole.RoleUpdateDetail{Name: "Role", OUID: "ou2", Permissions: []tidrole.ResourcePermissions{}}
 	suite.moveTarget()
 	suite.mockSharingService.EXPECT().ListPolicies(mock.Anything, RoleSharingType, "role1").
-		Return([]sharing.Policy{{ID: "p1"}}, nil)
+		Return([]tidsharing.Policy{{ID: "p1"}}, nil)
 
 	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1", request)
 
@@ -3448,7 +3489,7 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_SharedRoleCannotMove() {
 
 // A role still assigned in its owner is not moved: its assignees were checked against that unit.
 func (suite *RoleServiceTestSuite) TestUpdateRole_AssignedRoleCannotMove() {
-	request := RoleUpdateDetail{Name: "Role", OUID: "ou2", Permissions: []ResourcePermissions{}}
+	request := tidrole.RoleUpdateDetail{Name: "Role", OUID: "ou2", Permissions: []tidrole.ResourcePermissions{}}
 	suite.moveTarget()
 	suite.mockSharingService.EXPECT().ListPolicies(mock.Anything, RoleSharingType, "role1").Return(nil, nil)
 	suite.mockStore.On("GetRoleAssignmentsCount", mock.Anything, "role1", "").Return(1, nil)
@@ -3462,7 +3503,7 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_AssignedRoleCannotMove() {
 }
 
 func (suite *RoleServiceTestSuite) TestUpdateRole_UnsharedUnassignedRoleMoves() {
-	request := RoleUpdateDetail{Name: "Role", OUID: "ou2", Permissions: []ResourcePermissions{}}
+	request := tidrole.RoleUpdateDetail{Name: "Role", OUID: "ou2", Permissions: []tidrole.ResourcePermissions{}}
 	suite.moveTarget()
 	suite.mockSharingService.EXPECT().ListPolicies(mock.Anything, RoleSharingType, "role1").Return(nil, nil)
 	suite.mockStore.On("GetRoleAssignmentsCount", mock.Anything, "role1", "").Return(0, nil)
@@ -3475,8 +3516,9 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_UnsharedUnassignedRoleMoves() 
 }
 
 func (suite *RoleServiceTestSuite) TestUpdateRole_VisibilityLookupFailure() {
-	request := RoleUpdateDetail{Name: "Role", OUID: "ou2", Permissions: []ResourcePermissions{}}
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
+	request := tidrole.RoleUpdateDetail{Name: "Role", OUID: "ou2", Permissions: []tidrole.ResourcePermissions{}}
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
 	suite.mockSharingService.EXPECT().IsVisible(mock.Anything, RoleSharingType, "role1", "ou2").
 		Return(false, &tidcommon.InternalServerError)
 
@@ -3491,19 +3533,19 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_VisibilityLookupFailure() {
 // A role's name, description and permissions stay with the organization unit that owns it, so an
 // update naming one the role is shared with is refused, whether or not it changes anything.
 func (suite *RoleServiceTestSuite) TestUpdateRole_InSharedOU_Refused() {
-	permissions := []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"read"}}}
-	cases := map[string]RoleUpdateDetail{
+	permissions := []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"read"}}}
+	cases := map[string]tidrole.RoleUpdateDetail{
 		"unchanged":   {Name: "Role", Description: "desc", OUID: "ou-child", Permissions: permissions},
 		"name":        {Name: "Renamed", Description: "desc", OUID: "ou-child", Permissions: permissions},
 		"description": {Name: "Role", Description: "other", OUID: "ou-child", Permissions: permissions},
-		"permissions": {Name: "Role", Description: "desc", OUID: "ou-child", Permissions: []ResourcePermissions{
+		"permissions": {Name: "Role", Description: "desc", OUID: "ou-child", Permissions: []tidrole.ResourcePermissions{
 			{ResourceServerID: "rs1", Permissions: []string{"read", "write"}},
 		}},
 	}
 	for name, request := range cases {
 		suite.Run(name, func() {
 			suite.SetupTest()
-			suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{
+			suite.mockStore.On("GetRole", mock.Anything, "role1").Return(tidrole.RoleWithPermissions{
 				ID: "role1", Name: "Role", Description: "desc", OUID: "ou1", Permissions: permissions,
 			}, nil)
 			suite.mockSharingService.EXPECT().IsVisible(mock.Anything, RoleSharingType, "role1", "ou-child").
@@ -3522,10 +3564,11 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_InSharedOU_Refused() {
 // A shared role can still be edited in place, and an update that keeps the role's organization unit
 // does not list its policies.
 func (suite *RoleServiceTestSuite) TestUpdateRole_SharedRoleUpdatedInPlace() {
-	request := RoleUpdateDetail{Name: "Role", OUID: "ou1", Permissions: []ResourcePermissions{}}
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
+	request := tidrole.RoleUpdateDetail{Name: "Role", OUID: "ou1", Permissions: []tidrole.ResourcePermissions{}}
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-		Return(oupkg.OrganizationUnit{ID: "ou1"}, nil)
+		Return(tidou.OrganizationUnit{ID: "ou1"}, nil)
 	suite.mockStore.On("CheckRoleNameExistsExcludingID", mock.Anything, "ou1", "Role", "role1").Return(false, nil)
 	suite.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, "ou1").
 		Return(nil, nil)
@@ -3538,7 +3581,7 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_SharedRoleUpdatedInPlace() {
 }
 
 func (suite *RoleServiceTestSuite) TestUpdateRole_SharingLookupFailure() {
-	request := RoleUpdateDetail{Name: "Role", OUID: "ou2", Permissions: []ResourcePermissions{}}
+	request := tidrole.RoleUpdateDetail{Name: "Role", OUID: "ou2", Permissions: []tidrole.ResourcePermissions{}}
 	suite.moveTarget()
 	suite.mockSharingService.EXPECT().ListPolicies(mock.Anything, RoleSharingType, "role1").
 		Return(nil, &tidcommon.InternalServerError)
@@ -3551,7 +3594,7 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_SharingLookupFailure() {
 }
 
 func (suite *RoleServiceTestSuite) TestSharingCallsRefuseAMissingRoleID() {
-	_, svcErr := suite.service.CreateSharingPolicy(context.Background(), "", sharing.PolicyRequest{})
+	_, svcErr := suite.service.CreateSharingPolicy(context.Background(), "", tidsharing.PolicyRequest{})
 	suite.Require().NotNil(svcErr)
 	suite.Equal(ErrorMissingRoleID.Code, svcErr.Code)
 
@@ -3568,10 +3611,10 @@ func (suite *RoleServiceTestSuite) TestGetRolesByPermission() {
 
 	suite.Run("found", func() {
 		suite.mockStore.On("GetRolesByPermission", mock.Anything, "rs1", "orders:read").
-			Return([]Role{{ID: "role1", Name: "Order Viewer"}}, nil).Once()
+			Return([]tidrole.Role{{ID: "role1", Name: "Order Viewer"}}, nil).Once()
 		roles, svcErr := suite.service.GetRolesByPermission(context.Background(), "rs1", "orders:read")
 		suite.Nil(svcErr)
-		suite.Equal([]Role{{ID: "role1", Name: "Order Viewer", IsOwnedByOU: true}}, roles)
+		suite.Equal([]tidrole.Role{{ID: "role1", Name: "Order Viewer", IsOwnedByOU: true}}, roles)
 	})
 
 	suite.Run("store failure", func() {
@@ -3632,7 +3675,7 @@ func (suite *RoleServiceTestSuite) newProjectAwareService() *projectOUValidatorM
 // arrangeRoleCreateIn sets up a create that succeeds in the given organization unit.
 func (suite *RoleServiceTestSuite) arrangeRoleCreateIn(ouID string) {
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, ouID).
-		Return(oupkg.OrganizationUnit{ID: ouID, Handle: "system"}, nil)
+		Return(tidou.OrganizationUnit{ID: ouID, Handle: "system"}, nil)
 	suite.mockStore.On("CheckRoleNameExists", mock.Anything, ouID, "Shop Admin").Return(false, nil)
 	suite.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, ouID).Return(nil, nil)
 }
@@ -3643,11 +3686,11 @@ func (suite *RoleServiceTestSuite) TestCreateRole_InProject() {
 	validator.On("ValidateProjectOU", mock.Anything, testProjectID, testSystemOUID).Return(nil)
 	suite.arrangeRoleCreateIn(testSystemOUID)
 	suite.mockStore.On("CreateRole", mock.Anything, mock.AnythingOfType("string"),
-		mock.MatchedBy(func(r RoleCreationDetail) bool {
+		mock.MatchedBy(func(r tidrole.RoleCreationDetail) bool {
 			return r.ProjectID == testProjectID && r.OUID == testSystemOUID
 		})).Return(nil)
 
-	result, err := suite.service.CreateRole(context.Background(), RoleCreationDetail{
+	result, err := suite.service.CreateRole(context.Background(), tidrole.RoleCreationDetail{
 		Name: "Shop Admin", ProjectID: testProjectID,
 	})
 
@@ -3660,11 +3703,17 @@ func (suite *RoleServiceTestSuite) TestCreateRole_InProject() {
 func (suite *RoleServiceTestSuite) TestCreateRole_WithoutOUGoesToSystemOU() {
 	suite.mockOUService.On("GetSystemOUID", mock.Anything).Return(testSystemOUID, nil)
 	suite.arrangeRoleCreateIn(testSystemOUID)
-	suite.mockStore.On("CreateRole", mock.Anything, mock.AnythingOfType("string"),
-		mock.MatchedBy(func(r RoleCreationDetail) bool { return r.OUID == testSystemOUID && r.ProjectID == "" })).
+	suite.mockStore.On(
+		"CreateRole",
+		mock.Anything,
+		mock.AnythingOfType("string"),
+		mock.MatchedBy(
+			func(r tidrole.RoleCreationDetail) bool { return r.OUID == testSystemOUID && r.ProjectID == "" },
+		),
+	).
 		Return(nil)
 
-	result, err := suite.service.CreateRole(context.Background(), RoleCreationDetail{Name: "Shop Admin"})
+	result, err := suite.service.CreateRole(context.Background(), tidrole.RoleCreationDetail{Name: "Shop Admin"})
 
 	suite.Nil(err)
 	suite.Require().NotNil(result)
@@ -3675,7 +3724,7 @@ func (suite *RoleServiceTestSuite) TestCreateRole_WithoutOUGoesToSystemOU() {
 func (suite *RoleServiceTestSuite) TestCreateRole_SystemOUUnavailable() {
 	suite.mockOUService.On("GetSystemOUID", mock.Anything).Return("", &tidcommon.InternalServerError)
 
-	result, err := suite.service.CreateRole(context.Background(), RoleCreationDetail{Name: "Shop Admin"})
+	result, err := suite.service.CreateRole(context.Background(), tidrole.RoleCreationDetail{Name: "Shop Admin"})
 
 	suite.Nil(result)
 	suite.Require().NotNil(err)
@@ -3710,7 +3759,7 @@ func (suite *RoleServiceTestSuite) TestCreateRole_ProjectValidationErrors() {
 			validator := suite.newProjectAwareService()
 			validator.On("ValidateProjectOU", mock.Anything, testProjectID, "ou-child").Return(tc.validatorErr)
 
-			result, err := suite.service.CreateRole(context.Background(), RoleCreationDetail{
+			result, err := suite.service.CreateRole(context.Background(), tidrole.RoleCreationDetail{
 				Name: "Shop Admin", OUID: "ou-child", ProjectID: testProjectID,
 			})
 
@@ -3725,9 +3774,9 @@ func (suite *RoleServiceTestSuite) TestCreateRole_ProjectValidationErrors() {
 func (suite *RoleServiceTestSuite) TestCreateRole_ProjectWithoutValidator() {
 	suite.arrangeRoleCreateIn("ou1")
 	suite.mockStore.On("CreateRole", mock.Anything, mock.AnythingOfType("string"),
-		mock.MatchedBy(func(r RoleCreationDetail) bool { return r.ProjectID == testProjectID })).Return(nil)
+		mock.MatchedBy(func(r tidrole.RoleCreationDetail) bool { return r.ProjectID == testProjectID })).Return(nil)
 
-	result, err := suite.service.CreateRole(context.Background(), RoleCreationDetail{
+	result, err := suite.service.CreateRole(context.Background(), tidrole.RoleCreationDetail{
 		Name: "Shop Admin", OUID: "ou1", ProjectID: testProjectID,
 	})
 
@@ -3739,7 +3788,7 @@ func (suite *RoleServiceTestSuite) TestCreateRole_ProjectWithoutValidator() {
 // arrangeRoleUpdateIn sets up an update of role1 that succeeds in the given organization unit.
 func (suite *RoleServiceTestSuite) arrangeRoleUpdateIn(ouID string) {
 	suite.mockOUService.On("GetOrganizationUnit", mock.Anything, ouID).
-		Return(oupkg.OrganizationUnit{ID: ouID, Handle: "system"}, nil)
+		Return(tidou.OrganizationUnit{ID: ouID, Handle: "system"}, nil)
 	suite.mockStore.On("CheckRoleNameExistsExcludingID", mock.Anything, ouID, "Shop Admin", "role1").
 		Return(false, nil)
 	suite.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, ouID).Return(nil, nil)
@@ -3749,16 +3798,16 @@ func (suite *RoleServiceTestSuite) arrangeRoleUpdateIn(ouID string) {
 // project again, so a role whose project is gone can still be edited.
 func (suite *RoleServiceTestSuite) TestUpdateRole_KeepsOUAndProjectWhenOmitted() {
 	validator := suite.newProjectAwareService()
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{
+	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(tidrole.RoleWithPermissions{
 		ID: "role1", OUID: testSystemOUID, ProjectID: testProjectID,
 	}, nil)
 	suite.arrangeRoleUpdateIn(testSystemOUID)
-	suite.mockStore.On("UpdateRole", mock.Anything, "role1", mock.MatchedBy(func(r RoleUpdateDetail) bool {
+	suite.mockStore.On("UpdateRole", mock.Anything, "role1", mock.MatchedBy(func(r tidrole.RoleUpdateDetail) bool {
 		return r.OUID == testSystemOUID && r.ProjectID == testProjectID
 	})).Return(nil)
 
 	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1",
-		RoleUpdateDetail{Name: "Shop Admin"})
+		tidrole.RoleUpdateDetail{Name: "Shop Admin"})
 
 	suite.Nil(err)
 	suite.Require().NotNil(result)
@@ -3770,7 +3819,7 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_KeepsOUAndProjectWhenOmitted()
 // An update that moves a role in a project to another organization unit checks the project again.
 func (suite *RoleServiceTestSuite) TestUpdateRole_OUChangeInProjectIsChecked() {
 	validator := suite.newProjectAwareService()
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{
+	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(tidrole.RoleWithPermissions{
 		ID: "role1", OUID: testSystemOUID, ProjectID: testProjectID,
 	}, nil)
 	suite.mockSharingService.EXPECT().IsVisible(mock.Anything, RoleSharingType, "role1", "ou-child").Return(false, nil)
@@ -3778,7 +3827,7 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_OUChangeInProjectIsChecked() {
 		Return(&tidcommon.ServiceError{Type: tidcommon.ClientErrorType, Code: projectscope.OUNotInProjectErrorCode})
 
 	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1",
-		RoleUpdateDetail{Name: "Shop Admin", OUID: "ou-child"})
+		tidrole.RoleUpdateDetail{Name: "Shop Admin", OUID: "ou-child"})
 
 	suite.Nil(result)
 	suite.Require().NotNil(err)
@@ -3788,12 +3837,12 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_OUChangeInProjectIsChecked() {
 func (suite *RoleServiceTestSuite) TestUpdateRole_MovesToProject() {
 	testCases := []struct {
 		name      string
-		policies  []sharing.Policy
+		policies  []tidsharing.Policy
 		lookupErr *tidcommon.ServiceError
 		expected  string
 	}{
 		{name: "NotShared"},
-		{name: "Shared", policies: []sharing.Policy{{ID: "policy-1"}}, expected: ErrorSharedRoleCannotMove.Code},
+		{name: "Shared", policies: []tidsharing.Policy{{ID: "policy-1"}}, expected: ErrorSharedRoleCannotMove.Code},
 		{name: "SharingLookupFailure", lookupErr: &tidcommon.InternalServerError,
 			expected: tidcommon.InternalServerError.Code},
 	}
@@ -3802,7 +3851,7 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_MovesToProject() {
 		suite.Run(tc.name, func() {
 			suite.SetupTest()
 			validator := suite.newProjectAwareService()
-			suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{
+			suite.mockStore.On("GetRole", mock.Anything, "role1").Return(tidrole.RoleWithPermissions{
 				ID: "role1", OUID: testSystemOUID,
 			}, nil)
 			validator.On("ValidateProjectOU", mock.Anything, testProjectID, testSystemOUID).Return(nil)
@@ -3810,13 +3859,15 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_MovesToProject() {
 			suite.mockSharingService.EXPECT().ListPolicies(mock.Anything, RoleSharingType, "role1").
 				Return(tc.policies, tc.lookupErr)
 			if tc.expected == "" {
-				suite.mockStore.On("UpdateRole", mock.Anything, "role1", mock.MatchedBy(func(r RoleUpdateDetail) bool {
-					return r.ProjectID == testProjectID
-				})).Return(nil)
+				suite.mockStore.On("UpdateRole", mock.Anything, "role1",
+					mock.MatchedBy(func(r tidrole.RoleUpdateDetail) bool {
+						return r.ProjectID == testProjectID
+					})).
+					Return(nil)
 			}
 
 			result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1",
-				RoleUpdateDetail{Name: "Shop Admin", ProjectID: testProjectID})
+				tidrole.RoleUpdateDetail{Name: "Shop Admin", ProjectID: testProjectID})
 
 			if tc.expected != "" {
 				suite.Nil(result)
@@ -3839,16 +3890,17 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_MovesToProject() {
 // policies once.
 func (suite *RoleServiceTestSuite) TestUpdateRole_MovesOUAndProjectChecksSharingOnce() {
 	validator := suite.newProjectAwareService()
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
+	suite.mockStore.On("GetRole", mock.Anything, "role1").
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil)
 	suite.mockSharingService.EXPECT().IsVisible(mock.Anything, RoleSharingType, "role1", testSystemOUID).
 		Return(false, nil)
 	validator.On("ValidateProjectOU", mock.Anything, testProjectID, testSystemOUID).Return(nil)
 	suite.arrangeRoleUpdateIn(testSystemOUID)
 	suite.mockSharingService.EXPECT().ListPolicies(mock.Anything, RoleSharingType, "role1").
-		Return([]sharing.Policy{{ID: "policy-1"}}, nil).Once()
+		Return([]tidsharing.Policy{{ID: "policy-1"}}, nil).Once()
 
 	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1",
-		RoleUpdateDetail{Name: "Shop Admin", OUID: testSystemOUID, ProjectID: testProjectID})
+		tidrole.RoleUpdateDetail{Name: "Shop Admin", OUID: testSystemOUID, ProjectID: testProjectID})
 
 	suite.Nil(result)
 	suite.Require().NotNil(err)
@@ -3858,14 +3910,14 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_MovesOUAndProjectChecksSharing
 
 func (suite *RoleServiceTestSuite) TestUpdateRole_InvalidProject() {
 	validator := suite.newProjectAwareService()
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{
+	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(tidrole.RoleWithPermissions{
 		ID: "role1", OUID: testSystemOUID,
 	}, nil)
 	validator.On("ValidateProjectOU", mock.Anything, "missing", testSystemOUID).
 		Return(&tidcommon.ServiceError{Type: tidcommon.ClientErrorType, Code: projectscope.ProjectNotFoundErrorCode})
 
 	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1",
-		RoleUpdateDetail{Name: "Shop Admin", ProjectID: "missing"})
+		tidrole.RoleUpdateDetail{Name: "Shop Admin", ProjectID: "missing"})
 
 	suite.Nil(result)
 	suite.Require().NotNil(err)
@@ -3873,7 +3925,7 @@ func (suite *RoleServiceTestSuite) TestUpdateRole_InvalidProject() {
 }
 
 func (suite *RoleServiceTestSuite) TestGetRoleListByProject_Success() {
-	roles := []Role{{ID: "role1", OUID: testSystemOUID, ProjectID: testProjectID}}
+	roles := []tidrole.Role{{ID: "role1", OUID: testSystemOUID, ProjectID: testProjectID}}
 	suite.mockStore.On("GetRoleListCountByProject", mock.Anything, testProjectID, testSystemOUID).Return(3, nil)
 	suite.mockStore.On("GetRoleListByProject", mock.Anything, testProjectID, testSystemOUID, 1, 1).Return(roles, nil)
 	suite.mockOUService.On("GetOrganizationUnitHandlesByIDs", mock.Anything, []string{testSystemOUID}).
@@ -3977,13 +4029,13 @@ func (suite *RoleServiceTestSuite) TestGetRoleListByProject_StoreErrors() {
 func (suite *RoleServiceTestSuite) TestUpdateRole_DeclarativeRoleRefusedBeforeProjectCheck() {
 	config.GetServerRuntime().Config.Role.Store = string(serverconst.StoreModeComposite)
 	validator := suite.newProjectAwareService()
-	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{
+	suite.mockStore.On("GetRole", mock.Anything, "role1").Return(tidrole.RoleWithPermissions{
 		ID: "role1", OUID: testSystemOUID, ProjectID: testProjectID,
 	}, nil)
 	suite.mockStore.On("IsRoleDeclarative", mock.Anything, "role1").Return(true, nil)
 
 	result, err := suite.service.UpdateRoleWithPermissions(context.Background(), "role1",
-		RoleUpdateDetail{Name: "Shop Admin", ProjectID: "missing"})
+		tidrole.RoleUpdateDetail{Name: "Shop Admin", ProjectID: "missing"})
 
 	suite.Nil(result)
 	suite.Require().NotNil(err)
@@ -4525,9 +4577,9 @@ func (s *RoleChangeValidationTestSuite) TestValidateDeleteRole_RequiresTheDelete
 			s.service = newRoleService(s.store, nil, s.groups, s.ous, s.resources, &fakeTransactioner{}, s.authz, nil,
 				discardingBus{}, nil)
 			s.store.On("GetRole", mock.Anything, targetRoleID).
-				Return(RoleWithPermissions{ID: targetRoleID, OUID: "ou-1"}, nil)
+				Return(tidrole.RoleWithPermissions{ID: targetRoleID, OUID: "ou-1"}, nil)
 			s.ous.On("GetOrganizationUnit", mock.Anything, "ou-1").
-				Return(oupkg.OrganizationUnit{ID: "ou-1"}, nil).Maybe()
+				Return(tidou.OrganizationUnit{ID: "ou-1"}, nil).Maybe()
 
 			target, svcErr := s.service.ValidateDeleteRole(context.Background(), targetRoleID)
 

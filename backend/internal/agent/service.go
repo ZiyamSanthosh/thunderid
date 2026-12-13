@@ -16,6 +16,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidinboundclient "github.com/thunder-id/thunderid/pkg/thunderid/services/inboundclient"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -51,43 +56,43 @@ import (
 
 // AgentServiceInterface defines the operations exposed by the agent service.
 type AgentServiceInterface interface {
-	CreateAgent(ctx context.Context, agent *providers.Agent) (*model.AgentCompleteResponse,
+	CreateAgent(ctx context.Context, agent *providers.Agent) (*tidagent.AgentCompleteResponse,
 		*tidcommon.ServiceError)
-	GetAgent(ctx context.Context, agentID string, includeDisplay bool) (*model.AgentGetResponse,
+	GetAgent(ctx context.Context, agentID string, includeDisplay bool) (*tidagent.AgentGetResponse,
 		*tidcommon.ServiceError)
-	GetAgentByClientID(ctx context.Context, clientID string, includeDisplay bool) (*model.AgentGetResponse,
+	GetAgentByClientID(ctx context.Context, clientID string, includeDisplay bool) (*tidagent.AgentGetResponse,
 		*tidcommon.ServiceError)
 	GetAgentList(ctx context.Context, limit, offset int, filters map[string]interface{},
-		includeDisplay bool) (*model.AgentListResponse, *tidcommon.ServiceError)
+		includeDisplay bool) (*tidagent.AgentListResponse, *tidcommon.ServiceError)
 	GetAgentListByProject(ctx context.Context, projectID string, limit, offset int,
-		filters map[string]interface{}, includeDisplay bool) (*model.AgentListResponse, *tidcommon.ServiceError)
+		filters map[string]interface{}, includeDisplay bool) (*tidagent.AgentListResponse, *tidcommon.ServiceError)
 	GetAgentListByOwner(ctx context.Context, ownerID string, limit, offset int,
-		filters map[string]interface{}, includeDisplay bool) (*model.AgentListResponse, *tidcommon.ServiceError)
-	UpdateAgent(ctx context.Context, agentID string, req *model.UpdateAgentRequest) (
-		*model.AgentCompleteResponse, *tidcommon.ServiceError)
+		filters map[string]interface{}, includeDisplay bool) (*tidagent.AgentListResponse, *tidcommon.ServiceError)
+	UpdateAgent(ctx context.Context, agentID string, req *tidagent.UpdateAgentRequest) (
+		*tidagent.AgentCompleteResponse, *tidcommon.ServiceError)
 	UpdateAgentCredentials(ctx context.Context, agentID string, credentials json.RawMessage) *tidcommon.ServiceError
 	UpdateOwnedAgentCredentials(ctx context.Context, ownerID, agentID string, kind providers.AgentKind,
 		credentials json.RawMessage) *tidcommon.ServiceError
-	RegenerateAgentSecret(ctx context.Context, agentID string) (*model.ClientSecretResponse, *tidcommon.ServiceError)
+	RegenerateAgentSecret(ctx context.Context, agentID string) (*tidagent.ClientSecretResponse, *tidcommon.ServiceError)
 	ValidateClientSecretRegeneration(ctx context.Context, agentID string) *tidcommon.ServiceError
 	DeleteAgent(ctx context.Context, agentID string) *tidcommon.ServiceError
 	GetAgentGroups(ctx context.Context, agentID string, limit, offset int) (
-		*model.AgentGroupListResponse, *tidcommon.ServiceError)
+		*tidagent.AgentGroupListResponse, *tidcommon.ServiceError)
 	GetAgentRoles(ctx context.Context, agentID string, limit, offset int) (
-		*model.AgentRoleListResponse, *tidcommon.ServiceError)
+		*tidagent.AgentRoleListResponse, *tidcommon.ServiceError)
 	ValidateAgent(ctx context.Context, agent *providers.Agent, excludeID string) (
 		clientID, clientSecret string, client inboundmodel.InboundClient, svcErr *tidcommon.ServiceError)
 	GetResourceDependencies(
-		ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error)
+		ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error)
 	CascadeDeleteDependencies(ctx context.Context, resourceType, id string) (int, error)
 	SetDependencyRegistry(r resourcedependency.Registry)
 	GetClientRules(ctx context.Context, agentID string) (*providers.ClientRules, *tidcommon.ServiceError)
 	GetOwnedAgent(ctx context.Context, ownerID, agentID string, includeDisplay bool) (
-		*model.AgentGetResponse, *tidcommon.ServiceError)
+		*tidagent.AgentGetResponse, *tidcommon.ServiceError)
 	GetOwnedAgents(ctx context.Context, ownerID string, kind providers.AgentKind, limit, offset int) (
-		*model.AgentListResponse, *tidcommon.ServiceError)
+		*tidagent.AgentListResponse, *tidcommon.ServiceError)
 	UpdateOwnedAgent(ctx context.Context, ownerID, agentID string, kind providers.AgentKind,
-		req *model.UpdateOwnedAgentRequest) (*model.AgentCompleteResponse, *tidcommon.ServiceError)
+		req *tidagent.UpdateOwnedAgentRequest) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError)
 	DeleteOwnedAgent(ctx context.Context, ownerID, agentID string, kind providers.AgentKind) *tidcommon.ServiceError
 	SuspendOwnedAgent(ctx context.Context, ownerID, agentID string, kind providers.AgentKind) *tidcommon.ServiceError
 	UnsuspendOwnedAgent(ctx context.Context, ownerID, agentID string, kind providers.AgentKind) *tidcommon.ServiceError
@@ -174,7 +179,7 @@ func newAgentService(
 
 // CreateAgent creates an agent entity with optional inbound auth profile.
 func (s *agentService) CreateAgent(ctx context.Context, agent *providers.Agent) (
-	*model.AgentCompleteResponse, *tidcommon.ServiceError) {
+	*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 	created, svcErr := s.createAgent(ctx, agent)
 	var agentID string
 	if svcErr == nil {
@@ -187,7 +192,7 @@ func (s *agentService) CreateAgent(ctx context.Context, agent *providers.Agent) 
 // createAgent creates an agent entity with optional inbound auth profile without publishing its audit
 // event.
 func (s *agentService) createAgent(ctx context.Context, agent *providers.Agent) (
-	*model.AgentCompleteResponse, *tidcommon.ServiceError) {
+	*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 	if agent == nil {
 		return nil, &ErrorInvalidRequestFormat
 	}
@@ -312,7 +317,7 @@ func (s *agentService) createAgent(ctx context.Context, agent *providers.Agent) 
 
 // GetAgent returns a single agent by ID.
 func (s *agentService) GetAgent(ctx context.Context, agentID string, includeDisplay bool) (
-	*model.AgentGetResponse, *tidcommon.ServiceError) {
+	*tidagent.AgentGetResponse, *tidcommon.ServiceError) {
 	if agentID == "" {
 		return nil, &ErrorMissingAgentID
 	}
@@ -364,7 +369,7 @@ func (s *agentService) GetAgent(ctx context.Context, agentID string, includeDisp
 
 // GetAgentByClientID returns the agent that holds the given OAuth client ID.
 func (s *agentService) GetAgentByClientID(ctx context.Context, clientID string, includeDisplay bool) (
-	*model.AgentGetResponse, *tidcommon.ServiceError) {
+	*tidagent.AgentGetResponse, *tidcommon.ServiceError) {
 	if clientID == "" {
 		return nil, &ErrorMissingClientID
 	}
@@ -423,7 +428,7 @@ func (s *agentService) GetClientRules(ctx context.Context, agentID string) (
 // GetOwnedAgent returns an agent of any kind that the owner owns as a local owner, as GetAgent returns it. Any other
 // agent is not found.
 func (s *agentService) GetOwnedAgent(ctx context.Context, ownerID, agentID string,
-	includeDisplay bool) (*model.AgentGetResponse, *tidcommon.ServiceError) {
+	includeDisplay bool) (*tidagent.AgentGetResponse, *tidcommon.ServiceError) {
 	e, svcErr := s.loadOwnedAgent(ctx, security.ActionReadAgent, ownerID, agentID)
 	if svcErr != nil {
 		return nil, svcErr
@@ -445,14 +450,14 @@ func (s *agentService) GetOwnedAgent(ctx context.Context, ownerID, agentID strin
 // unit lists none. An external owner with the same ID names someone else, so its agents are left out. It serves the
 // owner, so it runs no administrator authorization check; the caller passes the owner.
 func (s *agentService) GetOwnedAgents(ctx context.Context, ownerID string, kind providers.AgentKind,
-	limit, offset int) (*model.AgentListResponse, *tidcommon.ServiceError) {
+	limit, offset int) (*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 	if svcErr := validatePaginationParams(limit, offset); svcErr != nil {
 		return nil, svcErr
 	}
 	if limit == 0 {
 		limit = defaultAgentPageSize
 	}
-	sysQuery := entity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{
 		fieldOwnerID: ownerID, fieldOwnerIsLocal: true,
 	}}
 	var listQuery string
@@ -477,7 +482,7 @@ func (s *agentService) GetOwnedAgents(ctx context.Context, ownerID string, kind 
 // the grant types and the redirect URIs. The attributes, grant types and redirect URIs are required. The OAuth
 // change is validated before anything is written, so a refused grant or redirect URI changes nothing.
 func (s *agentService) UpdateOwnedAgent(ctx context.Context, ownerID, agentID string, kind providers.AgentKind,
-	req *model.UpdateOwnedAgentRequest) (*model.AgentCompleteResponse, *tidcommon.ServiceError) {
+	req *tidagent.UpdateOwnedAgentRequest) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 	updated, svcErr := s.updateOwnedAgent(ctx, ownerID, agentID, kind, req)
 	s.publishAgentEvent(ctx, audit.EventAgentUpdate, audit.ActionUpdate, agentID, svcErr)
 	return updated, svcErr
@@ -485,7 +490,7 @@ func (s *agentService) UpdateOwnedAgent(ctx context.Context, ownerID, agentID st
 
 // updateOwnedAgent applies an owner's update to their agent without publishing its audit event.
 func (s *agentService) updateOwnedAgent(ctx context.Context, ownerID, agentID string, kind providers.AgentKind,
-	req *model.UpdateOwnedAgentRequest) (*model.AgentCompleteResponse, *tidcommon.ServiceError) {
+	req *tidagent.UpdateOwnedAgentRequest) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 	if req == nil || len(req.Attributes) == 0 || string(req.Attributes) == "null" || req.GrantTypes == nil ||
 		req.RedirectURIs == nil {
 		return nil, &ErrorInvalidRequestFormat
@@ -540,7 +545,7 @@ func (s *agentService) updateOwnedAgent(ctx context.Context, ownerID, agentID st
 	if svcErr != nil {
 		return nil, svcErr
 	}
-	resp := &model.AgentCompleteResponse{
+	resp := &tidagent.AgentCompleteResponse{
 		ID:                    full.ID,
 		OUID:                  full.OUID,
 		ProjectID:             full.ProjectID,
@@ -567,7 +572,7 @@ func (s *agentService) updateOwnedAgent(ctx context.Context, ownerID, agentID st
 // (resolveGrantTypes) for the agent's kind; an empty list leaves the agent with no grants, so it gets no tokens.
 // The stored key is carried over, since the update writes the certificate from the profile.
 func (s *agentService) ownedAgentOAuthUpdate(ctx context.Context, agentID, clientID string, kind providers.AgentKind,
-	req *model.UpdateOwnedAgentRequest,
+	req *tidagent.UpdateOwnedAgentRequest,
 ) (*inboundmodel.InboundClient, *providers.OAuthProfile, *tidcommon.ServiceError) {
 	storedClient, err := s.inboundClientService.GetInboundClientByEntityID(ctx, agentID)
 	if err != nil {
@@ -732,7 +737,7 @@ func (s *agentService) SuspendOwnedAgents(ctx context.Context, ownerID string,
 		return 0, nil
 	}
 	entities, err := s.entityService.GetEntityListBySystemAttributesAndOUIDs(ctx, providers.EntityCategoryAgent,
-		entity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{
+		tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{
 			fieldOwnerID: ownerID, fieldOwnerIsLocal: true, fieldKind: string(kind),
 		}}, []string{ouID}, serverconst.MaxCompositeStoreRecords, 0)
 	if err != nil {
@@ -791,7 +796,7 @@ func (s *agentService) SuspensionDependents(ctx context.Context, resourceType, i
 		return nil, nil
 	}
 	agents, err := s.entityService.GetEntityListBySystemAttributes(ctx, providers.EntityCategoryAgent,
-		entity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{
+		tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{
 			fieldOwnerID: id, fieldKind: string(providers.AgentKindPersonalAssistant),
 		}}, serverconst.MaxCompositeStoreRecords, 0)
 	if err != nil {
@@ -845,7 +850,7 @@ func (s *agentService) sharedReadOU(ctx context.Context, agentID, ownerOUID stri
 // organization unit only when no filter is given.
 func (s *agentService) GetAgentList(ctx context.Context, limit, offset int,
 	filters map[string]interface{}, includeDisplay bool) (
-	*model.AgentListResponse, *tidcommon.ServiceError) {
+	*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 	if svcErr := validatePaginationParams(limit, offset); svcErr != nil {
 		return nil, svcErr
 	}
@@ -896,7 +901,7 @@ func (s *agentService) GetAgentList(ctx context.Context, limit, offset int,
 // organization unit owns when the filter names one. A project that does not exist has none. A caller
 // limited to some organization units lists only the project's agents in those units.
 func (s *agentService) GetAgentListByProject(ctx context.Context, projectID string, limit, offset int,
-	filters map[string]interface{}, includeDisplay bool) (*model.AgentListResponse, *tidcommon.ServiceError) {
+	filters map[string]interface{}, includeDisplay bool) (*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 	if svcErr := validatePaginationParams(limit, offset); svcErr != nil {
 		return nil, svcErr
 	}
@@ -946,7 +951,7 @@ func (s *agentService) GetAgentListByProject(ctx context.Context, projectID stri
 // GetAgentListByOwner returns a paginated list of the agents the given entity owns, narrowed by the
 // attribute filters.
 func (s *agentService) GetAgentListByOwner(ctx context.Context, ownerID string, limit, offset int,
-	filters map[string]interface{}, includeDisplay bool) (*model.AgentListResponse, *tidcommon.ServiceError) {
+	filters map[string]interface{}, includeDisplay bool) (*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 	if ownerID == "" {
 		return nil, &ErrorInvalidFilter
 	}
@@ -962,7 +967,7 @@ func (s *agentService) GetAgentListByOwner(ctx context.Context, ownerID string, 
 	if err != nil || ouID != "" {
 		return nil, &ErrorInvalidFilter
 	}
-	query := entity.SystemAttributeQuery{
+	query := tidentity.SystemAttributeQuery{
 		SystemAttributes: map[string]interface{}{fieldOwnerID: ownerID},
 		Attributes:       filters,
 	}
@@ -971,8 +976,8 @@ func (s *agentService) GetAgentListByOwner(ctx context.Context, ownerID string, 
 
 // listAgentsBySystemAttributes returns a paginated list of the agents a system attribute query selects, from
 // the organization units the caller can list agents from.
-func (s *agentService) listAgentsBySystemAttributes(ctx context.Context, query entity.SystemAttributeQuery,
-	limit, offset int, includeDisplay bool, listQuery string) (*model.AgentListResponse, *tidcommon.ServiceError) {
+func (s *agentService) listAgentsBySystemAttributes(ctx context.Context, query tidentity.SystemAttributeQuery,
+	limit, offset int, includeDisplay bool, listQuery string) (*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 	accessible, svcErr := s.getAccessibleOUs(ctx)
 	if svcErr != nil {
 		return nil, svcErr
@@ -982,9 +987,9 @@ func (s *agentService) listAgentsBySystemAttributes(ctx context.Context, query e
 
 // listAgentsBySystemAttributesIn returns a paginated list of the agents a system attribute query selects, from the
 // given organization units.
-func (s *agentService) listAgentsBySystemAttributesIn(ctx context.Context, query entity.SystemAttributeQuery,
+func (s *agentService) listAgentsBySystemAttributesIn(ctx context.Context, query tidentity.SystemAttributeQuery,
 	accessible *sysauthz.AccessibleResources, limit, offset int, includeDisplay bool, listQuery string) (
-	*model.AgentListResponse, *tidcommon.ServiceError) {
+	*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 	var totalCount int
 	var entities []providers.Entity
 	var err error
@@ -1031,7 +1036,7 @@ func (s *agentService) getAccessibleOUs(ctx context.Context) (
 // listAccessibleAgentsInOU lists the agents of an organization unit the caller can list agents from.
 // An organization unit the caller cannot list agents from has none to show.
 func (s *agentService) listAccessibleAgentsInOU(ctx context.Context, ouID string, limit, offset int,
-	includeDisplay bool, listQuery string) (*model.AgentListResponse, *tidcommon.ServiceError) {
+	includeDisplay bool, listQuery string) (*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 	accessible, svcErr := s.getAccessibleOUs(ctx)
 	if svcErr != nil {
 		return nil, svcErr
@@ -1045,9 +1050,9 @@ func (s *agentService) listAccessibleAgentsInOU(ctx context.Context, ouID string
 
 // listAgentsInOU lists the agents an organization unit owns, followed by the ones shared into it.
 func (s *agentService) listAgentsInOU(ctx context.Context, ouID string, limit, offset int,
-	includeDisplay bool, listQuery string) (*model.AgentListResponse, *tidcommon.ServiceError) {
+	includeDisplay bool, listQuery string) (*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 	page, err := s.entityService.GetEntityPageInOU(
-		ctx, providers.EntityCategoryAgent, ouID, entity.OUEntityScopeAll, limit, offset, nil)
+		ctx, providers.EntityCategoryAgent, ouID, tidentity.OUEntityScopeAll, limit, offset, nil)
 	if err != nil {
 		s.logger.Error(ctx, "Failed to list agents in organization unit",
 			log.String("ouID", ouID), log.Error(err))
@@ -1066,7 +1071,7 @@ func (s *agentService) listAgentsInOU(ctx context.Context, ouID string, limit, o
 // listAllAgents retrieves agents without OU filtering.
 func (s *agentService) listAllAgents(ctx context.Context, limit, offset int,
 	filters map[string]interface{}, includeDisplay bool, listQuery string) (
-	*model.AgentListResponse, *tidcommon.ServiceError) {
+	*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 	totalCount, err := s.entityService.GetEntityListCount(ctx, providers.EntityCategoryAgent, filters)
 	if err != nil {
 		s.logger.Error(ctx, "Failed to get agent list count", log.Error(err))
@@ -1087,7 +1092,7 @@ func (s *agentService) listAllAgents(ctx context.Context, limit, offset int,
 // applied at the store layer so that page sizes and total counts remain correct.
 func (s *agentService) listAgentsByOUIDs(ctx context.Context, ouIDs []string, limit, offset int,
 	filters map[string]interface{}, includeDisplay bool, listQuery string) (
-	*model.AgentListResponse, *tidcommon.ServiceError) {
+	*tidagent.AgentListResponse, *tidcommon.ServiceError) {
 	if len(ouIDs) == 0 {
 		return s.buildListResponse(ctx, []providers.Entity{}, 0, 0, limit, offset, includeDisplay,
 			listQuery), nil
@@ -1113,7 +1118,7 @@ func (s *agentService) listAgentsByOUIDs(ctx context.Context, ouIDs []string, li
 
 // UpdateAgent applies a full-replacement update to the agent.
 func (s *agentService) UpdateAgent(ctx context.Context, agentID string,
-	req *model.UpdateAgentRequest) (*model.AgentCompleteResponse, *tidcommon.ServiceError) {
+	req *tidagent.UpdateAgentRequest) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 	updated, svcErr := s.updateAgent(ctx, agentID, req)
 	s.publishAgentEvent(ctx, audit.EventAgentUpdate, audit.ActionUpdate, agentID, svcErr)
 	return updated, svcErr
@@ -1121,7 +1126,7 @@ func (s *agentService) UpdateAgent(ctx context.Context, agentID string,
 
 // updateAgent applies a full-replacement update to the agent without publishing its audit event.
 func (s *agentService) updateAgent(ctx context.Context, agentID string,
-	req *model.UpdateAgentRequest) (*model.AgentCompleteResponse, *tidcommon.ServiceError) {
+	req *tidagent.UpdateAgentRequest) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 	if agentID == "" {
 		return nil, &ErrorMissingAgentID
 	}
@@ -1156,7 +1161,7 @@ func (s *agentService) updateAgent(ctx context.Context, agentID string,
 	}
 
 	// fail publishes a requested lifespan change as failed with the update.
-	fail := func(svcErr *tidcommon.ServiceError) (*model.AgentCompleteResponse, *tidcommon.ServiceError) {
+	fail := func(svcErr *tidcommon.ServiceError) (*tidagent.AgentCompleteResponse, *tidcommon.ServiceError) {
 		s.failLifespanUpdate(ctx, agentID, lifespan, svcErr)
 		return nil, svcErr
 	}
@@ -1470,7 +1475,7 @@ func (s *agentService) refuseCredentialAttributes(ctx context.Context, agentType
 	if len(attributes) == 0 {
 		return nil
 	}
-	credentialInfos, svcErr := s.entityTypeService.GetAttributes(ctx, entitytype.TypeCategoryAgent, agentType,
+	credentialInfos, svcErr := s.entityTypeService.GetAttributes(ctx, tidentitytype.TypeCategoryAgent, agentType,
 		entitytype.AttributeFilter{AllowCredential: true})
 	if svcErr != nil {
 		// An unknown type is reported by the checks that need it.
@@ -1500,7 +1505,7 @@ func (s *agentService) refuseCredentialAttributes(ctx context.Context, agentType
 // the new secret. That is the only time it can be read, since it is hashed when stored. The entity service
 // generates and stores it, revoking what the old secret issued.
 func (s *agentService) RegenerateAgentSecret(ctx context.Context, agentID string) (
-	*model.ClientSecretResponse, *tidcommon.ServiceError) {
+	*tidagent.ClientSecretResponse, *tidcommon.ServiceError) {
 	if agentID == "" {
 		return nil, &ErrorMissingAgentID
 	}
@@ -1516,7 +1521,7 @@ func (s *agentService) RegenerateAgentSecret(ctx context.Context, agentID string
 		return nil, svcErr
 	}
 	s.captureRegeneratedSecret(ctx, agentID, regenerated.ClientSecret)
-	return &model.ClientSecretResponse{ClientSecret: regenerated.ClientSecret,
+	return &tidagent.ClientSecretResponse{ClientSecret: regenerated.ClientSecret,
 		RevocationIncomplete: regenerated.RevocationError != nil, Revoked: regenerated.Revoked}, nil
 }
 
@@ -1585,7 +1590,7 @@ func (s *agentService) captureRegeneratedSecret(ctx context.Context, agentID, cl
 			log.MaskedString("agentID", agentID), log.Error(err))
 		return
 	}
-	s.captureValues(ctx, &model.AgentCompleteResponse{
+	s.captureValues(ctx, &tidagent.AgentCompleteResponse{
 		ID:         agentID,
 		OUID:       existing.OUID,
 		Type:       existing.Type,
@@ -1777,7 +1782,7 @@ func (s *agentService) publishAgentEvent(ctx context.Context, name string, actio
 // named by its handle, which is what agents hold, while the dependencies reported for it carry the
 // agents' IDs. The number of referencing entities is bounded by MaxCompositeStoreRecords.
 func (s *agentService) GetResourceDependencies(
-	ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error) {
 	switch resourceType {
 	case resourcedependency.ResourceTypeUser:
 		return s.getAgentsByOwner(ctx, id)
@@ -1793,7 +1798,7 @@ func (s *agentService) GetResourceDependencies(
 // and the agents that allow it to sign in, since a deleted handle could be recreated in another
 // organization unit and inherit the allowance. An agent that does both is listed once.
 func (s *agentService) getAgentTypeUsages(
-	ctx context.Context, agentType string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, agentType string) ([]tidservices.ResourceDependency, error) {
 	usages, err := s.getAgentsByType(ctx, agentType)
 	if err != nil {
 		return nil, err
@@ -1819,7 +1824,7 @@ func (s *agentService) getAgentTypeUsages(
 // getAgentsByReference returns the agents whose inbound client references the resource, reported with
 // the given behavior on delete.
 func (s *agentService) getAgentsByReference(ctx context.Context, resourceType, id, behavior string) (
-	[]resourcedependency.ResourceDependency, error) {
+	[]tidservices.ResourceDependency, error) {
 	ids, _, err := s.inboundClientService.GetEntityIDsByReference(
 		ctx, resourceType, id, serverconst.MaxCompositeStoreRecords, 0)
 	if err != nil {
@@ -1827,7 +1832,7 @@ func (s *agentService) getAgentsByReference(ctx context.Context, resourceType, i
 		return nil, err
 	}
 	if len(ids) == 0 {
-		return []resourcedependency.ResourceDependency{}, nil
+		return []tidservices.ResourceDependency{}, nil
 	}
 
 	entities, err := s.entityService.GetEntitiesByIDs(ctx, ids)
@@ -1837,13 +1842,13 @@ func (s *agentService) getAgentsByReference(ctx context.Context, resourceType, i
 	}
 
 	displayPaths := s.resolveDisplayPaths(ctx, entityTypes(entities))
-	usages := make([]resourcedependency.ResourceDependency, 0, len(entities))
+	usages := make([]tidservices.ResourceDependency, 0, len(entities))
 	for _, e := range entities {
 		// Applications and agents share the inbound-client store; only report agents.
 		if e.Category != providers.EntityCategoryAgent {
 			continue
 		}
-		usages = append(usages, resourcedependency.ResourceDependency{
+		usages = append(usages, tidservices.ResourceDependency{
 			ResourceType:     resourcedependency.ResourceTypeAgent,
 			ID:               e.ID,
 			DisplayName:      sysutils.ResolveDisplay(e.ID, e.Type, e.Attributes, displayPaths),
@@ -1856,9 +1861,9 @@ func (s *agentService) getAgentsByReference(ctx context.Context, resourceType, i
 // getAgentsByOwner returns the agents that list the given user as their owner, found through the owner
 // in the agents' system attributes. The number of agents returned is bounded by MaxCompositeStoreRecords.
 func (s *agentService) getAgentsByOwner(
-	ctx context.Context, ownerID string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, ownerID string) ([]tidservices.ResourceDependency, error) {
 	entities, err := s.entityService.GetEntityListBySystemAttributes(ctx, providers.EntityCategoryAgent,
-		entity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{fieldOwnerID: ownerID}},
+		tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{fieldOwnerID: ownerID}},
 		serverconst.MaxCompositeStoreRecords, 0)
 	if err != nil {
 		s.logger.Error(ctx, "Failed to list agents", log.Error(err))
@@ -1866,7 +1871,7 @@ func (s *agentService) getAgentsByOwner(
 	}
 
 	displayPaths := s.resolveDisplayPaths(ctx, entityTypes(entities))
-	usages := make([]resourcedependency.ResourceDependency, 0)
+	usages := make([]tidservices.ResourceDependency, 0)
 	for _, e := range entities {
 		// Only a local owner is an entity of this deployment whose deletion an agent can block.
 		if owner := readSystemAttributes(e.SystemAttributes).Owner; owner == nil || !owner.Local() {
@@ -1878,7 +1883,7 @@ func (s *agentService) getAgentsByOwner(
 		if s.deletedWithOwner(&e) {
 			behavior = resourcedependency.BehaviorCascade
 		}
-		usages = append(usages, resourcedependency.ResourceDependency{
+		usages = append(usages, tidservices.ResourceDependency{
 			ResourceType:     resourcedependency.ResourceTypeAgent,
 			ID:               e.ID,
 			DisplayName:      sysutils.ResolveDisplay(e.ID, e.Type, e.Attributes, displayPaths),
@@ -1892,7 +1897,7 @@ func (s *agentService) getAgentsByOwner(
 // unit, so each blocks the organization unit's deletion. The number of agents returned is bounded by
 // MaxCompositeStoreRecords.
 func (s *agentService) getAgentsInOU(
-	ctx context.Context, ouID string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, ouID string) ([]tidservices.ResourceDependency, error) {
 	entities, err := s.entityService.GetEntityListByOUIDs(
 		ctx, providers.EntityCategoryAgent, []string{ouID}, serverconst.MaxCompositeStoreRecords, 0, nil)
 	if err != nil {
@@ -1901,9 +1906,9 @@ func (s *agentService) getAgentsInOU(
 	}
 
 	displayPaths := s.resolveDisplayPaths(ctx, entityTypes(entities))
-	usages := make([]resourcedependency.ResourceDependency, 0, len(entities))
+	usages := make([]tidservices.ResourceDependency, 0, len(entities))
 	for _, e := range entities {
-		usages = append(usages, resourcedependency.ResourceDependency{
+		usages = append(usages, tidservices.ResourceDependency{
 			ResourceType:     resourcedependency.ResourceTypeAgent,
 			ID:               e.ID,
 			DisplayName:      sysutils.ResolveDisplay(e.ID, e.Type, e.Attributes, displayPaths),
@@ -1917,7 +1922,7 @@ func (s *agentService) getAgentsInOU(
 // type, so each blocks the agent type's deletion. The number of agents returned is bounded by
 // MaxCompositeStoreRecords.
 func (s *agentService) getAgentsByType(
-	ctx context.Context, agentType string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, agentType string) ([]tidservices.ResourceDependency, error) {
 	entities, err := s.entityService.GetEntityListByType(ctx, providers.EntityCategoryAgent, agentType,
 		serverconst.MaxCompositeStoreRecords)
 	if err != nil {
@@ -1925,13 +1930,13 @@ func (s *agentService) getAgentsByType(
 		return nil, err
 	}
 	if len(entities) == 0 {
-		return []resourcedependency.ResourceDependency{}, nil
+		return []tidservices.ResourceDependency{}, nil
 	}
 
 	displayPaths := s.resolveDisplayPaths(ctx, []string{agentType})
-	usages := make([]resourcedependency.ResourceDependency, 0, len(entities))
+	usages := make([]tidservices.ResourceDependency, 0, len(entities))
 	for _, e := range entities {
-		usages = append(usages, resourcedependency.ResourceDependency{
+		usages = append(usages, tidservices.ResourceDependency{
 			ResourceType:     resourcedependency.ResourceTypeAgent,
 			ID:               e.ID,
 			DisplayName:      sysutils.ResolveDisplay(e.ID, e.Type, e.Attributes, displayPaths),
@@ -1958,7 +1963,7 @@ func (s *agentService) CascadeDeleteDependencies(ctx context.Context, resourceTy
 		return 0, nil
 	}
 	entities, err := s.entityService.GetEntityListBySystemAttributes(ctx, providers.EntityCategoryAgent,
-		entity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{fieldOwnerID: id}},
+		tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{fieldOwnerID: id}},
 		serverconst.MaxCompositeStoreRecords, 0)
 	if err != nil {
 		return 0, fmt.Errorf("failed to list the user's agents: %w", err)
@@ -1984,7 +1989,7 @@ func (s *agentService) CascadeDeleteDependencies(ctx context.Context, resourceTy
 
 // GetAgentGroups returns the groups the agent belongs to.
 func (s *agentService) GetAgentGroups(ctx context.Context, agentID string, limit, offset int) (
-	*model.AgentGroupListResponse, *tidcommon.ServiceError) {
+	*tidagent.AgentGroupListResponse, *tidcommon.ServiceError) {
 	if agentID == "" {
 		return nil, &ErrorMissingAgentID
 	}
@@ -2027,12 +2032,12 @@ func (s *agentService) GetAgentGroups(ctx context.Context, agentID string, limit
 		return nil, &tidcommon.InternalServerError
 	}
 
-	out := make([]model.AgentGroup, 0, len(groups))
+	out := make([]tidagent.AgentGroup, 0, len(groups))
 	for _, g := range groups {
-		out = append(out, model.AgentGroup{ID: g.ID, Name: g.Name, OUID: g.OUID})
+		out = append(out, tidagent.AgentGroup{ID: g.ID, Name: g.Name, OUID: g.OUID})
 	}
 
-	resp := &model.AgentGroupListResponse{
+	resp := &tidagent.AgentGroupListResponse{
 		TotalResults: totalCount,
 		StartIndex:   offset + 1,
 		Count:        len(out),
@@ -2046,7 +2051,7 @@ func (s *agentService) GetAgentGroups(ctx context.Context, agentID string, limit
 // GetAgentRoles returns the roles assigned to the agent, either directly or through its
 // group memberships.
 func (s *agentService) GetAgentRoles(ctx context.Context, agentID string, limit, offset int) (
-	*model.AgentRoleListResponse, *tidcommon.ServiceError) {
+	*tidagent.AgentRoleListResponse, *tidcommon.ServiceError) {
 	if agentID == "" {
 		return nil, &ErrorMissingAgentID
 	}
@@ -2112,7 +2117,7 @@ func (s *agentService) GetAgentRoles(ctx context.Context, agentID string, limit,
 	}
 	page := roles[offset:end]
 
-	resp := &model.AgentRoleListResponse{
+	resp := &tidagent.AgentRoleListResponse{
 		TotalResults: totalCount,
 		StartIndex:   offset + 1,
 		Count:        len(page),
@@ -2337,7 +2342,7 @@ func (s *agentService) validateOrganizationUnitForAgentType(
 	ctx context.Context, agentType, ouID string,
 ) *tidcommon.ServiceError {
 	entityType, svcErr := s.entityTypeService.GetEntityTypeByHandle(security.WithRuntimeContext(ctx),
-		entitytype.TypeCategoryAgent, agentType)
+		tidentitytype.TypeCategoryAgent, agentType)
 	if svcErr != nil {
 		if svcErr.Code == entitytype.ErrorEntityTypeNotFound.Code {
 			return &ErrorAgentTypeNotFound
@@ -2369,7 +2374,7 @@ func (s *agentService) validateOrganizationUnitForAgentType(
 // caller cannot read is reported the way an unknown type is, so the check reveals nothing about agent types
 // out of the caller's reach.
 func (s *agentService) agentTypeMisplacementError(ctx context.Context, agentType string) *tidcommon.ServiceError {
-	_, svcErr := s.entityTypeService.GetEntityTypeByHandle(ctx, entitytype.TypeCategoryAgent, agentType)
+	_, svcErr := s.entityTypeService.GetEntityTypeByHandle(ctx, tidentitytype.TypeCategoryAgent, agentType)
 	if svcErr == nil {
 		return &ErrorOrganizationUnitMismatch
 	}
@@ -2415,7 +2420,7 @@ func (s *agentService) validateProjectOU(ctx context.Context, projectID, ouID st
 // resolveUpdateOUID picks the organization unit and project for an update: the requested ones, or the
 // existing ones the request leaves out. The organization unit must belong to the project.
 func (s *agentService) resolveUpdateOUID(
-	ctx context.Context, req *model.UpdateAgentRequest, existingOUID, existingProjectID string,
+	ctx context.Context, req *tidagent.UpdateAgentRequest, existingOUID, existingProjectID string,
 ) (string, string, *tidcommon.ServiceError) {
 	if req.OUID == "" && req.OUHandle != "" {
 		ou, ouSvcErr := s.ouService.GetOrganizationUnitByPath(ctx, req.OUHandle)
@@ -2820,7 +2825,7 @@ func (s *agentService) createInboundForAgent(ctx context.Context, agentID string
 
 // reconcileInboundForUpdate creates, updates, or removes the inbound client row and returns the mutated structs.
 func (s *agentService) reconcileInboundForUpdate(ctx context.Context, agentID string,
-	req *model.UpdateAgentRequest, clientID, clientSecret string,
+	req *tidagent.UpdateAgentRequest, clientID, clientSecret string,
 ) (inboundmodel.InboundClient, *providers.OAuthProfile, *tidcommon.ServiceError) {
 	wantsInbound := updateNeedsInboundClient(req)
 
@@ -2896,12 +2901,12 @@ func (s *agentService) reconcileInboundForUpdate(ctx context.Context, agentID st
 
 // composeGetResponse builds the GET response by loading inbound client, OAuth profile, and certificates for the entity.
 func (s *agentService) composeGetResponse(ctx context.Context, e *providers.Entity) (
-	*model.AgentGetResponse, *tidcommon.ServiceError) {
+	*tidagent.AgentGetResponse, *tidcommon.ServiceError) {
 	sysAttrs := readSystemAttributes(e.SystemAttributes)
 	clientID := sysAttrs.ClientID
 
 	access := s.governance.ReadEntityAccess(ctx, *e)
-	resp := &model.AgentGetResponse{
+	resp := &tidagent.AgentGetResponse{
 		ID:          e.ID,
 		OUID:        e.OUID,
 		OUHandle:    e.OUHandle,
@@ -2981,7 +2986,7 @@ func (s *agentService) authorizeUpdate(ctx context.Context, existing *providers.
 
 // authorizeUpdateRequest checks the caller may update the agent and that the update names no credential.
 func (s *agentService) authorizeUpdateRequest(ctx context.Context, existing *providers.Entity, agentID string,
-	req *model.UpdateAgentRequest) *tidcommon.ServiceError {
+	req *tidagent.UpdateAgentRequest) *tidcommon.ServiceError {
 	if svcErr := s.authorizeUpdate(ctx, existing, agentID); svcErr != nil {
 		return svcErr
 	}
@@ -3013,18 +3018,18 @@ func (s *agentService) refuseManaged(ctx context.Context, agentID string) *tidco
 
 // The first ownedCount entities are owned by the listed organization unit and the rest are shared into it.
 func (s *agentService) buildListResponse(ctx context.Context, entities []providers.Entity,
-	ownedCount, totalCount, limit, offset int, includeDisplay bool, listQuery string) *model.AgentListResponse {
+	ownedCount, totalCount, limit, offset int, includeDisplay bool, listQuery string) *tidagent.AgentListResponse {
 	logoByID := s.agentLogoMap(ctx, entities)
 	// One read for the page, so the policy resolves once.
 	reads := s.governance.ReadAccess(ctx, entities)
-	agents := make([]model.BasicAgentResponse, 0, len(entities))
+	agents := make([]tidagent.BasicAgentResponse, 0, len(entities))
 	now := time.Now()
 	for i := range entities {
 		e := &entities[i]
 		sysAttrs := readSystemAttributes(e.SystemAttributes)
 		owned := i < ownedCount
 		validUntil, lifespan := lifespanView(storedLifespanEnd(e.SystemAttributes), now)
-		agents = append(agents, model.BasicAgentResponse{
+		agents = append(agents, tidagent.BasicAgentResponse{
 			ID:          e.ID,
 			OUID:        e.OUID,
 			OUHandle:    e.OUHandle,
@@ -3057,13 +3062,13 @@ func (s *agentService) buildListResponse(ctx context.Context, entities []provide
 	}
 
 	if err := managedresource.MarkDeployed(ctx, s.managed, agents,
-		func(a *model.BasicAgentResponse) string { return a.ID },
-		func(a *model.BasicAgentResponse) { a.IsReadOnly = true }, managedresource.TypeAgent); err != nil {
+		func(a *tidagent.BasicAgentResponse) string { return a.ID },
+		func(a *tidagent.BasicAgentResponse) { a.IsReadOnly = true }, managedresource.TypeAgent); err != nil {
 		// Every write to such an agent is refused whatever the list says, so it is served without the flag.
 		s.logger.Error(ctx, "Failed to read which agents a control plane deployed", log.Error(err))
 	}
 
-	return &model.AgentListResponse{
+	return &tidagent.AgentListResponse{
 		TotalResults: totalCount,
 		StartIndex:   offset + 1,
 		Count:        len(agents),
@@ -3084,7 +3089,7 @@ func (s *agentService) lookupOUHandle(ctx context.Context, ouID string) string {
 }
 
 // populateOUHandleForGet resolves and sets OUHandle on a single-agent GET response; silently skips on lookup failure.
-func (s *agentService) populateOUHandleForGet(ctx context.Context, resp *model.AgentGetResponse) {
+func (s *agentService) populateOUHandleForGet(ctx context.Context, resp *tidagent.AgentGetResponse) {
 	if resp.OUID == "" || resp.OUHandle != "" {
 		return
 	}
@@ -3092,7 +3097,7 @@ func (s *agentService) populateOUHandleForGet(ctx context.Context, resp *model.A
 }
 
 // populateOUHandleForComplete sets OUHandle on a complete-agent response; silently skips on lookup failure.
-func (s *agentService) populateOUHandleForComplete(ctx context.Context, resp *model.AgentCompleteResponse) {
+func (s *agentService) populateOUHandleForComplete(ctx context.Context, resp *tidagent.AgentCompleteResponse) {
 	if resp.OUID == "" {
 		return
 	}
@@ -3100,7 +3105,7 @@ func (s *agentService) populateOUHandleForComplete(ctx context.Context, resp *mo
 }
 
 // populateOUHandlesForList batch-resolves OU handles for a list of agents, filling in OUHandle where available.
-func (s *agentService) populateOUHandlesForList(ctx context.Context, agents []model.BasicAgentResponse) {
+func (s *agentService) populateOUHandlesForList(ctx context.Context, agents []tidagent.BasicAgentResponse) {
 	if len(agents) == 0 {
 		return
 	}
@@ -3150,7 +3155,7 @@ func needsInboundClient(agent *providers.Agent) bool {
 }
 
 // updateNeedsInboundClient reports whether an update request contains any inbound auth field requiring a client row.
-func updateNeedsInboundClient(req *model.UpdateAgentRequest) bool {
+func updateNeedsInboundClient(req *tidagent.UpdateAgentRequest) bool {
 	if req == nil {
 		return false
 	}
@@ -3332,7 +3337,7 @@ func readSystemAttributes(raw json.RawMessage) model.AgentSystemAttributes {
 // systemAttributeQuery returns the lookup for a filter on the kind or the owner, which are matched against the
 // agents' system attributes, the owner by its ID, with the rest of the filter on the schema attributes. It
 // returns nil for a filter on schema attributes only.
-func systemAttributeQuery(filters map[string]interface{}) *entity.SystemAttributeQuery {
+func systemAttributeQuery(filters map[string]interface{}) *tidentity.SystemAttributeQuery {
 	sysAttrs := map[string]interface{}{}
 	attrs := map[string]interface{}{}
 	for key, value := range filters {
@@ -3348,13 +3353,13 @@ func systemAttributeQuery(filters map[string]interface{}) *entity.SystemAttribut
 	if len(sysAttrs) == 0 {
 		return nil
 	}
-	return &entity.SystemAttributeQuery{SystemAttributes: sysAttrs, Attributes: attrs}
+	return &tidentity.SystemAttributeQuery{SystemAttributes: sysAttrs, Attributes: attrs}
 }
 
 // resolveDisplayPaths resolves the display attribute path of each given agent type.
 func (s *agentService) resolveDisplayPaths(ctx context.Context, agentTypes []string) map[string]string {
 	return entitytype.ResolveDisplayAttributePaths(
-		ctx, entitytype.TypeCategoryAgent, agentTypes, s.entityTypeService, s.logger)
+		ctx, tidentitytype.TypeCategoryAgent, agentTypes, s.entityTypeService, s.logger)
 }
 
 // entityTypes returns the type name of each entity.
@@ -3532,15 +3537,15 @@ func buildCompleteResponse(agentID string, owner *providers.AgentOwner,
 	themeID, layoutID string, assertion *inboundmodel.AssertionConfig,
 	loginConsent *inboundmodel.LoginConsentConfig, allowedUserTypes, allowedAgentTypes []string,
 	inboundAuthConfig []providers.InboundAuthConfigWithSecret,
-) *model.AgentCompleteResponse {
-	resp := &model.AgentCompleteResponse{
+) *tidagent.AgentCompleteResponse {
+	resp := &tidagent.AgentCompleteResponse{
 		ID:          agentID,
 		Type:        agentType,
 		Description: description,
 		LogoURL:     logoURL,
 		Owner:       owner,
 		Attributes:  attributes,
-		InboundAuthProfileReq: inboundmodel.InboundAuthProfileReq{
+		InboundAuthProfileReq: tidinboundclient.InboundAuthProfileReq{
 			AuthFlowID:                authFlowID,
 			RegistrationFlowID:        regFlowID,
 			IsRegistrationFlowEnabled: isRegEnabled,

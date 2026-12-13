@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
@@ -36,7 +37,7 @@ func newNotificationTemplateHandler(
 // HandleTemplateListRequest handles GET /notification-templates/{channel}/templates.
 func (h *notificationTemplateHandler) HandleTemplateListRequest(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	channel := ChannelType(r.PathValue("channel"))
+	channel := tidnotificationtemplate.ChannelType(r.PathValue("channel"))
 
 	limit, offset, svcErr := parsePaginationParams(r.URL.Query())
 	if svcErr != nil {
@@ -45,7 +46,7 @@ func (h *notificationTemplateHandler) HandleTemplateListRequest(w http.ResponseW
 	}
 
 	// With a project, the list is of the project's templates. Without one, it is of every template.
-	var list *TemplateListResponse
+	var list *tidnotificationtemplate.TemplateListResponse
 	if query := r.URL.Query(); query.Has(projectQueryParam) {
 		list, svcErr = h.service.ListTemplatesByProject(ctx, channel,
 			sysutils.SanitizeString(query.Get(projectQueryParam)), limit, offset)
@@ -90,9 +91,9 @@ func parsePaginationParams(query url.Values) (int, int, *tidcommon.ServiceError)
 // HandleTemplatePostRequest handles POST /notification-templates/{channel}/templates.
 func (h *notificationTemplateHandler) HandleTemplatePostRequest(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	channel := ChannelType(r.PathValue("channel"))
+	channel := tidnotificationtemplate.ChannelType(r.PathValue("channel"))
 
-	request, err := sysutils.DecodeJSONBody[CreateTemplateRequest](r)
+	request, err := sysutils.DecodeJSONBody[tidnotificationtemplate.CreateTemplateRequest](r)
 	if err != nil {
 		handleError(ctx, w, &ErrorInvalidTemplateData)
 		return
@@ -113,7 +114,7 @@ func (h *notificationTemplateHandler) HandleTemplatePostRequest(w http.ResponseW
 // HandleTemplateGetRequest handles GET /notification-templates/{channel}/templates/{id}.
 func (h *notificationTemplateHandler) HandleTemplateGetRequest(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	channel := ChannelType(r.PathValue("channel"))
+	channel := tidnotificationtemplate.ChannelType(r.PathValue("channel"))
 	id := r.PathValue("id")
 
 	template, svcErr := h.service.GetTemplate(ctx, channel, id)
@@ -129,10 +130,10 @@ func (h *notificationTemplateHandler) HandleTemplateGetRequest(w http.ResponseWr
 // HandleTemplatePutRequest handles PUT /notification-templates/{channel}/templates/{id}.
 func (h *notificationTemplateHandler) HandleTemplatePutRequest(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	channel := ChannelType(r.PathValue("channel"))
+	channel := tidnotificationtemplate.ChannelType(r.PathValue("channel"))
 	id := r.PathValue("id")
 
-	request, err := sysutils.DecodeJSONBody[UpdateTemplateRequest](r)
+	request, err := sysutils.DecodeJSONBody[tidnotificationtemplate.UpdateTemplateRequest](r)
 	if err != nil {
 		handleError(ctx, w, &ErrorInvalidTemplateData)
 		return
@@ -152,7 +153,7 @@ func (h *notificationTemplateHandler) HandleTemplatePutRequest(w http.ResponseWr
 // HandleTemplateDeleteRequest handles DELETE /notification-templates/{channel}/templates/{id}.
 func (h *notificationTemplateHandler) HandleTemplateDeleteRequest(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	channel := ChannelType(r.PathValue("channel"))
+	channel := tidnotificationtemplate.ChannelType(r.PathValue("channel"))
 	id := r.PathValue("id")
 
 	svcErr := h.service.DeleteTemplate(ctx, channel, id)

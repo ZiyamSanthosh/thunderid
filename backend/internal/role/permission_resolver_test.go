@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -41,7 +43,7 @@ func TestResolveForEntity(t *testing.T) {
 		entitySvc.EXPECT().GetTransitiveEntityGroups(ctx, "david").
 			Return([]providers.EntityGroup{{ID: "grpA"}, {ID: "grpB"}}, nil).Once()
 		roleSvc.EXPECT().GetUsablePermissions(ctx, "david", []string{"grpA", "grpB"}).
-			Return(security.PermissionSet{testRSSystem: {"system:group"}}, nil).Once()
+			Return(tidservices.PermissionSet{testRSSystem: {"system:group"}}, nil).Once()
 		resolver := NewEffectivePermissionResolver(roleSvc, nil, entitySvc, nil)
 
 		result, err := resolver.ResolveForEntity(ctx, "david")
@@ -56,7 +58,7 @@ func TestResolveForEntity(t *testing.T) {
 		entitySvc.EXPECT().GetTransitiveEntityGroups(ctx, "loner").
 			Return([]providers.EntityGroup{}, nil).Once()
 		roleSvc.EXPECT().GetUsablePermissions(ctx, "loner", []string{}).
-			Return(security.PermissionSet{}, nil).Once()
+			Return(tidservices.PermissionSet{}, nil).Once()
 		resolver := NewEffectivePermissionResolver(roleSvc, nil, entitySvc, nil)
 
 		result, err := resolver.ResolveForEntity(ctx, "loner")
@@ -102,7 +104,7 @@ func TestGetEntityPermissions(t *testing.T) {
 	entitySvc.EXPECT().GetTransitiveEntityGroups(ctx, "david").
 		Return([]providers.EntityGroup{{ID: "grpA"}}, nil).Once()
 	roleSvc.EXPECT().GetUsablePermissions(ctx, "david", []string{"grpA"}).
-		Return(security.PermissionSet{testRSSystem: {"system:group"}}, nil).Once()
+		Return(tidservices.PermissionSet{testRSSystem: {"system:group"}}, nil).Once()
 	var provider providers.PermissionProvider = NewEffectivePermissionResolver(roleSvc, nil, entitySvc, nil)
 
 	result, err := provider.GetEntityPermissions(ctx, "david")
@@ -128,7 +130,7 @@ func TestResolveHeldByEntity(t *testing.T) {
 		entitySvc.EXPECT().GetTransitiveEntityGroups(ctx, "david").
 			Return([]providers.EntityGroup{{ID: "grpA"}}, nil).Once()
 		roleSvc.EXPECT().GetAllPermissions(ctx, "david", []string{"grpA"}).
-			Return(security.PermissionSet{testRSPayroll: {"payroll:write"}}, nil).Once()
+			Return(tidservices.PermissionSet{testRSPayroll: {"payroll:write"}}, nil).Once()
 		resolver := NewEffectivePermissionResolver(roleSvc, nil, entitySvc, nil)
 
 		result, err := resolver.ResolveHeldByEntity(ctx, "david")
@@ -172,7 +174,7 @@ func TestResolveForGroup(t *testing.T) {
 			Return([]string{"middleGroup", "librarianGroup"}, nil).Once()
 		roleSvc.EXPECT().GetAllPermissions(ctx, "",
 			[]string{"innerGroup", "middleGroup", "librarianGroup"}).
-			Return(security.PermissionSet{testRSSystem: {"system:user"}}, nil).Once()
+			Return(tidservices.PermissionSet{testRSSystem: {"system:user"}}, nil).Once()
 		resolver := NewEffectivePermissionResolver(roleSvc, groupSvc, nil, nil)
 
 		result, err := resolver.ResolveForGroup(ctx, "innerGroup")
@@ -188,7 +190,7 @@ func TestResolveForGroup(t *testing.T) {
 		groupSvc.EXPECT().GetTransitiveAncestorGroups(ctx, "topGroup").
 			Return([]string{}, nil).Once()
 		roleSvc.EXPECT().GetAllPermissions(ctx, "", []string{"topGroup"}).
-			Return(security.PermissionSet{testRSSystem: {"system"}}, nil).Once()
+			Return(tidservices.PermissionSet{testRSSystem: {"system"}}, nil).Once()
 		resolver := NewEffectivePermissionResolver(roleSvc, groupSvc, nil, nil)
 
 		result, err := resolver.ResolveForGroup(ctx, "topGroup")
@@ -203,7 +205,7 @@ func TestResolveForGroup(t *testing.T) {
 		roleSvc := NewRoleServiceInterfaceMock(t)
 		groupSvc.EXPECT().GetTransitiveAncestorGroups(ctx, "grp1").Return([]string{}, nil).Once()
 		roleSvc.EXPECT().GetAllPermissions(ctx, "", []string{"grp1"}).
-			Return(security.PermissionSet{}, nil).Once()
+			Return(tidservices.PermissionSet{}, nil).Once()
 		resolver := NewEffectivePermissionResolver(roleSvc, groupSvc, nil, nil)
 
 		_, err := resolver.ResolveForGroup(ctx, "grp1")
@@ -257,9 +259,9 @@ func TestResolveForRole(t *testing.T) {
 
 	t.Run("GroupsPermissionsByResourceServer", func(t *testing.T) {
 		roleSvc := NewRoleServiceInterfaceMock(t)
-		roleSvc.EXPECT().GetRoleWithPermissions(inRuntimeContext, "librarian").Return(&RoleWithPermissions{
+		roleSvc.EXPECT().GetRoleWithPermissions(inRuntimeContext, "librarian").Return(&tidrole.RoleWithPermissions{
 			ID: "librarian",
-			Permissions: []ResourcePermissions{
+			Permissions: []tidrole.ResourcePermissions{
 				{ResourceServerID: testRSSystem, Permissions: []string{"system:user", "system:group"}},
 				{ResourceServerID: testRSPayroll, Permissions: []string{"payroll:read"}},
 			},
@@ -275,9 +277,9 @@ func TestResolveForRole(t *testing.T) {
 
 	t.Run("RoleWithNoPermissions", func(t *testing.T) {
 		roleSvc := NewRoleServiceInterfaceMock(t)
-		roleSvc.EXPECT().GetRoleWithPermissions(inRuntimeContext, "empty").Return(&RoleWithPermissions{
+		roleSvc.EXPECT().GetRoleWithPermissions(inRuntimeContext, "empty").Return(&tidrole.RoleWithPermissions{
 			ID:          "empty",
-			Permissions: []ResourcePermissions{},
+			Permissions: []tidrole.ResourcePermissions{},
 		}, nil).Once()
 		resolver := NewEffectivePermissionResolver(roleSvc, nil, nil, nil)
 
@@ -341,8 +343,8 @@ func TestResolveDelimiters(t *testing.T) {
 				Return(tc.server, tc.svcErr).Once()
 			resolver := NewEffectivePermissionResolver(nil, nil, nil, resources)
 			delimiters := resolver.ResolveDelimiters(ctx, []string{"api"})
-			allowed := security.Covers(security.PermissionSet{"api": {"reservations"}},
-				security.PermissionSet{"api": {tc.permission}}, delimiters)
+			allowed := security.Covers(tidservices.PermissionSet{"api": {"reservations"}},
+				tidservices.PermissionSet{"api": {tc.permission}}, delimiters)
 			assert.Equal(t, tc.allowed, allowed)
 		})
 	}

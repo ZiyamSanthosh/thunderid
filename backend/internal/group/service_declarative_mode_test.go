@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -59,7 +60,7 @@ func TestDeclarativeModeGroupServiceTestSuite(t *testing.T) {
 
 // CreateGroup must be rejected immediately in declarative-only mode without touching the store.
 func (suite *DeclarativeModeGroupServiceTestSuite) TestCreateGroup_FailsInDeclarativeMode() {
-	request := CreateGroupRequest{Name: "test-group", OUID: "ou-1"}
+	request := tidgroup.CreateGroupRequest{Name: "test-group", OUID: "ou-1"}
 
 	grp, err := suite.service.CreateGroup(suite.ctx, request)
 
@@ -73,7 +74,7 @@ func (suite *DeclarativeModeGroupServiceTestSuite) TestCreateGroup_FailsInDeclar
 func (suite *DeclarativeModeGroupServiceTestSuite) TestUpdateGroup_FailsWhenDeclarative() {
 	suite.store.On("IsGroupDeclarative", suite.ctx, "group-1").Return(true, nil).Once()
 
-	request := UpdateGroupRequest{Name: "updated-name", OUID: "ou-1"}
+	request := tidgroup.UpdateGroupRequest{Name: "updated-name", OUID: "ou-1"}
 	grp, err := suite.service.UpdateGroup(suite.ctx, "group-1", request)
 
 	suite.NotNil(err)
@@ -94,7 +95,7 @@ func (suite *DeclarativeModeGroupServiceTestSuite) TestUpdateGroup_ProceedsWhenM
 		Return(nil).Maybe()
 	suite.store.On("UpdateGroup", mock.Anything, mock.Anything).Return(nil).Once()
 
-	request := UpdateGroupRequest{Name: "updated-name", OUID: "ou-1"}
+	request := tidgroup.UpdateGroupRequest{Name: "updated-name", OUID: "ou-1"}
 	grp, err := suite.service.UpdateGroup(suite.ctx, "group-1", request)
 
 	suite.Nil(err)
@@ -117,20 +118,20 @@ func (suite *DeclarativeModeGroupServiceTestSuite) TestDeleteGroup_FailsWhenDecl
 func (suite *DeclarativeModeGroupServiceTestSuite) TestGroupMemberMutations_AllowedForDeclarativeGroup() {
 	cases := []struct {
 		name   string
-		invoke func(members []Member) (*Group, *tidcommon.ServiceError)
+		invoke func(members []tidgroup.Member) (*tidgroup.Group, *tidcommon.ServiceError)
 		method string
 	}{
 		{
 			name:   "AddGroupMembers",
 			method: "AddGroupMembers",
-			invoke: func(m []Member) (*Group, *tidcommon.ServiceError) {
+			invoke: func(m []tidgroup.Member) (*tidgroup.Group, *tidcommon.ServiceError) {
 				return suite.service.AddGroupMembers(suite.ctx, "group-1", m)
 			},
 		},
 		{
 			name:   "RemoveGroupMembers",
 			method: "RemoveGroupMembers",
-			invoke: func(m []Member) (*Group, *tidcommon.ServiceError) {
+			invoke: func(m []tidgroup.Member) (*tidgroup.Group, *tidcommon.ServiceError) {
 				return suite.service.RemoveGroupMembers(suite.ctx, "group-1", m)
 			},
 		},
@@ -140,7 +141,7 @@ func (suite *DeclarativeModeGroupServiceTestSuite) TestGroupMemberMutations_Allo
 		suite.Run(tc.name, func() {
 			suite.SetupTest()
 			grpDAO := GroupDAO{ID: "group-1", Name: "Admins", OUID: "ou-1"}
-			normalizedMembers := []Member{{ID: "user-1", Type: memberTypeEntity}}
+			normalizedMembers := []tidgroup.Member{{ID: "user-1", Type: tidgroup.MemberTypeEntity}}
 
 			suite.store.On("GetGroup", mock.Anything, "group-1").Return(grpDAO, nil)
 			suite.entityService.On("GetEntitiesByIDs", mock.Anything, []string{"user-1"}).
@@ -149,7 +150,7 @@ func (suite *DeclarativeModeGroupServiceTestSuite) TestGroupMemberMutations_Allo
 			suite.store.On("IsGroupDeclarative", mock.Anything, "group-1").Return(true, nil).Maybe()
 			suite.store.On("IsGroupMemberDeclarative", mock.Anything, "group-1", "user-1").Return(false, nil).Maybe()
 
-			grp, err := tc.invoke([]Member{{ID: "user-1", Type: MemberTypeUser}})
+			grp, err := tc.invoke([]tidgroup.Member{{ID: "user-1", Type: tidgroup.MemberTypeUser}})
 
 			suite.Nil(err)
 			assert.NotNil(suite.T(), grp)

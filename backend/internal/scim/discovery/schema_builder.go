@@ -8,13 +8,13 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	entitytypemodel "github.com/thunder-id/thunderid/internal/entitytype/model"
 	scim "github.com/thunder-id/thunderid/internal/scim/common"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 )
 
 // mapUserTypeToSCIMSchema converts a ThunderID user type into a SCIM Schema resource.
-func mapUserTypeToSCIMSchema(et entitytype.EntityType, baseURL, urnPrefix string) (SCIMSchema, error) {
+func mapUserTypeToSCIMSchema(et tidentitytype.EntityType, baseURL, urnPrefix string) (SCIMSchema, error) {
 	schemaURN := scim.BuildSchemaURN(urnPrefix, et.Handle)
 	location := fmt.Sprintf(scimSchemaLocationFmt, baseURL, scim.SCIMBasePath, schemaURN)
 	description := fmt.Sprintf("%s user type", et.DisplayName)
@@ -131,7 +131,7 @@ func mapRawPropertyToSCIMAttribute(name string, def scim.RawPropertyDef) scimSch
 }
 
 // buildCoreUserSchema builds the SCIM Core User schema from coreType.
-func buildCoreUserSchema(baseURL string, coreType entitytype.EntityType) (SCIMSchema, error) {
+func buildCoreUserSchema(baseURL string, coreType tidentitytype.EntityType) (SCIMSchema, error) {
 	location := fmt.Sprintf(scimSchemaLocationFmt, baseURL, scim.SCIMBasePath, scim.SCIMCoreUserSchemaURN)
 	attrs, err := coreUserAttributes(coreType)
 	if err != nil {
@@ -151,7 +151,7 @@ func buildCoreUserSchema(baseURL string, coreType entitytype.EntityType) (SCIMSc
 }
 
 // buildEnterpriseUserSchema builds the SCIM Enterprise User schema extension from coreType.
-func buildEnterpriseUserSchema(baseURL string, coreType entitytype.EntityType) (SCIMSchema, error) {
+func buildEnterpriseUserSchema(baseURL string, coreType tidentitytype.EntityType) (SCIMSchema, error) {
 	location := fmt.Sprintf(scimSchemaLocationFmt, baseURL, scim.SCIMBasePath, scim.SCIMEnterpriseUserSchemaURN)
 	attrs, err := enterpriseUserAttributes(coreType)
 	if err != nil {
@@ -171,7 +171,7 @@ func buildEnterpriseUserSchema(baseURL string, coreType entitytype.EntityType) (
 }
 
 // enterpriseUserAttributes derives the declared SCIM Enterprise User schema attributes from coreType.
-func enterpriseUserAttributes(coreType entitytype.EntityType) ([]scimSchemaAttribute, error) {
+func enterpriseUserAttributes(coreType tidentitytype.EntityType) ([]scimSchemaAttribute, error) {
 	rawProps, err := scim.ParseRawProperties(coreType.Schema)
 	if err != nil {
 		return nil, fmt.Errorf(
@@ -196,7 +196,7 @@ func enterpriseUserAttributes(coreType entitytype.EntityType) ([]scimSchemaAttri
 }
 
 // coreUserAttributes derives the declared SCIM core User schema attributes from coreType.
-func coreUserAttributes(coreType entitytype.EntityType) ([]scimSchemaAttribute, error) {
+func coreUserAttributes(coreType tidentitytype.EntityType) ([]scimSchemaAttribute, error) {
 	rawProps, err := scim.ParseRawProperties(coreType.Schema)
 	if err != nil {
 		return nil, fmt.Errorf(

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -171,7 +172,7 @@ func (p *actorProvider) GetActor(ctx context.Context, actorID string) (*provider
 	if entity.Category == providers.EntityCategoryAgent {
 		ctx := security.WithRuntimeContext(ctx)
 		displayPaths := entitytype.ResolveDisplayAttributePaths(
-			ctx, entitytype.TypeCategoryAgent, []string{entity.Type}, p.entityTypeSvc, p.logger)
+			ctx, tidentitytype.TypeCategoryAgent, []string{entity.Type}, p.entityTypeSvc, p.logger)
 		entity.Display = utils.ResolveDisplay(entity.ID, entity.Type, entity.Attributes, displayPaths)
 	}
 	return entity, nil

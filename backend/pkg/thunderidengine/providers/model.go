@@ -21,7 +21,6 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -1086,7 +1085,7 @@ type IDPDTO struct {
 	Type                   IDPType                 `yaml:"type"`
 	OUID                   string                  `yaml:"ouId,omitempty"`
 	OUHandle               string                  `yaml:"ouHandle,omitempty"`
-	Properties             []cmodels.Property      `yaml:"properties,omitempty"`
+	Properties             []Property              `yaml:"properties,omitempty"`
 	AttributeConfiguration *AttributeConfiguration `yaml:"attribute_configuration,omitempty"`
 }
 
@@ -1473,7 +1472,7 @@ type AuthorizationDetailType struct {
 type AuthorizationDetailProcessor struct {
 	Endpoint string `json:"endpoint" yaml:"endpoint"`
 	// AuthenticationProperties hold the outbound authentication for processor calls, credentials encrypted.
-	AuthenticationProperties []cmodels.Property `json:"-" yaml:"-"`
+	AuthenticationProperties []Property `json:"-" yaml:"-"`
 }
 
 // AuthorizationDetail is a validated RFC 9396 authorization detail carried through an authentication flow.

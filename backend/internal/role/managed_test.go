@@ -12,10 +12,11 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/group"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/managedresource"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
@@ -74,7 +75,7 @@ func TestADeployedRoleReadsAsReadOnly(t *testing.T) {
 	store.EXPECT().IsManaged(ctx, "role-1", managedresource.TypeRole).Return(false, errMarkers).Once()
 	assert.False(t, svc.isReadOnlyRole(ctx, "role-1", log.GetLogger()))
 
-	roles := []Role{{ID: "role-1"}, {ID: "role-2"}}
+	roles := []tidrole.Role{{ID: "role-1"}, {ID: "role-2"}}
 	store.EXPECT().ManagedIDs(ctx, []string{"role-1", "role-2"}, managedresource.TypeRole).
 		Return(map[string]bool{"role-1": true}, nil).Once()
 	svc.markManagedRoles(ctx, roles)
@@ -82,13 +83,13 @@ func TestADeployedRoleReadsAsReadOnly(t *testing.T) {
 	assert.False(t, roles[1].IsReadOnly)
 
 	store.EXPECT().ManagedIDs(ctx, mock.Anything, managedresource.TypeRole).Return(nil, errMarkers).Once()
-	unflagged := []Role{{ID: "role-2"}}
+	unflagged := []tidrole.Role{{ID: "role-2"}}
 	svc.markManagedRoles(ctx, unflagged)
 	assert.False(t, unflagged[0].IsReadOnly)
 }
 
 func TestAnAssignmentKeyReadsBack(t *testing.T) {
-	assignment := RoleAssignment{OUID: "ou-1", Type: AssigneeTypeGroup, ID: "grp-1"}
+	assignment := tidrole.RoleAssignment{OUID: "ou-1", Type: tidrole.AssigneeTypeGroup, ID: "grp-1"}
 	key := AssignmentKey(assignment)
 	assert.Equal(t, "ou-1/group/grp-1", key)
 
@@ -113,15 +114,15 @@ func TestAManagedAssignmentIsNotRemoved(t *testing.T) {
 	store.EXPECT().PartKeys(mock.Anything, managedresource.TypeRole, "role-1", managedresource.PartAssignment).
 		Return([]string{"ou-1/user/usr-1"}, nil)
 
-	svcErr := svc.refuseManagedAssignments(ctx, "role-1", []RoleAssignment{{OUID: "ou-1", ID: "usr-1"}},
+	svcErr := svc.refuseManagedAssignments(ctx, "role-1", []tidrole.RoleAssignment{{OUID: "ou-1", ID: "usr-1"}},
 		log.GetLogger())
 	require.NotNil(t, svcErr)
 	assert.Equal(t, ErrorManagedRoleAssignment.Code, svcErr.Code)
 
-	assert.Nil(t, svc.refuseManagedAssignments(ctx, "role-1", []RoleAssignment{{OUID: "ou-2", ID: "usr-1"}},
+	assert.Nil(t, svc.refuseManagedAssignments(ctx, "role-1", []tidrole.RoleAssignment{{OUID: "ou-2", ID: "usr-1"}},
 		log.GetLogger()), "the same assignee in another unit is not the deployed assignment")
 	assert.Nil(t, svc.refuseManagedAssignments(managedresource.WithManagedImport(ctx), "role-1",
-		[]RoleAssignment{{OUID: "ou-1", ID: "usr-1"}}, log.GetLogger()))
+		[]tidrole.RoleAssignment{{OUID: "ou-1", ID: "usr-1"}}, log.GetLogger()))
 }
 
 func TestAFailedReadOfTheDeployedAssignmentsRefusesTheRemoval(t *testing.T) {
@@ -129,7 +130,7 @@ func TestAFailedReadOfTheDeployedAssignmentsRefusesTheRemoval(t *testing.T) {
 	store.EXPECT().PartKeys(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil, errMarkers)
 
 	svcErr := svc.refuseManagedAssignments(context.Background(), "role-1",
-		[]RoleAssignment{{OUID: "ou-1", ID: "usr-1"}}, log.GetLogger())
+		[]tidrole.RoleAssignment{{OUID: "ou-1", ID: "usr-1"}}, log.GetLogger())
 	require.NotNil(t, svcErr)
 	assert.Equal(t, tidcommon.InternalServerError.Code, svcErr.Code)
 }
@@ -141,13 +142,13 @@ func TestDeployedAssignmentsReadAsReadOnly(t *testing.T) {
 	store.EXPECT().PartKeys(ctx, managedresource.TypeRole, "role-1", managedresource.PartAssignment).
 		Return([]string{"ou-1/user/usr-1"}, nil).Once()
 
-	listed := []RoleAssignmentWithDisplay{{ID: "usr-1", OUID: "ou-1"}, {ID: "usr-2", OUID: "ou-1"}}
+	listed := []tidrole.RoleAssignmentWithDisplay{{ID: "usr-1", OUID: "ou-1"}, {ID: "usr-2", OUID: "ou-1"}}
 	svc.markManagedAssignments(ctx, "role-1", listed)
 	assert.True(t, listed[0].IsManaged)
 	assert.False(t, listed[1].IsManaged)
 
 	store.EXPECT().PartKeys(ctx, mock.Anything, mock.Anything, mock.Anything).Return(nil, errMarkers).Once()
-	unflagged := []RoleAssignmentWithDisplay{{ID: "usr-1", OUID: "ou-1"}}
+	unflagged := []tidrole.RoleAssignmentWithDisplay{{ID: "usr-1", OUID: "ou-1"}}
 	svc.markManagedAssignments(ctx, "role-1", unflagged)
 	assert.False(t, unflagged[0].IsManaged)
 }
@@ -160,20 +161,20 @@ func TestResolveAssignmentOUsPlacesEachAssignment(t *testing.T) {
 	entities.On("GetEntitiesByIDs", mock.Anything, []string{"usr-1"}).
 		Return([]providers.Entity{{ID: "usr-1", OUID: "ou-user"}}, nil)
 	groups.On("GetGroupsByIDs", mock.Anything, []string{"grp-1"}).
-		Return(map[string]*group.Group{"grp-1": {ID: "grp-1", OUID: "ou-group"}},
+		Return(map[string]*tidgroup.Group{"grp-1": {ID: "grp-1", OUID: "ou-group"}},
 			(*tidcommon.ServiceError)(nil))
 
-	resolved, svcErr := svc.ResolveAssignmentOUs(context.Background(), []RoleAssignment{
-		{ID: "usr-1", Type: AssigneeTypeUser},
-		{ID: "grp-1", Type: AssigneeTypeGroup},
-		{ID: "usr-2", Type: AssigneeTypeUser, OUID: "ou-named"},
+	resolved, svcErr := svc.ResolveAssignmentOUs(context.Background(), []tidrole.RoleAssignment{
+		{ID: "usr-1", Type: tidrole.AssigneeTypeUser},
+		{ID: "grp-1", Type: tidrole.AssigneeTypeGroup},
+		{ID: "usr-2", Type: tidrole.AssigneeTypeUser, OUID: "ou-named"},
 	})
 
 	require.Nil(t, svcErr)
-	assert.ElementsMatch(t, []RoleAssignment{
-		{ID: "usr-1", Type: AssigneeTypeUser, OUID: "ou-user"},
-		{ID: "grp-1", Type: AssigneeTypeGroup, OUID: "ou-group"},
-		{ID: "usr-2", Type: AssigneeTypeUser, OUID: "ou-named"},
+	assert.ElementsMatch(t, []tidrole.RoleAssignment{
+		{ID: "usr-1", Type: tidrole.AssigneeTypeUser, OUID: "ou-user"},
+		{ID: "grp-1", Type: tidrole.AssigneeTypeGroup, OUID: "ou-group"},
+		{ID: "usr-2", Type: tidrole.AssigneeTypeUser, OUID: "ou-named"},
 	}, resolved)
 }
 
@@ -183,7 +184,7 @@ func TestResolveAssignmentOUsRefusesAnUnknownAssignee(t *testing.T) {
 	entities.On("GetEntitiesByIDs", mock.Anything, []string{"usr-gone"}).Return([]providers.Entity{}, nil)
 
 	_, svcErr := svc.ResolveAssignmentOUs(context.Background(),
-		[]RoleAssignment{{ID: "usr-gone", Type: AssigneeTypeUser}})
+		[]tidrole.RoleAssignment{{ID: "usr-gone", Type: tidrole.AssigneeTypeUser}})
 	require.NotNil(t, svcErr)
 	assert.Equal(t, ErrorInvalidAssignmentID.Code, svcErr.Code)
 }

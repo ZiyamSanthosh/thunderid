@@ -64,7 +64,7 @@ func (s *i18nStore) GetDistinctLanguages(ctx context.Context) ([]string, error) 
 		return nil, err
 	}
 
-	results, err := dbClient.Query(queryGetDistinctLanguages, s.scope(ctx))
+	results, err := dbClient.QueryContext(ctx, queryGetDistinctLanguages, s.scope(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("failed to get distinct languages: %w", err)
 	}
@@ -88,7 +88,7 @@ func (s *i18nStore) GetTranslations(ctx context.Context) (map[string]map[string]
 		return nil, err
 	}
 
-	results, err := dbClient.Query(queryGetTranslations, s.scope(ctx))
+	results, err := dbClient.QueryContext(ctx, queryGetTranslations, s.scope(ctx))
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to get translations: %w", err)
@@ -106,7 +106,7 @@ func (s *i18nStore) GetTranslationsByNamespace(ctx context.Context,
 		return nil, err
 	}
 
-	results, err := dbClient.Query(queryGetTranslationsByNamespace, namespace, s.scope(ctx))
+	results, err := dbClient.QueryContext(ctx, queryGetTranslationsByNamespace, namespace, s.scope(ctx))
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to get translations: %w", err)
@@ -123,7 +123,7 @@ func (s *i18nStore) GetTranslationsByKey(ctx context.Context, key string, namesp
 		return nil, err
 	}
 
-	results, err := dbClient.Query(queryGetTranslation, key, namespace, s.scope(ctx))
+	results, err := dbClient.QueryContext(ctx, queryGetTranslation, key, namespace, s.scope(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("failed to get translation: %w", err)
 	}
@@ -212,7 +212,7 @@ func (s *i18nStore) UpsertTranslation(ctx context.Context, trans Translation) er
 		return err
 	}
 
-	_, err = dbClient.Execute(queryUpsertTranslation, trans.Key, trans.Language, trans.Namespace,
+	_, err = dbClient.ExecuteContext(ctx, queryUpsertTranslation, trans.Key, trans.Language, trans.Namespace,
 		trans.Value, s.scope(ctx))
 	if err != nil {
 		return fmt.Errorf("failed to upsert translation: %w", err)
@@ -245,7 +245,7 @@ func (s *i18nStore) DeleteTranslation(ctx context.Context, language string, key 
 		return err
 	}
 
-	_, err = dbClient.Execute(queryDeleteTranslation, language, key, namespace, s.scope(ctx))
+	_, err = dbClient.ExecuteContext(ctx, queryDeleteTranslation, language, key, namespace, s.scope(ctx))
 	if err != nil {
 		return fmt.Errorf("failed to delete translation: %w", err)
 	}
@@ -259,7 +259,7 @@ func (s *i18nStore) DeleteTranslationsByLanguage(ctx context.Context, language s
 		return err
 	}
 
-	_, err = dbClient.Execute(queryDeleteTranslationsByLanguage, language, s.scope(ctx))
+	_, err = dbClient.ExecuteContext(ctx, queryDeleteTranslationsByLanguage, language, s.scope(ctx))
 	if err != nil {
 		return fmt.Errorf("failed to delete translation: %w", err)
 	}

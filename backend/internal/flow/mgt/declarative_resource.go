@@ -8,6 +8,9 @@ import (
 	"fmt"
 	"slices"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -44,8 +47,8 @@ type FlowUnitValues struct {
 type flowDeclarativeResource struct {
 	providers.CompleteFlowDefinition `yaml:",inline"`
 
-	SharingPolicies []sharing.PolicyRequest `yaml:"sharingPolicies,omitempty" json:"sharingPolicies,omitempty"`
-	VariableValues  []FlowUnitValues        `yaml:"variableValues,omitempty" json:"variableValues,omitempty"`
+	SharingPolicies []tidsharing.PolicyRequest `yaml:"sharingPolicies,omitempty" json:"sharingPolicies,omitempty"`
+	VariableValues  []FlowUnitValues           `yaml:"variableValues,omitempty" json:"variableValues,omitempty"`
 }
 
 // flowOf reads the flow out of either shape the export pipeline hands around: the document this package writes, and
@@ -159,7 +162,7 @@ func (e *flowGraphExporter) unitValues(ctx context.Context, flowID string) (
 // ValidateResource validates a flow graph resource.
 func (e *flowGraphExporter) ValidateResource(ctx context.Context,
 	resource interface{}, id string, logger *log.Logger,
-) (string, *declarativeresource.ExportError) {
+) (string, *tidservices.ExportError) {
 	flow, ok := flowOf(resource)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(resourceTypeFlow, id)
@@ -261,7 +264,7 @@ func validateFlowGraphWrapper(v FlowValidatorInterface, ouSvc ouProvider) func(i
 			return fmt.Errorf("invalid type: expected *providers.CompleteFlowDefinition")
 		}
 
-		flowDefForValidation := &FlowDefinition{
+		flowDefForValidation := &tidflow.FlowDefinition{
 			Handle:       flowDef.Handle,
 			Name:         flowDef.Name,
 			FlowType:     flowDef.FlowType,
@@ -313,7 +316,7 @@ func resolveDocumentOU(ctx context.Context, ouSvc ouProvider, flowID, ouID, ouHa
 
 // ParseFlowSharing decodes the sharing policies a flow document carries and the values the organization units saved.
 // Used by the runtime import service, which applies them once the flow itself is written.
-func ParseFlowSharing(node *yaml.Node) ([]sharing.PolicyRequest, []FlowUnitValues, error) {
+func ParseFlowSharing(node *yaml.Node) ([]tidsharing.PolicyRequest, []FlowUnitValues, error) {
 	var doc flowDeclarativeResource
 	if err := node.Decode(&doc); err != nil {
 		return nil, nil, fmt.Errorf("failed to parse flow document: %w", err)

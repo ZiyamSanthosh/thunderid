@@ -10,6 +10,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/database/model"
 	"github.com/thunder-id/thunderid/internal/system/database/utils"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 )
 
 const (
@@ -287,7 +288,7 @@ func buildEntityListQueryByOUIDs(
 // buildEntityCountQueryBySystemAttributes constructs a query to count the entities a system attribute
 // query selects.
 func buildEntityCountQueryBySystemAttributes(
-	category string, sysQuery SystemAttributeQuery, indexedAttrs map[string]bool, deploymentID string,
+	category string, sysQuery tidentity.SystemAttributeQuery, indexedAttrs map[string]bool, deploymentID string,
 ) (model.DBQuery, []interface{}, error) {
 	query, args, err := buildSystemAttributeConditions(
 		"ASQ-ENTITY_MGT-32", entityCountByCategoryBaseQuery, category, sysQuery, indexedAttrs)
@@ -301,7 +302,7 @@ func buildEntityCountQueryBySystemAttributes(
 // buildEntityListQueryBySystemAttributes constructs a paginated query to list the entities a system
 // attribute query selects.
 func buildEntityListQueryBySystemAttributes(
-	category string, sysQuery SystemAttributeQuery, indexedAttrs map[string]bool,
+	category string, sysQuery tidentity.SystemAttributeQuery, indexedAttrs map[string]bool,
 	limit, offset int, deploymentID string,
 ) (model.DBQuery, []interface{}, error) {
 	baseQuery := `SELECT ID, OU_ID, PROJECT_ID, CATEGORY, TYPE, ATTRIBUTES, SYSTEM_ATTRIBUTES ` +
@@ -333,7 +334,7 @@ func buildEntityListQueryBySystemAttributes(
 // buildEntityCountQueryBySystemAttributesAndOUIDs constructs a query to count the entities a system
 // attribute query selects within the given organization units.
 func buildEntityCountQueryBySystemAttributesAndOUIDs(
-	category string, sysQuery SystemAttributeQuery, ouIDs []string, indexedAttrs map[string]bool,
+	category string, sysQuery tidentity.SystemAttributeQuery, ouIDs []string, indexedAttrs map[string]bool,
 	deploymentID string,
 ) (model.DBQuery, []interface{}, error) {
 	query, args, err := buildSystemAttributeConditions(
@@ -349,7 +350,7 @@ func buildEntityCountQueryBySystemAttributesAndOUIDs(
 // buildEntityListQueryBySystemAttributesAndOUIDs constructs a paginated query to list the entities a
 // system attribute query selects within the given organization units.
 func buildEntityListQueryBySystemAttributesAndOUIDs(
-	category string, sysQuery SystemAttributeQuery, ouIDs []string, indexedAttrs map[string]bool,
+	category string, sysQuery tidentity.SystemAttributeQuery, ouIDs []string, indexedAttrs map[string]bool,
 	limit, offset int, deploymentID string,
 ) (model.DBQuery, []interface{}, error) {
 	baseQuery := `SELECT ID, OU_ID, PROJECT_ID, CATEGORY, TYPE, ATTRIBUTES, SYSTEM_ATTRIBUTES ` +
@@ -383,7 +384,7 @@ func buildEntityListQueryBySystemAttributesAndOUIDs(
 // that selects a category. The system attribute keys are validated and written in as literals, so the
 // expression indexes on them apply.
 func buildSystemAttributeConditions(
-	queryID, baseQuery, category string, sysQuery SystemAttributeQuery, indexedAttrs map[string]bool,
+	queryID, baseQuery, category string, sysQuery tidentity.SystemAttributeQuery, indexedAttrs map[string]bool,
 ) (model.DBQuery, []interface{}, error) {
 	if len(sysQuery.SystemAttributes) == 0 {
 		return model.DBQuery{}, nil, fmt.Errorf("at least one system attribute filter is required")

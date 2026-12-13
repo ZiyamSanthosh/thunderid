@@ -13,18 +13,19 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
+	tiduser "github.com/thunder-id/thunderid/pkg/thunderid/services/user"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
-	"github.com/thunder-id/thunderid/internal/entitytype"
-	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/security"
-	"github.com/thunder-id/thunderid/internal/system/utils"
 )
 
 func TestRegisterRoutes_SelfUserMetadata(t *testing.T) {
 	mux := http.NewServeMux()
 	mockSvc := NewUserServiceInterfaceMock(t)
-	expectedSchema := &entitytype.EntityType{
+	expectedSchema := &tidentitytype.EntityType{
 		Handle: "employee",
 		Schema: json.RawMessage(`{"email":{"type":"string"}}`),
 	}
@@ -53,7 +54,7 @@ func TestRegisterRoutes_SelfUserMetadata(t *testing.T) {
 }
 
 func TestRegisterRoutes_SharingPolicyRoutes(t *testing.T) {
-	policy := sharing.Policy{ID: "policy-1", ResourceType: UserSharingType, ResourceID: "user-1"}
+	policy := tidsharing.Policy{ID: "policy-1", ResourceType: UserSharingType, ResourceID: "user-1"}
 	cases := []struct {
 		method, path, body string
 		expect             func(m *UserServiceInterfaceMock)
@@ -71,7 +72,7 @@ func TestRegisterRoutes_SharingPolicyRoutes(t *testing.T) {
 			method: http.MethodGet, path: "/users/user-1/sharing-policies",
 			expect: func(m *UserServiceInterfaceMock) {
 				m.On("ListSharingPolicies", mock.Anything, "user-1", 30, 0).
-					Return(sharing.PolicyList{}, (*tidcommon.ServiceError)(nil)).Once()
+					Return(tidsharing.PolicyList{}, (*tidcommon.ServiceError)(nil)).Once()
 			},
 			status: http.StatusOK,
 		},
@@ -103,7 +104,7 @@ func TestRegisterRoutes_SharingPolicyRoutes(t *testing.T) {
 		{
 			method: http.MethodGet, path: "/users/user-1/overlay-rules?ouId=ou-child",
 			expect: func(m *UserServiceInterfaceMock) {
-				overlay := sharing.ResolvedOverlay{OUID: "ou-child", Visible: true}
+				overlay := tidsharing.ResolvedOverlay{OUID: "ou-child", Visible: true}
 				m.On("ResolveSharingOverlay", mock.Anything, "user-1", "ou-child").
 					Return(overlay, (*tidcommon.ServiceError)(nil)).Once()
 			},
@@ -153,7 +154,7 @@ func TestRegisterRoutes_SelfOrganizationUnits(t *testing.T) {
 	mux := http.NewServeMux()
 	mockSvc := NewUserServiceInterfaceMock(t)
 	mockSvc.On("GetAccessibleOrganizationUnits", mock.Anything, "siblings", 30, 0).
-		Return(&AccessibleOrganizationUnitListResponse{Current: "ou-p"}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(&tiduser.AccessibleOrganizationUnitListResponse{Current: "ou-p"}, (*tidcommon.ServiceError)(nil)).Once()
 	registerRoutes(mux, newUserHandler(mockSvc))
 
 	authCtx := security.NewSecurityContextForTest(testUserID123, "ou-p", "", nil, nil)
@@ -170,9 +171,9 @@ func TestRegisterRoutes_UserOrganizationUnits(t *testing.T) {
 	mux := http.NewServeMux()
 	mockSvc := NewUserServiceInterfaceMock(t)
 	mockSvc.On("GetUserOrganizationUnits", mock.Anything, testUserID123, 30, 0).
-		Return(&UserOrganizationUnitListResponse{TotalResults: 1, StartIndex: 1, Count: 1,
-			OrganizationUnits: []AccessibleOrganizationUnit{{ID: "ou-p", Handle: "p", Name: "P"}},
-			Links:             []utils.Link{}}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(&tiduser.UserOrganizationUnitListResponse{TotalResults: 1, StartIndex: 1, Count: 1,
+			OrganizationUnits: []tiduser.AccessibleOrganizationUnit{{ID: "ou-p", Handle: "p", Name: "P"}},
+			Links:             []tidservices.Link{}}, (*tidcommon.ServiceError)(nil)).Once()
 	registerRoutes(mux, newUserHandler(mockSvc))
 
 	rr := httptest.NewRecorder()

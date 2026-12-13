@@ -10,14 +10,15 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/thunder-id/thunderid/internal/serverconfig"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
 // serverConfigAdapter is the subset of the server-config service used to import a section's value into
 // the writable (db) layer.
 type serverConfigAdapter interface {
-	SetConfig(ctx context.Context, name serverconfig.ConfigName, value json.RawMessage) *common.ServiceError
+	SetConfig(ctx context.Context, name tidserverconfig.ConfigName, value json.RawMessage) *common.ServiceError
 }
 
 // serverConfigDeclarativeYAML is a server-config section document as produced by export: a section name
@@ -30,7 +31,11 @@ type serverConfigDeclarativeYAML struct {
 // importServerConfig applies a server-config section to the writable layer via SetConfig. The section is
 // identified by name; SetConfig upserts the writable layer and the declarative layer (if any) is left
 // untouched. There is no create/update distinction, so the operation is always reported as an update.
-func (s *importService) importServerConfig(ctx context.Context, doc parsedDocument, dryRun bool) ImportItemOutcome {
+func (s *importService) importServerConfig(
+	ctx context.Context,
+	doc parsedDocument,
+	dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.serverConfigService == nil {
 		return unsupportedAdapterOutcome(resourceTypeServerConfig, "server config")
 	}
@@ -40,15 +45,15 @@ func (s *importService) importServerConfig(ctx context.Context, doc parsedDocume
 		return decodeErrorOutcome(resourceTypeServerConfig, "", req.Name, err)
 	}
 	if req.Name == "" {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeServerConfig,
 			Status:       statusFailed,
 			Code:         ErrorInvalidYAMLContent.Code,
 			Message:      "server config name is required",
 		}
 	}
-	if !serverconfig.ConfigName(req.Name).IsPortable() {
-		return ImportItemOutcome{
+	if !tidserverconfig.ConfigName(req.Name).IsPortable() {
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeServerConfig,
 			ResourceName: req.Name,
 			Status:       statusFailed,
@@ -57,7 +62,7 @@ func (s *importService) importServerConfig(ctx context.Context, doc parsedDocume
 		}
 	}
 	if req.Value.Kind == 0 {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeServerConfig,
 			ResourceName: req.Name,
 			Status:       statusFailed,
@@ -75,7 +80,7 @@ func (s *importService) importServerConfig(ctx context.Context, doc parsedDocume
 		return successOutcome(resourceTypeServerConfig, req.Name, req.Name, operationUpdate)
 	}
 
-	if svcErr := s.serverConfigService.SetConfig(ctx, serverconfig.ConfigName(req.Name), value); svcErr != nil {
+	if svcErr := s.serverConfigService.SetConfig(ctx, tidserverconfig.ConfigName(req.Name), value); svcErr != nil {
 		return serviceErrorOutcome(resourceTypeServerConfig, req.Name, req.Name, operationUpdate, svcErr)
 	}
 	return successOutcome(resourceTypeServerConfig, req.Name, req.Name, operationUpdate)

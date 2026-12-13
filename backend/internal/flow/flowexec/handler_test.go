@@ -16,6 +16,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/session"
 	oauth2const "github.com/thunder-id/thunderid/internal/oauth/oauth2/constants"
 	sysContext "github.com/thunder-id/thunderid/internal/system/context"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -160,8 +162,9 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_ByFlowID() {
 	t := s.T()
 	mockSvc := NewFlowExecServiceInterfaceMock(t)
 	mockSvc.EXPECT().ExecuteByID(mock.Anything, "administration-1", "", true,
-		"", mock.Anything, "", []SessionData{{FlowIdentifier: "identifier-1", SessionHandle: "body-handle"}}).
-		Return(&FlowStep{
+		"", mock.Anything, "", []tidflowexec.SessionData{{FlowIdentifier: "identifier-1",
+			SessionHandle: "body-handle"}}).
+		Return(&tidflowexec.FlowStep{
 			ExecutionID: "execution-1", Status: providers.FlowStatusComplete,
 		}, nil)
 	h := newFlowExecutionHandler(mockSvc,
@@ -179,7 +182,7 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_ByFlowID() {
 func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_Success() {
 	t := s.T()
 	mockSvc := NewFlowExecServiceInterfaceMock(t)
-	flowStep := &FlowStep{
+	flowStep := &tidflowexec.FlowStep{
 		ExecutionID: "exec-1",
 		Status:      providers.FlowStatusIncomplete,
 	}
@@ -201,25 +204,35 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_Success() {
 func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_DataOmittedOnlyWhenEmpty() {
 	cases := []struct {
 		name     string
-		step     *FlowStep
+		step     *tidflowexec.FlowStep
 		expected string
 	}{
 		{
-			name:     "complete without data",
-			step:     &FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusComplete, Assertion: "jwt"},
+			name: "complete without data",
+			step: &tidflowexec.FlowStep{
+				ExecutionID: "exec-1",
+				Status:      providers.FlowStatusComplete,
+				Assertion:   "jwt",
+			},
 			expected: `{"executionId":"exec-1","flowStatus":"COMPLETE","assertion":"jwt"}`,
 		},
 		{
 			name: "complete with additional data",
-			step: &FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusComplete, Assertion: "jwt",
-				Data: FlowData{AdditionalData: map[string]string{"inviteLink": "https://localhost/invite"}}},
+			step: &tidflowexec.FlowStep{
+				ExecutionID: "exec-1",
+				Status:      providers.FlowStatusComplete,
+				Assertion:   "jwt",
+				Data: tidflowexec.FlowData{
+					AdditionalData: map[string]string{"inviteLink": "https://localhost/invite"},
+				},
+			},
 			expected: `{"executionId":"exec-1","flowStatus":"COMPLETE",` +
 				`"data":{"additionalData":{"inviteLink":"https://localhost/invite"}},"assertion":"jwt"}`,
 		},
 		{
 			name: "incomplete with redirect URL",
-			step: &FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete,
-				Type: common.StepTypeView, Data: FlowData{RedirectURL: "https://localhost/next"}},
+			step: &tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete,
+				Type: tidflow.StepTypeView, Data: tidflowexec.FlowData{RedirectURL: "https://localhost/next"}},
 			expected: `{"executionId":"exec-1","flowStatus":"INCOMPLETE","type":"VIEW",` +
 				`"data":{"redirectURL":"https://localhost/next"}}`,
 		},
@@ -259,10 +272,10 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_PropagatesInboundSSOCo
 		mock.Anything).
 		Run(func(ctx context.Context, _ string, _ string, _ string, _ string, _ bool, _ string,
 			_ map[string]string, _ string, _ string, _ string,
-			_ []SessionData) {
+			_ []tidflowexec.SessionData) {
 			gotInbound, gotOK = session.InboundFrom(ctx)
 		}).
-		Return(&FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete},
+		Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete},
 			(*tidcommon.ServiceError)(nil))
 
 	h := newFlowExecutionHandler(mockSvc, transport, nil)
@@ -295,10 +308,10 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_CapturesCurrentRequest
 		mock.Anything).
 		Run(func(ctx context.Context, _ string, _ string, _ string, _ string, _ bool, _ string,
 			_ map[string]string, _ string, _ string, _ string,
-			_ []SessionData) {
+			_ []tidflowexec.SessionData) {
 			gotRequest = common.CurrentRequestFrom(ctx)
 		}).
-		Return(&FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete},
+		Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete},
 			(*tidcommon.ServiceError)(nil))
 
 	h := newFlowExecutionHandler(mockSvc,
@@ -338,7 +351,7 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_WritesSSOHandleCookie(
 		s.Run(tc.name, func() {
 			t := s.T()
 			mockSvc := NewFlowExecServiceInterfaceMock(t)
-			flowStep := &FlowStep{
+			flowStep := &tidflowexec.FlowStep{
 				ExecutionID:     "exec-1",
 				Status:          providers.FlowStatusComplete,
 				SSOHandleOut:    "the-handle",
@@ -389,8 +402,8 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_WritesSSOHandleCookie(
 // TestHandleFlowExecutionRequest_ReturnsSessionData verifies the sessions a step started and ended
 // reach the response body.
 func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_ReturnsSessionData() {
-	issued := []IssuedSessionData{{
-		SessionData: SessionData{FlowIdentifier: "identifier-1", SessionHandle: "minted-handle"},
+	issued := []tidflowexec.IssuedSessionData{{
+		SessionData: tidflowexec.SessionData{FlowIdentifier: "identifier-1", SessionHandle: "minted-handle"},
 		ExpiresIn:   3600,
 	}}
 	cleared := []string{"identifier-2"}
@@ -398,7 +411,7 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_ReturnsSessionData() {
 	mockSvc.EXPECT().Execute(mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything).
-		Return(&FlowStep{
+		Return(&tidflowexec.FlowStep{
 			ExecutionID:     "exec-1",
 			Status:          providers.FlowStatusComplete,
 			SessionData:     issued,
@@ -437,7 +450,7 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_ReturnsExpiresIn() {
 			mockSvc.EXPECT().Execute(mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 				mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 				mock.Anything, mock.Anything).
-				Return(&FlowStep{
+				Return(&tidflowexec.FlowStep{
 					ExecutionID: "exec-1",
 					Status:      providers.FlowStatusIncomplete,
 					ExpiresAt:   tc.expiresAt,
@@ -469,11 +482,11 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_PassesRequestSessionDa
 	mockSvc := NewFlowExecServiceInterfaceMock(s.T())
 	mockSvc.EXPECT().Execute(mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
-		mock.Anything, []SessionData{
+		mock.Anything, []tidflowexec.SessionData{
 			{FlowIdentifier: "identifier-1", SessionHandle: "body-handle"},
 			{FlowIdentifier: "identifier-2", SessionHandle: "other-handle"},
 		}).
-		Return(&FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusComplete},
+		Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusComplete},
 			(*tidcommon.ServiceError)(nil))
 
 	h := newFlowExecutionHandler(mockSvc, session.NewHandleTransport(session.TransportConfig{}),
@@ -538,10 +551,10 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_PutsOUIDOnTheContext()
 				mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 				mock.Anything, mock.Anything).
 				Run(func(ctx context.Context, _ string, _ string, _ string, _ string, _ bool, _ string,
-					_ map[string]string, _ string, _ string, _ string, _ []SessionData) {
+					_ map[string]string, _ string, _ string, _ string, _ []tidflowexec.SessionData) {
 					gotOUID = sysContext.GetAccessingOUID(ctx)
 				}).
-				Return(&FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete},
+				Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete},
 					(*tidcommon.ServiceError)(nil)).Once()
 
 			h := newFlowExecutionHandler(mockSvc, nil, nil)
@@ -611,10 +624,10 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_PutsMaxAgeOnTheContext
 				mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 				mock.Anything, mock.Anything).
 				Run(func(ctx context.Context, _ string, _ string, _ string, _ string, _ bool, _ string,
-					_ map[string]string, _ string, _ string, _ string, _ []SessionData) {
+					_ map[string]string, _ string, _ string, _ string, _ []tidflowexec.SessionData) {
 					gotAge, gotGiven = requestedMaxAge(ctx)
 				}).
-				Return(&FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete},
+				Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete},
 					(*tidcommon.ServiceError)(nil)).Once()
 
 			h := newFlowExecutionHandler(mockSvc, nil, nil)
@@ -673,7 +686,7 @@ func (s *HandlerTestSuite) TestHandleFlowError_InvalidOrganizationUnit_Returns40
 func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_NilSSOTransport() {
 	t := s.T()
 	mockSvc := NewFlowExecServiceInterfaceMock(t)
-	flowStep := &FlowStep{
+	flowStep := &tidflowexec.FlowStep{
 		ExecutionID:    "exec-1",
 		Status:         providers.FlowStatusComplete,
 		SSOHandleOut:   "minted-handle",
@@ -686,7 +699,7 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_NilSSOTransport() {
 		mock.Anything).
 		Run(func(ctx context.Context, _ string, _ string, _ string, _ string, _ bool, _ string,
 			_ map[string]string, _ string, _ string, _ string,
-			_ []SessionData) {
+			_ []tidflowexec.SessionData) {
 			_, gotOK = session.InboundFrom(ctx)
 		}).
 		Return(flowStep, (*tidcommon.ServiceError)(nil))
@@ -708,7 +721,7 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_NilSSOTransport() {
 func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_ClearsSSOHandleCookie() {
 	t := s.T()
 	mockSvc := NewFlowExecServiceInterfaceMock(t)
-	flowStep := &FlowStep{
+	flowStep := &tidflowexec.FlowStep{
 		ExecutionID:    "exec-1",
 		Status:         providers.FlowStatusComplete,
 		SSOClearFlowID: "flow-1",
@@ -746,7 +759,7 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_AttestationTokenHeader
 	mockSvc.EXPECT().Execute(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, "play-integrity-token",
 		mock.Anything).
-		Return(&FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete},
+		Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete},
 			(*tidcommon.ServiceError)(nil))
 
 	h := newFlowExecutionHandler(mockSvc,
@@ -770,7 +783,7 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_StepWithError() {
 			DefaultValue: "step failed",
 		},
 	}
-	flowStep := &FlowStep{
+	flowStep := &tidflowexec.FlowStep{
 		ExecutionID: "exec-1",
 		Status:      providers.FlowStatusError,
 		Error:       stepErr,
@@ -801,7 +814,7 @@ func (s *HandlerTestSuite) TestHandleFlowError_WithErrorAssertion_IncludesAssert
 		},
 	}
 
-	handleFlowError(context.Background(), w, svcErr, &FlowStep{ErrorAssertion: "signed-error-assertion"})
+	handleFlowError(context.Background(), w, svcErr, &tidflowexec.FlowStep{ErrorAssertion: "signed-error-assertion"})
 
 	s.Equal(http.StatusBadRequest, w.Code)
 
@@ -819,9 +832,9 @@ func (s *HandlerTestSuite) TestHandleFlowError_WithDeviceGrantCallbackData_Inclu
 		Type:  tidcommon.ServerErrorType,
 		Error: tidcommon.I18nMessage{Key: "server.error", DefaultValue: "internal error"},
 	}
-	flowStep := &FlowStep{
+	flowStep := &tidflowexec.FlowStep{
 		ErrorAssertion: "signed-error-assertion",
-		Data: FlowData{AdditionalData: map[string]string{
+		Data: tidflowexec.FlowData{AdditionalData: map[string]string{
 			oauth2const.AuthID:      "device-request-1",
 			common.DataCallbackType: string(providers.GrantTypeDeviceCode),
 		}},
@@ -876,7 +889,7 @@ func (s *HandlerTestSuite) TestHandleFlowExecutionRequest_HandleForwarded() {
 	mockSvc := NewFlowExecServiceInterfaceMock(t)
 	mockSvc.EXPECT().Execute(mock.Anything, "", "", "SELF", "self-flow", true, "",
 		map[string]string{"attribute": "email"}, "", "", "", mock.Anything).
-		Return(&FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete},
+		Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete},
 			(*tidcommon.ServiceError)(nil))
 
 	h := newFlowExecutionHandler(mockSvc, nil, nil)

@@ -8,19 +8,22 @@ import (
 	"errors"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tididp "github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
-	"github.com/thunder-id/thunderid/internal/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/entitytype"
-	"github.com/thunder-id/thunderid/internal/group"
 	"github.com/thunder-id/thunderid/internal/resource"
 	"github.com/thunder-id/thunderid/internal/role"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/log"
@@ -42,14 +45,14 @@ func (m *mockTransactioner) Transact(ctx context.Context, operation func(txCtx c
 
 // stubDependencyRegistry is a minimal resourcedependency.Registry for tests.
 type stubDependencyRegistry struct {
-	resp *resourcedependency.DependenciesResponse
+	resp *tidservices.DependenciesResponse
 	err  error
 }
 
 func (r *stubDependencyRegistry) RegisterProvider(resourcedependency.Provider) {}
 
 func (r *stubDependencyRegistry) GetDependencies(
-	context.Context, string, string) (*resourcedependency.DependenciesResponse, error) {
+	context.Context, string, string) (*tidservices.DependenciesResponse, error) {
 	return r.resp, r.err
 }
 
@@ -74,9 +77,9 @@ func (r *stubDependencyRegistry) HasDependenciesInOU(_ context.Context, _, _, _ 
 // deletion is permitted by the blocking guard.
 func newNoBlockingDepsRegistry() *stubDependencyRegistry {
 	total := 0
-	return &stubDependencyRegistry{resp: &resourcedependency.DependenciesResponse{
+	return &stubDependencyRegistry{resp: &tidservices.DependenciesResponse{
 		TotalResults: &total,
-		Usages:       []resourcedependency.ResourceDependency{},
+		Usages:       []tidservices.ResourceDependency{},
 	}}
 }
 
@@ -114,9 +117,9 @@ func (s *IDPServiceTestSuite) SetupTest() {
 	// Create and update now seed schema-aware defaults, which lists user types first. Default to a
 	// deployment with none, so the target is unresolvable and seeding is a no-op for tests that are
 	// not about it. Tests that exercise seeding build their own service with a dedicated mock.
-	s.mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser,
+	s.mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser,
 		mock.Anything, mock.Anything, mock.Anything).
-		Return(&entitytype.EntityTypeListResponse{}, nil).Maybe()
+		Return(&tidentitytype.EntityTypeListResponse{}, nil).Maybe()
 	// Unused unless a test configures AuthorizationRuleMappings: no expectations are set here, so a test
 	// that never reaches the existence check never touches them.
 	s.mockRole = rolemock.NewRoleServiceInterfaceMock(s.T())
@@ -128,7 +131,7 @@ func (s *IDPServiceTestSuite) SetupTest() {
 	s.mockOU.On("ResolveOwner", mock.Anything, "ou-1", "", mock.Anything).Return("ou-1", nil).Maybe()
 	s.mockOU.EXPECT().ResolveOwnerForUpdate(mock.Anything, "", "", mock.Anything, mock.Anything).
 		RunAndReturn(func(
-			_ context.Context, _, _, currentID string, _ ou.OwnerErrors,
+			_ context.Context, _, _, currentID string, _ tidou.OwnerErrors,
 		) (string, *tidcommon.ServiceError) {
 			return currentID, nil
 		}).Maybe()
@@ -152,13 +155,13 @@ func (s *IDPServiceTestSuite) TearDownTest() {
 	config.ResetServerRuntime()
 }
 
-func createOIDCProperties() []cmodels.Property {
-	prop1, _ := cmodels.NewProperty("client_id", "test-client", false)
-	prop2, _ := cmodels.NewProperty("client_secret", "test-secret", false)
-	prop3, _ := cmodels.NewProperty("redirect_uri", "http://localhost/callback", false)
-	prop4, _ := cmodels.NewProperty("authorization_endpoint", "http://idp/auth", false)
-	prop5, _ := cmodels.NewProperty("token_endpoint", "http://idp/token", false)
-	return []cmodels.Property{*prop1, *prop2, *prop3, *prop4, *prop5}
+func createOIDCProperties() []providers.Property {
+	prop1, _ := providers.NewProperty("client_id", "test-client", false)
+	prop2, _ := providers.NewProperty("client_secret", "test-secret", false)
+	prop3, _ := providers.NewProperty("redirect_uri", "http://localhost/callback", false)
+	prop4, _ := providers.NewProperty("authorization_endpoint", "http://idp/auth", false)
+	prop5, _ := providers.NewProperty("token_endpoint", "http://idp/token", false)
+	return []providers.Property{*prop1, *prop2, *prop3, *prop4, *prop5}
 }
 
 // TestCreateIdentityProvider_Success tests successful IDP creation
@@ -357,7 +360,7 @@ func (s *IDPServiceTestSuite) TestCreateIdentityProvider_UUIDGenerationError() {
 
 // TestGetIdentityProviderList_Success tests successful list retrieval
 func (s *IDPServiceTestSuite) TestGetIdentityProviderList_Success() {
-	idpList := []BasicIDPDTO{
+	idpList := []tididp.BasicIDPDTO{
 		{ID: "idp-1", Name: "IDP 1", Type: providers.IDPTypeOIDC},
 		{ID: "idp-2", Name: "IDP 2", Type: providers.IDPTypeGoogle},
 	}
@@ -375,7 +378,7 @@ func (s *IDPServiceTestSuite) TestGetIdentityProviderList_Success() {
 
 // TestGetIdentityProviderList_EmptyList tests empty list
 func (s *IDPServiceTestSuite) TestGetIdentityProviderList_EmptyList() {
-	s.mockStore.On("GetIdentityProviderList", mock.Anything).Return([]BasicIDPDTO{}, nil)
+	s.mockStore.On("GetIdentityProviderList", mock.Anything).Return([]tididp.BasicIDPDTO{}, nil)
 
 	result, err := s.idpService.GetIdentityProviderList(context.Background())
 
@@ -387,7 +390,8 @@ func (s *IDPServiceTestSuite) TestGetIdentityProviderList_EmptyList() {
 
 // TestGetIdentityProviderList_StoreError tests store error handling
 func (s *IDPServiceTestSuite) TestGetIdentityProviderList_StoreError() {
-	s.mockStore.On("GetIdentityProviderList", mock.Anything).Return([]BasicIDPDTO(nil), errors.New("database error"))
+	s.mockStore.On("GetIdentityProviderList", mock.Anything).
+		Return([]tididp.BasicIDPDTO(nil), errors.New("database error"))
 
 	result, err := s.idpService.GetIdentityProviderList(context.Background())
 
@@ -507,13 +511,13 @@ func (s *IDPServiceTestSuite) TestGetIdentityProviderByName_StoreError() {
 
 // TestGetIdentityProvidersByProperty_Success tests successful IDP retrieval by property
 func (s *IDPServiceTestSuite) TestGetIdentityProvidersByProperty_Success() {
-	prop, _ := cmodels.NewProperty(PropIssuer, "https://idp.example.com", false)
+	prop, _ := providers.NewProperty(PropIssuer, "https://idp.example.com", false)
 	idps := []providers.IDPDTO{
 		{
 			ID:         "idp-123",
 			Name:       "Test IDP",
 			Type:       providers.IDPTypeOIDC,
-			Properties: []cmodels.Property{*prop},
+			Properties: []providers.Property{*prop},
 		},
 	}
 
@@ -782,10 +786,10 @@ func (s *IDPServiceTestSuite) TestDeleteIdentityProvider_Success() {
 // TestGetIDPUsages_ReturnsDependencies verifies usages are returned for an existing IDP.
 func (s *IDPServiceTestSuite) TestGetIDPUsages_ReturnsDependencies() {
 	total := 1
-	usages := &resourcedependency.DependenciesResponse{
+	usages := &tidservices.DependenciesResponse{
 		TotalResults: &total,
 		Count:        1,
-		Usages: []resourcedependency.ResourceDependency{
+		Usages: []tidservices.ResourceDependency{
 			{ResourceType: resourcedependency.ResourceTypeFlow, ID: "flow-1",
 				DisplayName: "Google Login", BehaviorOnDelete: resourcedependency.BehaviorRestrict},
 		},
@@ -901,10 +905,10 @@ func (s *IDPServiceTestSuite) TestDeleteIdentityProvider_StoreError() {
 // TestDeleteIdentityProvider_BlockedByFlow verifies deletion is refused when a flow references the IDP.
 func (s *IDPServiceTestSuite) TestDeleteIdentityProvider_BlockedByFlow() {
 	total := 1
-	s.idpService.dependencyRegistry = &stubDependencyRegistry{resp: &resourcedependency.DependenciesResponse{
+	s.idpService.dependencyRegistry = &stubDependencyRegistry{resp: &tidservices.DependenciesResponse{
 		TotalResults: &total,
 		Count:        1,
-		Usages: []resourcedependency.ResourceDependency{
+		Usages: []tidservices.ResourceDependency{
 			{ResourceType: resourcedependency.ResourceTypeFlow, ID: "flow-1",
 				DisplayName: "Google Login", BehaviorOnDelete: resourcedependency.BehaviorRestrict},
 		},
@@ -920,9 +924,9 @@ func (s *IDPServiceTestSuite) TestDeleteIdentityProvider_BlockedByFlow() {
 // TestDeleteIdentityProvider_RefusedWhenDependenciesUnknown verifies deletion fails closed when a
 // provider fails to report dependency data.
 func (s *IDPServiceTestSuite) TestDeleteIdentityProvider_RefusedWhenDependenciesUnknown() {
-	s.idpService.dependencyRegistry = &stubDependencyRegistry{resp: &resourcedependency.DependenciesResponse{
+	s.idpService.dependencyRegistry = &stubDependencyRegistry{resp: &tidservices.DependenciesResponse{
 		TotalResults: nil,
-		Usages:       []resourcedependency.ResourceDependency{},
+		Usages:       []tidservices.ResourceDependency{},
 	}}
 
 	err := s.idpService.DeleteIdentityProvider(context.Background(), "idp-123")
@@ -1273,7 +1277,7 @@ func (s *IDPServiceTestSuite) TestValidateAttributeConfiguration_AccountLinkingO
 }
 
 func (s *IDPServiceTestSuite) TestValidateAttributeConfiguration_Valid() {
-	s.mockET.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "person",
+	s.mockET.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "person",
 		entitytype.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "firstName"}, {Attribute: "email"}},
 			(*tidcommon.ServiceError)(nil))
@@ -1298,7 +1302,7 @@ func (s *IDPServiceTestSuite) TestValidateAttributeConfiguration_EmptyEntityType
 }
 
 func (s *IDPServiceTestSuite) TestValidateAttributeConfiguration_EmptyMappings() {
-	s.mockET.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "person",
+	s.mockET.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "person",
 		entitytype.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "firstName"}}, (*tidcommon.ServiceError)(nil))
 	idp := &providers.IDPDTO{AttributeConfiguration: singleProfileMapping("person", nil)}
@@ -1307,7 +1311,7 @@ func (s *IDPServiceTestSuite) TestValidateAttributeConfiguration_EmptyMappings()
 }
 
 func (s *IDPServiceTestSuite) TestValidateAttributeConfiguration_OneSourceToMultipleTargets() {
-	s.mockET.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "person",
+	s.mockET.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "person",
 		entitytype.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "email"}, {Attribute: "contactEmail"}},
 			(*tidcommon.ServiceError)(nil))
@@ -1343,7 +1347,7 @@ func (s *IDPServiceTestSuite) TestValidateAttributeConfiguration_DuplicateTarget
 }
 
 func (s *IDPServiceTestSuite) TestValidateAttributeConfiguration_DuplicateEntityType() {
-	s.mockET.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "person",
+	s.mockET.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "person",
 		entitytype.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "firstName"}}, (*tidcommon.ServiceError)(nil))
 	idp := &providers.IDPDTO{AttributeConfiguration: &providers.AttributeConfiguration{
@@ -1370,7 +1374,7 @@ func (s *IDPServiceTestSuite) TestValidateAttributeConfiguration_DuplicateEntity
 }
 
 func (s *IDPServiceTestSuite) TestValidateAttributeConfiguration_TargetNotInSchema() {
-	s.mockET.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "person",
+	s.mockET.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "person",
 		entitytype.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "email"}}, (*tidcommon.ServiceError)(nil))
 
@@ -1384,7 +1388,7 @@ func (s *IDPServiceTestSuite) TestValidateAttributeConfiguration_TargetNotInSche
 }
 
 func (s *IDPServiceTestSuite) TestValidateAttributeConfiguration_UnknownEntityType() {
-	s.mockET.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "ghost",
+	s.mockET.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "ghost",
 		entitytype.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytype.AttributeInfo(nil), &tidcommon.ServiceError{
 			Type: tidcommon.ClientErrorType, Code: "ETS-1004",
@@ -1400,7 +1404,7 @@ func (s *IDPServiceTestSuite) TestValidateAttributeConfiguration_UnknownEntityTy
 }
 
 func (s *IDPServiceTestSuite) TestValidateAttributeConfiguration_DynamicResolutionValid() {
-	s.mockET.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "employee",
+	s.mockET.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "employee",
 		entitytype.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "firstName"}}, (*tidcommon.ServiceError)(nil))
 
@@ -1467,7 +1471,7 @@ func (s *IDPServiceTestSuite) TestValidateAttributeConfiguration_DynamicResoluti
 }
 
 func (s *IDPServiceTestSuite) TestValidateAttributeConfiguration_DynamicResolutionInvalidTarget() {
-	s.mockET.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "ghost",
+	s.mockET.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "ghost",
 		entitytype.AttributeFilter{AllowNonCredential: true}).
 		Return([]entitytype.AttributeInfo(nil), &tidcommon.ServiceError{
 			Type: tidcommon.ClientErrorType, Code: "ETS-1004",
@@ -1505,21 +1509,21 @@ func (s *IDPServiceTestSuite) newSeedingService() (
 
 // seedTestIDP builds a connection carrying only the scopes, the one property seeding reads.
 func seedTestIDP(idpType providers.IDPType, scopes string) *providers.IDPDTO {
-	scopesProp, _ := cmodels.NewProperty(PropScopes, scopes, false)
+	scopesProp, _ := providers.NewProperty(PropScopes, scopes, false)
 
 	return &providers.IDPDTO{
 		Name:       "Test " + string(idpType),
 		Type:       idpType,
-		Properties: []cmodels.Property{*scopesProp},
+		Properties: []providers.Property{*scopesProp},
 	}
 }
 
 // expectUserTypes stubs the user-type listing seeding uses to find candidates.
 func expectUserTypes(mockET *entitytypemock.EntityTypeServiceInterfaceMock,
-	types ...entitytype.EntityTypeListItem) {
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser,
+	types ...tidentitytype.EntityTypeListItem) {
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser,
 		mock.Anything, mock.Anything, mock.Anything).
-		Return(&entitytype.EntityTypeListResponse{Types: types}, nil)
+		Return(&tidentitytype.EntityTypeListResponse{Types: types}, nil)
 }
 
 // expectSchemaFor stubs one user type's schema. Optional, because seeding stops before reading the
@@ -1553,7 +1557,7 @@ func expectSchemaFor(mockET *entitytypemock.EntityTypeServiceInterfaceMock,
 	add(unique)
 	add(required)
 
-	mockET.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, userType,
+	mockET.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, userType,
 		entitytype.AttributeFilter{AllowNonCredential: true}).
 		Return(attrs, nil).Maybe()
 }
@@ -1574,7 +1578,7 @@ func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SeedsLinkingAndMappin
 	for _, tc := range testCases {
 		s.Run(string(tc.idpType), func() {
 			service, mockET := s.newSeedingService()
-			expectUserTypes(mockET, entitytype.EntityTypeListItem{Handle: seedUserType})
+			expectUserTypes(mockET, tidentitytype.EntityTypeListItem{Handle: seedUserType})
 			expectSchemaFor(mockET, seedUserType, []string{"username", "email"}, []string{"username", "email"})
 
 			idp := seedTestIDP(tc.idpType, tc.scopes)
@@ -1603,8 +1607,8 @@ func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SeedsLinkingAndMappin
 func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_ResolvesWhenOneTypeRequiresUsername() {
 	service, mockET := s.newSeedingService()
 	expectUserTypes(mockET,
-		entitytype.EntityTypeListItem{Handle: "guest", AllowSelfRegistration: true},
-		entitytype.EntityTypeListItem{Handle: seedUserType, AllowSelfRegistration: true})
+		tidentitytype.EntityTypeListItem{Handle: "guest", AllowSelfRegistration: true},
+		tidentitytype.EntityTypeListItem{Handle: seedUserType, AllowSelfRegistration: true})
 	expectSchemaFor(mockET, "guest", []string{"email"}, []string{"email"})
 	expectSchemaFor(mockET, seedUserType, []string{"email"}, []string{"username", "email"})
 
@@ -1627,9 +1631,9 @@ func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_ResolvesWhenOneTypeRe
 func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_MapsEveryTypeRequiringUsername() {
 	service, mockET := s.newSeedingService()
 	expectUserTypes(mockET,
-		entitytype.EntityTypeListItem{Handle: "employee", AllowSelfRegistration: true},
-		entitytype.EntityTypeListItem{Handle: "guest", AllowSelfRegistration: true},
-		entitytype.EntityTypeListItem{Handle: seedUserType, AllowSelfRegistration: true})
+		tidentitytype.EntityTypeListItem{Handle: "employee", AllowSelfRegistration: true},
+		tidentitytype.EntityTypeListItem{Handle: "guest", AllowSelfRegistration: true},
+		tidentitytype.EntityTypeListItem{Handle: seedUserType, AllowSelfRegistration: true})
 	expectSchemaFor(mockET, "employee", []string{"email"}, []string{"username", "email"})
 	expectSchemaFor(mockET, "guest", []string{"email"}, []string{"email"})
 	expectSchemaFor(mockET, seedUserType, []string{"email"}, []string{"username", "email"})
@@ -1658,8 +1662,8 @@ func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_MapsEveryTypeRequirin
 func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SkipsLinkingWhenACandidateLacksUniqueEmail() {
 	service, mockET := s.newSeedingService()
 	expectUserTypes(mockET,
-		entitytype.EntityTypeListItem{Handle: seedUserType, AllowSelfRegistration: true},
-		entitytype.EntityTypeListItem{Handle: "guest", AllowSelfRegistration: true})
+		tidentitytype.EntityTypeListItem{Handle: seedUserType, AllowSelfRegistration: true},
+		tidentitytype.EntityTypeListItem{Handle: "guest", AllowSelfRegistration: true})
 	expectSchemaFor(mockET, seedUserType, []string{"email"}, []string{"username", "email"})
 	expectSchemaFor(mockET, "guest", []string{"username"}, []string{"email"})
 
@@ -1675,13 +1679,13 @@ func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SkipsLinkingWhenACand
 func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SkipsWhenNothingQualifies() {
 	testCases := []struct {
 		name    string
-		types   []entitytype.EntityTypeListItem
+		types   []tidentitytype.EntityTypeListItem
 		schemas func(*entitytypemock.EntityTypeServiceInterfaceMock)
 	}{
 		{name: "no user types", types: nil},
 		{
 			name:  "no type offers a unique email or requires a username",
-			types: []entitytype.EntityTypeListItem{{Handle: "person"}, {Handle: "partner"}},
+			types: []tidentitytype.EntityTypeListItem{{Handle: "person"}, {Handle: "partner"}},
 			schemas: func(mockET *entitytypemock.EntityTypeServiceInterfaceMock) {
 				expectSchemaFor(mockET, "person", []string{"username"}, nil)
 				expectSchemaFor(mockET, "partner", []string{"username"}, nil)
@@ -1709,7 +1713,7 @@ func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SkipsWhenNothingQuali
 // registration still gets one. Its users may be created manually and still sign in federated.
 func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SeedsTypeWithoutSelfRegistration() {
 	service, mockET := s.newSeedingService()
-	expectUserTypes(mockET, entitytype.EntityTypeListItem{Handle: seedUserType, AllowSelfRegistration: false})
+	expectUserTypes(mockET, tidentitytype.EntityTypeListItem{Handle: seedUserType, AllowSelfRegistration: false})
 	expectSchemaFor(mockET, seedUserType, []string{"username", "email"}, []string{"username", "email"})
 
 	idp := seedTestIDP(providers.IDPTypeGoogle, "openid,email,profile")
@@ -1725,7 +1729,7 @@ func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SeedsTypeWithoutSelfR
 // Linking on a non-unique attribute cannot resolve a single user, so it is not seeded.
 func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SkipsLinkingWhenEmailIsNotUnique() {
 	service, mockET := s.newSeedingService()
-	expectUserTypes(mockET, entitytype.EntityTypeListItem{Handle: seedUserType})
+	expectUserTypes(mockET, tidentitytype.EntityTypeListItem{Handle: seedUserType})
 	expectSchemaFor(mockET, seedUserType, []string{"username"}, []string{"email"})
 
 	idp := seedTestIDP(providers.IDPTypeGoogle, "openid,email,profile")
@@ -1739,7 +1743,7 @@ func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SkipsLinkingWhenEmail
 // Linking on an attribute the connection never returns would match nothing, so it is worse than no default.
 func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SkipsLinkingWhenScopesCannotYieldEmail() {
 	service, mockET := s.newSeedingService()
-	expectUserTypes(mockET, entitytype.EntityTypeListItem{Handle: seedUserType})
+	expectUserTypes(mockET, tidentitytype.EntityTypeListItem{Handle: seedUserType})
 	expectSchemaFor(mockET, seedUserType, []string{"email"}, []string{"email"})
 
 	idp := seedTestIDP(providers.IDPTypeGoogle, "openid,profile")
@@ -1755,7 +1759,7 @@ func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SkipsLinkingWhenScope
 // a user type, and that default is taken from the types email can match so it agrees with linking.
 func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_DefaultsToEmailTypeWhenUsernameIsOptional() {
 	service, mockET := s.newSeedingService()
-	expectUserTypes(mockET, entitytype.EntityTypeListItem{Handle: seedUserType})
+	expectUserTypes(mockET, tidentitytype.EntityTypeListItem{Handle: seedUserType})
 	expectSchemaFor(mockET, seedUserType, []string{"email"}, []string{"email"})
 
 	idp := seedTestIDP(providers.IDPTypeGoogle, "openid,email,profile")
@@ -1774,8 +1778,8 @@ func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_DefaultsToEmailTypeWh
 func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_DefaultSkipsTypeWithoutUniqueEmail() {
 	service, mockET := s.newSeedingService()
 	expectUserTypes(mockET,
-		entitytype.EntityTypeListItem{Handle: "guest", AllowSelfRegistration: true},
-		entitytype.EntityTypeListItem{Handle: seedUserType, AllowSelfRegistration: true})
+		tidentitytype.EntityTypeListItem{Handle: "guest", AllowSelfRegistration: true},
+		tidentitytype.EntityTypeListItem{Handle: seedUserType, AllowSelfRegistration: true})
 	expectSchemaFor(mockET, "guest", []string{"phone"}, []string{"phone"})
 	expectSchemaFor(mockET, seedUserType, []string{"email"}, []string{"email"})
 
@@ -1793,7 +1797,7 @@ func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_DefaultSkipsTypeWitho
 // No candidate can be matched on email and none needs a username, so there is nothing to derive.
 func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SeedsNothingWhenNoTypeHasEmail() {
 	service, mockET := s.newSeedingService()
-	expectUserTypes(mockET, entitytype.EntityTypeListItem{Handle: seedUserType})
+	expectUserTypes(mockET, tidentitytype.EntityTypeListItem{Handle: seedUserType})
 	expectSchemaFor(mockET, seedUserType, []string{"phone"}, []string{"phone"})
 
 	idp := seedTestIDP(providers.IDPTypeGoogle, "openid,email,profile")
@@ -1806,7 +1810,7 @@ func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SeedsNothingWhenNoTyp
 // anyway would leave an entry resolving to nothing while the connection looked configured.
 func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SkipsMappingWhenScopesCannotYieldEmail() {
 	service, mockET := s.newSeedingService()
-	expectUserTypes(mockET, entitytype.EntityTypeListItem{Handle: seedUserType})
+	expectUserTypes(mockET, tidentitytype.EntityTypeListItem{Handle: seedUserType})
 	expectSchemaFor(mockET, seedUserType, []string{"email"}, []string{"username", "email"})
 
 	idp := seedTestIDP(providers.IDPTypeGoogle, "openid,profile")
@@ -1818,7 +1822,7 @@ func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SkipsMappingWhenScope
 // GitHub takes its username from the login claim in the profile, so no email scope is involved.
 func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_GitHubMapsLoginWithoutEmailScope() {
 	service, mockET := s.newSeedingService()
-	expectUserTypes(mockET, entitytype.EntityTypeListItem{Handle: seedUserType})
+	expectUserTypes(mockET, tidentitytype.EntityTypeListItem{Handle: seedUserType})
 	expectSchemaFor(mockET, seedUserType, []string{"email"}, []string{"username", "email"})
 
 	idp := seedTestIDP(providers.IDPTypeGitHub, "read:user")
@@ -1834,7 +1838,7 @@ func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_GitHubMapsLoginWithou
 // A claim-driven resolution the administrator configured must survive the default being filled in.
 func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_PreservesClaimDrivenResolution() {
 	service, mockET := s.newSeedingService()
-	expectUserTypes(mockET, entitytype.EntityTypeListItem{Handle: seedUserType})
+	expectUserTypes(mockET, tidentitytype.EntityTypeListItem{Handle: seedUserType})
 	expectSchemaFor(mockET, seedUserType, []string{"email"}, []string{"username", "email"})
 
 	idp := seedTestIDP(providers.IDPTypeGoogle, "openid,email,profile")
@@ -1857,7 +1861,7 @@ func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_PreservesClaimDrivenR
 // Generic OAuth carries no scope or claim semantics ThunderID can infer.
 func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_LeavesGenericOAuthAlone() {
 	service, mockET := s.newSeedingService()
-	expectUserTypes(mockET, entitytype.EntityTypeListItem{Handle: seedUserType})
+	expectUserTypes(mockET, tidentitytype.EntityTypeListItem{Handle: seedUserType})
 	expectSchemaFor(mockET, seedUserType, []string{"username", "email"}, []string{"username", "email"})
 
 	idp := seedTestIDP(providers.IDPTypeOAuth, "email")
@@ -1894,7 +1898,7 @@ func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_PreservesExplicitConf
 // A transient read failure must not block creating a connection.
 func (s *IDPServiceTestSuite) TestApplySchemaAwareDefaults_SkipsWhenUserTypesCannotBeRead() {
 	service, mockET := s.newSeedingService()
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser,
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser,
 		mock.Anything, mock.Anything, mock.Anything).
 		Return(nil, &tidcommon.InternalServerError)
 
@@ -1942,9 +1946,9 @@ func (s *IDPServiceTestSuite) TestUpdateIdentityProvider_DoesNotReSeedRemovedDef
 	// Permitted but not required: if the update path reads them, seeding would populate the section
 	// and the assertion below fails.
 	mockET := entitytypemock.NewEntityTypeServiceInterfaceMock(s.T())
-	mockET.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser,
+	mockET.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser,
 		mock.Anything, mock.Anything, mock.Anything).
-		Return(&entitytype.EntityTypeListResponse{Types: []entitytype.EntityTypeListItem{
+		Return(&tidentitytype.EntityTypeListResponse{Types: []tidentitytype.EntityTypeListItem{
 			{Handle: seedUserType, AllowSelfRegistration: true},
 		}}, nil).Maybe()
 	expectSchemaFor(mockET, seedUserType, []string{"email"}, []string{"username", "email"})
@@ -2002,7 +2006,7 @@ func authorizationRuleMappingIDP(target providers.AuthorizationTarget) *provider
 // that does not exist.
 func (s *IDPServiceTestSuite) TestCreateIdentityProvider_AuthorizationRuleMapping_RoleNotFound() {
 	s.mockRole.On("GetRoleInOU", mock.Anything, "missing-role-id", "ou-1").
-		Return((*role.RoleWithPermissions)(nil), &role.ErrorRoleNotFound)
+		Return((*tidrole.RoleWithPermissions)(nil), &role.ErrorRoleNotFound)
 
 	idp := authorizationRuleMappingIDP(providers.AuthorizationTarget{
 		Type: providers.AuthorizationTargetRole, ID: "missing-role-id",
@@ -2019,7 +2023,7 @@ func (s *IDPServiceTestSuite) TestCreateIdentityProvider_AuthorizationRuleMappin
 // server error from the role service is surfaced as-is, not folded into a client "not found" error.
 func (s *IDPServiceTestSuite) TestCreateIdentityProvider_AuthorizationRuleMapping_RoleServiceServerErrorPropagates() {
 	s.mockRole.On("GetRoleInOU", mock.Anything, "role-id", "ou-1").
-		Return((*role.RoleWithPermissions)(nil), &tidcommon.InternalServerError)
+		Return((*tidrole.RoleWithPermissions)(nil), &tidcommon.InternalServerError)
 
 	idp := authorizationRuleMappingIDP(providers.AuthorizationTarget{
 		Type: providers.AuthorizationTargetRole, ID: "role-id",
@@ -2036,7 +2040,7 @@ func (s *IDPServiceTestSuite) TestCreateIdentityProvider_AuthorizationRuleMappin
 // that does not exist.
 func (s *IDPServiceTestSuite) TestCreateIdentityProvider_AuthorizationRuleMapping_GroupNotFound() {
 	s.mockGroup.On("GetGroupsByIDs", mock.Anything, []string{"missing-group-id"}).
-		Return(map[string]*group.Group{}, nil)
+		Return(map[string]*tidgroup.Group{}, nil)
 
 	idp := authorizationRuleMappingIDP(providers.AuthorizationTarget{
 		Type: providers.AuthorizationTargetGroup, ID: "missing-group-id",
@@ -2053,7 +2057,7 @@ func (s *IDPServiceTestSuite) TestCreateIdentityProvider_AuthorizationRuleMappin
 // a role the identity provider's organization unit neither owns nor has shared with it.
 func (s *IDPServiceTestSuite) TestCreateIdentityProvider_AuthorizationRuleMapping_RoleNotAvailableInOU() {
 	s.mockRole.On("GetRoleInOU", mock.Anything, "other-ou-role", "ou-1").
-		Return((*role.RoleWithPermissions)(nil), &role.ErrorRoleNotSharedToOU)
+		Return((*tidrole.RoleWithPermissions)(nil), &role.ErrorRoleNotSharedToOU)
 
 	idp := authorizationRuleMappingIDP(providers.AuthorizationTarget{
 		Type: providers.AuthorizationTargetRole, ID: "other-ou-role",
@@ -2071,7 +2075,7 @@ func (s *IDPServiceTestSuite) TestCreateIdentityProvider_AuthorizationRuleMappin
 // another organization unit owns, since groups are never shared.
 func (s *IDPServiceTestSuite) TestCreateIdentityProvider_AuthorizationRuleMapping_GroupNotInOU() {
 	s.mockGroup.On("GetGroupsByIDs", mock.Anything, []string{"other-ou-group"}).
-		Return(map[string]*group.Group{"other-ou-group": {ID: "other-ou-group", OUID: "ou-2"}}, nil)
+		Return(map[string]*tidgroup.Group{"other-ou-group": {ID: "other-ou-group", OUID: "ou-2"}}, nil)
 
 	idp := authorizationRuleMappingIDP(providers.AuthorizationTarget{
 		Type: providers.AuthorizationTargetGroup, ID: "other-ou-group",
@@ -2093,7 +2097,7 @@ func (s *IDPServiceTestSuite) TestUpdateIdentityProvider_AuthorizationRuleMappin
 		Properties: createOIDCProperties(),
 	}, nil)
 	s.mockGroup.On("GetGroupsByIDs", mock.Anything, []string{"other-ou-group"}).
-		Return(map[string]*group.Group{"other-ou-group": {ID: "other-ou-group", OUID: "ou-2"}}, nil)
+		Return(map[string]*tidgroup.Group{"other-ou-group": {ID: "other-ou-group", OUID: "ou-2"}}, nil)
 
 	idp := authorizationRuleMappingIDP(providers.AuthorizationTarget{
 		Type: providers.AuthorizationTargetGroup, ID: "other-ou-group",
@@ -2174,9 +2178,9 @@ func (s *IDPServiceTestSuite) TestCreateIdentityProvider_AuthorizationRuleMappin
 	s.mockStore.On("CreateIdentityProvider", mock.Anything, mock.Anything).Return(nil)
 
 	s.mockRole.On("GetRoleInOU", mock.Anything, "role-id", "ou-1").
-		Return(&role.RoleWithPermissions{ID: "role-id"}, nil)
+		Return(&tidrole.RoleWithPermissions{ID: "role-id"}, nil)
 	s.mockGroup.On("GetGroupsByIDs", mock.Anything, []string{"group-id"}).
-		Return(map[string]*group.Group{"group-id": {ID: "group-id", OUID: "ou-1"}}, nil)
+		Return(map[string]*tidgroup.Group{"group-id": {ID: "group-id", OUID: "ou-1"}}, nil)
 	s.mockResource.On("GetResourceServer", mock.Anything, "rs-1").
 		Return(&providers.ResourceServer{ID: "rs-1", OUID: "ou-1"}, nil)
 	s.mockResource.On("ValidatePermissions", mock.Anything, "rs-1", []string{"read"}).
@@ -2735,7 +2739,8 @@ func (s *IDPServiceTestSuite) TestResolveDirectAuthorizationTargets_MissingClaim
 // exactly one role to that role's ID.
 func (s *IDPServiceTestSuite) TestResolveDirectAuthorizationTargets_RoleSingleMatchGrants() {
 	s.mockRole.On("GetRolesByNames", mock.Anything, []string{"platform-admins"}, "ou-1").
-		Return(map[string][]*role.Role{"platform-admins": {{ID: "role-1", Name: "platform-admins", OUID: "ou-1"}}}, nil)
+		Return(map[string][]*tidrole.Role{"platform-admins": {{ID: "role-1", Name: "platform-admins", OUID: "ou-1"}}},
+			nil)
 
 	idp := &providers.IDPDTO{
 		OUID: "ou-1",
@@ -2755,7 +2760,7 @@ func (s *IDPServiceTestSuite) TestResolveDirectAuthorizationTargets_RoleSingleMa
 // TestResolveDirectAuthorizationTargets_RoleNoMatchSkipped confers nothing when no role has that name.
 func (s *IDPServiceTestSuite) TestResolveDirectAuthorizationTargets_RoleNoMatchSkipped() {
 	s.mockRole.On("GetRolesByNames", mock.Anything, []string{"ghost-role"}, "").
-		Return(map[string][]*role.Role{}, nil)
+		Return(map[string][]*tidrole.Role{}, nil)
 
 	idp := &providers.IDPDTO{
 		AttributeConfiguration: &providers.AttributeConfiguration{
@@ -2776,7 +2781,7 @@ func (s *IDPServiceTestSuite) TestResolveDirectAuthorizationTargets_RoleNoMatchS
 // rather than picking one arbitrarily.
 func (s *IDPServiceTestSuite) TestResolveDirectAuthorizationTargets_RoleAmbiguousMatchSkipped() {
 	s.mockRole.On("GetRolesByNames", mock.Anything, []string{"admins"}, "ou-1").
-		Return(map[string][]*role.Role{"admins": {
+		Return(map[string][]*tidrole.Role{"admins": {
 			{ID: "role-1", Name: "admins", OUID: "ou-1"},
 			{ID: "role-2", Name: "admins", OUID: "ou-2"},
 		}}, nil)
@@ -2800,12 +2805,12 @@ func (s *IDPServiceTestSuite) TestResolveDirectAuthorizationTargets_RoleAmbiguou
 // matches more than one group or role as ambiguous, and grants none of them.
 func (s *IDPServiceTestSuite) TestResolveDirectAuthorizationTargets_ReturnsAmbiguousMatches() {
 	s.mockGroup.On("GetGroupsByNames", mock.Anything, []string{"engineering", "ops"}, "").
-		Return(map[string][]*group.Group{
+		Return(map[string][]*tidgroup.Group{
 			"engineering": {{ID: "group-1", Name: "engineering"}, {ID: "group-2", Name: "engineering"}},
 			"ops":         {{ID: "group-3", Name: "ops"}},
 		}, nil)
 	s.mockRole.On("GetRolesByNames", mock.Anything, []string{"admins", "viewers"}, "").
-		Return(map[string][]*role.Role{
+		Return(map[string][]*tidrole.Role{
 			"admins":  {{ID: "role-1"}, {ID: "role-2"}},
 			"viewers": {{ID: "role-3"}},
 		}, nil)
@@ -2858,7 +2863,7 @@ func (s *IDPServiceTestSuite) TestResolveDirectAuthorizationTargets_LookupError(
 // TestResolveDirectAuthorizationTargets_GroupSingleMatchGrants mirrors the role case for groups.
 func (s *IDPServiceTestSuite) TestResolveDirectAuthorizationTargets_GroupSingleMatchGrants() {
 	s.mockGroup.On("GetGroupsByNames", mock.Anything, []string{"engineering"}, "ou-1").
-		Return(map[string][]*group.Group{"engineering": {{ID: "group-1", Name: "engineering", OUID: "ou-1"}}}, nil)
+		Return(map[string][]*tidgroup.Group{"engineering": {{ID: "group-1", Name: "engineering", OUID: "ou-1"}}}, nil)
 
 	idp := &providers.IDPDTO{
 		OUID: "ou-1",
@@ -2879,7 +2884,7 @@ func (s *IDPServiceTestSuite) TestResolveDirectAuthorizationTargets_GroupSingleM
 // and has shared with the identity provider's, when it is the only match.
 func (s *IDPServiceTestSuite) TestResolveDirectAuthorizationTargets_SharedRoleGrants() {
 	s.mockRole.On("GetRolesByNames", mock.Anything, []string{"admins"}, "ou-1").
-		Return(map[string][]*role.Role{"admins": {{ID: "role-2", Name: "admins", OUID: "ou-2"}}}, nil)
+		Return(map[string][]*tidrole.Role{"admins": {{ID: "role-2", Name: "admins", OUID: "ou-2"}}}, nil)
 
 	idp := directMappingIDP(providers.AuthorizationDirectMapping{
 		Claim: "role", TargetType: providers.AuthorizationTargetRole,
@@ -2923,7 +2928,7 @@ func (s *IDPServiceTestSuite) TestResolveDirectAuthorizationTargets_PermissionVa
 // rather than silently skipping.
 func (s *IDPServiceTestSuite) TestResolveDirectAuthorizationTargets_RoleServiceErrorPropagates() {
 	s.mockRole.On("GetRolesByNames", mock.Anything, []string{"admins"}, "").
-		Return((map[string][]*role.Role)(nil), &tidcommon.InternalServerError)
+		Return((map[string][]*tidrole.Role)(nil), &tidcommon.InternalServerError)
 
 	idp := &providers.IDPDTO{
 		AttributeConfiguration: &providers.AttributeConfiguration{

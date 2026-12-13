@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 )
 
@@ -37,10 +38,10 @@ func (s *HTTPConnectionStoreTestSuite) SetupTest() {
 	s.store = &httpConnectionStore{dbProvider: mockProvider}
 }
 
-func (s *HTTPConnectionStoreTestSuite) connection() HTTPConnection {
-	return HTTPConnection{
+func (s *HTTPConnectionStoreTestSuite) connection() tidhttpconnection.HTTPConnection {
+	return tidhttpconnection.HTTPConnection{
 		ID: "conn-1", Name: "Risk", Description: "Risk engine", OUID: "ou-1", URL: testURL, TimeoutMS: 5000,
-		Headers:        []Header{{Name: "X-Tenant", Value: "acme"}},
+		Headers:        []tidhttpconnection.Header{{Name: "X-Tenant", Value: "acme"}},
 		AuthProperties: basicAuthProperties(s.T()),
 	}
 }
@@ -148,7 +149,7 @@ func (s *HTTPConnectionStoreTestSuite) TestGetAndList() {
 		Return([]map[string]interface{}{}, nil)
 	s.mockClient.On("QueryContext", mock.Anything, queryListHTTPConnections, testDeploymentID).
 		Return([]map[string]interface{}{row}, nil)
-	want := HTTPConnection{ID: "conn-1", Name: "Risk", OUID: "ou-1", URL: testURL, TimeoutMS: 1000}
+	want := tidhttpconnection.HTTPConnection{ID: "conn-1", Name: "Risk", OUID: "ou-1", URL: testURL, TimeoutMS: 1000}
 
 	got, err := s.store.GetHTTPConnection(s.ctx, "conn-1")
 	s.Require().NoError(err)
@@ -168,7 +169,7 @@ func (s *HTTPConnectionStoreTestSuite) TestGetAndList() {
 
 	listed, err := s.store.ListHTTPConnections(s.ctx)
 	s.Require().NoError(err)
-	s.Equal([]HTTPConnection{want}, listed)
+	s.Equal([]tidhttpconnection.HTTPConnection{want}, listed)
 }
 
 func (s *HTTPConnectionStoreTestSuite) TestDatabaseErrorsPropagate() {

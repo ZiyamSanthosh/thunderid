@@ -13,6 +13,7 @@ import (
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -82,7 +83,7 @@ func (s *scimGroupsService) ListGroups(ctx context.Context, startIndex, count in
 				log.String("groupID", g.ID), log.Any("error", svcErr))
 			return SCIMGroupListResponse{}, mapGroupServiceErrorToSCIM(svcErr)
 		}
-		full := group.Group{
+		full := tidgroup.Group{
 			ID:          g.ID,
 			Name:        g.Name,
 			Description: g.Description,
@@ -132,7 +133,7 @@ func (s *scimGroupsService) CreateGroup(ctx context.Context, displayName string,
 		return nil, &scim.ErrorMissingOUClaim
 	}
 
-	req := group.CreateGroupRequest{
+	req := tidgroup.CreateGroupRequest{
 		Name:    displayName,
 		OUID:    ouID,
 		Members: thunderIDMembers,
@@ -166,7 +167,7 @@ func (s *scimGroupsService) ReplaceGroup(ctx context.Context, groupID, displayNa
 		return nil, &scim.ErrorMutabilityViolation
 	}
 
-	req := group.UpdateGroupRequest{Name: displayName, Description: g.Description, OUID: g.OUID}
+	req := tidgroup.UpdateGroupRequest{Name: displayName, Description: g.Description, OUID: g.OUID}
 	_, svcErr = s.groupService.UpdateGroup(ctx, groupID, req)
 	if svcErr != nil {
 		s.logger.Error(ctx, "SCIM ReplaceGroup: failed to update group",
@@ -235,7 +236,7 @@ func (s *scimGroupsService) DeleteGroup(ctx context.Context, groupID string,
 // applyDisplayNamePatch updates the group's display name.
 func (s *scimGroupsService) applyDisplayNamePatch(ctx context.Context, groupID, ouID, description string,
 	action SCIMGroupPatchAction) *tidcommon.ServiceError {
-	req := group.UpdateGroupRequest{Name: action.DisplayName, Description: description, OUID: ouID}
+	req := tidgroup.UpdateGroupRequest{Name: action.DisplayName, Description: description, OUID: ouID}
 	if _, svcErr := s.groupService.UpdateGroup(ctx, groupID, req); svcErr != nil {
 		s.logger.Error(ctx, "SCIM PatchGroup: failed to update displayName",
 			log.String("groupID", groupID), log.Any("error", svcErr))
@@ -285,7 +286,7 @@ func (s *scimGroupsService) applyMembersPatch(ctx context.Context, groupID strin
 // touched. KNOWN LIMITATION: the group service has no atomic set-members operation, so the remove
 // and add run as separate transactions. Removing first means a failure between them leaves the
 // group with fewer members than requested, never more.
-func (s *scimGroupsService) replaceGroupMembers(ctx context.Context, groupID string, desired []group.Member,
+func (s *scimGroupsService) replaceGroupMembers(ctx context.Context, groupID string, desired []tidgroup.Member,
 	caller string) *tidcommon.ServiceError {
 	existing, svcErr := s.fetchAllGroupMembers(ctx, groupID, false)
 	if svcErr != nil {
@@ -295,7 +296,7 @@ func (s *scimGroupsService) replaceGroupMembers(ctx context.Context, groupID str
 	}
 
 	type memberKey struct {
-		memberType group.MemberType
+		memberType tidgroup.MemberType
 		id         string
 	}
 	wanted := make(map[memberKey]struct{}, len(desired))
@@ -303,7 +304,7 @@ func (s *scimGroupsService) replaceGroupMembers(ctx context.Context, groupID str
 		wanted[memberKey{m.Type, m.ID}] = struct{}{}
 	}
 	present := make(map[memberKey]struct{}, len(existing))
-	var toRemove []group.Member
+	var toRemove []tidgroup.Member
 	for _, m := range existing {
 		key := memberKey{m.Type, m.ID}
 		present[key] = struct{}{}
@@ -311,7 +312,7 @@ func (s *scimGroupsService) replaceGroupMembers(ctx context.Context, groupID str
 			toRemove = append(toRemove, m)
 		}
 	}
-	var toAdd []group.Member
+	var toAdd []tidgroup.Member
 	for _, m := range desired {
 		key := memberKey{m.Type, m.ID}
 		if _, exists := present[key]; !exists {
@@ -352,7 +353,7 @@ func (s *scimGroupsService) applyMembersRemove(ctx context.Context, groupID, fil
 		toRemove = nil
 		for _, m := range existing {
 			if m.ID == filterValue {
-				toRemove = []group.Member{m}
+				toRemove = []tidgroup.Member{m}
 				break
 			}
 		}
@@ -370,8 +371,8 @@ func (s *scimGroupsService) applyMembersRemove(ctx context.Context, groupID, fil
 
 // fetchAllGroupMembers retrieves all members of a group across pagination boundaries.
 func (s *scimGroupsService) fetchAllGroupMembers(ctx context.Context, groupID string, includeDisplay bool,
-) ([]group.Member, *tidcommon.ServiceError) {
-	var members []group.Member
+) ([]tidgroup.Member, *tidcommon.ServiceError) {
+	var members []tidgroup.Member
 	offset := 0
 	for {
 		resp, svcErr := s.groupService.GetGroupMembers(ctx, groupID, serverconst.MaxPageSize, offset, includeDisplay)
@@ -390,23 +391,23 @@ func (s *scimGroupsService) fetchAllGroupMembers(ctx context.Context, groupID st
 }
 
 // scimMembersToThunderID converts SCIM members to a ThunderID Member slice.
-func scimMembersToThunderID(members []SCIMGroupMember) ([]group.Member, *tidcommon.ServiceError) {
-	result := make([]group.Member, 0, len(members))
+func scimMembersToThunderID(members []SCIMGroupMember) ([]tidgroup.Member, *tidcommon.ServiceError) {
+	result := make([]tidgroup.Member, 0, len(members))
 	for _, m := range members {
-		var mt group.MemberType
+		var mt tidgroup.MemberType
 		switch {
 		case m.Type == "", strings.EqualFold(m.Type, "User"):
-			mt = group.MemberTypeUser
+			mt = tidgroup.MemberTypeUser
 		case strings.EqualFold(m.Type, "Group"):
-			mt = group.MemberTypeGroup
+			mt = tidgroup.MemberTypeGroup
 		case strings.EqualFold(m.Type, "App"):
-			mt = group.MemberTypeApp
+			mt = tidgroup.MemberTypeApp
 		case strings.EqualFold(m.Type, "Agent"):
-			mt = group.MemberTypeAgent
+			mt = tidgroup.MemberTypeAgent
 		default:
 			return nil, &scim.ErrorUnsupportedMemberType
 		}
-		result = append(result, group.Member{ID: m.Value, Type: mt})
+		result = append(result, tidgroup.Member{ID: m.Value, Type: mt})
 	}
 	return result, nil
 }

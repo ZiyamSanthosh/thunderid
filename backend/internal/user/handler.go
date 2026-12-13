@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	tiduser "github.com/thunder-id/thunderid/pkg/thunderid/services/user"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -65,7 +66,7 @@ func (uh *userHandler) HandleUserListRequest(w http.ResponseWriter, r *http.Requ
 	includeDisplay := r.URL.Query().Get(sysutils.QueryParamInclude) == sysutils.IncludeValueDisplay
 
 	// Get the user list using the user service.
-	var userListResponse *UserListResponse
+	var userListResponse *tiduser.UserListResponse
 	if query := r.URL.Query(); query.Has(queryParamProjectID) {
 		userListResponse, svcErr = uh.userService.GetUserListByProject(ctx,
 			sysutils.SanitizeString(query.Get(queryParamProjectID)), limit, offset, filters, includeDisplay)
@@ -357,7 +358,7 @@ func (uh *userHandler) HandleUserPostByPathRequest(w http.ResponseWriter, r *htt
 		return
 	}
 
-	createRequest, err := sysutils.DecodeJSONBody[CreateUserByPathRequest](r)
+	createRequest, err := sysutils.DecodeJSONBody[tiduser.CreateUserByPathRequest](r)
 	if err != nil {
 		var valErr *sysutils.ValidationError
 		if errors.As(err, &valErr) {
@@ -529,7 +530,7 @@ func (uh *userHandler) HandleSelfUserCredentialUpdateRequest(w http.ResponseWrit
 		return
 	}
 
-	updateRequest, err := sysutils.DecodeJSONBody[UpdateSelfUserCredentialRequest](r)
+	updateRequest, err := sysutils.DecodeJSONBody[tiduser.UpdateSelfUserCredentialRequest](r)
 	if err != nil {
 		var valErr *sysutils.ValidationError
 		if errors.As(err, &valErr) {

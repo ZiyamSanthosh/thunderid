@@ -8,6 +8,7 @@ import (
 	"errors"
 	"testing"
 
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -16,9 +17,9 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/notification/clientmock"
 )
 
@@ -56,13 +57,13 @@ func (suite *NotificationSenderServiceTestSuite) SetupTest() {
 	}
 }
 
-func (suite *NotificationSenderServiceTestSuite) getValidSender() *common.NotificationSenderDTO {
-	return &common.NotificationSenderDTO{
+func (suite *NotificationSenderServiceTestSuite) getValidSender() *tidnotificationsender.NotificationSenderDTO {
+	return &tidnotificationsender.NotificationSenderDTO{
 		ID:       "sender-001",
 		Name:     "Test SMS Sender",
-		Type:     common.NotificationSenderTypeMessage,
-		Provider: common.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{
+		Type:     tidnotificationsender.NotificationSenderTypeMessage,
+		Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{
 			createTestProperty("account_sid", "AC00112233445566778899aabbccddeeff", true),
 			createTestProperty("auth_token", "test-token", true),
 			createTestProperty("sender_id", "+15551234567", false),
@@ -95,10 +96,10 @@ func (suite *NotificationSenderServiceTestSuite) TestSendMessage_GetSenderError(
 }
 
 func (suite *NotificationSenderServiceTestSuite) TestSendMessage_WrongSenderType() {
-	sender := &common.NotificationSenderDTO{
+	sender := &tidnotificationsender.NotificationSenderDTO{
 		ID:       "email-sender-001",
-		Type:     common.NotificationSenderTypeEmail,
-		Provider: common.NotificationProviderTypeSMTP,
+		Type:     tidnotificationsender.NotificationSenderTypeEmail,
+		Provider: tidnotificationsender.NotificationProviderTypeSMTP,
 	}
 	suite.mockSenderMgtSvc.On("GetSender", mock.Anything, "email-sender-001").Return(sender, nil).Once()
 
@@ -152,13 +153,13 @@ func (suite *NotificationSenderServiceTestSuite) TestSendMessage_ClientSendError
 	suite.Equal(tidcommon.InternalServerError.Code, err.Code)
 }
 
-func (suite *NotificationSenderServiceTestSuite) getValidEmailSender() *common.NotificationSenderDTO {
-	return &common.NotificationSenderDTO{
+func (suite *NotificationSenderServiceTestSuite) getValidEmailSender() *tidnotificationsender.NotificationSenderDTO {
+	return &tidnotificationsender.NotificationSenderDTO{
 		ID:       "email-sender-001",
 		Name:     "Test Email Sender",
-		Type:     common.NotificationSenderTypeEmail,
-		Provider: common.NotificationProviderTypeSMTP,
-		Properties: []cmodels.Property{
+		Type:     tidnotificationsender.NotificationSenderTypeEmail,
+		Provider: tidnotificationsender.NotificationProviderTypeSMTP,
+		Properties: []providers.Property{
 			createTestProperty(common.SMTPPropKeyHost, "smtp.example.com", false),
 			createTestProperty(common.SMTPPropKeyPort, "587", false),
 			createTestProperty(common.SMTPPropKeyFromAddress, "noreply@example.com", false),

@@ -4,6 +4,7 @@
 package executor
 
 import (
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -14,7 +15,6 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/tests/mocks/entitytypemock"
@@ -230,7 +230,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserTypeProvidedInInput_Succ
 				RuntimeData: map[string]string{},
 			}
 
-			entityType := &entitytype.EntityType{
+			entityType := &tidentitytype.EntityType{
 				ID:                    "schema-123",
 				Handle:                tc.providedUserType,
 				OUID:                  tc.expectedOUID,
@@ -245,7 +245,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserTypeProvidedInInput_Succ
 			assert.NotNil(suite.T(), result)
 			assert.Equal(suite.T(), providers.ExecComplete, result.Status)
 			assert.Equal(suite.T(), tc.providedUserType, result.RuntimeData[categoryTypeKey])
-			assert.Equal(suite.T(), string(entitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
+			assert.Equal(suite.T(), string(tidentitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
 			assert.Equal(suite.T(), tc.expectedOUID, result.RuntimeData[defaultOUIDKey])
 
 			suite.mockEntityTypeService.AssertExpectations(suite.T())
@@ -270,7 +270,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserTypeProvidedInInput_NoOU
 		RuntimeData: map[string]string{},
 	}
 
-	entityType := &entitytype.EntityType{
+	entityType := &tidentitytype.EntityType{
 		ID:                    "schema-123",
 		Handle:                "employee",
 		OUID:                  "",
@@ -390,7 +390,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_SingleAllowedUserType_Succes
 		RuntimeData: map[string]string{},
 	}
 
-	entityType := &entitytype.EntityType{
+	entityType := &tidentitytype.EntityType{
 		ID:                    "schema-123",
 		Handle:                "employee",
 		OUID:                  "ou-123",
@@ -405,7 +405,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_SingleAllowedUserType_Succes
 	assert.NotNil(suite.T(), result)
 	assert.Equal(suite.T(), providers.ExecComplete, result.Status)
 	assert.Equal(suite.T(), "employee", result.RuntimeData[categoryTypeKey])
-	assert.Equal(suite.T(), string(entitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
+	assert.Equal(suite.T(), string(tidentitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
 	assert.Equal(suite.T(), "ou-123", result.RuntimeData[defaultOUIDKey])
 
 	suite.mockEntityTypeService.AssertExpectations(suite.T())
@@ -426,7 +426,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_SingleAllowedUserType_NoOU()
 		RuntimeData: map[string]string{},
 	}
 
-	entityType := &entitytype.EntityType{
+	entityType := &tidentitytype.EntityType{
 		ID:                    "schema-123",
 		Handle:                "employee",
 		OUID:                  "",
@@ -496,7 +496,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_MultipleAllowedUserTypes_Pro
 
 	// Mock all three user types with self registration enabled
 	for _, userType := range []string{"employee", "customer", "partner"} {
-		entityType := &entitytype.EntityType{
+		entityType := &tidentitytype.EntityType{
 			ID:                    "schema-" + userType,
 			Handle:                userType,
 			OUID:                  "ou-" + userType,
@@ -543,7 +543,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_EmptyUserTypeInput() {
 
 	// Mock both user types with self registration enabled
 	for _, userType := range []string{"employee", "customer"} {
-		entityType := &entitytype.EntityType{
+		entityType := &tidentitytype.EntityType{
 			ID:                    "schema-" + userType,
 			Handle:                userType,
 			OUID:                  "ou-" + userType,
@@ -585,7 +585,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserTypeProvidedInInput_Self
 		RuntimeData: map[string]string{},
 	}
 
-	entityType := &entitytype.EntityType{
+	entityType := &tidentitytype.EntityType{
 		ID:                    "schema-123",
 		Handle:                "employee",
 		OUID:                  "ou-123",
@@ -618,7 +618,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_SingleAllowedUserType_SelfRe
 		RuntimeData: map[string]string{},
 	}
 
-	entityType := &entitytype.EntityType{
+	entityType := &tidentitytype.EntityType{
 		ID:                    "schema-123",
 		Handle:                "employee",
 		OUID:                  "ou-123",
@@ -652,19 +652,19 @@ func (suite *UserTypeResolverTestSuite) TestExecute_MultipleAllowedUserTypes_Onl
 	}
 
 	// Only customer has self-registration enabled
-	employeeSchema := &entitytype.EntityType{
+	employeeSchema := &tidentitytype.EntityType{
 		ID:                    "schema-employee",
 		Handle:                "employee",
 		OUID:                  "ou-employee",
 		AllowSelfRegistration: false,
 	}
-	customerSchema := &entitytype.EntityType{
+	customerSchema := &tidentitytype.EntityType{
 		ID:                    "schema-customer",
 		Handle:                "customer",
 		OUID:                  "ou-customer",
 		AllowSelfRegistration: true,
 	}
-	partnerSchema := &entitytype.EntityType{
+	partnerSchema := &tidentitytype.EntityType{
 		ID:                    "schema-partner",
 		Handle:                "partner",
 		OUID:                  "ou-partner",
@@ -684,7 +684,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_MultipleAllowedUserTypes_Onl
 	assert.NotNil(suite.T(), result)
 	assert.Equal(suite.T(), providers.ExecComplete, result.Status)
 	assert.Equal(suite.T(), "customer", result.RuntimeData[categoryTypeKey])
-	assert.Equal(suite.T(), string(entitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
+	assert.Equal(suite.T(), string(tidentitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
 	assert.Equal(suite.T(), "ou-customer", result.RuntimeData[defaultOUIDKey])
 	suite.mockEntityTypeService.AssertExpectations(suite.T())
 }
@@ -705,13 +705,13 @@ func (suite *UserTypeResolverTestSuite) TestExecute_MultipleAllowedUserTypes_NoS
 	}
 
 	// None have self-registration enabled
-	employeeSchema := &entitytype.EntityType{
+	employeeSchema := &tidentitytype.EntityType{
 		ID:                    "schema-employee",
 		Handle:                "employee",
 		OUID:                  "ou-employee",
 		AllowSelfRegistration: false,
 	}
-	customerSchema := &entitytype.EntityType{
+	customerSchema := &tidentitytype.EntityType{
 		ID:                    "schema-customer",
 		Handle:                "customer",
 		OUID:                  "ou-customer",
@@ -748,7 +748,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_MultipleAllowedUserTypes_Sch
 	}
 
 	// First schema succeeds, second fails
-	employeeSchema := &entitytype.EntityType{
+	employeeSchema := &tidentitytype.EntityType{
 		ID:                    "schema-employee",
 		Handle:                "employee",
 		OUID:                  "ou-employee",
@@ -797,8 +797,8 @@ func (suite *UserTypeResolverTestSuite) TestExecute_RegistrationFlow_NodeAllowed
 	}
 
 	// Mock schemas for the two filtered user types
-	employeeSchema := &entitytype.EntityType{Handle: "employee", OUID: "ou-123", AllowSelfRegistration: true}
-	customerSchema := &entitytype.EntityType{Handle: "customer", OUID: "ou-456", AllowSelfRegistration: true}
+	employeeSchema := &tidentitytype.EntityType{Handle: "employee", OUID: "ou-123", AllowSelfRegistration: true}
+	customerSchema := &tidentitytype.EntityType{Handle: "customer", OUID: "ou-456", AllowSelfRegistration: true}
 	suite.mockEntityTypeService.On("GetEntityTypeByHandle", ctx.Context, mock.Anything, "employee").
 		Return(employeeSchema, nil)
 	suite.mockEntityTypeService.On("GetEntityTypeByHandle", ctx.Context, mock.Anything, "customer").
@@ -831,7 +831,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_RegistrationFlow_NodeAllowed
 		},
 	}
 
-	mockSchema := &entitytype.EntityType{Handle: "employee", OUID: "ou-123", AllowSelfRegistration: true}
+	mockSchema := &tidentitytype.EntityType{Handle: "employee", OUID: "ou-123", AllowSelfRegistration: true}
 	suite.mockEntityTypeService.On("GetEntityTypeByHandle", ctx.Context, mock.Anything, "employee").
 		Return(mockSchema, nil)
 
@@ -841,7 +841,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_RegistrationFlow_NodeAllowed
 	assert.NotNil(suite.T(), result)
 	assert.Equal(suite.T(), providers.ExecComplete, result.Status)
 	assert.Equal(suite.T(), "employee", result.RuntimeData[categoryTypeKey])
-	assert.Equal(suite.T(), string(entitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
+	assert.Equal(suite.T(), string(tidentitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
 	assert.Equal(suite.T(), "ou-123", result.RuntimeData[defaultOUIDKey])
 }
 
@@ -902,7 +902,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_RegistrationFlow_NodeAllowed
 func (suite *UserTypeResolverTestSuite) TestEntityTypeAndOU_Success() {
 	suite.SetupTest()
 
-	entityType := &entitytype.EntityType{
+	entityType := &tidentitytype.EntityType{
 		ID:                    "schema-123",
 		Handle:                "employee",
 		OUID:                  "ou-123",
@@ -911,7 +911,11 @@ func (suite *UserTypeResolverTestSuite) TestEntityTypeAndOU_Success() {
 	suite.mockEntityTypeService.On("GetEntityTypeByHandle", context.Background(), mock.Anything, "employee").
 		Return(entityType, nil)
 
-	schema, ouID, err := suite.executor.entityTypeAndOU(context.Background(), entitytype.TypeCategoryUser, "employee")
+	schema, ouID, err := suite.executor.entityTypeAndOU(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		"employee",
+	)
 
 	assert.Nil(suite.T(), err)
 	assert.NotNil(suite.T(), schema)
@@ -923,7 +927,7 @@ func (suite *UserTypeResolverTestSuite) TestEntityTypeAndOU_Success() {
 func (suite *UserTypeResolverTestSuite) TestEntityTypeAndOU_NoOUFound() {
 	suite.SetupTest()
 
-	entityType := &entitytype.EntityType{
+	entityType := &tidentitytype.EntityType{
 		ID:                    "schema-123",
 		Handle:                "employee",
 		OUID:                  "",
@@ -932,7 +936,11 @@ func (suite *UserTypeResolverTestSuite) TestEntityTypeAndOU_NoOUFound() {
 	suite.mockEntityTypeService.On("GetEntityTypeByHandle", context.Background(), mock.Anything, "employee").
 		Return(entityType, nil)
 
-	schema, ouID, err := suite.executor.entityTypeAndOU(context.Background(), entitytype.TypeCategoryUser, "employee")
+	schema, ouID, err := suite.executor.entityTypeAndOU(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		"employee",
+	)
 
 	assert.NotNil(suite.T(), err)
 	assert.Nil(suite.T(), schema)
@@ -955,7 +963,11 @@ func (suite *UserTypeResolverTestSuite) TestEntityTypeAndOU_SchemaNotFound() {
 	suite.mockEntityTypeService.On("GetEntityTypeByHandle", context.Background(), mock.Anything, "employee").
 		Return(nil, svcErr)
 
-	schema, ouID, err := suite.executor.entityTypeAndOU(context.Background(), entitytype.TypeCategoryUser, "employee")
+	schema, ouID, err := suite.executor.entityTypeAndOU(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		"employee",
+	)
 
 	assert.NotNil(suite.T(), err)
 	assert.Nil(suite.T(), schema)
@@ -976,7 +988,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboardingFlow_UserTypeP
 		RuntimeData: map[string]string{},
 	}
 
-	entityType := &entitytype.EntityType{
+	entityType := &tidentitytype.EntityType{
 		ID:     "schema-123",
 		Handle: "employee",
 		OUID:   "ou-123",
@@ -990,7 +1002,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboardingFlow_UserTypeP
 	assert.NotNil(suite.T(), result)
 	assert.Equal(suite.T(), providers.ExecComplete, result.Status)
 	assert.Equal(suite.T(), "employee", result.RuntimeData[categoryTypeKey])
-	assert.Equal(suite.T(), string(entitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
+	assert.Equal(suite.T(), string(tidentitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
 	assert.Equal(suite.T(), "ou-123", result.RuntimeData[defaultOUIDKey])
 
 	suite.mockEntityTypeService.AssertExpectations(suite.T())
@@ -1041,8 +1053,8 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboardingFlow_NoUserTyp
 	}
 
 	// Mock GetEntityTypeList returning empty list
-	emptyList := &entitytype.EntityTypeListResponse{
-		Types: []entitytype.EntityTypeListItem{},
+	emptyList := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{},
 	}
 	suite.mockEntityTypeService.On("GetEntityTypeList", runtimeContext, mock.Anything, 100, 0, false).
 		Return(emptyList, nil)
@@ -1091,8 +1103,8 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboardingFlow_NoUserTyp
 	}
 
 	// Mock GetEntityTypeList returning a single schema
-	schemaList := &entitytype.EntityTypeListResponse{
-		Types: []entitytype.EntityTypeListItem{
+	schemaList := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{
 			{Handle: "employee", OUID: "ou-123"},
 		},
 	}
@@ -1105,7 +1117,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboardingFlow_NoUserTyp
 	assert.NotNil(suite.T(), result)
 	assert.Equal(suite.T(), providers.ExecComplete, result.Status)
 	assert.Equal(suite.T(), "employee", result.RuntimeData[categoryTypeKey])
-	assert.Equal(suite.T(), string(entitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
+	assert.Equal(suite.T(), string(tidentitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
 	assert.Equal(suite.T(), "ou-123", result.RuntimeData[defaultOUIDKey])
 }
 
@@ -1120,8 +1132,8 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboardingFlow_NoUserTyp
 	}
 
 	// Mock GetEntityTypeList returning schemas
-	schemaList := &entitytype.EntityTypeListResponse{
-		Types: []entitytype.EntityTypeListItem{
+	schemaList := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{
 			{Handle: "employee"},
 			{Handle: "customer"},
 		},
@@ -1156,8 +1168,8 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboardingFlow_AllowedUs
 	}
 
 	// Mock GetEntityTypeList returning multiple schemas
-	schemaList := &entitytype.EntityTypeListResponse{
-		Types: []entitytype.EntityTypeListItem{
+	schemaList := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{
 			{Handle: "employee", OUID: "ou-123"},
 			{Handle: "customer", OUID: "ou-456"},
 			{Handle: "partner", OUID: "ou-789"},
@@ -1172,7 +1184,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboardingFlow_AllowedUs
 	assert.NotNil(suite.T(), result)
 	assert.Equal(suite.T(), providers.ExecComplete, result.Status)
 	assert.Equal(suite.T(), "employee", result.RuntimeData[categoryTypeKey])
-	assert.Equal(suite.T(), string(entitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
+	assert.Equal(suite.T(), string(tidentitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
 	assert.Equal(suite.T(), "ou-123", result.RuntimeData[defaultOUIDKey])
 }
 
@@ -1190,8 +1202,8 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboardingFlow_AllowedUs
 	}
 
 	// Mock GetEntityTypeList returning multiple schemas including non-allowed ones
-	schemaList := &entitytype.EntityTypeListResponse{
-		Types: []entitytype.EntityTypeListItem{
+	schemaList := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{
 			{Handle: "employee", OUID: "ou-123"},
 			{Handle: "customer", OUID: "ou-456"},
 			{Handle: "partner", OUID: "ou-789"},
@@ -1225,8 +1237,8 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboardingFlow_AllowedUs
 	}
 
 	// Mock GetEntityTypeList returning schemas that don't match the allowed list
-	schemaList := &entitytype.EntityTypeListResponse{
-		Types: []entitytype.EntityTypeListItem{
+	schemaList := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{
 			{Handle: "employee", OUID: "ou-123"},
 			{Handle: "customer", OUID: "ou-456"},
 		},
@@ -1276,7 +1288,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboardingFlow_AllowedUs
 		},
 	}
 
-	mockSchema := &entitytype.EntityType{Handle: "employee", OUID: "ou-123"}
+	mockSchema := &tidentitytype.EntityType{Handle: "employee", OUID: "ou-123"}
 	suite.mockEntityTypeService.On("GetEntityTypeByHandle", runtimeContext, mock.Anything, "employee").
 		Return(mockSchema, nil)
 
@@ -1286,7 +1298,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboardingFlow_AllowedUs
 	assert.NotNil(suite.T(), result)
 	assert.Equal(suite.T(), providers.ExecComplete, result.Status)
 	assert.Equal(suite.T(), "employee", result.RuntimeData[categoryTypeKey])
-	assert.Equal(suite.T(), string(entitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
+	assert.Equal(suite.T(), string(tidentitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
 	assert.Equal(suite.T(), "ou-123", result.RuntimeData[defaultOUIDKey])
 }
 
@@ -1298,7 +1310,7 @@ func (suite *UserTypeResolverTestSuite) TestPrompt_ForwardsInputsInForwardedData
 		ForwardedData: map[string]interface{}{},
 	}
 
-	suite.executor.prompt(&providers.NodeContext{Context: context.Background()}, entitytype.TypeCategoryUser,
+	suite.executor.prompt(&providers.NodeContext{Context: context.Background()}, tidentitytype.TypeCategoryUser,
 		options, suite.executor.GetDefaultInputs(), execResp, suite.executor.logger)
 
 	// Verify status and inputs are set
@@ -1328,7 +1340,7 @@ func (suite *UserTypeResolverTestSuite) TestPrompt_WithEmptyOptions() {
 		ForwardedData: map[string]interface{}{},
 	}
 
-	suite.executor.prompt(&providers.NodeContext{Context: context.Background()}, entitytype.TypeCategoryUser,
+	suite.executor.prompt(&providers.NodeContext{Context: context.Background()}, tidentitytype.TypeCategoryUser,
 		options, suite.executor.GetDefaultInputs(), execResp, suite.executor.logger)
 
 	// Verify status is set
@@ -1356,7 +1368,7 @@ func (suite *UserTypeResolverTestSuite) TestPrompt_PreservesExistingForwardedDat
 		},
 	}
 
-	suite.executor.prompt(&providers.NodeContext{Context: context.Background()}, entitytype.TypeCategoryUser,
+	suite.executor.prompt(&providers.NodeContext{Context: context.Background()}, tidentitytype.TypeCategoryUser,
 		options, suite.executor.GetDefaultInputs(), execResp, suite.executor.logger)
 
 	// Verify existing ForwardedData is preserved
@@ -1385,7 +1397,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboarding_OUFirst_UserT
 		},
 	}
 
-	entityType := &entitytype.EntityType{
+	entityType := &tidentitytype.EntityType{
 		ID:     "schema-123",
 		Handle: "employee",
 		OUID:   "parent-ou-123",
@@ -1401,7 +1413,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboarding_OUFirst_UserT
 	assert.NotNil(suite.T(), result)
 	assert.Equal(suite.T(), providers.ExecComplete, result.Status)
 	assert.Equal(suite.T(), "employee", result.RuntimeData[categoryTypeKey])
-	assert.Equal(suite.T(), string(entitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
+	assert.Equal(suite.T(), string(tidentitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
 	assert.Equal(suite.T(), "parent-ou-123", result.RuntimeData[defaultOUIDKey])
 	suite.mockOUService.AssertExpectations(suite.T())
 }
@@ -1420,7 +1432,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboarding_OUFirst_UserT
 		},
 	}
 
-	entityType := &entitytype.EntityType{
+	entityType := &tidentitytype.EntityType{
 		ID:     "schema-123",
 		Handle: "employee",
 		OUID:   "parent-ou-123",
@@ -1453,7 +1465,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboarding_OUFirst_IsPar
 		},
 	}
 
-	entityType := &entitytype.EntityType{
+	entityType := &tidentitytype.EntityType{
 		ID:     "schema-123",
 		Handle: "employee",
 		OUID:   "parent-ou-123",
@@ -1487,8 +1499,8 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboarding_OUFirst_Filte
 		},
 	}
 
-	schemaList := &entitytype.EntityTypeListResponse{
-		Types: []entitytype.EntityTypeListItem{
+	schemaList := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{
 			{Handle: "employee", OUID: "parent-ou-123"},
 			{Handle: "customer", OUID: "other-ou-789"},
 			{Handle: "partner", OUID: "parent-ou-123"},
@@ -1527,8 +1539,8 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboarding_OUFirst_Filte
 		},
 	}
 
-	schemaList := &entitytype.EntityTypeListResponse{
-		Types: []entitytype.EntityTypeListItem{
+	schemaList := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{
 			{Handle: "employee", OUID: "parent-ou-123"},
 			{Handle: "customer", OUID: "other-ou-789"},
 		},
@@ -1547,7 +1559,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboarding_OUFirst_Filte
 	assert.NotNil(suite.T(), result)
 	assert.Equal(suite.T(), providers.ExecComplete, result.Status)
 	assert.Equal(suite.T(), "employee", result.RuntimeData[categoryTypeKey])
-	assert.Equal(suite.T(), string(entitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
+	assert.Equal(suite.T(), string(tidentitytype.TypeCategoryUser), result.RuntimeData[categoryNameKey])
 	assert.Equal(suite.T(), "parent-ou-123", result.RuntimeData[defaultOUIDKey])
 	suite.mockOUService.AssertExpectations(suite.T())
 }
@@ -1564,8 +1576,8 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboarding_OUFirst_AllSc
 		},
 	}
 
-	schemaList := &entitytype.EntityTypeListResponse{
-		Types: []entitytype.EntityTypeListItem{
+	schemaList := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{
 			{Handle: "employee", OUID: "ou-123"},
 			{Handle: "customer", OUID: "ou-456"},
 		},
@@ -1599,8 +1611,8 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserOnboarding_OUFirst_IsPar
 		},
 	}
 
-	schemaList := &entitytype.EntityTypeListResponse{
-		Types: []entitytype.EntityTypeListItem{
+	schemaList := &tidentitytype.EntityTypeListResponse{
+		Types: []tidentitytype.EntityTypeListItem{
 			{Handle: "employee", OUID: "parent-ou-123"},
 			{Handle: "customer", OUID: "error-ou"},
 		},
@@ -1641,9 +1653,9 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserInvitationFlow_ResolvesO
 		},
 	}
 	runtime := mock.MatchedBy(security.IsRuntimeContext)
-	suite.mockEntityTypeService.On("GetEntityTypeList", runtime, entitytype.TypeCategoryUser, 100, 0, false).
-		Return(&entitytype.EntityTypeListResponse{
-			Types: []entitytype.EntityTypeListItem{{Handle: "employee", OUID: "root-ou"}},
+	suite.mockEntityTypeService.On("GetEntityTypeList", runtime, tidentitytype.TypeCategoryUser, 100, 0, false).
+		Return(&tidentitytype.EntityTypeListResponse{
+			Types: []tidentitytype.EntityTypeListItem{{Handle: "employee", OUID: "root-ou"}},
 		}, nil)
 	suite.mockOUService.On("IsParent", runtime, "root-ou", "ou-a").Return(true, nil)
 
@@ -1675,7 +1687,7 @@ func (suite *UserTypeResolverTestSuite) TestExecute_UserInvitationFlow_MustNameO
 			suite.Require().NoError(err)
 			suite.Equal(providers.ExecFailure, result.Status)
 			suite.Equal(ErrInvitationEntityTypeNotNamed.Code, result.Error.Code)
-			suite.Equal(string(entitytype.TypeCategoryUser), result.Error.ErrorDescription.Params["entity"])
+			suite.Equal(string(tidentitytype.TypeCategoryUser), result.Error.ErrorDescription.Params["entity"])
 		})
 	}
 }

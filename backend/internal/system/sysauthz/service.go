@@ -8,6 +8,7 @@ package sysauthz
 import (
 	"context"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/system/log"
@@ -46,7 +47,7 @@ type SystemAuthorizationServiceInterface interface {
 	//
 	// A nil return permits the operation. Any non-nil ServiceError is a refusal, including
 	// InternalServerError: an incomplete check is not a pass.
-	CanGrantPermissions(ctx context.Context, granted security.PermissionSet) *tidcommon.ServiceError
+	CanGrantPermissions(ctx context.Context, granted tidservices.PermissionSet) *tidcommon.ServiceError
 
 	// CanGrantMembership refuses adding or removing a member of a group or role whose permissions
 	// the caller does not itself hold. It resolves what the container confers, including through

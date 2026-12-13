@@ -8,6 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -48,7 +49,7 @@ func (_m *credentialConfigurationDeclarativeServiceMock) EXPECT() *credentialCon
 }
 
 // ResolveCredentialConfigurationOUHandle provides a mock function for the type credentialConfigurationDeclarativeServiceMock
-func (_mock *credentialConfigurationDeclarativeServiceMock) ResolveCredentialConfigurationOUHandle(ctx context.Context, dto *CredentialConfigurationDTO) *common.ServiceError {
+func (_mock *credentialConfigurationDeclarativeServiceMock) ResolveCredentialConfigurationOUHandle(ctx context.Context, dto *credential.CredentialConfigurationDTO) *common.ServiceError {
 	ret := _mock.Called(ctx, dto)
 
 	if len(ret) == 0 {
@@ -56,7 +57,7 @@ func (_mock *credentialConfigurationDeclarativeServiceMock) ResolveCredentialCon
 	}
 
 	var r0 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *CredentialConfigurationDTO) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *credential.CredentialConfigurationDTO) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, dto)
 	} else {
 		if ret.Get(0) != nil {
@@ -73,20 +74,20 @@ type credentialConfigurationDeclarativeServiceMock_ResolveCredentialConfiguratio
 
 // ResolveCredentialConfigurationOUHandle is a helper method to define mock.On call
 //   - ctx context.Context
-//   - dto *CredentialConfigurationDTO
+//   - dto *credential.CredentialConfigurationDTO
 func (_e *credentialConfigurationDeclarativeServiceMock_Expecter) ResolveCredentialConfigurationOUHandle(ctx any, dto any) *credentialConfigurationDeclarativeServiceMock_ResolveCredentialConfigurationOUHandle_Call {
 	return &credentialConfigurationDeclarativeServiceMock_ResolveCredentialConfigurationOUHandle_Call{Call: _e.mock.On("ResolveCredentialConfigurationOUHandle", ctx, dto)}
 }
 
-func (_c *credentialConfigurationDeclarativeServiceMock_ResolveCredentialConfigurationOUHandle_Call) Run(run func(ctx context.Context, dto *CredentialConfigurationDTO)) *credentialConfigurationDeclarativeServiceMock_ResolveCredentialConfigurationOUHandle_Call {
+func (_c *credentialConfigurationDeclarativeServiceMock_ResolveCredentialConfigurationOUHandle_Call) Run(run func(ctx context.Context, dto *credential.CredentialConfigurationDTO)) *credentialConfigurationDeclarativeServiceMock_ResolveCredentialConfigurationOUHandle_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *CredentialConfigurationDTO
+		var arg1 *credential.CredentialConfigurationDTO
 		if args[1] != nil {
-			arg1 = args[1].(*CredentialConfigurationDTO)
+			arg1 = args[1].(*credential.CredentialConfigurationDTO)
 		}
 		run(
 			arg0,
@@ -101,7 +102,7 @@ func (_c *credentialConfigurationDeclarativeServiceMock_ResolveCredentialConfigu
 	return _c
 }
 
-func (_c *credentialConfigurationDeclarativeServiceMock_ResolveCredentialConfigurationOUHandle_Call) RunAndReturn(run func(ctx context.Context, dto *CredentialConfigurationDTO) *common.ServiceError) *credentialConfigurationDeclarativeServiceMock_ResolveCredentialConfigurationOUHandle_Call {
+func (_c *credentialConfigurationDeclarativeServiceMock_ResolveCredentialConfigurationOUHandle_Call) RunAndReturn(run func(ctx context.Context, dto *credential.CredentialConfigurationDTO) *common.ServiceError) *credentialConfigurationDeclarativeServiceMock_ResolveCredentialConfigurationOUHandle_Call {
 	_c.Call.Return(run)
 	return _c
 }

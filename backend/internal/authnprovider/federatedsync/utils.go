@@ -7,10 +7,10 @@ import (
 	"encoding/json"
 	"reflect"
 
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
-	"github.com/thunder-id/thunderid/internal/group"
-	"github.com/thunder-id/thunderid/internal/role"
 	systemutils "github.com/thunder-id/thunderid/internal/system/utils"
 )
 
@@ -47,25 +47,25 @@ func jsonEqual(a, b interface{}) bool {
 }
 
 // groupMemberType returns how an entity of the category is named as a group member.
-func groupMemberType(category providers.EntityCategory) group.MemberType {
+func groupMemberType(category providers.EntityCategory) tidgroup.MemberType {
 	switch category {
 	case providers.EntityCategoryApp:
-		return group.MemberTypeApp
+		return tidgroup.MemberTypeApp
 	case providers.EntityCategoryAgent:
-		return group.MemberTypeAgent
+		return tidgroup.MemberTypeAgent
 	default:
-		return group.MemberTypeUser
+		return tidgroup.MemberTypeUser
 	}
 }
 
 // roleAssigneeType returns how an entity of the category is named as a role assignee.
-func roleAssigneeType(category providers.EntityCategory) role.AssigneeType {
+func roleAssigneeType(category providers.EntityCategory) tidrole.AssigneeType {
 	switch category {
 	case providers.EntityCategoryApp:
-		return role.AssigneeTypeApp
+		return tidrole.AssigneeTypeApp
 	case providers.EntityCategoryAgent:
-		return role.AssigneeTypeAgent
+		return tidrole.AssigneeTypeAgent
 	default:
-		return role.AssigneeTypeUser
+		return tidrole.AssigneeTypeUser
 	}
 }

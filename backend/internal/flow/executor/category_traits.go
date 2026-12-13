@@ -4,20 +4,20 @@
 package executor
 
 import (
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/flow/common"
-	"github.com/thunder-id/thunderid/internal/group"
-	"github.com/thunder-id/thunderid/internal/role"
 	"github.com/thunder-id/thunderid/internal/user"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // categoryTraits is what the executors need to know about an entity category.
 type categoryTraits struct {
 	// groupMemberType represents an entity of the category in a group.
-	groupMemberType group.MemberType
+	groupMemberType tidgroup.MemberType
 	// roleAssigneeType represents an entity of the category in a role assignment.
-	roleAssigneeType role.AssigneeType
+	roleAssigneeType tidrole.AssigneeType
 	// attributeConflictCode is what the category's management service raises when a unique
 	// attribute already belongs to another entity.
 	attributeConflictCode string
@@ -33,19 +33,19 @@ type categoryTraits struct {
 
 // categoryTraitsByCategory holds the traits of every supported category. Supporting a new one
 // means adding an entry.
-var categoryTraitsByCategory = map[entitytype.TypeCategory]categoryTraits{
-	entitytype.TypeCategoryUser: {
-		groupMemberType:       group.MemberTypeUser,
-		roleAssigneeType:      role.AssigneeTypeUser,
+var categoryTraitsByCategory = map[tidentitytype.TypeCategory]categoryTraits{
+	tidentitytype.TypeCategoryUser: {
+		groupMemberType:       tidgroup.MemberTypeUser,
+		roleAssigneeType:      tidrole.AssigneeTypeUser,
 		attributeConflictCode: user.ErrorAttributeConflict.Code,
 		applicationAllowedTypes: func(ctx *providers.NodeContext) []string {
 			return ctx.Application.AllowedUserTypes
 		},
 		allowedTypesProperty: propertyKeyAllowedUserTypes,
 	},
-	entitytype.TypeCategoryAgent: {
-		groupMemberType:       group.MemberTypeAgent,
-		roleAssigneeType:      role.AssigneeTypeAgent,
+	tidentitytype.TypeCategoryAgent: {
+		groupMemberType:       tidgroup.MemberTypeAgent,
+		roleAssigneeType:      tidrole.AssigneeTypeAgent,
 		attributeConflictCode: agentAttributeConflictCode,
 		applicationAllowedTypes: func(ctx *providers.NodeContext) []string {
 			return ctx.Application.AllowedAgentTypes
@@ -61,12 +61,12 @@ var categoryTraitsByCategory = map[entitytype.TypeCategory]categoryTraits{
 
 // traitsFor returns the traits of the category, falling back to the user category so an
 // unrecognized one behaves as it did before any other was supported.
-func traitsFor(category entitytype.TypeCategory) categoryTraits {
+func traitsFor(category tidentitytype.TypeCategory) categoryTraits {
 	if traits, ok := categoryTraitsByCategory[category]; ok {
 		return traits
 	}
 
-	return categoryTraitsByCategory[entitytype.TypeCategoryUser]
+	return categoryTraitsByCategory[tidentitytype.TypeCategoryUser]
 }
 
 // missingAgentRecordFields returns the record fields an agent still has to collect.
@@ -116,7 +116,7 @@ func requiredInput(identifier, inputType string) providers.Input {
 }
 
 // hasRecordValues reports whether the flow collected any of the category's record fields.
-func hasRecordValues(ctx *providers.NodeContext, category entitytype.TypeCategory) bool {
+func hasRecordValues(ctx *providers.NodeContext, category tidentitytype.TypeCategory) bool {
 	for _, key := range traitsFor(category).recordFields {
 		if collectedValue(ctx, key) != "" {
 			return true
@@ -128,7 +128,7 @@ func hasRecordValues(ctx *providers.NodeContext, category entitytype.TypeCategor
 
 // missingNonSchemaAttributes returns the record fields the category still has to collect.
 func missingNonSchemaAttributes(ctx *providers.NodeContext,
-	category entitytype.TypeCategory) []providers.Input {
+	category tidentitytype.TypeCategory) []providers.Input {
 	missing := traitsFor(category).missingRecordFields
 	if missing == nil {
 		return nil

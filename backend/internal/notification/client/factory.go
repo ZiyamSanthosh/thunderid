@@ -6,9 +6,9 @@ package client
 import (
 	"context"
 
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
-	"github.com/thunder-id/thunderid/internal/notification/common"
 	syshttp "github.com/thunder-id/thunderid/internal/system/http"
 	"github.com/thunder-id/thunderid/internal/system/log"
 )
@@ -16,7 +16,7 @@ import (
 // ClientFactoryInterface defines the interface for obtaining notification clients.
 type ClientFactoryInterface interface {
 	GetClient(ctx context.Context,
-		sender common.NotificationSenderDTO) (NotificationClientInterface, *tidcommon.ServiceError)
+		sender tidnotificationsender.NotificationSenderDTO) (NotificationClientInterface, *tidcommon.ServiceError)
 }
 
 // clientFactory is the implementation of ClientFactoryInterface.
@@ -30,27 +30,27 @@ func newClientFactory(clients syshttp.OutboundClientFactoryInterface) ClientFact
 }
 
 // GetClient returns the notification client for the given sender.
-func (p *clientFactory) GetClient(ctx context.Context, sender common.NotificationSenderDTO) (
+func (p *clientFactory) GetClient(ctx context.Context, sender tidnotificationsender.NotificationSenderDTO) (
 	NotificationClientInterface, *tidcommon.ServiceError) {
 	var _client NotificationClientInterface
 	var err error
 	// Dispatch on the sender type first, so a provider name can never resolve to a client
 	// of the wrong channel.
 	switch sender.Type {
-	case common.NotificationSenderTypeMessage:
+	case tidnotificationsender.NotificationSenderTypeMessage:
 		switch sender.Provider {
-		case common.NotificationProviderTypeVonage:
+		case tidnotificationsender.NotificationProviderTypeVonage:
 			_client, err = newVonageClient(ctx, sender, p.clients)
-		case common.NotificationProviderTypeTwilio:
+		case tidnotificationsender.NotificationProviderTypeTwilio:
 			_client, err = newTwilioClient(ctx, sender, p.clients)
-		case common.NotificationProviderTypeCustom:
+		case tidnotificationsender.NotificationProviderTypeCustom:
 			_client, err = newCustomClient(ctx, sender, p.clients)
 		default:
 			return nil, &ErrorInvalidProvider
 		}
-	case common.NotificationSenderTypeEmail:
+	case tidnotificationsender.NotificationSenderTypeEmail:
 		switch sender.Provider {
-		case common.NotificationProviderTypeSMTP:
+		case tidnotificationsender.NotificationProviderTypeSMTP:
 			_client, err = newSMTPEmailClient(ctx, sender, p.clients)
 		default:
 			return nil, &ErrorInvalidProvider

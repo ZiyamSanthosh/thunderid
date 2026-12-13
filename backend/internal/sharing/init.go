@@ -9,6 +9,7 @@ import (
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/cache"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 )
 
 // Initialize wires the sharing service. It exposes no routes of its own: each onboarded resource
@@ -40,10 +41,10 @@ func Initialize(
 	fileStore := newFileBasedStore()
 
 	var visibilityCache cache.CacheInterface[bool]
-	var overlayRuleCache cache.CacheInterface[ResolvedOverlay]
+	var overlayRuleCache cache.CacheInterface[tidsharing.ResolvedOverlay]
 	if cacheManager != nil {
 		visibilityCache = cache.GetCache[bool](cacheManager, "SharingVisibilityCache")
-		overlayRuleCache = cache.GetCache[ResolvedOverlay](cacheManager, "SharingOverlayCache")
+		overlayRuleCache = cache.GetCache[tidsharing.ResolvedOverlay](cacheManager, "SharingOverlayCache")
 	}
 
 	return newSharingService(dbStore, fileStore, ouHierarchyResolver, ouEnumerator, transactioner,

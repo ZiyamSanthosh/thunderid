@@ -13,6 +13,7 @@ import (
 	authnprovidercm "github.com/thunder-id/thunderid/internal/authnprovider/common"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	entitystore "github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -371,7 +372,7 @@ func (f *entityFileBasedStore) GetEntityListByOUIDs(ctx context.Context, categor
 // GetEntityListCountBySystemAttributes retrieves the number of entities a system attribute query
 // selects from the file store.
 func (f *entityFileBasedStore) GetEntityListCountBySystemAttributes(ctx context.Context, category string,
-	sysQuery SystemAttributeQuery) (int, error) {
+	sysQuery tidentity.SystemAttributeQuery) (int, error) {
 	entities, err := f.listBySystemAttributes(category, sysQuery)
 	if err != nil {
 		return 0, err
@@ -382,7 +383,7 @@ func (f *entityFileBasedStore) GetEntityListCountBySystemAttributes(ctx context.
 // GetEntityListBySystemAttributes retrieves the entities a system attribute query selects from the
 // file store, with pagination.
 func (f *entityFileBasedStore) GetEntityListBySystemAttributes(ctx context.Context, category string,
-	sysQuery SystemAttributeQuery, limit, offset int) ([]providers.Entity, error) {
+	sysQuery tidentity.SystemAttributeQuery, limit, offset int) ([]providers.Entity, error) {
 	entities, err := f.listBySystemAttributes(category, sysQuery)
 	if err != nil {
 		return nil, err
@@ -393,7 +394,7 @@ func (f *entityFileBasedStore) GetEntityListBySystemAttributes(ctx context.Conte
 // GetEntityListCountBySystemAttributesAndOUIDs retrieves the number of entities a system attribute query
 // selects within the given organization units from the file store.
 func (f *entityFileBasedStore) GetEntityListCountBySystemAttributesAndOUIDs(ctx context.Context,
-	category string, sysQuery SystemAttributeQuery, ouIDs []string) (int, error) {
+	category string, sysQuery tidentity.SystemAttributeQuery, ouIDs []string) (int, error) {
 	entities, err := f.listBySystemAttributesInOUs(category, sysQuery, ouIDs)
 	if err != nil {
 		return 0, err
@@ -404,7 +405,7 @@ func (f *entityFileBasedStore) GetEntityListCountBySystemAttributesAndOUIDs(ctx 
 // GetEntityListBySystemAttributesAndOUIDs retrieves the entities a system attribute query selects within
 // the given organization units from the file store, with pagination.
 func (f *entityFileBasedStore) GetEntityListBySystemAttributesAndOUIDs(ctx context.Context,
-	category string, sysQuery SystemAttributeQuery, ouIDs []string, limit, offset int) (
+	category string, sysQuery tidentity.SystemAttributeQuery, ouIDs []string, limit, offset int) (
 	[]providers.Entity, error) {
 	entities, err := f.listBySystemAttributesInOUs(category, sysQuery, ouIDs)
 	if err != nil {
@@ -434,7 +435,7 @@ func (f *entityFileBasedStore) GetEntityListByType(ctx context.Context, category
 // listBySystemAttributesInOUs returns the entities a system attribute query selects that belong to one
 // of the given organization units.
 func (f *entityFileBasedStore) listBySystemAttributesInOUs(category string,
-	sysQuery SystemAttributeQuery, ouIDs []string) ([]providers.Entity, error) {
+	sysQuery tidentity.SystemAttributeQuery, ouIDs []string) ([]providers.Entity, error) {
 	entities, err := f.listBySystemAttributes(category, sysQuery)
 	if err != nil {
 		return nil, err
@@ -457,7 +458,7 @@ func (f *entityFileBasedStore) listBySystemAttributesInOUs(category string,
 // system attribute values are matched against the system attributes only, and the other filters the
 // way the list filters match them.
 func (f *entityFileBasedStore) listBySystemAttributes(category string,
-	sysQuery SystemAttributeQuery) ([]providers.Entity, error) {
+	sysQuery tidentity.SystemAttributeQuery) ([]providers.Entity, error) {
 	resources, err := f.listEntityResources()
 	if err != nil {
 		return nil, err

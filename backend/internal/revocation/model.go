@@ -39,6 +39,7 @@ const (
 	ReasonIdentitySuspended            Reason = "identity_suspended"
 	ReasonCredentialUpdated            Reason = "credential_updated" // #nosec G101 -- reason name, not a secret
 	ReasonResourceUnshared             Reason = "resource_unshared"
+	ReasonExplicitSubject              Reason = "explicit_subject"
 )
 
 // CriterionType identifies an artifact attribute used for revocation.
@@ -133,6 +134,7 @@ var boundaryReasons = []Reason{
 	ReasonClientRemoved,
 	ReasonClientSecretRotated,
 	ReasonResourceUnshared,
+	ReasonExplicitSubject,
 }
 
 // BoundaryReasons returns a copy of the boundary reasons, for callers that need the full set rather
@@ -144,22 +146,4 @@ func BoundaryReasons() []Reason {
 // IsBoundaryReason reports whether the reason affects only artifacts established before the action.
 func IsBoundaryReason(reason Reason) bool {
 	return slices.Contains(boundaryReasons, reason)
-}
-
-// AccessRevocationTarget names the principals that lose which scopes in an authorization change.
-type AccessRevocationTarget struct {
-	// EntityIDs are the principals losing the scopes, with groups expanded to their members.
-	EntityIDs []string
-	Scopes    []AudienceScope
-	// AssigneeType is the public type of the principal leaving a role or group, when the change names one.
-	AssigneeType string
-}
-
-// AudienceScope pairs a permission with the resource server audience that gives it meaning.
-type AudienceScope struct {
-	// Audience is the resource server identifier.
-	Audience string
-	Scope    string
-	// SubtreeDelimiter marks a subtree rule; empty preserves exact matching.
-	SubtreeDelimiter string
 }

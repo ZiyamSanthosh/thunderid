@@ -9,24 +9,25 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/group"
 	resourcepkg "github.com/thunder-id/thunderid/internal/resource"
-	"github.com/thunder-id/thunderid/internal/revocation"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidrevocation "github.com/thunder-id/thunderid/pkg/thunderid/services/revocation"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
 // revokedPermissions plans exact rules or whole-subtree rules for lost hierarchical grants.
 func revokedPermissions(
 	ctx context.Context, resourceService resourcepkg.ResourceServiceInterface,
-	current, next []ResourcePermissions,
-) ([]revocation.AudienceScope, *tidcommon.ServiceError) {
+	current, next []tidrole.ResourcePermissions,
+) ([]tidrevocation.AudienceScope, *tidcommon.ServiceError) {
 	kept := map[string][]string{}
 	for _, resource := range next {
 		kept[resource.ResourceServerID] = append(kept[resource.ResourceServerID], resource.Permissions...)
 	}
 
-	revoked := []revocation.AudienceScope{}
+	revoked := []tidrevocation.AudienceScope{}
 	for _, resource := range current {
 		// A failed hierarchy lookup must stop revocation rather than narrow its scope.
 		resourceServer, svcErr := resourceService.GetResourceServer(
@@ -75,7 +76,7 @@ func revokedPermissions(
 			continue
 		}
 		for _, permission := range roots {
-			revoked = append(revoked, revocation.AudienceScope{
+			revoked = append(revoked, tidrevocation.AudienceScope{
 				Audience: resourceServer.Identifier, Scope: permission, SubtreeDelimiter: delimiter,
 			})
 		}
@@ -84,7 +85,7 @@ func revokedPermissions(
 }
 
 // droppedPermissions returns the permissions in current that next no longer grants.
-func droppedPermissions(current, next []ResourcePermissions) []ResourcePermissions {
+func droppedPermissions(current, next []tidrole.ResourcePermissions) []tidrole.ResourcePermissions {
 	kept := map[string]map[string]struct{}{}
 	for _, resource := range next {
 		if kept[resource.ResourceServerID] == nil {
@@ -95,7 +96,7 @@ func droppedPermissions(current, next []ResourcePermissions) []ResourcePermissio
 		}
 	}
 
-	dropped := []ResourcePermissions{}
+	dropped := []tidrole.ResourcePermissions{}
 	for _, resource := range current {
 		removed := []string{}
 		for _, permission := range resource.Permissions {
@@ -104,7 +105,7 @@ func droppedPermissions(current, next []ResourcePermissions) []ResourcePermissio
 			}
 		}
 		if len(removed) > 0 {
-			dropped = append(dropped, ResourcePermissions{
+			dropped = append(dropped, tidrole.ResourcePermissions{
 				ResourceServerID: resource.ResourceServerID,
 				Permissions:      removed,
 			})
@@ -123,7 +124,7 @@ func expandPrincipal(ctx context.Context, groupService group.GroupServiceInterfa
 }
 
 // grantsPermission reports whether a permission set includes the given permission on a resource server.
-func grantsPermission(permissions []ResourcePermissions, resourceServerID, permission string) bool {
+func grantsPermission(permissions []tidrole.ResourcePermissions, resourceServerID, permission string) bool {
 	for _, p := range permissions {
 		if p.ResourceServerID == resourceServerID && slices.Contains(p.Permissions, permission) {
 			return true
@@ -152,8 +153,8 @@ func checkRoleAccess(ctx context.Context, authzService sysauthz.SystemAuthorizat
 // into a unit confers nothing of the others there, so the unit does not see them. With no unit named, it keeps every
 // permission.
 func permissionsUsableInOU(ctx context.Context, resourceService resourcepkg.ResourceServiceInterface, ouID string,
-	permissions []ResourcePermissions) ([]ResourcePermissions, *tidcommon.ServiceError) {
-	usablePermissions := make([]ResourcePermissions, 0, len(permissions))
+	permissions []tidrole.ResourcePermissions) ([]tidrole.ResourcePermissions, *tidcommon.ServiceError) {
+	usablePermissions := make([]tidrole.ResourcePermissions, 0, len(permissions))
 	for _, granted := range permissions {
 		usable, svcErr := usableInOU(ctx, resourceService, ouID, granted.ResourceServerID)
 		if svcErr != nil {

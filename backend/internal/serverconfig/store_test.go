@@ -15,6 +15,7 @@ import (
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 
 	"github.com/thunder-id/thunderid/internal/system/config"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 )
 
@@ -53,10 +54,10 @@ func (suite *StoreTestSuite) expectDBClientError() {
 func (suite *StoreTestSuite) TestGetServerConfig_Found() {
 	suite.expectDBClient()
 	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetServerConfigByName,
-		string(ConfigNameCORS), testDeploymentID).
+		string(tidserverconfig.ConfigNameCORS), testDeploymentID).
 		Return([]map[string]interface{}{{"name": "cors", "value": `["https://x.com"]`}}, nil)
 
-	layers, err := suite.store.GetServerConfig(suite.ctx, ConfigNameCORS)
+	layers, err := suite.store.GetServerConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
 
 	suite.NoError(err)
 	suite.Equal(json.RawMessage(`["https://x.com"]`), layers.Writable)
@@ -66,10 +67,10 @@ func (suite *StoreTestSuite) TestGetServerConfig_Found() {
 func (suite *StoreTestSuite) TestGetServerConfig_Found_ByteValue() {
 	suite.expectDBClient()
 	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetServerConfigByName,
-		string(ConfigNameCORS), testDeploymentID).
+		string(tidserverconfig.ConfigNameCORS), testDeploymentID).
 		Return([]map[string]interface{}{{"value": []byte(`["https://x.com"]`)}}, nil)
 
-	layers, err := suite.store.GetServerConfig(suite.ctx, ConfigNameCORS)
+	layers, err := suite.store.GetServerConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
 
 	suite.NoError(err)
 	suite.Equal(json.RawMessage(`["https://x.com"]`), layers.Writable)
@@ -78,10 +79,10 @@ func (suite *StoreTestSuite) TestGetServerConfig_Found_ByteValue() {
 func (suite *StoreTestSuite) TestGetServerConfig_NotFound() {
 	suite.expectDBClient()
 	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetServerConfigByName,
-		string(ConfigNameCORS), testDeploymentID).
+		string(tidserverconfig.ConfigNameCORS), testDeploymentID).
 		Return([]map[string]interface{}{}, nil)
 
-	layers, err := suite.store.GetServerConfig(suite.ctx, ConfigNameCORS)
+	layers, err := suite.store.GetServerConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
 
 	suite.NoError(err)
 	suite.Equal(storeLayers{}, layers)
@@ -90,26 +91,26 @@ func (suite *StoreTestSuite) TestGetServerConfig_NotFound() {
 func (suite *StoreTestSuite) TestGetServerConfig_QueryError() {
 	suite.expectDBClient()
 	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetServerConfigByName,
-		string(ConfigNameCORS), testDeploymentID).
+		string(tidserverconfig.ConfigNameCORS), testDeploymentID).
 		Return(nil, errors.New("db error"))
 
-	_, err := suite.store.GetServerConfig(suite.ctx, ConfigNameCORS)
+	_, err := suite.store.GetServerConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
 	suite.Error(err)
 }
 
 func (suite *StoreTestSuite) TestGetServerConfig_BadValueType() {
 	suite.expectDBClient()
 	suite.mockDBClient.On("QueryContext", mock.Anything, queryGetServerConfigByName,
-		string(ConfigNameCORS), testDeploymentID).
+		string(tidserverconfig.ConfigNameCORS), testDeploymentID).
 		Return([]map[string]interface{}{{"value": 123}}, nil) // value not string/[]byte
 
-	_, err := suite.store.GetServerConfig(suite.ctx, ConfigNameCORS)
+	_, err := suite.store.GetServerConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
 	suite.Error(err)
 }
 
 func (suite *StoreTestSuite) TestGetServerConfig_DBClientError() {
 	suite.expectDBClientError()
-	_, err := suite.store.GetServerConfig(suite.ctx, ConfigNameCORS)
+	_, err := suite.store.GetServerConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
 	suite.Error(err)
 }
 
@@ -118,26 +119,34 @@ func (suite *StoreTestSuite) TestGetServerConfig_DBClientError() {
 func (suite *StoreTestSuite) TestUpsertServerConfig_OK() {
 	suite.expectDBClient()
 	suite.mockDBClient.On("ExecuteContext", mock.Anything, queryUpsertServerConfig,
-		string(ConfigNameCORS), string(corsValue), testDeploymentID).
+		string(tidserverconfig.ConfigNameCORS), string(corsValue), testDeploymentID).
 		Return(int64(1), nil)
 
-	err := suite.store.UpsertServerConfig(suite.ctx, ServerConfig{Name: ConfigNameCORS, Value: corsValue})
+	err := suite.store.UpsertServerConfig(
+		suite.ctx,
+		ServerConfig{Name: tidserverconfig.ConfigNameCORS, Value: corsValue},
+	)
 	suite.NoError(err)
 }
 
 func (suite *StoreTestSuite) TestUpsertServerConfig_Error() {
 	suite.expectDBClient()
 	suite.mockDBClient.On("ExecuteContext", mock.Anything, queryUpsertServerConfig,
-		string(ConfigNameCORS), string(corsValue), testDeploymentID).
+		string(tidserverconfig.ConfigNameCORS), string(corsValue), testDeploymentID).
 		Return(int64(0), errors.New("db error"))
 
-	err := suite.store.UpsertServerConfig(suite.ctx, ServerConfig{Name: ConfigNameCORS, Value: corsValue})
+	err := suite.store.UpsertServerConfig(
+		suite.ctx,
+		ServerConfig{Name: tidserverconfig.ConfigNameCORS, Value: corsValue},
+	)
 	suite.Error(err)
 }
 
 func (suite *StoreTestSuite) TestUpsertServerConfig_DBClientError() {
 	suite.expectDBClientError()
-	suite.Error(suite.store.UpsertServerConfig(suite.ctx, ServerConfig{Name: ConfigNameCORS, Value: corsValue}))
+	suite.Error(
+		suite.store.UpsertServerConfig(suite.ctx, ServerConfig{Name: tidserverconfig.ConfigNameCORS, Value: corsValue}),
+	)
 }
 
 // loadRuntimeForScope loads a server runtime naming the deployment these tests assert on. The store
@@ -157,27 +166,34 @@ func loadRuntimeForScope() {
 func (suite *StoreTestSuite) TestReplaceServerConfigIf() {
 	suite.expectDBClient()
 	suite.mockDBClient.On("ExecuteContext", mock.Anything, queryInsertServerConfigIfAbsent,
-		string(ConfigNameCORS), `["a"]`, testDeploymentID).Return(int64(1), nil).Once()
+		string(tidserverconfig.ConfigNameCORS), `["a"]`, testDeploymentID).Return(int64(1), nil).Once()
 	suite.mockDBClient.On("ExecuteContext", mock.Anything, queryReplaceServerConfigIf,
-		`["b"]`, string(ConfigNameCORS), testDeploymentID, `["a"]`).Return(int64(0), nil).Once()
-	suite.mockDBClient.On("ExecuteContext", mock.Anything, queryReplaceServerConfigIf,
-		`["c"]`, string(ConfigNameCORS), testDeploymentID, `["a"]`).Return(int64(0), errors.New("db down")).Once()
+		`["b"]`, string(tidserverconfig.ConfigNameCORS), testDeploymentID, `["a"]`).Return(int64(0), nil).Once()
+	suite.mockDBClient.On(
+		"ExecuteContext",
+		mock.Anything,
+		queryReplaceServerConfigIf,
+		`["c"]`,
+		string(tidserverconfig.ConfigNameCORS),
+		testDeploymentID,
+		`["a"]`,
+	).Return(int64(0), errors.New("db down")).Once()
 
 	written, err := suite.store.ReplaceServerConfigIf(suite.ctx,
-		ServerConfig{Name: ConfigNameCORS, Value: json.RawMessage(`["a"]`)}, nil)
+		ServerConfig{Name: tidserverconfig.ConfigNameCORS, Value: json.RawMessage(`["a"]`)}, nil)
 	suite.NoError(err)
 	suite.True(written)
 	written, err = suite.store.ReplaceServerConfigIf(suite.ctx,
-		ServerConfig{Name: ConfigNameCORS, Value: json.RawMessage(`["b"]`)}, json.RawMessage(`["a"]`))
+		ServerConfig{Name: tidserverconfig.ConfigNameCORS, Value: json.RawMessage(`["b"]`)}, json.RawMessage(`["a"]`))
 	suite.NoError(err)
 	suite.False(written, "a write over a changed layer was reported written")
 	_, err = suite.store.ReplaceServerConfigIf(suite.ctx,
-		ServerConfig{Name: ConfigNameCORS, Value: json.RawMessage(`["c"]`)}, json.RawMessage(`["a"]`))
+		ServerConfig{Name: tidserverconfig.ConfigNameCORS, Value: json.RawMessage(`["c"]`)}, json.RawMessage(`["a"]`))
 	suite.Error(err)
 }
 
 func (suite *StoreTestSuite) TestReplaceServerConfigIf_ClientError() {
 	suite.expectDBClientError()
-	_, err := suite.store.ReplaceServerConfigIf(suite.ctx, ServerConfig{Name: ConfigNameCORS}, nil)
+	_, err := suite.store.ReplaceServerConfigIf(suite.ctx, ServerConfig{Name: tidserverconfig.ConfigNameCORS}, nil)
 	suite.Error(err)
 }

@@ -19,6 +19,7 @@ import (
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 )
@@ -856,7 +857,7 @@ func (s *DBStoreTestSuite) TestGetEntityListByOUIDs_Success() {
 }
 
 func (s *DBStoreTestSuite) TestGetEntityListCountBySystemAttributes() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 
 	s.expectClientError()
 	_, err := s.store.GetEntityListCountBySystemAttributes(s.ctx, "agent", sysQuery)
@@ -864,7 +865,7 @@ func (s *DBStoreTestSuite) TestGetEntityListCountBySystemAttributes() {
 
 	s.SetupTest()
 	s.expectClient()
-	_, err = s.store.GetEntityListCountBySystemAttributes(s.ctx, "agent", SystemAttributeQuery{})
+	_, err = s.store.GetEntityListCountBySystemAttributes(s.ctx, "agent", tidentity.SystemAttributeQuery{})
 	s.Error(err, "build error")
 
 	s.SetupTest()
@@ -876,7 +877,7 @@ func (s *DBStoreTestSuite) TestGetEntityListCountBySystemAttributes() {
 }
 
 func (s *DBStoreTestSuite) TestGetEntityListBySystemAttributes() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 
 	s.expectClientError()
 	_, err := s.store.GetEntityListBySystemAttributes(s.ctx, "agent", sysQuery, 10, 0)
@@ -884,7 +885,7 @@ func (s *DBStoreTestSuite) TestGetEntityListBySystemAttributes() {
 
 	s.SetupTest()
 	s.expectClient()
-	_, err = s.store.GetEntityListBySystemAttributes(s.ctx, "agent", SystemAttributeQuery{}, 10, 0)
+	_, err = s.store.GetEntityListBySystemAttributes(s.ctx, "agent", tidentity.SystemAttributeQuery{}, 10, 0)
 	s.Error(err, "build error")
 
 	s.SetupTest()
@@ -902,7 +903,7 @@ func (s *DBStoreTestSuite) TestGetEntityListBySystemAttributes() {
 }
 
 func (s *DBStoreTestSuite) TestGetEntityListCountBySystemAttributesAndOUIDs() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 
 	count, err := s.store.GetEntityListCountBySystemAttributesAndOUIDs(s.ctx, "agent", sysQuery, []string{})
 	s.NoError(err)
@@ -915,7 +916,7 @@ func (s *DBStoreTestSuite) TestGetEntityListCountBySystemAttributesAndOUIDs() {
 	s.SetupTest()
 	s.expectClient()
 	_, err = s.store.GetEntityListCountBySystemAttributesAndOUIDs(
-		s.ctx, "agent", SystemAttributeQuery{}, []string{"ou1"})
+		s.ctx, "agent", tidentity.SystemAttributeQuery{}, []string{"ou1"})
 	s.Error(err, "build error")
 
 	s.SetupTest()
@@ -927,7 +928,7 @@ func (s *DBStoreTestSuite) TestGetEntityListCountBySystemAttributesAndOUIDs() {
 }
 
 func (s *DBStoreTestSuite) TestGetEntityListBySystemAttributesAndOUIDs() {
-	sysQuery := SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
+	sysQuery := tidentity.SystemAttributeQuery{SystemAttributes: map[string]interface{}{"owner": "u1"}}
 	ouIDs := []string{"ou1"}
 
 	s.expectClientError()
@@ -936,7 +937,14 @@ func (s *DBStoreTestSuite) TestGetEntityListBySystemAttributesAndOUIDs() {
 
 	s.SetupTest()
 	s.expectClient()
-	_, err = s.store.GetEntityListBySystemAttributesAndOUIDs(s.ctx, "agent", SystemAttributeQuery{}, ouIDs, 10, 0)
+	_, err = s.store.GetEntityListBySystemAttributesAndOUIDs(
+		s.ctx,
+		"agent",
+		tidentity.SystemAttributeQuery{},
+		ouIDs,
+		10,
+		0,
+	)
 	s.Error(err, "build error")
 
 	s.SetupTest()

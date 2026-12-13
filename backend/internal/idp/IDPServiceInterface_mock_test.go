@@ -9,6 +9,8 @@ import (
 
 	mock "github.com/stretchr/testify/mock"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -225,23 +227,23 @@ func (_c *IDPServiceInterfaceMock_DeleteIdentityProvider_Call) RunAndReturn(run 
 }
 
 // GetIDPUsages provides a mock function for the type IDPServiceInterfaceMock
-func (_mock *IDPServiceInterfaceMock) GetIDPUsages(ctx context.Context, idpID string) (*resourcedependency.DependenciesResponse, *common.ServiceError) {
+func (_mock *IDPServiceInterfaceMock) GetIDPUsages(ctx context.Context, idpID string) (*services.DependenciesResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, idpID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetIDPUsages")
 	}
 
-	var r0 *resourcedependency.DependenciesResponse
+	var r0 *services.DependenciesResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*resourcedependency.DependenciesResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*services.DependenciesResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, idpID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *resourcedependency.DependenciesResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *services.DependenciesResponse); ok {
 		r0 = returnFunc(ctx, idpID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*resourcedependency.DependenciesResponse)
+			r0 = ret.Get(0).(*services.DependenciesResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) *common.ServiceError); ok {
@@ -284,12 +286,12 @@ func (_c *IDPServiceInterfaceMock_GetIDPUsages_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *IDPServiceInterfaceMock_GetIDPUsages_Call) Return(dependenciesResponse *resourcedependency.DependenciesResponse, serviceError *common.ServiceError) *IDPServiceInterfaceMock_GetIDPUsages_Call {
+func (_c *IDPServiceInterfaceMock_GetIDPUsages_Call) Return(dependenciesResponse *services.DependenciesResponse, serviceError *common.ServiceError) *IDPServiceInterfaceMock_GetIDPUsages_Call {
 	_c.Call.Return(dependenciesResponse, serviceError)
 	return _c
 }
 
-func (_c *IDPServiceInterfaceMock_GetIDPUsages_Call) RunAndReturn(run func(ctx context.Context, idpID string) (*resourcedependency.DependenciesResponse, *common.ServiceError)) *IDPServiceInterfaceMock_GetIDPUsages_Call {
+func (_c *IDPServiceInterfaceMock_GetIDPUsages_Call) RunAndReturn(run func(ctx context.Context, idpID string) (*services.DependenciesResponse, *common.ServiceError)) *IDPServiceInterfaceMock_GetIDPUsages_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -435,23 +437,23 @@ func (_c *IDPServiceInterfaceMock_GetIdentityProviderByName_Call) RunAndReturn(r
 }
 
 // GetIdentityProviderList provides a mock function for the type IDPServiceInterfaceMock
-func (_mock *IDPServiceInterfaceMock) GetIdentityProviderList(ctx context.Context) ([]BasicIDPDTO, *common.ServiceError) {
+func (_mock *IDPServiceInterfaceMock) GetIdentityProviderList(ctx context.Context) ([]idp.BasicIDPDTO, *common.ServiceError) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetIdentityProviderList")
 	}
 
-	var r0 []BasicIDPDTO
+	var r0 []idp.BasicIDPDTO
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]BasicIDPDTO, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]idp.BasicIDPDTO, *common.ServiceError)); ok {
 		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []BasicIDPDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []idp.BasicIDPDTO); ok {
 		r0 = returnFunc(ctx)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]BasicIDPDTO)
+			r0 = ret.Get(0).([]idp.BasicIDPDTO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context) *common.ServiceError); ok {
@@ -488,12 +490,12 @@ func (_c *IDPServiceInterfaceMock_GetIdentityProviderList_Call) Run(run func(ctx
 	return _c
 }
 
-func (_c *IDPServiceInterfaceMock_GetIdentityProviderList_Call) Return(basicIDPDTOs []BasicIDPDTO, serviceError *common.ServiceError) *IDPServiceInterfaceMock_GetIdentityProviderList_Call {
+func (_c *IDPServiceInterfaceMock_GetIdentityProviderList_Call) Return(basicIDPDTOs []idp.BasicIDPDTO, serviceError *common.ServiceError) *IDPServiceInterfaceMock_GetIdentityProviderList_Call {
 	_c.Call.Return(basicIDPDTOs, serviceError)
 	return _c
 }
 
-func (_c *IDPServiceInterfaceMock_GetIdentityProviderList_Call) RunAndReturn(run func(ctx context.Context) ([]BasicIDPDTO, *common.ServiceError)) *IDPServiceInterfaceMock_GetIdentityProviderList_Call {
+func (_c *IDPServiceInterfaceMock_GetIdentityProviderList_Call) RunAndReturn(run func(ctx context.Context) ([]idp.BasicIDPDTO, *common.ServiceError)) *IDPServiceInterfaceMock_GetIdentityProviderList_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -575,8 +577,8 @@ func (_c *IDPServiceInterfaceMock_GetIdentityProvidersByProperty_Call) RunAndRet
 }
 
 // ResolveDirectAuthorizationTargets provides a mock function for the type IDPServiceInterfaceMock
-func (_mock *IDPServiceInterfaceMock) ResolveDirectAuthorizationTargets(ctx context.Context, idp *providers.IDPDTO, claims map[string]interface{}) ([]providers.AuthorizationTarget, []providers.AuthorizationTarget, *common.ServiceError) {
-	ret := _mock.Called(ctx, idp, claims)
+func (_mock *IDPServiceInterfaceMock) ResolveDirectAuthorizationTargets(ctx context.Context, idp1 *providers.IDPDTO, claims map[string]interface{}) ([]providers.AuthorizationTarget, []providers.AuthorizationTarget, *common.ServiceError) {
+	ret := _mock.Called(ctx, idp1, claims)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ResolveDirectAuthorizationTargets")
@@ -586,24 +588,24 @@ func (_mock *IDPServiceInterfaceMock) ResolveDirectAuthorizationTargets(ctx cont
 	var r1 []providers.AuthorizationTarget
 	var r2 *common.ServiceError
 	if returnFunc, ok := ret.Get(0).(func(context.Context, *providers.IDPDTO, map[string]interface{}) ([]providers.AuthorizationTarget, []providers.AuthorizationTarget, *common.ServiceError)); ok {
-		return returnFunc(ctx, idp, claims)
+		return returnFunc(ctx, idp1, claims)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, *providers.IDPDTO, map[string]interface{}) []providers.AuthorizationTarget); ok {
-		r0 = returnFunc(ctx, idp, claims)
+		r0 = returnFunc(ctx, idp1, claims)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]providers.AuthorizationTarget)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, *providers.IDPDTO, map[string]interface{}) []providers.AuthorizationTarget); ok {
-		r1 = returnFunc(ctx, idp, claims)
+		r1 = returnFunc(ctx, idp1, claims)
 	} else {
 		if ret.Get(1) != nil {
 			r1 = ret.Get(1).([]providers.AuthorizationTarget)
 		}
 	}
 	if returnFunc, ok := ret.Get(2).(func(context.Context, *providers.IDPDTO, map[string]interface{}) *common.ServiceError); ok {
-		r2 = returnFunc(ctx, idp, claims)
+		r2 = returnFunc(ctx, idp1, claims)
 	} else {
 		if ret.Get(2) != nil {
 			r2 = ret.Get(2).(*common.ServiceError)
@@ -619,13 +621,13 @@ type IDPServiceInterfaceMock_ResolveDirectAuthorizationTargets_Call struct {
 
 // ResolveDirectAuthorizationTargets is a helper method to define mock.On call
 //   - ctx context.Context
-//   - idp *providers.IDPDTO
+//   - idp1 *providers.IDPDTO
 //   - claims map[string]interface{}
-func (_e *IDPServiceInterfaceMock_Expecter) ResolveDirectAuthorizationTargets(ctx any, idp any, claims any) *IDPServiceInterfaceMock_ResolveDirectAuthorizationTargets_Call {
-	return &IDPServiceInterfaceMock_ResolveDirectAuthorizationTargets_Call{Call: _e.mock.On("ResolveDirectAuthorizationTargets", ctx, idp, claims)}
+func (_e *IDPServiceInterfaceMock_Expecter) ResolveDirectAuthorizationTargets(ctx any, idp1 any, claims any) *IDPServiceInterfaceMock_ResolveDirectAuthorizationTargets_Call {
+	return &IDPServiceInterfaceMock_ResolveDirectAuthorizationTargets_Call{Call: _e.mock.On("ResolveDirectAuthorizationTargets", ctx, idp1, claims)}
 }
 
-func (_c *IDPServiceInterfaceMock_ResolveDirectAuthorizationTargets_Call) Run(run func(ctx context.Context, idp *providers.IDPDTO, claims map[string]interface{})) *IDPServiceInterfaceMock_ResolveDirectAuthorizationTargets_Call {
+func (_c *IDPServiceInterfaceMock_ResolveDirectAuthorizationTargets_Call) Run(run func(ctx context.Context, idp1 *providers.IDPDTO, claims map[string]interface{})) *IDPServiceInterfaceMock_ResolveDirectAuthorizationTargets_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -653,14 +655,14 @@ func (_c *IDPServiceInterfaceMock_ResolveDirectAuthorizationTargets_Call) Return
 	return _c
 }
 
-func (_c *IDPServiceInterfaceMock_ResolveDirectAuthorizationTargets_Call) RunAndReturn(run func(ctx context.Context, idp *providers.IDPDTO, claims map[string]interface{}) ([]providers.AuthorizationTarget, []providers.AuthorizationTarget, *common.ServiceError)) *IDPServiceInterfaceMock_ResolveDirectAuthorizationTargets_Call {
+func (_c *IDPServiceInterfaceMock_ResolveDirectAuthorizationTargets_Call) RunAndReturn(run func(ctx context.Context, idp1 *providers.IDPDTO, claims map[string]interface{}) ([]providers.AuthorizationTarget, []providers.AuthorizationTarget, *common.ServiceError)) *IDPServiceInterfaceMock_ResolveDirectAuthorizationTargets_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ResolveIdentityProviderOU provides a mock function for the type IDPServiceInterfaceMock
-func (_mock *IDPServiceInterfaceMock) ResolveIdentityProviderOU(ctx context.Context, idp *providers.IDPDTO) *common.ServiceError {
-	ret := _mock.Called(ctx, idp)
+func (_mock *IDPServiceInterfaceMock) ResolveIdentityProviderOU(ctx context.Context, idp1 *providers.IDPDTO) *common.ServiceError {
+	ret := _mock.Called(ctx, idp1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ResolveIdentityProviderOU")
@@ -668,7 +670,7 @@ func (_mock *IDPServiceInterfaceMock) ResolveIdentityProviderOU(ctx context.Cont
 
 	var r0 *common.ServiceError
 	if returnFunc, ok := ret.Get(0).(func(context.Context, *providers.IDPDTO) *common.ServiceError); ok {
-		r0 = returnFunc(ctx, idp)
+		r0 = returnFunc(ctx, idp1)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*common.ServiceError)
@@ -684,12 +686,12 @@ type IDPServiceInterfaceMock_ResolveIdentityProviderOU_Call struct {
 
 // ResolveIdentityProviderOU is a helper method to define mock.On call
 //   - ctx context.Context
-//   - idp *providers.IDPDTO
-func (_e *IDPServiceInterfaceMock_Expecter) ResolveIdentityProviderOU(ctx any, idp any) *IDPServiceInterfaceMock_ResolveIdentityProviderOU_Call {
-	return &IDPServiceInterfaceMock_ResolveIdentityProviderOU_Call{Call: _e.mock.On("ResolveIdentityProviderOU", ctx, idp)}
+//   - idp1 *providers.IDPDTO
+func (_e *IDPServiceInterfaceMock_Expecter) ResolveIdentityProviderOU(ctx any, idp1 any) *IDPServiceInterfaceMock_ResolveIdentityProviderOU_Call {
+	return &IDPServiceInterfaceMock_ResolveIdentityProviderOU_Call{Call: _e.mock.On("ResolveIdentityProviderOU", ctx, idp1)}
 }
 
-func (_c *IDPServiceInterfaceMock_ResolveIdentityProviderOU_Call) Run(run func(ctx context.Context, idp *providers.IDPDTO)) *IDPServiceInterfaceMock_ResolveIdentityProviderOU_Call {
+func (_c *IDPServiceInterfaceMock_ResolveIdentityProviderOU_Call) Run(run func(ctx context.Context, idp1 *providers.IDPDTO)) *IDPServiceInterfaceMock_ResolveIdentityProviderOU_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -712,7 +714,7 @@ func (_c *IDPServiceInterfaceMock_ResolveIdentityProviderOU_Call) Return(service
 	return _c
 }
 
-func (_c *IDPServiceInterfaceMock_ResolveIdentityProviderOU_Call) RunAndReturn(run func(ctx context.Context, idp *providers.IDPDTO) *common.ServiceError) *IDPServiceInterfaceMock_ResolveIdentityProviderOU_Call {
+func (_c *IDPServiceInterfaceMock_ResolveIdentityProviderOU_Call) RunAndReturn(run func(ctx context.Context, idp1 *providers.IDPDTO) *common.ServiceError) *IDPServiceInterfaceMock_ResolveIdentityProviderOU_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -758,8 +760,8 @@ func (_c *IDPServiceInterfaceMock_SetDependencyRegistry_Call) RunAndReturn(run f
 }
 
 // UpdateIdentityProvider provides a mock function for the type IDPServiceInterfaceMock
-func (_mock *IDPServiceInterfaceMock) UpdateIdentityProvider(ctx context.Context, idpID string, idp *providers.IDPDTO) (*providers.IDPDTO, *common.ServiceError) {
-	ret := _mock.Called(ctx, idpID, idp)
+func (_mock *IDPServiceInterfaceMock) UpdateIdentityProvider(ctx context.Context, idpID string, idp1 *providers.IDPDTO) (*providers.IDPDTO, *common.ServiceError) {
+	ret := _mock.Called(ctx, idpID, idp1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateIdentityProvider")
@@ -768,17 +770,17 @@ func (_mock *IDPServiceInterfaceMock) UpdateIdentityProvider(ctx context.Context
 	var r0 *providers.IDPDTO
 	var r1 *common.ServiceError
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *providers.IDPDTO) (*providers.IDPDTO, *common.ServiceError)); ok {
-		return returnFunc(ctx, idpID, idp)
+		return returnFunc(ctx, idpID, idp1)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *providers.IDPDTO) *providers.IDPDTO); ok {
-		r0 = returnFunc(ctx, idpID, idp)
+		r0 = returnFunc(ctx, idpID, idp1)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*providers.IDPDTO)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *providers.IDPDTO) *common.ServiceError); ok {
-		r1 = returnFunc(ctx, idpID, idp)
+		r1 = returnFunc(ctx, idpID, idp1)
 	} else {
 		if ret.Get(1) != nil {
 			r1 = ret.Get(1).(*common.ServiceError)
@@ -795,12 +797,12 @@ type IDPServiceInterfaceMock_UpdateIdentityProvider_Call struct {
 // UpdateIdentityProvider is a helper method to define mock.On call
 //   - ctx context.Context
 //   - idpID string
-//   - idp *providers.IDPDTO
-func (_e *IDPServiceInterfaceMock_Expecter) UpdateIdentityProvider(ctx any, idpID any, idp any) *IDPServiceInterfaceMock_UpdateIdentityProvider_Call {
-	return &IDPServiceInterfaceMock_UpdateIdentityProvider_Call{Call: _e.mock.On("UpdateIdentityProvider", ctx, idpID, idp)}
+//   - idp1 *providers.IDPDTO
+func (_e *IDPServiceInterfaceMock_Expecter) UpdateIdentityProvider(ctx any, idpID any, idp1 any) *IDPServiceInterfaceMock_UpdateIdentityProvider_Call {
+	return &IDPServiceInterfaceMock_UpdateIdentityProvider_Call{Call: _e.mock.On("UpdateIdentityProvider", ctx, idpID, idp1)}
 }
 
-func (_c *IDPServiceInterfaceMock_UpdateIdentityProvider_Call) Run(run func(ctx context.Context, idpID string, idp *providers.IDPDTO)) *IDPServiceInterfaceMock_UpdateIdentityProvider_Call {
+func (_c *IDPServiceInterfaceMock_UpdateIdentityProvider_Call) Run(run func(ctx context.Context, idpID string, idp1 *providers.IDPDTO)) *IDPServiceInterfaceMock_UpdateIdentityProvider_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -828,14 +830,14 @@ func (_c *IDPServiceInterfaceMock_UpdateIdentityProvider_Call) Return(iDPDTO *pr
 	return _c
 }
 
-func (_c *IDPServiceInterfaceMock_UpdateIdentityProvider_Call) RunAndReturn(run func(ctx context.Context, idpID string, idp *providers.IDPDTO) (*providers.IDPDTO, *common.ServiceError)) *IDPServiceInterfaceMock_UpdateIdentityProvider_Call {
+func (_c *IDPServiceInterfaceMock_UpdateIdentityProvider_Call) RunAndReturn(run func(ctx context.Context, idpID string, idp1 *providers.IDPDTO) (*providers.IDPDTO, *common.ServiceError)) *IDPServiceInterfaceMock_UpdateIdentityProvider_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ValidateAuthorizationRuleMappingTargets provides a mock function for the type IDPServiceInterfaceMock
-func (_mock *IDPServiceInterfaceMock) ValidateAuthorizationRuleMappingTargets(ctx context.Context, idp *providers.IDPDTO) *common.ServiceError {
-	ret := _mock.Called(ctx, idp)
+func (_mock *IDPServiceInterfaceMock) ValidateAuthorizationRuleMappingTargets(ctx context.Context, idp1 *providers.IDPDTO) *common.ServiceError {
+	ret := _mock.Called(ctx, idp1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ValidateAuthorizationRuleMappingTargets")
@@ -843,7 +845,7 @@ func (_mock *IDPServiceInterfaceMock) ValidateAuthorizationRuleMappingTargets(ct
 
 	var r0 *common.ServiceError
 	if returnFunc, ok := ret.Get(0).(func(context.Context, *providers.IDPDTO) *common.ServiceError); ok {
-		r0 = returnFunc(ctx, idp)
+		r0 = returnFunc(ctx, idp1)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*common.ServiceError)
@@ -859,12 +861,12 @@ type IDPServiceInterfaceMock_ValidateAuthorizationRuleMappingTargets_Call struct
 
 // ValidateAuthorizationRuleMappingTargets is a helper method to define mock.On call
 //   - ctx context.Context
-//   - idp *providers.IDPDTO
-func (_e *IDPServiceInterfaceMock_Expecter) ValidateAuthorizationRuleMappingTargets(ctx any, idp any) *IDPServiceInterfaceMock_ValidateAuthorizationRuleMappingTargets_Call {
-	return &IDPServiceInterfaceMock_ValidateAuthorizationRuleMappingTargets_Call{Call: _e.mock.On("ValidateAuthorizationRuleMappingTargets", ctx, idp)}
+//   - idp1 *providers.IDPDTO
+func (_e *IDPServiceInterfaceMock_Expecter) ValidateAuthorizationRuleMappingTargets(ctx any, idp1 any) *IDPServiceInterfaceMock_ValidateAuthorizationRuleMappingTargets_Call {
+	return &IDPServiceInterfaceMock_ValidateAuthorizationRuleMappingTargets_Call{Call: _e.mock.On("ValidateAuthorizationRuleMappingTargets", ctx, idp1)}
 }
 
-func (_c *IDPServiceInterfaceMock_ValidateAuthorizationRuleMappingTargets_Call) Run(run func(ctx context.Context, idp *providers.IDPDTO)) *IDPServiceInterfaceMock_ValidateAuthorizationRuleMappingTargets_Call {
+func (_c *IDPServiceInterfaceMock_ValidateAuthorizationRuleMappingTargets_Call) Run(run func(ctx context.Context, idp1 *providers.IDPDTO)) *IDPServiceInterfaceMock_ValidateAuthorizationRuleMappingTargets_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -887,7 +889,7 @@ func (_c *IDPServiceInterfaceMock_ValidateAuthorizationRuleMappingTargets_Call) 
 	return _c
 }
 
-func (_c *IDPServiceInterfaceMock_ValidateAuthorizationRuleMappingTargets_Call) RunAndReturn(run func(ctx context.Context, idp *providers.IDPDTO) *common.ServiceError) *IDPServiceInterfaceMock_ValidateAuthorizationRuleMappingTargets_Call {
+func (_c *IDPServiceInterfaceMock_ValidateAuthorizationRuleMappingTargets_Call) RunAndReturn(run func(ctx context.Context, idp1 *providers.IDPDTO) *common.ServiceError) *IDPServiceInterfaceMock_ValidateAuthorizationRuleMappingTargets_Call {
 	_c.Call.Return(run)
 	return _c
 }

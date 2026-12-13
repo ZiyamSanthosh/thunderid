@@ -9,6 +9,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
@@ -68,7 +69,7 @@ func (t *ouTools) listOrganizationUnits(
 	_ *mcp.CallToolRequest,
 	input ouListMCPInput,
 ) (*mcp.CallToolResult, *ouListMCPResponse, error) {
-	var resp *OrganizationUnitListResponse
+	var resp *tidou.OrganizationUnitListResponse
 	var svcErr *tidcommon.ServiceError
 	if input.ProjectID != "" {
 		resp, svcErr = t.ouService.GetOrganizationUnitListByProject(ctx, input.ProjectID, serverconst.MaxPageSize,

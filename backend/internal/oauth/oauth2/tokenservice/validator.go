@@ -20,6 +20,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/oauth/oauth2/revocation"
 	"github.com/thunder-id/thunderid/internal/oauth/oauth2/utils"
 	"github.com/thunder-id/thunderid/internal/system/jose/jwt"
+	tidtoken "github.com/thunder-id/thunderid/pkg/thunderid/services/token"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -35,7 +36,7 @@ const maxIDJAGJTILength = 256
 // for a revoked token. A revoked token yields revocation.ErrTokenRevoked and an unavailable deny list
 // yields revocation.ErrEnforcementUnavailable (fail-closed); callers discriminate via errors.Is.
 type TokenValidatorInterface interface {
-	ValidateAccessToken(ctx context.Context, token string) (*AccessTokenClaims, error)
+	ValidateAccessToken(ctx context.Context, token string) (*tidtoken.AccessTokenClaims, error)
 	ValidateRefreshToken(ctx context.Context, token string) (*RefreshTokenClaims, error)
 	// ValidateSubjectToken validates the credential being redeemed. An auth assertion presented here
 	// is spent and cannot be redeemed again.
@@ -89,7 +90,7 @@ func newTokenValidator(
 }
 
 // ValidateAccessToken validates an access token and extracts the claims.
-func (tv *tokenValidator) ValidateAccessToken(ctx context.Context, token string) (*AccessTokenClaims, error) {
+func (tv *tokenValidator) ValidateAccessToken(ctx context.Context, token string) (*tidtoken.AccessTokenClaims, error) {
 	// Verify signature and standard claims.
 	expectedIss := tv.cfg.JWT.Issuer
 	if err := tv.jwtService.VerifyJWT(ctx, token, "", expectedIss); err != nil {
@@ -141,7 +142,7 @@ func (tv *tokenValidator) ValidateAccessToken(ctx context.Context, token string)
 		return nil, err
 	}
 
-	return &AccessTokenClaims{
+	return &tidtoken.AccessTokenClaims{
 		Sub:       sub,
 		Iss:       iss,
 		Aud:       auds,

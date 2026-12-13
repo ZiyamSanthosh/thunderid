@@ -15,6 +15,10 @@ import (
 	"testing"
 	"time"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -24,7 +28,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/actorprovider"
-	"github.com/thunder-id/thunderid/internal/application/model"
 	authncm "github.com/thunder-id/thunderid/internal/authn/common"
 	authnprovidercm "github.com/thunder-id/thunderid/internal/authnprovider/common"
 	"github.com/thunder-id/thunderid/internal/entityprovider"
@@ -167,7 +170,7 @@ func TestInitiateFlowEmptyApplicationID(t *testing.T) {
 	// Setup
 	service := &flowExecService{cfg: testFlowExecCfg}
 
-	initContext := &FlowInitContext{
+	initContext := &tidflowexec.FlowInitContext{
 		ApplicationID: "",
 		FlowType:      "AUTHENTICATION",
 		RuntimeData:   map[string]string{},
@@ -186,7 +189,7 @@ func TestInitiateFlowEmptyFlowType(t *testing.T) {
 	// Setup
 	service := &flowExecService{cfg: testFlowExecCfg}
 
-	initContext := &FlowInitContext{
+	initContext := &tidflowexec.FlowInitContext{
 		ApplicationID: "test-app",
 		FlowType:      "",
 		RuntimeData:   map[string]string{},
@@ -205,7 +208,7 @@ func TestInitiateFlowInvalidFlowType(t *testing.T) {
 	// Setup
 	service := &flowExecService{cfg: testFlowExecCfg}
 
-	initContext := &FlowInitContext{
+	initContext := &tidflowexec.FlowInitContext{
 		ApplicationID: "test-app",
 		FlowType:      "INVALID_TYPE",
 		RuntimeData:   map[string]string{},
@@ -327,7 +330,7 @@ func TestInitiateFlowSuccessScenarios(t *testing.T) {
 				}},
 			}
 
-			initContext := &FlowInitContext{
+			initContext := &tidflowexec.FlowInitContext{
 				ApplicationID: appID,
 				FlowType:      "AUTHENTICATION",
 			}
@@ -432,10 +435,13 @@ func (s *ServiceTestSuite) TestInitiateFlowChecksOnlyALoadedApplication() {
 	mockStore.EXPECT().StoreFlowContext(mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
 	security.InitControlPlanePermissions("")
-	executionID, svcErr := service.InitiateFlow(authenticatedAdminContext([]string{"system"}), &FlowInitContext{
-		ApplicationID: "not-an-application",
-		FlowType:      string(providers.FlowTypeUserOnboarding),
-	})
+	executionID, svcErr := service.InitiateFlow(
+		authenticatedAdminContext([]string{"system"}),
+		&tidflowexec.FlowInitContext{
+			ApplicationID: "not-an-application",
+			FlowType:      string(providers.FlowTypeUserOnboarding),
+		},
+	)
 
 	s.Nil(svcErr)
 	s.NotEmpty(executionID)
@@ -570,7 +576,7 @@ func TestInitiateFlowErrorScenarios(t *testing.T) {
 				}},
 			}
 
-			initContext := &FlowInitContext{
+			initContext := &tidflowexec.FlowInitContext{
 				ApplicationID: appID,
 				FlowType:      "AUTHENTICATION",
 				RuntimeData: map[string]string{
@@ -658,7 +664,7 @@ func TestInitiateFlowFallsBackToDefaultFlow(t *testing.T) {
 				return encryptedEngineCtx.ExecutionID != ""
 			}), mock.Anything).Return(nil)
 
-		executionID, svcErr := service.InitiateFlow(context.Background(), &FlowInitContext{
+		executionID, svcErr := service.InitiateFlow(context.Background(), &tidflowexec.FlowInitContext{
 			ApplicationID: appID,
 			FlowType:      "AUTHENTICATION",
 		})
@@ -689,7 +695,7 @@ func TestInitiateFlowFallsBackToDefaultFlow(t *testing.T) {
 		mockFlowProvider.EXPECT().GetFlow(mock.Anything, "stale-auth-graph").
 			Return(nil, &tidcommon.InternalServerError)
 
-		executionID, svcErr := service.InitiateFlow(context.Background(), &FlowInitContext{
+		executionID, svcErr := service.InitiateFlow(context.Background(), &tidflowexec.FlowInitContext{
 			ApplicationID: appID,
 			FlowType:      "AUTHENTICATION",
 		})
@@ -729,7 +735,7 @@ func TestInitiateFlowFallsBackToDefaultFlow(t *testing.T) {
 			GetFlowByHandle(mock.Anything, testDefaultAuthFlowHandle, providers.FlowTypeAuthentication).
 			Return(nil, &tidcommon.InternalServerError)
 
-		executionID, svcErr := service.InitiateFlow(context.Background(), &FlowInitContext{
+		executionID, svcErr := service.InitiateFlow(context.Background(), &tidflowexec.FlowInitContext{
 			ApplicationID: appID,
 			FlowType:      "AUTHENTICATION",
 		})
@@ -829,7 +835,7 @@ func TestEncryptedPayloadStoredBeforeWrite(t *testing.T) {
 		cfg:           testFlowExecCfg,
 	}
 
-	executionID, svcErr := service.InitiateFlow(context.Background(), &FlowInitContext{
+	executionID, svcErr := service.InitiateFlow(context.Background(), &tidflowexec.FlowInitContext{
 		ApplicationID: "test-app",
 		FlowType:      "AUTHENTICATION",
 	})
@@ -894,7 +900,7 @@ func TestDecryptCalledForEncryptedStoredContext(t *testing.T) {
 	// Engine receives a properly restored context — not the raw encrypted bytes
 	mockEngine.EXPECT().Execute(mock.MatchedBy(func(ctx *EngineContext) bool {
 		return ctx != nil && ctx.AppID == "test-app-id" && ctx.ExecutionID == existingExecutionID
-	})).Return(FlowStep{Status: providers.FlowStatusIncomplete}, nil)
+	})).Return(tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil)
 
 	mockStore.EXPECT().UpdateFlowContext(
 		mock.MatchedBy(func(ctx context.Context) bool { return ctx.Value(txMarkerKey{}) == "tx" }),
@@ -1193,7 +1199,7 @@ func TestExecute_ContextDecryptionSuccess(t *testing.T) {
 	challengeToken := "test-challenge-token"
 	mockEngine.EXPECT().Execute(mock.MatchedBy(func(ctx *EngineContext) bool {
 		return ctx != nil && ctx.ExecutionID == existingExecutionID
-	})).Return(FlowStep{Status: providers.FlowStatusIncomplete}, nil)
+	})).Return(tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil)
 	mockStore.EXPECT().UpdateFlowContext(
 		mock.MatchedBy(func(ctx context.Context) bool { return ctx.Value(txMarkerKey{}) == "tx" }),
 		mock.AnythingOfType("FlowContextDB")).Return(nil)
@@ -1261,7 +1267,7 @@ func TestExecute_ExistingFlowWithoutChallengeToken(t *testing.T) {
 
 	mockEngine.EXPECT().Execute(mock.MatchedBy(func(ctx *EngineContext) bool {
 		return ctx != nil && ctx.ExecutionID == existingExecutionID
-	})).Return(FlowStep{Status: providers.FlowStatusIncomplete}, nil)
+	})).Return(tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil)
 	mockStore.EXPECT().UpdateFlowContext(
 		mock.MatchedBy(func(ctx context.Context) bool { return ctx.Value(txMarkerKey{}) == "tx" }),
 		mock.AnythingOfType("FlowContextDB")).Return(nil)
@@ -1356,7 +1362,7 @@ func TestExecute_ExistingFlowWithDifferentChallengeTokens(t *testing.T) {
 
 			mockEngine.EXPECT().Execute(mock.MatchedBy(func(ctx *EngineContext) bool {
 				return ctx != nil && ctx.ExecutionID == existingExecutionID
-			})).Return(FlowStep{Status: providers.FlowStatusIncomplete}, nil)
+			})).Return(tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil)
 			mockStore.EXPECT().UpdateFlowContext(
 				mock.MatchedBy(func(ctx context.Context) bool { return ctx.Value(txMarkerKey{}) == "tx" }),
 				mock.AnythingOfType("FlowContextDB")).Return(nil)
@@ -1432,7 +1438,7 @@ func TestExecute_EngineError_InvalidChallengeToken_PreservesContext(t *testing.T
 	// Engine returns challenge token error as a FlowStep with ERROR status (interceptor-based).
 	challengeTokenErr := interceptor.ErrorChallengeTokenInvalid
 	mockEngine.EXPECT().Execute(mock.Anything).Return(
-		FlowStep{Status: providers.FlowStatusIncomplete, Error: &challengeTokenErr}, nil)
+		tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete, Error: &challengeTokenErr}, nil)
 	// DeleteFlowContext must NOT be called — flow must be preserved for retry.
 	// UpdateFlowContext IS called because the engine returned successfully.
 	mockStore.EXPECT().UpdateFlowContext(
@@ -1510,7 +1516,7 @@ func TestExecute_EngineError_NonChallengeToken_RemovesContext(t *testing.T) {
 			DefaultValue: "some other engine error",
 		},
 	}
-	mockEngine.EXPECT().Execute(mock.Anything).Return(FlowStep{}, otherErr)
+	mockEngine.EXPECT().Execute(mock.Anything).Return(tidflowexec.FlowStep{}, otherErr)
 	// DeleteFlowContext MUST be called — non-challenge-token errors remove the context
 	mockStore.EXPECT().DeleteFlowContext(
 		mock.MatchedBy(func(ctx context.Context) bool { return ctx.Value(txMarkerKey{}) == "tx" }),
@@ -1570,7 +1576,7 @@ func TestExecute_EngineError_NewFlow_ContextNeverRemoved(t *testing.T) {
 	// Engine returns challenge token error as a FlowStep with ERROR status (interceptor-based).
 	challengeTokenErr := interceptor.ErrorChallengeTokenInvalid
 	mockEngine.EXPECT().Execute(mock.Anything).Return(
-		FlowStep{Status: providers.FlowStatusIncomplete, Error: &challengeTokenErr}, nil)
+		tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete, Error: &challengeTokenErr}, nil)
 	// DeleteFlowContext must NOT be called — new flows have no persisted context to clean up.
 	// StoreFlowContext IS called because the engine returned a non-complete status.
 	mockStore.EXPECT().StoreFlowContext(
@@ -1761,7 +1767,7 @@ func TestInitiateAndExecute_NilContext(t *testing.T) {
 
 func TestInitiateAndExecute_EmptyFlowType(t *testing.T) {
 	svc := &flowExecService{cfg: testFlowExecCfg}
-	step, err := svc.InitiateAndExecute(context.Background(), &FlowInitContext{
+	step, err := svc.InitiateAndExecute(context.Background(), &tidflowexec.FlowInitContext{
 		ApplicationID: "app-1",
 		FlowType:      "",
 	})
@@ -1772,7 +1778,7 @@ func TestInitiateAndExecute_EmptyFlowType(t *testing.T) {
 
 func TestInitiateAndExecute_InvalidFlowType(t *testing.T) {
 	svc := &flowExecService{cfg: testFlowExecCfg}
-	step, err := svc.InitiateAndExecute(context.Background(), &FlowInitContext{
+	step, err := svc.InitiateAndExecute(context.Background(), &tidflowexec.FlowInitContext{
 		ApplicationID: "app-1",
 		FlowType:      "INVALID",
 	})
@@ -1814,7 +1820,7 @@ func TestInitiateAndExecute_CustomExpiryUsed(t *testing.T) {
 		mock.MatchedBy(func(exp int64) bool { return exp == customExpiry })).
 		Return(nil)
 	mockEngineInner.EXPECT().Execute(mock.Anything).
-		Return(FlowStep{Status: providers.FlowStatusIncomplete}, nil)
+		Return(tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil)
 
 	svc := &flowExecService{
 		flowStore:     mockStore,
@@ -1827,7 +1833,7 @@ func TestInitiateAndExecute_CustomExpiryUsed(t *testing.T) {
 		cfg:           testFlowExecCfg,
 	}
 
-	step, err := svc.InitiateAndExecute(context.Background(), &FlowInitContext{
+	step, err := svc.InitiateAndExecute(context.Background(), &tidflowexec.FlowInitContext{
 		ApplicationID: appID,
 		FlowType:      "AUTHENTICATION",
 		ExpirySeconds: customExpiry,
@@ -1874,7 +1880,7 @@ func (s *ServiceTestSuite) TestInitiationRefusesAHeldApplication() {
 			governance:    governance,
 		}
 	}
-	initContext := &FlowInitContext{ApplicationID: appID, FlowType: "AUTHENTICATION"}
+	initContext := &tidflowexec.FlowInitContext{ApplicationID: appID, FlowType: "AUTHENTICATION"}
 
 	s.Run("InitiateFlow", func() {
 		executionID, svcErr := newService().InitiateFlow(context.Background(), initContext)
@@ -1923,7 +1929,7 @@ func TestInitiateAndExecute_ZeroExpiryUsesDefault(t *testing.T) {
 		mock.MatchedBy(func(exp int64) bool { return exp == int64(3600) })).
 		Return(nil)
 	mockEngineInner.EXPECT().Execute(mock.Anything).
-		Return(FlowStep{Status: providers.FlowStatusIncomplete}, nil)
+		Return(tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil)
 
 	svc := &flowExecService{
 		flowStore:     mockStore,
@@ -1936,7 +1942,7 @@ func TestInitiateAndExecute_ZeroExpiryUsesDefault(t *testing.T) {
 		cfg:           testFlowExecCfg,
 	}
 
-	step, err := svc.InitiateAndExecute(context.Background(), &FlowInitContext{
+	step, err := svc.InitiateAndExecute(context.Background(), &tidflowexec.FlowInitContext{
 		ApplicationID: appID,
 		FlowType:      "AUTHENTICATION",
 	})
@@ -1947,7 +1953,7 @@ func TestInitiateAndExecute_ZeroExpiryUsesDefault(t *testing.T) {
 
 func TestInitiateAndExecute_EmptyAppID(t *testing.T) {
 	svc := &flowExecService{cfg: testFlowExecCfg}
-	step, err := svc.InitiateAndExecute(context.Background(), &FlowInitContext{
+	step, err := svc.InitiateAndExecute(context.Background(), &tidflowexec.FlowInitContext{
 		ApplicationID: "",
 		FlowType:      "AUTHENTICATION",
 	})
@@ -1990,7 +1996,7 @@ func TestInitiateAndExecute_InitialInputsAndRuntimeData(t *testing.T) {
 	mockEngineInner.EXPECT().Execute(mock.MatchedBy(func(ctx *EngineContext) bool {
 		capturedCtx = ctx
 		return true
-	})).Return(FlowStep{Status: providers.FlowStatusIncomplete}, nil)
+	})).Return(tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil)
 
 	svc := &flowExecService{
 		flowStore:     mockStore,
@@ -2003,7 +2009,7 @@ func TestInitiateAndExecute_InitialInputsAndRuntimeData(t *testing.T) {
 		cfg:           testFlowExecCfg,
 	}
 
-	step, err := svc.InitiateAndExecute(context.Background(), &FlowInitContext{
+	step, err := svc.InitiateAndExecute(context.Background(), &tidflowexec.FlowInitContext{
 		ApplicationID: appID,
 		FlowType:      "AUTHENTICATION",
 		RuntimeData:   map[string]string{"clientId": "c1"},
@@ -2045,7 +2051,7 @@ func TestInitiateAndExecute_FlowComplete_ContextNotStored(t *testing.T) {
 	mockGraphBuilder.EXPECT().GetGraph(mock.Anything, mock.Anything).Return(testGraph, nil)
 
 	mockEngineInner.EXPECT().Execute(mock.Anything).
-		Return(FlowStep{Status: providers.FlowStatusComplete}, nil)
+		Return(tidflowexec.FlowStep{Status: providers.FlowStatusComplete}, nil)
 
 	svc := &flowExecService{
 		flowStore:     mockStore,
@@ -2058,7 +2064,7 @@ func TestInitiateAndExecute_FlowComplete_ContextNotStored(t *testing.T) {
 		cfg:           testFlowExecCfg,
 	}
 
-	step, err := svc.InitiateAndExecute(context.Background(), &FlowInitContext{
+	step, err := svc.InitiateAndExecute(context.Background(), &tidflowexec.FlowInitContext{
 		ApplicationID: appID,
 		FlowType:      "AUTHENTICATION",
 	})
@@ -2098,7 +2104,7 @@ func TestInitiateAndExecute_EngineError(t *testing.T) {
 	mockGraphBuilder.EXPECT().GetGraph(mock.Anything, mock.Anything).Return(testGraph, nil)
 
 	engineErr := &tidcommon.ServiceError{Code: "ENG-1"}
-	mockEngineInner.EXPECT().Execute(mock.Anything).Return(FlowStep{}, engineErr)
+	mockEngineInner.EXPECT().Execute(mock.Anything).Return(tidflowexec.FlowStep{}, engineErr)
 
 	svc := &flowExecService{
 		flowStore:     mockStore,
@@ -2111,7 +2117,7 @@ func TestInitiateAndExecute_EngineError(t *testing.T) {
 		cfg:           testFlowExecCfg,
 	}
 
-	step, err := svc.InitiateAndExecute(context.Background(), &FlowInitContext{
+	step, err := svc.InitiateAndExecute(context.Background(), &tidflowexec.FlowInitContext{
 		ApplicationID: appID,
 		FlowType:      "AUTHENTICATION",
 	})
@@ -2153,7 +2159,7 @@ func TestInitiateAndExecute_StoreError_ReturnsError(t *testing.T) {
 		Return(errors.New("store failed"))
 
 	mockEngineInner.EXPECT().Execute(mock.Anything).
-		Return(FlowStep{Status: providers.FlowStatusIncomplete}, nil)
+		Return(tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil)
 
 	svc := &flowExecService{
 		flowStore:     mockStore,
@@ -2166,7 +2172,7 @@ func TestInitiateAndExecute_StoreError_ReturnsError(t *testing.T) {
 		cfg:           testFlowExecCfg,
 	}
 
-	step, err := svc.InitiateAndExecute(context.Background(), &FlowInitContext{
+	step, err := svc.InitiateAndExecute(context.Background(), &tidflowexec.FlowInitContext{
 		ApplicationID: appID,
 		FlowType:      "AUTHENTICATION",
 	})
@@ -2384,7 +2390,7 @@ func (s *ServiceTestSuite) TestExecute_NewFlow_IncompleteStoresContext() {
 	mockCrypto.EXPECT().Encrypt(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return([]byte("encrypted-ctx"), nil, nil)
 	mockEngine.EXPECT().Execute(mock.Anything).
-		Return(FlowStep{Status: providers.FlowStatusIncomplete}, nil)
+		Return(tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil)
 	var stored FlowContextDB
 	mockStore.EXPECT().StoreFlowContext(
 		mock.MatchedBy(func(ctx context.Context) bool { return ctx.Value(txMarkerKey{}) == "tx" }),
@@ -2463,7 +2469,7 @@ func (s *ServiceTestSuite) TestExecute_ExistingFlow_KeepsStoredExpiry() {
 			mockEntityProvider.EXPECT().GetEntityProfile(mock.Anything, "test-app-id").Return(
 				&providers.Entity{ID: "test-app-id", Category: providers.EntityCategoryApp}, nil)
 			mockEngine.EXPECT().Execute(mock.Anything).
-				Return(FlowStep{Status: tc.status}, nil)
+				Return(tidflowexec.FlowStep{Status: tc.status}, nil)
 			mockCrypto.EXPECT().Encrypt(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 				Return([]byte("encrypted-ctx"), nil, nil)
 			var updated FlowContextDB
@@ -2535,7 +2541,7 @@ func (s *ServiceTestSuite) TestExecute_ExistingFlow_CompleteRemovesContext() {
 	mockEntityProvider.EXPECT().GetEntityProfile(mock.Anything, "test-app-id").Return(
 		&providers.Entity{ID: "test-app-id", Category: providers.EntityCategoryApp}, nil)
 	mockEngine.EXPECT().Execute(mock.Anything).
-		Return(FlowStep{Status: providers.FlowStatusComplete}, nil)
+		Return(tidflowexec.FlowStep{Status: providers.FlowStatusComplete}, nil)
 	mockStore.EXPECT().DeleteFlowContext(
 		mock.MatchedBy(func(ctx context.Context) bool { return ctx.Value(txMarkerKey{}) == "tx" }),
 		"existing-execution-id").Return(nil)
@@ -2917,7 +2923,7 @@ func (s *ServiceTestSuite) TestInitiateFlow_RejectsUnauthenticatedAdministration
 	service := &flowExecService{cfg: testFlowExecCfg}
 
 	executionID, svcErr := service.InitiateFlow(security.WithRuntimeContext(context.Background()),
-		&FlowInitContext{FlowType: string(providers.FlowTypeAdministration), ApplicationID: "app-1"})
+		&tidflowexec.FlowInitContext{FlowType: string(providers.FlowTypeAdministration), ApplicationID: "app-1"})
 
 	s.Empty(executionID)
 	s.Require().NotNil(svcErr)
@@ -2929,7 +2935,7 @@ func (s *ServiceTestSuite) TestInitiateAndExecute_RejectsUnauthenticatedAdminist
 	service := &flowExecService{cfg: testFlowExecCfg}
 
 	flowStep, svcErr := service.InitiateAndExecute(security.WithRuntimeContext(context.Background()),
-		&FlowInitContext{FlowType: string(providers.FlowTypeAdministration), ApplicationID: "app-1"})
+		&tidflowexec.FlowInitContext{FlowType: string(providers.FlowTypeAdministration), ApplicationID: "app-1"})
 
 	s.Nil(flowStep)
 	s.Require().NotNil(svcErr)
@@ -3065,7 +3071,7 @@ func (s *ServiceTestSuite) TestUpdateContext_CompleteStatusRemovesContext() {
 		"exec-1").Return(nil)
 
 	engineCtx := &EngineContext{ExecutionID: "exec-1"}
-	flowStep := &FlowStep{Status: providers.FlowStatusComplete}
+	flowStep := &tidflowexec.FlowStep{Status: providers.FlowStatusComplete}
 
 	err := service.updateContext(context.Background(), engineCtx, flowStep, log.GetLogger())
 
@@ -3189,93 +3195,94 @@ func (s *ServiceTestSuite) TestResolveFlowInitiationMode_ByType() {
 
 	cases := []struct {
 		name          string
-		appType       model.ApplicationType
+		appType       tidapplication.ApplicationType
 		attestation   *providers.AttestationConfig
 		profile       *providers.OAuthProfile
 		profileErr    *tidcommon.ServiceError
 		expectMode    flowInitiationMode
 		expectErrCode string
 	}{
-		{name: "m2m not permitted", appType: model.ApplicationTypeM2M, expectMode: flowInitiationNotPermitted},
+		{name: "m2m not permitted", appType: tidapplication.ApplicationTypeM2M, expectMode: flowInitiationNotPermitted},
 		{
-			name: "browser not permitted", appType: model.ApplicationTypeBrowser,
+			name: "browser not permitted", appType: tidapplication.ApplicationTypeBrowser,
 			expectMode: flowInitiationNotPermitted,
 		},
 		{
-			name: "mobile without attestation errors", appType: model.ApplicationTypeMobile,
+			name: "mobile without attestation errors", appType: tidapplication.ApplicationTypeMobile,
 			expectErrCode: ErrorAttestationNotConfigured.Code,
 		},
 		{
-			name: "mobile with attestation uses attestation", appType: model.ApplicationTypeMobile,
+			name: "mobile with attestation uses attestation", appType: tidapplication.ApplicationTypeMobile,
 			attestation: &providers.AttestationConfig{Apple: &providers.AppleAttestationConfig{}},
 			expectMode:  flowInitiationAttestation,
 		},
 		{
-			name: "mobile with dev mode skips attestation", appType: model.ApplicationTypeMobile,
+			name: "mobile with dev mode skips attestation", appType: tidapplication.ApplicationTypeMobile,
 			attestation: &providers.AttestationConfig{DevMode: true},
 			expectMode:  flowInitiationDevMode,
 		},
 		{
-			name: "mcp embedded uses flow secret", appType: model.ApplicationTypeMCP,
+			name: "mcp embedded uses flow secret", appType: tidapplication.ApplicationTypeMCP,
 			profile:    &providers.OAuthProfile{GrantTypes: []string{"client_credentials", tokenExchange}},
 			expectMode: flowInitiationFlowSecret,
 		},
 		{
-			name: "mcp redirect not permitted", appType: model.ApplicationTypeMCP,
+			name: "mcp redirect not permitted", appType: tidapplication.ApplicationTypeMCP,
 			profile:    &providers.OAuthProfile{GrantTypes: []string{"authorization_code"}},
 			expectMode: flowInitiationNotPermitted,
 		},
 		{
-			name: "fullstack redirect not permitted", appType: model.ApplicationTypeFullStack,
+			name: "fullstack redirect not permitted", appType: tidapplication.ApplicationTypeFullStack,
 			profile:    &providers.OAuthProfile{GrantTypes: []string{"authorization_code"}},
 			expectMode: flowInitiationNotPermitted,
 		},
 		{
-			name: "fullstack embedded uses flow secret", appType: model.ApplicationTypeFullStack,
+			name: "fullstack embedded uses flow secret", appType: tidapplication.ApplicationTypeFullStack,
 			profile:    &providers.OAuthProfile{GrantTypes: []string{"client_credentials", tokenExchange}},
 			expectMode: flowInitiationFlowSecret,
 		},
 		{
-			name: "fullstack without profile uses flow secret", appType: model.ApplicationTypeFullStack,
+			name: "fullstack without profile uses flow secret", appType: tidapplication.ApplicationTypeFullStack,
 			profileErr: &actorprovider.ErrorActorNotFound, expectMode: flowInitiationFlowSecret,
 		},
 		{
-			name: "custom embedded uses flow secret", appType: model.ApplicationTypeCustom,
+			name: "custom embedded uses flow secret", appType: tidapplication.ApplicationTypeCustom,
 			profile:    &providers.OAuthProfile{GrantTypes: []string{"client_credentials", tokenExchange}},
 			expectMode: flowInitiationFlowSecret,
 		},
 		{
-			name: "custom redirect not permitted", appType: model.ApplicationTypeCustom,
+			name: "custom redirect not permitted", appType: tidapplication.ApplicationTypeCustom,
 			profile:    &providers.OAuthProfile{GrantTypes: []string{"authorization_code"}},
 			expectMode: flowInitiationNotPermitted,
 		},
 		{
-			name: "custom m2m-shaped not permitted", appType: model.ApplicationTypeCustom,
+			name: "custom m2m-shaped not permitted", appType: tidapplication.ApplicationTypeCustom,
 			profile:    &providers.OAuthProfile{GrantTypes: []string{"client_credentials"}},
 			expectMode: flowInitiationNotPermitted,
 		},
 		{
-			name: "mcp jwt-bearer only not permitted", appType: model.ApplicationTypeMCP,
+			name: "mcp jwt-bearer only not permitted", appType: tidapplication.ApplicationTypeMCP,
 			profile:    &providers.OAuthProfile{GrantTypes: []string{jwtBearer}},
 			expectMode: flowInitiationNotPermitted,
 		},
 		{
-			name: "mcp client_credentials and jwt-bearer not permitted", appType: model.ApplicationTypeMCP,
+			name: "mcp client_credentials and jwt-bearer not permitted", appType: tidapplication.ApplicationTypeMCP,
 			profile:    &providers.OAuthProfile{GrantTypes: []string{"client_credentials", jwtBearer}},
 			expectMode: flowInitiationNotPermitted,
 		},
 		{
-			name: "mcp jwt-bearer with token exchange uses flow secret", appType: model.ApplicationTypeMCP,
+			name: "mcp jwt-bearer with token exchange uses flow secret", appType: tidapplication.ApplicationTypeMCP,
 			profile:    &providers.OAuthProfile{GrantTypes: []string{jwtBearer, tokenExchange}},
 			expectMode: flowInitiationFlowSecret,
 		},
 		{
-			name: "fullstack ciba only not permitted", appType: model.ApplicationTypeFullStack,
+			name: "fullstack ciba only not permitted", appType: tidapplication.ApplicationTypeFullStack,
 			profile:    &providers.OAuthProfile{GrantTypes: []string{string(providers.GrantTypeCIBA)}},
 			expectMode: flowInitiationNotPermitted,
 		},
 		{
-			name: "fullstack redirect with token exchange not permitted", appType: model.ApplicationTypeFullStack,
+			name:       "fullstack redirect with token exchange not permitted",
+			appType:    tidapplication.ApplicationTypeFullStack,
 			profile:    &providers.OAuthProfile{GrantTypes: []string{"authorization_code", tokenExchange}},
 			expectMode: flowInitiationNotPermitted,
 		},
@@ -3295,8 +3302,9 @@ func (s *ServiceTestSuite) TestResolveFlowInitiationMode_ByType() {
 			mockActorProvider.EXPECT().GetInboundClientByID(mock.Anything, appID).Return(client, nil)
 
 			// The OAuth profile is consulted for full-stack, custom, and mcp apps.
-			if tc.appType == model.ApplicationTypeFullStack || tc.appType == model.ApplicationTypeCustom ||
-				tc.appType == model.ApplicationTypeMCP {
+			if tc.appType == tidapplication.ApplicationTypeFullStack ||
+				tc.appType == tidapplication.ApplicationTypeCustom ||
+				tc.appType == tidapplication.ApplicationTypeMCP {
 				mockActorProvider.EXPECT().GetOAuthProfileByID(mock.Anything, appID).Return(tc.profile, tc.profileErr)
 			}
 
@@ -3415,7 +3423,7 @@ func (s *ServiceTestSuite) TestExecute_NewFlow_BackendApp_ValidSecret_Allowed() 
 		Return(&providers.CompleteFlowDefinition{ID: "auth-graph-1"}, nil)
 	mockGraphBuilder.EXPECT().GetGraph(mock.Anything, mock.Anything).Return(testGraph, nil)
 
-	completedStep := FlowStep{Status: providers.FlowStatusComplete}
+	completedStep := tidflowexec.FlowStep{Status: providers.FlowStatusComplete}
 	mockEngine.EXPECT().Execute(mock.Anything).Return(completedStep, (*tidcommon.ServiceError)(nil))
 
 	service := &flowExecService{
@@ -3531,7 +3539,7 @@ func (s *ServiceTestSuite) TestExecute_NewFlow_EmbeddedApp_ValidSecret_Allowed()
 		Return(&providers.CompleteFlowDefinition{ID: "auth-graph-1"}, nil)
 	mockGraphBuilder.EXPECT().GetGraph(mock.Anything, mock.Anything).Return(testGraph, nil)
 
-	completedStep := FlowStep{Status: providers.FlowStatusComplete}
+	completedStep := tidflowexec.FlowStep{Status: providers.FlowStatusComplete}
 	mockEngine.EXPECT().Execute(mock.Anything).Return(completedStep, (*tidcommon.ServiceError)(nil))
 
 	service := &flowExecService{
@@ -3621,7 +3629,7 @@ func (s *ServiceTestSuite) TestExecute_ContinuationFlow_AuthCodeApp_NotBlocked()
 		&providers.Entity{ID: "test-app", Category: providers.EntityCategoryApp},
 		(*entityprovider.EntityProviderError)(nil))
 
-	completedStep := FlowStep{Status: providers.FlowStatusComplete}
+	completedStep := tidflowexec.FlowStep{Status: providers.FlowStatusComplete}
 	mockEngine.EXPECT().Execute(mock.Anything).Return(completedStep, (*tidcommon.ServiceError)(nil))
 	mockStore.EXPECT().DeleteFlowContext(mock.Anything, "existing-execution-id").Return(nil)
 
@@ -3671,7 +3679,7 @@ func (s *ServiceTestSuite) TestExecute_ContinuationOfInvitationFlowWithoutToken(
 	mockGraphBuilder.EXPECT().GetGraph(mock.Anything, mock.Anything).Return(testGraph, nil)
 	mockEngine.EXPECT().Execute(mock.MatchedBy(func(engineCtx *EngineContext) bool {
 		return security.IsRuntimeContext(engineCtx.Context) && !security.IsRecordedCaller(engineCtx.Context)
-	})).Return(FlowStep{Status: providers.FlowStatusComplete}, (*tidcommon.ServiceError)(nil))
+	})).Return(tidflowexec.FlowStep{Status: providers.FlowStatusComplete}, (*tidcommon.ServiceError)(nil))
 	mockStore.EXPECT().DeleteFlowContext(mock.Anything, "existing-execution-id").Return(nil)
 
 	service := &flowExecService{
@@ -3721,7 +3729,7 @@ func (s *ServiceTestSuite) TestExecute_ContinuationLoadsTheFlowAsTheServer() {
 		&providers.CompleteFlowDefinition{ID: "invitation-1", FlowType: providers.FlowTypeInvitation}, nil)
 	mockGraphBuilder.EXPECT().GetGraph(mock.Anything, mock.Anything).Return(testGraph, nil)
 	mockEngine.EXPECT().Execute(mock.Anything).Return(
-		FlowStep{Status: providers.FlowStatusComplete}, (*tidcommon.ServiceError)(nil))
+		tidflowexec.FlowStep{Status: providers.FlowStatusComplete}, (*tidcommon.ServiceError)(nil))
 	mockStore.EXPECT().DeleteFlowContext(mock.Anything, "existing-execution-id").Return(nil)
 
 	service := &flowExecService{
@@ -3746,7 +3754,7 @@ func (s *ServiceTestSuite) TestExecute_ContinuationLoadsTheFlowAsTheServer() {
 func (s *ServiceTestSuite) TestUpdateContext_IncompleteEmptyExecutionID() {
 	service := &flowExecService{cfg: testFlowExecCfg}
 	engineCtx := &EngineContext{ExecutionID: ""}
-	flowStep := &FlowStep{Status: providers.FlowStatusIncomplete}
+	flowStep := &tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}
 
 	err := service.updateContext(context.Background(), engineCtx, flowStep, log.GetLogger())
 	s.Error(err)
@@ -3809,7 +3817,7 @@ func attestationClient() *providers.InboundClient {
 	client := &providers.InboundClient{
 		ID: "mobile-app",
 		Properties: map[string]interface{}{
-			applicationTypePropertyKey: string(model.ApplicationTypeMobile),
+			applicationTypePropertyKey: string(tidapplication.ApplicationTypeMobile),
 		},
 		Attestation: &providers.AttestationConfig{
 			Android: &providers.AndroidAttestationConfig{
@@ -3828,7 +3836,7 @@ func (s *ServiceTestSuite) TestCheckDirectFlowInitiationAllowed_AttestationNotCo
 	mobileClient := &providers.InboundClient{
 		ID: "mobile-app",
 		Properties: map[string]interface{}{
-			applicationTypePropertyKey: string(model.ApplicationTypeMobile),
+			applicationTypePropertyKey: string(tidapplication.ApplicationTypeMobile),
 		},
 	}
 	mockActorProvider.EXPECT().GetInboundClientByID(mock.Anything, "mobile-app").Return(mobileClient, nil)
@@ -3939,7 +3947,7 @@ func appleAttestationClient() *providers.InboundClient {
 	client := &providers.InboundClient{
 		ID: "mobile-app",
 		Properties: map[string]interface{}{
-			applicationTypePropertyKey: string(model.ApplicationTypeMobile),
+			applicationTypePropertyKey: string(tidapplication.ApplicationTypeMobile),
 		},
 		Attestation: &providers.AttestationConfig{
 			Apple: &providers.AppleAttestationConfig{TeamID: "TEAM123", BundleID: "com.example.app"},
@@ -3979,7 +3987,7 @@ func (s *ServiceTestSuite) TestCheckDirectFlowInitiationAllowed_DevModeSkipsAtte
 	devModeClient := &providers.InboundClient{
 		ID: "mobile-app",
 		Properties: map[string]interface{}{
-			applicationTypePropertyKey: string(model.ApplicationTypeMobile),
+			applicationTypePropertyKey: string(tidapplication.ApplicationTypeMobile),
 		},
 		Attestation: &providers.AttestationConfig{DevMode: true},
 	}
@@ -4278,7 +4286,7 @@ func (s *ServiceTestSuite) TestInitiateAndExecute_IgnoresConstantInitialInputs()
 	mockEngine.EXPECT().Execute(mock.MatchedBy(func(ctx *EngineContext) bool {
 		capturedCtx = ctx
 		return true
-	})).Return(FlowStep{Status: providers.FlowStatusIncomplete}, nil)
+	})).Return(tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil)
 
 	service := &flowExecService{
 		flowStore:     mockStore,
@@ -4291,7 +4299,7 @@ func (s *ServiceTestSuite) TestInitiateAndExecute_IgnoresConstantInitialInputs()
 		cfg:           testFlowExecCfg,
 	}
 
-	step, svcErr := service.InitiateAndExecute(context.Background(), &FlowInitContext{
+	step, svcErr := service.InitiateAndExecute(context.Background(), &tidflowexec.FlowInitContext{
 		ApplicationID: appID,
 		FlowType:      "AUTHENTICATION",
 		InitialInputs: map[string]string{"username": "alice", "locale": "fr-FR"},
@@ -4558,9 +4566,9 @@ func (s *ServiceTestSuite) TestExecuteSystemFlow_RunsToCompletion() {
 			ctx.Application.ID == ""
 	})).Run(func(ctx *EngineContext) {
 		ctx.setSharedRuntimeData("revocationPlan", "plan")
-	}).Return(FlowStep{Status: providers.FlowStatusComplete}, nil)
+	}).Return(tidflowexec.FlowStep{Status: providers.FlowStatusComplete}, nil)
 
-	result, svcErr := service.ExecuteSystemFlow(context.Background(), &common.SystemFlowContext{
+	result, svcErr := service.ExecuteSystemFlow(context.Background(), &tidflow.SystemFlowContext{
 		Handle: "system-application-delete-pre", Inputs: map[string]string{"targetApplicationId": "app-1"}})
 
 	s.Nil(svcErr)
@@ -4576,9 +4584,9 @@ func (s *ServiceTestSuite) TestExecuteSystemFlow_StartsWithTheRuntimeDataItIsGiv
 	engine.EXPECT().Execute(mock.MatchedBy(func(ctx *EngineContext) bool {
 		plan, ok := ctx.getSharedRuntimeData("revocationPlan")
 		return ok && plan == "plan"
-	})).Return(FlowStep{Status: providers.FlowStatusComplete}, nil)
+	})).Return(tidflowexec.FlowStep{Status: providers.FlowStatusComplete}, nil)
 
-	result, svcErr := service.ExecuteSystemFlow(context.Background(), &common.SystemFlowContext{
+	result, svcErr := service.ExecuteSystemFlow(context.Background(), &tidflow.SystemFlowContext{
 		Handle: "system-revocation-post", RuntimeData: map[string]string{"revocationPlan": "plan"}})
 
 	s.Nil(svcErr)
@@ -4591,10 +4599,12 @@ func (s *ServiceTestSuite) TestExecuteSystemFlow_ReturnsAStepsRefusal() {
 	service, flows, engine := s.systemFlowService()
 	flows.EXPECT().GetSystemFlow(mock.Anything, mock.Anything).Return(systemFlow(), nil)
 	refusal := &tidcommon.ServiceError{Code: "APP-1030", Type: tidcommon.ClientErrorType}
-	engine.EXPECT().Execute(mock.Anything).Return(FlowStep{Status: providers.FlowStatusError, Error: refusal}, nil)
+	engine.EXPECT().
+		Execute(mock.Anything).
+		Return(tidflowexec.FlowStep{Status: providers.FlowStatusError, Error: refusal}, nil)
 
 	result, svcErr := service.ExecuteSystemFlow(context.Background(),
-		&common.SystemFlowContext{Handle: "system-application-delete-pre"})
+		&tidflow.SystemFlowContext{Handle: "system-application-delete-pre"})
 	s.Nil(result)
 	s.Same(refusal, svcErr)
 }
@@ -4602,7 +4612,7 @@ func (s *ServiceTestSuite) TestExecuteSystemFlow_ReturnsAStepsRefusal() {
 // A system flow that fails without a reason, stops for input, or cannot be found is a server error,
 // and its context is never stored.
 func (s *ServiceTestSuite) TestExecuteSystemFlow_AnythingButCompletionIsAServerError() {
-	for name, step := range map[string]FlowStep{
+	for name, step := range map[string]tidflowexec.FlowStep{
 		"failed without a reason": {Status: providers.FlowStatusError},
 		"stopped for input":       {Status: providers.FlowStatusIncomplete},
 	} {
@@ -4612,7 +4622,7 @@ func (s *ServiceTestSuite) TestExecuteSystemFlow_AnythingButCompletionIsAServerE
 			engine.EXPECT().Execute(mock.Anything).Return(step, nil)
 
 			result, svcErr := service.ExecuteSystemFlow(context.Background(),
-				&common.SystemFlowContext{Handle: "system-application-delete-pre"})
+				&tidflow.SystemFlowContext{Handle: "system-application-delete-pre"})
 			s.Nil(result)
 			s.Equal(&tidcommon.InternalServerError, svcErr)
 		})
@@ -4620,7 +4630,7 @@ func (s *ServiceTestSuite) TestExecuteSystemFlow_AnythingButCompletionIsAServerE
 
 	service, flows, engine := s.systemFlowService()
 	flows.EXPECT().GetSystemFlow(mock.Anything, "unknown").Return(nil, &tidcommon.ServiceError{Code: "FMS-1003"})
-	result, svcErr := service.ExecuteSystemFlow(context.Background(), &common.SystemFlowContext{Handle: "unknown"})
+	result, svcErr := service.ExecuteSystemFlow(context.Background(), &tidflow.SystemFlowContext{Handle: "unknown"})
 	s.Nil(result)
 	s.Equal(&tidcommon.InternalServerError, svcErr)
 	engine.AssertNotCalled(s.T(), "Execute", mock.Anything)
@@ -4799,7 +4809,7 @@ func (s *ServiceTestSuite) TestBoundSignIn_RefusesAUnitTheApplicationIsNotAccess
 			f := s.newBoundaryFixture(providers.FlowTypeAuthentication)
 			refuse(f)
 
-			executionID, svcErr := f.service.InitiateFlow(ctx, &FlowInitContext{
+			executionID, svcErr := f.service.InitiateFlow(ctx, &tidflowexec.FlowInitContext{
 				ApplicationID: boundaryAppID, FlowType: string(providers.FlowTypeAuthentication),
 			})
 
@@ -4889,7 +4899,7 @@ func (s *ServiceTestSuite) TestBoundSignIn_InitiateFlowStoresTheBoundary() {
 	f.service.flowStore.(*flowStoreInterfaceMock).EXPECT().
 		StoreFlowContext(mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
 
-	executionID, svcErr := f.service.InitiateFlow(context.Background(), &FlowInitContext{
+	executionID, svcErr := f.service.InitiateFlow(context.Background(), &tidflowexec.FlowInitContext{
 		ApplicationID: boundaryAppID,
 		FlowType:      string(providers.FlowTypeAuthentication),
 		RuntimeData:   map[string]string{common.RuntimeKeyClientID: "boundary-client"},
@@ -4916,7 +4926,7 @@ func (s *ServiceTestSuite) TestBoundSignIn_ExecuteRunsTheFlowBounded() {
 	f.actor.EXPECT().AuthenticateActor(mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	var ran *EngineContext
 	f.engine.EXPECT().Execute(mock.Anything).Run(func(ctx *EngineContext) { ran = ctx }).
-		Return(FlowStep{Status: providers.FlowStatusComplete}, nil).Once()
+		Return(tidflowexec.FlowStep{Status: providers.FlowStatusComplete}, nil).Once()
 
 	_, svcErr := f.service.Execute(sysContext.WithAccessingOUID(context.Background(), boundaryNamedOUID),
 		boundaryAppID, "", string(providers.FlowTypeAuthentication), "", false, "", nil, "", "flow-secret", "", nil)
@@ -4936,7 +4946,7 @@ func (s *ServiceTestSuite) TestExecute_SignInStartCarriesTheRequestedMaxAge() {
 	f.actor.EXPECT().AuthenticateActor(mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	var ran *EngineContext
 	f.engine.EXPECT().Execute(mock.Anything).Run(func(ctx *EngineContext) { ran = ctx }).
-		Return(FlowStep{Status: providers.FlowStatusComplete}, nil).Once()
+		Return(tidflowexec.FlowStep{Status: providers.FlowStatusComplete}, nil).Once()
 
 	_, svcErr := f.service.Execute(withRequestedMaxAge(context.Background(), 180),
 		boundaryAppID, "", string(providers.FlowTypeAuthentication), "", false, "", nil, "", "flow-secret", "", nil)
@@ -4954,7 +4964,7 @@ func (s *ServiceTestSuite) TestExecute_SignInStartWithoutMaxAgeSetsNone() {
 	f.actor.EXPECT().AuthenticateActor(mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	var ran *EngineContext
 	f.engine.EXPECT().Execute(mock.Anything).Run(func(ctx *EngineContext) { ran = ctx }).
-		Return(FlowStep{Status: providers.FlowStatusComplete}, nil).Once()
+		Return(tidflowexec.FlowStep{Status: providers.FlowStatusComplete}, nil).Once()
 
 	_, svcErr := f.service.Execute(context.Background(),
 		boundaryAppID, "", string(providers.FlowTypeAuthentication), "", false, "", nil, "", "flow-secret", "", nil)
@@ -4975,8 +4985,8 @@ func boundaryAuthUser() providers.AuthUser {
 }
 
 // completedSignIn is the step the engine completes a sign-in with: an assertion and a new SSO session.
-func completedSignIn() FlowStep {
-	return FlowStep{
+func completedSignIn() tidflowexec.FlowStep {
+	return tidflowexec.FlowStep{
 		Status:       providers.FlowStatusComplete,
 		Assertion:    "success-assertion",
 		SSOHandleOut: "sso-handle",
@@ -4986,7 +4996,7 @@ func completedSignIn() FlowStep {
 
 // continueStoredFlow stores a flow the engine ends with step on the next request, and expects its context removed.
 func (s *ServiceTestSuite) continueStoredFlow(f *boundaryFixture, flowType providers.FlowType, bounded bool,
-	runtimeData map[string]string, step FlowStep) {
+	runtimeData map[string]string, step tidflowexec.FlowStep) {
 	stored := &FlowContextDB{}
 	s.Require().NoError(stored.FromEngineContext(EngineContext{
 		ExecutionID:       existingExecutionID,
@@ -5006,7 +5016,7 @@ func (s *ServiceTestSuite) continueStoredFlow(f *boundaryFixture, flowType provi
 }
 
 // execute continues the stored flow.
-func (f *boundaryFixture) execute(flowType providers.FlowType) (*FlowStep, *tidcommon.ServiceError) {
+func (f *boundaryFixture) execute(flowType providers.FlowType) (*tidflowexec.FlowStep, *tidcommon.ServiceError) {
 	return f.service.Execute(context.Background(), boundaryAppID, existingExecutionID, string(flowType),
 		"", false, "", nil, "", "", "", nil)
 }
@@ -5060,9 +5070,9 @@ func TestInitiateAndExecute_SetsTraceID(t *testing.T) {
 	mockStore.EXPECT().StoreFlowContext(mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	var capturedTraceID string
 	mockEngineInner.EXPECT().Execute(mock.Anything).
-		RunAndReturn(func(engineCtx *EngineContext) (FlowStep, *tidcommon.ServiceError) {
+		RunAndReturn(func(engineCtx *EngineContext) (tidflowexec.FlowStep, *tidcommon.ServiceError) {
 			capturedTraceID = engineCtx.TraceID
-			return FlowStep{Status: providers.FlowStatusIncomplete}, nil
+			return tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil
 		})
 
 	svc := &flowExecService{
@@ -5076,10 +5086,13 @@ func TestInitiateAndExecute_SetsTraceID(t *testing.T) {
 		cfg:           testFlowExecCfg,
 	}
 
-	step, err := svc.InitiateAndExecute(sysContext.WithTraceID(context.Background(), "trace-abcd"), &FlowInitContext{
-		ApplicationID: appID,
-		FlowType:      "AUTHENTICATION",
-	})
+	step, err := svc.InitiateAndExecute(
+		sysContext.WithTraceID(context.Background(), "trace-abcd"),
+		&tidflowexec.FlowInitContext{
+			ApplicationID: appID,
+			FlowType:      "AUTHENTICATION",
+		},
+	)
 
 	assert.Nil(t, err)
 	assert.NotNil(t, step)
@@ -5279,7 +5292,7 @@ func (s *ServiceTestSuite) TestExecute_SelfFlowContinuationKeepsTheBoundSubject(
 			engine := newFlowEngineInterfaceMock(s.T())
 			engine.EXPECT().Execute(mock.MatchedBy(func(engineCtx *EngineContext) bool {
 				return engineCtx.boundSubject == testSelfFlowUser
-			})).Return(FlowStep{Status: providers.FlowStatusComplete}, nil).Once()
+			})).Return(tidflowexec.FlowStep{Status: providers.FlowStatusComplete}, nil).Once()
 			service := &flowExecService{flowStore: store, flowProvider: flowProvider, graphBuilder: builder,
 				flowEngine: engine, transactioner: &stubTransactioner{}}
 
@@ -5299,7 +5312,10 @@ func (s *ServiceTestSuite) TestExecute_StoresANewSelfFlowExecutionWithItsExpiry(
 	flowProvider.EXPECT().GetFlowByHandle(mock.Anything, testSelfFlowHandle, providers.FlowTypeSelf).
 		Return(flow, nil).Once()
 	engine := newFlowEngineInterfaceMock(s.T())
-	engine.EXPECT().Execute(mock.Anything).Return(FlowStep{Status: providers.FlowStatusIncomplete}, nil).Once()
+	engine.EXPECT().
+		Execute(mock.Anything).
+		Return(tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}, nil).
+		Once()
 	crypto := cryptomock.NewRuntimeCryptoProviderMock(s.T())
 	crypto.EXPECT().Encrypt(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return([]byte("encrypted-ctx"), nil, nil)
@@ -5344,7 +5360,7 @@ func (s *ServiceTestSuite) TestInitiationEntryPointsRefuseSelfAndAdminInitiatedF
 // administrator.
 func (s *ServiceTestSuite) requireInitiationRefused(flowType providers.FlowType) {
 	service := &flowExecService{cfg: testFlowExecCfg}
-	initContext := &FlowInitContext{ApplicationID: "test-app",
+	initContext := &tidflowexec.FlowInitContext{ApplicationID: "test-app",
 		FlowType: string(flowType), RuntimeData: map[string]string{}}
 
 	executionID, err := service.InitiateFlow(authenticatedAdminContext([]string{"system"}), initContext)
@@ -5528,7 +5544,7 @@ func (s *ServiceTestSuite) continuationService() *flowExecService {
 }
 
 // resolvingService returns a service whose permission provider is asked once what admin-1 holds now.
-func (s *ServiceTestSuite) resolvingService(current security.PermissionSet) *flowExecService {
+func (s *ServiceTestSuite) resolvingService(current tidservices.PermissionSet) *flowExecService {
 	provider := permissionprovidermock.NewPermissionProviderMock(s.T())
 	provider.EXPECT().GetEntityPermissions(mock.Anything, "admin-1").Return(current, nil).Once()
 	return &flowExecService{permissionProvider: provider, cfg: testFlowExecCfg}
@@ -5629,7 +5645,7 @@ func (s *ServiceTestSuite) TestContinuationAuthority_DecidesByTheRootFlow() {
 
 func (s *ServiceTestSuite) TestContinuationAuthority_TokenlessStepRunsWithTheRecordedAuthority() {
 	security.InitControlPlanePermissions("")
-	service := s.resolvingService(security.PermissionSet{"rs-1": {"system:user:create"}})
+	service := s.resolvingService(tidservices.PermissionSet{"rs-1": {"system:user:create"}})
 
 	ctx, svcErr := service.continuationAuthority(security.WithRuntimeContext(context.Background()),
 		startedContext(providers.FlowTypeUserOnboarding, "openid", "system:user:create", "system:group:view"),
@@ -5665,7 +5681,7 @@ func (s *ServiceTestSuite) TestContinuationAuthority_InvitationRunsWithTheReques
 
 func (s *ServiceTestSuite) TestContinuationAuthority_RefusesATokenlessStepOnceTheCallerHoldsNoSystemPermission() {
 	security.InitControlPlanePermissions("")
-	service := s.resolvingService(security.PermissionSet{"rs-1": {"orders:read"}})
+	service := s.resolvingService(tidservices.PermissionSet{"rs-1": {"orders:read"}})
 
 	_, svcErr := service.continuationAuthority(security.WithRuntimeContext(context.Background()),
 		startedContext(providers.FlowTypeUserOnboarding, "system:user:create", "orders:read"), log.GetLogger())
@@ -5710,10 +5726,10 @@ func (s *ServiceTestSuite) TestExecuteSystemFlow_RunsWithTheServersAuthorityKeep
 	flows.EXPECT().GetSystemFlow(mock.Anything, mock.Anything).Return(systemFlow(), nil)
 	engine.EXPECT().Execute(mock.MatchedBy(func(ctx *EngineContext) bool {
 		return security.IsRuntimeContext(ctx.Context) && security.GetSubject(ctx.Context) == "admin-1"
-	})).Return(FlowStep{Status: providers.FlowStatusComplete}, nil)
+	})).Return(tidflowexec.FlowStep{Status: providers.FlowStatusComplete}, nil)
 
 	_, svcErr := service.ExecuteSystemFlow(authenticatedAdminContext([]string{"system:app:delete"}),
-		&common.SystemFlowContext{Handle: "system-application-delete-pre"})
+		&tidflow.SystemFlowContext{Handle: "system-application-delete-pre"})
 
 	s.Nil(svcErr)
 }
@@ -5721,7 +5737,7 @@ func (s *ServiceTestSuite) TestExecuteSystemFlow_RunsWithTheServersAuthorityKeep
 // heldService returns a resolving service whose governance answers decision, or svcErr, for admin-1.
 func (s *ServiceTestSuite) heldService(decision providers.AccessDecision,
 	svcErr *tidcommon.ServiceError) *flowExecService {
-	service := s.resolvingService(security.PermissionSet{"rs-1": {"system:user:create"}})
+	service := s.resolvingService(tidservices.PermissionSet{"rs-1": {"system:user:create"}})
 	governance := identitygovernanceprovidermock.NewIdentityGovernanceProviderMock(s.T())
 	governance.EXPECT().EvaluateAccess(mock.Anything, "admin-1", providers.AccessPlaneSession,
 		providers.AuthenticationMethod("")).Return(decision, svcErr).Once()
@@ -5952,13 +5968,13 @@ func (s *ServiceTestSuite) TestExecute_AdminInitiatedFlowContinuesWithTheRecorde
 			builder.EXPECT().GetGraph(mock.Anything, flow).Return(graph, nil)
 			permissions := permissionprovidermock.NewPermissionProviderMock(s.T())
 			permissions.EXPECT().GetEntityPermissions(mock.Anything, "admin-1").
-				Return(security.PermissionSet{"rs-1": {"system"}}, nil).Once()
+				Return(tidservices.PermissionSet{"rs-1": {"system"}}, nil).Once()
 			engine := newFlowEngineInterfaceMock(s.T())
 			engine.EXPECT().Execute(mock.MatchedBy(func(engineCtx *EngineContext) bool {
 				return engineCtx.boundSubject == "user-1" && engineCtx.UserInputs["inviteToken"] == "invite-1" &&
 					security.IsRecordedCaller(engineCtx.Context) &&
 					security.GetSubject(engineCtx.Context) == "admin-1"
-			})).Return(FlowStep{Status: providers.FlowStatusComplete}, nil).Once()
+			})).Return(tidflowexec.FlowStep{Status: providers.FlowStatusComplete}, nil).Once()
 			service := &flowExecService{flowStore: store, flowProvider: flowProvider, graphBuilder: builder,
 				flowEngine: engine, transactioner: &stubTransactioner{}, permissionProvider: permissions}
 
@@ -5974,7 +5990,7 @@ func (s *ServiceTestSuite) TestExecute_AdminInitiatedFlowContinuesWithTheRecorde
 // The link stops working once the administrator who sent it holds no system permission.
 func (s *ServiceTestSuite) TestContinuationAuthority_AdminInitiatedFlowRefusedOnceTheAdministratorLosesAccess() {
 	security.InitControlPlanePermissions("")
-	service := s.resolvingService(security.PermissionSet{"rs-1": {"orders:read"}})
+	service := s.resolvingService(tidservices.PermissionSet{"rs-1": {"orders:read"}})
 
 	_, svcErr := service.continuationAuthority(security.WithRuntimeContext(context.Background()),
 		startedContext(providers.FlowTypeAdminInitiated, "system"), log.GetLogger())

@@ -8,19 +8,20 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // authZENPDPStoreInterface defines AuthZEN PDP connection persistence operations.
 type authZENPDPStoreInterface interface {
-	CreateAuthZENPDP(ctx context.Context, connection AuthZENPDPConnection) error
-	ListAuthZENPDPs(ctx context.Context) ([]AuthZENPDPConnection, error)
+	CreateAuthZENPDP(ctx context.Context, connection tidauthzenpdp.AuthZENPDPConnection) error
+	ListAuthZENPDPs(ctx context.Context) ([]tidauthzenpdp.AuthZENPDPConnection, error)
 	CountAuthZENPDPs(ctx context.Context) (int, error)
-	GetAuthZENPDP(ctx context.Context, id string) (*AuthZENPDPConnection, error)
-	GetAuthZENPDPByName(ctx context.Context, name string) (*AuthZENPDPConnection, error)
-	UpdateAuthZENPDP(ctx context.Context, id string, connection AuthZENPDPConnection) error
+	GetAuthZENPDP(ctx context.Context, id string) (*tidauthzenpdp.AuthZENPDPConnection, error)
+	GetAuthZENPDPByName(ctx context.Context, name string) (*tidauthzenpdp.AuthZENPDPConnection, error)
+	UpdateAuthZENPDP(ctx context.Context, id string, connection tidauthzenpdp.AuthZENPDPConnection) error
 	DeleteAuthZENPDP(ctx context.Context, id string) error
 }
 
@@ -41,7 +42,7 @@ func (s *authZENPDPStore) scope(ctx context.Context) string {
 }
 
 // CreateAuthZENPDP persists an AuthZEN PDP connection.
-func (s *authZENPDPStore) CreateAuthZENPDP(ctx context.Context, connection AuthZENPDPConnection) error {
+func (s *authZENPDPStore) CreateAuthZENPDP(ctx context.Context, connection tidauthzenpdp.AuthZENPDPConnection) error {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return fmt.Errorf("failed to get database client: %w", err)
@@ -57,7 +58,7 @@ func (s *authZENPDPStore) CreateAuthZENPDP(ctx context.Context, connection AuthZ
 }
 
 // ListAuthZENPDPs retrieves all AuthZEN PDP connections for the deployment.
-func (s *authZENPDPStore) ListAuthZENPDPs(ctx context.Context) ([]AuthZENPDPConnection, error) {
+func (s *authZENPDPStore) ListAuthZENPDPs(ctx context.Context) ([]tidauthzenpdp.AuthZENPDPConnection, error) {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)
@@ -66,7 +67,7 @@ func (s *authZENPDPStore) ListAuthZENPDPs(ctx context.Context) ([]AuthZENPDPConn
 	if err != nil {
 		return nil, err
 	}
-	connections := make([]AuthZENPDPConnection, 0, len(rows))
+	connections := make([]tidauthzenpdp.AuthZENPDPConnection, 0, len(rows))
 	for _, row := range rows {
 		connection, err := s.buildAuthZENPDPConnection(row)
 		if err != nil {
@@ -101,7 +102,7 @@ func (s *authZENPDPStore) CountAuthZENPDPs(ctx context.Context) (int, error) {
 }
 
 // GetAuthZENPDP retrieves an AuthZEN PDP connection by ID.
-func (s *authZENPDPStore) GetAuthZENPDP(ctx context.Context, id string) (*AuthZENPDPConnection, error) {
+func (s *authZENPDPStore) GetAuthZENPDP(ctx context.Context, id string) (*tidauthzenpdp.AuthZENPDPConnection, error) {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)
@@ -124,7 +125,7 @@ func (s *authZENPDPStore) GetAuthZENPDP(ctx context.Context, id string) (*AuthZE
 // GetAuthZENPDPByName retrieves an AuthZEN PDP connection by name.
 func (s *authZENPDPStore) GetAuthZENPDPByName(
 	ctx context.Context, name string,
-) (*AuthZENPDPConnection, error) {
+) (*tidauthzenpdp.AuthZENPDPConnection, error) {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)
@@ -146,7 +147,7 @@ func (s *authZENPDPStore) GetAuthZENPDPByName(
 
 // UpdateAuthZENPDP replaces an AuthZEN PDP connection by ID.
 func (s *authZENPDPStore) UpdateAuthZENPDP(
-	ctx context.Context, id string, connection AuthZENPDPConnection,
+	ctx context.Context, id string, connection tidauthzenpdp.AuthZENPDPConnection,
 ) error {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
@@ -181,17 +182,17 @@ func (s *authZENPDPStore) DeleteAuthZENPDP(ctx context.Context, id string) error
 
 // authZENPDPProperties holds the connection settings stored as JSON.
 type authZENPDPProperties struct {
-	Endpoint                 string                    `json:"endpoint"`
-	BatchEndpoint            string                    `json:"batchEndpoint"`
-	TimeoutMS                int                       `json:"timeoutMs"`
-	RetryCount               int                       `json:"retryCount"`
-	SubjectAttributeMappings []SubjectAttributeMapping `json:"subjectAttributeMappings,omitempty"`
-	AuthenticationProperties json.RawMessage           `json:"authenticationProperties,omitempty"`
+	Endpoint                 string                                  `json:"endpoint"`
+	BatchEndpoint            string                                  `json:"batchEndpoint"`
+	TimeoutMS                int                                     `json:"timeoutMs"`
+	RetryCount               int                                     `json:"retryCount"`
+	SubjectAttributeMappings []tidauthzenpdp.SubjectAttributeMapping `json:"subjectAttributeMappings,omitempty"`
+	AuthenticationProperties json.RawMessage                         `json:"authenticationProperties,omitempty"`
 }
 
 // encodeAuthZENPDPProperties serializes connection-specific settings for storage.
-func encodeAuthZENPDPProperties(connection AuthZENPDPConnection) (string, error) {
-	authenticationProperties, err := cmodels.SerializePropertiesToJSONArray(connection.AuthenticationProperties)
+func encodeAuthZENPDPProperties(connection tidauthzenpdp.AuthZENPDPConnection) (string, error) {
+	authenticationProperties, err := providers.SerializePropertiesToJSONArray(connection.AuthenticationProperties)
 	if err != nil {
 		return "", fmt.Errorf("failed to encode AuthZEN PDP authentication properties: %w", err)
 	}
@@ -208,20 +209,25 @@ func encodeAuthZENPDPProperties(connection AuthZENPDPConnection) (string, error)
 }
 
 // buildAuthZENPDPConnection builds a connection from a database row and its JSON properties.
-func (s *authZENPDPStore) buildAuthZENPDPConnection(row map[string]interface{}) (AuthZENPDPConnection, error) {
+func (s *authZENPDPStore) buildAuthZENPDPConnection(
+	row map[string]interface{},
+) (tidauthzenpdp.AuthZENPDPConnection, error) {
 	properties := authZENPDPProperties{}
 	if err := json.Unmarshal([]byte(stringValue(row["properties"])), &properties); err != nil {
-		return AuthZENPDPConnection{}, fmt.Errorf("failed to decode AuthZEN PDP properties: %w", err)
+		return tidauthzenpdp.AuthZENPDPConnection{}, fmt.Errorf("failed to decode AuthZEN PDP properties: %w", err)
 	}
-	var authenticationProperties []cmodels.Property
+	var authenticationProperties []providers.Property
 	if len(properties.AuthenticationProperties) > 0 {
-		decodedProperties, err := cmodels.DeserializePropertiesFromJSON(string(properties.AuthenticationProperties))
+		decodedProperties, err := providers.DeserializePropertiesFromJSON(string(properties.AuthenticationProperties))
 		if err != nil {
-			return AuthZENPDPConnection{}, fmt.Errorf("failed to decode AuthZEN PDP authentication properties: %w", err)
+			return tidauthzenpdp.AuthZENPDPConnection{}, fmt.Errorf(
+				"failed to decode AuthZEN PDP authentication properties: %w",
+				err,
+			)
 		}
 		authenticationProperties = decodedProperties
 	}
-	return AuthZENPDPConnection{
+	return tidauthzenpdp.AuthZENPDPConnection{
 		ID: stringValue(row["id"]), Name: stringValue(row["name"]), Description: stringValue(row["description"]),
 		OUID: stringValue(row["ou_id"]), Endpoint: properties.Endpoint, BatchEndpoint: properties.BatchEndpoint,
 		TimeoutMS: properties.TimeoutMS, RetryCount: properties.RetryCount,

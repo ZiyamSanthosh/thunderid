@@ -8,12 +8,12 @@ package executor
 import (
 	"errors"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	authnprovidermgr "github.com/thunder-id/thunderid/internal/authnprovider/manager"
 	"github.com/thunder-id/thunderid/internal/entityprovider"
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/flow/core"
 	"github.com/thunder-id/thunderid/internal/system/log"
 )
@@ -106,7 +106,7 @@ func (b *credentialsAuthExecutor) Execute(ctx *providers.NodeContext) (*provider
 	err := b.authenticateUser(ctx, execResp)
 	if err != nil {
 		execResp.Status = providers.ExecFailure
-		execResp.Error = errForEntityCategory(ErrEntityAuthFailed, entitytype.TypeCategoryUser)
+		execResp.Error = errForEntityCategory(ErrEntityAuthFailed, tidentitytype.TypeCategoryUser)
 		return execResp, nil
 	}
 	if execResp.Status == providers.ExecFailure || execResp.Status == providers.ExecUserInputRequired {
@@ -169,7 +169,7 @@ func (b *credentialsAuthExecutor) authenticateUser(ctx *providers.NodeContext,
 
 	// For registration flows, only check if user exists.
 	if isRegistrationFlow(ctx) {
-		_, err := b.IdentifyEntity(ctx.Context, userIdentifiers, execResp, entitytype.TypeCategoryUser)
+		_, err := b.IdentifyEntity(ctx.Context, userIdentifiers, execResp, tidentitytype.TypeCategoryUser)
 		if err != nil {
 			return err
 		}
@@ -184,7 +184,7 @@ func (b *credentialsAuthExecutor) authenticateUser(ctx *providers.NodeContext,
 		}
 		// User found - fail registration.
 		execResp.Status = providers.ExecFailure
-		execResp.Error = errForEntityCategory(ErrEntityAlreadyExists, entitytype.TypeCategoryUser)
+		execResp.Error = errForEntityCategory(ErrEntityAlreadyExists, tidentitytype.TypeCategoryUser)
 		return nil
 	}
 
@@ -210,11 +210,11 @@ func (b *credentialsAuthExecutor) authenticateUser(ctx *providers.NodeContext,
 
 			switch svcErr.Code {
 			case authnprovidermgr.ErrorUserNotFound.Code:
-				execResp.Error = errForEntityCategory(ErrEntityNotFound, entitytype.TypeCategoryUser)
+				execResp.Error = errForEntityCategory(ErrEntityNotFound, tidentitytype.TypeCategoryUser)
 			case authnprovidermgr.ErrorAuthenticationFailed.Code:
 				execResp.Error = &ErrInvalidCredentials
 			default:
-				execResp.Error = errForEntityCategory(ErrEntityAuthFailed, entitytype.TypeCategoryUser)
+				execResp.Error = errForEntityCategory(ErrEntityAuthFailed, tidentitytype.TypeCategoryUser)
 			}
 
 			return nil

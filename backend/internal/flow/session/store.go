@@ -12,6 +12,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/database/model"
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidsession "github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 )
 
 // store is the single runtime-persistent-DB-backed persistence implementation for SSO sessions. It satisfies
@@ -34,7 +35,7 @@ func newStore(dbProvider provider.DBProviderInterface, deploymentID string) *sto
 }
 
 // Create persists a new session.
-func (st *store) Create(ctx context.Context, s Session) error {
+func (st *store) Create(ctx context.Context, s tidsession.Session) error {
 	properties, encodeErr := marshalProperties(s.Properties)
 	if encodeErr != nil {
 		return encodeErr
@@ -55,29 +56,29 @@ func (st *store) Create(ctx context.Context, s Session) error {
 }
 
 // GetByHandle fetches a session by its opaque handle ID.
-func (st *store) GetByHandle(ctx context.Context, handleID string) (*Session, error) {
+func (st *store) GetByHandle(ctx context.Context, handleID string) (*tidsession.Session, error) {
 	return st.getSingle(ctx, queryGetSessionByHandle, handleID)
 }
 
 // GetByExecutionID fetches the session established by the given flow execution.
-func (st *store) GetByExecutionID(ctx context.Context, flowExecutionID string) (*Session, error) {
+func (st *store) GetByExecutionID(ctx context.Context, flowExecutionID string) (*tidsession.Session, error) {
 	return st.getSingle(ctx, queryGetSessionByExecutionID, flowExecutionID)
 }
 
 // GetByID fetches a session by its id.
-func (st *store) GetByID(ctx context.Context, sessionID string) (*Session, error) {
+func (st *store) GetByID(ctx context.Context, sessionID string) (*tidsession.Session, error) {
 	return st.getSingle(ctx, queryGetSessionByID, sessionID)
 }
 
 // ListBySubject returns every session owned by the subject.
-func (st *store) ListBySubject(ctx context.Context, subjectID string) ([]Session, error) {
+func (st *store) ListBySubject(ctx context.Context, subjectID string) ([]tidsession.Session, error) {
 	return st.querySessions(ctx, "sessions by subject", queryListSessionsBySubject, subjectID, st.deploymentID)
 }
 
 // getSingle runs a single-key lookup query and maps the at-most-one row into a Session, returning
 // (nil, nil) when no row matches.
-func (st *store) getSingle(ctx context.Context, query model.DBQuery, key string) (*Session, error) {
-	var result *Session
+func (st *store) getSingle(ctx context.Context, query model.DBQuery, key string) (*tidsession.Session, error) {
+	var result *tidsession.Session
 
 	err := withRuntimePersistentDBClient(st.dbProvider, func(dbClient provider.DBClientInterface) error {
 		results, err := dbClient.QueryContext(ctx, query, key, st.deploymentID)
@@ -106,7 +107,7 @@ func (st *store) getSingle(ctx context.Context, query model.DBQuery, key string)
 
 // Update writes the mutable fields of an existing session under an optimistic-lock guard. It
 // touches only SESSION — never the auth context — so an activity touch stays lean.
-func (st *store) Update(ctx context.Context, s *Session) error {
+func (st *store) Update(ctx context.Context, s *tidsession.Session) error {
 	properties, encodeErr := marshalProperties(s.Properties)
 	if encodeErr != nil {
 		return encodeErr
@@ -133,7 +134,7 @@ func (st *store) Update(ctx context.Context, s *Session) error {
 // Update it carries no version guard: the write records an authentication that already happened, so a
 // concurrent liveness slide must not cause it to be dropped.
 func (st *store) TouchAuthenticatedAt(ctx context.Context, sessionID string, authenticatedAt,
-	idleExpiresAt time.Time, properties SessionProperties) error {
+	idleExpiresAt time.Time, properties tidsession.SessionProperties) error {
 	encoded, encodeErr := marshalProperties(properties)
 	if encodeErr != nil {
 		return encodeErr
@@ -152,9 +153,18 @@ func (st *store) TouchAuthenticatedAt(ctx context.Context, sessionID string, aut
 // SlideIdleDeadline implements sessionStore.
 func (st *store) SlideIdleDeadline(ctx context.Context, sessionID string, slide idleSlide) error {
 	return withRuntimePersistentDBClient(st.dbProvider, func(dbClient provider.DBClientInterface) error {
-		_, err := dbClient.ExecuteContext(ctx, querySlideIdleDeadline,
-			slide.now, nullableTime(slide.idleExpiresAt), sessionID, string(StateActive), slide.refreshedBefore,
-			slide.activeAfter, slide.createdAfter, st.deploymentID)
+		_, err := dbClient.ExecuteContext(
+			ctx,
+			querySlideIdleDeadline,
+			slide.now,
+			nullableTime(slide.idleExpiresAt),
+			sessionID,
+			string(tidsession.StateActive),
+			slide.refreshedBefore,
+			slide.activeAfter,
+			slide.createdAfter,
+			st.deploymentID,
+		)
 		if err != nil {
 			return fmt.Errorf("failed to slide session idle deadline: %w", err)
 		}
@@ -426,7 +436,7 @@ func (st *store) DeleteParticipant(ctx context.Context, sessionID, appID, ouID s
 
 // ListLiveBySubject returns one page of the subject's live sessions, most recently active first.
 func (st *store) ListLiveBySubject(ctx context.Context, subjectID string, ouID *string, now time.Time,
-	limit, offset int) ([]Session, error) {
+	limit, offset int) ([]tidsession.Session, error) {
 	if ouID != nil {
 		return st.listLive(ctx, queryListLiveSessionsBySubjectInOU, now, limit, offset, subjectID, *ouID)
 	}
@@ -434,7 +444,11 @@ func (st *store) ListLiveBySubject(ctx context.Context, subjectID string, ouID *
 }
 
 // ListAllLiveBySubject returns every live session of the subject at now, SSO and direct.
-func (st *store) ListAllLiveBySubject(ctx context.Context, subjectID string, now time.Time) ([]Session, error) {
+func (st *store) ListAllLiveBySubject(
+	ctx context.Context,
+	subjectID string,
+	now time.Time,
+) ([]tidsession.Session, error) {
 	return st.querySessions(ctx, "live sessions by subject", queryListAllLiveSessionsBySubject, subjectID, now,
 		st.deploymentID)
 }
@@ -451,7 +465,7 @@ func (st *store) CountLiveBySubject(ctx context.Context, subjectID string, ouID 
 // ListLiveByApp returns one page of the live sessions the application has joined, most recently
 // active first.
 func (st *store) ListLiveByApp(ctx context.Context, appID string, ouID *string, now time.Time,
-	limit, offset int) ([]Session, error) {
+	limit, offset int) ([]tidsession.Session, error) {
 	if ouID != nil {
 		return st.listLive(ctx, queryListLiveSessionsByAppInOU, now, limit, offset, appID, *ouID)
 	}
@@ -496,7 +510,7 @@ func (st *store) GetSubjectParticipantByTokenFamily(ctx context.Context, subject
 // listLive runs a paginated live-session query. keys are its leading arguments: the subject or application
 // id, then the organization unit id for a query confined to one.
 func (st *store) listLive(ctx context.Context, query model.DBQuery, now time.Time, limit, offset int,
-	keys ...string) ([]Session, error) {
+	keys ...string) ([]tidsession.Session, error) {
 	args := make([]any, 0, len(keys)+4)
 	for _, key := range keys {
 		args = append(args, key)
@@ -508,8 +522,8 @@ func (st *store) listLive(ctx context.Context, query model.DBQuery, now time.Tim
 // querySessions runs a query that selects whole session rows and builds a session from each. what names the
 // sessions in the error of a failed query.
 func (st *store) querySessions(ctx context.Context, what string, query model.DBQuery, args ...any) (
-	[]Session, error) {
-	result := make([]Session, 0)
+	[]tidsession.Session, error) {
+	result := make([]tidsession.Session, 0)
 	err := withRuntimePersistentDBClient(st.dbProvider, func(dbClient provider.DBClientInterface) error {
 		rows, err := dbClient.QueryContext(ctx, query, args...)
 		if err != nil {
@@ -619,8 +633,8 @@ func nullableString(s string) interface{} {
 }
 
 // marshalProperties encodes a session's properties for the PROPERTIES column, or NULL when it has none.
-func marshalProperties(p SessionProperties) (interface{}, error) {
-	if p == (SessionProperties{}) {
+func marshalProperties(p tidsession.SessionProperties) (interface{}, error) {
+	if p == (tidsession.SessionProperties{}) {
 		return nil, nil
 	}
 	data, err := json.Marshal(p)
@@ -633,20 +647,20 @@ func marshalProperties(p SessionProperties) (interface{}, error) {
 // parseProperties decodes the PROPERTIES column. NULL, from a session recorded without properties, and
 // an unreadable value both decode to empty properties: they are only displayed, so they must not block
 // SSO or sign-out.
-func parseProperties(value interface{}) SessionProperties {
-	var p SessionProperties
+func parseProperties(value interface{}) tidsession.SessionProperties {
+	var p tidsession.SessionProperties
 	raw := parseNullableString(value)
 	if raw == "" {
 		return p
 	}
 	if err := json.Unmarshal([]byte(raw), &p); err != nil {
-		return SessionProperties{}
+		return tidsession.SessionProperties{}
 	}
 	return p
 }
 
 // buildSessionFromRow maps a database result row into a Session.
-func buildSessionFromRow(row map[string]interface{}) (*Session, error) {
+func buildSessionFromRow(row map[string]interface{}) (*tidsession.Session, error) {
 	sessionID, err := parseString(row["session_id"], "session_id")
 	if err != nil {
 		return nil, err
@@ -680,9 +694,9 @@ func buildSessionFromRow(row map[string]interface{}) (*Session, error) {
 		return nil, err
 	}
 
-	return &Session{
+	return &tidsession.Session{
 		SessionID:         sessionID,
-		Type:              Type(parseNullableString(row["type"])),
+		Type:              tidsession.Type(parseNullableString(row["type"])),
 		SubjectID:         subjectID,
 		FlowID:            flowID,
 		FlowVersion:       flowVersion,
@@ -694,7 +708,7 @@ func buildSessionFromRow(row map[string]interface{}) (*Session, error) {
 		IdleExpiresAt:     parseNullableTime(row["idle_expires_at"]),
 		AbsoluteExpiresAt: parseNullableTime(row["absolute_expires_at"]),
 		Properties:        parseProperties(row["properties"]),
-		State:             State(parseNullableString(row["state"])),
+		State:             tidsession.State(parseNullableString(row["state"])),
 		Version:           version,
 	}, nil
 }

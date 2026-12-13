@@ -19,11 +19,13 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/executormeta"
 	"github.com/thunder-id/thunderid/internal/flow/graphbuilder"
 	"github.com/thunder-id/thunderid/internal/flow/interceptor"
-	"github.com/thunder-id/thunderid/internal/group"
-	"github.com/thunder-id/thunderid/internal/role"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -40,15 +42,15 @@ const (
 // FlowValidatorInterface defines the contract for validating flow definitions.
 type FlowValidatorInterface interface {
 	// ValidateFlowDefinition validates the provided flow definition and returns a ServiceError if validation fails.
-	ValidateFlowDefinition(ctx context.Context, flowDef *FlowDefinition) *tidcommon.ServiceError
+	ValidateFlowDefinition(ctx context.Context, flowDef *tidflow.FlowDefinition) *tidcommon.ServiceError
 	// ValidateSystemFlowDefinition validates a system flow definition, which must be of the SYSTEM type
 	// and must not wait for input.
-	ValidateSystemFlowDefinition(ctx context.Context, flowDef *FlowDefinition) *tidcommon.ServiceError
+	ValidateSystemFlowDefinition(ctx context.Context, flowDef *tidflow.FlowDefinition) *tidcommon.ServiceError
 }
 
 // httpConnectionProvider checks that an extension step's HTTP connection exists.
 type httpConnectionProvider interface {
-	GetHTTPConnection(ctx context.Context, id string) (*httpconnection.HTTPConnection, *tidcommon.ServiceError)
+	GetHTTPConnection(ctx context.Context, id string) (*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError)
 }
 
 // idpProvider reads the identity provider connections a connection variable names.
@@ -58,12 +60,12 @@ type idpProvider interface {
 
 // groupProvider reads the groups a provisioning step assigns.
 type groupProvider interface {
-	GetGroupsByIDs(ctx context.Context, groupIDs []string) (map[string]*group.Group, *tidcommon.ServiceError)
+	GetGroupsByIDs(ctx context.Context, groupIDs []string) (map[string]*tidgroup.Group, *tidcommon.ServiceError)
 }
 
 // roleProvider reads the roles a provisioning step assigns.
 type roleProvider interface {
-	GetRolesByIDs(ctx context.Context, ids []string) (map[string]*role.Role, *tidcommon.ServiceError)
+	GetRolesByIDs(ctx context.Context, ids []string) (map[string]*tidrole.Role, *tidcommon.ServiceError)
 }
 
 // flowValidator is responsible for validating flow definitions,
@@ -105,7 +107,7 @@ func newFlowValidator(
 
 // ValidateFlowDefinition runs all validation scopes on the flow definition.
 func (v *flowValidator) ValidateFlowDefinition(
-	ctx context.Context, flowDef *FlowDefinition,
+	ctx context.Context, flowDef *tidflow.FlowDefinition,
 ) *tidcommon.ServiceError {
 	if err := v.validateMetadata(flowDef, isValidFlowType); err != nil {
 		return err
@@ -115,7 +117,7 @@ func (v *flowValidator) ValidateFlowDefinition(
 
 // ValidateSystemFlowDefinition runs all validation scopes on a system flow definition.
 func (v *flowValidator) ValidateSystemFlowDefinition(
-	ctx context.Context, flowDef *FlowDefinition,
+	ctx context.Context, flowDef *tidflow.FlowDefinition,
 ) *tidcommon.ServiceError {
 	isSystem := func(flowType providers.FlowType) bool { return flowType == providers.FlowTypeSystem }
 	if err := v.validateMetadata(flowDef, isSystem); err != nil {
@@ -142,7 +144,7 @@ func (v *flowValidator) validateSystemNodes(nodes []providers.NodeDefinition) *t
 }
 
 // validateFlow runs the validation scopes after the metadata.
-func (v *flowValidator) validateFlow(ctx context.Context, flowDef *FlowDefinition) *tidcommon.ServiceError {
+func (v *flowValidator) validateFlow(ctx context.Context, flowDef *tidflow.FlowDefinition) *tidcommon.ServiceError {
 	nodeIndex, err := v.validateStructure(flowDef.Nodes)
 	if err != nil {
 		return err
@@ -194,7 +196,7 @@ func (v *flowValidator) validateFlow(ctx context.Context, flowDef *FlowDefinitio
 
 // validateGraph builds the flow graph as a defense-in-depth validation step.
 func (v *flowValidator) validateGraph(
-	ctx context.Context, flowDef *FlowDefinition,
+	ctx context.Context, flowDef *tidflow.FlowDefinition,
 ) *tidcommon.ServiceError {
 	tempFlow := &providers.CompleteFlowDefinition{
 		Handle:       flowDef.Handle,
@@ -213,7 +215,7 @@ func (v *flowValidator) validateGraph(
 // validateMetadata validates flow-level fields: handle, name, type, ID format, and minimum node count.
 // validType says which flow types the definition may take.
 func (v *flowValidator) validateMetadata(
-	flowDef *FlowDefinition, validType func(providers.FlowType) bool,
+	flowDef *tidflow.FlowDefinition, validType func(providers.FlowType) bool,
 ) *tidcommon.ServiceError {
 	if flowDef == nil {
 		return &ErrorInvalidRequestFormat
@@ -2359,7 +2361,7 @@ var identityProviderVendors = []string{"google", "github", "oidc", "oauth"}
 //   - every {{var(name)}} in the properties of a step, or in the text of a prompt, names a declared variable, and
 //     sits in a step that every route from the start reaches only through the node that declares it.
 func (v *flowValidator) validateVariables(
-	ctx context.Context, flowDef *FlowDefinition,
+	ctx context.Context, flowDef *tidflow.FlowDefinition,
 ) *tidcommon.ServiceError {
 	nodes := flowDef.Nodes
 	declaredAt := map[string]string{}

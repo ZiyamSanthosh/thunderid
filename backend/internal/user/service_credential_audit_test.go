@@ -20,6 +20,9 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tiduser "github.com/thunder-id/thunderid/pkg/thunderid/services/user"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
@@ -61,7 +64,7 @@ func (s *ServiceCredentialAuditTestSuite) reset() {
 
 // declares makes the user type declare password as its only credential.
 func (s *ServiceCredentialAuditTestSuite) declares() {
-	s.entityTypes.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, testUserType,
+	s.entityTypes.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, testUserType,
 		entitytype.AttributeFilter{AllowCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: "password", Credential: true,
 			Type: entitytypemodel.TypeString}}, nil).Once()
@@ -198,11 +201,11 @@ func (s *ServiceCredentialAuditTestSuite) TestUpdateSelfUserCredential_RecordsTh
 	service, storeMock := selfCredentialService(s.T(), true, []string{"password"})
 	service.bus = bus
 	storeMock.On("AuthenticateEntityByID", mock.Anything, svcTestUserID1, map[string]any{"password": "0ldP@ssword!"}).
-		Return(&entitypkg.AuthenticateResult{EntityID: svcTestUserID1}, "", nil).Once()
+		Return(&tidentity.AuthenticateResult{EntityID: svcTestUserID1}, "", nil).Once()
 	storeMock.On("UpdateCredentials", mock.Anything, svcTestUserID1, json.RawMessage(`{"password":"n3wP@ssword!"}`)).
 		Return(fmt.Errorf("%w: SSE-5000", entitypkg.ErrRevocationIncomplete)).Once()
 
-	svcErr := service.UpdateSelfUserCredential(selfContext(0), UpdateSelfUserCredentialRequest{
+	svcErr := service.UpdateSelfUserCredential(selfContext(0), tiduser.UpdateSelfUserCredentialRequest{
 		Name: "password", CurrentValue: "0ldP@ssword!", NewValue: "n3wP@ssword!",
 	})
 
@@ -581,7 +584,7 @@ func (s *ServiceCredentialAuditTestSuite) TestValidateRemoveUserCredential_Refus
 			if tc.noEntityTypes {
 				s.service.entityTypeService = nil
 			} else {
-				s.entityTypes.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, testUserType,
+				s.entityTypes.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, testUserType,
 					entitytype.AttributeFilter{AllowCredential: true}).Return(tc.declared, tc.schemaErr).Once()
 			}
 
@@ -594,7 +597,7 @@ func (s *ServiceCredentialAuditTestSuite) TestValidateRemoveUserCredential_Refus
 // and the removal of credential return a marker, or fail with removeErr.
 func (s *ServiceCredentialAuditTestSuite) invalidatable(credential string, removeErr error) {
 	s.existing(true)
-	s.entityTypes.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, testUserType,
+	s.entityTypes.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, testUserType,
 		entitytype.AttributeFilter{AllowCredential: true}).
 		Return([]entitytype.AttributeInfo{{Attribute: credential, Credential: true,
 			Type: entitytypemodel.TypeString}}, nil).Once()

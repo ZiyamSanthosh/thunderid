@@ -13,6 +13,7 @@ import (
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 )
 
 const testSchemaJSON = `{"type":"object"}`
@@ -40,9 +41,9 @@ func TestFileBasedStoreTestSuite(t *testing.T) {
 
 func (suite *FileBasedStoreTestSuite) TestCreateEntityType() {
 	schemaJSON := `{"type":"object","properties":{"username":{"type":"string"}}}`
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		ID:                    "schema-1",
-		Category:              TypeCategoryUser,
+		Category:              tidentitytype.TypeCategoryUser,
 		Handle:                "basic_schema",
 		DisplayName:           "basic_schema",
 		OUID:                  "ou-1",
@@ -54,7 +55,7 @@ func (suite *FileBasedStoreTestSuite) TestCreateEntityType() {
 	assert.NoError(suite.T(), err)
 
 	// Verify schema was stored
-	retrieved, err := suite.store.GetEntityTypeByID(context.Background(), TypeCategoryUser, "schema-1")
+	retrieved, err := suite.store.GetEntityTypeByID(context.Background(), tidentitytype.TypeCategoryUser, "schema-1")
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), schema.ID, retrieved.ID)
 	assert.Equal(suite.T(), schema.Handle, retrieved.Handle)
@@ -64,9 +65,9 @@ func (suite *FileBasedStoreTestSuite) TestCreateEntityType() {
 
 func (suite *FileBasedStoreTestSuite) TestCreateEntityType_DuplicateID() {
 	schemaJSON := testSchemaJSON
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		ID:                    "schema-1",
-		Category:              TypeCategoryUser,
+		Category:              tidentitytype.TypeCategoryUser,
 		Handle:                "basic_schema",
 		DisplayName:           "basic_schema",
 		OUID:                  "ou-1",
@@ -86,15 +87,15 @@ func (suite *FileBasedStoreTestSuite) TestCreateEntityType_DuplicateID() {
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetEntityTypeByID_NotFound() {
-	_, err := suite.store.GetEntityTypeByID(context.Background(), TypeCategoryUser, "non-existent-id")
+	_, err := suite.store.GetEntityTypeByID(context.Background(), tidentitytype.TypeCategoryUser, "non-existent-id")
 	assert.Error(suite.T(), err)
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetEntityTypeByHandle() {
 	schemaJSON := testSchemaJSON
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		ID:                    "schema-1",
-		Category:              TypeCategoryUser,
+		Category:              tidentitytype.TypeCategoryUser,
 		Handle:                "basic_schema",
 		DisplayName:           "basic_schema",
 		OUID:                  "ou-1",
@@ -106,16 +107,20 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeByHandle() {
 	assert.NoError(suite.T(), err)
 
 	// Get by name
-	retrieved, err := suite.store.GetEntityTypeByHandle(context.Background(), TypeCategoryUser, "basic_schema")
+	retrieved, err := suite.store.GetEntityTypeByHandle(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		"basic_schema",
+	)
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), schema.ID, retrieved.ID)
 	assert.Equal(suite.T(), schema.Handle, retrieved.Handle)
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetEntityTypeByHandle_MatchesHandleNotDisplayName() {
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		ID:          "schema-1",
-		Category:    TypeCategoryUser,
+		Category:    tidentitytype.TypeCategoryUser,
 		Handle:      "employee",
 		DisplayName: "Staff Member",
 		OUID:        "ou-1",
@@ -123,18 +128,22 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeByHandle_MatchesHandleNot
 	}
 	assert.NoError(suite.T(), suite.store.CreateEntityType(context.Background(), schema))
 
-	_, err := suite.store.GetEntityTypeByHandle(context.Background(), TypeCategoryUser, "Staff Member")
+	_, err := suite.store.GetEntityTypeByHandle(context.Background(), tidentitytype.TypeCategoryUser, "Staff Member")
 	assert.ErrorIs(suite.T(), err, ErrEntityTypeNotFound)
 
-	retrieved, err := suite.store.GetEntityTypeByHandle(context.Background(), TypeCategoryUser, "employee")
+	retrieved, err := suite.store.GetEntityTypeByHandle(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		"employee",
+	)
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), "Staff Member", retrieved.DisplayName)
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetEntityTypeByHandle_CategoryMismatch() {
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		ID:          "schema-1",
-		Category:    TypeCategoryUser,
+		Category:    tidentitytype.TypeCategoryUser,
 		Handle:      "employee",
 		DisplayName: "Employee",
 		OUID:        "ou-1",
@@ -142,22 +151,22 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeByHandle_CategoryMismatch
 	}
 	assert.NoError(suite.T(), suite.store.CreateEntityType(context.Background(), schema))
 
-	_, err := suite.store.GetEntityTypeByHandle(context.Background(), TypeCategoryAgent, "employee")
+	_, err := suite.store.GetEntityTypeByHandle(context.Background(), tidentitytype.TypeCategoryAgent, "employee")
 	assert.ErrorIs(suite.T(), err, ErrEntityTypeNotFound)
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetEntityTypeList_OrderedByDisplayNameThenHandle() {
-	for i, et := range []EntityType{
+	for i, et := range []tidentitytype.EntityType{
 		{ID: "s1", Handle: "zeta", DisplayName: "Alpha"},
 		{ID: "s2", Handle: "beta", DisplayName: "Alpha"},
 		{ID: "s3", Handle: "alpha", DisplayName: "Bravo"},
 	} {
-		et.Category = TypeCategoryUser
+		et.Category = tidentitytype.TypeCategoryUser
 		et.Schema = json.RawMessage(testSchemaJSON)
 		assert.NoError(suite.T(), suite.store.CreateEntityType(context.Background(), et), "index %d", i)
 	}
 
-	items, err := suite.store.GetEntityTypeList(context.Background(), TypeCategoryUser, 10, 0)
+	items, err := suite.store.GetEntityTypeList(context.Background(), tidentitytype.TypeCategoryUser, 10, 0)
 	assert.NoError(suite.T(), err)
 	handles := make([]string, 0, len(items))
 	for _, item := range items {
@@ -167,17 +176,21 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeList_OrderedByDisplayName
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetEntityTypeByHandle_NotFound() {
-	_, err := suite.store.GetEntityTypeByHandle(context.Background(), TypeCategoryUser, "non-existent-name")
+	_, err := suite.store.GetEntityTypeByHandle(
+		context.Background(),
+		tidentitytype.TypeCategoryUser,
+		"non-existent-name",
+	)
 	assert.Error(suite.T(), err)
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetEntityTypeList() {
 	schemaJSON := testSchemaJSON
 	// Create multiple schemas
-	schemas := []EntityType{
+	schemas := []tidentitytype.EntityType{
 		{
 			ID:                    "schema-1",
-			Category:              TypeCategoryUser,
+			Category:              tidentitytype.TypeCategoryUser,
 			Handle:                "basic_schema",
 			DisplayName:           "basic_schema",
 			OUID:                  "ou-1",
@@ -186,7 +199,7 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeList() {
 		},
 		{
 			ID:                    "schema-2",
-			Category:              TypeCategoryUser,
+			Category:              tidentitytype.TypeCategoryUser,
 			Handle:                "extended_schema",
 			DisplayName:           "extended_schema",
 			OUID:                  "ou-1",
@@ -195,7 +208,7 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeList() {
 		},
 		{
 			ID:                    "schema-3",
-			Category:              TypeCategoryUser,
+			Category:              tidentitytype.TypeCategoryUser,
 			Handle:                "minimal_schema",
 			DisplayName:           "minimal_schema",
 			OUID:                  "ou-1",
@@ -209,7 +222,7 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeList() {
 	}
 
 	// Get list with pagination
-	list, err := suite.store.GetEntityTypeList(context.Background(), TypeCategoryUser, 10, 0)
+	list, err := suite.store.GetEntityTypeList(context.Background(), tidentitytype.TypeCategoryUser, 10, 0)
 	assert.NoError(suite.T(), err)
 	assert.Len(suite.T(), list, 3)
 }
@@ -218,9 +231,9 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeList_WithPagination() {
 	schemaJSON := testSchemaJSON
 	// Create multiple schemas
 	for i := 1; i <= 5; i++ {
-		schema := EntityType{
+		schema := tidentitytype.EntityType{
 			ID:       "schema-" + string(rune('0'+i)),
-			Category: TypeCategoryUser,
+			Category: tidentitytype.TypeCategoryUser,
 			Handle:   "schema_", DisplayName: "schema_" + string(rune('0'+i)),
 			OUID:                  "ou-1",
 			AllowSelfRegistration: true,
@@ -231,32 +244,32 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeList_WithPagination() {
 	}
 
 	// Get first page
-	list, err := suite.store.GetEntityTypeList(context.Background(), TypeCategoryUser, 2, 0)
+	list, err := suite.store.GetEntityTypeList(context.Background(), tidentitytype.TypeCategoryUser, 2, 0)
 	assert.NoError(suite.T(), err)
 	assert.Len(suite.T(), list, 2)
 
 	// Get second page
-	list, err = suite.store.GetEntityTypeList(context.Background(), TypeCategoryUser, 2, 2)
+	list, err = suite.store.GetEntityTypeList(context.Background(), tidentitytype.TypeCategoryUser, 2, 2)
 	assert.NoError(suite.T(), err)
 	assert.Len(suite.T(), list, 2)
 
 	// Get last page
-	list, err = suite.store.GetEntityTypeList(context.Background(), TypeCategoryUser, 2, 4)
+	list, err = suite.store.GetEntityTypeList(context.Background(), tidentitytype.TypeCategoryUser, 2, 4)
 	assert.NoError(suite.T(), err)
 	assert.Len(suite.T(), list, 1)
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetEntityTypeList_EmptyStore() {
-	list, err := suite.store.GetEntityTypeList(context.Background(), TypeCategoryUser, 10, 0)
+	list, err := suite.store.GetEntityTypeList(context.Background(), tidentitytype.TypeCategoryUser, 10, 0)
 	assert.NoError(suite.T(), err)
 	assert.Len(suite.T(), list, 0)
 }
 
 func (suite *FileBasedStoreTestSuite) TestUpdateEntityTypeByID_ReturnsError() {
 	schemaJSON := testSchemaJSON
-	schema := EntityType{
+	schema := tidentitytype.EntityType{
 		ID:                    "schema-1",
-		Category:              TypeCategoryUser,
+		Category:              tidentitytype.TypeCategoryUser,
 		Handle:                "basic_schema",
 		DisplayName:           "basic_schema",
 		OUID:                  "ou-1",
@@ -264,29 +277,29 @@ func (suite *FileBasedStoreTestSuite) TestUpdateEntityTypeByID_ReturnsError() {
 		Schema:                json.RawMessage(schemaJSON),
 	}
 
-	err := suite.store.UpdateEntityTypeByID(context.Background(), TypeCategoryUser, "schema-1", schema)
+	err := suite.store.UpdateEntityTypeByID(context.Background(), tidentitytype.TypeCategoryUser, "schema-1", schema)
 	assert.Error(suite.T(), err)
 	assert.Contains(suite.T(), err.Error(), "not supported")
 }
 
 func (suite *FileBasedStoreTestSuite) TestDeleteEntityTypeByID_ReturnsError() {
-	err := suite.store.DeleteEntityTypeByID(context.Background(), TypeCategoryUser, "schema-1")
+	err := suite.store.DeleteEntityTypeByID(context.Background(), tidentitytype.TypeCategoryUser, "schema-1")
 	assert.Error(suite.T(), err)
 	assert.Contains(suite.T(), err.Error(), "not supported")
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetEntityTypeListCount() {
 	// Initially empty
-	count, err := suite.store.GetEntityTypeListCount(context.Background(), TypeCategoryUser)
+	count, err := suite.store.GetEntityTypeListCount(context.Background(), tidentitytype.TypeCategoryUser)
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), 0, count)
 
 	schemaJSON := testSchemaJSON
 	// Add schemas
 	for i := 1; i <= 3; i++ {
-		schema := EntityType{
+		schema := tidentitytype.EntityType{
 			ID:       "schema-" + string(rune('0'+i)),
-			Category: TypeCategoryUser,
+			Category: tidentitytype.TypeCategoryUser,
 			Handle:   "schema_", DisplayName: "schema_" + string(rune('0'+i)),
 			OUID:                  "ou-1",
 			AllowSelfRegistration: true,
@@ -297,17 +310,17 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeListCount() {
 	}
 
 	// Check count
-	count, err = suite.store.GetEntityTypeListCount(context.Background(), TypeCategoryUser)
+	count, err = suite.store.GetEntityTypeListCount(context.Background(), tidentitytype.TypeCategoryUser)
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), 3, count)
 }
 
 func (suite *FileBasedStoreTestSuite) TestGetEntityTypeListByOUIDs() {
 	schemaJSON := testSchemaJSON
-	schemas := []EntityType{
+	schemas := []tidentitytype.EntityType{
 		{
 			ID:                    "schema-1",
-			Category:              TypeCategoryUser,
+			Category:              tidentitytype.TypeCategoryUser,
 			Handle:                "schema_1",
 			DisplayName:           "schema_1",
 			OUID:                  "ou-1",
@@ -316,7 +329,7 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeListByOUIDs() {
 		},
 		{
 			ID:                    "schema-2",
-			Category:              TypeCategoryUser,
+			Category:              tidentitytype.TypeCategoryUser,
 			Handle:                "schema_2",
 			DisplayName:           "schema_2",
 			OUID:                  "ou-2",
@@ -325,7 +338,7 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeListByOUIDs() {
 		},
 		{
 			ID:                    "schema-3",
-			Category:              TypeCategoryUser,
+			Category:              tidentitytype.TypeCategoryUser,
 			Handle:                "schema_3",
 			DisplayName:           "schema_3",
 			OUID:                  "ou-1",
@@ -399,7 +412,7 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeListByOUIDs() {
 	for _, tc := range testCases {
 		suite.Run(tc.name, func() {
 			list, err := suite.store.GetEntityTypeListByOUIDs(
-				context.Background(), TypeCategoryUser, tc.ouIDs, tc.limit, tc.offset)
+				context.Background(), tidentitytype.TypeCategoryUser, tc.ouIDs, tc.limit, tc.offset)
 			assert.NoError(suite.T(), err)
 			assert.Len(suite.T(), list, tc.expectedCount)
 
@@ -415,10 +428,10 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeListByOUIDs() {
 
 func (suite *FileBasedStoreTestSuite) TestGetEntityTypeListCountByOUIDs() {
 	schemaJSON := testSchemaJSON
-	schemas := []EntityType{
+	schemas := []tidentitytype.EntityType{
 		{
 			ID:                    "schema-1",
-			Category:              TypeCategoryUser,
+			Category:              tidentitytype.TypeCategoryUser,
 			Handle:                "schema_1",
 			DisplayName:           "schema_1",
 			OUID:                  "ou-1",
@@ -427,7 +440,7 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeListCountByOUIDs() {
 		},
 		{
 			ID:                    "schema-2",
-			Category:              TypeCategoryUser,
+			Category:              tidentitytype.TypeCategoryUser,
 			Handle:                "schema_2",
 			DisplayName:           "schema_2",
 			OUID:                  "ou-2",
@@ -436,7 +449,7 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeListCountByOUIDs() {
 		},
 		{
 			ID:                    "schema-3",
-			Category:              TypeCategoryUser,
+			Category:              tidentitytype.TypeCategoryUser,
 			Handle:                "schema_3",
 			DisplayName:           "schema_3",
 			OUID:                  "ou-1",
@@ -478,7 +491,11 @@ func (suite *FileBasedStoreTestSuite) TestGetEntityTypeListCountByOUIDs() {
 
 	for _, tc := range testCases {
 		suite.Run(tc.name, func() {
-			count, err := suite.store.GetEntityTypeListCountByOUIDs(context.Background(), TypeCategoryUser, tc.ouIDs)
+			count, err := suite.store.GetEntityTypeListCountByOUIDs(
+				context.Background(),
+				tidentitytype.TypeCategoryUser,
+				tc.ouIDs,
+			)
 			assert.NoError(suite.T(), err)
 			assert.Equal(suite.T(), tc.expectedCount, count)
 		})

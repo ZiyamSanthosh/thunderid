@@ -18,12 +18,16 @@ import (
 	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
 	"github.com/thunder-id/thunderid/internal/idp"
 	"github.com/thunder-id/thunderid/internal/notification"
-	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tididp "github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/connection/authzenpdpmock"
@@ -85,7 +89,7 @@ func (s *SharingTestSuite) senderMissing(id string) {
 
 func (s *SharingTestSuite) pdpMissing(id string) {
 	s.mockPDP.On("GetAuthZENPDP", mock.Anything, id).
-		Return((*authzenpdp.AuthZENPDPConnection)(nil), (*tidcommon.ServiceError)(nil))
+		Return((*tidauthzenpdp.AuthZENPDPConnection)(nil), (*tidcommon.ServiceError)(nil))
 }
 
 func (s *SharingTestSuite) TestDeclarationIsReadOnly() {
@@ -109,7 +113,7 @@ func (s *SharingTestSuite) TestOwningOUIDResolvesEveryKind() {
 		s.SetupTest()
 		s.idpMissing("c-1")
 		s.mockNotif.On("GetSender", mock.Anything, "c-1").Return(
-			&ncommon.NotificationSenderDTO{ID: "c-1", OUID: "ou-sender"}, (*tidcommon.ServiceError)(nil))
+			&tidnotificationsender.NotificationSenderDTO{ID: "c-1", OUID: "ou-sender"}, (*tidcommon.ServiceError)(nil))
 
 		ouID, svcErr := s.svc.owningOUID(context.Background(), "c-1")
 
@@ -121,7 +125,7 @@ func (s *SharingTestSuite) TestOwningOUIDResolvesEveryKind() {
 		s.idpMissing("c-1")
 		s.senderMissing("c-1")
 		s.mockPDP.On("GetAuthZENPDP", mock.Anything, "c-1").Return(
-			&authzenpdp.AuthZENPDPConnection{ID: "c-1", OUID: "ou-pdp"}, (*tidcommon.ServiceError)(nil))
+			&tidauthzenpdp.AuthZENPDPConnection{ID: "c-1", OUID: "ou-pdp"}, (*tidcommon.ServiceError)(nil))
 
 		ouID, svcErr := s.svc.owningOUID(context.Background(), "c-1")
 
@@ -134,7 +138,7 @@ func (s *SharingTestSuite) TestOwningOUIDResolvesEveryKind() {
 		s.senderMissing("c-1")
 		s.pdpMissing("c-1")
 		s.mockHTTP.On("GetHTTPConnection", mock.Anything, "c-1").Return(
-			&httpconnection.HTTPConnection{ID: "c-1", OUID: "ou-http"}, (*tidcommon.ServiceError)(nil))
+			&tidhttpconnection.HTTPConnection{ID: "c-1", OUID: "ou-http"}, (*tidcommon.ServiceError)(nil))
 
 		ouID, svcErr := s.svc.owningOUID(context.Background(), "c-1")
 
@@ -167,9 +171,9 @@ func (s *SharingTestSuite) TestOwningOUIDStopsOnLookupFailure() {
 
 func (s *SharingTestSuite) TestCreateSharingPolicyIssuesFromOwner() {
 	s.ownedByIDP("c-1", "ou-owner")
-	req := sharing.PolicyRequest{}
+	req := tidsharing.PolicyRequest{}
 	s.mockSharing.On("CreatePolicy", mock.Anything, ConnectionSharingType, "c-1", "ou-owner", req).
-		Return(sharing.Policy{ID: "p-1"}, (*tidcommon.ServiceError)(nil))
+		Return(tidsharing.Policy{ID: "p-1"}, (*tidcommon.ServiceError)(nil))
 
 	policy, svcErr := s.svc.createSharingPolicy(context.Background(), s.anyKindOwner, "c-1", req)
 
@@ -180,9 +184,9 @@ func (s *SharingTestSuite) TestCreateSharingPolicyIssuesFromOwner() {
 func (s *SharingTestSuite) TestCreateSharingPolicyTranslatesFrameworkErrors() {
 	s.ownedByIDP("c-1", "ou-owner")
 	s.mockSharing.On("CreatePolicy", mock.Anything, ConnectionSharingType, "c-1", "ou-owner", mock.Anything).
-		Return(sharing.Policy{}, &sharing.ErrorPolicyExists)
+		Return(tidsharing.Policy{}, &sharing.ErrorPolicyExists)
 
-	_, svcErr := s.svc.createSharingPolicy(context.Background(), s.anyKindOwner, "c-1", sharing.PolicyRequest{})
+	_, svcErr := s.svc.createSharingPolicy(context.Background(), s.anyKindOwner, "c-1", tidsharing.PolicyRequest{})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorSharingPolicyExists.Code, svcErr.Code)
@@ -194,7 +198,7 @@ func (s *SharingTestSuite) TestCreateSharingPolicyUnknownConnection() {
 	s.pdpMissing("c-1")
 	s.mockHTTP.On("GetHTTPConnection", mock.Anything, "c-1").Return(nil, &httpconnection.ErrorNotFound)
 
-	_, svcErr := s.svc.createSharingPolicy(context.Background(), s.anyKindOwner, "c-1", sharing.PolicyRequest{})
+	_, svcErr := s.svc.createSharingPolicy(context.Background(), s.anyKindOwner, "c-1", tidsharing.PolicyRequest{})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(authzenpdp.ErrorNotFound.Code, svcErr.Code)
@@ -207,7 +211,7 @@ func (s *SharingTestSuite) TestCreateSharingPolicyRefusedInDeclarativeMode() {
 		DeclarativeResources: config.DeclarativeResources{Enabled: true},
 	}))
 
-	_, svcErr := s.svc.createSharingPolicy(context.Background(), s.anyKindOwner, "c-1", sharing.PolicyRequest{})
+	_, svcErr := s.svc.createSharingPolicy(context.Background(), s.anyKindOwner, "c-1", tidsharing.PolicyRequest{})
 
 	s.NotNil(svcErr)
 	s.mockSharing.AssertNotCalled(s.T(), "CreatePolicy", mock.Anything, mock.Anything, mock.Anything,
@@ -217,7 +221,7 @@ func (s *SharingTestSuite) TestCreateSharingPolicyRefusedInDeclarativeMode() {
 func (s *SharingTestSuite) TestPolicyOfAnotherConnectionIsNotFound() {
 	s.ownedByIDP("c-1", "ou-owner")
 	s.mockSharing.On("GetPolicy", mock.Anything, "p-1").Return(
-		sharing.Policy{ID: "p-1", ResourceType: ConnectionSharingType, ResourceID: "c-2"},
+		tidsharing.Policy{ID: "p-1", ResourceType: ConnectionSharingType, ResourceID: "c-2"},
 		(*tidcommon.ServiceError)(nil))
 
 	_, svcErr := s.svc.getSharingPolicy(context.Background(), s.anyKindOwner, "c-1", "p-1")
@@ -229,7 +233,7 @@ func (s *SharingTestSuite) TestPolicyOfAnotherConnectionIsNotFound() {
 func (s *SharingTestSuite) TestPolicyOfAnotherResourceTypeIsNotFound() {
 	s.ownedByIDP("c-1", "ou-owner")
 	s.mockSharing.On("GetPolicy", mock.Anything, "p-1").Return(
-		sharing.Policy{ID: "p-1", ResourceType: "application", ResourceID: "c-1"},
+		tidsharing.Policy{ID: "p-1", ResourceType: "application", ResourceID: "c-1"},
 		(*tidcommon.ServiceError)(nil))
 
 	_, svcErr := s.svc.getSharingPolicy(context.Background(), s.anyKindOwner, "c-1", "p-1")
@@ -241,7 +245,7 @@ func (s *SharingTestSuite) TestPolicyOfAnotherResourceTypeIsNotFound() {
 func (s *SharingTestSuite) TestListSharingPolicies() {
 	s.ownedByIDP("c-1", "ou-owner")
 	s.mockSharing.On("GetPolicyList", mock.Anything, ConnectionSharingType, "c-1", 10, 0).Return(
-		sharing.PolicyList{TotalResults: 1, Count: 1, Policies: []sharing.Policy{{ID: "p-1"}}},
+		tidsharing.PolicyList{TotalResults: 1, Count: 1, Policies: []tidsharing.Policy{{ID: "p-1"}}},
 		(*tidcommon.ServiceError)(nil))
 
 	list, svcErr := s.svc.listSharingPolicies(context.Background(), s.anyKindOwner, "c-1", 10, 0)
@@ -253,13 +257,13 @@ func (s *SharingTestSuite) TestListSharingPolicies() {
 func (s *SharingTestSuite) TestUpdateSharingPolicy() {
 	s.ownedByIDP("c-1", "ou-owner")
 	s.mockSharing.On("GetPolicy", mock.Anything, "p-1").Return(
-		sharing.Policy{ID: "p-1", ResourceType: ConnectionSharingType, ResourceID: "c-1"},
+		tidsharing.Policy{ID: "p-1", ResourceType: ConnectionSharingType, ResourceID: "c-1"},
 		(*tidcommon.ServiceError)(nil))
 	s.mockSharing.On("UpdatePolicy", mock.Anything, "p-1", mock.Anything).
-		Return(sharing.Policy{ID: "p-1"}, (*tidcommon.ServiceError)(nil))
+		Return(tidsharing.Policy{ID: "p-1"}, (*tidcommon.ServiceError)(nil))
 
 	policy, svcErr := s.svc.updateSharingPolicy(
-		context.Background(), s.anyKindOwner, "c-1", "p-1", sharing.PolicyRequest{})
+		context.Background(), s.anyKindOwner, "c-1", "p-1", tidsharing.PolicyRequest{})
 
 	s.Nil(svcErr)
 	s.Equal("p-1", policy.ID)
@@ -268,7 +272,7 @@ func (s *SharingTestSuite) TestUpdateSharingPolicy() {
 func (s *SharingTestSuite) TestDeleteSharingPolicy() {
 	s.ownedByIDP("c-1", "ou-owner")
 	s.mockSharing.On("GetPolicy", mock.Anything, "p-1").Return(
-		sharing.Policy{ID: "p-1", ResourceType: ConnectionSharingType, ResourceID: "c-1"},
+		tidsharing.Policy{ID: "p-1", ResourceType: ConnectionSharingType, ResourceID: "c-1"},
 		(*tidcommon.ServiceError)(nil))
 	s.mockSharing.On("DeletePolicy", mock.Anything, "p-1").Return((*tidcommon.ServiceError)(nil))
 
@@ -277,7 +281,7 @@ func (s *SharingTestSuite) TestDeleteSharingPolicy() {
 
 func (s *SharingTestSuite) TestDeleteSharingPolicyThatIsGoneSucceeds() {
 	s.ownedByIDP("c-1", "ou-owner")
-	s.mockSharing.On("GetPolicy", mock.Anything, "p-1").Return(sharing.Policy{}, &sharing.ErrorPolicyNotFound)
+	s.mockSharing.On("GetPolicy", mock.Anything, "p-1").Return(tidsharing.Policy{}, &sharing.ErrorPolicyNotFound)
 
 	s.Nil(s.svc.deleteSharingPolicy(context.Background(), s.anyKindOwner, "c-1", "p-1"))
 	s.mockSharing.AssertNotCalled(s.T(), "DeletePolicy", mock.Anything, mock.Anything)
@@ -286,7 +290,7 @@ func (s *SharingTestSuite) TestDeleteSharingPolicyThatIsGoneSucceeds() {
 func (s *SharingTestSuite) TestDeleteDeclaredSharingPolicyIsRefused() {
 	s.ownedByIDP("c-1", "ou-owner")
 	s.mockSharing.On("GetPolicy", mock.Anything, "p-1").Return(
-		sharing.Policy{ID: "p-1", ResourceType: ConnectionSharingType, ResourceID: "c-1", Declared: true},
+		tidsharing.Policy{ID: "p-1", ResourceType: ConnectionSharingType, ResourceID: "c-1", Declared: true},
 		(*tidcommon.ServiceError)(nil))
 
 	svcErr := s.svc.deleteSharingPolicy(context.Background(), s.anyKindOwner, "c-1", "p-1")
@@ -299,7 +303,7 @@ func (s *SharingTestSuite) TestDeleteDeclaredSharingPolicyIsRefused() {
 func (s *SharingTestSuite) TestResolveSharingOverlay() {
 	s.ownedByIDP("c-1", "ou-owner")
 	s.mockSharing.On("ResolveOverlayRules", mock.Anything, ConnectionSharingType, "c-1", "ou-child").
-		Return(sharing.ResolvedOverlay{OUID: "ou-child", Visible: true}, (*tidcommon.ServiceError)(nil))
+		Return(tidsharing.ResolvedOverlay{OUID: "ou-child", Visible: true}, (*tidcommon.ServiceError)(nil))
 
 	overlay, svcErr := s.svc.resolveSharingOverlay(context.Background(), s.anyKindOwner, "c-1", "ou-child")
 
@@ -311,7 +315,7 @@ func (s *SharingTestSuite) TestResolveSharingOverlay() {
 func (s *SharingTestSuite) TestResolveSharingOverlayNotVisible() {
 	s.ownedByIDP("c-1", "ou-owner")
 	s.mockSharing.On("ResolveOverlayRules", mock.Anything, ConnectionSharingType, "c-1", "ou-other").
-		Return(sharing.ResolvedOverlay{OUID: "ou-other"}, (*tidcommon.ServiceError)(nil))
+		Return(tidsharing.ResolvedOverlay{OUID: "ou-other"}, (*tidcommon.ServiceError)(nil))
 
 	_, svcErr := s.svc.resolveSharingOverlay(context.Background(), s.anyKindOwner, "c-1", "ou-other")
 
@@ -322,7 +326,7 @@ func (s *SharingTestSuite) TestResolveSharingOverlayNotVisible() {
 func (s *SharingTestSuite) TestResolveSharingOverlayUnknownOU() {
 	s.ownedByIDP("c-1", "ou-owner")
 	s.mockSharing.On("ResolveOverlayRules", mock.Anything, ConnectionSharingType, "c-1", "ou-gone").
-		Return(sharing.ResolvedOverlay{}, &oupkg.ErrorOrganizationUnitNotFound)
+		Return(tidsharing.ResolvedOverlay{}, &oupkg.ErrorOrganizationUnitNotFound)
 
 	_, svcErr := s.svc.resolveSharingOverlay(context.Background(), s.anyKindOwner, "c-1", "ou-gone")
 
@@ -342,7 +346,7 @@ func (s *SharingTestSuite) TestResolveSharingOverlayRequiresOU() {
 // hasPolicies makes the connection hold one sharing policy.
 func (s *SharingTestSuite) hasPolicies(id string) {
 	s.mockSharing.On("ListPolicies", mock.Anything, ConnectionSharingType, id).
-		Return([]sharing.Policy{{ID: "p-1"}}, (*tidcommon.ServiceError)(nil))
+		Return([]tidsharing.Policy{{ID: "p-1"}}, (*tidcommon.ServiceError)(nil))
 }
 
 // goneEverywhere makes every service that holds connections report that it has none with the id.
@@ -356,7 +360,7 @@ func (s *SharingTestSuite) goneEverywhere(id string) {
 // httpHolds makes the HTTP connection service hold a connection with the id.
 func (s *SharingTestSuite) httpHolds(id string) {
 	s.mockHTTP.On("GetHTTPConnection", mock.Anything, id).Return(
-		&httpconnection.HTTPConnection{ID: id}, (*tidcommon.ServiceError)(nil))
+		&tidhttpconnection.HTTPConnection{ID: id}, (*tidcommon.ServiceError)(nil))
 }
 
 // Deleting a connection removes its sharing policies once the connection itself is gone.
@@ -373,22 +377,22 @@ func (s *SharingTestSuite) TestDeleteRemovesSharingPolicies() {
 	})
 	s.Run("notification sender", func() {
 		s.SetupTest()
-		s.mockNotif.On("GetSender", mock.Anything, "s-1").Return(&ncommon.NotificationSenderDTO{
-			ID: "s-1", Type: ncommon.NotificationSenderTypeMessage,
-			Provider: ncommon.NotificationProviderTypeTwilio,
+		s.mockNotif.On("GetSender", mock.Anything, "s-1").Return(&tidnotificationsender.NotificationSenderDTO{
+			ID: "s-1", Type: tidnotificationsender.NotificationSenderTypeMessage,
+			Provider: tidnotificationsender.NotificationProviderTypeTwilio,
 		}, (*tidcommon.ServiceError)(nil))
 		s.mockNotif.On("DeleteSender", mock.Anything, "s-1").Return((*tidcommon.ServiceError)(nil)).Once()
 		s.mockSharing.On("DeletePoliciesForResource", mock.Anything, ConnectionSharingType, "s-1").
 			Return((*tidcommon.ServiceError)(nil)).Once()
 
-		s.Nil(s.svc.deleteSenderByProvider(context.Background(), ncommon.NotificationSenderTypeMessage,
-			ncommon.NotificationProviderTypeTwilio, "s-1"))
+		s.Nil(s.svc.deleteSenderByProvider(context.Background(), tidnotificationsender.NotificationSenderTypeMessage,
+			tidnotificationsender.NotificationProviderTypeTwilio, "s-1"))
 	})
 	s.Run("authzen pdp", func() {
 		s.SetupTest()
 		s.svc.resourceService = &testResourceServerLister{}
 		s.mockPDP.On("GetAuthZENPDP", mock.Anything, "pdp-1").Return(
-			&authzenpdp.AuthZENPDPConnection{ID: "pdp-1"}, (*tidcommon.ServiceError)(nil))
+			&tidauthzenpdp.AuthZENPDPConnection{ID: "pdp-1"}, (*tidcommon.ServiceError)(nil))
 		s.mockPDP.On("DeleteAuthZENPDPConnection", mock.Anything, "pdp-1").
 			Return((*tidcommon.ServiceError)(nil)).Once()
 		s.mockSharing.On("DeletePoliciesForResource", mock.Anything, ConnectionSharingType, "pdp-1").
@@ -452,8 +456,8 @@ func (s *SharingTestSuite) TestRetriedDeleteRemovesOrphanedPolicies() {
 		s.mockSharing.On("DeletePoliciesForResource", mock.Anything, ConnectionSharingType, "s-1").
 			Return((*tidcommon.ServiceError)(nil)).Once()
 
-		s.Nil(s.svc.deleteSenderByProvider(context.Background(), ncommon.NotificationSenderTypeMessage,
-			ncommon.NotificationProviderTypeTwilio, "s-1"))
+		s.Nil(s.svc.deleteSenderByProvider(context.Background(), tidnotificationsender.NotificationSenderTypeMessage,
+			tidnotificationsender.NotificationProviderTypeTwilio, "s-1"))
 	})
 	s.Run("authzen pdp", func() {
 		s.SetupTest()
@@ -479,7 +483,7 @@ func (s *SharingTestSuite) TestRetriedDeleteRemovesOrphanedPolicies() {
 func (s *SharingTestSuite) TestRetriedDeleteWithNothingLeftIsNotFound() {
 	s.goneEverywhere("g-1")
 	s.mockSharing.On("ListPolicies", mock.Anything, ConnectionSharingType, "g-1").
-		Return([]sharing.Policy{}, (*tidcommon.ServiceError)(nil))
+		Return([]tidsharing.Policy{}, (*tidcommon.ServiceError)(nil))
 
 	svcErr := s.svc.deleteByType(context.Background(), providers.IDPTypeGoogle, "g-1")
 
@@ -493,7 +497,7 @@ func (s *SharingTestSuite) TestRetriedDeleteWithNothingLeftIsNotFound() {
 func (s *SharingTestSuite) TestDeleteOnTheWrongVendorKeepsPolicies() {
 	s.idpMissing("s-1")
 	s.mockNotif.On("GetSender", mock.Anything, "s-1").Return(
-		&ncommon.NotificationSenderDTO{ID: "s-1", OUID: "ou-owner"}, (*tidcommon.ServiceError)(nil))
+		&tidnotificationsender.NotificationSenderDTO{ID: "s-1", OUID: "ou-owner"}, (*tidcommon.ServiceError)(nil))
 
 	svcErr := s.svc.deleteByType(context.Background(), providers.IDPTypeGoogle, "s-1")
 
@@ -549,10 +553,10 @@ func (s *SharingTestSuite) TestHandlerRoutesSharingPolicyLifecycle() {
 	registerRoutes(mux, h)
 	s.ownedByIDP("g-1", "ou-owner")
 	s.mockSharing.On("CreatePolicy", mock.Anything, ConnectionSharingType, "g-1", "ou-owner", mock.Anything).
-		Return(sharing.Policy{ID: "p-1", ResourceType: ConnectionSharingType, ResourceID: "g-1"},
+		Return(tidsharing.Policy{ID: "p-1", ResourceType: ConnectionSharingType, ResourceID: "g-1"},
 			(*tidcommon.ServiceError)(nil))
 	s.mockSharing.On("GetPolicy", mock.Anything, "p-1").Return(
-		sharing.Policy{ID: "p-1", ResourceType: ConnectionSharingType, ResourceID: "g-1"},
+		tidsharing.Policy{ID: "p-1", ResourceType: ConnectionSharingType, ResourceID: "g-1"},
 		(*tidcommon.ServiceError)(nil))
 	s.mockSharing.On("DeletePolicy", mock.Anything, "p-1").Return((*tidcommon.ServiceError)(nil))
 
@@ -579,8 +583,12 @@ func (s *SharingTestSuite) TestHandlerRefusesSharingRoutesOnTheWrongVendor() {
 	registerRoutes(mux, h)
 	s.idpMissing("s-1")
 	s.mockNotif.On("GetSender", mock.Anything, "s-1").Return(
-		&ncommon.NotificationSenderDTO{ID: "s-1", OUID: "ou-owner",
-			Type: ncommon.NotificationSenderTypeMessage, Provider: ncommon.NotificationProviderTypeTwilio},
+		&tidnotificationsender.NotificationSenderDTO{
+			ID:       "s-1",
+			OUID:     "ou-owner",
+			Type:     tidnotificationsender.NotificationSenderTypeMessage,
+			Provider: tidnotificationsender.NotificationProviderTypeTwilio,
+		},
 		(*tidcommon.ServiceError)(nil))
 
 	for _, call := range []struct{ method, path, body string }{
@@ -595,7 +603,7 @@ func (s *SharingTestSuite) TestHandlerRefusesSharingRoutesOnTheWrongVendor() {
 
 	// The same sender is reachable through its own vendor.
 	s.mockSharing.On("GetPolicyList", mock.Anything, ConnectionSharingType, "s-1", mock.Anything, mock.Anything).
-		Return(sharing.PolicyList{}, (*tidcommon.ServiceError)(nil))
+		Return(tidsharing.PolicyList{}, (*tidcommon.ServiceError)(nil))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/connections/twilio/s-1/sharing-policies", nil))
 	s.Equal(http.StatusOK, rec.Code)
@@ -612,9 +620,9 @@ func (s *SharingTestSuite) TestHandlerMapsSharingErrors() {
 	registerRoutes(mux, h)
 	s.ownedByIDP("g-1", "ou-owner")
 	s.mockSharing.On("ResolveOverlayRules", mock.Anything, ConnectionSharingType, "g-1", "ou-other").
-		Return(sharing.ResolvedOverlay{}, (*tidcommon.ServiceError)(nil))
+		Return(tidsharing.ResolvedOverlay{}, (*tidcommon.ServiceError)(nil))
 	s.mockSharing.On("CreatePolicy", mock.Anything, ConnectionSharingType, "g-1", "ou-owner", mock.Anything).
-		Return(sharing.Policy{}, &sharing.ErrorPolicyExists)
+		Return(tidsharing.Policy{}, &sharing.ErrorPolicyExists)
 
 	notShared := httptest.NewRecorder()
 	mux.ServeHTTP(notShared, httptest.NewRequest(http.MethodGet,
@@ -631,7 +639,7 @@ func (s *SharingTestSuite) TestExportCarriesSharingPolicies() {
 	s.mockIDP.On("GetIdentityProvider", mock.Anything, "g-1").Return(
 		&providers.IDPDTO{ID: "g-1", Name: "Google", Type: providers.IDPTypeGoogle, OUID: "ou-owner"},
 		(*tidcommon.ServiceError)(nil))
-	request := sharing.PolicyRequest{ChildUnits: &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll}}
+	request := tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll}}
 	s.mockSharing.On("ExportPolicies", mock.Anything, ConnectionSharingType, "g-1").Return(
 		[]sharing.ReplayablePolicy{{Request: request}}, (*tidcommon.ServiceError)(nil))
 	exporter := newConnectionExporter(s.mockIDP, s.mockNotif, s.mockPDP, s.mockHTTP)
@@ -680,7 +688,7 @@ func (s *SharingTestSuite) TestDeclaredPolicyParserReadsOwnerAndPolicies() {
 func (s *SharingTestSuite) TestDeclaredPolicyParserReadsAnHTTPConnection() {
 	s.mockHTTP.On("ValidateHTTPConnection", mock.Anything, mock.Anything).Return((*tidcommon.ServiceError)(nil))
 	s.mockHTTP.On("ResolveConnectionOU", mock.Anything, mock.Anything).
-		Run(func(args mock.Arguments) { args.Get(1).(*httpconnection.HTTPConnection).OUID = "ou-owner" }).
+		Run(func(args mock.Arguments) { args.Get(1).(*tidhttpconnection.HTTPConnection).OUID = "ou-owner" }).
 		Return((*tidcommon.ServiceError)(nil))
 	parse := makeConnectionSharingParser(nil, nil, nil, s.mockHTTP)
 	doc := "id: http-1\ntype: http\nname: Risk\nurl: https://risk.example.com/evaluate\nouHandle: root\n" +
@@ -700,9 +708,9 @@ func (s *SharingTestSuite) TestExportCarriesAnHTTPConnectionsSharingPolicies() {
 	s.senderMissing("http-1")
 	s.pdpMissing("http-1")
 	s.mockHTTP.On("GetHTTPConnection", mock.Anything, "http-1").Return(
-		&httpconnection.HTTPConnection{ID: "http-1", Name: "Risk", URL: "https://risk.example.com/evaluate",
+		&tidhttpconnection.HTTPConnection{ID: "http-1", Name: "Risk", URL: "https://risk.example.com/evaluate",
 			OUID: "ou-owner"}, (*tidcommon.ServiceError)(nil))
-	request := sharing.PolicyRequest{ChildUnits: &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll}}
+	request := tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll}}
 	s.mockSharing.On("ExportPolicies", mock.Anything, ConnectionSharingType, "http-1").Return(
 		[]sharing.ReplayablePolicy{{Request: request}}, (*tidcommon.ServiceError)(nil))
 	exporter := newConnectionExporter(s.mockIDP, s.mockNotif, s.mockPDP, s.mockHTTP)
@@ -719,9 +727,9 @@ func (s *SharingTestSuite) TestExportCarriesAnHTTPConnectionsSharingPolicies() {
 
 func (s *SharingTestSuite) TestWriterResolvesAnHTTPConnectionsOwner() {
 	s.mockHTTP.On("ResolveConnectionOU", mock.Anything, mock.Anything).
-		Run(func(args mock.Arguments) { args.Get(1).(*httpconnection.HTTPConnection).OUID = "ou-owner" }).
+		Run(func(args mock.Arguments) { args.Get(1).(*tidhttpconnection.HTTPConnection).OUID = "ou-owner" }).
 		Return((*tidcommon.ServiceError)(nil))
-	connection := &httpconnection.HTTPConnection{OUHandle: "root"}
+	connection := &tidhttpconnection.HTTPConnection{OUHandle: "root"}
 
 	svcErr := (&httpConnectionWriter{svc: s.svc}).ResolveConnectionOU(context.Background(), connection)
 
@@ -761,18 +769,18 @@ func (s *SharingTestSuite) TestParseConnectionSharingPolicies() {
 }
 
 // listConnections stubs every kind of connection with an identity provider per entry and nothing else.
-func (s *SharingTestSuite) listConnections(idps []idp.BasicIDPDTO) {
+func (s *SharingTestSuite) listConnections(idps []tididp.BasicIDPDTO) {
 	s.mockIDP.On("GetIdentityProviderList", mock.Anything).Return(idps, (*tidcommon.ServiceError)(nil)).Maybe()
 	s.mockNotif.On("ListSendersByType", mock.Anything, mock.Anything).
-		Return([]ncommon.NotificationSenderDTO{}, (*tidcommon.ServiceError)(nil)).Maybe()
+		Return([]tidnotificationsender.NotificationSenderDTO{}, (*tidcommon.ServiceError)(nil)).Maybe()
 	s.mockPDP.On("ListAuthZENPDPs", mock.Anything).
-		Return([]authzenpdp.AuthZENPDPConnection{}, (*tidcommon.ServiceError)(nil)).Maybe()
+		Return([]tidauthzenpdp.AuthZENPDPConnection{}, (*tidcommon.ServiceError)(nil)).Maybe()
 	s.mockHTTP.On("ListHTTPConnections", mock.Anything).
-		Return([]httpconnection.HTTPConnection{}, (*tidcommon.ServiceError)(nil)).Maybe()
+		Return([]tidhttpconnection.HTTPConnection{}, (*tidcommon.ServiceError)(nil)).Maybe()
 }
 
 func (s *SharingTestSuite) TestListInstancesInAnOrganizationUnitListsOwnedThenShared() {
-	s.listConnections([]idp.BasicIDPDTO{
+	s.listConnections([]tididp.BasicIDPDTO{
 		{ID: "shared-2", Name: "A", Type: providers.IDPTypeGoogle, OUID: "owner-ou"},
 		{ID: "mine-b", Name: "B", Type: providers.IDPTypeGoogle, OUID: "ou-1"},
 		{ID: "shared-1", Name: "Z", Type: providers.IDPTypeGoogle, OUID: "owner-ou"},
@@ -799,7 +807,7 @@ func (s *SharingTestSuite) TestListInstancesInAnOrganizationUnitListsOwnedThenSh
 }
 
 func (s *SharingTestSuite) TestListInstancesInAnOrganizationUnitKeepsTheCategory() {
-	s.listConnections([]idp.BasicIDPDTO{{ID: "mine", Type: providers.IDPTypeGoogle, OUID: "ou-1"}})
+	s.listConnections([]tididp.BasicIDPDTO{{ID: "mine", Type: providers.IDPTypeGoogle, OUID: "ou-1"}})
 	s.mockSharing.On("ListVisibleResourceIDs", mock.Anything, ConnectionSharingType, "ou-1").
 		Return([]string{}, (*tidcommon.ServiceError)(nil))
 
@@ -811,7 +819,7 @@ func (s *SharingTestSuite) TestListInstancesInAnOrganizationUnitKeepsTheCategory
 }
 
 func (s *SharingTestSuite) TestListInstancesWithoutAnOrganizationUnitMarksEveryConnectionOwned() {
-	s.listConnections([]idp.BasicIDPDTO{{ID: "a", Type: providers.IDPTypeGoogle, OUID: "ou-1"}})
+	s.listConnections([]tididp.BasicIDPDTO{{ID: "a", Type: providers.IDPTypeGoogle, OUID: "ou-1"}})
 
 	got, svcErr := s.svc.listInstances(context.Background(), "", "", serverconst.DefaultPageSize, 0)
 
@@ -821,7 +829,7 @@ func (s *SharingTestSuite) TestListInstancesWithoutAnOrganizationUnitMarksEveryC
 }
 
 func (s *SharingTestSuite) TestListInstancesInAnOrganizationUnitFailsWhenSharingCannotBeRead() {
-	s.listConnections([]idp.BasicIDPDTO{})
+	s.listConnections([]tididp.BasicIDPDTO{})
 	s.mockSharing.On("ListVisibleResourceIDs", mock.Anything, ConnectionSharingType, "ou-1").
 		Return(([]string)(nil), &tidcommon.InternalServerError)
 

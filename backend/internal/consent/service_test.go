@@ -15,6 +15,7 @@ import (
 	inboundmodel "github.com/thunder-id/thunderid/internal/inboundclient/model"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidconsent "github.com/thunder-id/thunderid/pkg/thunderid/services/consent"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -49,7 +50,7 @@ func (s *ConsentServiceTestSuite) TestListPurposes_GroupScoped() {
 			InboundClientID: "app1", Attributes: []string{"phone", "email"},
 		}, nil)
 
-	purposes, svcErr := s.service.ListPurposes(context.Background(), PurposeFilter{GroupID: "app1"})
+	purposes, svcErr := s.service.ListPurposes(context.Background(), tidconsent.PurposeFilter{GroupID: "app1"})
 
 	s.Nil(svcErr)
 	s.Len(purposes, 1)
@@ -59,14 +60,14 @@ func (s *ConsentServiceTestSuite) TestListPurposes_GroupScoped() {
 	s.Len(purposes[0].Elements, 2)
 	s.Equal("email", purposes[0].Elements[0].Name)
 	s.Equal("phone", purposes[0].Elements[1].Name)
-	s.Equal(NamespaceAttribute, purposes[0].Elements[0].Namespace)
+	s.Equal(tidconsent.NamespaceAttribute, purposes[0].Elements[0].Namespace)
 }
 
 func (s *ConsentServiceTestSuite) TestListPurposes_GroupScoped_NoAttributes() {
 	s.mockInboundClients.On("GetInboundClientAttributes", mock.Anything, "app1").
 		Return(&inboundmodel.InboundClientAttributes{InboundClientID: "app1", Attributes: nil}, nil)
 
-	purposes, svcErr := s.service.ListPurposes(context.Background(), PurposeFilter{GroupID: "app1"})
+	purposes, svcErr := s.service.ListPurposes(context.Background(), tidconsent.PurposeFilter{GroupID: "app1"})
 
 	s.Nil(svcErr)
 	s.Empty(purposes)
@@ -76,7 +77,7 @@ func (s *ConsentServiceTestSuite) TestListPurposes_GroupScoped_ProviderError() {
 	s.mockInboundClients.On("GetInboundClientAttributes", mock.Anything, "app1").
 		Return(nil, errors.New("boom"))
 
-	purposes, svcErr := s.service.ListPurposes(context.Background(), PurposeFilter{GroupID: "app1"})
+	purposes, svcErr := s.service.ListPurposes(context.Background(), tidconsent.PurposeFilter{GroupID: "app1"})
 
 	s.Nil(purposes)
 	s.NotNil(svcErr)
@@ -90,7 +91,7 @@ func (s *ConsentServiceTestSuite) TestListPurposes_ListAll() {
 		{InboundClientID: "app3", Attributes: []string{"name"}},
 	}, nil)
 
-	purposes, svcErr := s.service.ListPurposes(context.Background(), PurposeFilter{})
+	purposes, svcErr := s.service.ListPurposes(context.Background(), tidconsent.PurposeFilter{})
 
 	s.Nil(svcErr)
 	s.Len(purposes, 2)
@@ -109,7 +110,7 @@ func (s *ConsentServiceTestSuite) TestPurposeNames() {
 func (s *ConsentServiceTestSuite) TestListPurposes_ListAll_ProviderError() {
 	s.mockInboundClients.On("ListInboundClientAttributes", mock.Anything).Return(nil, errors.New("boom"))
 
-	purposes, svcErr := s.service.ListPurposes(context.Background(), PurposeFilter{})
+	purposes, svcErr := s.service.ListPurposes(context.Background(), tidconsent.PurposeFilter{})
 
 	s.Nil(purposes)
 	s.NotNil(svcErr)
@@ -118,17 +119,21 @@ func (s *ConsentServiceTestSuite) TestListPurposes_ListAll_ProviderError() {
 
 // CreateConsent tests
 
-func (s *ConsentServiceTestSuite) validCreateRequest() *ConsentRequest {
-	return &ConsentRequest{
+func (s *ConsentServiceTestSuite) validCreateRequest() *tidconsent.ConsentRequest {
+	return &tidconsent.ConsentRequest{
 		GroupID:      "app1",
 		ValidityTime: 0,
-		Purposes: []ConsentPurposeItem{
-			{Name: "attributes:app1", Elements: []ConsentElementApproval{
-				{Name: "email", Namespace: NamespaceAttribute, IsUserApproved: true},
+		Purposes: []tidconsent.ConsentPurposeItem{
+			{Name: "attributes:app1", Elements: []tidconsent.ConsentElementApproval{
+				{Name: "email", Namespace: tidconsent.NamespaceAttribute, IsUserApproved: true},
 			}},
 		},
-		Authorizations: []ConsentAuthorizationRequest{
-			{UserID: "user1", Type: AuthorizationTypeAuthorization, Status: AuthorizationStatusApproved},
+		Authorizations: []tidconsent.ConsentAuthorizationRequest{
+			{
+				UserID: "user1",
+				Type:   tidconsent.AuthorizationTypeAuthorization,
+				Status: tidconsent.AuthorizationStatusApproved,
+			},
 		},
 	}
 }
@@ -142,7 +147,7 @@ func (s *ConsentServiceTestSuite) TestCreateConsent_Success() {
 	s.NotNil(created)
 	s.NotEmpty(created.ID)
 	s.Equal("app1", created.GroupID)
-	s.Equal(ConsentStatusActive, created.Status)
+	s.Equal(tidconsent.ConsentStatusActive, created.Status)
 	s.Len(created.Authorizations, 1)
 	s.NotEmpty(created.Authorizations[0].ID)
 	s.Equal("user1", created.Authorizations[0].UserID)
@@ -150,12 +155,12 @@ func (s *ConsentServiceTestSuite) TestCreateConsent_Success() {
 }
 
 func (s *ConsentServiceTestSuite) TestCreateConsent_KeepsProperties() {
-	s.mockStore.On("CreateConsent", mock.Anything, mock.MatchedBy(func(c *Consent) bool {
+	s.mockStore.On("CreateConsent", mock.Anything, mock.MatchedBy(func(c *tidconsent.Consent) bool {
 		return c.Properties.OneTime
 	})).Return(nil)
 
 	req := s.validCreateRequest()
-	req.Properties = ConsentProperties{OneTime: true}
+	req.Properties = tidconsent.ConsentProperties{OneTime: true}
 
 	created, svcErr := s.service.CreateConsent(context.Background(), req)
 
@@ -177,41 +182,45 @@ func (s *ConsentServiceTestSuite) TestCreateConsent_StoreError() {
 func (s *ConsentServiceTestSuite) TestCreateConsent_ValidationErrors() {
 	cases := []struct {
 		name    string
-		request *ConsentRequest
+		request *tidconsent.ConsentRequest
 		code    string
 	}{
 		{"nil request", nil, ErrorInvalidRequestFormat.Code},
-		{"empty group", &ConsentRequest{GroupID: ""}, ErrorInvalidRequestFormat.Code},
+		{"empty group", &tidconsent.ConsentRequest{GroupID: ""}, ErrorInvalidRequestFormat.Code},
 		{
 			"empty purpose name",
-			&ConsentRequest{GroupID: "app1", Purposes: []ConsentPurposeItem{{Name: ""}}},
+			&tidconsent.ConsentRequest{GroupID: "app1", Purposes: []tidconsent.ConsentPurposeItem{{Name: ""}}},
 			ErrorInvalidRequestFormat.Code,
 		},
 		{
 			"invalid element namespace",
-			&ConsentRequest{GroupID: "app1", Purposes: []ConsentPurposeItem{
-				{Name: "p", Elements: []ConsentElementApproval{{Name: "email", Namespace: "bogus"}}},
+			&tidconsent.ConsentRequest{GroupID: "app1", Purposes: []tidconsent.ConsentPurposeItem{
+				{Name: "p", Elements: []tidconsent.ConsentElementApproval{{Name: "email", Namespace: "bogus"}}},
 			}},
 			ErrorInvalidNamespace.Code,
 		},
 		{
 			"empty authorization user",
-			&ConsentRequest{GroupID: "app1", Authorizations: []ConsentAuthorizationRequest{
-				{UserID: "", Type: AuthorizationTypeAuthorization, Status: AuthorizationStatusApproved},
+			&tidconsent.ConsentRequest{GroupID: "app1", Authorizations: []tidconsent.ConsentAuthorizationRequest{
+				{
+					UserID: "",
+					Type:   tidconsent.AuthorizationTypeAuthorization,
+					Status: tidconsent.AuthorizationStatusApproved,
+				},
 			}},
 			ErrorInvalidRequestFormat.Code,
 		},
 		{
 			"invalid authorization type",
-			&ConsentRequest{GroupID: "app1", Authorizations: []ConsentAuthorizationRequest{
-				{UserID: "user1", Type: "bogus", Status: AuthorizationStatusApproved},
+			&tidconsent.ConsentRequest{GroupID: "app1", Authorizations: []tidconsent.ConsentAuthorizationRequest{
+				{UserID: "user1", Type: "bogus", Status: tidconsent.AuthorizationStatusApproved},
 			}},
 			ErrorInvalidAuthorizationType.Code,
 		},
 		{
 			"invalid authorization status",
-			&ConsentRequest{GroupID: "app1", Authorizations: []ConsentAuthorizationRequest{
-				{UserID: "user1", Type: AuthorizationTypeAuthorization, Status: "bogus"},
+			&tidconsent.ConsentRequest{GroupID: "app1", Authorizations: []tidconsent.ConsentAuthorizationRequest{
+				{UserID: "user1", Type: tidconsent.AuthorizationTypeAuthorization, Status: "bogus"},
 			}},
 			ErrorInvalidAuthorizationStatus.Code,
 		},
@@ -250,10 +259,10 @@ func (s *ConsentServiceTestSuite) TestUpdateConsent_NotFound() {
 }
 
 func (s *ConsentServiceTestSuite) TestUpdateConsent_Success() {
-	existing := &Consent{
+	existing := &tidconsent.Consent{
 		ID:      "c1",
 		GroupID: "app1",
-		Status:  ConsentStatusActive,
+		Status:  tidconsent.ConsentStatusActive,
 	}
 	s.mockStore.On("GetConsent", mock.Anything, "c1").Return(existing, nil)
 	s.mockStore.On("UpdateConsent", mock.Anything, mock.AnythingOfType("*consent.Consent")).Return(nil)
@@ -268,33 +277,33 @@ func (s *ConsentServiceTestSuite) TestUpdateConsent_Success() {
 	s.Equal("c1", updated.ID)
 	// GroupID and Status are preserved from the existing record.
 	s.Equal("app1", updated.GroupID)
-	s.Equal(ConsentStatusActive, updated.Status)
+	s.Equal(tidconsent.ConsentStatusActive, updated.Status)
 	s.Equal(int64(999), updated.ValidityTime)
 	s.Len(updated.Authorizations, 1)
 	s.NotEmpty(updated.Authorizations[0].ID)
 }
 
 func (s *ConsentServiceTestSuite) TestUpdateConsent_ReplacesProperties() {
-	existing := &Consent{
+	existing := &tidconsent.Consent{
 		ID:         "c1",
 		GroupID:    "app1",
-		Status:     ConsentStatusActive,
-		Properties: ConsentProperties{OneTime: true},
+		Status:     tidconsent.ConsentStatusActive,
+		Properties: tidconsent.ConsentProperties{OneTime: true},
 	}
 	s.mockStore.On("GetConsent", mock.Anything, "c1").Return(existing, nil)
-	s.mockStore.On("UpdateConsent", mock.Anything, mock.MatchedBy(func(c *Consent) bool {
-		return c.Properties == (ConsentProperties{})
+	s.mockStore.On("UpdateConsent", mock.Anything, mock.MatchedBy(func(c *tidconsent.Consent) bool {
+		return c.Properties == (tidconsent.ConsentProperties{})
 	})).Return(nil)
 
 	updated, svcErr := s.service.UpdateConsent(context.Background(), "c1", s.validCreateRequest())
 
 	s.Nil(svcErr)
 	// A decision that is remembered must not keep the flag of an earlier one time decision.
-	s.Equal(ConsentProperties{}, updated.Properties)
+	s.Equal(tidconsent.ConsentProperties{}, updated.Properties)
 }
 
 func (s *ConsentServiceTestSuite) TestUpdateConsent_StoreError() {
-	existing := &Consent{ID: "c1", GroupID: "app1", Status: ConsentStatusActive}
+	existing := &tidconsent.Consent{ID: "c1", GroupID: "app1", Status: tidconsent.ConsentStatusActive}
 	s.mockStore.On("GetConsent", mock.Anything, "c1").Return(existing, nil)
 	s.mockStore.On("UpdateConsent", mock.Anything, mock.AnythingOfType("*consent.Consent")).
 		Return(errors.New("db down"))
@@ -307,7 +316,7 @@ func (s *ConsentServiceTestSuite) TestUpdateConsent_StoreError() {
 }
 
 func (s *ConsentServiceTestSuite) TestUpdateConsent_ValidationError() {
-	updated, svcErr := s.service.UpdateConsent(context.Background(), "c1", &ConsentRequest{GroupID: ""})
+	updated, svcErr := s.service.UpdateConsent(context.Background(), "c1", &tidconsent.ConsentRequest{GroupID: ""})
 
 	s.Nil(updated)
 	s.NotNil(svcErr)
@@ -319,7 +328,7 @@ func (s *ConsentServiceTestSuite) TestUpdateConsent_ValidationError() {
 
 func (s *ConsentServiceTestSuite) TestSearchConsents_InvalidStatusFilter() {
 	consents, svcErr := s.service.SearchConsents(context.Background(),
-		ConsentFilter{ConsentStatus: "BOGUS"})
+		tidconsent.ConsentFilter{ConsentStatus: "BOGUS"})
 
 	s.Nil(consents)
 	s.NotNil(svcErr)
@@ -329,7 +338,7 @@ func (s *ConsentServiceTestSuite) TestSearchConsents_InvalidStatusFilter() {
 func (s *ConsentServiceTestSuite) TestSearchConsents_StoreError() {
 	s.mockStore.On("SearchConsents", mock.Anything, mock.Anything).Return(nil, errors.New("db down"))
 
-	consents, svcErr := s.service.SearchConsents(context.Background(), ConsentFilter{GroupID: "app1"})
+	consents, svcErr := s.service.SearchConsents(context.Background(), tidconsent.ConsentFilter{GroupID: "app1"})
 
 	s.Nil(consents)
 	s.NotNil(svcErr)
@@ -339,34 +348,34 @@ func (s *ConsentServiceTestSuite) TestSearchConsents_StoreError() {
 func (s *ConsentServiceTestSuite) TestSearchConsents_ExpiredStatusDerived() {
 	// A consent whose validity time has elapsed is reported as EXPIRED even though it is stored
 	// as ACTIVE; a consent with no validity time stays ACTIVE.
-	stored := []*Consent{
-		{ID: "expired", Status: ConsentStatusActive, ValidityTime: 1},
-		{ID: "active", Status: ConsentStatusActive, ValidityTime: 0},
+	stored := []*tidconsent.Consent{
+		{ID: "expired", Status: tidconsent.ConsentStatusActive, ValidityTime: 1},
+		{ID: "active", Status: tidconsent.ConsentStatusActive, ValidityTime: 0},
 	}
 	s.mockStore.On("SearchConsents", mock.Anything, mock.Anything).Return(stored, nil)
 
-	consents, svcErr := s.service.SearchConsents(context.Background(), ConsentFilter{GroupID: "app1"})
+	consents, svcErr := s.service.SearchConsents(context.Background(), tidconsent.ConsentFilter{GroupID: "app1"})
 
 	s.Nil(svcErr)
 	s.Len(consents, 2)
-	byID := map[string]ConsentStatus{}
+	byID := map[string]tidconsent.ConsentStatus{}
 	for _, c := range consents {
 		byID[c.ID] = c.Status
 	}
-	s.Equal(ConsentStatusExpired, byID["expired"])
-	s.Equal(ConsentStatusActive, byID["active"])
+	s.Equal(tidconsent.ConsentStatusExpired, byID["expired"])
+	s.Equal(tidconsent.ConsentStatusActive, byID["active"])
 }
 
 func (s *ConsentServiceTestSuite) TestSearchConsents_StatusFilterAppliesToEffectiveStatus() {
-	stored := []*Consent{
-		{ID: "expired", Status: ConsentStatusActive, ValidityTime: 1},
-		{ID: "active", Status: ConsentStatusActive, ValidityTime: 0},
+	stored := []*tidconsent.Consent{
+		{ID: "expired", Status: tidconsent.ConsentStatusActive, ValidityTime: 1},
+		{ID: "active", Status: tidconsent.ConsentStatusActive, ValidityTime: 0},
 	}
 	s.mockStore.On("SearchConsents", mock.Anything, mock.Anything).Return(stored, nil)
 
 	// Filtering for ACTIVE must exclude the record that is effectively expired.
 	consents, svcErr := s.service.SearchConsents(context.Background(),
-		ConsentFilter{GroupID: "app1", ConsentStatus: ConsentStatusActive})
+		tidconsent.ConsentFilter{GroupID: "app1", ConsentStatus: tidconsent.ConsentStatusActive})
 
 	s.Nil(svcErr)
 	s.Len(consents, 1)
@@ -379,15 +388,15 @@ func (s *ConsentServiceTestSuite) TestEffectiveStatus() {
 	const now = int64(1000)
 	cases := []struct {
 		name         string
-		status       ConsentStatus
+		status       tidconsent.ConsentStatus
 		validityTime int64
-		expected     ConsentStatus
+		expected     tidconsent.ConsentStatus
 	}{
-		{"never expires", ConsentStatusActive, 0, ConsentStatusActive},
-		{"negative validity never expires", ConsentStatusActive, -5, ConsentStatusActive},
-		{"not yet expired", ConsentStatusActive, now + 1, ConsentStatusActive},
-		{"boundary equal is expired", ConsentStatusActive, now, ConsentStatusExpired},
-		{"past validity is expired", ConsentStatusActive, now - 1, ConsentStatusExpired},
+		{"never expires", tidconsent.ConsentStatusActive, 0, tidconsent.ConsentStatusActive},
+		{"negative validity never expires", tidconsent.ConsentStatusActive, -5, tidconsent.ConsentStatusActive},
+		{"not yet expired", tidconsent.ConsentStatusActive, now + 1, tidconsent.ConsentStatusActive},
+		{"boundary equal is expired", tidconsent.ConsentStatusActive, now, tidconsent.ConsentStatusExpired},
+		{"past validity is expired", tidconsent.ConsentStatusActive, now - 1, tidconsent.ConsentStatusExpired},
 	}
 	for _, tc := range cases {
 		s.Run(tc.name, func() {
@@ -398,8 +407,12 @@ func (s *ConsentServiceTestSuite) TestEffectiveStatus() {
 
 func (s *ConsentServiceTestSuite) TestBuildAuthorizations_StampsIDAndTime() {
 	before := time.Now().Unix()
-	auths, err := buildAuthorizations([]ConsentAuthorizationRequest{
-		{UserID: "user1", Type: AuthorizationTypeAuthorization, Status: AuthorizationStatusApproved},
+	auths, err := buildAuthorizations([]tidconsent.ConsentAuthorizationRequest{
+		{
+			UserID: "user1",
+			Type:   tidconsent.AuthorizationTypeAuthorization,
+			Status: tidconsent.AuthorizationStatusApproved,
+		},
 	})
 
 	s.NoError(err)

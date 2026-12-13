@@ -11,25 +11,31 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/suite"
 
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
 // fixedImport answers every import with one outcome, or with err, and records the request.
 type fixedImport struct {
 	ImportServiceInterface
-	request *ImportRequest
+	request *tidimporter.ImportRequest
 	err     *tidcommon.ServiceError
 }
 
-func (f *fixedImport) ImportResources(_ context.Context, request *ImportRequest) (*ImportResponse,
+func (f *fixedImport) ImportResources(
+	_ context.Context,
+	request *tidimporter.ImportRequest,
+) (*tidimporter.ImportResponse,
 	*tidcommon.ServiceError) {
 	f.request = request
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &ImportResponse{
-		Summary: &ImportSummary{TotalDocuments: 1, Failed: 1},
-		Results: []ImportItemOutcome{{ResourceType: "agent", ResourceID: "a1", Status: "failed", Code: "AGT-1039"}},
+	return &tidimporter.ImportResponse{
+		Summary: &tidimporter.ImportSummary{TotalDocuments: 1, Failed: 1},
+		Results: []tidimporter.ImportItemOutcome{
+			{ResourceType: "agent", ResourceID: "a1", Status: "failed", Code: "AGT-1039"},
+		},
 	}, nil
 }
 
@@ -72,8 +78,8 @@ func (s *ImportToolsTestSuite) TestImportToolAnswersAsTheRESTEndpoint() {
 	s.Equal("resource_type: agent\nid: a1\n", service.request.Content)
 	s.Equal(map[string]any{"OWNER": "u1"}, service.request.Variables)
 	s.True(service.request.DryRun)
-	s.Equal([]ResourceDeletion{{ResourceType: "role", ID: "r1"}}, service.request.Deletions)
-	answered, _ := service.ImportResources(context.Background(), &ImportRequest{})
+	s.Equal([]tidimporter.ResourceDeletion{{ResourceType: "role", ID: "r1"}}, service.request.Deletions)
+	answered, _ := service.ImportResources(context.Background(), &tidimporter.ImportRequest{})
 	want, _ := json.Marshal(answered)
 	raw, _ := json.Marshal(result.StructuredContent)
 	s.JSONEq(string(want), string(raw))

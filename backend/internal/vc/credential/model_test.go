@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 )
 
 type ModelTestSuite struct {
@@ -19,15 +21,15 @@ func TestModelTestSuite(t *testing.T) {
 
 func (s *ModelTestSuite) TestToResponse() {
 	validity := 3600
-	dto := CredentialConfigurationDTO{
+	dto := tidcredential.CredentialConfigurationDTO{
 		ID:       "cfg-1",
 		Handle:   "eudi-pid",
 		OUID:     "ou-1",
 		OUHandle: "default",
 		Format:   DefaultCredentialFormat,
 		VCT:      "urn:eudi:pid:de:1",
-		Claims:   []ClaimMapping{{Name: "given_name", DisplayName: "Given Name"}},
-		Display: &CredentialDisplay{
+		Claims:   []tidcredential.ClaimMapping{{Name: "given_name", DisplayName: "Given Name"}},
+		Display: &tidcredential.CredentialDisplay{
 			Locale: "en-US", LogoURI: "https://example.com/logo.png",
 		},
 		ValiditySeconds: &validity,
@@ -48,7 +50,7 @@ func (s *ModelTestSuite) TestToResponse() {
 }
 
 func (s *ModelTestSuite) TestToConfigSummaryWithDisplay() {
-	dto := CredentialConfigurationDTO{
+	dto := tidcredential.CredentialConfigurationDTO{
 		ID:       "cfg-1",
 		Handle:   "eudi-pid",
 		OUID:     "ou-1",
@@ -69,7 +71,7 @@ func (s *ModelTestSuite) TestToConfigSummaryWithDisplay() {
 }
 
 func (s *ModelTestSuite) TestToConfigSummaryWithoutName() {
-	summary := toConfigSummary(CredentialConfigurationDTO{ID: "cfg-2", Handle: "h", VCT: "v"})
+	summary := toConfigSummary(tidcredential.CredentialConfigurationDTO{ID: "cfg-2", Handle: "h", VCT: "v"})
 	s.Equal("cfg-2", summary.ID)
 	s.Empty(summary.Name)
 }

@@ -9,8 +9,10 @@ import (
 
 	mock "github.com/stretchr/testify/mock"
 	"github.com/thunder-id/thunderid/internal/application/model"
-	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -52,26 +54,26 @@ func (_m *ApplicationServiceInterfaceMock) EXPECT() *ApplicationServiceInterface
 }
 
 // CreateApplication provides a mock function for the type ApplicationServiceInterfaceMock
-func (_mock *ApplicationServiceInterfaceMock) CreateApplication(ctx context.Context, app *model.ApplicationDTO) (*model.ApplicationDTO, *common.ServiceError) {
+func (_mock *ApplicationServiceInterfaceMock) CreateApplication(ctx context.Context, app *application.ApplicationDTO) (*application.ApplicationDTO, *common.ServiceError) {
 	ret := _mock.Called(ctx, app)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateApplication")
 	}
 
-	var r0 *model.ApplicationDTO
+	var r0 *application.ApplicationDTO
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *model.ApplicationDTO) (*model.ApplicationDTO, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *application.ApplicationDTO) (*application.ApplicationDTO, *common.ServiceError)); ok {
 		return returnFunc(ctx, app)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *model.ApplicationDTO) *model.ApplicationDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *application.ApplicationDTO) *application.ApplicationDTO); ok {
 		r0 = returnFunc(ctx, app)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ApplicationDTO)
+			r0 = ret.Get(0).(*application.ApplicationDTO)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *model.ApplicationDTO) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *application.ApplicationDTO) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, app)
 	} else {
 		if ret.Get(1) != nil {
@@ -88,20 +90,20 @@ type ApplicationServiceInterfaceMock_CreateApplication_Call struct {
 
 // CreateApplication is a helper method to define mock.On call
 //   - ctx context.Context
-//   - app *model.ApplicationDTO
+//   - app *application.ApplicationDTO
 func (_e *ApplicationServiceInterfaceMock_Expecter) CreateApplication(ctx any, app any) *ApplicationServiceInterfaceMock_CreateApplication_Call {
 	return &ApplicationServiceInterfaceMock_CreateApplication_Call{Call: _e.mock.On("CreateApplication", ctx, app)}
 }
 
-func (_c *ApplicationServiceInterfaceMock_CreateApplication_Call) Run(run func(ctx context.Context, app *model.ApplicationDTO)) *ApplicationServiceInterfaceMock_CreateApplication_Call {
+func (_c *ApplicationServiceInterfaceMock_CreateApplication_Call) Run(run func(ctx context.Context, app *application.ApplicationDTO)) *ApplicationServiceInterfaceMock_CreateApplication_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *model.ApplicationDTO
+		var arg1 *application.ApplicationDTO
 		if args[1] != nil {
-			arg1 = args[1].(*model.ApplicationDTO)
+			arg1 = args[1].(*application.ApplicationDTO)
 		}
 		run(
 			arg0,
@@ -111,12 +113,12 @@ func (_c *ApplicationServiceInterfaceMock_CreateApplication_Call) Run(run func(c
 	return _c
 }
 
-func (_c *ApplicationServiceInterfaceMock_CreateApplication_Call) Return(applicationDTO *model.ApplicationDTO, serviceError *common.ServiceError) *ApplicationServiceInterfaceMock_CreateApplication_Call {
+func (_c *ApplicationServiceInterfaceMock_CreateApplication_Call) Return(applicationDTO *application.ApplicationDTO, serviceError *common.ServiceError) *ApplicationServiceInterfaceMock_CreateApplication_Call {
 	_c.Call.Return(applicationDTO, serviceError)
 	return _c
 }
 
-func (_c *ApplicationServiceInterfaceMock_CreateApplication_Call) RunAndReturn(run func(ctx context.Context, app *model.ApplicationDTO) (*model.ApplicationDTO, *common.ServiceError)) *ApplicationServiceInterfaceMock_CreateApplication_Call {
+func (_c *ApplicationServiceInterfaceMock_CreateApplication_Call) RunAndReturn(run func(ctx context.Context, app *application.ApplicationDTO) (*application.ApplicationDTO, *common.ServiceError)) *ApplicationServiceInterfaceMock_CreateApplication_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -379,8 +381,8 @@ func (_c *ApplicationServiceInterfaceMock_GetApplication_Call) Run(run func(ctx 
 	return _c
 }
 
-func (_c *ApplicationServiceInterfaceMock_GetApplication_Call) Return(application *providers.Application, serviceError *common.ServiceError) *ApplicationServiceInterfaceMock_GetApplication_Call {
-	_c.Call.Return(application, serviceError)
+func (_c *ApplicationServiceInterfaceMock_GetApplication_Call) Return(application1 *providers.Application, serviceError *common.ServiceError) *ApplicationServiceInterfaceMock_GetApplication_Call {
+	_c.Call.Return(application1, serviceError)
 	return _c
 }
 
@@ -390,23 +392,23 @@ func (_c *ApplicationServiceInterfaceMock_GetApplication_Call) RunAndReturn(run 
 }
 
 // GetApplicationList provides a mock function for the type ApplicationServiceInterfaceMock
-func (_mock *ApplicationServiceInterfaceMock) GetApplicationList(ctx context.Context, filters map[string]interface{}) (*model.ApplicationListResponse, *common.ServiceError) {
+func (_mock *ApplicationServiceInterfaceMock) GetApplicationList(ctx context.Context, filters map[string]interface{}) (*application.ApplicationListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, filters)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetApplicationList")
 	}
 
-	var r0 *model.ApplicationListResponse
+	var r0 *application.ApplicationListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, map[string]interface{}) (*model.ApplicationListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, map[string]interface{}) (*application.ApplicationListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, filters)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, map[string]interface{}) *model.ApplicationListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, map[string]interface{}) *application.ApplicationListResponse); ok {
 		r0 = returnFunc(ctx, filters)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ApplicationListResponse)
+			r0 = ret.Get(0).(*application.ApplicationListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, map[string]interface{}) *common.ServiceError); ok {
@@ -449,34 +451,34 @@ func (_c *ApplicationServiceInterfaceMock_GetApplicationList_Call) Run(run func(
 	return _c
 }
 
-func (_c *ApplicationServiceInterfaceMock_GetApplicationList_Call) Return(applicationListResponse *model.ApplicationListResponse, serviceError *common.ServiceError) *ApplicationServiceInterfaceMock_GetApplicationList_Call {
+func (_c *ApplicationServiceInterfaceMock_GetApplicationList_Call) Return(applicationListResponse *application.ApplicationListResponse, serviceError *common.ServiceError) *ApplicationServiceInterfaceMock_GetApplicationList_Call {
 	_c.Call.Return(applicationListResponse, serviceError)
 	return _c
 }
 
-func (_c *ApplicationServiceInterfaceMock_GetApplicationList_Call) RunAndReturn(run func(ctx context.Context, filters map[string]interface{}) (*model.ApplicationListResponse, *common.ServiceError)) *ApplicationServiceInterfaceMock_GetApplicationList_Call {
+func (_c *ApplicationServiceInterfaceMock_GetApplicationList_Call) RunAndReturn(run func(ctx context.Context, filters map[string]interface{}) (*application.ApplicationListResponse, *common.ServiceError)) *ApplicationServiceInterfaceMock_GetApplicationList_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetApplicationListByProject provides a mock function for the type ApplicationServiceInterfaceMock
-func (_mock *ApplicationServiceInterfaceMock) GetApplicationListByProject(ctx context.Context, projectID string, filters map[string]interface{}) (*model.ApplicationListResponse, *common.ServiceError) {
+func (_mock *ApplicationServiceInterfaceMock) GetApplicationListByProject(ctx context.Context, projectID string, filters map[string]interface{}) (*application.ApplicationListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, projectID, filters)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetApplicationListByProject")
 	}
 
-	var r0 *model.ApplicationListResponse
+	var r0 *application.ApplicationListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, map[string]interface{}) (*model.ApplicationListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, map[string]interface{}) (*application.ApplicationListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, projectID, filters)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, map[string]interface{}) *model.ApplicationListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, map[string]interface{}) *application.ApplicationListResponse); ok {
 		r0 = returnFunc(ctx, projectID, filters)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ApplicationListResponse)
+			r0 = ret.Get(0).(*application.ApplicationListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, map[string]interface{}) *common.ServiceError); ok {
@@ -525,12 +527,12 @@ func (_c *ApplicationServiceInterfaceMock_GetApplicationListByProject_Call) Run(
 	return _c
 }
 
-func (_c *ApplicationServiceInterfaceMock_GetApplicationListByProject_Call) Return(applicationListResponse *model.ApplicationListResponse, serviceError *common.ServiceError) *ApplicationServiceInterfaceMock_GetApplicationListByProject_Call {
+func (_c *ApplicationServiceInterfaceMock_GetApplicationListByProject_Call) Return(applicationListResponse *application.ApplicationListResponse, serviceError *common.ServiceError) *ApplicationServiceInterfaceMock_GetApplicationListByProject_Call {
 	_c.Call.Return(applicationListResponse, serviceError)
 	return _c
 }
 
-func (_c *ApplicationServiceInterfaceMock_GetApplicationListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, filters map[string]interface{}) (*model.ApplicationListResponse, *common.ServiceError)) *ApplicationServiceInterfaceMock_GetApplicationListByProject_Call {
+func (_c *ApplicationServiceInterfaceMock_GetApplicationListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, filters map[string]interface{}) (*application.ApplicationListResponse, *common.ServiceError)) *ApplicationServiceInterfaceMock_GetApplicationListByProject_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -606,23 +608,23 @@ func (_c *ApplicationServiceInterfaceMock_GetOAuthApplication_Call) RunAndReturn
 }
 
 // GetResourceDependencies provides a mock function for the type ApplicationServiceInterfaceMock
-func (_mock *ApplicationServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error) {
+func (_mock *ApplicationServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error) {
 	ret := _mock.Called(ctx, resourceType, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetResourceDependencies")
 	}
 
-	var r0 []resourcedependency.ResourceDependency
+	var r0 []services.ResourceDependency
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]resourcedependency.ResourceDependency, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]services.ResourceDependency, error)); ok {
 		return returnFunc(ctx, resourceType, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []resourcedependency.ResourceDependency); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []services.ResourceDependency); ok {
 		r0 = returnFunc(ctx, resourceType, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]resourcedependency.ResourceDependency)
+			r0 = ret.Get(0).([]services.ResourceDependency)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
@@ -669,12 +671,12 @@ func (_c *ApplicationServiceInterfaceMock_GetResourceDependencies_Call) Run(run 
 	return _c
 }
 
-func (_c *ApplicationServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []resourcedependency.ResourceDependency, err error) *ApplicationServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *ApplicationServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []services.ResourceDependency, err error) *ApplicationServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(resourceDependencys, err)
 	return _c
 }
 
-func (_c *ApplicationServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error)) *ApplicationServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *ApplicationServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error)) *ApplicationServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -834,23 +836,23 @@ func (_c *ApplicationServiceInterfaceMock_ListSharingPolicies_Call) RunAndReturn
 }
 
 // RegenerateClientSecret provides a mock function for the type ApplicationServiceInterfaceMock
-func (_mock *ApplicationServiceInterfaceMock) RegenerateClientSecret(ctx context.Context, appID string) (*model.ClientSecretResponse, *common.ServiceError) {
+func (_mock *ApplicationServiceInterfaceMock) RegenerateClientSecret(ctx context.Context, appID string) (*application.ClientSecretResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, appID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for RegenerateClientSecret")
 	}
 
-	var r0 *model.ClientSecretResponse
+	var r0 *application.ClientSecretResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*model.ClientSecretResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*application.ClientSecretResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, appID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *model.ClientSecretResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *application.ClientSecretResponse); ok {
 		r0 = returnFunc(ctx, appID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ClientSecretResponse)
+			r0 = ret.Get(0).(*application.ClientSecretResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) *common.ServiceError); ok {
@@ -893,12 +895,12 @@ func (_c *ApplicationServiceInterfaceMock_RegenerateClientSecret_Call) Run(run f
 	return _c
 }
 
-func (_c *ApplicationServiceInterfaceMock_RegenerateClientSecret_Call) Return(clientSecretResponse *model.ClientSecretResponse, serviceError *common.ServiceError) *ApplicationServiceInterfaceMock_RegenerateClientSecret_Call {
+func (_c *ApplicationServiceInterfaceMock_RegenerateClientSecret_Call) Return(clientSecretResponse *application.ClientSecretResponse, serviceError *common.ServiceError) *ApplicationServiceInterfaceMock_RegenerateClientSecret_Call {
 	_c.Call.Return(clientSecretResponse, serviceError)
 	return _c
 }
 
-func (_c *ApplicationServiceInterfaceMock_RegenerateClientSecret_Call) RunAndReturn(run func(ctx context.Context, appID string) (*model.ClientSecretResponse, *common.ServiceError)) *ApplicationServiceInterfaceMock_RegenerateClientSecret_Call {
+func (_c *ApplicationServiceInterfaceMock_RegenerateClientSecret_Call) RunAndReturn(run func(ctx context.Context, appID string) (*application.ClientSecretResponse, *common.ServiceError)) *ApplicationServiceInterfaceMock_RegenerateClientSecret_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1018,26 +1020,26 @@ func (_c *ApplicationServiceInterfaceMock_SetDependencyRegistry_Call) RunAndRetu
 }
 
 // UpdateApplication provides a mock function for the type ApplicationServiceInterfaceMock
-func (_mock *ApplicationServiceInterfaceMock) UpdateApplication(ctx context.Context, appID string, app *model.ApplicationDTO) (*model.ApplicationDTO, *common.ServiceError) {
+func (_mock *ApplicationServiceInterfaceMock) UpdateApplication(ctx context.Context, appID string, app *application.ApplicationDTO) (*application.ApplicationDTO, *common.ServiceError) {
 	ret := _mock.Called(ctx, appID, app)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateApplication")
 	}
 
-	var r0 *model.ApplicationDTO
+	var r0 *application.ApplicationDTO
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *model.ApplicationDTO) (*model.ApplicationDTO, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *application.ApplicationDTO) (*application.ApplicationDTO, *common.ServiceError)); ok {
 		return returnFunc(ctx, appID, app)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *model.ApplicationDTO) *model.ApplicationDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *application.ApplicationDTO) *application.ApplicationDTO); ok {
 		r0 = returnFunc(ctx, appID, app)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*model.ApplicationDTO)
+			r0 = ret.Get(0).(*application.ApplicationDTO)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *model.ApplicationDTO) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *application.ApplicationDTO) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, appID, app)
 	} else {
 		if ret.Get(1) != nil {
@@ -1055,12 +1057,12 @@ type ApplicationServiceInterfaceMock_UpdateApplication_Call struct {
 // UpdateApplication is a helper method to define mock.On call
 //   - ctx context.Context
 //   - appID string
-//   - app *model.ApplicationDTO
+//   - app *application.ApplicationDTO
 func (_e *ApplicationServiceInterfaceMock_Expecter) UpdateApplication(ctx any, appID any, app any) *ApplicationServiceInterfaceMock_UpdateApplication_Call {
 	return &ApplicationServiceInterfaceMock_UpdateApplication_Call{Call: _e.mock.On("UpdateApplication", ctx, appID, app)}
 }
 
-func (_c *ApplicationServiceInterfaceMock_UpdateApplication_Call) Run(run func(ctx context.Context, appID string, app *model.ApplicationDTO)) *ApplicationServiceInterfaceMock_UpdateApplication_Call {
+func (_c *ApplicationServiceInterfaceMock_UpdateApplication_Call) Run(run func(ctx context.Context, appID string, app *application.ApplicationDTO)) *ApplicationServiceInterfaceMock_UpdateApplication_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1070,9 +1072,9 @@ func (_c *ApplicationServiceInterfaceMock_UpdateApplication_Call) Run(run func(c
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 *model.ApplicationDTO
+		var arg2 *application.ApplicationDTO
 		if args[2] != nil {
-			arg2 = args[2].(*model.ApplicationDTO)
+			arg2 = args[2].(*application.ApplicationDTO)
 		}
 		run(
 			arg0,
@@ -1083,12 +1085,12 @@ func (_c *ApplicationServiceInterfaceMock_UpdateApplication_Call) Run(run func(c
 	return _c
 }
 
-func (_c *ApplicationServiceInterfaceMock_UpdateApplication_Call) Return(applicationDTO *model.ApplicationDTO, serviceError *common.ServiceError) *ApplicationServiceInterfaceMock_UpdateApplication_Call {
+func (_c *ApplicationServiceInterfaceMock_UpdateApplication_Call) Return(applicationDTO *application.ApplicationDTO, serviceError *common.ServiceError) *ApplicationServiceInterfaceMock_UpdateApplication_Call {
 	_c.Call.Return(applicationDTO, serviceError)
 	return _c
 }
 
-func (_c *ApplicationServiceInterfaceMock_UpdateApplication_Call) RunAndReturn(run func(ctx context.Context, appID string, app *model.ApplicationDTO) (*model.ApplicationDTO, *common.ServiceError)) *ApplicationServiceInterfaceMock_UpdateApplication_Call {
+func (_c *ApplicationServiceInterfaceMock_UpdateApplication_Call) RunAndReturn(run func(ctx context.Context, appID string, app *application.ApplicationDTO) (*application.ApplicationDTO, *common.ServiceError)) *ApplicationServiceInterfaceMock_UpdateApplication_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1174,7 +1176,7 @@ func (_c *ApplicationServiceInterfaceMock_UpdateSharingPolicy_Call) RunAndReturn
 }
 
 // ValidateApplication provides a mock function for the type ApplicationServiceInterfaceMock
-func (_mock *ApplicationServiceInterfaceMock) ValidateApplication(ctx context.Context, app *model.ApplicationDTO) (*model.ApplicationProcessedDTO, *providers.InboundAuthConfigWithSecret, *common.ServiceError) {
+func (_mock *ApplicationServiceInterfaceMock) ValidateApplication(ctx context.Context, app *application.ApplicationDTO) (*model.ApplicationProcessedDTO, *providers.InboundAuthConfigWithSecret, *common.ServiceError) {
 	ret := _mock.Called(ctx, app)
 
 	if len(ret) == 0 {
@@ -1184,24 +1186,24 @@ func (_mock *ApplicationServiceInterfaceMock) ValidateApplication(ctx context.Co
 	var r0 *model.ApplicationProcessedDTO
 	var r1 *providers.InboundAuthConfigWithSecret
 	var r2 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *model.ApplicationDTO) (*model.ApplicationProcessedDTO, *providers.InboundAuthConfigWithSecret, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *application.ApplicationDTO) (*model.ApplicationProcessedDTO, *providers.InboundAuthConfigWithSecret, *common.ServiceError)); ok {
 		return returnFunc(ctx, app)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *model.ApplicationDTO) *model.ApplicationProcessedDTO); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *application.ApplicationDTO) *model.ApplicationProcessedDTO); ok {
 		r0 = returnFunc(ctx, app)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*model.ApplicationProcessedDTO)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *model.ApplicationDTO) *providers.InboundAuthConfigWithSecret); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *application.ApplicationDTO) *providers.InboundAuthConfigWithSecret); ok {
 		r1 = returnFunc(ctx, app)
 	} else {
 		if ret.Get(1) != nil {
 			r1 = ret.Get(1).(*providers.InboundAuthConfigWithSecret)
 		}
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, *model.ApplicationDTO) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(2).(func(context.Context, *application.ApplicationDTO) *common.ServiceError); ok {
 		r2 = returnFunc(ctx, app)
 	} else {
 		if ret.Get(2) != nil {
@@ -1218,20 +1220,20 @@ type ApplicationServiceInterfaceMock_ValidateApplication_Call struct {
 
 // ValidateApplication is a helper method to define mock.On call
 //   - ctx context.Context
-//   - app *model.ApplicationDTO
+//   - app *application.ApplicationDTO
 func (_e *ApplicationServiceInterfaceMock_Expecter) ValidateApplication(ctx any, app any) *ApplicationServiceInterfaceMock_ValidateApplication_Call {
 	return &ApplicationServiceInterfaceMock_ValidateApplication_Call{Call: _e.mock.On("ValidateApplication", ctx, app)}
 }
 
-func (_c *ApplicationServiceInterfaceMock_ValidateApplication_Call) Run(run func(ctx context.Context, app *model.ApplicationDTO)) *ApplicationServiceInterfaceMock_ValidateApplication_Call {
+func (_c *ApplicationServiceInterfaceMock_ValidateApplication_Call) Run(run func(ctx context.Context, app *application.ApplicationDTO)) *ApplicationServiceInterfaceMock_ValidateApplication_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *model.ApplicationDTO
+		var arg1 *application.ApplicationDTO
 		if args[1] != nil {
-			arg1 = args[1].(*model.ApplicationDTO)
+			arg1 = args[1].(*application.ApplicationDTO)
 		}
 		run(
 			arg0,
@@ -1246,7 +1248,7 @@ func (_c *ApplicationServiceInterfaceMock_ValidateApplication_Call) Return(appli
 	return _c
 }
 
-func (_c *ApplicationServiceInterfaceMock_ValidateApplication_Call) RunAndReturn(run func(ctx context.Context, app *model.ApplicationDTO) (*model.ApplicationProcessedDTO, *providers.InboundAuthConfigWithSecret, *common.ServiceError)) *ApplicationServiceInterfaceMock_ValidateApplication_Call {
+func (_c *ApplicationServiceInterfaceMock_ValidateApplication_Call) RunAndReturn(run func(ctx context.Context, app *application.ApplicationDTO) (*model.ApplicationProcessedDTO, *providers.InboundAuthConfigWithSecret, *common.ServiceError)) *ApplicationServiceInterfaceMock_ValidateApplication_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/thunder-id/thunderid/internal/flow/common"
@@ -18,7 +19,7 @@ import (
 
 // flowInferenceServiceInterface defines the interface for flow inference services
 type flowInferenceServiceInterface interface {
-	InferRegistrationFlow(ctx context.Context, authFlow *FlowDefinition) (*FlowDefinition, error)
+	InferRegistrationFlow(ctx context.Context, authFlow *tidflow.FlowDefinition) (*tidflow.FlowDefinition, error)
 }
 
 // flowInferenceService implements FlowInferenceServiceInterface
@@ -35,7 +36,7 @@ func newFlowInferenceService() flowInferenceServiceInterface {
 
 // InferRegistrationFlow creates a registration flow definition from an authentication flow
 func (s *flowInferenceService) InferRegistrationFlow(
-	ctx context.Context, authFlow *FlowDefinition) (*FlowDefinition, error) {
+	ctx context.Context, authFlow *tidflow.FlowDefinition) (*tidflow.FlowDefinition, error) {
 	s.logger.Debug(ctx, "Inferring registration flow from authentication flow",
 		log.String("authFlowName", authFlow.Name))
 
@@ -81,7 +82,7 @@ func (s *flowInferenceService) InferRegistrationFlow(
 		s.logger.Debug(ctx, "User type resolver node already exists, skipping insertion")
 	}
 
-	return &FlowDefinition{
+	return &tidflow.FlowDefinition{
 		Name:     regFlowName,
 		FlowType: providers.FlowTypeRegistration,
 		Handle:   authFlow.Handle,

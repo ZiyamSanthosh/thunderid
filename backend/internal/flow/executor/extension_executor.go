@@ -28,6 +28,7 @@ import (
 	httpservice "github.com/thunder-id/thunderid/internal/system/http"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/observability/event"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -239,7 +240,7 @@ func (e *extensionExecutor) attemptsExceeded(ctx *providers.NodeContext,
 // resolveConnection returns the step's connection, resolved on every execution so that a changed
 // connection takes effect without editing the flow.
 func (e *extensionExecutor) resolveConnection(ctx context.Context, connectionID string, call *extensionCall) (
-	*httpconnection.ResolvedHTTPConnection, error) {
+	*tidhttpconnection.ResolvedHTTPConnection, error) {
 	if e.connectionProvider == nil || e.client == nil {
 		call.outcome = extensionOutcomeConfigError
 		return nil, errors.New("extension step runs without an HTTP connection provider")
@@ -260,7 +261,7 @@ func (e *extensionExecutor) resolveConnection(ctx context.Context, connectionID 
 // call posts the request to the connection and returns the response body as a JSON object. A failure
 // of the service is recorded on call; only a failure to build the request is returned as an error.
 func (e *extensionExecutor) call(ctx *providers.NodeContext, props common.ExtensionProperties,
-	connection *httpconnection.ResolvedHTTPConnection, call *extensionCall) (map[string]interface{}, error) {
+	connection *tidhttpconnection.ResolvedHTTPConnection, call *extensionCall) (map[string]interface{}, error) {
 	payload, err := json.Marshal(e.buildRequest(ctx, props))
 	if err != nil {
 		call.outcome, call.errorKind = extensionOutcomeError, extensionErrorKindInternal

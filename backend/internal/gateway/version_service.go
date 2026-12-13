@@ -17,15 +17,15 @@ import (
 	"unicode/utf8"
 
 	"github.com/thunder-id/thunderid/internal/serverconfig"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
-	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
-	"github.com/thunder-id/thunderid/internal/system/export"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // maxOriginLength is the longest label an apply may give for where its version came from, since each
@@ -90,7 +90,7 @@ type VersionServiceInterface interface {
 // configurationReader reads the configuration a version captures, as an export writes it. It is not an
 // export request, so it records no export.
 type configurationReader interface {
-	ReadResources(ctx context.Context, request *export.ExportRequest) (*export.ExportResponse,
+	ReadResources(ctx context.Context, request *tidexport.ExportRequest) (*tidexport.ExportResponse,
 		*tidcommon.ServiceError)
 }
 
@@ -149,21 +149,21 @@ func maxVersions() int {
 // configurationExport asks for every resource type, users and groups included, so a gateway a
 // version is applied to holds the same accounts as the deployment it was captured from. A user's
 // credentials are exported as references, which the gateway fills in from its own store.
-func configurationExport() *export.ExportRequest {
+func configurationExport() *tidexport.ExportRequest {
 	all := []string{"*"}
-	return &export.ExportRequest{
+	return &tidexport.ExportRequest{
 		Agents: all, Applications: all, Connections: all, UserTypes: all, AgentTypes: all,
 		Users: all, Groups: all,
 		OrganizationUnits: all, ResourceServers: all, Roles: all, Flows: all, Translations: all,
 		Layouts: all, Themes: all, ServerConfigs: all, CredentialConfigurations: all,
 		PresentationDefinitions: all, AuthorizationDetailTypes: all, NotificationTemplates: all,
-		Options: &export.ExportOptions{IncludeDependencies: true, Format: "yaml"},
+		Options: &tidexport.ExportOptions{IncludeDependencies: true, Format: "yaml"},
 	}
 }
 
 // exportConfiguration exports the whole configuration of the deployment. It is read as the runtime, so
 // a version never depends on what the caller may read, as with the capture after each change.
-func (s *versionService) exportConfiguration(ctx context.Context) (*export.ExportResponse,
+func (s *versionService) exportConfiguration(ctx context.Context) (*tidexport.ExportResponse,
 	*tidcommon.ServiceError) {
 	return s.exporter.ReadResources(security.WithRuntimeContext(ctx), configurationExport())
 }
@@ -186,7 +186,7 @@ func (s *versionService) capture(ctx context.Context, req CaptureRequest) (*Vers
 	// A resource the export could not write, such as a user whose type is gone, is left out of the
 	// version as the export leaves it out of its own answer, and is named in the capture's answer so
 	// the administrator sees what the version is missing.
-	var skipped []declarativeresource.ExportError
+	var skipped []tidservices.ExportError
 	if exported.Summary != nil {
 		skipped = exported.Summary.Errors
 	}
@@ -376,7 +376,7 @@ func (s *versionService) current(ctx context.Context) (*Version, *tidcommon.Serv
 }
 
 // documentsOf returns each file an export wrote as one document.
-func documentsOf(exported *export.ExportResponse) []string {
+func documentsOf(exported *tidexport.ExportResponse) []string {
 	documents := make([]string, 0, len(exported.Files))
 	for _, file := range exported.Files {
 		documents = append(documents, strings.TrimSpace(file.Content))
@@ -1532,10 +1532,10 @@ func (s *versionService) seal(ctx context.Context,
 		s.logger.Error(ctx, "Failed to encode a version's values", log.Error(err))
 		return "", &tidcommon.InternalServerError
 	}
-	property, err := cmodels.NewProperty("variables", string(encoded), true)
+	property, err := providers.NewProperty("variables", string(encoded), true)
 	if err == nil {
 		var stored string
-		if stored, err = cmodels.SerializePropertiesToJSONArray([]cmodels.Property{*property}); err == nil {
+		if stored, err = providers.SerializePropertiesToJSONArray([]providers.Property{*property}); err == nil {
 			return stored, nil
 		}
 	}
@@ -1586,7 +1586,7 @@ func (s *versionService) reveal(ctx context.Context, stored string) (string, *ti
 // wrote it, since nothing about a declared gateway is stored, so a value that is not sealed is taken
 // as it is.
 func reveal(ctx context.Context, logger *log.Logger, stored string) (string, *tidcommon.ServiceError) {
-	properties, err := cmodels.DeserializePropertiesFromJSON(stored)
+	properties, err := providers.DeserializePropertiesFromJSON(stored)
 	if err != nil || len(properties) == 0 {
 		return stored, nil
 	}

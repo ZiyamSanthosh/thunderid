@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"sync"
+
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 )
 
 // fileBasedStore holds the policies of declaratively defined resources in memory, for the lifetime
@@ -19,7 +21,7 @@ type fileBasedStore struct {
 	mu sync.RWMutex
 	// Kept as a slice so reads preserve declaration order, which is the order a file's policies
 	// were replayed in.
-	policies []Policy
+	policies []tidsharing.Policy
 }
 
 // newFileBasedStore creates an empty file-declared policy store.
@@ -28,7 +30,7 @@ func newFileBasedStore() *fileBasedStore {
 }
 
 // seed records a policy. Called only while declarative resources are loading.
-func (f *fileBasedStore) seed(p Policy) {
+func (f *fileBasedStore) seed(p tidsharing.Policy) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	// Re-loading a file replaces its policy rather than appending, which is what makes declarative
@@ -46,10 +48,10 @@ func (f *fileBasedStore) seed(p Policy) {
 
 // listForType returns every declared policy of one resource type, which the reverse lookup needs
 // because the chain-scoped query reads the database only.
-func (f *fileBasedStore) listForType(rt ResourceType) []Policy {
+func (f *fileBasedStore) listForType(rt tidsharing.ResourceType) []tidsharing.Policy {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
-	var out []Policy
+	var out []tidsharing.Policy
 	for _, p := range f.policies {
 		if p.ResourceType == rt {
 			out = append(out, p)
@@ -59,7 +61,7 @@ func (f *fileBasedStore) listForType(rt ResourceType) []Policy {
 }
 
 // get returns the declared policy with the given id.
-func (f *fileBasedStore) get(id string) (Policy, bool) {
+func (f *fileBasedStore) get(id string) (tidsharing.Policy, bool) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	for _, p := range f.policies {
@@ -67,13 +69,13 @@ func (f *fileBasedStore) get(id string) (Policy, bool) {
 			return p, true
 		}
 	}
-	return Policy{}, false
+	return tidsharing.Policy{}, false
 }
 
 // getByInitiator returns the declared policy an organization unit holds for a resource.
 func (f *fileBasedStore) getByInitiator(
-	rt ResourceType, resourceID, initiatingOUID string,
-) (Policy, bool) {
+	rt tidsharing.ResourceType, resourceID, initiatingOUID string,
+) (tidsharing.Policy, bool) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	for _, p := range f.policies {
@@ -81,14 +83,14 @@ func (f *fileBasedStore) getByInitiator(
 			return p, true
 		}
 	}
-	return Policy{}, false
+	return tidsharing.Policy{}, false
 }
 
 // listForResource returns every declared policy for one resource.
-func (f *fileBasedStore) listForResource(rt ResourceType, resourceID string) []Policy {
+func (f *fileBasedStore) listForResource(rt tidsharing.ResourceType, resourceID string) []tidsharing.Policy {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
-	out := make([]Policy, 0, len(f.policies))
+	out := make([]tidsharing.Policy, 0, len(f.policies))
 	for _, p := range f.policies {
 		if p.ResourceType == rt && p.ResourceID == resourceID {
 			out = append(out, p)
@@ -104,34 +106,34 @@ func (f *fileBasedStore) listForResource(rt ResourceType, resourceID string) []P
 // routes them to the database and a call reaching here would be a wiring mistake, not a miss.
 
 // CreatePolicy is refused: a declared policy is seeded from its file, never inserted.
-func (f *fileBasedStore) CreatePolicy(_ context.Context, _ Policy) error {
+func (f *fileBasedStore) CreatePolicy(_ context.Context, _ tidsharing.Policy) error {
 	return errFileStoreReadOnly
 }
 
 // GetPolicy returns the declared policy with an id, or reports it missing.
-func (f *fileBasedStore) GetPolicy(_ context.Context, id string) (Policy, error) {
+func (f *fileBasedStore) GetPolicy(_ context.Context, id string) (tidsharing.Policy, error) {
 	if p, ok := f.get(id); ok {
 		return p, nil
 	}
-	return Policy{}, errPolicyNotFound
+	return tidsharing.Policy{}, errPolicyNotFound
 }
 
 // GetPolicyByInitiator returns the declared policy an organization unit holds for a resource.
 func (f *fileBasedStore) GetPolicyByInitiator(
-	_ context.Context, rt ResourceType, resourceID, initiatingOUID string,
-) (Policy, error) {
+	_ context.Context, rt tidsharing.ResourceType, resourceID, initiatingOUID string,
+) (tidsharing.Policy, error) {
 	if p, ok := f.getByInitiator(rt, resourceID, initiatingOUID); ok {
 		return p, nil
 	}
-	return Policy{}, errPolicyNotFound
+	return tidsharing.Policy{}, errPolicyNotFound
 }
 
 // ListPoliciesForResource returns one page of a resource's declared policies. Declaration order is
 // stable across restarts because it is the order the files were replayed in, so it is what a page
 // boundary is measured against.
 func (f *fileBasedStore) ListPoliciesForResource(
-	_ context.Context, rt ResourceType, resourceID string, limit, offset int,
-) ([]Policy, error) {
+	_ context.Context, rt tidsharing.ResourceType, resourceID string, limit, offset int,
+) ([]tidsharing.Policy, error) {
 	all := f.listForResource(rt, resourceID)
 	if offset >= len(all) {
 		return nil, nil
@@ -141,23 +143,23 @@ func (f *fileBasedStore) ListPoliciesForResource(
 
 // CountPoliciesForResource returns how many declared policies one resource has.
 func (f *fileBasedStore) CountPoliciesForResource(
-	_ context.Context, rt ResourceType, resourceID string,
+	_ context.Context, rt tidsharing.ResourceType, resourceID string,
 ) (int, error) {
 	return len(f.listForResource(rt, resourceID)), nil
 }
 
 // ListAllPoliciesForResource returns every declared policy for one resource.
 func (f *fileBasedStore) ListAllPoliciesForResource(
-	_ context.Context, rt ResourceType, resourceID string,
-) ([]Policy, error) {
+	_ context.Context, rt tidsharing.ResourceType, resourceID string,
+) ([]tidsharing.Policy, error) {
 	return f.listForResource(rt, resourceID), nil
 }
 
 // ListPoliciesIssuedBy returns every declared policy one organization unit issued.
-func (f *fileBasedStore) ListPoliciesIssuedBy(_ context.Context, ouID string) ([]Policy, error) {
+func (f *fileBasedStore) ListPoliciesIssuedBy(_ context.Context, ouID string) ([]tidsharing.Policy, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
-	out := make([]Policy, 0)
+	out := make([]tidsharing.Policy, 0)
 	for _, p := range f.policies {
 		if p.InitiatingOUID == ouID {
 			out = append(out, p)
@@ -170,8 +172,8 @@ func (f *fileBasedStore) ListPoliciesIssuedBy(_ context.Context, ouID string) ([
 // is not consulted: coverage is decided in memory by the caller, and a declaration set is small
 // enough that narrowing it here would only duplicate that decision.
 func (f *fileBasedStore) ListPoliciesRelevantToChain(
-	_ context.Context, rt ResourceType, resourceID string, _ []string,
-) ([]Policy, error) {
+	_ context.Context, rt tidsharing.ResourceType, resourceID string, _ []string,
+) ([]tidsharing.Policy, error) {
 	if resourceID == "" {
 		return f.listForType(rt), nil
 	}
@@ -179,7 +181,7 @@ func (f *fileBasedStore) ListPoliciesRelevantToChain(
 }
 
 // ReplacePolicyContents is refused: editing a declaration means editing its file.
-func (f *fileBasedStore) ReplacePolicyContents(_ context.Context, _ Policy, _ int) error {
+func (f *fileBasedStore) ReplacePolicyContents(_ context.Context, _ tidsharing.Policy, _ int) error {
 	return errFileStoreReadOnly
 }
 
@@ -190,37 +192,37 @@ func (f *fileBasedStore) DeletePolicy(_ context.Context, _ string) error {
 
 // GetOverlayValues is refused: an organization unit's own values are database rows.
 func (f *fileBasedStore) GetOverlayValues(
-	_ context.Context, _ ResourceType, _, _ string,
+	_ context.Context, _ tidsharing.ResourceType, _, _ string,
 ) (map[string][]string, error) {
 	return nil, errFileStoreReadOnly
 }
 
 // ListOverlayValuesForResource is refused: an organization unit's own values are database rows.
 func (f *fileBasedStore) ListOverlayValuesForResource(
-	_ context.Context, _ ResourceType, _ string,
+	_ context.Context, _ tidsharing.ResourceType, _ string,
 ) (map[string]map[string][]string, error) {
 	return nil, errFileStoreReadOnly
 }
 
 // SetOverlayValue is refused: an organization unit's own values are database rows.
 func (f *fileBasedStore) SetOverlayValue(
-	_ context.Context, _ ResourceType, _, _, _ string, _ []string,
+	_ context.Context, _ tidsharing.ResourceType, _, _, _ string, _ []string,
 ) error {
 	return errFileStoreReadOnly
 }
 
 // DeleteOverlayValue is refused: an organization unit's own values are database rows.
-func (f *fileBasedStore) DeleteOverlayValue(_ context.Context, _ ResourceType, _, _, _ string) error {
+func (f *fileBasedStore) DeleteOverlayValue(_ context.Context, _ tidsharing.ResourceType, _, _, _ string) error {
 	return errFileStoreReadOnly
 }
 
 // DeleteOverlayValuesForOU is refused: an organization unit's own values are database rows.
-func (f *fileBasedStore) DeleteOverlayValuesForOU(_ context.Context, _ ResourceType, _, _ string) error {
+func (f *fileBasedStore) DeleteOverlayValuesForOU(_ context.Context, _ tidsharing.ResourceType, _, _ string) error {
 	return errFileStoreReadOnly
 }
 
 // DeleteField is refused: the rules and values of a field are database rows.
-func (f *fileBasedStore) DeleteField(_ context.Context, _ ResourceType, _, _ string) error {
+func (f *fileBasedStore) DeleteField(_ context.Context, _ tidsharing.ResourceType, _, _ string) error {
 	return errFileStoreReadOnly
 }
 

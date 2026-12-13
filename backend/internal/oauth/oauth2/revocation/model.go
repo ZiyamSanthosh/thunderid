@@ -63,6 +63,9 @@ const (
 	RevocationReasonUserDeleted = sharedrevocation.ReasonUserDeleted
 	// RevocationReasonIdentitySuspended revokes what a suspended identity held before the hold.
 	RevocationReasonIdentitySuspended = sharedrevocation.ReasonIdentitySuspended
+	// RevocationReasonExplicitSubject revokes the tokens a subject held before an explicit revocation of all
+	// of them, leaving later sign-ins valid.
+	RevocationReasonExplicitSubject = sharedrevocation.ReasonExplicitSubject
 )
 
 // CriterionType identifies an artifact attribute used for criteria-based revocation.

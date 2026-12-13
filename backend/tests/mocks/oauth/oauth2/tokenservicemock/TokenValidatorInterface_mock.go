@@ -9,6 +9,7 @@ import (
 
 	mock "github.com/stretchr/testify/mock"
 	"github.com/thunder-id/thunderid/internal/oauth/oauth2/tokenservice"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/token"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -49,27 +50,27 @@ func (_m *TokenValidatorInterfaceMock) EXPECT() *TokenValidatorInterfaceMock_Exp
 }
 
 // ValidateAccessToken provides a mock function for the type TokenValidatorInterfaceMock
-func (_mock *TokenValidatorInterfaceMock) ValidateAccessToken(ctx context.Context, token string) (*tokenservice.AccessTokenClaims, error) {
-	ret := _mock.Called(ctx, token)
+func (_mock *TokenValidatorInterfaceMock) ValidateAccessToken(ctx context.Context, token1 string) (*token.AccessTokenClaims, error) {
+	ret := _mock.Called(ctx, token1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ValidateAccessToken")
 	}
 
-	var r0 *tokenservice.AccessTokenClaims
+	var r0 *token.AccessTokenClaims
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*tokenservice.AccessTokenClaims, error)); ok {
-		return returnFunc(ctx, token)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*token.AccessTokenClaims, error)); ok {
+		return returnFunc(ctx, token1)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *tokenservice.AccessTokenClaims); ok {
-		r0 = returnFunc(ctx, token)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *token.AccessTokenClaims); ok {
+		r0 = returnFunc(ctx, token1)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*tokenservice.AccessTokenClaims)
+			r0 = ret.Get(0).(*token.AccessTokenClaims)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
-		r1 = returnFunc(ctx, token)
+		r1 = returnFunc(ctx, token1)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -83,12 +84,12 @@ type TokenValidatorInterfaceMock_ValidateAccessToken_Call struct {
 
 // ValidateAccessToken is a helper method to define mock.On call
 //   - ctx context.Context
-//   - token string
-func (_e *TokenValidatorInterfaceMock_Expecter) ValidateAccessToken(ctx any, token any) *TokenValidatorInterfaceMock_ValidateAccessToken_Call {
-	return &TokenValidatorInterfaceMock_ValidateAccessToken_Call{Call: _e.mock.On("ValidateAccessToken", ctx, token)}
+//   - token1 string
+func (_e *TokenValidatorInterfaceMock_Expecter) ValidateAccessToken(ctx any, token1 any) *TokenValidatorInterfaceMock_ValidateAccessToken_Call {
+	return &TokenValidatorInterfaceMock_ValidateAccessToken_Call{Call: _e.mock.On("ValidateAccessToken", ctx, token1)}
 }
 
-func (_c *TokenValidatorInterfaceMock_ValidateAccessToken_Call) Run(run func(ctx context.Context, token string)) *TokenValidatorInterfaceMock_ValidateAccessToken_Call {
+func (_c *TokenValidatorInterfaceMock_ValidateAccessToken_Call) Run(run func(ctx context.Context, token1 string)) *TokenValidatorInterfaceMock_ValidateAccessToken_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -106,19 +107,19 @@ func (_c *TokenValidatorInterfaceMock_ValidateAccessToken_Call) Run(run func(ctx
 	return _c
 }
 
-func (_c *TokenValidatorInterfaceMock_ValidateAccessToken_Call) Return(accessTokenClaims *tokenservice.AccessTokenClaims, err error) *TokenValidatorInterfaceMock_ValidateAccessToken_Call {
+func (_c *TokenValidatorInterfaceMock_ValidateAccessToken_Call) Return(accessTokenClaims *token.AccessTokenClaims, err error) *TokenValidatorInterfaceMock_ValidateAccessToken_Call {
 	_c.Call.Return(accessTokenClaims, err)
 	return _c
 }
 
-func (_c *TokenValidatorInterfaceMock_ValidateAccessToken_Call) RunAndReturn(run func(ctx context.Context, token string) (*tokenservice.AccessTokenClaims, error)) *TokenValidatorInterfaceMock_ValidateAccessToken_Call {
+func (_c *TokenValidatorInterfaceMock_ValidateAccessToken_Call) RunAndReturn(run func(ctx context.Context, token1 string) (*token.AccessTokenClaims, error)) *TokenValidatorInterfaceMock_ValidateAccessToken_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ValidateActorToken provides a mock function for the type TokenValidatorInterfaceMock
-func (_mock *TokenValidatorInterfaceMock) ValidateActorToken(ctx context.Context, token string, oauthApp *providers.OAuthClient) (*tokenservice.SubjectTokenClaims, error) {
-	ret := _mock.Called(ctx, token, oauthApp)
+func (_mock *TokenValidatorInterfaceMock) ValidateActorToken(ctx context.Context, token1 string, oauthApp *providers.OAuthClient) (*tokenservice.SubjectTokenClaims, error) {
+	ret := _mock.Called(ctx, token1, oauthApp)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ValidateActorToken")
@@ -127,17 +128,17 @@ func (_mock *TokenValidatorInterfaceMock) ValidateActorToken(ctx context.Context
 	var r0 *tokenservice.SubjectTokenClaims
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *providers.OAuthClient) (*tokenservice.SubjectTokenClaims, error)); ok {
-		return returnFunc(ctx, token, oauthApp)
+		return returnFunc(ctx, token1, oauthApp)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *providers.OAuthClient) *tokenservice.SubjectTokenClaims); ok {
-		r0 = returnFunc(ctx, token, oauthApp)
+		r0 = returnFunc(ctx, token1, oauthApp)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*tokenservice.SubjectTokenClaims)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *providers.OAuthClient) error); ok {
-		r1 = returnFunc(ctx, token, oauthApp)
+		r1 = returnFunc(ctx, token1, oauthApp)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -151,13 +152,13 @@ type TokenValidatorInterfaceMock_ValidateActorToken_Call struct {
 
 // ValidateActorToken is a helper method to define mock.On call
 //   - ctx context.Context
-//   - token string
+//   - token1 string
 //   - oauthApp *providers.OAuthClient
-func (_e *TokenValidatorInterfaceMock_Expecter) ValidateActorToken(ctx any, token any, oauthApp any) *TokenValidatorInterfaceMock_ValidateActorToken_Call {
-	return &TokenValidatorInterfaceMock_ValidateActorToken_Call{Call: _e.mock.On("ValidateActorToken", ctx, token, oauthApp)}
+func (_e *TokenValidatorInterfaceMock_Expecter) ValidateActorToken(ctx any, token1 any, oauthApp any) *TokenValidatorInterfaceMock_ValidateActorToken_Call {
+	return &TokenValidatorInterfaceMock_ValidateActorToken_Call{Call: _e.mock.On("ValidateActorToken", ctx, token1, oauthApp)}
 }
 
-func (_c *TokenValidatorInterfaceMock_ValidateActorToken_Call) Run(run func(ctx context.Context, token string, oauthApp *providers.OAuthClient)) *TokenValidatorInterfaceMock_ValidateActorToken_Call {
+func (_c *TokenValidatorInterfaceMock_ValidateActorToken_Call) Run(run func(ctx context.Context, token1 string, oauthApp *providers.OAuthClient)) *TokenValidatorInterfaceMock_ValidateActorToken_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -185,14 +186,14 @@ func (_c *TokenValidatorInterfaceMock_ValidateActorToken_Call) Return(subjectTok
 	return _c
 }
 
-func (_c *TokenValidatorInterfaceMock_ValidateActorToken_Call) RunAndReturn(run func(ctx context.Context, token string, oauthApp *providers.OAuthClient) (*tokenservice.SubjectTokenClaims, error)) *TokenValidatorInterfaceMock_ValidateActorToken_Call {
+func (_c *TokenValidatorInterfaceMock_ValidateActorToken_Call) RunAndReturn(run func(ctx context.Context, token1 string, oauthApp *providers.OAuthClient) (*tokenservice.SubjectTokenClaims, error)) *TokenValidatorInterfaceMock_ValidateActorToken_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ValidateDeviceSecret provides a mock function for the type TokenValidatorInterfaceMock
-func (_mock *TokenValidatorInterfaceMock) ValidateDeviceSecret(ctx context.Context, token string) (*tokenservice.DeviceSecretClaims, error) {
-	ret := _mock.Called(ctx, token)
+func (_mock *TokenValidatorInterfaceMock) ValidateDeviceSecret(ctx context.Context, token1 string) (*tokenservice.DeviceSecretClaims, error) {
+	ret := _mock.Called(ctx, token1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ValidateDeviceSecret")
@@ -201,17 +202,17 @@ func (_mock *TokenValidatorInterfaceMock) ValidateDeviceSecret(ctx context.Conte
 	var r0 *tokenservice.DeviceSecretClaims
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*tokenservice.DeviceSecretClaims, error)); ok {
-		return returnFunc(ctx, token)
+		return returnFunc(ctx, token1)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *tokenservice.DeviceSecretClaims); ok {
-		r0 = returnFunc(ctx, token)
+		r0 = returnFunc(ctx, token1)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*tokenservice.DeviceSecretClaims)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
-		r1 = returnFunc(ctx, token)
+		r1 = returnFunc(ctx, token1)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -225,12 +226,12 @@ type TokenValidatorInterfaceMock_ValidateDeviceSecret_Call struct {
 
 // ValidateDeviceSecret is a helper method to define mock.On call
 //   - ctx context.Context
-//   - token string
-func (_e *TokenValidatorInterfaceMock_Expecter) ValidateDeviceSecret(ctx any, token any) *TokenValidatorInterfaceMock_ValidateDeviceSecret_Call {
-	return &TokenValidatorInterfaceMock_ValidateDeviceSecret_Call{Call: _e.mock.On("ValidateDeviceSecret", ctx, token)}
+//   - token1 string
+func (_e *TokenValidatorInterfaceMock_Expecter) ValidateDeviceSecret(ctx any, token1 any) *TokenValidatorInterfaceMock_ValidateDeviceSecret_Call {
+	return &TokenValidatorInterfaceMock_ValidateDeviceSecret_Call{Call: _e.mock.On("ValidateDeviceSecret", ctx, token1)}
 }
 
-func (_c *TokenValidatorInterfaceMock_ValidateDeviceSecret_Call) Run(run func(ctx context.Context, token string)) *TokenValidatorInterfaceMock_ValidateDeviceSecret_Call {
+func (_c *TokenValidatorInterfaceMock_ValidateDeviceSecret_Call) Run(run func(ctx context.Context, token1 string)) *TokenValidatorInterfaceMock_ValidateDeviceSecret_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -253,7 +254,7 @@ func (_c *TokenValidatorInterfaceMock_ValidateDeviceSecret_Call) Return(deviceSe
 	return _c
 }
 
-func (_c *TokenValidatorInterfaceMock_ValidateDeviceSecret_Call) RunAndReturn(run func(ctx context.Context, token string) (*tokenservice.DeviceSecretClaims, error)) *TokenValidatorInterfaceMock_ValidateDeviceSecret_Call {
+func (_c *TokenValidatorInterfaceMock_ValidateDeviceSecret_Call) RunAndReturn(run func(ctx context.Context, token1 string) (*tokenservice.DeviceSecretClaims, error)) *TokenValidatorInterfaceMock_ValidateDeviceSecret_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -333,8 +334,8 @@ func (_c *TokenValidatorInterfaceMock_ValidateIDJAGAssertion_Call) RunAndReturn(
 }
 
 // ValidateIDJAGSubjectToken provides a mock function for the type TokenValidatorInterfaceMock
-func (_mock *TokenValidatorInterfaceMock) ValidateIDJAGSubjectToken(ctx context.Context, token string, oauthApp *providers.OAuthClient) (*tokenservice.SubjectTokenClaims, error) {
-	ret := _mock.Called(ctx, token, oauthApp)
+func (_mock *TokenValidatorInterfaceMock) ValidateIDJAGSubjectToken(ctx context.Context, token1 string, oauthApp *providers.OAuthClient) (*tokenservice.SubjectTokenClaims, error) {
+	ret := _mock.Called(ctx, token1, oauthApp)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ValidateIDJAGSubjectToken")
@@ -343,17 +344,17 @@ func (_mock *TokenValidatorInterfaceMock) ValidateIDJAGSubjectToken(ctx context.
 	var r0 *tokenservice.SubjectTokenClaims
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *providers.OAuthClient) (*tokenservice.SubjectTokenClaims, error)); ok {
-		return returnFunc(ctx, token, oauthApp)
+		return returnFunc(ctx, token1, oauthApp)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *providers.OAuthClient) *tokenservice.SubjectTokenClaims); ok {
-		r0 = returnFunc(ctx, token, oauthApp)
+		r0 = returnFunc(ctx, token1, oauthApp)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*tokenservice.SubjectTokenClaims)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *providers.OAuthClient) error); ok {
-		r1 = returnFunc(ctx, token, oauthApp)
+		r1 = returnFunc(ctx, token1, oauthApp)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -367,13 +368,13 @@ type TokenValidatorInterfaceMock_ValidateIDJAGSubjectToken_Call struct {
 
 // ValidateIDJAGSubjectToken is a helper method to define mock.On call
 //   - ctx context.Context
-//   - token string
+//   - token1 string
 //   - oauthApp *providers.OAuthClient
-func (_e *TokenValidatorInterfaceMock_Expecter) ValidateIDJAGSubjectToken(ctx any, token any, oauthApp any) *TokenValidatorInterfaceMock_ValidateIDJAGSubjectToken_Call {
-	return &TokenValidatorInterfaceMock_ValidateIDJAGSubjectToken_Call{Call: _e.mock.On("ValidateIDJAGSubjectToken", ctx, token, oauthApp)}
+func (_e *TokenValidatorInterfaceMock_Expecter) ValidateIDJAGSubjectToken(ctx any, token1 any, oauthApp any) *TokenValidatorInterfaceMock_ValidateIDJAGSubjectToken_Call {
+	return &TokenValidatorInterfaceMock_ValidateIDJAGSubjectToken_Call{Call: _e.mock.On("ValidateIDJAGSubjectToken", ctx, token1, oauthApp)}
 }
 
-func (_c *TokenValidatorInterfaceMock_ValidateIDJAGSubjectToken_Call) Run(run func(ctx context.Context, token string, oauthApp *providers.OAuthClient)) *TokenValidatorInterfaceMock_ValidateIDJAGSubjectToken_Call {
+func (_c *TokenValidatorInterfaceMock_ValidateIDJAGSubjectToken_Call) Run(run func(ctx context.Context, token1 string, oauthApp *providers.OAuthClient)) *TokenValidatorInterfaceMock_ValidateIDJAGSubjectToken_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -401,14 +402,14 @@ func (_c *TokenValidatorInterfaceMock_ValidateIDJAGSubjectToken_Call) Return(sub
 	return _c
 }
 
-func (_c *TokenValidatorInterfaceMock_ValidateIDJAGSubjectToken_Call) RunAndReturn(run func(ctx context.Context, token string, oauthApp *providers.OAuthClient) (*tokenservice.SubjectTokenClaims, error)) *TokenValidatorInterfaceMock_ValidateIDJAGSubjectToken_Call {
+func (_c *TokenValidatorInterfaceMock_ValidateIDJAGSubjectToken_Call) RunAndReturn(run func(ctx context.Context, token1 string, oauthApp *providers.OAuthClient) (*tokenservice.SubjectTokenClaims, error)) *TokenValidatorInterfaceMock_ValidateIDJAGSubjectToken_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ValidateRefreshToken provides a mock function for the type TokenValidatorInterfaceMock
-func (_mock *TokenValidatorInterfaceMock) ValidateRefreshToken(ctx context.Context, token string) (*tokenservice.RefreshTokenClaims, error) {
-	ret := _mock.Called(ctx, token)
+func (_mock *TokenValidatorInterfaceMock) ValidateRefreshToken(ctx context.Context, token1 string) (*tokenservice.RefreshTokenClaims, error) {
+	ret := _mock.Called(ctx, token1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ValidateRefreshToken")
@@ -417,17 +418,17 @@ func (_mock *TokenValidatorInterfaceMock) ValidateRefreshToken(ctx context.Conte
 	var r0 *tokenservice.RefreshTokenClaims
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*tokenservice.RefreshTokenClaims, error)); ok {
-		return returnFunc(ctx, token)
+		return returnFunc(ctx, token1)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *tokenservice.RefreshTokenClaims); ok {
-		r0 = returnFunc(ctx, token)
+		r0 = returnFunc(ctx, token1)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*tokenservice.RefreshTokenClaims)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
-		r1 = returnFunc(ctx, token)
+		r1 = returnFunc(ctx, token1)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -441,12 +442,12 @@ type TokenValidatorInterfaceMock_ValidateRefreshToken_Call struct {
 
 // ValidateRefreshToken is a helper method to define mock.On call
 //   - ctx context.Context
-//   - token string
-func (_e *TokenValidatorInterfaceMock_Expecter) ValidateRefreshToken(ctx any, token any) *TokenValidatorInterfaceMock_ValidateRefreshToken_Call {
-	return &TokenValidatorInterfaceMock_ValidateRefreshToken_Call{Call: _e.mock.On("ValidateRefreshToken", ctx, token)}
+//   - token1 string
+func (_e *TokenValidatorInterfaceMock_Expecter) ValidateRefreshToken(ctx any, token1 any) *TokenValidatorInterfaceMock_ValidateRefreshToken_Call {
+	return &TokenValidatorInterfaceMock_ValidateRefreshToken_Call{Call: _e.mock.On("ValidateRefreshToken", ctx, token1)}
 }
 
-func (_c *TokenValidatorInterfaceMock_ValidateRefreshToken_Call) Run(run func(ctx context.Context, token string)) *TokenValidatorInterfaceMock_ValidateRefreshToken_Call {
+func (_c *TokenValidatorInterfaceMock_ValidateRefreshToken_Call) Run(run func(ctx context.Context, token1 string)) *TokenValidatorInterfaceMock_ValidateRefreshToken_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -469,14 +470,14 @@ func (_c *TokenValidatorInterfaceMock_ValidateRefreshToken_Call) Return(refreshT
 	return _c
 }
 
-func (_c *TokenValidatorInterfaceMock_ValidateRefreshToken_Call) RunAndReturn(run func(ctx context.Context, token string) (*tokenservice.RefreshTokenClaims, error)) *TokenValidatorInterfaceMock_ValidateRefreshToken_Call {
+func (_c *TokenValidatorInterfaceMock_ValidateRefreshToken_Call) RunAndReturn(run func(ctx context.Context, token1 string) (*tokenservice.RefreshTokenClaims, error)) *TokenValidatorInterfaceMock_ValidateRefreshToken_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ValidateSubjectToken provides a mock function for the type TokenValidatorInterfaceMock
-func (_mock *TokenValidatorInterfaceMock) ValidateSubjectToken(ctx context.Context, token string, oauthApp *providers.OAuthClient) (*tokenservice.SubjectTokenClaims, error) {
-	ret := _mock.Called(ctx, token, oauthApp)
+func (_mock *TokenValidatorInterfaceMock) ValidateSubjectToken(ctx context.Context, token1 string, oauthApp *providers.OAuthClient) (*tokenservice.SubjectTokenClaims, error) {
+	ret := _mock.Called(ctx, token1, oauthApp)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ValidateSubjectToken")
@@ -485,17 +486,17 @@ func (_mock *TokenValidatorInterfaceMock) ValidateSubjectToken(ctx context.Conte
 	var r0 *tokenservice.SubjectTokenClaims
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *providers.OAuthClient) (*tokenservice.SubjectTokenClaims, error)); ok {
-		return returnFunc(ctx, token, oauthApp)
+		return returnFunc(ctx, token1, oauthApp)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *providers.OAuthClient) *tokenservice.SubjectTokenClaims); ok {
-		r0 = returnFunc(ctx, token, oauthApp)
+		r0 = returnFunc(ctx, token1, oauthApp)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*tokenservice.SubjectTokenClaims)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *providers.OAuthClient) error); ok {
-		r1 = returnFunc(ctx, token, oauthApp)
+		r1 = returnFunc(ctx, token1, oauthApp)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -509,13 +510,13 @@ type TokenValidatorInterfaceMock_ValidateSubjectToken_Call struct {
 
 // ValidateSubjectToken is a helper method to define mock.On call
 //   - ctx context.Context
-//   - token string
+//   - token1 string
 //   - oauthApp *providers.OAuthClient
-func (_e *TokenValidatorInterfaceMock_Expecter) ValidateSubjectToken(ctx any, token any, oauthApp any) *TokenValidatorInterfaceMock_ValidateSubjectToken_Call {
-	return &TokenValidatorInterfaceMock_ValidateSubjectToken_Call{Call: _e.mock.On("ValidateSubjectToken", ctx, token, oauthApp)}
+func (_e *TokenValidatorInterfaceMock_Expecter) ValidateSubjectToken(ctx any, token1 any, oauthApp any) *TokenValidatorInterfaceMock_ValidateSubjectToken_Call {
+	return &TokenValidatorInterfaceMock_ValidateSubjectToken_Call{Call: _e.mock.On("ValidateSubjectToken", ctx, token1, oauthApp)}
 }
 
-func (_c *TokenValidatorInterfaceMock_ValidateSubjectToken_Call) Run(run func(ctx context.Context, token string, oauthApp *providers.OAuthClient)) *TokenValidatorInterfaceMock_ValidateSubjectToken_Call {
+func (_c *TokenValidatorInterfaceMock_ValidateSubjectToken_Call) Run(run func(ctx context.Context, token1 string, oauthApp *providers.OAuthClient)) *TokenValidatorInterfaceMock_ValidateSubjectToken_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -543,7 +544,7 @@ func (_c *TokenValidatorInterfaceMock_ValidateSubjectToken_Call) Return(subjectT
 	return _c
 }
 
-func (_c *TokenValidatorInterfaceMock_ValidateSubjectToken_Call) RunAndReturn(run func(ctx context.Context, token string, oauthApp *providers.OAuthClient) (*tokenservice.SubjectTokenClaims, error)) *TokenValidatorInterfaceMock_ValidateSubjectToken_Call {
+func (_c *TokenValidatorInterfaceMock_ValidateSubjectToken_Call) RunAndReturn(run func(ctx context.Context, token1 string, oauthApp *providers.OAuthClient) (*tokenservice.SubjectTokenClaims, error)) *TokenValidatorInterfaceMock_ValidateSubjectToken_Call {
 	_c.Call.Return(run)
 	return _c
 }

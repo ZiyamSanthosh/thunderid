@@ -15,6 +15,7 @@ import (
 	scim "github.com/thunder-id/thunderid/internal/scim/common"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/groupmock"
 )
@@ -38,15 +39,15 @@ func (suite *ServiceTestSuite) TestGetGroup_Success() {
 	mockGroupService := groupmock.NewGroupServiceInterfaceMock(t)
 	service := newSCIMGroupsService(mockGroupService)
 
-	groupNoMembers := &group.Group{ID: "group-1", Name: "Administrators"}
+	groupNoMembers := &tidgroup.Group{ID: "group-1", Name: "Administrators"}
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", true).
 		Return(groupNoMembers, (*tidcommon.ServiceError)(nil))
 
-	members := &group.MemberListResponse{
+	members := &tidgroup.MemberListResponse{
 		TotalResults: 2,
-		Members: []group.Member{
-			{ID: "user-1", Type: group.MemberTypeUser},
-			{ID: "user-2", Type: group.MemberTypeUser},
+		Members: []tidgroup.Member{
+			{ID: "user-1", Type: tidgroup.MemberTypeUser},
+			{ID: "user-2", Type: tidgroup.MemberTypeUser},
 		},
 	}
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
@@ -70,23 +71,23 @@ func (suite *ServiceTestSuite) TestGetGroup_MembersExceedingPageSize() {
 	mockGroupService := groupmock.NewGroupServiceInterfaceMock(t)
 	service := newSCIMGroupsService(mockGroupService)
 
-	groupNoMembers := &group.Group{ID: "group-1", Name: "Administrators"}
+	groupNoMembers := &tidgroup.Group{ID: "group-1", Name: "Administrators"}
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", true).
 		Return(groupNoMembers, (*tidcommon.ServiceError)(nil))
 
 	totalMembers := serverconst.MaxPageSize + 1
-	firstPage := make([]group.Member, serverconst.MaxPageSize)
+	firstPage := make([]tidgroup.Member, serverconst.MaxPageSize)
 	for i := range firstPage {
-		firstPage[i] = group.Member{ID: "user", Type: group.MemberTypeUser}
+		firstPage[i] = tidgroup.Member{ID: "user", Type: tidgroup.MemberTypeUser}
 	}
-	secondPage := []group.Member{{ID: "user-last", Type: group.MemberTypeUser}}
+	secondPage := []tidgroup.Member{{ID: "user-last", Type: tidgroup.MemberTypeUser}}
 
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
-		Return(&group.MemberListResponse{TotalResults: totalMembers, Members: firstPage},
+		Return(&tidgroup.MemberListResponse{TotalResults: totalMembers, Members: firstPage},
 			(*tidcommon.ServiceError)(nil))
 	mockGroupService.On(
 		"GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, serverconst.MaxPageSize, true,
-	).Return(&group.MemberListResponse{TotalResults: totalMembers, Members: secondPage},
+	).Return(&tidgroup.MemberListResponse{TotalResults: totalMembers, Members: secondPage},
 		(*tidcommon.ServiceError)(nil))
 
 	scimGroup, err := service.GetGroup(context.Background(), "group-1", testBaseURL)
@@ -104,7 +105,7 @@ func (suite *ServiceTestSuite) TestGetGroup_NotFound() {
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "missing", true).
-		Return((*group.Group)(nil), &group.ErrorGroupNotFound)
+		Return((*tidgroup.Group)(nil), &group.ErrorGroupNotFound)
 
 	scimGroup, err := service.GetGroup(context.Background(), "missing", testBaseURL)
 
@@ -121,19 +122,19 @@ func (suite *ServiceTestSuite) TestListGroups_Success() {
 	mockGroupService := groupmock.NewGroupServiceInterfaceMock(t)
 	service := newSCIMGroupsService(mockGroupService)
 
-	listResp := &group.GroupListResponse{
+	listResp := &tidgroup.GroupListResponse{
 		TotalResults: 1,
-		Groups: []group.GroupBasic{
+		Groups: []tidgroup.GroupBasic{
 			{ID: "group-1", Name: "Administrators"},
 		},
 	}
 	mockGroupService.On("GetGroupList", mock.Anything, 20, 0, map[string]interface{}(nil), true).
 		Return(listResp, (*tidcommon.ServiceError)(nil))
 
-	members := &group.MemberListResponse{
+	members := &tidgroup.MemberListResponse{
 		TotalResults: 1,
-		Members: []group.Member{
-			{ID: "user-1", Type: group.MemberTypeUser},
+		Members: []tidgroup.Member{
+			{ID: "user-1", Type: tidgroup.MemberTypeUser},
 		},
 	}
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
@@ -153,9 +154,9 @@ func (suite *ServiceTestSuite) TestListGroups_ExplicitZeroCountReturnsNoResource
 	mockGroupService := groupmock.NewGroupServiceInterfaceMock(t)
 	service := newSCIMGroupsService(mockGroupService)
 
-	listResp := &group.GroupListResponse{
+	listResp := &tidgroup.GroupListResponse{
 		TotalResults: 5,
-		Groups: []group.GroupBasic{
+		Groups: []tidgroup.GroupBasic{
 			{ID: "group-1", Name: "Administrators"},
 		},
 	}
@@ -179,18 +180,18 @@ func (suite *ServiceTestSuite) TestCreateGroup_Success() {
 	mockGroupService := groupmock.NewGroupServiceInterfaceMock(t)
 	service := newSCIMGroupsService(mockGroupService)
 
-	created := &group.Group{ID: "group-1", Name: "Engineering Team"}
+	created := &tidgroup.Group{ID: "group-1", Name: "Engineering Team"}
 	mockGroupService.On("CreateGroup", mock.Anything, mock.Anything).
 		Return(created, (*tidcommon.ServiceError)(nil))
 
-	groupNoMembers := &group.Group{ID: "group-1", Name: "Engineering Team"}
+	groupNoMembers := &tidgroup.Group{ID: "group-1", Name: "Engineering Team"}
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", true).
 		Return(groupNoMembers, (*tidcommon.ServiceError)(nil))
 
-	members := &group.MemberListResponse{
+	members := &tidgroup.MemberListResponse{
 		TotalResults: 1,
-		Members: []group.Member{
-			{ID: "user-1", Type: group.MemberTypeUser, Display: "johndoe234"},
+		Members: []tidgroup.Member{
+			{ID: "user-1", Type: tidgroup.MemberTypeUser, Display: "johndoe234"},
 		},
 	}
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
@@ -246,24 +247,26 @@ func (suite *ServiceTestSuite) TestReplaceGroup_Success() {
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-		Return(&group.Group{ID: "group-1", Name: "Old Name"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Old Name"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("UpdateGroup", mock.Anything, "group-1", mock.Anything).
-		Return(&group.Group{ID: "group-1", Name: "New Name"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "New Name"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, false).
-		Return(&group.MemberListResponse{Members: []group.Member{{ID: "old-user", Type: group.MemberTypeUser}}},
+		Return(&tidgroup.MemberListResponse{Members: []tidgroup.Member{{ID: "old-user",
+			Type: tidgroup.MemberTypeUser}}},
 			(*tidcommon.ServiceError)(nil))
 	mockGroupService.On("RemoveGroupMembers", mock.Anything, "group-1",
-		[]group.Member{{ID: "old-user", Type: group.MemberTypeUser}}).
-		Return(&group.Group{}, (*tidcommon.ServiceError)(nil))
+		[]tidgroup.Member{{ID: "old-user", Type: tidgroup.MemberTypeUser}}).
+		Return(&tidgroup.Group{}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("AddGroupMembers", mock.Anything, "group-1",
-		[]group.Member{{ID: "new-user", Type: group.MemberTypeUser}}).
-		Return(&group.Group{}, (*tidcommon.ServiceError)(nil))
+		[]tidgroup.Member{{ID: "new-user", Type: tidgroup.MemberTypeUser}}).
+		Return(&tidgroup.Group{}, (*tidcommon.ServiceError)(nil))
 
 	// Post-replace re-fetch (GetGroup(includeDisplay=true) + GetGroupMembers(includeDisplay=true))
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", true).
-		Return(&group.Group{ID: "group-1", Name: "New Name"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "New Name"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
-		Return(&group.MemberListResponse{Members: []group.Member{{ID: "new-user", Type: group.MemberTypeUser}}},
+		Return(&tidgroup.MemberListResponse{Members: []tidgroup.Member{{ID: "new-user",
+			Type: tidgroup.MemberTypeUser}}},
 			(*tidcommon.ServiceError)(nil))
 
 	scimGroup, err := service.ReplaceGroup(context.Background(), "group-1", "New Name",
@@ -278,23 +281,24 @@ func (suite *ServiceTestSuite) TestReplaceGroup_Success() {
 // TestReplaceGroupMembers_OnlyChangesDiff tests that replace removes and adds only the members that differ.
 func (suite *ServiceTestSuite) TestReplaceGroupMembers_OnlyChangesDiff() {
 	t := suite.T()
-	user := func(id string) group.Member { return group.Member{ID: id, Type: group.MemberTypeUser} }
+	user := func(id string) tidgroup.Member { return tidgroup.Member{ID: id, Type: tidgroup.MemberTypeUser} }
 
 	t.Run("RemovesAndAddsOnlyDiff", func(t *testing.T) {
 		mockGroupService := groupmock.NewGroupServiceInterfaceMock(t)
 		service := newSCIMGroupsService(mockGroupService).(*scimGroupsService)
 
 		mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, false).
-			Return(&group.MemberListResponse{TotalResults: 2, Members: []group.Member{user("keep"), user("drop")}},
+			Return(&tidgroup.MemberListResponse{TotalResults: 2,
+				Members: []tidgroup.Member{user("keep"), user("drop")}},
 				(*tidcommon.ServiceError)(nil))
-		mockGroupService.On("RemoveGroupMembers", mock.Anything, "group-1", []group.Member{user("drop")}).
-			Return(&group.Group{}, (*tidcommon.ServiceError)(nil)).Once()
-		mockGroupService.On("AddGroupMembers", mock.Anything, "group-1", []group.Member{user("new")}).
-			Return(&group.Group{}, (*tidcommon.ServiceError)(nil)).Once()
+		mockGroupService.On("RemoveGroupMembers", mock.Anything, "group-1", []tidgroup.Member{user("drop")}).
+			Return(&tidgroup.Group{}, (*tidcommon.ServiceError)(nil)).Once()
+		mockGroupService.On("AddGroupMembers", mock.Anything, "group-1", []tidgroup.Member{user("new")}).
+			Return(&tidgroup.Group{}, (*tidcommon.ServiceError)(nil)).Once()
 
 		// "new" is listed twice; it must be added once.
 		svcErr := service.replaceGroupMembers(context.Background(), "group-1",
-			[]group.Member{user("keep"), user("new"), user("new")}, "ReplaceGroup")
+			[]tidgroup.Member{user("keep"), user("new"), user("new")}, "ReplaceGroup")
 		require.Nil(t, svcErr)
 	})
 
@@ -303,11 +307,11 @@ func (suite *ServiceTestSuite) TestReplaceGroupMembers_OnlyChangesDiff() {
 		service := newSCIMGroupsService(mockGroupService).(*scimGroupsService)
 
 		mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, false).
-			Return(&group.MemberListResponse{TotalResults: 1, Members: []group.Member{user("keep")}},
+			Return(&tidgroup.MemberListResponse{TotalResults: 1, Members: []tidgroup.Member{user("keep")}},
 				(*tidcommon.ServiceError)(nil))
 
 		svcErr := service.replaceGroupMembers(context.Background(), "group-1",
-			[]group.Member{user("keep")}, "ReplaceGroup")
+			[]tidgroup.Member{user("keep")}, "ReplaceGroup")
 		require.Nil(t, svcErr)
 	})
 
@@ -316,13 +320,13 @@ func (suite *ServiceTestSuite) TestReplaceGroupMembers_OnlyChangesDiff() {
 		service := newSCIMGroupsService(mockGroupService).(*scimGroupsService)
 
 		mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, false).
-			Return(&group.MemberListResponse{TotalResults: 1, Members: []group.Member{user("drop")}},
+			Return(&tidgroup.MemberListResponse{TotalResults: 1, Members: []tidgroup.Member{user("drop")}},
 				(*tidcommon.ServiceError)(nil))
-		mockGroupService.On("RemoveGroupMembers", mock.Anything, "group-1", []group.Member{user("drop")}).
-			Return((*group.Group)(nil), &group.ErrorGroupNotFound)
+		mockGroupService.On("RemoveGroupMembers", mock.Anything, "group-1", []tidgroup.Member{user("drop")}).
+			Return((*tidgroup.Group)(nil), &group.ErrorGroupNotFound)
 
 		svcErr := service.replaceGroupMembers(context.Background(), "group-1",
-			[]group.Member{user("new")}, "ReplaceGroup")
+			[]tidgroup.Member{user("new")}, "ReplaceGroup")
 		require.Equal(t, scim.ErrorResourceNotFound.Code, svcErr.Code)
 	})
 }
@@ -334,7 +338,7 @@ func (suite *ServiceTestSuite) TestReplaceGroup_ReadOnly() {
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-		Return(&group.Group{ID: "group-1", Name: "Admins", IsReadOnly: true}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Admins", IsReadOnly: true}, (*tidcommon.ServiceError)(nil))
 
 	scimGroup, err := service.ReplaceGroup(context.Background(), "group-1", "New Name", nil, testBaseURL)
 
@@ -349,7 +353,7 @@ func (suite *ServiceTestSuite) TestReplaceGroup_NotFound() {
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "missing", false).
-		Return((*group.Group)(nil), &group.ErrorGroupNotFound)
+		Return((*tidgroup.Group)(nil), &group.ErrorGroupNotFound)
 
 	scimGroup, err := service.ReplaceGroup(context.Background(), "missing", "New Name", nil, testBaseURL)
 
@@ -377,16 +381,16 @@ func (suite *ServiceTestSuite) TestReplaceGroup_PreservesGroupOU_WhenCallerOUDif
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-		Return(&group.Group{ID: "group-1", Name: "Old Name", OUID: "ou-target"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Old Name", OUID: "ou-target"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("UpdateGroup", mock.Anything, "group-1",
-		group.UpdateGroupRequest{Name: "New Name", OUID: "ou-target"}).
-		Return(&group.Group{ID: "group-1", Name: "New Name", OUID: "ou-target"}, (*tidcommon.ServiceError)(nil))
+		tidgroup.UpdateGroupRequest{Name: "New Name", OUID: "ou-target"}).
+		Return(&tidgroup.Group{ID: "group-1", Name: "New Name", OUID: "ou-target"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, false).
-		Return(&group.MemberListResponse{}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.MemberListResponse{}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", true).
-		Return(&group.Group{ID: "group-1", Name: "New Name", OUID: "ou-target"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "New Name", OUID: "ou-target"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
-		Return(&group.MemberListResponse{}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.MemberListResponse{}, (*tidcommon.ServiceError)(nil))
 
 	callerCtx := security.WithSecurityContextTest(context.Background(),
 		security.NewSecurityContextForTest("caller-user", "ou-caller", "", nil, nil))
@@ -404,13 +408,13 @@ func (suite *ServiceTestSuite) TestPatchGroup_DisplayNameReplace() {
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-		Return(&group.Group{ID: "group-1", Name: "Old"}, (*tidcommon.ServiceError)(nil))
-	mockGroupService.On("UpdateGroup", mock.Anything, "group-1", group.UpdateGroupRequest{Name: "Renamed"}).
-		Return(&group.Group{ID: "group-1", Name: "Renamed"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Old"}, (*tidcommon.ServiceError)(nil))
+	mockGroupService.On("UpdateGroup", mock.Anything, "group-1", tidgroup.UpdateGroupRequest{Name: "Renamed"}).
+		Return(&tidgroup.Group{ID: "group-1", Name: "Renamed"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", true).
-		Return(&group.Group{ID: "group-1", Name: "Renamed"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Renamed"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
-		Return(&group.MemberListResponse{}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.MemberListResponse{}, (*tidcommon.ServiceError)(nil))
 
 	actions := []SCIMGroupPatchAction{
 		{Op: scimPatchOpReplace, Target: scimGroupPatchTargetDisplayName, DisplayName: "Renamed"},
@@ -435,14 +439,14 @@ func (suite *ServiceTestSuite) TestPatchGroup_DisplayNamePreservesGroupOU_WhenCa
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-		Return(&group.Group{ID: "group-1", Name: "Old", OUID: "ou-target"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Old", OUID: "ou-target"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("UpdateGroup", mock.Anything, "group-1",
-		group.UpdateGroupRequest{Name: "Renamed", OUID: "ou-target"}).
-		Return(&group.Group{ID: "group-1", Name: "Renamed", OUID: "ou-target"}, (*tidcommon.ServiceError)(nil))
+		tidgroup.UpdateGroupRequest{Name: "Renamed", OUID: "ou-target"}).
+		Return(&tidgroup.Group{ID: "group-1", Name: "Renamed", OUID: "ou-target"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", true).
-		Return(&group.Group{ID: "group-1", Name: "Renamed", OUID: "ou-target"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Renamed", OUID: "ou-target"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
-		Return(&group.MemberListResponse{}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.MemberListResponse{}, (*tidcommon.ServiceError)(nil))
 
 	callerCtx := security.WithSecurityContextTest(context.Background(),
 		security.NewSecurityContextForTest("caller-user", "ou-caller", "", nil, nil))
@@ -463,14 +467,14 @@ func (suite *ServiceTestSuite) TestPatchGroup_AddMembers() {
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-		Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("AddGroupMembers", mock.Anything, "group-1",
-		[]group.Member{{ID: "user-9", Type: group.MemberTypeUser}}).
-		Return(&group.Group{}, (*tidcommon.ServiceError)(nil))
+		[]tidgroup.Member{{ID: "user-9", Type: tidgroup.MemberTypeUser}}).
+		Return(&tidgroup.Group{}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", true).
-		Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
-		Return(&group.MemberListResponse{Members: []group.Member{{ID: "user-9", Type: group.MemberTypeUser}}},
+		Return(&tidgroup.MemberListResponse{Members: []tidgroup.Member{{ID: "user-9", Type: tidgroup.MemberTypeUser}}},
 			(*tidcommon.ServiceError)(nil))
 
 	actions := []SCIMGroupPatchAction{
@@ -490,11 +494,11 @@ func (suite *ServiceTestSuite) TestPatchGroup_AddMembers_EmptyIsNoOp() {
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-		Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", true).
-		Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
-		Return(&group.MemberListResponse{}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.MemberListResponse{}, (*tidcommon.ServiceError)(nil))
 	// AddGroupMembers deliberately NOT mocked — must not be called for an empty members list.
 
 	actions := []SCIMGroupPatchAction{
@@ -513,19 +517,19 @@ func (suite *ServiceTestSuite) TestPatchGroup_RemoveMember_FilteredMatch() {
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-		Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
-		Return(&group.MemberListResponse{Members: []group.Member{
-			{ID: "user-1", Type: group.MemberTypeUser},
-			{ID: "user-2", Type: group.MemberTypeUser},
+		Return(&tidgroup.MemberListResponse{Members: []tidgroup.Member{
+			{ID: "user-1", Type: tidgroup.MemberTypeUser},
+			{ID: "user-2", Type: tidgroup.MemberTypeUser},
 		}}, (*tidcommon.ServiceError)(nil)).Once()
 	mockGroupService.On("RemoveGroupMembers", mock.Anything, "group-1",
-		[]group.Member{{ID: "user-2", Type: group.MemberTypeUser}}).
-		Return(&group.Group{}, (*tidcommon.ServiceError)(nil))
+		[]tidgroup.Member{{ID: "user-2", Type: tidgroup.MemberTypeUser}}).
+		Return(&tidgroup.Group{}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", true).
-		Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
-		Return(&group.MemberListResponse{Members: []group.Member{{ID: "user-1", Type: group.MemberTypeUser}}},
+		Return(&tidgroup.MemberListResponse{Members: []tidgroup.Member{{ID: "user-1", Type: tidgroup.MemberTypeUser}}},
 			(*tidcommon.ServiceError)(nil)).Once()
 
 	actions := []SCIMGroupPatchAction{
@@ -545,12 +549,12 @@ func (suite *ServiceTestSuite) TestPatchGroup_RemoveMember_FilterNoMatch_NoOp() 
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-		Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
-		Return(&group.MemberListResponse{Members: []group.Member{{ID: "user-1", Type: group.MemberTypeUser}}},
+		Return(&tidgroup.MemberListResponse{Members: []tidgroup.Member{{ID: "user-1", Type: tidgroup.MemberTypeUser}}},
 			(*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", true).
-		Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 	// RemoveGroupMembers deliberately NOT mocked — a filterValue matching nothing must be a no-op.
 
 	actions := []SCIMGroupPatchAction{
@@ -569,20 +573,20 @@ func (suite *ServiceTestSuite) TestPatchGroup_RemoveAllMembers_EmptyFilter() {
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-		Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
-		Return(&group.MemberListResponse{Members: []group.Member{
-			{ID: "user-1", Type: group.MemberTypeUser},
-			{ID: "user-2", Type: group.MemberTypeUser},
+		Return(&tidgroup.MemberListResponse{Members: []tidgroup.Member{
+			{ID: "user-1", Type: tidgroup.MemberTypeUser},
+			{ID: "user-2", Type: tidgroup.MemberTypeUser},
 		}}, (*tidcommon.ServiceError)(nil)).Once()
-	mockGroupService.On("RemoveGroupMembers", mock.Anything, "group-1", []group.Member{
-		{ID: "user-1", Type: group.MemberTypeUser},
-		{ID: "user-2", Type: group.MemberTypeUser},
-	}).Return(&group.Group{}, (*tidcommon.ServiceError)(nil))
+	mockGroupService.On("RemoveGroupMembers", mock.Anything, "group-1", []tidgroup.Member{
+		{ID: "user-1", Type: tidgroup.MemberTypeUser},
+		{ID: "user-2", Type: tidgroup.MemberTypeUser},
+	}).Return(&tidgroup.Group{}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", true).
-		Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
-		Return(&group.MemberListResponse{}, (*tidcommon.ServiceError)(nil)).Once()
+		Return(&tidgroup.MemberListResponse{}, (*tidcommon.ServiceError)(nil)).Once()
 
 	actions := []SCIMGroupPatchAction{
 		{Op: scimPatchOpRemove, Target: scimGroupPatchTargetMembers},
@@ -610,9 +614,9 @@ func (suite *ServiceTestSuite) TestPatchGroup_ReadOnly() {
 			service := newSCIMGroupsService(mockGroupService)
 
 			mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-				Return(&group.Group{ID: "group-1", Name: "Admins", IsReadOnly: true}, (*tidcommon.ServiceError)(nil))
+				Return(&tidgroup.Group{ID: "group-1", Name: "Admins", IsReadOnly: true}, (*tidcommon.ServiceError)(nil))
 			mockGroupService.On("UpdateGroup", mock.Anything, "group-1", mock.Anything).
-				Return((*group.Group)(nil), tc.refusal)
+				Return((*tidgroup.Group)(nil), tc.refusal)
 
 			actions := []SCIMGroupPatchAction{
 				{Op: scimPatchOpReplace, Target: scimGroupPatchTargetDisplayName, DisplayName: "New"},
@@ -632,9 +636,9 @@ func (suite *ServiceTestSuite) TestPatchGroup_RenameRefusedBeforeMembers() {
 	mockGroupService := groupmock.NewGroupServiceInterfaceMock(t)
 	service := newSCIMGroupsService(mockGroupService)
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-		Return(&group.Group{ID: "group-1", Name: "Admins", IsReadOnly: true}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Admins", IsReadOnly: true}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("UpdateGroup", mock.Anything, "group-1", mock.Anything).
-		Return((*group.Group)(nil), &group.ErrorManagedGroup)
+		Return((*tidgroup.Group)(nil), &group.ErrorManagedGroup)
 
 	actions := []SCIMGroupPatchAction{
 		{Op: scimPatchOpAdd, Target: scimGroupPatchTargetMembers, Members: []SCIMGroupMember{{Value: "user-1"}}},
@@ -655,14 +659,14 @@ func (suite *ServiceTestSuite) TestPatchGroup_AddMembersToDeployedGroup() {
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-		Return(&group.Group{ID: "group-1", Name: "Team", IsReadOnly: true}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Team", IsReadOnly: true}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("AddGroupMembers", mock.Anything, "group-1",
-		[]group.Member{{ID: "user-9", Type: group.MemberTypeUser}}).
-		Return(&group.Group{}, (*tidcommon.ServiceError)(nil))
+		[]tidgroup.Member{{ID: "user-9", Type: tidgroup.MemberTypeUser}}).
+		Return(&tidgroup.Group{}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", true).
-		Return(&group.Group{ID: "group-1", Name: "Team", IsReadOnly: true}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Team", IsReadOnly: true}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
-		Return(&group.MemberListResponse{Members: []group.Member{{ID: "user-9", Type: group.MemberTypeUser}}},
+		Return(&tidgroup.MemberListResponse{Members: []tidgroup.Member{{ID: "user-9", Type: tidgroup.MemberTypeUser}}},
 			(*tidcommon.ServiceError)(nil))
 
 	actions := []SCIMGroupPatchAction{
@@ -682,7 +686,7 @@ func (suite *ServiceTestSuite) TestDeleteGroup_Success() {
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-		Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("DeleteGroup", mock.Anything, "group-1").
 		Return((*tidcommon.ServiceError)(nil))
 
@@ -698,7 +702,7 @@ func (suite *ServiceTestSuite) TestDeleteGroup_ReadOnly() {
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-		Return(&group.Group{ID: "group-1", Name: "Admins", IsReadOnly: true}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Admins", IsReadOnly: true}, (*tidcommon.ServiceError)(nil))
 
 	err := service.DeleteGroup(context.Background(), "group-1")
 
@@ -712,7 +716,7 @@ func (suite *ServiceTestSuite) TestDeleteGroup_NotFound() {
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "missing", false).
-		Return((*group.Group)(nil), &group.ErrorGroupNotFound)
+		Return((*tidgroup.Group)(nil), &group.ErrorGroupNotFound)
 
 	err := service.DeleteGroup(context.Background(), "missing")
 
@@ -728,8 +732,8 @@ func (suite *ServiceTestSuite) TestScimMembersToThunderID_GroupTypeCaseInsensiti
 	})
 
 	require.Nil(t, err)
-	require.Equal(t, group.MemberTypeGroup, members[0].Type)
-	require.Equal(t, group.MemberTypeUser, members[1].Type)
+	require.Equal(t, tidgroup.MemberTypeGroup, members[0].Type)
+	require.Equal(t, tidgroup.MemberTypeUser, members[1].Type)
 }
 
 // TestScimMembersToThunderID_AppAndAgentTypes tests Scim Members To Thunder ID for App and Agent Types.
@@ -741,8 +745,8 @@ func (suite *ServiceTestSuite) TestScimMembersToThunderID_AppAndAgentTypes() {
 	})
 
 	require.Nil(t, err)
-	require.Equal(t, group.MemberTypeApp, members[0].Type)
-	require.Equal(t, group.MemberTypeAgent, members[1].Type)
+	require.Equal(t, tidgroup.MemberTypeApp, members[0].Type)
+	require.Equal(t, tidgroup.MemberTypeAgent, members[1].Type)
 }
 
 // TestScimMembersToThunderID_OmittedTypeDefaultsToUser tests Scim Members To Thunder ID for Omitted Type
@@ -754,7 +758,7 @@ func (suite *ServiceTestSuite) TestScimMembersToThunderID_OmittedTypeDefaultsToU
 	})
 
 	require.Nil(t, err)
-	require.Equal(t, group.MemberTypeUser, members[0].Type)
+	require.Equal(t, tidgroup.MemberTypeUser, members[0].Type)
 }
 
 // TestMapGroupServiceErrorToSCIM tests Map Group Service Error To SCIM.
@@ -797,9 +801,9 @@ func (suite *ServiceTestSuite) TestGetGroup_MembersFetchError() {
 	service := newSCIMGroupsService(mockGroupService)
 
 	mockGroupService.On("GetGroup", mock.Anything, "group-1", true).
-		Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+		Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 	mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
-		Return((*group.MemberListResponse)(nil), &group.ErrorGroupNotFound)
+		Return((*tidgroup.MemberListResponse)(nil), &group.ErrorGroupNotFound)
 
 	scimGroup, err := service.GetGroup(context.Background(), "group-1", testBaseURL)
 	require.Nil(t, scimGroup)
@@ -814,7 +818,7 @@ func (suite *ServiceTestSuite) TestReplaceGroup_Errors() {
 		service := newSCIMGroupsService(mockGroupService)
 
 		mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-			Return((*group.Group)(nil), &group.ErrorGroupNotFound)
+			Return((*tidgroup.Group)(nil), &group.ErrorGroupNotFound)
 
 		scimGroup, err := service.ReplaceGroup(context.Background(), "group-1", "New Team", nil, testBaseURL)
 		require.Nil(t, scimGroup)
@@ -826,9 +830,9 @@ func (suite *ServiceTestSuite) TestReplaceGroup_Errors() {
 		service := newSCIMGroupsService(mockGroupService)
 
 		mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-			Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+			Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 		mockGroupService.On("UpdateGroup", mock.Anything, "group-1", mock.Anything).
-			Return((*group.Group)(nil), &group.ErrorGroupNotFound)
+			Return((*tidgroup.Group)(nil), &group.ErrorGroupNotFound)
 
 		scimGroup, err := service.ReplaceGroup(context.Background(), "group-1", "New Team", nil, testBaseURL)
 		require.Nil(t, scimGroup)
@@ -844,7 +848,7 @@ func (suite *ServiceTestSuite) TestPatchGroup_ApplyErrors() {
 		service := newSCIMGroupsService(mockGroupService)
 
 		mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-			Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+			Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 
 		actions := []SCIMGroupPatchAction{
 			{Op: scimPatchOpAdd, Target: scimGroupPatchTargetMembers,
@@ -860,9 +864,9 @@ func (suite *ServiceTestSuite) TestPatchGroup_ApplyErrors() {
 		service := newSCIMGroupsService(mockGroupService)
 
 		mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-			Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+			Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 		mockGroupService.On("AddGroupMembers", mock.Anything, "group-1", mock.Anything).
-			Return((*group.Group)(nil), &group.ErrorGroupNotFound)
+			Return((*tidgroup.Group)(nil), &group.ErrorGroupNotFound)
 
 		actions := []SCIMGroupPatchAction{
 			{Op: scimPatchOpAdd, Target: scimGroupPatchTargetMembers,
@@ -882,7 +886,7 @@ func (suite *ServiceTestSuite) TestPatchGroup_ReplaceOpErrors() {
 		service := newSCIMGroupsService(mockGroupService)
 
 		mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-			Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+			Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 
 		actions := []SCIMGroupPatchAction{
 			{Op: scimPatchOpReplace, Target: scimGroupPatchTargetMembers,
@@ -898,9 +902,9 @@ func (suite *ServiceTestSuite) TestPatchGroup_ReplaceOpErrors() {
 		service := newSCIMGroupsService(mockGroupService)
 
 		mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-			Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+			Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 		mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, false).
-			Return((*group.MemberListResponse)(nil), &group.ErrorGroupNotFound)
+			Return((*tidgroup.MemberListResponse)(nil), &group.ErrorGroupNotFound)
 
 		actions := []SCIMGroupPatchAction{
 			{Op: scimPatchOpReplace, Target: scimGroupPatchTargetMembers,
@@ -916,14 +920,14 @@ func (suite *ServiceTestSuite) TestPatchGroup_ReplaceOpErrors() {
 		service := newSCIMGroupsService(mockGroupService)
 
 		mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-			Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+			Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 		mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, false).
-			Return(&group.MemberListResponse{
+			Return(&tidgroup.MemberListResponse{
 				TotalResults: 1,
-				Members:      []group.Member{{ID: "user-1", Type: group.MemberTypeUser}},
+				Members:      []tidgroup.Member{{ID: "user-1", Type: tidgroup.MemberTypeUser}},
 			}, (*tidcommon.ServiceError)(nil))
 		mockGroupService.On("RemoveGroupMembers", mock.Anything, "group-1", mock.Anything).
-			Return((*group.Group)(nil), &group.ErrorGroupNotFound)
+			Return((*tidgroup.Group)(nil), &group.ErrorGroupNotFound)
 
 		actions := []SCIMGroupPatchAction{
 			{Op: scimPatchOpReplace, Target: scimGroupPatchTargetMembers,
@@ -939,11 +943,11 @@ func (suite *ServiceTestSuite) TestPatchGroup_ReplaceOpErrors() {
 		service := newSCIMGroupsService(mockGroupService)
 
 		mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-			Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+			Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 		mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, false).
-			Return(&group.MemberListResponse{}, (*tidcommon.ServiceError)(nil))
+			Return(&tidgroup.MemberListResponse{}, (*tidcommon.ServiceError)(nil))
 		mockGroupService.On("AddGroupMembers", mock.Anything, "group-1", mock.Anything).
-			Return((*group.Group)(nil), &group.ErrorGroupNotFound)
+			Return((*tidgroup.Group)(nil), &group.ErrorGroupNotFound)
 
 		actions := []SCIMGroupPatchAction{
 			{Op: scimPatchOpReplace, Target: scimGroupPatchTargetMembers,
@@ -963,9 +967,9 @@ func (suite *ServiceTestSuite) TestPatchGroup_RemoveOpErrors() {
 		service := newSCIMGroupsService(mockGroupService)
 
 		mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-			Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+			Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 		mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
-			Return((*group.MemberListResponse)(nil), &group.ErrorGroupNotFound)
+			Return((*tidgroup.MemberListResponse)(nil), &group.ErrorGroupNotFound)
 
 		actions := []SCIMGroupPatchAction{
 			{Op: scimPatchOpRemove, Target: scimGroupPatchTargetMembers, FilterValue: "user-1"},
@@ -980,14 +984,14 @@ func (suite *ServiceTestSuite) TestPatchGroup_RemoveOpErrors() {
 		service := newSCIMGroupsService(mockGroupService)
 
 		mockGroupService.On("GetGroup", mock.Anything, "group-1", false).
-			Return(&group.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
+			Return(&tidgroup.Group{ID: "group-1", Name: "Team"}, (*tidcommon.ServiceError)(nil))
 		mockGroupService.On("GetGroupMembers", mock.Anything, "group-1", serverconst.MaxPageSize, 0, true).
-			Return(&group.MemberListResponse{
+			Return(&tidgroup.MemberListResponse{
 				TotalResults: 1,
-				Members:      []group.Member{{ID: "user-1", Type: group.MemberTypeUser}},
+				Members:      []tidgroup.Member{{ID: "user-1", Type: tidgroup.MemberTypeUser}},
 			}, (*tidcommon.ServiceError)(nil))
 		mockGroupService.On("RemoveGroupMembers", mock.Anything, "group-1", mock.Anything).
-			Return((*group.Group)(nil), &group.ErrorGroupNotFound)
+			Return((*tidgroup.Group)(nil), &group.ErrorGroupNotFound)
 
 		actions := []SCIMGroupPatchAction{
 			{Op: scimPatchOpRemove, Target: scimGroupPatchTargetMembers, FilterValue: "user-1"},

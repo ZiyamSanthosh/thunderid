@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"strings"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"gopkg.in/yaml.v3"
@@ -16,7 +18,6 @@ import (
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/log"
-	"github.com/thunder-id/thunderid/internal/system/utils"
 )
 
 const (
@@ -99,7 +100,7 @@ func (e *groupExporter) GetResourceByID(
 // ValidateResource validates a group resource.
 func (e *groupExporter) ValidateResource(ctx context.Context,
 	resource interface{}, id string, logger *log.Logger,
-) (string, *declarativeresource.ExportError) {
+) (string, *tidservices.ExportError) {
 	grp, ok := resource.(*groupDeclarativeResource)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(resourceTypeGroup, id)
@@ -117,10 +118,10 @@ func (e *groupExporter) ValidateResource(ctx context.Context,
 func (e *groupExporter) getAllGroupMembers(
 	ctx context.Context,
 	groupID string,
-) ([]Member, *tidcommon.ServiceError) {
+) ([]tidgroup.Member, *tidcommon.ServiceError) {
 	offset := 0
 	limit := serverconst.MaxPageSize
-	var members []Member
+	var members []tidgroup.Member
 
 	for {
 		page, err := e.service.GetGroupMembers(ctx, groupID, limit, offset, false)
@@ -129,7 +130,7 @@ func (e *groupExporter) getAllGroupMembers(
 		}
 
 		for _, m := range page.Members {
-			members = append(members, Member{
+			members = append(members, tidgroup.Member{
 				ID:   m.ID,
 				Type: m.Type,
 			})
@@ -153,7 +154,7 @@ const groupMembersPart = "members"
 func (e *groupExporter) ViewResource(_ context.Context, document *yaml.Node) (interface{}, error) {
 	return declarativeresource.DecodeView(document, func(exported *groupDeclarativeResource) (
 		interface{}, error) {
-		return &Group{
+		return &tidgroup.Group{
 			ID:          exported.ID,
 			Name:        exported.Name,
 			Description: exported.Description,
@@ -171,14 +172,14 @@ func (e *groupExporter) ViewResourceParts(_ context.Context, document *yaml.Node
 		map[string]interface{}, error) {
 		members := exported.Members
 		if members == nil {
-			members = []Member{}
+			members = []tidgroup.Member{}
 		}
-		return map[string]interface{}{groupMembersPart: &MemberListResponse{
+		return map[string]interface{}{groupMembersPart: &tidgroup.MemberListResponse{
 			TotalResults: len(members),
 			StartIndex:   1,
 			Count:        len(members),
 			Members:      members,
-			Links:        []utils.Link{},
+			Links:        []tidservices.Link{},
 		}}, nil
 	})
 }
@@ -193,13 +194,13 @@ func (e *groupExporter) GetResourceRules() *declarativeresource.ResourceRules {
 
 // groupDeclarativeResource represents a group as serialized in YAML for export/import.
 type groupDeclarativeResource struct {
-	ID          string   `yaml:"id"`
-	Name        string   `yaml:"name"`
-	Description string   `yaml:"description,omitempty"`
-	OUID        string   `yaml:"ouId,omitempty"`
-	OUHandle    string   `yaml:"ouHandle,omitempty"`
-	ProjectID   string   `yaml:"projectId,omitempty"`
-	Members     []Member `yaml:"members,omitempty"`
+	ID          string            `yaml:"id"`
+	Name        string            `yaml:"name"`
+	Description string            `yaml:"description,omitempty"`
+	OUID        string            `yaml:"ouId,omitempty"`
+	OUHandle    string            `yaml:"ouHandle,omitempty"`
+	ProjectID   string            `yaml:"projectId,omitempty"`
+	Members     []tidgroup.Member `yaml:"members,omitempty"`
 }
 
 // loadDeclarativeResources loads immutable group resources from YAML files into the file store.
@@ -253,7 +254,7 @@ func parseToGroup(data []byte) (*groupDeclarativeResource, error) {
 	// Translate public 'user'/'app'/'agent' member types to the internal 'entity' type.
 	for i, m := range grp.Members {
 		if m.Type.IsEntityType() {
-			grp.Members[i].Type = memberTypeEntity
+			grp.Members[i].Type = tidgroup.MemberTypeEntity
 		}
 	}
 

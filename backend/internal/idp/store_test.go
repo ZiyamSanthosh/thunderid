@@ -10,7 +10,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -69,14 +68,14 @@ func (s *IDPStoreTestSuite) TestNewIDPStore() {
 
 // TestCreateIdentityProvider_Success tests successful IDP creation
 func (s *IDPStoreTestSuite) TestCreateIdentityProvider_Success() {
-	prop, _ := cmodels.NewProperty("client_id", "test-client", false)
+	prop, _ := providers.NewProperty("client_id", "test-client", false)
 	idp := providers.IDPDTO{
 		ID:          "idp-123",
 		Name:        "Test IDP",
 		Description: "Test Description",
 		Type:        providers.IDPTypeOIDC,
 		OUID:        "ou-1",
-		Properties:  []cmodels.Property{*prop},
+		Properties:  []providers.Property{*prop},
 	}
 
 	s.mockDBProvider.On("GetConfigDBClient").Return(s.mockDBClient, nil)
@@ -99,7 +98,7 @@ func (s *IDPStoreTestSuite) TestCreateIdentityProvider_NoProperties() {
 		Description: "Test Description",
 		Type:        providers.IDPTypeOIDC,
 		OUID:        "ou-1",
-		Properties:  []cmodels.Property{},
+		Properties:  []providers.Property{},
 	}
 
 	s.mockDBProvider.On("GetConfigDBClient").Return(s.mockDBClient, nil)
@@ -470,7 +469,7 @@ func (s *IDPStoreTestSuite) TestUpdateIdentityProvider_Success() {
 		Name:        "Updated IDP",
 		Description: "Updated Description",
 		Type:        providers.IDPTypeOIDC,
-		Properties:  []cmodels.Property{},
+		Properties:  []providers.Property{},
 	}
 
 	s.mockDBProvider.On("GetConfigDBClient").Return(s.mockDBClient, nil)
@@ -486,13 +485,13 @@ func (s *IDPStoreTestSuite) TestUpdateIdentityProvider_Success() {
 
 // TestUpdateIdentityProvider_WithProperties tests IDP update with properties
 func (s *IDPStoreTestSuite) TestUpdateIdentityProvider_WithProperties() {
-	prop, _ := cmodels.NewProperty("client_id", "test", false)
+	prop, _ := providers.NewProperty("client_id", "test", false)
 	idp := &providers.IDPDTO{
 		ID:          "idp-123",
 		Name:        "Updated IDP",
 		Description: "Updated Description",
 		Type:        providers.IDPTypeOIDC,
-		Properties:  []cmodels.Property{*prop},
+		Properties:  []providers.Property{*prop},
 	}
 
 	s.mockDBProvider.On("GetConfigDBClient").Return(s.mockDBClient, nil)

@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
@@ -44,7 +45,7 @@ func (th *themeMgtHandler) HandleThemeListRequest(w http.ResponseWriter, r *http
 	}
 
 	// An empty projectId= still lists by project, and so returns no themes rather than every theme.
-	var themeList *ThemeList
+	var themeList *tidtheme.ThemeList
 	if query := r.URL.Query(); query.Has(projectIDQueryParam) {
 		themeList, svcErr = th.themeMgtService.GetThemeListByProject(
 			ctx, sysutils.SanitizeString(query.Get(projectIDQueryParam)), limit, offset)
@@ -98,7 +99,7 @@ func (th *themeMgtHandler) HandleThemePostRequest(w http.ResponseWriter, r *http
 		return
 	}
 
-	createdTheme, svcErr := th.themeMgtService.CreateTheme(ctx, CreateThemeRequestWithID{
+	createdTheme, svcErr := th.themeMgtService.CreateTheme(ctx, tidtheme.CreateThemeRequestWithID{
 		Handle:      createRequest.Handle,
 		DisplayName: createRequest.DisplayName,
 		Description: createRequest.Description,
@@ -110,7 +111,7 @@ func (th *themeMgtHandler) HandleThemePostRequest(w http.ResponseWriter, r *http
 		return
 	}
 
-	themeResponse := Theme{
+	themeResponse := tidtheme.Theme{
 		ID:          createdTheme.ID,
 		Handle:      createdTheme.Handle,
 		DisplayName: createdTheme.DisplayName,
@@ -146,7 +147,7 @@ func (th *themeMgtHandler) HandleThemeGetRequest(w http.ResponseWriter, r *http.
 func (th *themeMgtHandler) HandleThemePutRequest(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := r.PathValue("id")
-	updateRequest, err := sysutils.DecodeJSONBody[UpdateThemeRequest](r)
+	updateRequest, err := sysutils.DecodeJSONBody[tidtheme.UpdateThemeRequest](r)
 	if err != nil {
 		handleError(ctx, w, &ErrorInvalidThemeData)
 		return
@@ -159,7 +160,7 @@ func (th *themeMgtHandler) HandleThemePutRequest(w http.ResponseWriter, r *http.
 		return
 	}
 
-	themeResponse := Theme{
+	themeResponse := tidtheme.Theme{
 		ID:          updatedTheme.ID,
 		Handle:      updatedTheme.Handle,
 		DisplayName: updatedTheme.DisplayName,
@@ -237,7 +238,7 @@ func parsePaginationParams(query url.Values) (int, int, *tidcommon.ServiceError)
 }
 
 // toHTTPLinks converts service layer Links to HTTP LinkResponses.
-func toHTTPLinks(links []Link) []LinkResponse {
+func toHTTPLinks(links []tidtheme.Link) []LinkResponse {
 	httpLinks := make([]LinkResponse, len(links))
 	for i, link := range links {
 		httpLinks[i] = LinkResponse(link)
@@ -267,8 +268,8 @@ func handleError(ctx context.Context, w http.ResponseWriter, svcErr *tidcommon.S
 }
 
 // toThemeGetResponse builds the body a read of a theme returns.
-func toThemeGetResponse(theme *Theme) Theme {
-	return Theme{
+func toThemeGetResponse(theme *tidtheme.Theme) tidtheme.Theme {
+	return tidtheme.Theme{
 		ID:          theme.ID,
 		Handle:      theme.Handle,
 		DisplayName: theme.DisplayName,

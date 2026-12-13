@@ -9,6 +9,7 @@ import (
 	"time"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -322,7 +323,7 @@ func (_c *entityStateProviderMock_ClearOwnerSuspension_Call) RunAndReturn(run fu
 }
 
 // ClearSuspension provides a mock function for the type entityStateProviderMock
-func (_mock *entityStateProviderMock) ClearSuspension(ctx context.Context, entityID string, hold *AccountHold, suspendedAt string) (bool, error) {
+func (_mock *entityStateProviderMock) ClearSuspension(ctx context.Context, entityID string, hold *governance.AccountHold, suspendedAt string) (bool, error) {
 	ret := _mock.Called(ctx, entityID, hold, suspendedAt)
 
 	if len(ret) == 0 {
@@ -331,15 +332,15 @@ func (_mock *entityStateProviderMock) ClearSuspension(ctx context.Context, entit
 
 	var r0 bool
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *AccountHold, string) (bool, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *governance.AccountHold, string) (bool, error)); ok {
 		return returnFunc(ctx, entityID, hold, suspendedAt)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *AccountHold, string) bool); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *governance.AccountHold, string) bool); ok {
 		r0 = returnFunc(ctx, entityID, hold, suspendedAt)
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *AccountHold, string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *governance.AccountHold, string) error); ok {
 		r1 = returnFunc(ctx, entityID, hold, suspendedAt)
 	} else {
 		r1 = ret.Error(1)
@@ -355,13 +356,13 @@ type entityStateProviderMock_ClearSuspension_Call struct {
 // ClearSuspension is a helper method to define mock.On call
 //   - ctx context.Context
 //   - entityID string
-//   - hold *AccountHold
+//   - hold *governance.AccountHold
 //   - suspendedAt string
 func (_e *entityStateProviderMock_Expecter) ClearSuspension(ctx any, entityID any, hold any, suspendedAt any) *entityStateProviderMock_ClearSuspension_Call {
 	return &entityStateProviderMock_ClearSuspension_Call{Call: _e.mock.On("ClearSuspension", ctx, entityID, hold, suspendedAt)}
 }
 
-func (_c *entityStateProviderMock_ClearSuspension_Call) Run(run func(ctx context.Context, entityID string, hold *AccountHold, suspendedAt string)) *entityStateProviderMock_ClearSuspension_Call {
+func (_c *entityStateProviderMock_ClearSuspension_Call) Run(run func(ctx context.Context, entityID string, hold *governance.AccountHold, suspendedAt string)) *entityStateProviderMock_ClearSuspension_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -371,9 +372,9 @@ func (_c *entityStateProviderMock_ClearSuspension_Call) Run(run func(ctx context
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 *AccountHold
+		var arg2 *governance.AccountHold
 		if args[2] != nil {
-			arg2 = args[2].(*AccountHold)
+			arg2 = args[2].(*governance.AccountHold)
 		}
 		var arg3 string
 		if args[3] != nil {
@@ -394,13 +395,13 @@ func (_c *entityStateProviderMock_ClearSuspension_Call) Return(b bool, err error
 	return _c
 }
 
-func (_c *entityStateProviderMock_ClearSuspension_Call) RunAndReturn(run func(ctx context.Context, entityID string, hold *AccountHold, suspendedAt string) (bool, error)) *entityStateProviderMock_ClearSuspension_Call {
+func (_c *entityStateProviderMock_ClearSuspension_Call) RunAndReturn(run func(ctx context.Context, entityID string, hold *governance.AccountHold, suspendedAt string) (bool, error)) *entityStateProviderMock_ClearSuspension_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // FormLock provides a mock function for the type entityStateProviderMock
-func (_mock *entityStateProviderMock) FormLock(ctx context.Context, entityID string, method providers.AuthenticationMethod, observed LockEntry, episode LockEpisode, now time.Time) (bool, error) {
+func (_mock *entityStateProviderMock) FormLock(ctx context.Context, entityID string, method providers.AuthenticationMethod, observed governance.LockEntry, episode governance.LockEpisode, now time.Time) (bool, error) {
 	ret := _mock.Called(ctx, entityID, method, observed, episode, now)
 
 	if len(ret) == 0 {
@@ -409,15 +410,15 @@ func (_mock *entityStateProviderMock) FormLock(ctx context.Context, entityID str
 
 	var r0 bool
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AuthenticationMethod, LockEntry, LockEpisode, time.Time) (bool, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AuthenticationMethod, governance.LockEntry, governance.LockEpisode, time.Time) (bool, error)); ok {
 		return returnFunc(ctx, entityID, method, observed, episode, now)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AuthenticationMethod, LockEntry, LockEpisode, time.Time) bool); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AuthenticationMethod, governance.LockEntry, governance.LockEpisode, time.Time) bool); ok {
 		r0 = returnFunc(ctx, entityID, method, observed, episode, now)
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, providers.AuthenticationMethod, LockEntry, LockEpisode, time.Time) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, providers.AuthenticationMethod, governance.LockEntry, governance.LockEpisode, time.Time) error); ok {
 		r1 = returnFunc(ctx, entityID, method, observed, episode, now)
 	} else {
 		r1 = ret.Error(1)
@@ -434,14 +435,14 @@ type entityStateProviderMock_FormLock_Call struct {
 //   - ctx context.Context
 //   - entityID string
 //   - method providers.AuthenticationMethod
-//   - observed LockEntry
-//   - episode LockEpisode
+//   - observed governance.LockEntry
+//   - episode governance.LockEpisode
 //   - now time.Time
 func (_e *entityStateProviderMock_Expecter) FormLock(ctx any, entityID any, method any, observed any, episode any, now any) *entityStateProviderMock_FormLock_Call {
 	return &entityStateProviderMock_FormLock_Call{Call: _e.mock.On("FormLock", ctx, entityID, method, observed, episode, now)}
 }
 
-func (_c *entityStateProviderMock_FormLock_Call) Run(run func(ctx context.Context, entityID string, method providers.AuthenticationMethod, observed LockEntry, episode LockEpisode, now time.Time)) *entityStateProviderMock_FormLock_Call {
+func (_c *entityStateProviderMock_FormLock_Call) Run(run func(ctx context.Context, entityID string, method providers.AuthenticationMethod, observed governance.LockEntry, episode governance.LockEpisode, now time.Time)) *entityStateProviderMock_FormLock_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -455,13 +456,13 @@ func (_c *entityStateProviderMock_FormLock_Call) Run(run func(ctx context.Contex
 		if args[2] != nil {
 			arg2 = args[2].(providers.AuthenticationMethod)
 		}
-		var arg3 LockEntry
+		var arg3 governance.LockEntry
 		if args[3] != nil {
-			arg3 = args[3].(LockEntry)
+			arg3 = args[3].(governance.LockEntry)
 		}
-		var arg4 LockEpisode
+		var arg4 governance.LockEpisode
 		if args[4] != nil {
-			arg4 = args[4].(LockEpisode)
+			arg4 = args[4].(governance.LockEpisode)
 		}
 		var arg5 time.Time
 		if args[5] != nil {
@@ -484,7 +485,7 @@ func (_c *entityStateProviderMock_FormLock_Call) Return(b bool, err error) *enti
 	return _c
 }
 
-func (_c *entityStateProviderMock_FormLock_Call) RunAndReturn(run func(ctx context.Context, entityID string, method providers.AuthenticationMethod, observed LockEntry, episode LockEpisode, now time.Time) (bool, error)) *entityStateProviderMock_FormLock_Call {
+func (_c *entityStateProviderMock_FormLock_Call) RunAndReturn(run func(ctx context.Context, entityID string, method providers.AuthenticationMethod, observed governance.LockEntry, episode governance.LockEpisode, now time.Time) (bool, error)) *entityStateProviderMock_FormLock_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -558,23 +559,23 @@ func (_c *entityStateProviderMock_GetEntityProfile_Call) RunAndReturn(run func(c
 }
 
 // GetGovernedEntity provides a mock function for the type entityStateProviderMock
-func (_mock *entityStateProviderMock) GetGovernedEntity(ctx context.Context, entityID string, seedMissing bool) (*GovernedEntity, error) {
+func (_mock *entityStateProviderMock) GetGovernedEntity(ctx context.Context, entityID string, seedMissing bool) (*governance.GovernedEntity, error) {
 	ret := _mock.Called(ctx, entityID, seedMissing)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGovernedEntity")
 	}
 
-	var r0 *GovernedEntity
+	var r0 *governance.GovernedEntity
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) (*GovernedEntity, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) (*governance.GovernedEntity, error)); ok {
 		return returnFunc(ctx, entityID, seedMissing)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) *GovernedEntity); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) *governance.GovernedEntity); ok {
 		r0 = returnFunc(ctx, entityID, seedMissing)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*GovernedEntity)
+			r0 = ret.Get(0).(*governance.GovernedEntity)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, bool) error); ok {
@@ -621,34 +622,34 @@ func (_c *entityStateProviderMock_GetGovernedEntity_Call) Run(run func(ctx conte
 	return _c
 }
 
-func (_c *entityStateProviderMock_GetGovernedEntity_Call) Return(governedEntity *GovernedEntity, err error) *entityStateProviderMock_GetGovernedEntity_Call {
+func (_c *entityStateProviderMock_GetGovernedEntity_Call) Return(governedEntity *governance.GovernedEntity, err error) *entityStateProviderMock_GetGovernedEntity_Call {
 	_c.Call.Return(governedEntity, err)
 	return _c
 }
 
-func (_c *entityStateProviderMock_GetGovernedEntity_Call) RunAndReturn(run func(ctx context.Context, entityID string, seedMissing bool) (*GovernedEntity, error)) *entityStateProviderMock_GetGovernedEntity_Call {
+func (_c *entityStateProviderMock_GetGovernedEntity_Call) RunAndReturn(run func(ctx context.Context, entityID string, seedMissing bool) (*governance.GovernedEntity, error)) *entityStateProviderMock_GetGovernedEntity_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // IncrementFailure provides a mock function for the type entityStateProviderMock
-func (_mock *entityStateProviderMock) IncrementFailure(ctx context.Context, entityID string, method providers.AuthenticationMethod, now time.Time, windowStart time.Time) (LockEntry, bool, error) {
+func (_mock *entityStateProviderMock) IncrementFailure(ctx context.Context, entityID string, method providers.AuthenticationMethod, now time.Time, windowStart time.Time) (governance.LockEntry, bool, error) {
 	ret := _mock.Called(ctx, entityID, method, now, windowStart)
 
 	if len(ret) == 0 {
 		panic("no return value specified for IncrementFailure")
 	}
 
-	var r0 LockEntry
+	var r0 governance.LockEntry
 	var r1 bool
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AuthenticationMethod, time.Time, time.Time) (LockEntry, bool, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AuthenticationMethod, time.Time, time.Time) (governance.LockEntry, bool, error)); ok {
 		return returnFunc(ctx, entityID, method, now, windowStart)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AuthenticationMethod, time.Time, time.Time) LockEntry); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AuthenticationMethod, time.Time, time.Time) governance.LockEntry); ok {
 		r0 = returnFunc(ctx, entityID, method, now, windowStart)
 	} else {
-		r0 = ret.Get(0).(LockEntry)
+		r0 = ret.Get(0).(governance.LockEntry)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, providers.AuthenticationMethod, time.Time, time.Time) bool); ok {
 		r1 = returnFunc(ctx, entityID, method, now, windowStart)
@@ -711,12 +712,12 @@ func (_c *entityStateProviderMock_IncrementFailure_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *entityStateProviderMock_IncrementFailure_Call) Return(lockEntry LockEntry, b bool, err error) *entityStateProviderMock_IncrementFailure_Call {
+func (_c *entityStateProviderMock_IncrementFailure_Call) Return(lockEntry governance.LockEntry, b bool, err error) *entityStateProviderMock_IncrementFailure_Call {
 	_c.Call.Return(lockEntry, b, err)
 	return _c
 }
 
-func (_c *entityStateProviderMock_IncrementFailure_Call) RunAndReturn(run func(ctx context.Context, entityID string, method providers.AuthenticationMethod, now time.Time, windowStart time.Time) (LockEntry, bool, error)) *entityStateProviderMock_IncrementFailure_Call {
+func (_c *entityStateProviderMock_IncrementFailure_Call) RunAndReturn(run func(ctx context.Context, entityID string, method providers.AuthenticationMethod, now time.Time, windowStart time.Time) (governance.LockEntry, bool, error)) *entityStateProviderMock_IncrementFailure_Call {
 	_c.Call.Return(run)
 	return _c
 }

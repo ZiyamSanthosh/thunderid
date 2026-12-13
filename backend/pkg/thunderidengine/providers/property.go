@@ -1,27 +1,22 @@
-// Copyright 2025 The ThunderID Authors
+// Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package cmodels provides common data models used across server modules.
-package cmodels
+package providers
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-
-	kmprovider "github.com/thunder-id/thunderid/internal/system/kmprovider/common"
 )
 
-// configCryptoProvider is injected once during application startup via
-// SetConfigCryptoProvider. cmodels cannot import the kmprovider/defaultkm package directly
-// to obtain it, since that package depends on cmodels and would create an import cycle.
-var configCryptoProvider kmprovider.ConfigCryptoProvider
+// configCryptoProvider is injected once during application startup via SetConfigCryptoProvider.
+var configCryptoProvider ConfigCryptoProvider
 
 // SetConfigCryptoProvider sets the ConfigCryptoProvider used to encrypt and decrypt secret
-// property values. It must be called once during application startup before any secret
-// Property is created or read.
-func SetConfigCryptoProvider(provider kmprovider.ConfigCryptoProvider) {
+// property values. ThunderID calls it once during startup, before any secret Property is
+// created or read; a host does not need to call it.
+func SetConfigCryptoProvider(provider ConfigCryptoProvider) {
 	configCryptoProvider = provider
 }
 

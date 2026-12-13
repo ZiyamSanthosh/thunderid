@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 )
 
 // ContainmentTestSuite covers member comparison for the three field kinds, including the prefix
@@ -131,7 +133,7 @@ func set(v ...string) *[]string {
 }
 
 // unconstrained is the open rule an owner starts from for an editable field.
-var unconstrained = OverlayRule{Editable: true}
+var unconstrained = tidsharing.OverlayRule{Editable: true}
 
 // validate checks a rule against itself, independent of any parent.
 func (s *OverlayTestSuite) TestValidateRule() {
@@ -139,21 +141,25 @@ func (s *OverlayTestSuite) TestValidateRule() {
 
 	tests := []struct {
 		name string
-		rule OverlayRule
+		rule tidsharing.OverlayRule
 		want error
 	}{
-		{"open rule", OverlayRule{Editable: true}, nil},
-		{"pinned rule", OverlayRule{Editable: false, Value: set("a")}, nil},
-		{"menu", OverlayRule{Editable: true, AllowedValues: set("a", "b")}, nil},
-		{"seeded and bounded", OverlayRule{Editable: true, Value: set("a"), AllowedValues: set("a", "b")}, nil},
+		{"open rule", tidsharing.OverlayRule{Editable: true}, nil},
+		{"pinned rule", tidsharing.OverlayRule{Editable: false, Value: set("a")}, nil},
+		{"menu", tidsharing.OverlayRule{Editable: true, AllowedValues: set("a", "b")}, nil},
+		{
+			"seeded and bounded",
+			tidsharing.OverlayRule{Editable: true, Value: set("a"), AllowedValues: set("a", "b")},
+			nil,
+		},
 		{
 			"a menu nobody may choose from is an authoring mistake",
-			OverlayRule{Editable: false, AllowedValues: set("a")},
+			tidsharing.OverlayRule{Editable: false, AllowedValues: set("a")},
 			errPinnedWithAllowed,
 		},
 		{
 			"value outside its own allowed set",
-			OverlayRule{Editable: true, Value: set("c"), AllowedValues: set("a", "b")},
+			tidsharing.OverlayRule{Editable: true, Value: set("c"), AllowedValues: set("a", "b")},
 			errValueOutsideAllowed,
 		},
 	}
@@ -169,13 +175,13 @@ func (s *OverlayTestSuite) TestNarrowEditable() {
 	c := newContainment(FieldReferenceSet, "")
 
 	s.Run("false narrows true", func() {
-		got, err := c.narrow(OverlayRule{Editable: true}, OverlayRule{Editable: false})
+		got, err := c.narrow(tidsharing.OverlayRule{Editable: true}, tidsharing.OverlayRule{Editable: false})
 		s.Require().NoError(err)
 		s.False(got.Editable)
 	})
 
 	s.Run("true cannot be handed on by an initiator holding false", func() {
-		_, err := c.narrow(OverlayRule{Editable: false}, OverlayRule{Editable: true})
+		_, err := c.narrow(tidsharing.OverlayRule{Editable: false}, tidsharing.OverlayRule{Editable: true})
 		s.ErrorIs(err, errWidens)
 	})
 }
@@ -187,8 +193,8 @@ func (s *OverlayTestSuite) TestNarrowAllowedValues() {
 
 	s.Run("a subset is accepted", func() {
 		got, err := c.narrow(
-			OverlayRule{Editable: true, AllowedValues: set("a", "b", "c")},
-			OverlayRule{Editable: true, AllowedValues: set("a", "b")},
+			tidsharing.OverlayRule{Editable: true, AllowedValues: set("a", "b", "c")},
+			tidsharing.OverlayRule{Editable: true, AllowedValues: set("a", "b")},
 		)
 		s.Require().NoError(err)
 		s.Equal([]string{"a", "b"}, *got.AllowedValues)
@@ -196,8 +202,8 @@ func (s *OverlayTestSuite) TestNarrowAllowedValues() {
 
 	s.Run("a superset widens", func() {
 		_, err := c.narrow(
-			OverlayRule{Editable: true, AllowedValues: set("a")},
-			OverlayRule{Editable: true, AllowedValues: set("a", "b")},
+			tidsharing.OverlayRule{Editable: true, AllowedValues: set("a")},
+			tidsharing.OverlayRule{Editable: true, AllowedValues: set("a", "b")},
 		)
 		s.ErrorIs(err, errWidens)
 	})
@@ -205,7 +211,7 @@ func (s *OverlayTestSuite) TestNarrowAllowedValues() {
 	// This is the case that makes the pointer types necessary: omitted on the child must inherit
 	// the parent's bound, not silently reopen the field.
 	s.Run("omitted on the child inherits the parent bound", func() {
-		got, err := c.narrow(OverlayRule{Editable: true, AllowedValues: set("a")}, unconstrained)
+		got, err := c.narrow(tidsharing.OverlayRule{Editable: true, AllowedValues: set("a")}, unconstrained)
 		s.Require().NoError(err)
 		s.Require().NotNil(got.AllowedValues)
 		s.Equal([]string{"a"}, *got.AllowedValues)
@@ -214,15 +220,15 @@ func (s *OverlayTestSuite) TestNarrowAllowedValues() {
 	// The opposite of the above: explicitly empty permits nothing and must survive the fold.
 	s.Run("explicitly empty on the child permits nothing", func() {
 		got, err := c.narrow(
-			OverlayRule{Editable: true, AllowedValues: set("a")},
-			OverlayRule{Editable: true, AllowedValues: set()})
+			tidsharing.OverlayRule{Editable: true, AllowedValues: set("a")},
+			tidsharing.OverlayRule{Editable: true, AllowedValues: set()})
 		s.Require().NoError(err)
 		s.Require().NotNil(got.AllowedValues)
 		s.Empty(*got.AllowedValues)
 	})
 
 	s.Run("an unconstrained parent accepts any child bound", func() {
-		got, err := c.narrow(unconstrained, OverlayRule{Editable: true, AllowedValues: set("a")})
+		got, err := c.narrow(unconstrained, tidsharing.OverlayRule{Editable: true, AllowedValues: set("a")})
 		s.Require().NoError(err)
 		s.Equal([]string{"a"}, *got.AllowedValues)
 	})
@@ -235,8 +241,8 @@ func (s *OverlayTestSuite) TestNarrowValueUsesKindContainment() {
 
 	s.Run("a descendant path is within an ancestor path", func() {
 		got, err := c.narrow(
-			OverlayRule{Editable: false, Value: set("billing")},
-			OverlayRule{Editable: false, Value: set("billing:invoice")},
+			tidsharing.OverlayRule{Editable: false, Value: set("billing")},
+			tidsharing.OverlayRule{Editable: false, Value: set("billing:invoice")},
 		)
 		s.Require().NoError(err)
 		s.Equal([]string{"billing:invoice"}, *got.Value)
@@ -244,8 +250,8 @@ func (s *OverlayTestSuite) TestNarrowValueUsesKindContainment() {
 
 	s.Run("a sibling path widens", func() {
 		_, err := c.narrow(
-			OverlayRule{Editable: false, Value: set("billing")},
-			OverlayRule{Editable: false, Value: set("bookings")},
+			tidsharing.OverlayRule{Editable: false, Value: set("billing")},
+			tidsharing.OverlayRule{Editable: false, Value: set("bookings")},
 		)
 		s.ErrorIs(err, errWidens)
 	})
@@ -258,8 +264,8 @@ func (s *OverlayTestSuite) TestNarrowExclusionsAreMonotoneTheOtherWay() {
 
 	s.Run("more carve-outs are allowed", func() {
 		got, err := c.narrow(
-			OverlayRule{Editable: false, ExcludedValues: set("billing")},
-			OverlayRule{Editable: false, ExcludedValues: set("billing", "bookings")},
+			tidsharing.OverlayRule{Editable: false, ExcludedValues: set("billing")},
+			tidsharing.OverlayRule{Editable: false, ExcludedValues: set("billing", "bookings")},
 		)
 		s.Require().NoError(err)
 		s.ElementsMatch([]string{"billing", "bookings"}, *got.ExcludedValues)
@@ -269,8 +275,8 @@ func (s *OverlayTestSuite) TestNarrowExclusionsAreMonotoneTheOtherWay() {
 	// naming fewer of them takes nothing back: the parent's survive on their own.
 	s.Run("naming fewer of them takes none of them back", func() {
 		got, err := c.narrow(
-			OverlayRule{Editable: false, ExcludedValues: set("billing", "bookings")},
-			OverlayRule{Editable: false, ExcludedValues: set("billing")},
+			tidsharing.OverlayRule{Editable: false, ExcludedValues: set("billing", "bookings")},
+			tidsharing.OverlayRule{Editable: false, ExcludedValues: set("billing")},
 		)
 		s.Require().NoError(err)
 		s.ElementsMatch([]string{"billing", "bookings"}, *got.ExcludedValues)
@@ -280,8 +286,8 @@ func (s *OverlayTestSuite) TestNarrowExclusionsAreMonotoneTheOtherWay() {
 	// the parent's. The result carves out both, which is strictly narrower than the parent.
 	s.Run("a carve-out of its own is a narrowing", func() {
 		got, err := c.narrow(
-			OverlayRule{Editable: true, ExcludedValues: set("billing")},
-			OverlayRule{Editable: true, ExcludedValues: set("bookings")},
+			tidsharing.OverlayRule{Editable: true, ExcludedValues: set("billing")},
+			tidsharing.OverlayRule{Editable: true, ExcludedValues: set("bookings")},
 		)
 		s.Require().NoError(err)
 		s.ElementsMatch([]string{"billing", "bookings"}, *got.ExcludedValues,
@@ -290,8 +296,8 @@ func (s *OverlayTestSuite) TestNarrowExclusionsAreMonotoneTheOtherWay() {
 
 	s.Run("carving out nothing keeps the parent's", func() {
 		got, err := c.narrow(
-			OverlayRule{Editable: true, ExcludedValues: set("billing")},
-			OverlayRule{Editable: true, ExcludedValues: set()},
+			tidsharing.OverlayRule{Editable: true, ExcludedValues: set("billing")},
+			tidsharing.OverlayRule{Editable: true, ExcludedValues: set()},
 		)
 		s.Require().NoError(err)
 		s.ElementsMatch([]string{"billing"}, *got.ExcludedValues)
@@ -299,8 +305,8 @@ func (s *OverlayTestSuite) TestNarrowExclusionsAreMonotoneTheOtherWay() {
 
 	s.Run("omitting the field keeps the parent's", func() {
 		got, err := c.narrow(
-			OverlayRule{Editable: true, ExcludedValues: set("billing")},
-			OverlayRule{Editable: true},
+			tidsharing.OverlayRule{Editable: true, ExcludedValues: set("billing")},
+			tidsharing.OverlayRule{Editable: true},
 		)
 		s.Require().NoError(err)
 		s.ElementsMatch([]string{"billing"}, *got.ExcludedValues)
@@ -313,12 +319,12 @@ func (s *OverlayTestSuite) TestIntersectIsMonotone() {
 	c := newContainment(FieldReferenceSet, "")
 
 	s.Run("editable only survives when every covering rule allows it", func() {
-		got := c.intersect([]OverlayRule{{Editable: true}, {Editable: false}})
+		got := c.intersect([]tidsharing.OverlayRule{{Editable: true}, {Editable: false}})
 		s.False(got.Editable)
 	})
 
 	s.Run("allowed sets intersect", func() {
-		got := c.intersect([]OverlayRule{
+		got := c.intersect([]tidsharing.OverlayRule{
 			{Editable: true, AllowedValues: set("a", "b")},
 			{Editable: true, AllowedValues: set("b", "c")},
 		})
@@ -327,7 +333,7 @@ func (s *OverlayTestSuite) TestIntersectIsMonotone() {
 
 	// An unconstrained rule must not widen the one it is folded with.
 	s.Run("an unconstrained rule contributes no bound", func() {
-		got := c.intersect([]OverlayRule{{Editable: true}, {Editable: true, AllowedValues: set("a")}})
+		got := c.intersect([]tidsharing.OverlayRule{{Editable: true}, {Editable: true, AllowedValues: set("a")}})
 		s.Require().NotNil(got.AllowedValues)
 		s.Equal([]string{"a"}, *got.AllowedValues)
 	})
@@ -336,7 +342,7 @@ func (s *OverlayTestSuite) TestIntersectIsMonotone() {
 	// bound and carry members that bound never allowed. The fold has to stay closed over rules
 	// Validate accepts.
 	s.Run("an editable value is clamped to the bound it is folded with", func() {
-		got := c.intersect([]OverlayRule{
+		got := c.intersect([]tidsharing.OverlayRule{
 			{Editable: true, Value: set("a", "b")},
 			{Editable: true, AllowedValues: set("b", "c")},
 		})
@@ -351,7 +357,7 @@ func (s *OverlayTestSuite) TestIntersectIsMonotone() {
 	// Nothing survives when the two are disjoint, which is the honest answer rather than a value
 	// standing outside its own menu.
 	s.Run("a disjoint bound empties the value", func() {
-		got := c.intersect([]OverlayRule{
+		got := c.intersect([]tidsharing.OverlayRule{
 			{Editable: true, Value: set("a")},
 			{Editable: true, AllowedValues: set("b")},
 		})
@@ -362,7 +368,7 @@ func (s *OverlayTestSuite) TestIntersectIsMonotone() {
 	})
 
 	s.Run("exclusions accumulate", func() {
-		got := c.intersect([]OverlayRule{
+		got := c.intersect([]tidsharing.OverlayRule{
 			{Editable: true, ExcludedValues: set("a")},
 			{Editable: true, ExcludedValues: set("b")},
 		})
@@ -373,7 +379,7 @@ func (s *OverlayTestSuite) TestIntersectIsMonotone() {
 	// surviving bound would never constrain. The fold has to move the bound onto the value, or a
 	// policy that allowed only "a" and "b" ends up handing over the owner's "c" as well.
 	s.Run("folding a bounded rule with a pinned one keeps the bound", func() {
-		got := c.intersect([]OverlayRule{
+		got := c.intersect([]tidsharing.OverlayRule{
 			{Editable: true, AllowedValues: set("a", "b")},
 			{Editable: false},
 		})
@@ -387,7 +393,7 @@ func (s *OverlayTestSuite) TestIntersectIsMonotone() {
 	// The pinned rule names a value of its own that reaches past the bound. Every rule folded here
 	// already applies, so the excess is clamped away rather than refused as Narrow would.
 	s.Run("a pinned value reaching past the bound is clamped to it", func() {
-		got := c.intersect([]OverlayRule{
+		got := c.intersect([]tidsharing.OverlayRule{
 			{Editable: true, AllowedValues: set("a", "b")},
 			{Editable: false, Value: set("b", "c")},
 		})
@@ -399,10 +405,10 @@ func (s *OverlayTestSuite) TestIntersectIsMonotone() {
 
 	// The property the whole choice of intersection over deepest-wins exists to guarantee.
 	s.Run("adding a covering rule never widens the result", func() {
-		narrow := OverlayRule{Editable: false, AllowedValues: nil, ExcludedValues: set("a")}
-		broad := OverlayRule{Editable: true}
+		narrow := tidsharing.OverlayRule{Editable: false, AllowedValues: nil, ExcludedValues: set("a")}
+		broad := tidsharing.OverlayRule{Editable: true}
 
-		withBoth := c.intersect([]OverlayRule{broad, narrow})
+		withBoth := c.intersect([]tidsharing.OverlayRule{broad, narrow})
 
 		s.False(withBoth.Editable, "the broader rule must not restore editability")
 		s.ElementsMatch([]string{"a"}, *withBoth.ExcludedValues)
@@ -413,52 +419,61 @@ func (s *OverlayTestSuite) TestIntersectIsMonotone() {
 // than inherited. That reading is the whole point of keeping it separate from Narrow.
 func (s *OverlayTestSuite) TestWidens() {
 	c := newContainment(FieldReferenceSet, "")
-	bounded := OverlayRule{Editable: true, AllowedValues: set("a", "b")}
+	bounded := tidsharing.OverlayRule{Editable: true, AllowedValues: set("a", "b")}
 
 	s.Run("dropping a bound widens, because nothing named means everything", func() {
-		s.True(c.widens(bounded, OverlayRule{Editable: true}))
+		s.True(c.widens(bounded, tidsharing.OverlayRule{Editable: true}))
 	})
 
 	s.Run("growing a bound widens", func() {
-		s.True(c.widens(bounded, OverlayRule{Editable: true, AllowedValues: set("a", "b", "c")}))
+		s.True(c.widens(bounded, tidsharing.OverlayRule{Editable: true, AllowedValues: set("a", "b", "c")}))
 	})
 
 	s.Run("shrinking a bound does not", func() {
-		s.False(c.widens(bounded, OverlayRule{Editable: true, AllowedValues: set("a")}))
+		s.False(c.widens(bounded, tidsharing.OverlayRule{Editable: true, AllowedValues: set("a")}))
 	})
 
 	s.Run("gaining editability widens", func() {
-		s.True(c.widens(OverlayRule{Editable: false, Value: set("a")}, OverlayRule{Editable: true}))
+		s.True(
+			c.widens(tidsharing.OverlayRule{Editable: false, Value: set("a")}, tidsharing.OverlayRule{Editable: true}),
+		)
 	})
 
 	// The case that makes reach necessary: a pinned rule carries no menu, so comparing its absent
 	// AllowedValues against the bound would read the narrowest possible edit as a widening.
 	s.Run("pinning within the bound does not widen", func() {
-		s.False(c.widens(bounded, OverlayRule{Editable: false, Value: set("a")}))
+		s.False(c.widens(bounded, tidsharing.OverlayRule{Editable: false, Value: set("a")}))
 	})
 
 	s.Run("pinning outside the bound does widen", func() {
-		s.True(c.widens(bounded, OverlayRule{Editable: false, Value: set("c")}))
+		s.True(c.widens(bounded, tidsharing.OverlayRule{Editable: false, Value: set("c")}))
 	})
 
 	// A pinned rule with no value of its own resolves to the owner's whole value.
 	s.Run("dropping a pinned value widens", func() {
-		s.True(c.widens(OverlayRule{Editable: false, Value: set("a")}, OverlayRule{Editable: false}))
+		s.True(
+			c.widens(tidsharing.OverlayRule{Editable: false, Value: set("a")}, tidsharing.OverlayRule{Editable: false}),
+		)
 	})
 
 	s.Run("an unbounded rule cannot be widened", func() {
-		s.False(c.widens(OverlayRule{Editable: true}, OverlayRule{Editable: true, AllowedValues: set("a")}))
+		s.False(
+			c.widens(
+				tidsharing.OverlayRule{Editable: true},
+				tidsharing.OverlayRule{Editable: true, AllowedValues: set("a")},
+			),
+		)
 	})
 
 	s.Run("dropping a carve-out widens", func() {
 		s.True(c.widens(
-			OverlayRule{Editable: true, ExcludedValues: set("x")}, OverlayRule{Editable: true}))
+			tidsharing.OverlayRule{Editable: true, ExcludedValues: set("x")}, tidsharing.OverlayRule{Editable: true}))
 	})
 
 	s.Run("adding a carve-out does not", func() {
 		s.False(c.widens(
-			OverlayRule{Editable: true, ExcludedValues: set("x")},
-			OverlayRule{Editable: true, ExcludedValues: set("x", "y")}))
+			tidsharing.OverlayRule{Editable: true, ExcludedValues: set("x")},
+			tidsharing.OverlayRule{Editable: true, ExcludedValues: set("x", "y")}))
 	})
 }
 
@@ -469,10 +484,10 @@ func (s *OverlayTestSuite) TestWidens() {
 // and bounds the request as usual.
 func (s *OverlayTestSuite) TestNarrowUnderAParentThatNamesNoValue() {
 	c := newContainment(FieldReferenceSet, "")
-	unbounded := OverlayRule{Editable: false}
+	unbounded := tidsharing.OverlayRule{Editable: false}
 
 	s.Run("naming members under it is a narrowing", func() {
-		got, err := c.narrow(unbounded, OverlayRule{Editable: false, Value: set("x")})
+		got, err := c.narrow(unbounded, tidsharing.OverlayRule{Editable: false, Value: set("x")})
 
 		s.Require().NoError(err)
 		s.Equal([]string{"x"}, *got.Value)
@@ -481,12 +496,12 @@ func (s *OverlayTestSuite) TestNarrowUnderAParentThatNamesNoValue() {
 	})
 
 	s.Run("a parent naming a value still bounds the request", func() {
-		bounded := OverlayRule{Editable: false, Value: set("a", "b")}
+		bounded := tidsharing.OverlayRule{Editable: false, Value: set("a", "b")}
 
-		_, err := c.narrow(bounded, OverlayRule{Editable: false, Value: set("x")})
+		_, err := c.narrow(bounded, tidsharing.OverlayRule{Editable: false, Value: set("x")})
 		s.ErrorIs(err, errWidens, "a member the parent does not hold is refused where the parent holds any")
 
-		got, err := c.narrow(bounded, OverlayRule{Editable: false, Value: set("a")})
+		got, err := c.narrow(bounded, tidsharing.OverlayRule{Editable: false, Value: set("a")})
 		s.Require().NoError(err)
 		s.Equal([]string{"a"}, *got.Value)
 	})
@@ -499,8 +514,8 @@ func (s *OverlayTestSuite) TestNarrowAcceptsPinningUnderABoundedParent() {
 
 	s.Run("with no value of its own it pins to the parent's bound", func() {
 		got, err := c.narrow(
-			OverlayRule{Editable: true, AllowedValues: set("a", "b")},
-			OverlayRule{Editable: false},
+			tidsharing.OverlayRule{Editable: true, AllowedValues: set("a", "b")},
+			tidsharing.OverlayRule{Editable: false},
 		)
 		s.Require().NoError(err)
 		s.False(got.Editable)
@@ -511,8 +526,8 @@ func (s *OverlayTestSuite) TestNarrowAcceptsPinningUnderABoundedParent() {
 
 	s.Run("a named value within the bound is kept", func() {
 		got, err := c.narrow(
-			OverlayRule{Editable: true, AllowedValues: set("a", "b")},
-			OverlayRule{Editable: false, Value: set("a")},
+			tidsharing.OverlayRule{Editable: true, AllowedValues: set("a", "b")},
+			tidsharing.OverlayRule{Editable: false, Value: set("a")},
 		)
 		s.Require().NoError(err)
 		s.Nil(got.AllowedValues)
@@ -523,8 +538,8 @@ func (s *OverlayTestSuite) TestNarrowAcceptsPinningUnderABoundedParent() {
 	// against; the bound has to do it instead.
 	s.Run("a named value outside the bound still widens", func() {
 		_, err := c.narrow(
-			OverlayRule{Editable: true, AllowedValues: set("a", "b")},
-			OverlayRule{Editable: false, Value: set("c")},
+			tidsharing.OverlayRule{Editable: true, AllowedValues: set("a", "b")},
+			tidsharing.OverlayRule{Editable: false, Value: set("c")},
 		)
 		s.ErrorIs(err, errWidens)
 	})
@@ -534,7 +549,7 @@ func (s *OverlayTestSuite) TestNarrowAcceptsPinningUnderABoundedParent() {
 // leaves the value but stays on the menu is exactly what editable is for.
 func (s *OverlayTestSuite) TestPermitsChecksTheMenuNotTheValue() {
 	c := newContainment(FieldReferenceSet, "")
-	r := OverlayRule{Editable: true, Value: set("a"), AllowedValues: set("a", "b")}
+	r := tidsharing.OverlayRule{Editable: true, Value: set("a"), AllowedValues: set("a", "b")}
 
 	s.True(c.permits(r, []string{"b"}))
 	s.False(c.permits(r, []string{"c"}), "a member off the menu was accepted")
@@ -545,22 +560,22 @@ func (s *OverlayTestSuite) TestPermitsChecksTheMenuNotTheValue() {
 func (s *OverlayTestSuite) TestPermitsSeparatesAbsentFromEmpty() {
 	c := newContainment(FieldReferenceSet, "")
 
-	s.True(c.permits(OverlayRule{Editable: true}, []string{"anything"}))
-	s.False(c.permits(OverlayRule{Editable: true, AllowedValues: set()}, []string{"anything"}))
+	s.True(c.permits(tidsharing.OverlayRule{Editable: true}, []string{"anything"}))
+	s.False(c.permits(tidsharing.OverlayRule{Editable: true, AllowedValues: set()}, []string{"anything"}))
 }
 
 // A pinned field is the owner's decision, so there is nothing for the target to choose.
 func (s *OverlayTestSuite) TestPermitsRefusesAPinnedRule() {
 	c := newContainment(FieldReferenceSet, "")
 
-	s.False(c.permits(OverlayRule{Editable: false, Value: set("a")}, []string{"a"}))
+	s.False(c.permits(tidsharing.OverlayRule{Editable: false, Value: set("a")}, []string{"a"}))
 }
 
 // Exclusions are subtracted last, after the menu has been consulted, or a carve-out inside the menu
 // would never take effect.
 func (s *OverlayTestSuite) TestPermitsSubtractsExclusionsLast() {
 	c := newContainment(FieldReferenceSet, "")
-	r := OverlayRule{Editable: true, AllowedValues: set("a", "b"), ExcludedValues: set("b")}
+	r := tidsharing.OverlayRule{Editable: true, AllowedValues: set("a", "b"), ExcludedValues: set("b")}
 
 	s.True(c.permits(r, []string{"a"}))
 	s.False(c.permits(r, []string{"b"}))
@@ -570,7 +585,7 @@ func (s *OverlayTestSuite) TestPermitsSubtractsExclusionsLast() {
 // everywhere else in the engine.
 func (s *OverlayTestSuite) TestPermitsExcludesAWholeSubtree() {
 	c := newContainment(FieldHierarchy, ":")
-	r := OverlayRule{Editable: true, ExcludedValues: set("billing")}
+	r := tidsharing.OverlayRule{Editable: true, ExcludedValues: set("billing")}
 
 	s.False(c.permits(r, []string{"billing:invoice"}))
 	s.True(c.permits(r, []string{"billingx"}), "a sibling sharing a prefix is not beneath it")
@@ -580,7 +595,7 @@ func (s *OverlayTestSuite) TestPermitsExcludesAWholeSubtree() {
 func (s *OverlayTestSuite) TestEffectiveFallsBackToTheRuleValue() {
 	c := newContainment(FieldReferenceSet, "")
 
-	got := c.effective(OverlayRule{Editable: true, Value: set("a", "b")}, nil)
+	got := c.effective(tidsharing.OverlayRule{Editable: true, Value: set("a", "b")}, nil)
 
 	s.ElementsMatch([]string{"a", "b"}, got)
 }
@@ -590,7 +605,7 @@ func (s *OverlayTestSuite) TestEffectiveFallsBackToTheRuleValue() {
 func (s *OverlayTestSuite) TestEffectiveClampsAChoiceToTheMenu() {
 	c := newContainment(FieldReferenceSet, "")
 
-	got := c.effective(OverlayRule{Editable: true, AllowedValues: set("a")}, []string{"a", "b"})
+	got := c.effective(tidsharing.OverlayRule{Editable: true, AllowedValues: set("a")}, []string{"a", "b"})
 
 	s.Equal([]string{"a"}, got)
 }
@@ -599,7 +614,7 @@ func (s *OverlayTestSuite) TestEffectiveClampsAChoiceToTheMenu() {
 func (s *OverlayTestSuite) TestEffectiveIgnoresAChoiceOnAPinnedRule() {
 	c := newContainment(FieldReferenceSet, "")
 
-	got := c.effective(OverlayRule{Editable: false, Value: set("pinned")}, []string{"chosen"})
+	got := c.effective(tidsharing.OverlayRule{Editable: false, Value: set("pinned")}, []string{"chosen"})
 
 	s.Equal([]string{"pinned"}, got)
 }
@@ -609,7 +624,7 @@ func (s *OverlayTestSuite) TestEffectiveSubtractsExclusions() {
 	c := newContainment(FieldHierarchy, ":")
 
 	got := c.effective(
-		OverlayRule{Editable: true, Value: set("billing", "support"), ExcludedValues: set("billing")},
+		tidsharing.OverlayRule{Editable: true, Value: set("billing", "support"), ExcludedValues: set("billing")},
 		nil,
 	)
 
@@ -620,7 +635,7 @@ func (s *OverlayTestSuite) TestEffectiveSubtractsExclusions() {
 // touched it and inheriting the rule's value.
 func (s *OverlayTestSuite) TestEffectiveDistinguishesAnEmptyChoiceFromNone() {
 	c := newContainment(FieldReferenceSet, "")
-	r := OverlayRule{Editable: true, Value: set("a")}
+	r := tidsharing.OverlayRule{Editable: true, Value: set("a")}
 
 	s.Empty(c.effective(r, []string{}))
 	s.Equal([]string{"a"}, c.effective(r, nil))
@@ -644,15 +659,15 @@ const (
 )
 
 // policy builds a share-stage policy owned by owner with one grant.
-func policy(id string, scope grantScope, ouID string, excluded ...string) Policy {
-	p := Policy{ID: id, OwningOUID: owner, InitiatingOUID: owner, Stage: stageShare}
+func policy(id string, scope grantScope, ouID string, excluded ...string) tidsharing.Policy {
+	p := tidsharing.Policy{ID: id, OwningOUID: owner, InitiatingOUID: owner, Stage: tidsharing.StageShare}
 	return withGrant(p, scope, ouID, excluded...)
 }
 
 // reshare builds a reshare-stage policy issued by initiator with one grant.
-func reshare(id, initiator string, scope grantScope, ouID string, excluded ...string) Policy {
+func reshare(id, initiator string, scope grantScope, ouID string, excluded ...string) tidsharing.Policy {
 	p := policy(id, scope, ouID, excluded...)
-	p.Stage = stageReshare
+	p.Stage = tidsharing.StageReshare
 	p.InitiatingOUID = initiator
 	return p
 }
@@ -660,37 +675,37 @@ func reshare(id, initiator string, scope grantScope, ouID string, excluded ...st
 // withGrant states the section a grant of the given scope belongs to, so a test can say what the
 // chain walk should read without spelling the section out. The blanket scopes take no organization
 // unit: reaching every child unit anchors on whichever unit issues the policy.
-func withGrant(p Policy, scope grantScope, ouID string, excluded ...string) Policy {
+func withGrant(p tidsharing.Policy, scope grantScope, ouID string, excluded ...string) tidsharing.Policy {
 	switch scope {
 	case scopeAllOUs:
-		p.AllUnits = &AllUnits{ExcludedOUIDs: excluded}
+		p.AllUnits = &tidsharing.AllUnits{ExcludedOUIDs: excluded}
 	case scopeAllChildren:
-		p.ChildUnits = &ChildUnits{Mode: ChildUnitsAll, ExcludedOUIDs: excluded}
+		p.ChildUnits = &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsAll, ExcludedOUIDs: excluded}
 	case scopeChild, scopeChildSubtree:
-		reach := ReachUnit
+		reach := tidsharing.ReachUnit
 		if scope == scopeChildSubtree {
-			reach = ReachSubtree
+			reach = tidsharing.ReachSubtree
 		}
-		units := []ChildUnit{{OUID: ouID, Reach: reach}}
+		units := []tidsharing.ChildUnit{{OUID: ouID, Reach: reach}}
 		if p.ChildUnits != nil {
 			units = append(slices.Clone(p.ChildUnits.Units), units...)
 		}
-		p.ChildUnits = &ChildUnits{Mode: ChildUnitsSelected, Units: units}
+		p.ChildUnits = &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsSelected, Units: units}
 	case scopeAllRoots:
-		p.OtherTreeRoots = &OtherTreeRoots{Mode: OtherTreeRootsAll, ExcludedOUIDs: excluded}
+		p.OtherTreeRoots = &tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsAll, ExcludedOUIDs: excluded}
 	case scopeRoot:
 		roots := []string{ouID}
 		if p.OtherTreeRoots != nil {
 			roots = append(slices.Clone(p.OtherTreeRoots.Units), roots...)
 		}
-		p.OtherTreeRoots = &OtherTreeRoots{Mode: OtherTreeRootsSelected, Units: roots}
+		p.OtherTreeRoots = &tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsSelected, Units: roots}
 	}
 	return p
 }
 
 // The owner holds its own resource, so it is visible whatever the policies say.
 func (s *VisibilityTestSuite) TestEvaluateChainOwnerIsAlwaysVisible() {
-	visible, covering := evaluateChain([]string{owner}, []Policy{policy("p1", scopeRoot, rootA)})
+	visible, covering := evaluateChain([]string{owner}, []tidsharing.Policy{policy("p1", scopeRoot, rootA)})
 
 	s.True(visible)
 	// The owner needs no policy of its own, so nothing is recorded as covering it.
@@ -701,15 +716,15 @@ func (s *VisibilityTestSuite) TestEvaluateChainOwnerIsAlwaysVisible() {
 func (s *VisibilityTestSuite) TestEvaluateChainRootTargeting() {
 	tests := []struct {
 		name     string
-		policies []Policy
+		policies []tidsharing.Policy
 		want     bool
 	}{
-		{"named root", []Policy{policy("p1", scopeRoot, rootA)}, true},
-		{"a different root", []Policy{policy("p1", scopeRoot, "root-b")}, false},
-		{"all roots", []Policy{policy("p1", scopeAllRoots, "")}, true},
-		{"all roots minus this one", []Policy{policy("p1", scopeAllRoots, "", rootA)}, false},
+		{"named root", []tidsharing.Policy{policy("p1", scopeRoot, rootA)}, true},
+		{"a different root", []tidsharing.Policy{policy("p1", scopeRoot, "root-b")}, false},
+		{"all roots", []tidsharing.Policy{policy("p1", scopeAllRoots, "")}, true},
+		{"all roots minus this one", []tidsharing.Policy{policy("p1", scopeAllRoots, "", rootA)}, false},
 		// Root targeting is owner-only, so a reshare must never reach a root.
-		{"a reshare cannot reach a root", []Policy{reshare("p1", childA, scopeRoot, rootA)}, false},
+		{"a reshare cannot reach a root", []tidsharing.Policy{reshare("p1", childA, scopeRoot, rootA)}, false},
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
@@ -724,14 +739,14 @@ func (s *VisibilityTestSuite) TestEvaluateChainRequiresEveryHop() {
 	// The root is reached, but nothing carries the resource further down.
 	visible, _ := evaluateChain(
 		[]string{rootA, childA},
-		[]Policy{policy("p1", scopeRoot, rootA)},
+		[]tidsharing.Policy{policy("p1", scopeRoot, rootA)},
 	)
 	s.False(visible, "a child is not visible merely because its root is")
 }
 
 // An all-children scope reaches every depth beneath its anchor, not only the first level.
 func (s *VisibilityTestSuite) TestEvaluateChainSubtreeReachesAnyDepth() {
-	policies := []Policy{
+	policies := []tidsharing.Policy{
 		policy("p1", scopeRoot, rootA),
 		reshare("p2", rootA, scopeAllChildren, rootA),
 	}
@@ -745,7 +760,7 @@ func (s *VisibilityTestSuite) TestEvaluateChainSubtreeReachesAnyDepth() {
 
 // An excluded organization unit takes its whole subtree with it.
 func (s *VisibilityTestSuite) TestEvaluateChainExclusionCutsOffEverythingBelow() {
-	policies := []Policy{
+	policies := []tidsharing.Policy{
 		policy("p1", scopeRoot, rootA),
 		reshare("p2", rootA, scopeAllChildren, rootA, childA),
 	}
@@ -761,7 +776,7 @@ func (s *VisibilityTestSuite) TestEvaluateChainExclusionCutsOffEverythingBelow()
 // naming deeper.
 func (s *VisibilityTestSuite) TestEvaluateChainExplicitTargetNeverSkipsAHop() {
 	// The root names a grandchild directly, which must not reach it.
-	policies := []Policy{
+	policies := []tidsharing.Policy{
 		policy("p1", scopeRoot, rootA),
 		reshare("p2", rootA, scopeChild, grandA),
 	}
@@ -773,7 +788,7 @@ func (s *VisibilityTestSuite) TestEvaluateChainExplicitTargetNeverSkipsAHop() {
 
 // A subtree target reaches the organization unit it names as well as everything beneath it.
 func (s *VisibilityTestSuite) TestEvaluateChainSubtreeTargetCoversItsAnchorAndBelow() {
-	policies := []Policy{
+	policies := []tidsharing.Policy{
 		policy("p1", scopeRoot, rootA),
 		reshare("p2", rootA, scopeChildSubtree, childA),
 	}
@@ -791,7 +806,7 @@ func (s *VisibilityTestSuite) TestEvaluateChainSubtreeTargetCoversItsAnchorAndBe
 func (s *VisibilityTestSuite) TestEvaluateChainReturnsEveryCoveringPolicy() {
 	// A diamond: a subtree reshare and a narrower one below it both reach the same organization
 	// unit, and rule resolution needs both to intersect them.
-	policies := []Policy{
+	policies := []tidsharing.Policy{
 		policy("p1", scopeRoot, rootA),
 		reshare("p2", rootA, scopeAllChildren, rootA),
 		reshare("p3", childA, scopeChild, grandA),
@@ -813,7 +828,7 @@ func (s *VisibilityTestSuite) TestEvaluateChainAllOUsIsAFallbackNotAShadow() {
 	specific := reshare("p-specific", rootA, scopeAllChildren, rootA)
 
 	s.Run("it covers where nothing specific reached", func() {
-		visible, covering := evaluateChain([]string{"other-root"}, []Policy{allOUs})
+		visible, covering := evaluateChain([]string{"other-root"}, []tidsharing.Policy{allOUs})
 		s.True(visible)
 		s.Require().Len(covering, 1)
 		s.True(covering[0].ByAllOUs)
@@ -824,7 +839,7 @@ func (s *VisibilityTestSuite) TestEvaluateChainAllOUsIsAFallbackNotAShadow() {
 	s.Run("it stands aside where a specific target reached", func() {
 		_, covering := evaluateChain(
 			[]string{rootA, childA},
-			[]Policy{policy("p1", scopeRoot, rootA), specific, allOUs},
+			[]tidsharing.Policy{policy("p1", scopeRoot, rootA), specific, allOUs},
 		)
 		s.Require().Len(covering, 1)
 		s.Equal("p-specific", covering[0].Policy.ID)
@@ -833,29 +848,29 @@ func (s *VisibilityTestSuite) TestEvaluateChainAllOUsIsAFallbackNotAShadow() {
 
 	s.Run("an exclusion still applies to it", func() {
 		visible, _ := evaluateChain([]string{"other-root"},
-			[]Policy{policy("p-blanket", scopeAllOUs, "", "other-root")})
+			[]tidsharing.Policy{policy("p-blanket", scopeAllOUs, "", "other-root")})
 		s.False(visible)
 	})
 
 	// A carve-out takes the unit's subtree with it: the unit beneath an excluded one is not itself
 	// named in the exclusion list, and is cut off all the same.
 	s.Run("an exclusion takes its subtree with it", func() {
-		carvedOut := Policy{
-			ID: "p-carved", OwningOUID: rootA, InitiatingOUID: rootA, Stage: stageShare,
-			AllUnits: &AllUnits{ExcludedOUIDs: []string{childA}},
+		carvedOut := tidsharing.Policy{
+			ID: "p-carved", OwningOUID: rootA, InitiatingOUID: rootA, Stage: tidsharing.StageShare,
+			AllUnits: &tidsharing.AllUnits{ExcludedOUIDs: []string{childA}},
 		}
 
-		visible, _ := evaluateChain([]string{rootA, childA}, []Policy{carvedOut})
+		visible, _ := evaluateChain([]string{rootA, childA}, []tidsharing.Policy{carvedOut})
 		s.False(visible, "the excluded unit is withheld")
 
-		visible, _ = evaluateChain([]string{rootA, childA, grandA}, []Policy{carvedOut})
+		visible, _ = evaluateChain([]string{rootA, childA, grandA}, []tidsharing.Policy{carvedOut})
 		s.False(visible, "and so is everything beneath it")
 	})
 }
 
 // An empty chain names no organization unit, so nothing is visible and nothing covers it.
 func (s *VisibilityTestSuite) TestEvaluateChainEmptyInputs() {
-	visible, covering := evaluateChain(nil, []Policy{policy("p1", scopeAllOUs, "")})
+	visible, covering := evaluateChain(nil, []tidsharing.Policy{policy("p1", scopeAllOUs, "")})
 	s.False(visible)
 	s.Nil(covering)
 
@@ -875,48 +890,56 @@ func TestEditTestSuite(t *testing.T) {
 }
 
 // stating returns an owner-issued policy stating the given sections.
-func stating(allUnits *AllUnits, childUnits *ChildUnits, otherTreeRoots *OtherTreeRoots) Policy {
-	return Policy{
-		ID: "p1", OwningOUID: owner, InitiatingOUID: owner, Stage: stageShare,
+func stating(
+	allUnits *tidsharing.AllUnits,
+	childUnits *tidsharing.ChildUnits,
+	otherTreeRoots *tidsharing.OtherTreeRoots,
+) tidsharing.Policy {
+	return tidsharing.Policy{
+		ID: "p1", OwningOUID: owner, InitiatingOUID: owner, Stage: tidsharing.StageShare,
 		AllUnits: allUnits, ChildUnits: childUnits, OtherTreeRoots: otherTreeRoots,
 	}
 }
 
 // allChildUnits is the blanket child-units section, less what it excludes.
-func allChildUnits(excluded ...string) *ChildUnits {
-	return &ChildUnits{Mode: ChildUnitsAll, ExcludedOUIDs: excluded}
+func allChildUnits(excluded ...string) *tidsharing.ChildUnits {
+	return &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsAll, ExcludedOUIDs: excluded}
 }
 
 // selectedChildUnits is a child-units section naming the given units.
-func selectedChildUnits(units ...ChildUnit) *ChildUnits {
-	return &ChildUnits{Mode: ChildUnitsSelected, Units: units}
+func selectedChildUnits(units ...tidsharing.ChildUnit) *tidsharing.ChildUnits {
+	return &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsSelected, Units: units}
 }
 
 // selectedRoots is an other-trees section naming the given top units.
-func selectedRoots(roots ...string) *OtherTreeRoots {
-	return &OtherTreeRoots{Mode: OtherTreeRootsSelected, Units: roots}
+func selectedRoots(roots ...string) *tidsharing.OtherTreeRoots {
+	return &tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsSelected, Units: roots}
 }
 
 // Every section is one of three kinds, which is what the edit rules key off.
 func (s *EditTestSuite) TestKindOf() {
-	unstated := Policy{}
+	unstated := tidsharing.Policy{}
 	for _, section := range policySections {
-		s.Equal(kindNone, unstated.kindOf(section), string(section))
+		s.Equal(kindNone, policyKindOf(unstated, section), string(section))
 	}
 
-	blanket := []Policy{
-		stating(&AllUnits{}, nil, nil),
+	blanket := []tidsharing.Policy{
+		stating(&tidsharing.AllUnits{}, nil, nil),
 		stating(nil, allChildUnits(), nil),
-		stating(nil, nil, &OtherTreeRoots{Mode: OtherTreeRootsAll}),
+		stating(nil, nil, &tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsAll}),
 	}
 	for i, section := range policySections {
-		s.Equal(kindBlanket, blanket[i].kindOf(section), string(section))
+		s.Equal(kindBlanket, policyKindOf(blanket[i], section), string(section))
 	}
 
-	selected := stating(nil, selectedChildUnits(ChildUnit{OUID: childA, Reach: ReachUnit}), selectedRoots(rootA))
-	s.Equal(kindNone, selected.kindOf(SectionAllUnits))
-	s.Equal(kindSelected, selected.kindOf(SectionChildUnits))
-	s.Equal(kindSelected, selected.kindOf(SectionOtherTreeRoots))
+	selected := stating(
+		nil,
+		selectedChildUnits(tidsharing.ChildUnit{OUID: childA, Reach: tidsharing.ReachUnit}),
+		selectedRoots(rootA),
+	)
+	s.Equal(kindNone, policyKindOf(selected, tidsharing.SectionAllUnits))
+	s.Equal(kindSelected, policyKindOf(selected, tidsharing.SectionChildUnits))
+	s.Equal(kindSelected, policyKindOf(selected, tidsharing.SectionOtherTreeRoots))
 }
 
 // A section holds one blanket grant or a list of named units, and the chain walk reads whichever
@@ -924,33 +947,53 @@ func (s *EditTestSuite) TestKindOf() {
 func (s *EditTestSuite) TestGrantsFlattenTheSections() {
 	p := stating(nil,
 		selectedChildUnits(
-			ChildUnit{OUID: childA, Reach: ReachUnit},
-			ChildUnit{OUID: "child-b", Reach: ReachSubtree}),
+			tidsharing.ChildUnit{OUID: childA, Reach: tidsharing.ReachUnit},
+			tidsharing.ChildUnit{OUID: "child-b", Reach: tidsharing.ReachSubtree}),
 		selectedRoots(rootA))
 
 	s.Equal([]grant{
-		{ref: GrantRef{Section: SectionChildUnits, OUID: childA}, scope: scopeChild, ouID: childA},
-		{ref: GrantRef{Section: SectionChildUnits, OUID: "child-b"}, scope: scopeChildSubtree, ouID: "child-b"},
-		{ref: GrantRef{Section: SectionOtherTreeRoots, OUID: rootA}, scope: scopeRoot, ouID: rootA},
-	}, p.grants())
+		{
+			ref:   tidsharing.GrantRef{Section: tidsharing.SectionChildUnits, OUID: childA},
+			scope: scopeChild,
+			ouID:  childA,
+		},
+		{
+			ref:   tidsharing.GrantRef{Section: tidsharing.SectionChildUnits, OUID: "child-b"},
+			scope: scopeChildSubtree,
+			ouID:  "child-b",
+		},
+		{
+			ref:   tidsharing.GrantRef{Section: tidsharing.SectionOtherTreeRoots, OUID: rootA},
+			scope: scopeRoot,
+			ouID:  rootA,
+		},
+	}, policyGrants(p))
 
 	blanket := stating(nil, allChildUnits(childA),
-		&OtherTreeRoots{Mode: OtherTreeRootsAll, ExcludedOUIDs: []string{rootA}})
+		&tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsAll, ExcludedOUIDs: []string{rootA}})
 	s.Equal([]grant{
 		// Reaching every child unit anchors on the unit issuing the policy.
 		{
-			ref: GrantRef{Section: SectionChildUnits}, scope: scopeAllChildren, ouID: owner,
+			ref: tidsharing.GrantRef{Section: tidsharing.SectionChildUnits}, scope: scopeAllChildren, ouID: owner,
 			excludedOUIDs: []string{childA},
 		},
-		{ref: GrantRef{Section: SectionOtherTreeRoots}, scope: scopeAllRoots, excludedOUIDs: []string{rootA}},
-	}, blanket.grants())
+		{
+			ref:           tidsharing.GrantRef{Section: tidsharing.SectionOtherTreeRoots},
+			scope:         scopeAllRoots,
+			excludedOUIDs: []string{rootA},
+		},
+	}, policyGrants(blanket))
 
-	allUnits := stating(&AllUnits{ExcludedOUIDs: []string{childA}}, nil, nil)
+	allUnits := stating(&tidsharing.AllUnits{ExcludedOUIDs: []string{childA}}, nil, nil)
 	s.Equal([]grant{
-		{ref: GrantRef{Section: SectionAllUnits}, scope: scopeAllOUs, excludedOUIDs: []string{childA}},
-	}, allUnits.grants())
+		{
+			ref:           tidsharing.GrantRef{Section: tidsharing.SectionAllUnits},
+			scope:         scopeAllOUs,
+			excludedOUIDs: []string{childA},
+		},
+	}, policyGrants(allUnits))
 
-	s.Empty(Policy{}.grants())
+	s.Empty(policyGrants(tidsharing.Policy{}))
 }
 
 // A blanket section already reaches everything in its family, so an edit may only carve out of it.
@@ -971,13 +1014,13 @@ func (s *EditTestSuite) TestValidateEditBlanketMayOnlyBeNarrowed() {
 	})
 
 	s.Run("trading it for every organization unit is rejected", func() {
-		proposed := stating(&AllUnits{}, nil, nil)
+		proposed := stating(&tidsharing.AllUnits{}, nil, nil)
 
 		s.Error(validateEdit(current, proposed, 1, 1))
 	})
 
 	s.Run("adding a blanket section beside it is rejected", func() {
-		proposed := stating(nil, allChildUnits(), &OtherTreeRoots{Mode: OtherTreeRootsAll})
+		proposed := stating(nil, allChildUnits(), &tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsAll})
 
 		s.ErrorIs(validateEdit(current, proposed, 1, 1), errScopeFamilyChange)
 	})
@@ -986,29 +1029,33 @@ func (s *EditTestSuite) TestValidateEditBlanketMayOnlyBeNarrowed() {
 // A section naming units may grow within the one-hop rule, which creates no authority its
 // initiator did not already hold when the policy was first checked.
 func (s *EditTestSuite) TestValidateEditSelectiveMayGrow() {
-	current := stating(nil, selectedChildUnits(ChildUnit{OUID: childA, Reach: ReachUnit}), nil)
+	current := stating(nil, selectedChildUnits(tidsharing.ChildUnit{OUID: childA, Reach: tidsharing.ReachUnit}), nil)
 
 	// Expansion within the one-hop rule creates no authority the initiator did not already have:
 	// it could have named the same children in the original call.
 	s.Run("naming another unit is allowed", func() {
 		proposed := stating(nil, selectedChildUnits(
-			ChildUnit{OUID: childA, Reach: ReachUnit},
-			ChildUnit{OUID: "child-b", Reach: ReachUnit},
+			tidsharing.ChildUnit{OUID: childA, Reach: tidsharing.ReachUnit},
+			tidsharing.ChildUnit{OUID: "child-b", Reach: tidsharing.ReachUnit},
 		), nil)
 
 		s.NoError(validateEdit(current, proposed, 1, 1))
 	})
 
 	s.Run("flipping a unit to carry its subtree is allowed", func() {
-		proposed := stating(nil, selectedChildUnits(ChildUnit{OUID: childA, Reach: ReachSubtree}), nil)
+		proposed := stating(
+			nil,
+			selectedChildUnits(tidsharing.ChildUnit{OUID: childA, Reach: tidsharing.ReachSubtree}),
+			nil,
+		)
 
 		s.NoError(validateEdit(current, proposed, 1, 1))
 	})
 
 	s.Run("dropping a unit is allowed", func() {
 		start := stating(nil, selectedChildUnits(
-			ChildUnit{OUID: childA, Reach: ReachUnit},
-			ChildUnit{OUID: "child-b", Reach: ReachUnit},
+			tidsharing.ChildUnit{OUID: childA, Reach: tidsharing.ReachUnit},
+			tidsharing.ChildUnit{OUID: "child-b", Reach: tidsharing.ReachUnit},
 		), nil)
 
 		s.NoError(validateEdit(start, current, 1, 1))
@@ -1025,7 +1072,7 @@ func (s *EditTestSuite) TestValidateEditSelectiveMayGrow() {
 // Converting a section between naming units and reaching a whole family would change the meaning
 // of every reshare derived from it, so it is refused in both directions.
 func (s *EditTestSuite) TestValidateEditCannotChangeFamily() {
-	selective := stating(nil, selectedChildUnits(ChildUnit{OUID: childA, Reach: ReachUnit}), nil)
+	selective := stating(nil, selectedChildUnits(tidsharing.ChildUnit{OUID: childA, Reach: tidsharing.ReachUnit}), nil)
 	blanket := stating(nil, allChildUnits(), nil)
 
 	s.ErrorIs(validateEdit(selective, blanket, 1, 1), errScopeFamilyChange)
@@ -1057,15 +1104,23 @@ func (s *EditTestSuite) TestValidateEditChecksEachSectionOnItsOwn() {
 
 	s.Run("the blanket section beside them still may not be converted", func() {
 		proposed := stating(nil,
-			selectedChildUnits(ChildUnit{OUID: childA, Reach: ReachUnit}), selectedRoots(rootA))
+			selectedChildUnits(tidsharing.ChildUnit{OUID: childA, Reach: tidsharing.ReachUnit}), selectedRoots(rootA))
 
 		s.ErrorIs(validateEdit(current, proposed, 1, 1), errScopeFamilyChange)
 	})
 
 	s.Run("named child units may change beside a blanket other-trees section", func() {
-		everyTree := &OtherTreeRoots{Mode: OtherTreeRootsAll}
-		start := stating(nil, selectedChildUnits(ChildUnit{OUID: childA, Reach: ReachUnit}), everyTree)
-		proposed := stating(nil, selectedChildUnits(ChildUnit{OUID: "child-b", Reach: ReachSubtree}), everyTree)
+		everyTree := &tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsAll}
+		start := stating(
+			nil,
+			selectedChildUnits(tidsharing.ChildUnit{OUID: childA, Reach: tidsharing.ReachUnit}),
+			everyTree,
+		)
+		proposed := stating(
+			nil,
+			selectedChildUnits(tidsharing.ChildUnit{OUID: "child-b", Reach: tidsharing.ReachSubtree}),
+			everyTree,
+		)
 
 		s.NoError(validateEdit(start, proposed, 1, 1))
 		s.NoError(validateEdit(start, stating(nil, nil, everyTree), 1, 1))
@@ -1082,8 +1137,8 @@ func (s *EditTestSuite) TestValidateEditRefusesAStaleVersion() {
 // A blanket section's exclusions are the issuer's own opinion of its own reach, so an edit may add
 // them and may drop them again.
 func (s *EditTestSuite) TestValidateEditBlanketExclusionsMayBeEditedBothWays() {
-	blanket := func(excluded ...string) Policy {
-		return Policy{AllUnits: &AllUnits{ExcludedOUIDs: excluded}}
+	blanket := func(excluded ...string) tidsharing.Policy {
+		return tidsharing.Policy{AllUnits: &tidsharing.AllUnits{ExcludedOUIDs: excluded}}
 	}
 
 	s.Run("adding one is allowed", func() {
@@ -1110,8 +1165,8 @@ func (s *EditTestSuite) TestValidateEditBlanketExclusionsMayBeEditedBothWays() {
 
 	// What stays fixed is the family the section reaches.
 	s.Run("trading the blanket section for another is still refused", func() {
-		current := Policy{AllUnits: &AllUnits{}}
-		proposed := Policy{OtherTreeRoots: &OtherTreeRoots{Mode: OtherTreeRootsAll}}
+		current := tidsharing.Policy{AllUnits: &tidsharing.AllUnits{}}
+		proposed := tidsharing.Policy{OtherTreeRoots: &tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsAll}}
 		err := validateEdit(current, proposed, 1, 1)
 		s.ErrorIs(err, errBlanketScopeNarrowOnly)
 	})
@@ -1202,76 +1257,94 @@ func (s *LineageTestSuite) TestOrderByDependencyStillOrdersAroundACollidingID() 
 // request states it in: a blanket section with its exclusions and one set of terms, a selected one
 // with the terms beside each unit it names.
 func (s *LineageTestSuite) TestRequestFromPolicyRebuildsEverySection() {
-	pinned := OverlayRule{Editable: false, Value: set("a")}
-	open := OverlayRule{Editable: true}
+	pinned := tidsharing.OverlayRule{Editable: false, Value: set("a")}
+	open := tidsharing.OverlayRule{Editable: true}
 
 	s.Run("child units and other trees, each naming units", func() {
-		p := Policy{
+		p := tidsharing.Policy{
 			ID: "p1", InitiatingOUID: owner, Version: 4,
 			ChildUnits: selectedChildUnits(
-				ChildUnit{OUID: childA, Reach: ReachSubtree},
-				ChildUnit{OUID: "child-b", Reach: ReachUnit}),
+				tidsharing.ChildUnit{OUID: childA, Reach: tidsharing.ReachSubtree},
+				tidsharing.ChildUnit{OUID: "child-b", Reach: tidsharing.ReachUnit}),
 			OtherTreeRoots: selectedRoots(rootA),
-			Rules: []StoredRule{
-				{FieldKey: "f", Grant: GrantRef{Section: SectionChildUnits, OUID: childA}, Resolved: pinned},
-				{FieldKey: "f", Grant: GrantRef{Section: SectionOtherTreeRoots, OUID: rootA}, Resolved: open},
+			Rules: []tidsharing.StoredRule{
+				{
+					FieldKey: "f",
+					Grant:    tidsharing.GrantRef{Section: tidsharing.SectionChildUnits, OUID: childA},
+					Resolved: pinned,
+				},
+				{
+					FieldKey: "f",
+					Grant:    tidsharing.GrantRef{Section: tidsharing.SectionOtherTreeRoots, OUID: rootA},
+					Resolved: open,
+				},
 			},
 		}
 
-		s.Equal(PolicyRequest{
+		s.Equal(tidsharing.PolicyRequest{
 			ID: "p1", InitiatingOUID: owner, Version: 4,
-			ChildUnits: &ChildUnitsRequest{
-				Mode: ChildUnitsSelected,
-				Units: []ChildUnitRequest{
-					{OUID: childA, Reach: ReachSubtree, OverlayRules: map[string]OverlayRule{"f": pinned}},
+			ChildUnits: &tidsharing.ChildUnitsRequest{
+				Mode: tidsharing.ChildUnitsSelected,
+				Units: []tidsharing.ChildUnitRequest{
+					{
+						OUID:         childA,
+						Reach:        tidsharing.ReachSubtree,
+						OverlayRules: map[string]tidsharing.OverlayRule{"f": pinned},
+					},
 					// Absent rather than empty, which is what a unit carrying no terms was created from.
-					{OUID: "child-b", Reach: ReachUnit},
+					{OUID: "child-b", Reach: tidsharing.ReachUnit},
 				},
 			},
-			OtherTreeRoots: &OtherTreeRootsRequest{
-				Mode:  OtherTreeRootsSelected,
-				Units: []RootUnitRequest{{OUID: rootA, OverlayRules: map[string]OverlayRule{"f": open}}},
+			OtherTreeRoots: &tidsharing.OtherTreeRootsRequest{
+				Mode: tidsharing.OtherTreeRootsSelected,
+				Units: []tidsharing.RootUnitRequest{
+					{OUID: rootA, OverlayRules: map[string]tidsharing.OverlayRule{"f": open}},
+				},
 			},
 		}, requestFromPolicy(p))
 	})
 
 	s.Run("both blanket sections", func() {
-		p := Policy{
-			ID: "p1", InitiatingOUID: owner,
+		p := tidsharing.Policy{
+			ID:             "p1",
+			InitiatingOUID: owner,
 			ChildUnits:     allChildUnits(childA),
-			OtherTreeRoots: &OtherTreeRoots{Mode: OtherTreeRootsAll, ExcludedOUIDs: []string{rootA}},
-			Rules: []StoredRule{
-				{FieldKey: "f", Grant: GrantRef{Section: SectionChildUnits}, Resolved: pinned},
-				{FieldKey: "f", Grant: GrantRef{Section: SectionOtherTreeRoots}, Resolved: open},
+			OtherTreeRoots: &tidsharing.OtherTreeRoots{
+				Mode:          tidsharing.OtherTreeRootsAll,
+				ExcludedOUIDs: []string{rootA},
+			},
+			Rules: []tidsharing.StoredRule{
+				{FieldKey: "f", Grant: tidsharing.GrantRef{Section: tidsharing.SectionChildUnits}, Resolved: pinned},
+				{FieldKey: "f", Grant: tidsharing.GrantRef{Section: tidsharing.SectionOtherTreeRoots}, Resolved: open},
 			},
 		}
 
-		s.Equal(PolicyRequest{
+		s.Equal(tidsharing.PolicyRequest{
 			ID: "p1", InitiatingOUID: owner,
-			ChildUnits: &ChildUnitsRequest{
-				Mode: ChildUnitsAll, ExcludedOUIDs: []string{childA},
-				OverlayRules: map[string]OverlayRule{"f": pinned},
+			ChildUnits: &tidsharing.ChildUnitsRequest{
+				Mode: tidsharing.ChildUnitsAll, ExcludedOUIDs: []string{childA},
+				OverlayRules: map[string]tidsharing.OverlayRule{"f": pinned},
 			},
-			OtherTreeRoots: &OtherTreeRootsRequest{
-				Mode: OtherTreeRootsAll, ExcludedOUIDs: []string{rootA},
-				OverlayRules: map[string]OverlayRule{"f": open},
+			OtherTreeRoots: &tidsharing.OtherTreeRootsRequest{
+				Mode: tidsharing.OtherTreeRootsAll, ExcludedOUIDs: []string{rootA},
+				OverlayRules: map[string]tidsharing.OverlayRule{"f": open},
 			},
 		}, requestFromPolicy(p))
 	})
 
 	s.Run("every organization unit", func() {
-		p := Policy{
+		p := tidsharing.Policy{
 			ID: "p1", InitiatingOUID: owner,
-			AllUnits: &AllUnits{ExcludedOUIDs: []string{childA}},
-			Rules: []StoredRule{
-				{FieldKey: "f", Grant: GrantRef{Section: SectionAllUnits}, Resolved: pinned},
+			AllUnits: &tidsharing.AllUnits{ExcludedOUIDs: []string{childA}},
+			Rules: []tidsharing.StoredRule{
+				{FieldKey: "f", Grant: tidsharing.GrantRef{Section: tidsharing.SectionAllUnits}, Resolved: pinned},
 			},
 		}
 
 		req := requestFromPolicy(p)
 
-		s.Equal(&AllUnitsRequest{
-			ExcludedOUIDs: []string{childA}, OverlayRules: map[string]OverlayRule{"f": pinned},
+		s.Equal(&tidsharing.AllUnitsRequest{
+			ExcludedOUIDs: []string{childA}, OverlayRules: map[string]tidsharing.OverlayRule{"f": pinned},
 		}, req.AllUnits)
 		s.Nil(req.ChildUnits, "a section the policy does not state is not exported")
 		s.Nil(req.OtherTreeRoots)
@@ -1281,81 +1354,99 @@ func (s *LineageTestSuite) TestRequestFromPolicyRebuildsEverySection() {
 // What a request attaches its terms to is what the stored rules are keyed by, so the two have to
 // name every grant the same way.
 func (s *LineageTestSuite) TestRequestedGrantsNameEveryGrantTheRequestCarriesTermsFor() {
-	rules := map[string]OverlayRule{"f": {Editable: true}}
+	rules := map[string]tidsharing.OverlayRule{"f": {Editable: true}}
 
-	selected := PolicyRequest{
-		ChildUnits: &ChildUnitsRequest{
-			Mode:  ChildUnitsSelected,
-			Units: []ChildUnitRequest{{OUID: childA, Reach: ReachUnit, OverlayRules: rules}},
+	selected := tidsharing.PolicyRequest{
+		ChildUnits: &tidsharing.ChildUnitsRequest{
+			Mode:  tidsharing.ChildUnitsSelected,
+			Units: []tidsharing.ChildUnitRequest{{OUID: childA, Reach: tidsharing.ReachUnit, OverlayRules: rules}},
 		},
-		OtherTreeRoots: &OtherTreeRootsRequest{
-			Mode:  OtherTreeRootsSelected,
-			Units: []RootUnitRequest{{OUID: rootA, OverlayRules: rules}},
+		OtherTreeRoots: &tidsharing.OtherTreeRootsRequest{
+			Mode:  tidsharing.OtherTreeRootsSelected,
+			Units: []tidsharing.RootUnitRequest{{OUID: rootA, OverlayRules: rules}},
 		},
 	}
 	s.Equal([]requestedGrant{
-		{GrantRef{Section: SectionChildUnits, OUID: childA}, rules},
-		{GrantRef{Section: SectionOtherTreeRoots, OUID: rootA}, rules},
-	}, selected.requestedGrants())
+		{tidsharing.GrantRef{Section: tidsharing.SectionChildUnits, OUID: childA}, rules},
+		{tidsharing.GrantRef{Section: tidsharing.SectionOtherTreeRoots, OUID: rootA}, rules},
+	}, requestedGrantsOf(selected))
 
-	blanket := PolicyRequest{
-		ChildUnits:     &ChildUnitsRequest{Mode: ChildUnitsAll, OverlayRules: rules},
-		OtherTreeRoots: &OtherTreeRootsRequest{Mode: OtherTreeRootsAll, OverlayRules: rules},
+	blanket := tidsharing.PolicyRequest{
+		ChildUnits:     &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll, OverlayRules: rules},
+		OtherTreeRoots: &tidsharing.OtherTreeRootsRequest{Mode: tidsharing.OtherTreeRootsAll, OverlayRules: rules},
 	}
 	s.Equal([]requestedGrant{
-		{GrantRef{Section: SectionChildUnits}, rules},
-		{GrantRef{Section: SectionOtherTreeRoots}, rules},
-	}, blanket.requestedGrants())
+		{tidsharing.GrantRef{Section: tidsharing.SectionChildUnits}, rules},
+		{tidsharing.GrantRef{Section: tidsharing.SectionOtherTreeRoots}, rules},
+	}, requestedGrantsOf(blanket))
 
-	allUnits := PolicyRequest{AllUnits: &AllUnitsRequest{OverlayRules: rules}}
-	s.Equal([]requestedGrant{{GrantRef{Section: SectionAllUnits}, rules}}, allUnits.requestedGrants())
+	allUnits := tidsharing.PolicyRequest{AllUnits: &tidsharing.AllUnitsRequest{OverlayRules: rules}}
+	s.Equal(
+		[]requestedGrant{{tidsharing.GrantRef{Section: tidsharing.SectionAllUnits}, rules}},
+		requestedGrantsOf(allUnits),
+	)
 
-	s.Empty(PolicyRequest{}.requestedGrants())
+	s.Empty(requestedGrantsOf(tidsharing.PolicyRequest{}))
 }
 
 func (s *ContainmentTestSuite) TestChildUnitShareRequest() {
 	const child, other = "child-ou", "other-ou"
-	selected := func(units ...ChildUnit) *ChildUnits { return &ChildUnits{Mode: ChildUnitsSelected, Units: units} }
-	unit := func(id string) ChildUnit { return ChildUnit{OUID: id, Reach: ReachUnit} }
-	unitReq := func(id string) ChildUnitRequest { return ChildUnitRequest{OUID: id, Reach: ReachUnit} }
+	selected := func(units ...tidsharing.ChildUnit) *tidsharing.ChildUnits {
+		return &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsSelected, Units: units}
+	}
+	unit := func(id string) tidsharing.ChildUnit {
+		return tidsharing.ChildUnit{OUID: id, Reach: tidsharing.ReachUnit}
+	}
+	unitReq := func(id string) tidsharing.ChildUnitRequest {
+		return tidsharing.ChildUnitRequest{OUID: id, Reach: tidsharing.ReachUnit}
+	}
 
 	s.Run("NoOwnerPolicyCreatesOne", func() {
 		req, create, svcErr := childUnitShareRequest(nil, child)
 		s.Require().Nil(svcErr)
 		s.True(create)
-		s.Equal(PolicyRequest{ChildUnits: &ChildUnitsRequest{
-			Mode: ChildUnitsSelected, Units: []ChildUnitRequest{unitReq(child)},
+		s.Equal(tidsharing.PolicyRequest{ChildUnits: &tidsharing.ChildUnitsRequest{
+			Mode: tidsharing.ChildUnitsSelected, Units: []tidsharing.ChildUnitRequest{unitReq(child)},
 		}}, req)
 	})
 	s.Run("SelectedPolicyGainsTheChild", func() {
-		owner := &Policy{ID: "p-1", InitiatingOUID: "root-ou", Version: 3, ChildUnits: selected(unit(other))}
+		owner := &tidsharing.Policy{ID: "p-1", InitiatingOUID: "root-ou", Version: 3, ChildUnits: selected(unit(other))}
 		req, create, svcErr := childUnitShareRequest(owner, child)
 		s.Require().Nil(svcErr)
 		s.False(create)
 		s.Equal("p-1", req.ID)
 		s.Equal(3, req.Version)
-		s.Equal([]ChildUnitRequest{unitReq(other), unitReq(child)}, req.ChildUnits.Units)
+		s.Equal([]tidsharing.ChildUnitRequest{unitReq(other), unitReq(child)}, req.ChildUnits.Units)
 	})
 	s.Run("RootsOnlyPolicyGainsAChildSection", func() {
-		owner := &Policy{ID: "p-1", Version: 1,
-			OtherTreeRoots: &OtherTreeRoots{Mode: OtherTreeRootsSelected, Units: []string{other}}}
+		owner := &tidsharing.Policy{ID: "p-1", Version: 1,
+			OtherTreeRoots: &tidsharing.OtherTreeRoots{Mode: tidsharing.OtherTreeRootsSelected, Units: []string{other}}}
 		req, create, svcErr := childUnitShareRequest(owner, child)
 		s.Require().Nil(svcErr)
 		s.False(create)
-		s.Equal(&ChildUnitsRequest{Mode: ChildUnitsSelected, Units: []ChildUnitRequest{unitReq(child)}}, req.ChildUnits)
+		s.Equal(
+			&tidsharing.ChildUnitsRequest{
+				Mode:  tidsharing.ChildUnitsSelected,
+				Units: []tidsharing.ChildUnitRequest{unitReq(child)},
+			},
+			req.ChildUnits,
+		)
 		s.Require().NotNil(req.OtherTreeRoots)
-		s.Equal([]RootUnitRequest{{OUID: other}}, req.OtherTreeRoots.Units)
+		s.Equal([]tidsharing.RootUnitRequest{{OUID: other}}, req.OtherTreeRoots.Units)
 	})
 	s.Run("AlreadyNamedIsUnchanged", func() {
-		owner := &Policy{ID: "p-1", Version: 2, ChildUnits: selected(unit(child))}
+		owner := &tidsharing.Policy{ID: "p-1", Version: 2, ChildUnits: selected(unit(child))}
 		req, create, svcErr := childUnitShareRequest(owner, child)
 		s.Require().Nil(svcErr)
 		s.False(create)
-		s.Equal([]ChildUnitRequest{unitReq(child)}, req.ChildUnits.Units)
+		s.Equal([]tidsharing.ChildUnitRequest{unitReq(child)}, req.ChildUnits.Units)
 	})
-	for name, owner := range map[string]*Policy{
-		"AllChildren": {ID: "p-1", ChildUnits: &ChildUnits{Mode: ChildUnitsAll, ExcludedOUIDs: []string{child}}},
-		"AllUnits":    {ID: "p-1", AllUnits: &AllUnits{ExcludedOUIDs: []string{child}}},
+	for name, owner := range map[string]*tidsharing.Policy{
+		"AllChildren": {
+			ID:         "p-1",
+			ChildUnits: &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsAll, ExcludedOUIDs: []string{child}},
+		},
+		"AllUnits": {ID: "p-1", AllUnits: &tidsharing.AllUnits{ExcludedOUIDs: []string{child}}},
 	} {
 		s.Run(name+"Withholds", func() {
 			_, _, svcErr := childUnitShareRequest(owner, child)

@@ -13,11 +13,13 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/projectscope"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/tests/mocks/oumock"
@@ -45,14 +47,14 @@ func (suite *DefinitionServiceTestSuite) SetupTest() {
 func newStatefulDefinitionStore(t *testing.T) *definitionStoreInterfaceMock {
 	t.Helper()
 	m := newDefinitionStoreInterfaceMock(t)
-	byID := map[string]PresentationDefinitionDTO{}
+	byID := map[string]tidpresentation.PresentationDefinitionDTO{}
 	m.EXPECT().CreatePresentationDefinition(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, dto PresentationDefinitionDTO) error {
+		func(_ context.Context, dto tidpresentation.PresentationDefinitionDTO) error {
 			byID[dto.ID] = dto
 			return nil
 		}).Maybe()
 	m.EXPECT().GetPresentationDefinitionByID(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, id string) (*PresentationDefinitionDTO, error) {
+		func(_ context.Context, id string) (*tidpresentation.PresentationDefinitionDTO, error) {
 			dto, ok := byID[id]
 			if !ok {
 				return nil, ErrNotFound
@@ -60,7 +62,7 @@ func newStatefulDefinitionStore(t *testing.T) *definitionStoreInterfaceMock {
 			return &dto, nil
 		}).Maybe()
 	m.EXPECT().GetPresentationDefinitionByHandle(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, handle string) (*PresentationDefinitionDTO, error) {
+		func(_ context.Context, handle string) (*tidpresentation.PresentationDefinitionDTO, error) {
 			for _, dto := range byID {
 				if dto.Handle == handle {
 					d := dto
@@ -70,24 +72,24 @@ func newStatefulDefinitionStore(t *testing.T) *definitionStoreInterfaceMock {
 			return nil, ErrNotFound
 		}).Maybe()
 	m.EXPECT().ListPresentationDefinitions(mock.Anything).RunAndReturn(
-		func(_ context.Context) ([]PresentationDefinitionDTO, error) {
-			out := make([]PresentationDefinitionDTO, 0, len(byID))
+		func(_ context.Context) ([]tidpresentation.PresentationDefinitionDTO, error) {
+			out := make([]tidpresentation.PresentationDefinitionDTO, 0, len(byID))
 			for _, dto := range byID {
 				out = append(out, dto)
 			}
 			return out, nil
 		}).Maybe()
 	m.EXPECT().ListPresentationDefinitionSummaries(mock.Anything).RunAndReturn(
-		func(_ context.Context) ([]PresentationDefinitionList, error) {
-			out := make([]PresentationDefinitionList, 0, len(byID))
+		func(_ context.Context) ([]tidpresentation.PresentationDefinitionList, error) {
+			out := make([]tidpresentation.PresentationDefinitionList, 0, len(byID))
 			for _, dto := range byID {
 				out = append(out, toSummary(dto))
 			}
 			return out, nil
 		}).Maybe()
 	m.EXPECT().ListPresentationDefinitionSummariesByOUID(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, ouID string) ([]PresentationDefinitionList, error) {
-			out := make([]PresentationDefinitionList, 0, len(byID))
+		func(_ context.Context, ouID string) ([]tidpresentation.PresentationDefinitionList, error) {
+			out := make([]tidpresentation.PresentationDefinitionList, 0, len(byID))
 			for _, dto := range byID {
 				if dto.OUID == ouID {
 					out = append(out, toSummary(dto))
@@ -96,8 +98,8 @@ func newStatefulDefinitionStore(t *testing.T) *definitionStoreInterfaceMock {
 			return out, nil
 		}).Maybe()
 	m.EXPECT().ListPresentationDefinitionSummariesByProject(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, projectID string) ([]PresentationDefinitionList, error) {
-			out := make([]PresentationDefinitionList, 0, len(byID))
+		func(_ context.Context, projectID string) ([]tidpresentation.PresentationDefinitionList, error) {
+			out := make([]tidpresentation.PresentationDefinitionList, 0, len(byID))
 			for _, dto := range byID {
 				if dto.ProjectID == projectID {
 					out = append(out, toSummary(dto))
@@ -116,7 +118,7 @@ func newStatefulDefinitionStore(t *testing.T) *definitionStoreInterfaceMock {
 			return count, nil
 		}).Maybe()
 	m.EXPECT().UpdatePresentationDefinition(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, dto PresentationDefinitionDTO) error {
+		func(_ context.Context, dto tidpresentation.PresentationDefinitionDTO) error {
 			byID[dto.ID] = dto
 			return nil
 		}).Maybe()
@@ -150,12 +152,12 @@ func newOUServiceMock(
 			return exists[id], nil
 		}).Maybe()
 	m.EXPECT().GetOrganizationUnitByPath(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, handlePath string) (ou.OrganizationUnit, *tidcommon.ServiceError) {
+		func(_ context.Context, handlePath string) (tidou.OrganizationUnit, *tidcommon.ServiceError) {
 			id, ok := byPath[handlePath]
 			if !ok {
-				return ou.OrganizationUnit{}, &tidcommon.InternalServerError
+				return tidou.OrganizationUnit{}, &tidcommon.InternalServerError
 			}
-			return ou.OrganizationUnit{ID: id}, nil
+			return tidou.OrganizationUnit{ID: id}, nil
 		}).Maybe()
 	m.EXPECT().GetOrganizationUnitHandlesByIDs(mock.Anything, mock.Anything).RunAndReturn(
 		func(_ context.Context, ids []string) (map[string]string, *tidcommon.ServiceError) {
@@ -197,7 +199,7 @@ func newFailingOUServiceMock(t *testing.T) *oumock.OrganizationUnitServiceInterf
 	m.EXPECT().IsOrganizationUnitExists(mock.Anything, mock.Anything).
 		Return(false, &tidcommon.InternalServerError).Maybe()
 	m.EXPECT().GetOrganizationUnitByPath(mock.Anything, mock.Anything).
-		Return(ou.OrganizationUnit{}, &tidcommon.InternalServerError).Maybe()
+		Return(tidou.OrganizationUnit{}, &tidcommon.InternalServerError).Maybe()
 	m.EXPECT().GetOrganizationUnitHandlesByIDs(mock.Anything, mock.Anything).
 		Return(nil, &tidcommon.InternalServerError).Maybe()
 	return m
@@ -212,14 +214,14 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceRequiresAndValidat
 		newStatefulDefinitionStore(suite.T()), resolver, allowAllAuthz(suite.T()), nil, false)
 	ctx := context.Background()
 
-	_, err := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, err := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "eudi-pid", VCT: "urn:eudi:pid:de:1",
 		TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().NotNil(err)
 	suite.Equal(ErrorDefinitionInvalidOU.Code, err.Code)
 
-	created, err := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	created, err := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "eudi-pid", VCT: "urn:eudi:pid:de:1", OUID: "ou-1",
 		TrustedAuthorities: testCA(suite.T()),
 	})
@@ -236,7 +238,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceCreatePersists() {
 	svc, store := newTestDefinitionService(suite.T())
 	ctx := context.Background()
 
-	created, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	created, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle:             "eudi-pid",
 		Name:               "EUDI PID",
 		VCT:                "urn:eudi:pid:de:1",
@@ -259,23 +261,23 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceCreateValidationAn
 	svc, _ := newTestDefinitionService(suite.T())
 	ctx := context.Background()
 
-	_, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "", VCT: "x", TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().NotNil(svcErr)
 	suite.Equal(ErrorDefinitionInvalidRequest.Code, svcErr.Code)
 
-	_, svcErr = svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr = svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "h", VCT: "", TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().NotNil(svcErr)
 	suite.Equal(ErrorDefinitionInvalidRequest.Code, svcErr.Code)
 
-	_, svcErr = svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr = svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "dup", VCT: "v", TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().Nil(svcErr)
-	_, svcErr = svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr = svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "dup", VCT: "v2", TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().NotNil(svcErr)
@@ -286,7 +288,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceSubjectClaimMustBe
 	svc, _ := newTestDefinitionService(suite.T())
 	ctx := context.Background()
 
-	invalid := map[string]*PresentationDefinitionDTO{
+	invalid := map[string]*tidpresentation.PresentationDefinitionDTO{
 		// A wallet may withhold an optional claim, so it could never identify the holder.
 		"optional claim": {
 			Handle: "optional-subject", VCT: "v", OptionalClaims: []string{"national_id"},
@@ -311,14 +313,14 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceSubjectClaimMustBe
 	}
 
 	// A definition without a subject claim only verifies presentations.
-	created, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	created, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "no-subject", VCT: "v", MandatoryClaims: []string{"national_id"},
 		TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().Nil(svcErr)
 	suite.Empty(created.SubjectClaim)
 
-	created, svcErr = svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	created, svcErr = svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "mandatory-subject", VCT: "v", MandatoryClaims: []string{"national_id"}, SubjectClaim: "national_id",
 		TrustedAuthorities: testCA(suite.T()),
 	})
@@ -331,14 +333,14 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceSubjectClaimIsEdit
 	ctx := context.Background()
 	claims := []string{"national_id", "tax_id"}
 
-	created, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	created, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "editable-subject", VCT: "v", MandatoryClaims: claims, SubjectClaim: "national_id",
 		TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().Nil(svcErr)
 
 	for _, subjectClaim := range []string{"tax_id", ""} {
-		updated, svcErr := svc.UpdatePresentationDefinition(ctx, created.ID, &PresentationDefinitionDTO{
+		updated, svcErr := svc.UpdatePresentationDefinition(ctx, created.ID, &tidpresentation.PresentationDefinitionDTO{
 			Handle: "editable-subject", VCT: "v", MandatoryClaims: claims, SubjectClaim: subjectClaim,
 			TrustedAuthorities: testCA(suite.T()),
 		})
@@ -352,7 +354,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceRejectsUnsupported
 	ctx := context.Background()
 
 	// An empty format defaults to the supported SD-JWT VC format.
-	created, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	created, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "default-fmt", VCT: "v",
 		TrustedAuthorities: testCA(suite.T()),
 	})
@@ -360,7 +362,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceRejectsUnsupported
 	suite.Equal(DefaultCredentialFormat, created.Format)
 
 	// An unsupported format is rejected.
-	_, svcErr = svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr = svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "mdoc", VCT: "v", Format: "mso_mdoc",
 		TrustedAuthorities: testCA(suite.T()),
 	})
@@ -372,14 +374,14 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceUpdateRehandles() 
 	svc, store := newTestDefinitionService(suite.T())
 	ctx := context.Background()
 
-	created, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	created, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "old", VCT: "v", TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().Nil(svcErr)
 	_, err := store.GetPresentationDefinitionByHandle(ctx, "old")
 	suite.Require().NoError(err)
 
-	_, svcErr = svc.UpdatePresentationDefinition(ctx, created.ID, &PresentationDefinitionDTO{
+	_, svcErr = svc.UpdatePresentationDefinition(ctx, created.ID, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "new", VCT: "v2", TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().Nil(svcErr)
@@ -395,7 +397,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceGetByHandle() {
 	svc, _ := newTestDefinitionService(suite.T())
 	ctx := context.Background()
 
-	created, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	created, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "eudi-pid", VCT: "v", TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().Nil(svcErr)
@@ -418,7 +420,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceListSummaries() {
 		newStatefulDefinitionStore(suite.T()), resolver, allowAllAuthz(suite.T()), nil, false)
 	ctx := context.Background()
 
-	_, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "eudi-pid", VCT: "v", OUID: "ou-1",
 		TrustedAuthorities: testCA(suite.T()),
 	})
@@ -436,7 +438,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceListSummariesNoOUS
 	svc, _ := newTestDefinitionService(suite.T())
 	ctx := context.Background()
 
-	_, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().Nil(svcErr)
@@ -455,7 +457,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceGetUpdateDeleteNot
 	suite.Require().NotNil(svcErr)
 	suite.Equal(ErrorDefinitionNotFound.Code, svcErr.Code)
 
-	_, svcErr = svc.UpdatePresentationDefinition(ctx, "missing", &PresentationDefinitionDTO{
+	_, svcErr = svc.UpdatePresentationDefinition(ctx, "missing", &tidpresentation.PresentationDefinitionDTO{
 		Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().NotNil(svcErr)
@@ -464,7 +466,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceGetUpdateDeleteNot
 	// Delete of a missing definition is idempotent.
 	suite.Require().Nil(svc.DeletePresentationDefinition(ctx, "missing"))
 
-	created, _ := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	created, _ := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "todelete", VCT: "v", TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().Nil(svc.DeletePresentationDefinition(ctx, created.ID))
@@ -478,7 +480,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceRejectsMissingOUID
 		newStatefulDefinitionStore(suite.T()), resolver, allowAllAuthz(suite.T()), nil, false)
 	ctx := context.Background()
 
-	_, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "h", VCT: "v",
 		TrustedAuthorities: testCA(suite.T()),
 	})
@@ -493,7 +495,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceResolveOUExistsChe
 	ctx := context.Background()
 
 	// OUID is supplied directly, so existence verification runs and returns an error.
-	_, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "h", VCT: "v", OUID: "ou-x",
 		TrustedAuthorities: testCA(suite.T()),
 	})
@@ -508,7 +510,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceResolveOUNotExists
 		newStatefulDefinitionStore(suite.T()), resolver, allowAllAuthz(suite.T()), nil, false)
 	ctx := context.Background()
 
-	_, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "h", VCT: "v", OUID: "ou-1",
 		TrustedAuthorities: testCA(suite.T()),
 	})
@@ -518,8 +520,15 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceResolveOUNotExists
 
 func (suite *DefinitionServiceTestSuite) TestDefinitionServiceCreateKeepsSuppliedID() {
 	svc, _ := newTestDefinitionService(suite.T())
-	created, svcErr := svc.CreatePresentationDefinition(context.Background(),
-		&PresentationDefinitionDTO{ID: "imported-id", Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T())})
+	created, svcErr := svc.CreatePresentationDefinition(
+		context.Background(),
+		&tidpresentation.PresentationDefinitionDTO{
+			ID:                 "imported-id",
+			Handle:             "h",
+			VCT:                "v",
+			TrustedAuthorities: testCA(suite.T()),
+		},
+	)
 	suite.Require().Nil(svcErr)
 	suite.Equal("imported-id", created.ID)
 }
@@ -527,11 +536,18 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceCreateKeepsSupplie
 func (suite *DefinitionServiceTestSuite) TestDefinitionServiceCreateRejectsTakenID() {
 	svc, _ := newTestDefinitionService(suite.T())
 	created, svcErr := svc.CreatePresentationDefinition(context.Background(),
-		&PresentationDefinitionDTO{Handle: "first", VCT: "v", TrustedAuthorities: testCA(suite.T())})
+		&tidpresentation.PresentationDefinitionDTO{Handle: "first", VCT: "v", TrustedAuthorities: testCA(suite.T())})
 	suite.Require().Nil(svcErr)
 
-	_, svcErr = svc.CreatePresentationDefinition(context.Background(),
-		&PresentationDefinitionDTO{ID: created.ID, Handle: "second", VCT: "v", TrustedAuthorities: testCA(suite.T())})
+	_, svcErr = svc.CreatePresentationDefinition(
+		context.Background(),
+		&tidpresentation.PresentationDefinitionDTO{
+			ID:                 created.ID,
+			Handle:             "second",
+			VCT:                "v",
+			TrustedAuthorities: testCA(suite.T()),
+		},
+	)
 	suite.Require().NotNil(svcErr)
 	suite.Equal(ErrorDefinitionIDConflict.Code, svcErr.Code)
 }
@@ -542,8 +558,15 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceCreateIDLookupErro
 	store.EXPECT().GetPresentationDefinitionByID(mock.Anything, "imported-id").Return(nil, errors.New("db boom"))
 	svc := newPresentationDefinitionService(store, nil, allowAllAuthz(suite.T()), nil, false)
 
-	_, svcErr := svc.CreatePresentationDefinition(context.Background(),
-		&PresentationDefinitionDTO{ID: "imported-id", Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T())})
+	_, svcErr := svc.CreatePresentationDefinition(
+		context.Background(),
+		&tidpresentation.PresentationDefinitionDTO{
+			ID:                 "imported-id",
+			Handle:             "h",
+			VCT:                "v",
+			TrustedAuthorities: testCA(suite.T()),
+		},
+	)
 	suite.Require().NotNil(svcErr)
 	suite.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
 }
@@ -553,7 +576,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceCreateHandleLookup
 		newErroringDefinitionStore(suite.T(), errors.New("db boom")), nil, allowAllAuthz(suite.T()), nil, false)
 	ctx := context.Background()
 
-	_, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().NotNil(svcErr)
@@ -567,7 +590,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceCreatePersistError
 	svc := newPresentationDefinitionService(store, nil, allowAllAuthz(suite.T()), nil, false)
 	ctx := context.Background()
 
-	_, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().NotNil(svcErr)
@@ -581,7 +604,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceCreateUUIDError() 
 	svc.uuid = func() (string, error) { return "", errors.New("uuid failed") }
 	ctx := context.Background()
 
-	_, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().NotNil(svcErr)
@@ -654,7 +677,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceListPopulatesOUHan
 		newStatefulDefinitionStore(suite.T()), resolver, allowAllAuthz(suite.T()), nil, false)
 	ctx := context.Background()
 
-	_, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "h", VCT: "v", OUID: "ou-1",
 		TrustedAuthorities: testCA(suite.T()),
 	})
@@ -669,9 +692,10 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceListPopulatesOUHan
 func (suite *DefinitionServiceTestSuite) TestDefinitionServiceListSummariesPopulateResolveFails() {
 	resolver := newFailingOUServiceMock(suite.T())
 	store := newStatefulDefinitionStore(suite.T())
-	suite.Require().NoError(store.CreatePresentationDefinition(context.Background(), PresentationDefinitionDTO{
-		ID: "id-1", Handle: "h", VCT: "v", OUID: "ou-1", Format: DefaultCredentialFormat,
-	}))
+	suite.Require().
+		NoError(store.CreatePresentationDefinition(context.Background(), tidpresentation.PresentationDefinitionDTO{
+			ID: "id-1", Handle: "h", VCT: "v", OUID: "ou-1", Format: DefaultCredentialFormat,
+		}))
 	svc := newPresentationDefinitionService(store, resolver, allowAllAuthz(suite.T()), nil, false)
 	ctx := context.Background()
 
@@ -685,9 +709,10 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceListSummariesPopul
 func (suite *DefinitionServiceTestSuite) TestDefinitionServicePopulateOUHandleResolveFails() {
 	resolver := newFailingOUServiceMock(suite.T())
 	store := newStatefulDefinitionStore(suite.T())
-	suite.Require().NoError(store.CreatePresentationDefinition(context.Background(), PresentationDefinitionDTO{
-		ID: "id-1", Handle: "h", VCT: "v", OUID: "ou-1", Format: DefaultCredentialFormat,
-	}))
+	suite.Require().
+		NoError(store.CreatePresentationDefinition(context.Background(), tidpresentation.PresentationDefinitionDTO{
+			ID: "id-1", Handle: "h", VCT: "v", OUID: "ou-1", Format: DefaultCredentialFormat,
+		}))
 	svc := newPresentationDefinitionService(store, resolver, allowAllAuthz(suite.T()), nil, false)
 	ctx := context.Background()
 
@@ -700,7 +725,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServicePopulateOUHandleRe
 func (suite *DefinitionServiceTestSuite) TestDefinitionServiceUpdateInvalidRequest() {
 	svc, _ := newTestDefinitionService(suite.T())
 	_, svcErr := svc.UpdatePresentationDefinition(context.Background(), "  ",
-		&PresentationDefinitionDTO{Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T())})
+		&tidpresentation.PresentationDefinitionDTO{Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T())})
 	suite.Require().NotNil(svcErr)
 	suite.Equal(ErrorDefinitionInvalidRequest.Code, svcErr.Code)
 }
@@ -708,10 +733,10 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceUpdateInvalidReque
 func (suite *DefinitionServiceTestSuite) TestDefinitionServiceUpdateValidationFails() {
 	svc, _ := newTestDefinitionService(suite.T())
 	created, svcErr := svc.CreatePresentationDefinition(context.Background(),
-		&PresentationDefinitionDTO{Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T())})
+		&tidpresentation.PresentationDefinitionDTO{Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T())})
 	suite.Require().Nil(svcErr)
 	_, svcErr = svc.UpdatePresentationDefinition(context.Background(), created.ID,
-		&PresentationDefinitionDTO{Handle: "", VCT: "v", TrustedAuthorities: testCA(suite.T())})
+		&tidpresentation.PresentationDefinitionDTO{Handle: "", VCT: "v", TrustedAuthorities: testCA(suite.T())})
 	suite.Require().NotNil(svcErr)
 	suite.Equal(ErrorDefinitionInvalidRequest.Code, svcErr.Code)
 }
@@ -720,7 +745,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceUpdateLoadStoreErr
 	svc := newPresentationDefinitionService(
 		newErroringDefinitionStore(suite.T(), errors.New("db boom")), nil, allowAllAuthz(suite.T()), nil, false)
 	_, svcErr := svc.UpdatePresentationDefinition(context.Background(), "id-1",
-		&PresentationDefinitionDTO{Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T())})
+		&tidpresentation.PresentationDefinitionDTO{Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T())})
 	suite.Require().NotNil(svcErr)
 	suite.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
 }
@@ -728,13 +753,13 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceUpdateLoadStoreErr
 func (suite *DefinitionServiceTestSuite) TestDefinitionServiceUpdateHandleClashLookupError() {
 	store := newDefinitionStoreInterfaceMock(suite.T())
 	store.EXPECT().GetPresentationDefinitionByID(mock.Anything, mock.Anything).Return(
-		&PresentationDefinitionDTO{ID: "id-1", Handle: "old", VCT: "v"}, nil)
+		&tidpresentation.PresentationDefinitionDTO{ID: "id-1", Handle: "old", VCT: "v"}, nil)
 	store.EXPECT().GetPresentationDefinitionByHandle(mock.Anything, mock.Anything).Return(
 		nil, errors.New("db boom"))
 	svc := newPresentationDefinitionService(store, nil, allowAllAuthz(suite.T()), nil, false)
 
 	_, svcErr := svc.UpdatePresentationDefinition(context.Background(), "id-1",
-		&PresentationDefinitionDTO{Handle: "new", VCT: "v", TrustedAuthorities: testCA(suite.T())})
+		&tidpresentation.PresentationDefinitionDTO{Handle: "new", VCT: "v", TrustedAuthorities: testCA(suite.T())})
 	suite.Require().NotNil(svcErr)
 	suite.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
 }
@@ -742,13 +767,13 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceUpdateHandleClashL
 func (suite *DefinitionServiceTestSuite) TestDefinitionServiceUpdateHandleClashConflict() {
 	store := newDefinitionStoreInterfaceMock(suite.T())
 	store.EXPECT().GetPresentationDefinitionByID(mock.Anything, mock.Anything).Return(
-		&PresentationDefinitionDTO{ID: "id-1", Handle: "old", VCT: "v"}, nil)
+		&tidpresentation.PresentationDefinitionDTO{ID: "id-1", Handle: "old", VCT: "v"}, nil)
 	store.EXPECT().GetPresentationDefinitionByHandle(mock.Anything, mock.Anything).Return(
-		&PresentationDefinitionDTO{ID: "id-2", Handle: "new", VCT: "v"}, nil)
+		&tidpresentation.PresentationDefinitionDTO{ID: "id-2", Handle: "new", VCT: "v"}, nil)
 	svc := newPresentationDefinitionService(store, nil, allowAllAuthz(suite.T()), nil, false)
 
 	_, svcErr := svc.UpdatePresentationDefinition(context.Background(), "id-1",
-		&PresentationDefinitionDTO{Handle: "new", VCT: "v", TrustedAuthorities: testCA(suite.T())})
+		&tidpresentation.PresentationDefinitionDTO{Handle: "new", VCT: "v", TrustedAuthorities: testCA(suite.T())})
 	suite.Require().NotNil(svcErr)
 	suite.Equal(ErrorDefinitionAlreadyExists.Code, svcErr.Code)
 }
@@ -756,12 +781,12 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceUpdateHandleClashC
 func (suite *DefinitionServiceTestSuite) TestDefinitionServiceUpdateImmutable() {
 	store := newDefinitionStoreInterfaceMock(suite.T())
 	store.EXPECT().GetPresentationDefinitionByID(mock.Anything, mock.Anything).Return(
-		&PresentationDefinitionDTO{ID: "id-1", Handle: "h", VCT: "v"}, nil)
+		&tidpresentation.PresentationDefinitionDTO{ID: "id-1", Handle: "h", VCT: "v"}, nil)
 	store.EXPECT().UpdatePresentationDefinition(mock.Anything, mock.Anything).Return(ErrDefinitionIsImmutable)
 	svc := newPresentationDefinitionService(store, nil, allowAllAuthz(suite.T()), nil, false)
 
 	_, svcErr := svc.UpdatePresentationDefinition(context.Background(), "id-1",
-		&PresentationDefinitionDTO{Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T())})
+		&tidpresentation.PresentationDefinitionDTO{Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T())})
 	suite.Require().NotNil(svcErr)
 	suite.Equal(ErrorDefinitionImmutable.Code, svcErr.Code)
 }
@@ -769,12 +794,12 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceUpdateImmutable() 
 func (suite *DefinitionServiceTestSuite) TestDefinitionServiceUpdatePersistError() {
 	store := newDefinitionStoreInterfaceMock(suite.T())
 	store.EXPECT().GetPresentationDefinitionByID(mock.Anything, mock.Anything).Return(
-		&PresentationDefinitionDTO{ID: "id-1", Handle: "h", VCT: "v"}, nil)
+		&tidpresentation.PresentationDefinitionDTO{ID: "id-1", Handle: "h", VCT: "v"}, nil)
 	store.EXPECT().UpdatePresentationDefinition(mock.Anything, mock.Anything).Return(errors.New("update failed"))
 	svc := newPresentationDefinitionService(store, nil, allowAllAuthz(suite.T()), nil, false)
 
 	_, svcErr := svc.UpdatePresentationDefinition(context.Background(), "id-1",
-		&PresentationDefinitionDTO{Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T())})
+		&tidpresentation.PresentationDefinitionDTO{Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T())})
 	suite.Require().NotNil(svcErr)
 	suite.Equal(tidcommon.InternalServerError.Code, svcErr.Code)
 }
@@ -797,7 +822,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceDeleteLoadStoreErr
 func (suite *DefinitionServiceTestSuite) TestDefinitionServiceDeleteImmutable() {
 	store := newDefinitionStoreInterfaceMock(suite.T())
 	store.EXPECT().GetPresentationDefinitionByID(mock.Anything, mock.Anything).Return(
-		&PresentationDefinitionDTO{ID: "id-1", Handle: "h", VCT: "v"}, nil)
+		&tidpresentation.PresentationDefinitionDTO{ID: "id-1", Handle: "h", VCT: "v"}, nil)
 	store.EXPECT().DeletePresentationDefinition(mock.Anything, mock.Anything).Return(ErrDefinitionIsImmutable)
 	svc := newPresentationDefinitionService(store, nil, allowAllAuthz(suite.T()), nil, false)
 
@@ -809,7 +834,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceDeleteImmutable() 
 func (suite *DefinitionServiceTestSuite) TestDefinitionServiceDeletePersistError() {
 	store := newDefinitionStoreInterfaceMock(suite.T())
 	store.EXPECT().GetPresentationDefinitionByID(mock.Anything, mock.Anything).Return(
-		&PresentationDefinitionDTO{ID: "id-1", Handle: "h", VCT: "v"}, nil)
+		&tidpresentation.PresentationDefinitionDTO{ID: "id-1", Handle: "h", VCT: "v"}, nil)
 	store.EXPECT().DeletePresentationDefinition(mock.Anything, mock.Anything).Return(errors.New("delete failed"))
 	svc := newPresentationDefinitionService(store, nil, allowAllAuthz(suite.T()), nil, false)
 
@@ -839,7 +864,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceRejectsDuplicateCl
 
 	// The same name twice within one list.
 	svc, _ := newTestDefinitionService(suite.T())
-	_, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "dup-mandatory", VCT: "v",
 		MandatoryClaims:    []string{"tier", "tier"},
 		TrustedAuthorities: testCA(suite.T()),
@@ -850,7 +875,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceRejectsDuplicateCl
 
 	// The same name as both mandatory and optional.
 	svc, _ = newTestDefinitionService(suite.T())
-	_, svcErr = svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr = svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "dup-across", VCT: "v",
 		MandatoryClaims:    []string{"tier"},
 		OptionalClaims:     []string{"full_name", "tier"},
@@ -864,7 +889,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceRejectsDuplicateCl
 func (suite *DefinitionServiceTestSuite) TestDefinitionServiceRejectsEmptyClaimName() {
 	svc, _ := newTestDefinitionService(suite.T())
 
-	_, svcErr := svc.CreatePresentationDefinition(context.Background(), &PresentationDefinitionDTO{
+	_, svcErr := svc.CreatePresentationDefinition(context.Background(), &tidpresentation.PresentationDefinitionDTO{
 		Handle: "blank-claim", VCT: "v",
 		OptionalClaims:     []string{"  "},
 		TrustedAuthorities: testCA(suite.T()),
@@ -876,12 +901,15 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceRejectsEmptyClaimN
 func (suite *DefinitionServiceTestSuite) TestDefinitionServiceAcceptsDistinctClaims() {
 	svc, _ := newTestDefinitionService(suite.T())
 
-	created, svcErr := svc.CreatePresentationDefinition(context.Background(), &PresentationDefinitionDTO{
-		Handle: "distinct-claims", VCT: "v",
-		MandatoryClaims:    []string{"tier"},
-		OptionalClaims:     []string{"full_name"},
-		TrustedAuthorities: testCA(suite.T()),
-	})
+	created, svcErr := svc.CreatePresentationDefinition(
+		context.Background(),
+		&tidpresentation.PresentationDefinitionDTO{
+			Handle: "distinct-claims", VCT: "v",
+			MandatoryClaims:    []string{"tier"},
+			OptionalClaims:     []string{"full_name"},
+			TrustedAuthorities: testCA(suite.T()),
+		},
+	)
 	suite.Require().Nil(svcErr)
 	suite.Equal([]string{"tier"}, created.MandatoryClaims)
 	suite.Equal([]string{"full_name"}, created.OptionalClaims)
@@ -891,7 +919,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceRejectsInvalidRequ
 	ctx := context.Background()
 
 	svc, _ := newTestDefinitionService(suite.T())
-	_, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "dup-requested", VCT: "v",
 		RequestedClaims:    []string{"tier", "tier"},
 		TrustedAuthorities: testCA(suite.T()),
@@ -901,7 +929,7 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceRejectsInvalidRequ
 	suite.Equal("tier", svcErr.ErrorDescription.Params["claim"])
 
 	svc, _ = newTestDefinitionService(suite.T())
-	_, svcErr = svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	_, svcErr = svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "blank-requested", VCT: "v",
 		RequestedClaims:    []string{"  "},
 		TrustedAuthorities: testCA(suite.T()),
@@ -915,13 +943,16 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceRejectsInvalidRequ
 func (suite *DefinitionServiceTestSuite) TestDefinitionServiceAcceptsRequestedClaimsSupersetting() {
 	svc, _ := newTestDefinitionService(suite.T())
 
-	created, svcErr := svc.CreatePresentationDefinition(context.Background(), &PresentationDefinitionDTO{
-		Handle: "requested-superset", VCT: "v",
-		RequestedClaims:    []string{"tier", "full_name"},
-		MandatoryClaims:    []string{"tier"},
-		OptionalClaims:     []string{"full_name"},
-		TrustedAuthorities: testCA(suite.T()),
-	})
+	created, svcErr := svc.CreatePresentationDefinition(
+		context.Background(),
+		&tidpresentation.PresentationDefinitionDTO{
+			Handle: "requested-superset", VCT: "v",
+			RequestedClaims:    []string{"tier", "full_name"},
+			MandatoryClaims:    []string{"tier"},
+			OptionalClaims:     []string{"full_name"},
+			TrustedAuthorities: testCA(suite.T()),
+		},
+	)
 	suite.Require().Nil(svcErr)
 	suite.Equal([]string{"tier", "full_name"}, created.RequestedClaims)
 }
@@ -931,45 +962,45 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceCreateTrustedAutho
 	ctx := context.Background()
 	certA := validTestCertificatePEM(suite.T(), "root-a")
 
-	created, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	created, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "h", VCT: "v",
-		TrustedAuthorities: []TrustedAuthority{{Name: "root-a", Certificate: certA}},
+		TrustedAuthorities: []tidpresentation.TrustedAuthority{{Name: "root-a", Certificate: certA}},
 	})
 	suite.Require().Nil(svcErr)
 
 	stored, err := store.GetPresentationDefinitionByID(ctx, created.ID)
 	suite.Require().NoError(err)
-	suite.Equal([]TrustedAuthority{{Name: "root-a", Certificate: certA}}, stored.TrustedAuthorities)
+	suite.Equal([]tidpresentation.TrustedAuthority{{Name: "root-a", Certificate: certA}}, stored.TrustedAuthorities)
 }
 
 func (suite *DefinitionServiceTestSuite) TestDefinitionServiceCreateTrustedAuthorityValidation() {
 	certA := validTestCertificatePEM(suite.T(), "root-a")
 	expired := newTestCertificatePEM(suite.T(), "expired", time.Now().Add(-time.Hour))
-	tooMany := make([]TrustedAuthority, 0, maxTrustedAuthorities+1)
+	tooMany := make([]tidpresentation.TrustedAuthority, 0, maxTrustedAuthorities+1)
 	for i := range maxTrustedAuthorities + 1 {
-		tooMany = append(tooMany, TrustedAuthority{
+		tooMany = append(tooMany, tidpresentation.TrustedAuthority{
 			Name: fmt.Sprintf("root-%d", i), Certificate: validTestCertificatePEM(suite.T(), "root"),
 		})
 	}
 
 	cases := []struct {
 		name        string
-		authorities []TrustedAuthority
+		authorities []tidpresentation.TrustedAuthority
 		wantCode    string
 	}{
-		{"missing certificate", []TrustedAuthority{{Name: "root-a"}},
+		{"missing certificate", []tidpresentation.TrustedAuthority{{Name: "root-a"}},
 			ErrorDefinitionInvalidTrustedAuthorityCertificate.Code},
-		{"invalid certificate", []TrustedAuthority{{Name: "root-a", Certificate: "not pem"}},
+		{"invalid certificate", []tidpresentation.TrustedAuthority{{Name: "root-a", Certificate: "not pem"}},
 			ErrorDefinitionInvalidTrustedAuthorityCertificate.Code},
-		{"expired certificate", []TrustedAuthority{{Name: "old", Certificate: expired}},
+		{"expired certificate", []tidpresentation.TrustedAuthority{{Name: "old", Certificate: expired}},
 			ErrorDefinitionExpiredTrustedAuthorityCertificate.Code},
-		{"empty name", []TrustedAuthority{{Name: "  ", Certificate: certA}},
+		{"empty name", []tidpresentation.TrustedAuthority{{Name: "  ", Certificate: certA}},
 			ErrorDefinitionEmptyTrustedAuthorityName.Code},
-		{"duplicate name", []TrustedAuthority{
+		{"duplicate name", []tidpresentation.TrustedAuthority{
 			{Name: "root-a", Certificate: certA},
 			{Name: "root-a", Certificate: validTestCertificatePEM(suite.T(), "root-b")},
 		}, ErrorDefinitionDuplicateTrustedAuthority.Code},
-		{"duplicate certificate", []TrustedAuthority{
+		{"duplicate certificate", []tidpresentation.TrustedAuthority{
 			{Name: "root-a", Certificate: certA}, {Name: "root-a-again", Certificate: certA},
 		}, ErrorDefinitionDuplicateTrustedAuthority.Code},
 		{"too many", tooMany, ErrorDefinitionTooManyTrustedAuthorities.Code},
@@ -978,9 +1009,12 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceCreateTrustedAutho
 	for _, tc := range cases {
 		suite.Run(tc.name, func() {
 			svc, _ := newTestDefinitionService(suite.T())
-			_, svcErr := svc.CreatePresentationDefinition(context.Background(), &PresentationDefinitionDTO{
-				Handle: "h", VCT: "v", TrustedAuthorities: tc.authorities,
-			})
+			_, svcErr := svc.CreatePresentationDefinition(
+				context.Background(),
+				&tidpresentation.PresentationDefinitionDTO{
+					Handle: "h", VCT: "v", TrustedAuthorities: tc.authorities,
+				},
+			)
 			suite.Require().NotNil(svcErr)
 			suite.Equal(tc.wantCode, svcErr.Code)
 		})
@@ -994,42 +1028,56 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceUpdateCarriesStore
 	certB := validTestCertificatePEM(suite.T(), "root-b")
 	certC := validTestCertificatePEM(suite.T(), "root-c")
 
-	created, svcErr := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	created, svcErr := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "h", VCT: "v",
-		TrustedAuthorities: []TrustedAuthority{
+		TrustedAuthorities: []tidpresentation.TrustedAuthority{
 			{Name: "root-a", Certificate: certA}, {Name: "root-b", Certificate: certB},
 		},
 	})
 	suite.Require().Nil(svcErr)
 
 	// root-a is kept by name, root-b is dropped by omission, and root-c is added.
-	_, svcErr = svc.UpdatePresentationDefinition(ctx, created.ID, &PresentationDefinitionDTO{
+	_, svcErr = svc.UpdatePresentationDefinition(ctx, created.ID, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "h", VCT: "v",
-		TrustedAuthorities: []TrustedAuthority{{Name: "root-a"}, {Name: "root-c", Certificate: certC}},
+		TrustedAuthorities: []tidpresentation.TrustedAuthority{{Name: "root-a"}, {Name: "root-c", Certificate: certC}},
 	})
 	suite.Require().Nil(svcErr)
 
 	stored, err := store.GetPresentationDefinitionByID(ctx, created.ID)
 	suite.Require().NoError(err)
-	suite.Equal([]TrustedAuthority{{Name: "root-a", Certificate: certA}, {Name: "root-c", Certificate: certC}},
-		stored.TrustedAuthorities)
+	suite.Equal(
+		[]tidpresentation.TrustedAuthority{{Name: "root-a", Certificate: certA}, {Name: "root-c", Certificate: certC}},
+		stored.TrustedAuthorities,
+	)
 }
 
 func (suite *DefinitionServiceTestSuite) TestDefinitionServiceUpdateKeepsStoredExpiredCertificate() {
 	store := newDefinitionStoreInterfaceMock(suite.T())
 	expired := newTestCertificatePEM(suite.T(), "expired", time.Now().Add(-time.Hour))
-	store.EXPECT().GetPresentationDefinitionByID(mock.Anything, "id-1").Return(&PresentationDefinitionDTO{
-		ID: "id-1", Handle: "h", VCT: "v",
-		TrustedAuthorities: []TrustedAuthority{{Name: "old", Certificate: expired}},
-	}, nil)
-	store.EXPECT().UpdatePresentationDefinition(mock.Anything, mock.MatchedBy(func(dto PresentationDefinitionDTO) bool {
-		return len(dto.TrustedAuthorities) == 1 && dto.TrustedAuthorities[0].Certificate == expired
-	})).Return(nil)
+	store.EXPECT().
+		GetPresentationDefinitionByID(mock.Anything, "id-1").
+		Return(&tidpresentation.PresentationDefinitionDTO{
+			ID: "id-1", Handle: "h", VCT: "v",
+			TrustedAuthorities: []tidpresentation.TrustedAuthority{{Name: "old", Certificate: expired}},
+		}, nil)
+	store.EXPECT().
+		UpdatePresentationDefinition(mock.Anything,
+			mock.MatchedBy(func(dto tidpresentation.PresentationDefinitionDTO) bool {
+				return len(dto.TrustedAuthorities) == 1 && dto.TrustedAuthorities[0].Certificate == expired
+			})).
+		Return(nil)
 	svc := newPresentationDefinitionService(store, nil, allowAllAuthz(suite.T()), nil, false)
 
-	_, svcErr := svc.UpdatePresentationDefinition(context.Background(), "id-1", &PresentationDefinitionDTO{
-		Handle: "h", VCT: "v", Name: "renamed", TrustedAuthorities: []TrustedAuthority{{Name: "old"}},
-	})
+	_, svcErr := svc.UpdatePresentationDefinition(
+		context.Background(),
+		"id-1",
+		&tidpresentation.PresentationDefinitionDTO{
+			Handle:             "h",
+			VCT:                "v",
+			Name:               "renamed",
+			TrustedAuthorities: []tidpresentation.TrustedAuthority{{Name: "old"}},
+		},
+	)
 	suite.Nil(svcErr)
 }
 
@@ -1037,25 +1085,31 @@ func (suite *DefinitionServiceTestSuite) TestDefinitionServiceUpdateTrustedAutho
 	expired := newTestCertificatePEM(suite.T(), "expired", time.Now().Add(-time.Hour))
 	cases := []struct {
 		name        string
-		authorities []TrustedAuthority
+		authorities []tidpresentation.TrustedAuthority
 		wantCode    string
 	}{
-		{"unknown name without certificate", []TrustedAuthority{{Name: "unknown"}},
+		{"unknown name without certificate", []tidpresentation.TrustedAuthority{{Name: "unknown"}},
 			ErrorDefinitionInvalidTrustedAuthorityCertificate.Code},
-		{"expired new certificate", []TrustedAuthority{{Name: "old", Certificate: expired}},
+		{"expired new certificate", []tidpresentation.TrustedAuthority{{Name: "old", Certificate: expired}},
 			ErrorDefinitionExpiredTrustedAuthorityCertificate.Code},
-		{"invalid new certificate", []TrustedAuthority{{Name: "bad", Certificate: "not pem"}},
+		{"invalid new certificate", []tidpresentation.TrustedAuthority{{Name: "bad", Certificate: "not pem"}},
 			ErrorDefinitionInvalidTrustedAuthorityCertificate.Code},
 	}
 	for _, tc := range cases {
 		suite.Run(tc.name, func() {
 			svc, _ := newTestDefinitionService(suite.T())
-			created, svcErr := svc.CreatePresentationDefinition(context.Background(),
-				&PresentationDefinitionDTO{Handle: "h", VCT: "v", TrustedAuthorities: testCA(suite.T())})
+			created, svcErr := svc.CreatePresentationDefinition(
+				context.Background(),
+				&tidpresentation.PresentationDefinitionDTO{
+					Handle:             "h",
+					VCT:                "v",
+					TrustedAuthorities: testCA(suite.T()),
+				},
+			)
 			suite.Require().Nil(svcErr)
 
 			_, svcErr = svc.UpdatePresentationDefinition(context.Background(), created.ID,
-				&PresentationDefinitionDTO{Handle: "h", VCT: "v", TrustedAuthorities: tc.authorities})
+				&tidpresentation.PresentationDefinitionDTO{Handle: "h", VCT: "v", TrustedAuthorities: tc.authorities})
 			suite.Require().NotNil(svcErr)
 			suite.Equal(tc.wantCode, svcErr.Code)
 		})
@@ -1070,10 +1124,15 @@ func (suite *DefinitionServiceTestSuite) TestListSummariesByOUID() {
 	svc := newPresentationDefinitionService(
 		newStatefulDefinitionStore(suite.T()), resolver, allowAllAuthz(suite.T()), nil, false)
 	ctx := context.Background()
-	first := &PresentationDefinitionDTO{Handle: "first", VCT: "v1", OUID: "ou-1", TrustedAuthorities: testCA(suite.T())}
+	first := &tidpresentation.PresentationDefinitionDTO{
+		Handle:             "first",
+		VCT:                "v1",
+		OUID:               "ou-1",
+		TrustedAuthorities: testCA(suite.T()),
+	}
 	_, svcErr := svc.CreatePresentationDefinition(ctx, first)
 	suite.Require().Nil(svcErr)
-	second := &PresentationDefinitionDTO{
+	second := &tidpresentation.PresentationDefinitionDTO{
 		Handle: "second", VCT: "v2", OUID: "ou-2", TrustedAuthorities: testCA(suite.T()),
 	}
 	_, svcErr = svc.CreatePresentationDefinition(ctx, second)
@@ -1118,13 +1177,16 @@ func (suite *DefinitionServiceTestSuite) TestListSummariesByOUIDErrors() {
 func (suite *DefinitionServiceTestSuite) TestGetResourceDependencies_OUReportsOwnedDefinitions() {
 	store := newDefinitionStoreInterfaceMock(suite.T())
 	store.EXPECT().ListPresentationDefinitionSummariesByOUID(mock.Anything, "ou-1").Return(
-		[]PresentationDefinitionList{{ID: "pd-1", Handle: "age-check"}, {ID: "pd-2", Handle: "employment"}}, nil)
+		[]tidpresentation.PresentationDefinitionList{
+			{ID: "pd-1", Handle: "age-check"},
+			{ID: "pd-2", Handle: "employment"},
+		}, nil)
 	svc := newPresentationDefinitionService(store, nil, allowAllAuthz(suite.T()), nil, false)
 
 	deps, err := svc.GetResourceDependencies(context.Background(), resourcedependency.ResourceTypeOU, "ou-1")
 
 	suite.Require().NoError(err)
-	suite.Equal([]resourcedependency.ResourceDependency{
+	suite.Equal([]tidservices.ResourceDependency{
 		{
 			ResourceType:     resourcedependency.ResourceTypeVPDefinition,
 			ID:               "pd-1",
@@ -1143,7 +1205,7 @@ func (suite *DefinitionServiceTestSuite) TestGetResourceDependencies_OUReportsOw
 func (suite *DefinitionServiceTestSuite) TestGetResourceDependencies_OUWithoutDefinitions() {
 	store := newDefinitionStoreInterfaceMock(suite.T())
 	store.EXPECT().ListPresentationDefinitionSummariesByOUID(mock.Anything, "ou-1").
-		Return([]PresentationDefinitionList{}, nil)
+		Return([]tidpresentation.PresentationDefinitionList{}, nil)
 	svc := newPresentationDefinitionService(store, nil, allowAllAuthz(suite.T()), nil, false)
 
 	deps, err := svc.GetResourceDependencies(context.Background(), resourcedependency.ResourceTypeOU, "ou-1")
@@ -1197,7 +1259,7 @@ func (suite *DefinitionServiceTestSuite) TestCreateInProjectPlacesTheDefinitionI
 	validator.EXPECT().ValidateProjectOU(mock.Anything, testProjectID, "sys-ou").Return(nil)
 	svc := suite.newProjectDefinitionService(validator)
 
-	created, err := svc.CreatePresentationDefinition(context.Background(), &PresentationDefinitionDTO{
+	created, err := svc.CreatePresentationDefinition(context.Background(), &tidpresentation.PresentationDefinitionDTO{
 		Handle: "pid", VCT: "urn:pid", ProjectID: testProjectID,
 		TrustedAuthorities: testCA(suite.T()),
 	})
@@ -1229,7 +1291,7 @@ func (suite *DefinitionServiceTestSuite) TestCreateRefusesTheProjectsTheValidato
 			Return(&tidcommon.ServiceError{Type: tidcommon.ClientErrorType, Code: code})
 		svc := suite.newProjectDefinitionService(validator)
 
-		_, err := svc.CreatePresentationDefinition(context.Background(), &PresentationDefinitionDTO{
+		_, err := svc.CreatePresentationDefinition(context.Background(), &tidpresentation.PresentationDefinitionDTO{
 			Handle: "pid", VCT: "urn:pid", ProjectID: testProjectID, OUID: "ou-1",
 			TrustedAuthorities: testCA(suite.T()),
 		})
@@ -1241,14 +1303,17 @@ func (suite *DefinitionServiceTestSuite) TestCreateRefusesTheProjectsTheValidato
 func (suite *DefinitionServiceTestSuite) TestCreateRequiresAProjectWhereProjectsAreServed() {
 	svc := suite.newProjectDefinitionService(newProjectOUValidatorMock(suite.T()))
 
-	_, err := svc.CreatePresentationDefinition(context.Background(), &PresentationDefinitionDTO{
+	_, err := svc.CreatePresentationDefinition(context.Background(), &tidpresentation.PresentationDefinitionDTO{
 		Handle: "pid", VCT: "urn:pid", OUID: "ou-1",
 		TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().NotNil(err)
 	suite.Equal(ErrorDefinitionProjectRequired.Code, err.Code)
 
-	err = svc.ResolvePresentationDefinitionOUHandle(context.Background(), &PresentationDefinitionDTO{OUID: "ou-1"})
+	err = svc.ResolvePresentationDefinitionOUHandle(
+		context.Background(),
+		&tidpresentation.PresentationDefinitionDTO{OUID: "ou-1"},
+	)
 	suite.Require().NotNil(err)
 	suite.Equal(ErrorDefinitionProjectRequired.Code, err.Code)
 }
@@ -1259,7 +1324,7 @@ func (suite *DefinitionServiceTestSuite) TestCreateFailsWhenTheSystemOUCannotBeR
 	svc := newPresentationDefinitionService(newStatefulDefinitionStore(suite.T()), ouMock, allowAllAuthz(suite.T()),
 		newProjectOUValidatorMock(suite.T()), true)
 
-	_, err := svc.CreatePresentationDefinition(context.Background(), &PresentationDefinitionDTO{
+	_, err := svc.CreatePresentationDefinition(context.Background(), &tidpresentation.PresentationDefinitionDTO{
 		Handle: "pid", VCT: "urn:pid", ProjectID: testProjectID,
 		TrustedAuthorities: testCA(suite.T()),
 	})
@@ -1270,14 +1335,14 @@ func (suite *DefinitionServiceTestSuite) TestCreateFailsWhenTheSystemOUCannotBeR
 func (suite *DefinitionServiceTestSuite) TestCreateWithoutProjectsKeepsTheProjectUnchecked() {
 	svc, _ := newTestDefinitionService(suite.T())
 
-	created, err := svc.CreatePresentationDefinition(context.Background(), &PresentationDefinitionDTO{
+	created, err := svc.CreatePresentationDefinition(context.Background(), &tidpresentation.PresentationDefinitionDTO{
 		Handle: "pid", VCT: "urn:pid", ProjectID: testProjectID,
 		TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().Nil(err)
 	suite.Equal(testProjectID, created.ProjectID)
 
-	_, err = svc.CreatePresentationDefinition(context.Background(), &PresentationDefinitionDTO{
+	_, err = svc.CreatePresentationDefinition(context.Background(), &tidpresentation.PresentationDefinitionDTO{
 		Handle: "pid-2", VCT: "urn:pid", ProjectID: fmt.Sprintf("%037d", 0),
 		TrustedAuthorities: testCA(suite.T()),
 	})
@@ -1294,14 +1359,14 @@ func (suite *DefinitionServiceTestSuite) TestUpdateToAnotherOUInTheProjectIsChec
 		Once()
 	svc := suite.newProjectDefinitionService(validator)
 	ctx := context.Background()
-	created, err := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	created, err := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "pid", VCT: "urn:pid", ProjectID: testProjectID,
 		TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().Nil(err)
 
 	_, err = svc.UpdatePresentationDefinition(ctx, created.ID,
-		&PresentationDefinitionDTO{
+		&tidpresentation.PresentationDefinitionDTO{
 			Handle: "pid", VCT: "urn:pid", ProjectID: testProjectID, OUID: "ou-1",
 			TrustedAuthorities: testCA(suite.T()),
 		})
@@ -1321,14 +1386,14 @@ func (suite *DefinitionServiceTestSuite) TestUpdateKeepsOrMovesTheProject() {
 		Return(&tidcommon.ServiceError{Type: tidcommon.ClientErrorType, Code: "PRJ-1002"}).Once()
 	svc := suite.newProjectDefinitionService(validator)
 	ctx := context.Background()
-	created, err := svc.CreatePresentationDefinition(ctx, &PresentationDefinitionDTO{
+	created, err := svc.CreatePresentationDefinition(ctx, &tidpresentation.PresentationDefinitionDTO{
 		Handle: "pid", VCT: "urn:pid", ProjectID: testProjectID,
 		TrustedAuthorities: testCA(suite.T()),
 	})
 	suite.Require().Nil(err)
 
 	updated, err := svc.UpdatePresentationDefinition(ctx, created.ID,
-		&PresentationDefinitionDTO{
+		&tidpresentation.PresentationDefinitionDTO{
 			Handle: "pid", VCT: "urn:pid", Name: "Renamed", TrustedAuthorities: testCA(suite.T()),
 		})
 	suite.Require().Nil(err)
@@ -1336,14 +1401,14 @@ func (suite *DefinitionServiceTestSuite) TestUpdateKeepsOrMovesTheProject() {
 	suite.Equal("sys-ou", updated.OUID, "an update without an organization unit keeps it")
 
 	updated, err = svc.UpdatePresentationDefinition(ctx, created.ID,
-		&PresentationDefinitionDTO{
+		&tidpresentation.PresentationDefinitionDTO{
 			Handle: "pid", VCT: "urn:pid", ProjectID: "proj-2", TrustedAuthorities: testCA(suite.T()),
 		})
 	suite.Require().Nil(err)
 	suite.Equal("proj-2", updated.ProjectID)
 
 	_, err = svc.UpdatePresentationDefinition(ctx, created.ID,
-		&PresentationDefinitionDTO{
+		&tidpresentation.PresentationDefinitionDTO{
 			Handle: "pid", VCT: "urn:pid", ProjectID: "proj-gone", TrustedAuthorities: testCA(suite.T()),
 		})
 	suite.Require().NotNil(err)

@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 )
 
 type ChannelTestSuite struct {
@@ -21,12 +23,12 @@ func TestChannelTestSuite(t *testing.T) {
 
 func (s *ChannelTestSuite) TestRulesFor() {
 	s.Run("email", func() {
-		h, err := rulesFor(ChannelTypeEmail)
+		h, err := rulesFor(tidnotificationtemplate.ChannelTypeEmail)
 		s.Require().Nil(err)
 		s.Require().IsType(emailRules{}, h)
 	})
 	s.Run("sms", func() {
-		h, err := rulesFor(ChannelTypeSMS)
+		h, err := rulesFor(tidnotificationtemplate.ChannelTypeSMS)
 		s.Require().Nil(err)
 		s.Require().IsType(smsRules{}, h)
 	})
@@ -39,8 +41,8 @@ func (s *ChannelTestSuite) TestRulesFor() {
 }
 
 func (s *ChannelTestSuite) TestValidateChannel() {
-	s.Require().Nil(validateChannel(ChannelTypeEmail))
-	s.Require().Nil(validateChannel(ChannelTypeSMS))
+	s.Require().Nil(validateChannel(tidnotificationtemplate.ChannelTypeEmail))
+	s.Require().Nil(validateChannel(tidnotificationtemplate.ChannelTypeSMS))
 	s.Require().NotNil(validateChannel(""))
 	s.Require().Equal(ErrorInvalidChannel.Code, validateChannel("carrier-pigeon").Code)
 }
@@ -48,33 +50,33 @@ func (s *ChannelTestSuite) TestValidateChannel() {
 func (s *ChannelTestSuite) TestEmailRulesValidate() {
 	h := emailRules{}
 
-	s.Require().Nil(h.validate(templateDAO{Content: TemplateContent{Subject: "s", Body: "b"}}))
-	s.Require().Nil(h.validate(templateDAO{Content: TemplateContent{Subject: "s", Body: "b"},
-		Design: &TemplateDesign{ColorScheme: colorSchemeDark}}))
+	s.Require().Nil(h.validate(templateDAO{Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"}}))
+	s.Require().Nil(h.validate(templateDAO{Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
+		Design: &tidnotificationtemplate.TemplateDesign{ColorScheme: colorSchemeDark}}))
 
 	// Email requires a subject.
 	s.Require().Equal(ErrorMissingSubject.Code,
-		h.validate(templateDAO{Content: TemplateContent{Body: "b"}}).Code)
+		h.validate(templateDAO{Content: tidnotificationtemplate.TemplateContent{Body: "b"}}).Code)
 	s.Require().Equal(ErrorMissingSubject.Code,
-		h.validate(templateDAO{Content: TemplateContent{Subject: "  \t ", Body: "b"}}).Code)
+		h.validate(templateDAO{Content: tidnotificationtemplate.TemplateContent{Subject: "  \t ", Body: "b"}}).Code)
 
 	// Color scheme is the only design value validated.
 	s.Require().Equal(ErrorInvalidColorScheme.Code,
-		h.validate(templateDAO{Content: TemplateContent{Subject: "s", Body: "b"},
-			Design: &TemplateDesign{ColorScheme: "teal"}}).Code)
+		h.validate(templateDAO{Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
+			Design: &tidnotificationtemplate.TemplateDesign{ColorScheme: "teal"}}).Code)
 
 	// Subject and body are length-bounded; at-limit passes, over-limit is rejected and the error
 	// reports the configured limit via the maxLength param.
 	subjectLimit := templateConfig().SubjectLengthLimit()
 	emailBodyLimit := templateConfig().EmailBodyLengthLimit()
-	s.Require().Nil(h.validate(templateDAO{Content: TemplateContent{
+	s.Require().Nil(h.validate(templateDAO{Content: tidnotificationtemplate.TemplateContent{
 		Subject: strings.Repeat("s", subjectLimit),
 		Body:    strings.Repeat("b", emailBodyLimit)}}))
-	subjErr := h.validate(templateDAO{Content: TemplateContent{
+	subjErr := h.validate(templateDAO{Content: tidnotificationtemplate.TemplateContent{
 		Subject: strings.Repeat("s", subjectLimit+1), Body: "b"}})
 	s.Require().Equal(ErrorSubjectTooLong.Code, subjErr.Code)
 	s.Require().Equal(strconv.Itoa(subjectLimit), subjErr.ErrorDescription.Params["maxLength"])
-	bodyErr := h.validate(templateDAO{Content: TemplateContent{
+	bodyErr := h.validate(templateDAO{Content: tidnotificationtemplate.TemplateContent{
 		Subject: "s", Body: strings.Repeat("b", emailBodyLimit+1)}})
 	s.Require().Equal(ErrorBodyTooLong.Code, bodyErr.Code)
 	s.Require().Equal(strconv.Itoa(emailBodyLimit), bodyErr.ErrorDescription.Params["maxLength"])
@@ -84,16 +86,21 @@ func (s *ChannelTestSuite) TestEmailRulesNormalize() {
 	h := emailRules{}
 
 	// No design stays absent.
-	got := h.normalize(templateDAO{Content: TemplateContent{Body: "b"}})
+	got := h.normalize(templateDAO{Content: tidnotificationtemplate.TemplateContent{Body: "b"}})
 	s.Require().Nil(got.Design)
 
 	// A design with no color scheme is treated as absent (default applied later at resolution).
-	got = h.normalize(templateDAO{Content: TemplateContent{Body: "b"}, Design: &TemplateDesign{}})
+	got = h.normalize(
+		templateDAO{
+			Content: tidnotificationtemplate.TemplateContent{Body: "b"},
+			Design:  &tidnotificationtemplate.TemplateDesign{},
+		},
+	)
 	s.Require().Nil(got.Design)
 
 	// A real color scheme is preserved and the subject is kept for email.
-	got = h.normalize(templateDAO{Content: TemplateContent{Subject: "s", Body: "b"},
-		Design: &TemplateDesign{ColorScheme: colorSchemeLight}})
+	got = h.normalize(templateDAO{Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"},
+		Design: &tidnotificationtemplate.TemplateDesign{ColorScheme: colorSchemeLight}})
 	s.Require().Equal("s", got.Content.Subject)
 	s.Require().NotNil(got.Design)
 	s.Require().Equal(colorSchemeLight, got.Design.ColorScheme)
@@ -103,26 +110,26 @@ func (s *ChannelTestSuite) TestSMSRulesStrict() {
 	h := smsRules{}
 
 	// A plain-text body only is valid.
-	s.Require().Nil(h.validate(templateDAO{Content: TemplateContent{Body: "b"}}))
+	s.Require().Nil(h.validate(templateDAO{Content: tidnotificationtemplate.TemplateContent{Body: "b"}}))
 
 	// A subject or a design is rejected, not silently dropped.
 	s.Require().Equal(ErrorSubjectNotAllowed.Code,
-		h.validate(templateDAO{Content: TemplateContent{Subject: "s", Body: "b"}}).Code)
+		h.validate(templateDAO{Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"}}).Code)
 	s.Require().Equal(ErrorDesignNotAllowed.Code,
-		h.validate(templateDAO{Content: TemplateContent{Body: "b"},
-			Design: &TemplateDesign{ColorScheme: colorSchemeDark}}).Code)
+		h.validate(templateDAO{Content: tidnotificationtemplate.TemplateContent{Body: "b"},
+			Design: &tidnotificationtemplate.TemplateDesign{ColorScheme: colorSchemeDark}}).Code)
 
 	// Body is length-bounded; at-limit passes, over-limit is rejected and reports the limit.
 	smsBodyLimit := templateConfig().SMSBodyLengthLimit()
-	s.Require().Nil(h.validate(templateDAO{Content: TemplateContent{
+	s.Require().Nil(h.validate(templateDAO{Content: tidnotificationtemplate.TemplateContent{
 		Body: strings.Repeat("b", smsBodyLimit)}}))
-	smsBodyErr := h.validate(templateDAO{Content: TemplateContent{
+	smsBodyErr := h.validate(templateDAO{Content: tidnotificationtemplate.TemplateContent{
 		Body: strings.Repeat("b", smsBodyLimit+1)}})
 	s.Require().Equal(ErrorBodyTooLong.Code, smsBodyErr.Code)
 	s.Require().Equal(strconv.Itoa(smsBodyLimit), smsBodyErr.ErrorDescription.Params["maxLength"])
 
 	// Normalize drops any subject and design.
-	got := h.normalize(templateDAO{Content: TemplateContent{Subject: "s", Body: "b"}})
+	got := h.normalize(templateDAO{Content: tidnotificationtemplate.TemplateContent{Subject: "s", Body: "b"}})
 	s.Require().Empty(got.Content.Subject)
 	s.Require().Equal("b", got.Content.Body)
 	s.Require().Nil(got.Design)

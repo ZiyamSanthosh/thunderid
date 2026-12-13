@@ -16,8 +16,9 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/core"
 	"github.com/thunder-id/thunderid/internal/flow/executormeta"
-	"github.com/thunder-id/thunderid/internal/role"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -131,9 +132,9 @@ func adminWithPermissions() context.Context {
 }
 
 func (s *RoleExecutorTestSuite) offers(ids ...string) {
-	roles := make([]role.Role, 0, len(ids))
+	roles := make([]tidrole.Role, 0, len(ids))
 	for _, id := range ids {
-		roles = append(roles, role.Role{ID: id, Name: "Role " + id})
+		roles = append(roles, tidrole.Role{ID: id, Name: "Role " + id})
 	}
 	s.assignments.EXPECT().ListAssignableRoles(mock.Anything, "ou-a").Return(roles, nil)
 }
@@ -204,7 +205,7 @@ func (s *RoleExecutorTestSuite) TestSelect_RefusesAnyCallerButTheStarter() {
 // holdsNow makes the recorded admin hold the given permissions at acceptance.
 func (s *RoleExecutorTestSuite) holdsNow(permissions ...string) {
 	s.permissions.EXPECT().ResolveForEntity(mock.Anything, "admin-1").
-		Return(security.PermissionSet{"rs-1": permissions}, nil).Once()
+		Return(tidservices.PermissionSet{"rs-1": permissions}, nil).Once()
 }
 
 func (s *RoleExecutorTestSuite) recorded(ctx *providers.NodeContext) *providers.NodeContext {
@@ -221,7 +222,7 @@ func (s *RoleExecutorTestSuite) TestAssign_AssignsAsTheRecordedAdmin() {
 			security.GetOUID(ctx) == "ou-a" && len(security.GetPermissions(ctx)) == 1 &&
 			security.GetPermissions(ctx)[0] == "system:user"
 	})
-	user := []role.RoleAssignment{{ID: "user-1", Type: role.AssigneeTypeUser, OUID: "ou-a"}}
+	user := []tidrole.RoleAssignment{{ID: "user-1", Type: tidrole.AssigneeTypeUser, OUID: "ou-a"}}
 	s.holdsNow("system:user")
 	s.assignments.EXPECT().AddAssigneesToRoles(asAdmin, user, []string{"role-1", "role-2"}).Return(nil).Once()
 
@@ -475,7 +476,7 @@ func (s *RoleExecutorTestSuite) signUpContext(roles string) *providers.NodeConte
 
 // A sign-up assigns the roles its node names to the new user in the flow's unit, with no admin to record.
 func (s *RoleExecutorTestSuite) TestSignUpAssign_AssignsTheNamedRolesInTheFlowsUnit() {
-	user := []role.RoleAssignment{{ID: "user-1", Type: role.AssigneeTypeUser, OUID: "org-1"}}
+	user := []tidrole.RoleAssignment{{ID: "user-1", Type: tidrole.AssigneeTypeUser, OUID: "org-1"}}
 	s.assignments.EXPECT().AddAssigneesToRoles(mock.MatchedBy(security.IsRuntimeContext), user,
 		[]string{"role-2", "role-1"}).Return(nil).Once()
 

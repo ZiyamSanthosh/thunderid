@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/group"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/groupmock"
 	"github.com/thunder-id/thunderid/tests/mocks/resourcemock"
@@ -26,7 +28,7 @@ const (
 	ohioAud        = "https://api.dmv.oh.gov"
 )
 
-func stubDirectMember(groups *groupmock.GroupServiceInterfaceMock, memberID string, member *group.Member) {
+func stubDirectMember(groups *groupmock.GroupServiceInterfaceMock, memberID string, member *tidgroup.Member) {
 	groups.On("GetDirectGroupMember", mock.Anything, targetGroupID, memberID).Return(member, nil)
 }
 
@@ -82,24 +84,24 @@ func (s *RoleUtilsTestSuite) TestExpandPrincipal_CarriesTheExpansionError() {
 
 func (s *RoleUtilsTestSuite) TestDroppedPermissions_KeysByResourceServer() {
 	dropped := droppedPermissions(
-		[]ResourcePermissions{
+		[]tidrole.ResourcePermissions{
 			{ResourceServerID: californiaRSID, Permissions: []string{"license", "permits"}},
 			{ResourceServerID: ohioRSID, Permissions: []string{"license"}},
 		},
-		[]ResourcePermissions{
+		[]tidrole.ResourcePermissions{
 			{ResourceServerID: californiaRSID, Permissions: []string{"permits"}},
 			{ResourceServerID: ohioRSID, Permissions: []string{"permits"}},
 		})
 
-	s.Equal([]ResourcePermissions{
+	s.Equal([]tidrole.ResourcePermissions{
 		{ResourceServerID: californiaRSID, Permissions: []string{"license"}},
 		{ResourceServerID: ohioRSID, Permissions: []string{"license"}},
 	}, dropped)
 }
 
 func (s *RoleUtilsTestSuite) TestDroppedPermissions_NothingDropped() {
-	current := []ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}}
-	updated := []ResourcePermissions{current[0], {ResourceServerID: ohioRSID, Permissions: []string{"license"}}}
+	current := []tidrole.ResourcePermissions{{ResourceServerID: californiaRSID, Permissions: []string{"license"}}}
+	updated := []tidrole.ResourcePermissions{current[0], {ResourceServerID: ohioRSID, Permissions: []string{"license"}}}
 
 	s.Empty(droppedPermissions(current, updated))
 }

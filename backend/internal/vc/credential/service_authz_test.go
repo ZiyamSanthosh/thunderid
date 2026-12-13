@@ -13,6 +13,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/sysauthzmock"
 )
@@ -61,7 +62,9 @@ func (s *ConfigurationAuthzTestSuite) SetupTest() {
 
 func (s *ConfigurationAuthzTestSuite) stored(ouID string) {
 	s.store.On("GetCredentialConfigurationByID", mock.Anything, authzConfigID).
-		Return(&CredentialConfigurationDTO{ID: authzConfigID, Handle: "cfg", VCT: "vct", OUID: ouID}, nil).Maybe()
+		Return(&tidcredential.CredentialConfigurationDTO{ID: authzConfigID, Handle: "cfg", VCT: "vct", OUID: ouID},
+			nil).
+		Maybe()
 }
 
 func (s *ConfigurationAuthzTestSuite) TestGet_OtherOU() {
@@ -78,7 +81,7 @@ func (s *ConfigurationAuthzTestSuite) TestUpdate_MoveToOtherOU() {
 	s.stored(authzOwnOU)
 
 	_, svcErr := s.svc.UpdateCredentialConfiguration(context.Background(), authzConfigID,
-		&CredentialConfigurationDTO{Handle: "cfg", VCT: "vct", OUID: authzOtherOU})
+		&tidcredential.CredentialConfigurationDTO{Handle: "cfg", VCT: "vct", OUID: authzOtherOU})
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
 	s.store.AssertNotCalled(s.T(), "UpdateCredentialConfiguration", mock.Anything, mock.Anything)
@@ -97,7 +100,7 @@ func (s *ConfigurationAuthzTestSuite) TestDelete_OtherOU() {
 func (s *ConfigurationAuthzTestSuite) TestListSummaries_OwnOUOnly() {
 	expectOwnOUOnly(s.authz, security.ActionListVCs)
 	s.store.On("ListCredentialConfigurationSummariesByOUID", mock.Anything, authzOwnOU).
-		Return([]CredentialConfigurationList{
+		Return([]tidcredential.CredentialConfigurationList{
 			{ID: "cfg-own", OUID: authzOwnOU},
 		}, nil)
 
@@ -111,7 +114,7 @@ func (s *ConfigurationAuthzTestSuite) TestListSummaries_OwnOUOnly() {
 func (s *ConfigurationAuthzTestSuite) TestGetByHandle_OtherOU() {
 	expectOwnOUOnly(s.authz, security.ActionReadVC)
 	s.store.On("GetCredentialConfigurationByHandle", mock.Anything, "cfg").
-		Return(&CredentialConfigurationDTO{ID: authzConfigID, OUID: authzOtherOU}, nil)
+		Return(&tidcredential.CredentialConfigurationDTO{ID: authzConfigID, OUID: authzOtherOU}, nil)
 
 	_, svcErr := s.svc.GetCredentialConfigurationByHandle(context.Background(), "cfg")
 	s.Require().NotNil(svcErr)
@@ -121,7 +124,7 @@ func (s *ConfigurationAuthzTestSuite) TestGetByHandle_OtherOU() {
 func (s *ConfigurationAuthzTestSuite) TestGetByHandle_OtherOUInRuntimeContext() {
 	expectOwnOUOnly(s.authz, security.ActionReadVC)
 	s.store.On("GetCredentialConfigurationByHandle", mock.Anything, "cfg").
-		Return(&CredentialConfigurationDTO{ID: authzConfigID, OUID: authzOtherOU}, nil)
+		Return(&tidcredential.CredentialConfigurationDTO{ID: authzConfigID, OUID: authzOtherOU}, nil)
 
 	dto, svcErr := s.svc.GetCredentialConfigurationByHandle(security.WithRuntimeContext(context.Background()), "cfg")
 	s.Require().Nil(svcErr)
@@ -132,7 +135,7 @@ func (s *ConfigurationAuthzTestSuite) TestListSummaries_OwnAndParentOUs() {
 	s.authz.On("GetAccessibleResources", mock.Anything, security.ActionListVCs, security.ResourceTypeOU).
 		Return(&sysauthz.AccessibleResources{IDs: []string{authzOwnOU, "ou-parent"}}, nil)
 	s.store.On("ListCredentialConfigurationSummaries", mock.Anything).
-		Return([]CredentialConfigurationList{
+		Return([]tidcredential.CredentialConfigurationList{
 			{ID: "cfg-own", OUID: authzOwnOU},
 			{ID: "cfg-parent", OUID: "ou-parent"},
 			{ID: "cfg-other", OUID: authzOtherOU},

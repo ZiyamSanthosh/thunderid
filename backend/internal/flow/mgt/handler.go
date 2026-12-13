@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -77,7 +78,7 @@ func (h *flowMgtHandler) listFlows(w http.ResponseWriter, r *http.Request) {
 	// With a project, the list is of the project's flows, narrowed to the ones an organization unit owns when the
 	// filter names one. With only an organization unit filter, the list is of the flows it owns and the ones shared
 	// with it. Without either, it is of every flow.
-	var flowList *FlowListResponse
+	var flowList *tidflow.FlowListResponse
 	if query := r.URL.Query(); query.Has(queryParamProject) {
 		flowList, svcErr = h.service.ListFlowsByProject(
 			ctx, query.Get(queryParamProject), ouID, flowType, limit, offset)
@@ -125,7 +126,7 @@ func (h *flowMgtHandler) getFlow(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// With an organization unit, the flow is as that unit sees it. Without one, it is the whole definition.
-	var view *FlowView
+	var view *tidflow.FlowView
 	var svcErr *tidcommon.ServiceError
 	if ouID := r.URL.Query().Get(queryParamOUID); ouID != "" {
 		view, svcErr = h.service.GetFlowForOU(ctx, flowID, ouID)
@@ -360,7 +361,7 @@ func parsePaginationParams(r *http.Request) (int, int, *tidcommon.ServiceError) 
 // sanitizeFlowDefinitionRequest sanitizes input for creating or updating a flow definition.
 // TODO: Currently we're storing node representation as it is. In the future, we should sanitize and
 // validate it properly.
-func sanitizeFlowDefinitionRequest(req *FlowDefinitionRequest) *FlowDefinition {
+func sanitizeFlowDefinitionRequest(req *FlowDefinitionRequest) *tidflow.FlowDefinition {
 	var interceptors []providers.InterceptorDefinition
 	if len(req.Interceptors) > 0 {
 		interceptors = make([]providers.InterceptorDefinition, len(req.Interceptors))
@@ -370,7 +371,7 @@ func sanitizeFlowDefinitionRequest(req *FlowDefinitionRequest) *FlowDefinition {
 		}
 	}
 
-	sanitized := &FlowDefinition{
+	sanitized := &tidflow.FlowDefinition{
 		Handle:       utils.SanitizeString(req.Handle),
 		Name:         utils.SanitizeString(req.Name),
 		FlowType:     req.FlowType,
@@ -534,7 +535,7 @@ func (h *flowMgtHandler) getVariables(w http.ResponseWriter, r *http.Request) {
 // setVariables handles PUT requests that set the values an organization unit holds for the variables of a flow.
 func (h *flowMgtHandler) setVariables(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	req, err := utils.DecodeJSONBodyStrict[SetVariablesRequest](r)
+	req, err := utils.DecodeJSONBodyStrict[tidflow.SetVariablesRequest](r)
 	if err != nil || req.Values == nil {
 		handleInvalidRequestError(ctx, w)
 		return

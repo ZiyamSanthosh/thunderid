@@ -1,0 +1,111 @@
+// Copyright 2026 The ThunderID Authors
+// SPDX-License-Identifier: Apache-2.0
+
+package group
+
+import (
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+)
+
+// MemberType represents the type of member principal.
+type MemberType string
+
+// Public member types accepted in requests and returned in responses.
+const (
+	// MemberTypeUser is the public type for user members.
+	MemberTypeUser MemberType = "user"
+	// MemberTypeApp is the public type for application members.
+	MemberTypeApp MemberType = "app"
+	// MemberTypeAgent is the public type for agent members.
+	MemberTypeAgent MemberType = "agent"
+	// MemberTypeGroup is the public type for group members.
+	MemberTypeGroup MemberType = "group"
+)
+
+// Internal member types used only for storage.
+const (
+	MemberTypeEntity MemberType = "entity"
+)
+
+// IsEntityType reports whether t is an entity type (user, app, agent) that maps
+// to the internal entity storage type.
+func (t MemberType) IsEntityType() bool {
+	switch t {
+	case MemberTypeUser, MemberTypeApp, MemberTypeAgent:
+		return true
+	}
+	return false
+}
+
+// Member represents a member of a group (either user or another group).
+type Member struct {
+	ID      string     `json:"id" yaml:"id"`
+	Type    MemberType `json:"type" yaml:"type"`
+	Display string     `json:"display,omitempty" yaml:"display,omitempty"`
+}
+
+// GroupBasic represents the basic information of a group.
+type GroupBasic struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	OUID        string `json:"ouId"`
+	OUHandle    string `json:"ouHandle,omitempty"`
+	ProjectID   string `json:"projectId,omitempty"`
+	IsReadOnly  bool   `json:"isReadOnly"`
+}
+
+// Group represents a complete group with members.
+type Group struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Description string   `json:"description,omitempty"`
+	OUID        string   `json:"ouId"`
+	OUHandle    string   `json:"ouHandle,omitempty"`
+	ProjectID   string   `json:"projectId,omitempty"`
+	Members     []Member `json:"members,omitempty"`
+	IsReadOnly  bool     `json:"isReadOnly"`
+}
+
+// CreateGroupRequest represents the request body for creating a group.
+type CreateGroupRequest struct {
+	ID          string   `json:"-"`
+	Name        string   `json:"name" native:"required,min=1,max=100"`
+	Description string   `json:"description,omitempty"`
+	OUID        string   `json:"ouId,omitempty"`
+	ProjectID   string   `json:"projectId,omitempty"`
+	Members     []Member `json:"members,omitempty" native:"dive"`
+}
+
+// UpdateGroupRequest represents the request body for updating a group.
+type UpdateGroupRequest struct {
+	Name        string `json:"name" native:"required,min=1,max=100"`
+	Description string `json:"description,omitempty"`
+	OUID        string `json:"ouId" native:"required"`
+	ProjectID   string `json:"projectId,omitempty"`
+}
+
+// GroupListResponse represents the response for listing groups with pagination.
+type GroupListResponse struct {
+	TotalResults int                `json:"totalResults"`
+	StartIndex   int                `json:"startIndex"`
+	Count        int                `json:"count"`
+	Groups       []GroupBasic       `json:"groups"`
+	Links        []tidservices.Link `json:"links"`
+}
+
+// MemberListResponse represents the response for listing group members with pagination.
+type MemberListResponse struct {
+	TotalResults int                `json:"totalResults"`
+	StartIndex   int                `json:"startIndex"`
+	Count        int                `json:"count"`
+	Members      []Member           `json:"members"`
+	Links        []tidservices.Link `json:"links"`
+}
+
+// CreateGroupByPathRequest represents the request body for creating a group under a specific OU path.
+type CreateGroupByPathRequest struct {
+	Name        string   `json:"name" native:"required,min=1,max=100"`
+	Description string   `json:"description,omitempty"`
+	Members     []Member `json:"members,omitempty"`
+}

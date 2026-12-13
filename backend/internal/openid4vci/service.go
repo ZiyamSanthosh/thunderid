@@ -25,6 +25,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/user"
 	"github.com/thunder-id/thunderid/internal/vc/credential"
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -270,7 +271,7 @@ func (s *openid4vciService) IssueCredential(
 
 // buildMetadata assembles the OpenID4VCI credential issuer metadata document
 // served at /.well-known/openid-credential-issuer.
-func buildMetadata(cfg serviceConfig, creds []credential.CredentialConfigurationDTO) map[string]interface{} {
+func buildMetadata(cfg serviceConfig, creds []tidcredential.CredentialConfigurationDTO) map[string]interface{} {
 	configs := make(map[string]interface{}, len(creds))
 	for _, c := range creds {
 		format := c.Format
@@ -322,7 +323,7 @@ func buildMetadata(cfg serviceConfig, creds []credential.CredentialConfiguration
 //
 // Returns nil when there are no claims, since the field is optional and the specification
 // requires a non-empty array when it is present.
-func credentialClaims(claims []credential.ClaimMapping) []interface{} {
+func credentialClaims(claims []tidcredential.ClaimMapping) []interface{} {
 	out := make([]interface{}, 0, len(claims))
 	for _, c := range claims {
 		if c.Name == "" {
@@ -348,7 +349,7 @@ func credentialClaims(claims []credential.ClaimMapping) []interface{} {
 
 // credentialDisplay builds the metadata display array from the configuration's
 // admin-facing name/description and its optional locale/logo, or nil if none are set.
-func credentialDisplay(name, description string, d *credential.CredentialDisplay) []interface{} {
+func credentialDisplay(name, description string, d *tidcredential.CredentialDisplay) []interface{} {
 	entry := map[string]interface{}{}
 	if name != "" {
 		entry["name"] = name
@@ -425,7 +426,7 @@ func (s *openid4vciService) authorizedCredential(
 }
 
 // dtoToCredentialConfig maps a managed credential DTO to the issuer's internal config.
-func dtoToCredentialConfig(dto credential.CredentialConfigurationDTO) credentialConfig {
+func dtoToCredentialConfig(dto tidcredential.CredentialConfigurationDTO) credentialConfig {
 	format := dto.Format
 	if format == "" {
 		format = credential.DefaultCredentialFormat

@@ -9,7 +9,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/thunder-id/thunderid/internal/vc/presentation"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 )
 
 // policy is the verification policy applied to a presentation.
@@ -89,7 +89,7 @@ type presentationDefinition struct {
 
 // dtoToDefinition converts a managed presentation definition DTO into the verifier engine's representation.
 func dtoToDefinition(
-	dto presentation.PresentationDefinitionDTO, clientID string, enforceKB bool,
+	dto tidpresentation.PresentationDefinitionDTO, clientID string, enforceKB bool,
 ) (*presentationDefinition, error) {
 	trust, err := buildTrustStore(dto.TrustedAuthorities)
 	if err != nil {

@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -26,7 +27,6 @@ import (
 	authzdetailexec "github.com/thunder-id/thunderid/internal/authzdetail/exec"
 	flowcm "github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/executor"
-	"github.com/thunder-id/thunderid/internal/flow/flowexec"
 	oauth2const "github.com/thunder-id/thunderid/internal/oauth/oauth2/constants"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	sysContext "github.com/thunder-id/thunderid/internal/system/context"
@@ -98,7 +98,7 @@ func (suite *CIBAServiceTestSuite) TearDownTest() {
 
 func (suite *CIBAServiceTestSuite) expectFlowInitiateSuccess() {
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.Anything).
-		Return(&flowexec.FlowStep{
+		Return(&tidflowexec.FlowStep{
 			ExecutionID: "exec-1",
 			Status:      providers.FlowStatusIncomplete,
 		}, nil)
@@ -145,10 +145,10 @@ func (suite *CIBAServiceTestSuite) TestInitiate_Success() {
 }
 
 func (suite *CIBAServiceTestSuite) TestInitiate_StripsSensitiveParamsFromInitiatorRequest() {
-	var captured *flowexec.FlowInitContext
+	var captured *tidflowexec.FlowInitContext
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.Anything).
-		Run(func(_ context.Context, ic *flowexec.FlowInitContext) { captured = ic }).
-		Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		Run(func(_ context.Context, ic *tidflowexec.FlowInitContext) { captured = ic }).
+		Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	suite.expectStoreAddSuccess()
 
 	_, cibaErr := suite.service.InitiateBackchannelAuth(context.Background(), &BackchannelAuthRequest{
@@ -179,9 +179,9 @@ func (suite *CIBAServiceTestSuite) TestInitiate_ExpirySecondsMatchesResolvedExpi
 	// ExpirySeconds in FlowInitContext must equal the computed expiresIn so the
 	// flow context and the CIBA auth_req_id expire at the same time.
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.MatchedBy(
-		func(initCtx *flowexec.FlowInitContext) bool {
+		func(initCtx *tidflowexec.FlowInitContext) bool {
 			return initCtx.ExpirySeconds == oauth2const.CIBADefaultExpiresInSeconds
-		})).Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		})).Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	suite.expectStoreAddSuccess()
 
 	resp, cibaErr := suite.service.InitiateBackchannelAuth(context.Background(), &BackchannelAuthRequest{
@@ -196,9 +196,9 @@ func (suite *CIBAServiceTestSuite) TestInitiate_ExpirySecondsMatchesResolvedExpi
 func (suite *CIBAServiceTestSuite) TestInitiate_CustomExpiryPassedToFlow() {
 	const customExpiry = "300"
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.MatchedBy(
-		func(initCtx *flowexec.FlowInitContext) bool {
+		func(initCtx *tidflowexec.FlowInitContext) bool {
 			return initCtx.ExpirySeconds == 300
-		})).Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		})).Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	suite.expectStoreAddSuccess()
 
 	resp, cibaErr := suite.service.InitiateBackchannelAuth(context.Background(), &BackchannelAuthRequest{
@@ -214,10 +214,10 @@ func (suite *CIBAServiceTestSuite) TestInitiate_CustomExpiryPassedToFlow() {
 func (suite *CIBAServiceTestSuite) TestInitiate_AuthReqIDInjectedIntoRuntimeData() {
 	var capturedAuthReqID string
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.MatchedBy(
-		func(initCtx *flowexec.FlowInitContext) bool {
+		func(initCtx *tidflowexec.FlowInitContext) bool {
 			capturedAuthReqID = initCtx.RuntimeData[flowcm.RuntimeKeyAuthorizationRequestID]
 			return capturedAuthReqID != ""
-		})).Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		})).Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	suite.mockStore.EXPECT().Add(mock.Anything, mock.MatchedBy(func(r *CIBAAuthRequest) bool {
 		return r.AuthReqID == capturedAuthReqID
 	})).Return(nil)
@@ -233,9 +233,9 @@ func (suite *CIBAServiceTestSuite) TestInitiate_AuthReqIDInjectedIntoRuntimeData
 
 func (suite *CIBAServiceTestSuite) TestInitiate_LoginHintInInitialInputs() {
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.MatchedBy(
-		func(initCtx *flowexec.FlowInitContext) bool {
+		func(initCtx *tidflowexec.FlowInitContext) bool {
 			return initCtx.InitialInputs[oauth2const.RequestParamLoginHint] == "alice"
-		})).Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		})).Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	suite.expectStoreAddSuccess()
 
 	resp, cibaErr := suite.service.InitiateBackchannelAuth(context.Background(), &BackchannelAuthRequest{
@@ -249,9 +249,9 @@ func (suite *CIBAServiceTestSuite) TestInitiate_LoginHintInInitialInputs() {
 
 func (suite *CIBAServiceTestSuite) TestInitiate_ACRValuesPassedToRuntime() {
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.MatchedBy(
-		func(initCtx *flowexec.FlowInitContext) bool {
+		func(initCtx *tidflowexec.FlowInitContext) bool {
 			return initCtx.RuntimeData[flowcm.RuntimeKeyRequestedAuthClasses] == "urn:acr:silver"
-		})).Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		})).Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	suite.expectStoreAddSuccess()
 
 	resp, cibaErr := suite.service.InitiateBackchannelAuth(context.Background(), &BackchannelAuthRequest{
@@ -266,10 +266,10 @@ func (suite *CIBAServiceTestSuite) TestInitiate_ACRValuesPassedToRuntime() {
 
 func (suite *CIBAServiceTestSuite) TestInitiate_ACRValuesOmittedFromRuntimeWhenEmpty() {
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.MatchedBy(
-		func(initCtx *flowexec.FlowInitContext) bool {
+		func(initCtx *tidflowexec.FlowInitContext) bool {
 			_, present := initCtx.RuntimeData[flowcm.RuntimeKeyRequestedAuthClasses]
 			return !present
-		})).Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		})).Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	suite.expectStoreAddSuccess()
 
 	resp, cibaErr := suite.service.InitiateBackchannelAuth(context.Background(), &BackchannelAuthRequest{
@@ -283,9 +283,9 @@ func (suite *CIBAServiceTestSuite) TestInitiate_ACRValuesOmittedFromRuntimeWhenE
 
 func (suite *CIBAServiceTestSuite) TestInitiate_ForceConsentRepromptAlwaysSet() {
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.MatchedBy(
-		func(initCtx *flowexec.FlowInitContext) bool {
+		func(initCtx *tidflowexec.FlowInitContext) bool {
 			return initCtx.RuntimeData[flowcm.RuntimeKeyForceConsentReprompt] == "true"
-		})).Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		})).Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	suite.expectStoreAddSuccess()
 
 	resp, cibaErr := suite.service.InitiateBackchannelAuth(context.Background(), &BackchannelAuthRequest{
@@ -299,10 +299,10 @@ func (suite *CIBAServiceTestSuite) TestInitiate_ForceConsentRepromptAlwaysSet() 
 
 func (suite *CIBAServiceTestSuite) TestInitiate_RecordsInitiatingClient() {
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.MatchedBy(
-		func(initCtx *flowexec.FlowInitContext) bool {
+		func(initCtx *tidflowexec.FlowInitContext) bool {
 			return initCtx.RuntimeData[flowcm.RuntimeKeyInitiatorClientIP] == "203.0.113.30" &&
 				initCtx.RuntimeData[flowcm.RuntimeKeyInitiatorUserAgent] == "smart-tv/1.0"
-		})).Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		})).Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	suite.expectStoreAddSuccess()
 	ctx := sysContext.WithRequestMetadata(context.Background(),
 		sysContext.RequestMetadata{ClientIP: "203.0.113.30", UserAgent: "smart-tv/1.0"})
@@ -319,13 +319,13 @@ func (suite *CIBAServiceTestSuite) TestInitiate_RecordsInitiatingClient() {
 func (suite *CIBAServiceTestSuite) TestInitiate_StripsStandardScopesFromRuntime() {
 	suite.expectDefaultResourceServer("rs-1", "https://default.example.com")
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.MatchedBy(
-		func(initCtx *flowexec.FlowInitContext) bool {
+		func(initCtx *tidflowexec.FlowInitContext) bool {
 			perms := strings.Fields(initCtx.RuntimeData[flowcm.RuntimeKeyRequestedPermissions])
 			return len(perms) == 2 &&
 				slices.Contains(perms, "read") && slices.Contains(perms, "write") &&
 				!slices.Contains(perms, "openid") && !slices.Contains(perms, "profile") &&
 				!slices.Contains(perms, "email")
-		})).Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		})).Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	suite.mockStore.EXPECT().Add(mock.Anything, mock.MatchedBy(func(r *CIBAAuthRequest) bool {
 		return r.StandardScopes == "openid profile email"
 	})).Return(nil)
@@ -368,9 +368,9 @@ func (suite *CIBAServiceTestSuite) TestInitiate_SetsResourceServerIDInRuntimeDat
 	suite.mockResourceSvc.EXPECT().ValidatePermissions(mock.Anything, "rs-1", mock.Anything).
 		Return([]string{}, nil)
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.MatchedBy(
-		func(initCtx *flowexec.FlowInitContext) bool {
+		func(initCtx *tidflowexec.FlowInitContext) bool {
 			return initCtx.RuntimeData[flowcm.RuntimeKeyResourceServerIdentifier] == "https://api.example.com"
-		})).Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		})).Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	suite.expectStoreAddSuccess()
 
 	resp, cibaErr := suite.service.InitiateBackchannelAuth(context.Background(), &BackchannelAuthRequest{
@@ -385,9 +385,9 @@ func (suite *CIBAServiceTestSuite) TestInitiate_SetsResourceServerIDInRuntimeDat
 
 func (suite *CIBAServiceTestSuite) TestInitiate_OIDCOnlyLeavesResourceServerIDEmpty() {
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.MatchedBy(
-		func(initCtx *flowexec.FlowInitContext) bool {
+		func(initCtx *tidflowexec.FlowInitContext) bool {
 			return initCtx.RuntimeData[flowcm.RuntimeKeyResourceServerIdentifier] == ""
-		})).Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		})).Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	suite.expectStoreAddSuccess()
 
 	resp, cibaErr := suite.service.InitiateBackchannelAuth(context.Background(), &BackchannelAuthRequest{
@@ -495,11 +495,11 @@ func (suite *CIBAServiceTestSuite) TestInitiate_InjectsRequiredAttributes() {
 	}
 
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.AnythingOfType("*flowexec.FlowInitContext")).
-		Run(func(_ context.Context, initCtx *flowexec.FlowInitContext) {
+		Run(func(_ context.Context, initCtx *tidflowexec.FlowInitContext) {
 			suite.Empty(strings.Fields(initCtx.RuntimeData[flowcm.RuntimeKeyRequiredEssentialAttributes]))
 			suite.ElementsMatch([]string{"email", "given_name", "family_name", "name"},
 				strings.Fields(initCtx.RuntimeData[flowcm.RuntimeKeyRequiredOptionalAttributes]))
-		}).Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		}).Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	suite.mockStore.EXPECT().Add(mock.Anything, mock.Anything).Return(nil)
 
 	resp, cibaErr := suite.service.InitiateBackchannelAuth(context.Background(), &BackchannelAuthRequest{
@@ -612,7 +612,7 @@ func (suite *CIBAServiceTestSuite) TestInitiate_FlowInitiationFails() {
 
 func (suite *CIBAServiceTestSuite) TestInitiate_FlowErrorMapsToUnknownUser() {
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.Anything).Return(
-		&flowexec.FlowStep{Status: providers.FlowStatusError, Error: &tidcommon.ServiceError{
+		&tidflowexec.FlowStep{Status: providers.FlowStatusError, Error: &tidcommon.ServiceError{
 			Code:  executor.ErrEntityNotFound.Code,
 			Error: tidcommon.I18nMessage{DefaultValue: "The user could not be found"},
 		}}, nil)
@@ -629,7 +629,7 @@ func (suite *CIBAServiceTestSuite) TestInitiate_FlowErrorMapsToUnknownUser() {
 
 func (suite *CIBAServiceTestSuite) TestInitiate_FlowErrorAmbiguousUserMapsToUnknownUser() {
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.Anything).Return(
-		&flowexec.FlowStep{Status: providers.FlowStatusError, Error: &tidcommon.ServiceError{
+		&tidflowexec.FlowStep{Status: providers.FlowStatusError, Error: &tidcommon.ServiceError{
 			Code:  executor.ErrAmbiguousEntityIdentity.Code,
 			Error: tidcommon.I18nMessage{DefaultValue: "Ambiguous user identity"},
 		}}, nil)
@@ -646,7 +646,7 @@ func (suite *CIBAServiceTestSuite) TestInitiate_FlowErrorAmbiguousUserMapsToUnkn
 
 func (suite *CIBAServiceTestSuite) TestInitiate_FlowErrorGenericMapsToServerError() {
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.Anything).Return(
-		&flowexec.FlowStep{Status: providers.FlowStatusError, Error: &tidcommon.ServiceError{
+		&tidflowexec.FlowStep{Status: providers.FlowStatusError, Error: &tidcommon.ServiceError{
 			Error: tidcommon.I18nMessage{DefaultValue: "something else"},
 		}}, nil)
 
@@ -1189,9 +1189,9 @@ func (suite *CIBAServiceTestSuite) TestInitiate_WithIDTokenHint_Success() {
 	hint := suite.validIDTokenHint()
 	suite.mockJWTService.EXPECT().VerifyJWTSignature(mock.Anything, hint).Return(nil)
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.MatchedBy(
-		func(initCtx *flowexec.FlowInitContext) bool {
+		func(initCtx *tidflowexec.FlowInitContext) bool {
 			return initCtx.InitialInputs[oauth2const.RequestParamLoginHint] == testEntityID
-		})).Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		})).Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	suite.expectStoreAddSuccess()
 
 	resp, cibaErr := suite.service.InitiateBackchannelAuth(context.Background(), &BackchannelAuthRequest{
@@ -1245,7 +1245,7 @@ func (suite *CIBAServiceTestSuite) TestInitiate_WithIDTokenHint_AudNotChecked() 
 	})
 	suite.mockJWTService.EXPECT().VerifyJWTSignature(mock.Anything, hint).Return(nil)
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.Anything).
-		Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	suite.expectStoreAddSuccess()
 
 	resp, cibaErr := suite.service.InitiateBackchannelAuth(context.Background(), &BackchannelAuthRequest{
@@ -1358,7 +1358,7 @@ func (suite *CIBAServiceTestSuite) TestInitiate_WithIDTokenHint_ExpiredWithinThr
 	})
 	suite.mockJWTService.EXPECT().VerifyJWTSignature(mock.Anything, hint).Return(nil)
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.Anything).
-		Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	suite.expectStoreAddSuccess()
 
 	resp, cibaErr := suite.service.InitiateBackchannelAuth(context.Background(), &BackchannelAuthRequest{
@@ -1703,13 +1703,13 @@ func (suite *CIBAServiceTestSuite) TestInitiate_AuthorizationDetailsTravelByValu
 		Return(testPreparedDetails(), nil).Once()
 	suite.mockResourceSvc.EXPECT().GetResourceServerByIdentifier(mock.Anything, "").
 		Return(&providers.ResourceServer{ID: "rs-1", Identifier: testRSIdent}, nil)
-	carriesDetails := func(c *flowexec.FlowInitContext) bool {
+	carriesDetails := func(c *tidflowexec.FlowInitContext) bool {
 		var seeded []providers.AuthorizationDetail
 		err := json.Unmarshal([]byte(c.RuntimeData[flowcm.RuntimeKeyRequestedAuthorizationDetails]), &seeded)
 		return err == nil && c.RuntimeData[flowcm.RuntimeKeyRequestedAuthorizationDetails] == encodedPreparedDetails()
 	}
 	suite.mockFlowExec.EXPECT().InitiateAndExecute(mock.Anything, mock.MatchedBy(carriesDetails)).
-		Return(&flowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
+		Return(&tidflowexec.FlowStep{ExecutionID: "exec-1", Status: providers.FlowStatusIncomplete}, nil)
 	var stored *CIBAAuthRequest
 	suite.mockStore.EXPECT().Add(mock.Anything, mock.MatchedBy(func(r *CIBAAuthRequest) bool {
 		stored = r

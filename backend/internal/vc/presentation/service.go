@@ -20,6 +20,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
 	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -31,27 +33,34 @@ const maxProjectIDLength = 36
 type PresentationDefinitionServiceInterface interface {
 	// GetResourceDependencies reports the presentation definitions an organization unit owns, which block its deletion.
 	GetResourceDependencies(
-		ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error)
-	CreatePresentationDefinition(ctx context.Context, dto *PresentationDefinitionDTO) (
-		*PresentationDefinitionDTO, *tidcommon.ServiceError)
-	GetPresentationDefinition(ctx context.Context, id string) (*PresentationDefinitionDTO, *tidcommon.ServiceError)
+		ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error)
+	CreatePresentationDefinition(ctx context.Context, dto *tidpresentation.PresentationDefinitionDTO) (
+		*tidpresentation.PresentationDefinitionDTO, *tidcommon.ServiceError)
+	GetPresentationDefinition(
+		ctx context.Context,
+		id string,
+	) (*tidpresentation.PresentationDefinitionDTO, *tidcommon.ServiceError)
 	GetPresentationDefinitionByHandle(
 		ctx context.Context, handle string,
-	) (*PresentationDefinitionDTO, *tidcommon.ServiceError)
-	ListPresentationDefinitions(ctx context.Context) ([]PresentationDefinitionDTO, *tidcommon.ServiceError)
-	ListPresentationDefinitionSummaries(ctx context.Context) ([]PresentationDefinitionList, *tidcommon.ServiceError)
+	) (*tidpresentation.PresentationDefinitionDTO, *tidcommon.ServiceError)
+	ListPresentationDefinitions(
+		ctx context.Context,
+	) ([]tidpresentation.PresentationDefinitionDTO, *tidcommon.ServiceError)
+	ListPresentationDefinitionSummaries(
+		ctx context.Context,
+	) ([]tidpresentation.PresentationDefinitionList, *tidcommon.ServiceError)
 	ListPresentationDefinitionSummariesByOUID(
 		ctx context.Context, ouID string,
-	) ([]PresentationDefinitionList, *tidcommon.ServiceError)
+	) ([]tidpresentation.PresentationDefinitionList, *tidcommon.ServiceError)
 	// ListPresentationDefinitionSummariesByProject returns summaries of the presentation definitions of a project.
 	// A project that does not exist has none.
 	ListPresentationDefinitionSummariesByProject(
 		ctx context.Context, projectID string,
-	) ([]PresentationDefinitionList, *tidcommon.ServiceError)
+	) ([]tidpresentation.PresentationDefinitionList, *tidcommon.ServiceError)
 	// ProjectHasPresentationDefinitions reports whether a presentation definition belongs to the project.
 	ProjectHasPresentationDefinitions(ctx context.Context, projectID string) (bool, *tidcommon.ServiceError)
-	UpdatePresentationDefinition(ctx context.Context, id string, dto *PresentationDefinitionDTO) (
-		*PresentationDefinitionDTO, *tidcommon.ServiceError)
+	UpdatePresentationDefinition(ctx context.Context, id string, dto *tidpresentation.PresentationDefinitionDTO) (
+		*tidpresentation.PresentationDefinitionDTO, *tidcommon.ServiceError)
 	DeletePresentationDefinition(ctx context.Context, id string) *tidcommon.ServiceError
 	IsPresentationDefinitionDeclarative(ctx context.Context, id string) (bool, *tidcommon.ServiceError)
 }
@@ -60,7 +69,7 @@ type PresentationDefinitionServiceInterface interface {
 // while loading declarative presentation definitions.
 type presentationDefinitionDeclarativeService interface {
 	ResolvePresentationDefinitionOUHandle(
-		ctx context.Context, dto *PresentationDefinitionDTO,
+		ctx context.Context, dto *tidpresentation.PresentationDefinitionDTO,
 	) *tidcommon.ServiceError
 }
 
@@ -107,7 +116,7 @@ func newPresentationDefinitionService(
 // needs a project where one is required, and one in a project without an organization unit is placed in the
 // system organization unit.
 func (s *definitionService) ResolvePresentationDefinitionOUHandle(
-	ctx context.Context, dto *PresentationDefinitionDTO,
+	ctx context.Context, dto *tidpresentation.PresentationDefinitionDTO,
 ) *tidcommon.ServiceError {
 	if strings.TrimSpace(dto.ProjectID) == "" && s.projectRequired {
 		return &ErrorDefinitionProjectRequired
@@ -134,7 +143,7 @@ func (s *definitionService) ResolvePresentationDefinitionOUHandle(
 
 // resolveOU verifies the requested organization unit exists.
 func (s *definitionService) resolveOU(
-	ctx context.Context, dto *PresentationDefinitionDTO,
+	ctx context.Context, dto *tidpresentation.PresentationDefinitionDTO,
 ) *tidcommon.ServiceError {
 	if s.ouService == nil {
 		return nil
@@ -154,7 +163,7 @@ func (s *definitionService) resolveOU(
 }
 
 // populateOUHandle sets each DTO's owning OU handle for display.
-func (s *definitionService) populateOUHandle(ctx context.Context, dtos ...*PresentationDefinitionDTO) {
+func (s *definitionService) populateOUHandle(ctx context.Context, dtos ...*tidpresentation.PresentationDefinitionDTO) {
 	if s.ouService == nil {
 		return
 	}
@@ -183,8 +192,8 @@ func (s *definitionService) populateOUHandle(ctx context.Context, dtos ...*Prese
 
 // CreatePresentationDefinition validates, assigns an ID, and persists a new presentation definition.
 func (s *definitionService) CreatePresentationDefinition(
-	ctx context.Context, dto *PresentationDefinitionDTO,
-) (*PresentationDefinitionDTO, *tidcommon.ServiceError) {
+	ctx context.Context, dto *tidpresentation.PresentationDefinitionDTO,
+) (*tidpresentation.PresentationDefinitionDTO, *tidcommon.ServiceError) {
 	if isDeclarativeModeEnabled() {
 		return nil, &ErrorDefinitionDeclarativeModeCreateNotAllowed
 	}
@@ -240,7 +249,7 @@ func (s *definitionService) CreatePresentationDefinition(
 // GetPresentationDefinition returns the presentation definition with the given ID and resolves its OU handle.
 func (s *definitionService) GetPresentationDefinition(
 	ctx context.Context, id string,
-) (*PresentationDefinitionDTO, *tidcommon.ServiceError) {
+) (*tidpresentation.PresentationDefinitionDTO, *tidcommon.ServiceError) {
 	if strings.TrimSpace(id) == "" {
 		return nil, &ErrorDefinitionInvalidRequest
 	}
@@ -262,7 +271,7 @@ func (s *definitionService) GetPresentationDefinition(
 // GetPresentationDefinitionByHandle returns the presentation definition matching the given handle.
 func (s *definitionService) GetPresentationDefinitionByHandle(
 	ctx context.Context, handle string,
-) (*PresentationDefinitionDTO, *tidcommon.ServiceError) {
+) (*tidpresentation.PresentationDefinitionDTO, *tidcommon.ServiceError) {
 	dto, err := s.store.GetPresentationDefinitionByHandle(ctx, handle)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
@@ -280,7 +289,7 @@ func (s *definitionService) GetPresentationDefinitionByHandle(
 // ListPresentationDefinitions returns all presentation definitions with resolved OU handles.
 func (s *definitionService) ListPresentationDefinitions(
 	ctx context.Context,
-) ([]PresentationDefinitionDTO, *tidcommon.ServiceError) {
+) ([]tidpresentation.PresentationDefinitionDTO, *tidcommon.ServiceError) {
 	defs, err := s.store.ListPresentationDefinitions(ctx)
 	if err != nil {
 		if errors.Is(err, ErrResultLimitExceededInCompositeMode) {
@@ -293,8 +302,13 @@ func (s *definitionService) ListPresentationDefinitions(
 	if svcErr != nil {
 		return nil, svcErr
 	}
-	defs = sysauthz.FilterByListOUs(defs, ouIDs, all, func(d PresentationDefinitionDTO) string { return d.OUID })
-	ptrs := make([]*PresentationDefinitionDTO, len(defs))
+	defs = sysauthz.FilterByListOUs(
+		defs,
+		ouIDs,
+		all,
+		func(d tidpresentation.PresentationDefinitionDTO) string { return d.OUID },
+	)
+	ptrs := make([]*tidpresentation.PresentationDefinitionDTO, len(defs))
 	for i := range defs {
 		ptrs[i] = &defs[i]
 	}
@@ -305,15 +319,15 @@ func (s *definitionService) ListPresentationDefinitions(
 // ListPresentationDefinitionSummaries returns summaries of all presentation definitions with resolved OU handles.
 func (s *definitionService) ListPresentationDefinitionSummaries(
 	ctx context.Context,
-) ([]PresentationDefinitionList, *tidcommon.ServiceError) {
+) ([]tidpresentation.PresentationDefinitionList, *tidcommon.ServiceError) {
 	ouIDs, all, svcErr := sysauthz.ResolveListOUs(ctx, s.authzSvc, s.logger, security.ActionListVCs, "")
 	if svcErr != nil {
 		return nil, svcErr
 	}
 	if !all && len(ouIDs) == 0 {
-		return []PresentationDefinitionList{}, nil
+		return []tidpresentation.PresentationDefinitionList{}, nil
 	}
-	var summaries []PresentationDefinitionList
+	var summaries []tidpresentation.PresentationDefinitionList
 	var err error
 	if len(ouIDs) == 1 {
 		summaries, err = s.store.ListPresentationDefinitionSummariesByOUID(ctx, ouIDs[0])
@@ -328,7 +342,7 @@ func (s *definitionService) ListPresentationDefinitionSummaries(
 		return nil, &tidcommon.InternalServerError
 	}
 	summaries = sysauthz.FilterByListOUs(summaries, ouIDs, all,
-		func(d PresentationDefinitionList) string { return d.OUID })
+		func(d tidpresentation.PresentationDefinitionList) string { return d.OUID })
 	s.populateSummaryOUHandles(ctx, summaries)
 	return summaries, nil
 }
@@ -337,7 +351,7 @@ func (s *definitionService) ListPresentationDefinitionSummaries(
 // unit owns, with resolved OU handles.
 func (s *definitionService) ListPresentationDefinitionSummariesByOUID(
 	ctx context.Context, ouID string,
-) ([]PresentationDefinitionList, *tidcommon.ServiceError) {
+) ([]tidpresentation.PresentationDefinitionList, *tidcommon.ServiceError) {
 	if ouID == "" {
 		return nil, &ErrorDefinitionInvalidRequest
 	}
@@ -355,7 +369,7 @@ func (s *definitionService) ListPresentationDefinitionSummariesByOUID(
 		return nil, svcErr
 	}
 	summaries = sysauthz.FilterByListOUs(summaries, ouIDs, all,
-		func(d PresentationDefinitionList) string { return d.OUID })
+		func(d tidpresentation.PresentationDefinitionList) string { return d.OUID })
 	s.populateSummaryOUHandles(ctx, summaries)
 	return summaries, nil
 }
@@ -364,9 +378,9 @@ func (s *definitionService) ListPresentationDefinitionSummariesByOUID(
 // with resolved OU handles. An empty project ID names no project, so it lists none rather than every definition.
 func (s *definitionService) ListPresentationDefinitionSummariesByProject(
 	ctx context.Context, projectID string,
-) ([]PresentationDefinitionList, *tidcommon.ServiceError) {
+) ([]tidpresentation.PresentationDefinitionList, *tidcommon.ServiceError) {
 	if projectID == "" {
-		return []PresentationDefinitionList{}, nil
+		return []tidpresentation.PresentationDefinitionList{}, nil
 	}
 	summaries, err := s.store.ListPresentationDefinitionSummariesByProject(ctx, projectID)
 	if err != nil {
@@ -395,7 +409,10 @@ func (s *definitionService) ProjectHasPresentationDefinitions(
 }
 
 // populateSummaryOUHandles resolves each summary's owning OU handle for display.
-func (s *definitionService) populateSummaryOUHandles(ctx context.Context, summaries []PresentationDefinitionList) {
+func (s *definitionService) populateSummaryOUHandles(
+	ctx context.Context,
+	summaries []tidpresentation.PresentationDefinitionList,
+) {
 	if s.ouService == nil {
 		return
 	}
@@ -425,8 +442,8 @@ func (s *definitionService) populateSummaryOUHandles(ctx context.Context, summar
 
 // UpdatePresentationDefinition validates and persists changes to the presentation definition with the given ID.
 func (s *definitionService) UpdatePresentationDefinition(
-	ctx context.Context, id string, dto *PresentationDefinitionDTO,
-) (*PresentationDefinitionDTO, *tidcommon.ServiceError) {
+	ctx context.Context, id string, dto *tidpresentation.PresentationDefinitionDTO,
+) (*tidpresentation.PresentationDefinitionDTO, *tidcommon.ServiceError) {
 	if strings.TrimSpace(id) == "" || dto == nil {
 		return nil, &ErrorDefinitionInvalidRequest
 	}
@@ -548,7 +565,7 @@ func (s *definitionService) IsPresentationDefinitionDeclarative(
 // organization unit out to be placed in the system organization unit, and one it names has to belong to the
 // project.
 func (s *definitionService) resolvePlacement(
-	ctx context.Context, dto *PresentationDefinitionDTO,
+	ctx context.Context, dto *tidpresentation.PresentationDefinitionDTO,
 ) *tidcommon.ServiceError {
 	if dto.ProjectID == "" {
 		if s.projectRequired {
@@ -569,7 +586,7 @@ func (s *definitionService) resolvePlacement(
 // placeInSystemOU places a presentation definition in the system organization unit. Without an OU service,
 // as in tests, the organization unit is left as given.
 func (s *definitionService) placeInSystemOU(
-	ctx context.Context, dto *PresentationDefinitionDTO,
+	ctx context.Context, dto *tidpresentation.PresentationDefinitionDTO,
 ) *tidcommon.ServiceError {
 	if s.ouService == nil {
 		return nil
@@ -612,7 +629,7 @@ func (s *definitionService) validateProjectOU(ctx context.Context, projectID, ou
 }
 
 // validateDefinition enforces the required fields of a presentation definition.
-func validateDefinition(dto *PresentationDefinitionDTO) *tidcommon.ServiceError {
+func validateDefinition(dto *tidpresentation.PresentationDefinitionDTO) *tidcommon.ServiceError {
 	if dto == nil || strings.TrimSpace(dto.Handle) == "" || strings.TrimSpace(dto.VCT) == "" {
 		return &ErrorDefinitionInvalidRequest
 	}
@@ -657,7 +674,7 @@ func validateClaimNames(claims []string) *tidcommon.ServiceError {
 // validateTrustedAuthorities enforces named, unique trusted authorities that each carry one parsable
 // certificate, within the supported limit. At least one is required, since every presentation is verified
 // against them.
-func validateTrustedAuthorities(dto *PresentationDefinitionDTO) *tidcommon.ServiceError {
+func validateTrustedAuthorities(dto *tidpresentation.PresentationDefinitionDTO) *tidcommon.ServiceError {
 	authorities := dto.TrustedAuthorities
 	if len(authorities) > maxTrustedAuthorities {
 		return ErrorDefinitionTooManyTrustedAuthorities.WithParams(
@@ -691,7 +708,7 @@ func validateTrustedAuthorities(dto *PresentationDefinitionDTO) *tidcommon.Servi
 
 // rejectExpiredCertificates rejects an expired certificate among the trusted authorities a request
 // supplies. Stored and declarative certificates are not checked here; an expired one fails verification.
-func rejectExpiredCertificates(authorities []TrustedAuthority) *tidcommon.ServiceError {
+func rejectExpiredCertificates(authorities []tidpresentation.TrustedAuthority) *tidcommon.ServiceError {
 	now := time.Now()
 	for _, authority := range authorities {
 		if authority.Certificate == "" {
@@ -712,7 +729,7 @@ func rejectExpiredCertificates(authorities []TrustedAuthority) *tidcommon.Servic
 
 // carryStoredCertificates fills in the certificate of each requested trusted authority that is named
 // without one, from the stored authority of the same name. A name with no stored certificate is rejected.
-func carryStoredCertificates(requested, stored []TrustedAuthority) *tidcommon.ServiceError {
+func carryStoredCertificates(requested, stored []tidpresentation.TrustedAuthority) *tidcommon.ServiceError {
 	storedByName := make(map[string]string, len(stored))
 	for _, authority := range stored {
 		storedByName[authority.Name] = authority.Certificate
@@ -772,17 +789,17 @@ func setManagedStore(service any, managed managedresource.StoreInterface) {
 // GetResourceDependencies implements resourcedependency.Provider. It reports the presentation definitions an
 // organization unit owns, which block its deletion. Other resource types have no dependencies here.
 func (s *definitionService) GetResourceDependencies(
-	ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error) {
 	if resourceType != resourcedependency.ResourceTypeOU {
-		return []resourcedependency.ResourceDependency{}, nil
+		return []tidservices.ResourceDependency{}, nil
 	}
 	summaries, err := s.store.ListPresentationDefinitionSummariesByOUID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	deps := make([]resourcedependency.ResourceDependency, 0, len(summaries))
+	deps := make([]tidservices.ResourceDependency, 0, len(summaries))
 	for _, c := range summaries {
-		deps = append(deps, resourcedependency.ResourceDependency{
+		deps = append(deps, tidservices.ResourceDependency{
 			ResourceType:     resourcedependency.ResourceTypeVPDefinition,
 			ID:               c.ID,
 			DisplayName:      c.Handle,

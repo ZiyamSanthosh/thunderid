@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	tidresource "github.com/thunder-id/thunderid/pkg/thunderid/services/resource"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -1008,14 +1009,14 @@ func (s *ServiceTestSuite) TestSearchActionsReturnsAuthorizedActions() {
 	invoiceResourceID := "invoice1"
 	s.resourceMock.On("GetActionList", mock.Anything, testResourceServerID, (*string)(nil),
 		providers.ActionKind(""), mock.Anything, 0).
-		Return(&resource.ActionList{
+		Return(&tidresource.ActionList{
 			Actions: []providers.Action{
 				{Handle: "read", Permission: "booking:booking:read"},
 				{Handle: "read-duplicate", Permission: "booking:booking:read"},
 			},
 		}, nil)
 	s.resourceMock.On("GetResourceList", mock.Anything, testResourceServerID, (*string)(nil), mock.Anything, 0).
-		Return(&resource.ResourceList{
+		Return(&tidresource.ResourceList{
 			Resources: []providers.Resource{
 				{ID: bookingResourceID},
 				{ID: invoiceResourceID},
@@ -1023,14 +1024,14 @@ func (s *ServiceTestSuite) TestSearchActionsReturnsAuthorizedActions() {
 		}, nil)
 	s.resourceMock.On("GetActionList", mock.Anything, testResourceServerID, &bookingResourceID,
 		providers.ActionKind(""), mock.Anything, 0).
-		Return(&resource.ActionList{
+		Return(&tidresource.ActionList{
 			Actions: []providers.Action{
 				{Handle: "delete", Permission: "booking:booking:delete"},
 			},
 		}, nil)
 	s.resourceMock.On("GetActionList", mock.Anything, testResourceServerID, &invoiceResourceID,
 		providers.ActionKind(""), mock.Anything, 0).
-		Return(&resource.ActionList{
+		Return(&tidresource.ActionList{
 			Actions: []providers.Action{
 				{Handle: "approve", Permission: "invoice:invoice:approve"},
 			},
@@ -1095,7 +1096,7 @@ func (s *ServiceTestSuite) TestSearchActionsPaginatesResourceServerActions() {
 	s.mockResourceServerIdentifier("booking")
 	s.resourceMock.On("GetActionList", mock.Anything, testResourceServerID, (*string)(nil),
 		providers.ActionKind(""), serverconst.MaxPageSize, 0).
-		Return(&resource.ActionList{
+		Return(&tidresource.ActionList{
 			TotalResults: serverconst.MaxPageSize + 1,
 			Count:        serverconst.MaxPageSize,
 			Actions: []providers.Action{
@@ -1104,7 +1105,7 @@ func (s *ServiceTestSuite) TestSearchActionsPaginatesResourceServerActions() {
 		}, nil)
 	s.resourceMock.On("GetActionList", mock.Anything, testResourceServerID, (*string)(nil),
 		providers.ActionKind(""), serverconst.MaxPageSize, serverconst.MaxPageSize).
-		Return(&resource.ActionList{
+		Return(&tidresource.ActionList{
 			TotalResults: serverconst.MaxPageSize + 1,
 			Count:        1,
 			Actions: []providers.Action{
@@ -1113,7 +1114,7 @@ func (s *ServiceTestSuite) TestSearchActionsPaginatesResourceServerActions() {
 		}, nil)
 	s.resourceMock.On("GetResourceList", mock.Anything, testResourceServerID,
 		(*string)(nil), serverconst.MaxPageSize, 0).
-		Return(&resource.ResourceList{}, nil)
+		Return(&tidresource.ResourceList{}, nil)
 	s.authzMock.On("EvaluateAccessBatch", mock.Anything,
 		mock.MatchedBy(func(req providers.AccessEvaluationsRequest) bool {
 			return len(req.Evaluations) == 2 &&
@@ -1147,13 +1148,13 @@ func (s *ServiceTestSuite) TestSearchActionsReturnsEmptyResultsWhenDenied() {
 	s.mockResourceServerIdentifier("booking")
 	s.resourceMock.On("GetActionList", mock.Anything, testResourceServerID, (*string)(nil),
 		providers.ActionKind(""), mock.Anything, 0).
-		Return(&resource.ActionList{
+		Return(&tidresource.ActionList{
 			Actions: []providers.Action{
 				{Handle: "read", Permission: "booking:booking:read"},
 			},
 		}, nil)
 	s.resourceMock.On("GetResourceList", mock.Anything, testResourceServerID, (*string)(nil), mock.Anything, 0).
-		Return(&resource.ResourceList{}, nil)
+		Return(&tidresource.ResourceList{}, nil)
 	s.authzMock.On("EvaluateAccessBatch", mock.Anything, mock.Anything).
 		Return(&providers.AccessEvaluationsResponse{
 			Evaluations: []providers.AccessEvaluationResponse{{Decision: false}},
@@ -1227,7 +1228,7 @@ func (s *ServiceTestSuite) TestSearchActionsResourceServiceError() {
 	s.mockResourceServerIdentifier("booking")
 	s.resourceMock.On("GetActionList", mock.Anything, testResourceServerID, (*string)(nil),
 		providers.ActionKind(""), mock.Anything, 0).
-		Return((*resource.ActionList)(nil), &tidcommon.InternalServerError)
+		Return((*tidresource.ActionList)(nil), &tidcommon.InternalServerError)
 
 	resp, svcErr := s.service.SearchActions(context.Background(), req)
 
@@ -1247,13 +1248,13 @@ func (s *ServiceTestSuite) TestSearchActionsAuthorizationServiceError() {
 	s.mockResourceServerIdentifier("booking")
 	s.resourceMock.On("GetActionList", mock.Anything, testResourceServerID, (*string)(nil),
 		providers.ActionKind(""), mock.Anything, 0).
-		Return(&resource.ActionList{
+		Return(&tidresource.ActionList{
 			Actions: []providers.Action{
 				{Handle: "read", Permission: "booking:booking:read"},
 			},
 		}, nil)
 	s.resourceMock.On("GetResourceList", mock.Anything, testResourceServerID, (*string)(nil), mock.Anything, 0).
-		Return(&resource.ResourceList{}, nil)
+		Return(&tidresource.ResourceList{}, nil)
 	s.authzMock.On("EvaluateAccessBatch", mock.Anything, mock.Anything).
 		Return((*providers.AccessEvaluationsResponse)(nil), &tidcommon.InternalServerError)
 

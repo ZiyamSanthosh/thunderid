@@ -13,14 +13,15 @@ import (
 	"testing"
 
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
-
-	"github.com/thunder-id/thunderid/internal/sharing"
 )
 
 const (
@@ -46,8 +47,8 @@ func (s *FlowMgtHandlerTestSuite) SetupTest() {
 // Test listFlows
 
 func (s *FlowMgtHandlerTestSuite) TestListFlows_Success() {
-	expectedList := &FlowListResponse{
-		Flows: []BasicFlowDefinition{
+	expectedList := &tidflow.FlowListResponse{
+		Flows: []tidflow.BasicFlowDefinition{
 			{ID: "flow1", Handle: "flow1-handle", Name: "Flow 1", FlowType: providers.FlowTypeAuthentication},
 			{ID: "flow2", Handle: "flow2-handle", Name: "Flow 2", FlowType: providers.FlowTypeRegistration},
 		},
@@ -62,7 +63,7 @@ func (s *FlowMgtHandlerTestSuite) TestListFlows_Success() {
 	s.handler.listFlows(w, req)
 
 	s.Equal(http.StatusOK, w.Code)
-	var response FlowListResponse
+	var response tidflow.FlowListResponse
 	err := json.Unmarshal(w.Body.Bytes(), &response)
 	s.NoError(err)
 	s.Equal(2, response.Count)
@@ -70,7 +71,7 @@ func (s *FlowMgtHandlerTestSuite) TestListFlows_Success() {
 }
 
 func (s *FlowMgtHandlerTestSuite) TestListFlows_WithPagination() {
-	expectedList := &FlowListResponse{Flows: []BasicFlowDefinition{}, Count: 0}
+	expectedList := &tidflow.FlowListResponse{Flows: []tidflow.BasicFlowDefinition{}, Count: 0}
 
 	s.mockService.EXPECT().ListFlows(mock.Anything, 20, 10, providers.FlowType("")).Return(expectedList, nil)
 
@@ -83,7 +84,7 @@ func (s *FlowMgtHandlerTestSuite) TestListFlows_WithPagination() {
 }
 
 func (s *FlowMgtHandlerTestSuite) TestListFlows_WithFlowType() {
-	expectedList := &FlowListResponse{Flows: []BasicFlowDefinition{}, Count: 0}
+	expectedList := &tidflow.FlowListResponse{Flows: []tidflow.BasicFlowDefinition{}, Count: 0}
 
 	s.mockService.EXPECT().ListFlows(mock.Anything, 30, 0, providers.FlowTypeAuthentication).Return(expectedList, nil)
 
@@ -137,7 +138,7 @@ func (s *FlowMgtHandlerTestSuite) TestListFlows_ServiceError() {
 // Test createFlow
 
 func (s *FlowMgtHandlerTestSuite) TestCreateFlow_Success() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "new-flow-handle",
 		Name:     "New Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -181,7 +182,7 @@ func (s *FlowMgtHandlerTestSuite) TestCreateFlow_InvalidJSON() {
 }
 
 func (s *FlowMgtHandlerTestSuite) TestCreateFlow_ServiceError() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "new-flow-handle",
 		Name:     "New Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -210,7 +211,8 @@ func (s *FlowMgtHandlerTestSuite) TestGetFlow_Success() {
 	}
 
 	s.mockService.EXPECT().GetFlowView(mock.Anything, testFlowIDHandler).
-		Return(&FlowView{Owned: &OwnedFlow{CompleteFlowDefinition: expectedFlow, IsOwnedByOU: true}}, nil)
+		Return(&tidflow.FlowView{Owned: &tidflow.OwnedFlow{CompleteFlowDefinition: expectedFlow, IsOwnedByOU: true}},
+			nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/flows/"+testFlowIDHandler, nil)
 	req.SetPathValue(pathParamFlowID, testFlowIDHandler)
@@ -219,7 +221,7 @@ func (s *FlowMgtHandlerTestSuite) TestGetFlow_Success() {
 	s.handler.getFlow(w, req)
 
 	s.Equal(http.StatusOK, w.Code)
-	var response OwnedFlow
+	var response tidflow.OwnedFlow
 	err := json.Unmarshal(w.Body.Bytes(), &response)
 	s.NoError(err)
 	s.Equal(testFlowIDHandler, response.ID)
@@ -229,7 +231,9 @@ func (s *FlowMgtHandlerTestSuite) TestGetFlow_Success() {
 // A flow shared into the caller's organization unit is written as that unit sees it, without its definition.
 func (s *FlowMgtHandlerTestSuite) TestGetFlow_SharedView() {
 	s.mockService.EXPECT().GetFlowView(mock.Anything, testFlowIDHandler).
-		Return(&FlowView{Shared: &SharedFlow{ID: testFlowIDHandler, OUID: testOUIDHandler, IsReadOnly: true}}, nil)
+		Return(&tidflow.FlowView{Shared: &tidflow.SharedFlow{ID: testFlowIDHandler, OUID: testOUIDHandler,
+			IsReadOnly: true}},
+			nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/flows/"+testFlowIDHandler, nil)
 	req.SetPathValue(pathParamFlowID, testFlowIDHandler)
@@ -271,11 +275,11 @@ func (s *FlowMgtHandlerTestSuite) TestGetFlow_NotFound() {
 func (s *FlowMgtHandlerTestSuite) TestGetFlowUsages_Success() {
 	total := 1
 	s.mockService.EXPECT().GetFlowUsages(mock.Anything, testFlowIDHandler).Return(
-		&resourcedependency.DependenciesResponse{
+		&tidservices.DependenciesResponse{
 			TotalResults: &total,
 			Count:        1,
 			Summary:      map[string]int{resourcedependency.ResourceTypeApplication: 1},
-			Usages: []resourcedependency.ResourceDependency{
+			Usages: []tidservices.ResourceDependency{
 				{ResourceType: resourcedependency.ResourceTypeApplication, ID: "app-1",
 					DisplayName: "App One", BehaviorOnDelete: resourcedependency.BehaviorFallback},
 			},
@@ -288,7 +292,7 @@ func (s *FlowMgtHandlerTestSuite) TestGetFlowUsages_Success() {
 	s.handler.getFlowUsages(w, req)
 
 	s.Equal(http.StatusOK, w.Code)
-	var response resourcedependency.DependenciesResponse
+	var response tidservices.DependenciesResponse
 	err := json.Unmarshal(w.Body.Bytes(), &response)
 	s.NoError(err)
 	s.Equal(1, *response.TotalResults)
@@ -320,7 +324,7 @@ func (s *FlowMgtHandlerTestSuite) TestGetFlowUsages_NotFound() {
 // Test updateFlow
 
 func (s *FlowMgtHandlerTestSuite) TestUpdateFlow_Success() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Updated Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -376,7 +380,7 @@ func (s *FlowMgtHandlerTestSuite) TestUpdateFlow_InvalidJSON() {
 }
 
 func (s *FlowMgtHandlerTestSuite) TestUpdateFlow_NotFound() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "test-handle",
 		Name:     "Updated Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -433,8 +437,8 @@ func (s *FlowMgtHandlerTestSuite) TestDeleteFlow_NotFound() {
 // Test listFlowVersions
 
 func (s *FlowMgtHandlerTestSuite) TestListFlowVersions_Success() {
-	expectedList := &FlowVersionListResponse{
-		Versions: []BasicFlowVersion{
+	expectedList := &tidflow.FlowVersionListResponse{
+		Versions: []tidflow.BasicFlowVersion{
 			{Version: 1, IsActive: true},
 			{Version: 2, IsActive: false},
 		},
@@ -450,7 +454,7 @@ func (s *FlowMgtHandlerTestSuite) TestListFlowVersions_Success() {
 	s.handler.listFlowVersions(w, req)
 
 	s.Equal(http.StatusOK, w.Code)
-	var response FlowVersionListResponse
+	var response tidflow.FlowVersionListResponse
 	err := json.Unmarshal(w.Body.Bytes(), &response)
 	s.NoError(err)
 	s.Equal(2, response.TotalVersions)
@@ -480,7 +484,7 @@ func (s *FlowMgtHandlerTestSuite) TestListFlowVersions_NotFound() {
 // Test getFlowVersion
 
 func (s *FlowMgtHandlerTestSuite) TestGetFlowVersion_Success() {
-	expectedVersion := &FlowVersion{
+	expectedVersion := &tidflow.FlowVersion{
 		ID:      testFlowIDHandler,
 		Handle:  "test-handle",
 		Version: 1,
@@ -497,7 +501,7 @@ func (s *FlowMgtHandlerTestSuite) TestGetFlowVersion_Success() {
 	s.handler.getFlowVersion(w, req)
 
 	s.Equal(http.StatusOK, w.Code)
-	var response FlowVersion
+	var response tidflow.FlowVersion
 	err := json.Unmarshal(w.Body.Bytes(), &response)
 	s.NoError(err)
 	s.Equal(1, response.Version)
@@ -720,7 +724,7 @@ func (s *FlowMgtHandlerTestSuite) TestCreateFlow_OwnedByTheOUInTheBody() {
 		Handle: "new-flow-handle", Name: "New Flow", FlowType: providers.FlowTypeAuthentication, OUID: "ou-child",
 		Nodes: []providers.NodeDefinition{{ID: "start", Type: "START"}},
 	}
-	s.mockService.EXPECT().CreateFlow(mock.Anything, mock.MatchedBy(func(def *FlowDefinition) bool {
+	s.mockService.EXPECT().CreateFlow(mock.Anything, mock.MatchedBy(func(def *tidflow.FlowDefinition) bool {
 		return def.OUID == "ou-child" && def.Handle == "new-flow-handle"
 	})).Return(&providers.CompleteFlowDefinition{ID: testFlowIDHandler, OUID: "ou-child"}, nil)
 	payload, _ := json.Marshal(body)
@@ -741,7 +745,7 @@ func boolPtr(v bool) *bool { return &v }
 // With an organization unit in the request, the list and the flow are as that unit sees them.
 
 func (s *FlowMgtHandlerTestSuite) TestListFlows_ForAnOrganizationUnit() {
-	expectedList := &FlowListResponse{Flows: []BasicFlowDefinition{}, Count: 0}
+	expectedList := &tidflow.FlowListResponse{Flows: []tidflow.BasicFlowDefinition{}, Count: 0}
 	s.mockService.EXPECT().ListFlowsForOU(
 		mock.Anything, testOUIDHandler, providers.FlowTypeAuthentication, 30, 0).
 		Return(expectedList, nil)
@@ -756,7 +760,7 @@ func (s *FlowMgtHandlerTestSuite) TestListFlows_ForAnOrganizationUnit() {
 }
 
 func (s *FlowMgtHandlerTestSuite) TestListFlows_AFlowSharedWithTheUnitIsListedAsAnOwnedOneIs() {
-	list := &FlowListResponse{Count: 2, Flows: []BasicFlowDefinition{
+	list := &tidflow.FlowListResponse{Count: 2, Flows: []tidflow.BasicFlowDefinition{
 		{ID: "owned", Handle: "o", Name: "Owned", ActiveVersion: 2, CreatedAt: "t", UpdatedAt: "t", OUID: "ou-a",
 			IsOwnedByOU: boolPtr(true)},
 		{ID: "shared", Handle: "s", Name: "Shared", ActiveVersion: 3, CreatedAt: "t", UpdatedAt: "t", OUID: "ou-b",
@@ -784,7 +788,7 @@ func (s *FlowMgtHandlerTestSuite) TestListFlows_AFlowSharedWithTheUnitIsListedAs
 }
 
 func (s *FlowMgtHandlerTestSuite) TestListFlows_WithoutAnOrganizationUnitEntriesAreAsTheyAlwaysWere() {
-	list := &FlowListResponse{Count: 1, Flows: []BasicFlowDefinition{{ID: "f", Handle: "h", Name: "F"}}}
+	list := &tidflow.FlowListResponse{Count: 1, Flows: []tidflow.BasicFlowDefinition{{ID: "f", Handle: "h", Name: "F"}}}
 	s.mockService.EXPECT().ListFlows(mock.Anything, 30, 0, providers.FlowType("")).Return(list, nil)
 
 	w := httptest.NewRecorder()
@@ -802,7 +806,7 @@ func (s *FlowMgtHandlerTestSuite) TestListFlows_WithoutAnOrganizationUnitEntries
 func (s *FlowMgtHandlerTestSuite) TestGetFlow_AsTheOwnerSeesIt() {
 	flow := &providers.CompleteFlowDefinition{ID: testFlowIDHandler, Handle: "h", Name: "F"}
 	s.mockService.EXPECT().GetFlowForOU(mock.Anything, testFlowIDHandler, testOUIDHandler).
-		Return(&FlowView{Owned: &OwnedFlow{CompleteFlowDefinition: flow, IsOwnedByOU: true}}, nil)
+		Return(&tidflow.FlowView{Owned: &tidflow.OwnedFlow{CompleteFlowDefinition: flow, IsOwnedByOU: true}}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/flows/"+testFlowIDHandler+"?ouId="+testOUIDHandler, nil)
 	req.SetPathValue(pathParamFlowID, testFlowIDHandler)
@@ -818,7 +822,7 @@ func (s *FlowMgtHandlerTestSuite) TestGetFlow_AsTheOwnerSeesIt() {
 }
 
 func (s *FlowMgtHandlerTestSuite) TestGetFlow_SharedFlowShowsItsVariablesOnly() {
-	shared := &SharedFlow{
+	shared := &tidflow.SharedFlow{
 		ID: testFlowIDHandler, Handle: "test-handle", Name: "Test Flow", FlowType: providers.FlowTypeAuthentication,
 		OUID: "owner-ou", IsOwnedByOU: false, IsReadOnly: true,
 		Variables: []providers.VariableDefinition{
@@ -826,7 +830,7 @@ func (s *FlowMgtHandlerTestSuite) TestGetFlow_SharedFlowShowsItsVariablesOnly() 
 		},
 	}
 	s.mockService.EXPECT().GetFlowForOU(mock.Anything, testFlowIDHandler, testOUIDHandler).
-		Return(&FlowView{Shared: shared}, nil)
+		Return(&tidflow.FlowView{Shared: shared}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/flows/"+testFlowIDHandler+"?ouId="+testOUIDHandler, nil)
 	req.SetPathValue(pathParamFlowID, testFlowIDHandler)
@@ -860,7 +864,7 @@ func (s *FlowMgtHandlerTestSuite) TestGetFlow_NotSharedWithTheUnitIsNotFound() {
 // does not read it.
 func (s *FlowMgtHandlerTestSuite) TestGetFlow_WithoutAnOrganizationUnitIsTheWholeDefinition() {
 	s.mockService.EXPECT().GetFlowView(mock.Anything, testFlowIDHandler).
-		Return(&FlowView{Owned: &OwnedFlow{CompleteFlowDefinition: &providers.CompleteFlowDefinition{
+		Return(&tidflow.FlowView{Owned: &tidflow.OwnedFlow{CompleteFlowDefinition: &providers.CompleteFlowDefinition{
 			ID: testFlowIDHandler}, IsOwnedByOU: true}}, nil).Twice()
 
 	for _, target := range []string{
@@ -910,9 +914,9 @@ const allChildrenBody = `{"childUnits":{"mode":"all","overlayRules":{"variables.
 
 func (s *FlowMgtHandlerTestSuite) TestCreateSharingPolicy() {
 	s.mockService.EXPECT().CreateSharingPolicy(mock.Anything, testFlowIDHandler, mock.MatchedBy(
-		func(req sharing.PolicyRequest) bool {
+		func(req tidsharing.PolicyRequest) bool {
 			return req.ChildUnits != nil && req.ChildUnits.OverlayRules["variables.supportEmail"].Editable
-		})).Return(sharing.Policy{ID: "p1"}, nil)
+		})).Return(tidsharing.Policy{ID: "p1"}, nil)
 	w, r := s.request(http.MethodPost, "/flows/f/sharing-policies", allChildrenBody)
 
 	s.handler.createSharingPolicy(w, r)
@@ -965,7 +969,7 @@ func (s *FlowMgtHandlerTestSuite) TestSharingErrorsKeepTheirStatus() {
 		&tidcommon.InternalServerError:       http.StatusInternalServerError,
 	} {
 		s.mockService.EXPECT().CreateSharingPolicy(mock.Anything, testFlowIDHandler, mock.Anything).
-			Return(sharing.Policy{}, svcErr).Once()
+			Return(tidsharing.Policy{}, svcErr).Once()
 		w, r := s.request(http.MethodPost, "/flows/f/sharing-policies", allChildrenBody)
 
 		s.handler.createSharingPolicy(w, r)
@@ -976,8 +980,8 @@ func (s *FlowMgtHandlerTestSuite) TestSharingErrorsKeepTheirStatus() {
 
 func (s *FlowMgtHandlerTestSuite) TestListSharingPolicies() {
 	s.mockService.EXPECT().ListSharingPolicies(mock.Anything, testFlowIDHandler, 30, 0).
-		Return(sharing.PolicyList{
-			TotalResults: 1, StartIndex: 1, Count: 1, Policies: []sharing.Policy{{ID: "p1"}},
+		Return(tidsharing.PolicyList{
+			TotalResults: 1, StartIndex: 1, Count: 1, Policies: []tidsharing.Policy{{ID: "p1"}},
 		}, nil).Once()
 	w, r := s.request(http.MethodGet, "/flows/f/sharing-policies", "")
 
@@ -991,7 +995,7 @@ func (s *FlowMgtHandlerTestSuite) TestListSharingPolicies() {
 	s.Equal(http.StatusBadRequest, w.Code)
 
 	s.mockService.EXPECT().ListSharingPolicies(mock.Anything, testFlowIDHandler, 30, 0).
-		Return(sharing.PolicyList{}, &ErrorFlowNotFound)
+		Return(tidsharing.PolicyList{}, &ErrorFlowNotFound)
 	w, r = s.request(http.MethodGet, "/flows/f/sharing-policies", "")
 	s.handler.listSharingPolicies(w, r)
 	s.Equal(http.StatusNotFound, w.Code)
@@ -999,20 +1003,20 @@ func (s *FlowMgtHandlerTestSuite) TestListSharingPolicies() {
 
 func (s *FlowMgtHandlerTestSuite) TestGetUpdateAndDeleteASharingPolicy() {
 	s.mockService.EXPECT().GetSharingPolicy(mock.Anything, testFlowIDHandler, "p1").
-		Return(sharing.Policy{ID: "p1"}, nil).Once()
+		Return(tidsharing.Policy{ID: "p1"}, nil).Once()
 	w, r := s.request(http.MethodGet, "/flows/f/sharing-policies/p1", "")
 	s.handler.getSharingPolicy(w, r)
 	s.Equal(http.StatusOK, w.Code)
 
 	s.mockService.EXPECT().GetSharingPolicy(mock.Anything, testFlowIDHandler, "p1").
-		Return(sharing.Policy{}, &ErrorSharingPolicyNotFound).Once()
+		Return(tidsharing.Policy{}, &ErrorSharingPolicyNotFound).Once()
 	w, r = s.request(http.MethodGet, "/flows/f/sharing-policies/p1", "")
 	s.handler.getSharingPolicy(w, r)
 	s.Equal(http.StatusNotFound, w.Code)
 
 	s.mockService.EXPECT().UpdateSharingPolicy(mock.Anything, testFlowIDHandler, "p1", mock.MatchedBy(
-		func(req sharing.PolicyRequest) bool { return req.Version == 3 })).
-		Return(sharing.Policy{ID: "p1", Version: 4}, nil)
+		func(req tidsharing.PolicyRequest) bool { return req.Version == 3 })).
+		Return(tidsharing.Policy{ID: "p1", Version: 4}, nil)
 	w, r = s.request(http.MethodPut, "/flows/f/sharing-policies/p1", `{"version":3,"childUnits":{"mode":"all"}}`)
 	s.handler.updateSharingPolicy(w, r)
 	s.Equal(http.StatusOK, w.Code)
@@ -1035,7 +1039,7 @@ func (s *FlowMgtHandlerTestSuite) TestGetUpdateAndDeleteASharingPolicy() {
 
 func (s *FlowMgtHandlerTestSuite) TestOverlayRules() {
 	s.mockService.EXPECT().GetFlowOverlayRules(mock.Anything, testFlowIDHandler, testOUIDHandler).
-		Return(sharing.ResolvedOverlay{OUID: testOUIDHandler, Visible: true}, nil).Once()
+		Return(tidsharing.ResolvedOverlay{OUID: testOUIDHandler, Visible: true}, nil).Once()
 	w, r := s.request(http.MethodGet, "/flows/f/overlay-rules?ouId="+testOUIDHandler, "")
 	s.handler.getOverlayRules(w, r)
 	s.Equal(http.StatusOK, w.Code)
@@ -1045,13 +1049,13 @@ func (s *FlowMgtHandlerTestSuite) TestOverlayRules() {
 	s.Equal(map[string]interface{}{}, resp["rules"], "no entry for what no policy names, and never null")
 
 	s.mockService.EXPECT().GetFlowOverlayRules(mock.Anything, testFlowIDHandler, "").
-		Return(sharing.ResolvedOverlay{}, &ErrorMissingOUID)
+		Return(tidsharing.ResolvedOverlay{}, &ErrorMissingOUID)
 	w, r = s.request(http.MethodGet, "/flows/f/overlay-rules", "")
 	s.handler.getOverlayRules(w, r)
 	s.Equal(http.StatusBadRequest, w.Code)
 
 	s.mockService.EXPECT().GetFlowOverlayRules(mock.Anything, testFlowIDHandler, "x").
-		Return(sharing.ResolvedOverlay{}, &ErrorFlowNotFound)
+		Return(tidsharing.ResolvedOverlay{}, &ErrorFlowNotFound)
 	w, r = s.request(http.MethodGet, "/flows/f/overlay-rules?ouId=x", "")
 	s.handler.getOverlayRules(w, r)
 	s.Equal(http.StatusNotFound, w.Code)
@@ -1059,15 +1063,15 @@ func (s *FlowMgtHandlerTestSuite) TestOverlayRules() {
 
 func (s *FlowMgtHandlerTestSuite) TestGetAndSetVariables() {
 	s.mockService.EXPECT().GetVariables(mock.Anything, testFlowIDHandler, testOUIDHandler).
-		Return(&VariablesResponse{Values: map[string]interface{}{"otp": 90.0}}, nil)
+		Return(&tidflow.VariablesResponse{Values: map[string]interface{}{"otp": 90.0}}, nil)
 	w, r := s.request(http.MethodGet, "/flows/f/variables?ouId="+testOUIDHandler, "")
 	s.handler.getVariables(w, r)
 	s.Equal(http.StatusOK, w.Code)
 	s.JSONEq(`{"values":{"otp":90}}`, w.Body.String())
 
 	s.mockService.EXPECT().SetVariables(mock.Anything, testFlowIDHandler, testOUIDHandler, mock.MatchedBy(
-		func(req SetVariablesRequest) bool { return req.Values["supportEmail"] == "help@emea.example" })).
-		Return(&VariablesResponse{Values: map[string]interface{}{"supportEmail": "help@emea.example"}}, nil)
+		func(req tidflow.SetVariablesRequest) bool { return req.Values["supportEmail"] == "help@emea.example" })).
+		Return(&tidflow.VariablesResponse{Values: map[string]interface{}{"supportEmail": "help@emea.example"}}, nil)
 	w, r = s.request(http.MethodPut, "/flows/f/variables",
 		`{"ouId":"`+testOUIDHandler+`","values":{"supportEmail":"help@emea.example"}}`)
 	s.handler.setVariables(w, r)
@@ -1118,7 +1122,7 @@ func (s *FlowMgtHandlerTestSuite) TestADefinitionIsNotShownToAUnitItWasOnlyShare
 
 func (s *FlowMgtHandlerTestSuite) TestACallerOutsideTheUnitIsForbidden() {
 	s.mockService.EXPECT().GetFlowOverlayRules(mock.Anything, testFlowIDHandler, "x").
-		Return(sharing.ResolvedOverlay{}, &tidcommon.ErrorUnauthorized)
+		Return(tidsharing.ResolvedOverlay{}, &tidcommon.ErrorUnauthorized)
 	w, r := s.request(http.MethodGet, "/flows/f/overlay-rules?ouId=x", "")
 
 	s.handler.getOverlayRules(w, r)
@@ -1127,7 +1131,7 @@ func (s *FlowMgtHandlerTestSuite) TestACallerOutsideTheUnitIsForbidden() {
 }
 
 func (s *FlowMgtHandlerTestSuite) TestListFlows_ForAProject() {
-	expectedList := &FlowListResponse{Flows: []BasicFlowDefinition{
+	expectedList := &tidflow.FlowListResponse{Flows: []tidflow.BasicFlowDefinition{
 		{ID: "flow-1", OUID: testOUIDHandler, ProjectID: "project-1", IsOwnedByOU: boolPtr(true)},
 	}, Count: 1, TotalResults: 1}
 	s.mockService.EXPECT().ListFlowsByProject(
@@ -1141,7 +1145,7 @@ func (s *FlowMgtHandlerTestSuite) TestListFlows_ForAProject() {
 	s.handler.listFlows(w, req)
 
 	s.Equal(http.StatusOK, w.Code)
-	var response FlowListResponse
+	var response tidflow.FlowListResponse
 	s.NoError(json.Unmarshal(w.Body.Bytes(), &response))
 	s.Require().Len(response.Flows, 1)
 	s.Equal("project-1", response.Flows[0].ProjectID)
@@ -1149,7 +1153,7 @@ func (s *FlowMgtHandlerTestSuite) TestListFlows_ForAProject() {
 
 func (s *FlowMgtHandlerTestSuite) TestListFlows_ForAnEmptyProject() {
 	s.mockService.EXPECT().ListFlowsByProject(mock.Anything, "", "", providers.FlowType(""), 30, 0).
-		Return(&FlowListResponse{Flows: []BasicFlowDefinition{}}, nil)
+		Return(&tidflow.FlowListResponse{Flows: []tidflow.BasicFlowDefinition{}}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/flows?projectId=", nil)
 	w := httptest.NewRecorder()
@@ -1160,7 +1164,7 @@ func (s *FlowMgtHandlerTestSuite) TestListFlows_ForAnEmptyProject() {
 }
 
 func (s *FlowMgtHandlerTestSuite) TestCreateFlow_WithProject() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:    "new-flow-handle",
 		Name:      "New Flow",
 		FlowType:  providers.FlowTypeAuthentication,

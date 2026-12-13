@@ -13,6 +13,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 )
 
 func TestCreateTypeError(t *testing.T) {
@@ -20,13 +21,13 @@ func TestCreateTypeError(t *testing.T) {
 		name         string
 		resourceType string
 		resourceID   string
-		wantError    *ExportError
+		wantError    *tidservices.ExportError
 	}{
 		{
 			name:         "Create type error for application",
 			resourceType: "application",
 			resourceID:   "app-123",
-			wantError: &ExportError{
+			wantError: &tidservices.ExportError{
 				ResourceType: "application",
 				ResourceID:   "app-123",
 				Error:        "Invalid resource type",
@@ -37,7 +38,7 @@ func TestCreateTypeError(t *testing.T) {
 			name:         "Create type error for IDP",
 			resourceType: "identity_provider",
 			resourceID:   "idp-456",
-			wantError: &ExportError{
+			wantError: &tidservices.ExportError{
 				ResourceType: "identity_provider",
 				ResourceID:   "idp-456",
 				Error:        "Invalid resource type",
@@ -61,7 +62,7 @@ func TestValidateResourceName(t *testing.T) {
 		resourceType string
 		resourceID   string
 		errorCode    string
-		wantError    *ExportError
+		wantError    *tidservices.ExportError
 	}{
 		{
 			name:         "Valid resource name",
@@ -77,7 +78,7 @@ func TestValidateResourceName(t *testing.T) {
 			resourceType: "application",
 			resourceID:   "app-123",
 			errorCode:    "APP_VALIDATION_ERROR",
-			wantError: &ExportError{
+			wantError: &tidservices.ExportError{
 				ResourceType: "application",
 				ResourceID:   "app-123",
 				Error:        "application name is empty",
@@ -90,7 +91,7 @@ func TestValidateResourceName(t *testing.T) {
 			resourceType: "identity_provider",
 			resourceID:   "idp-456",
 			errorCode:    "IDP_VALIDATION_ERROR",
-			wantError: &ExportError{
+			wantError: &tidservices.ExportError{
 				ResourceType: "identity_provider",
 				ResourceID:   "idp-456",
 				Error:        "identity_provider name is empty",

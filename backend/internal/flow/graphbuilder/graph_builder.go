@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"sort"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -464,7 +465,7 @@ func (b *graphBuilder) configureNodePrompts(
 
 		// Convert action if present
 		if promptDef.Action != nil {
-			prompts[i].Action = &common.Action{
+			prompts[i].Action = &tidflow.Action{
 				Ref:      promptDef.Action.Ref,
 				Type:     promptDef.Action.Type,
 				NextNode: promptDef.Action.NextNode,

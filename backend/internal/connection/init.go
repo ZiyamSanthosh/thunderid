@@ -12,7 +12,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
 	"github.com/thunder-id/thunderid/internal/idp"
 	"github.com/thunder-id/thunderid/internal/notification"
-	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
 	"github.com/thunder-id/thunderid/internal/resource"
 	"github.com/thunder-id/thunderid/internal/sharing"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
@@ -21,6 +20,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/middleware"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -133,35 +133,56 @@ func registerRoutes(mux *http.ServeMux, h *handler) {
 		collectionOpts, itemOpts)
 
 	// SMS-backed vendors.
-	message := ncommon.NotificationSenderTypeMessage
-	registerSenderVendorRoutes(mux, h, "/connections/twilio", message, ncommon.NotificationProviderTypeTwilio,
+	message := tidnotificationsender.NotificationSenderTypeMessage
+	registerSenderVendorRoutes(
+		mux,
+		h,
+		"/connections/twilio",
+		message,
+		tidnotificationsender.NotificationProviderTypeTwilio,
 		createSenderHandler(h, twilioToSenderDTO, twilioFromSenderDTO),
-		getSenderHandler(h, message, ncommon.NotificationProviderTypeTwilio, twilioFromSenderDTO),
-		updateSenderHandler(h, message, ncommon.NotificationProviderTypeTwilio,
+		getSenderHandler(h, message, tidnotificationsender.NotificationProviderTypeTwilio, twilioFromSenderDTO),
+		updateSenderHandler(h, message, tidnotificationsender.NotificationProviderTypeTwilio,
 			twilioToSenderDTO, twilioFromSenderDTO),
-		collectionOpts, itemOpts)
-	registerSenderVendorRoutes(mux, h, "/connections/vonage", message, ncommon.NotificationProviderTypeVonage,
+		collectionOpts,
+		itemOpts,
+	)
+	registerSenderVendorRoutes(
+		mux,
+		h,
+		"/connections/vonage",
+		message,
+		tidnotificationsender.NotificationProviderTypeVonage,
 		createSenderHandler(h, vonageToSenderDTO, vonageFromSenderDTO),
-		getSenderHandler(h, message, ncommon.NotificationProviderTypeVonage, vonageFromSenderDTO),
-		updateSenderHandler(h, message, ncommon.NotificationProviderTypeVonage,
+		getSenderHandler(h, message, tidnotificationsender.NotificationProviderTypeVonage, vonageFromSenderDTO),
+		updateSenderHandler(h, message, tidnotificationsender.NotificationProviderTypeVonage,
 			vonageToSenderDTO, vonageFromSenderDTO),
-		collectionOpts, itemOpts)
+		collectionOpts,
+		itemOpts,
+	)
 	registerSenderVendorRoutes(mux, h, "/connections/"+smsGatewayVendorName, message,
-		ncommon.NotificationProviderTypeCustom,
+		tidnotificationsender.NotificationProviderTypeCustom,
 		createSenderHandler(h, smsGatewayToSenderDTO, smsGatewayFromSenderDTO),
-		getSenderHandler(h, message, ncommon.NotificationProviderTypeCustom, smsGatewayFromSenderDTO),
-		updateSenderHandler(h, message, ncommon.NotificationProviderTypeCustom,
+		getSenderHandler(h, message, tidnotificationsender.NotificationProviderTypeCustom, smsGatewayFromSenderDTO),
+		updateSenderHandler(h, message, tidnotificationsender.NotificationProviderTypeCustom,
 			smsGatewayUpdateToSenderDTO, smsGatewayFromSenderDTO),
 		collectionOpts, itemOpts)
 
 	// Email-backed vendors.
-	email := ncommon.NotificationSenderTypeEmail
-	registerSenderVendorRoutes(mux, h, "/connections/"+emailSMTPVendorName, email, ncommon.NotificationProviderTypeSMTP,
+	email := tidnotificationsender.NotificationSenderTypeEmail
+	registerSenderVendorRoutes(
+		mux,
+		h,
+		"/connections/"+emailSMTPVendorName,
+		email,
+		tidnotificationsender.NotificationProviderTypeSMTP,
 		createSenderHandler(h, emailSMTPToSenderDTO, emailSMTPFromSenderDTO),
-		getSenderHandler(h, email, ncommon.NotificationProviderTypeSMTP, emailSMTPFromSenderDTO),
-		updateSenderHandler(h, email, ncommon.NotificationProviderTypeSMTP,
+		getSenderHandler(h, email, tidnotificationsender.NotificationProviderTypeSMTP, emailSMTPFromSenderDTO),
+		updateSenderHandler(h, email, tidnotificationsender.NotificationProviderTypeSMTP,
 			emailSMTPUpdateToSenderDTO, emailSMTPFromSenderDTO),
-		collectionOpts, itemOpts)
+		collectionOpts,
+		itemOpts,
+	)
 
 	registerAuthZENPDPVendorRoutes(mux, h, "/connections/authzen-pdp", collectionOpts, itemOpts)
 	registerHTTPConnectionRoutes(mux, h, "/connections/"+httpVendorName, collectionOpts, itemOpts)
@@ -199,7 +220,7 @@ func registerVendorRoutes(mux *http.ServeMux, h *handler, base string, idpType p
 //
 //nolint:dupl // mirrors registerVendorRoutes but scopes by sender type and provider, not IdP type
 func registerSenderVendorRoutes(mux *http.ServeMux, h *handler, base string,
-	senderType ncommon.NotificationSenderType, provider ncommon.NotificationProviderType,
+	senderType tidnotificationsender.NotificationSenderType, provider tidnotificationsender.NotificationProviderType,
 	create, get, update http.HandlerFunc, collectionOpts, itemOpts middleware.CORSOptions) {
 	mux.HandleFunc(middleware.WithCORS("GET "+base, h.listSenderInstances(senderType, provider), collectionOpts))
 	mux.HandleFunc(middleware.WithCORS("POST "+base, create, collectionOpts))

@@ -26,10 +26,12 @@ import (
 	"github.com/thunder-id/thunderid/internal/idp"
 	oauth2const "github.com/thunder-id/thunderid/internal/oauth/oauth2/constants"
 	"github.com/thunder-id/thunderid/internal/revocation"
-	"github.com/thunder-id/thunderid/internal/role"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	systemutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidrevocation "github.com/thunder-id/thunderid/pkg/thunderid/services/revocation"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -95,7 +97,7 @@ type revocationPlan struct {
 	// HolderScopes are the scopes every holder of the target loses. A plan records them when holders can
 	// be added between the plan and the change, so the post flow can extend the plan to the holders the
 	// change removed that the plan did not see.
-	HolderScopes []revocation.AudienceScope `json:"holderScopes,omitempty"`
+	HolderScopes []tidrevocation.AudienceScope `json:"holderScopes,omitempty"`
 	// OUID is the organization unit the plan revokes within, when it is confined to one, so the holders a post flow
 	// adds are confined to it too.
 	OUID string `json:"ouId,omitempty"`
@@ -514,13 +516,13 @@ func federatedIdentityFrom(ctx *providers.NodeContext) *core.ExternalIdentity {
 }
 
 // decodeRolePermissions reads the JSON-encoded permission set of a role permission change.
-func decodeRolePermissions(encoded string) ([]role.ResourcePermissions, error) {
-	permissions := []role.ResourcePermissions{}
+func decodeRolePermissions(encoded string) ([]tidrole.ResourcePermissions, error) {
+	permissions := []tidrole.ResourcePermissions{}
 	if err := json.Unmarshal([]byte(encoded), &permissions); err != nil {
 		return nil, fmt.Errorf("failed to decode role permissions: %w", err)
 	}
 	if permissions == nil {
-		permissions = []role.ResourcePermissions{}
+		permissions = []tidrole.ResourcePermissions{}
 	}
 	return permissions, nil
 }
@@ -594,7 +596,7 @@ func verificationClaimContacts(ctx context.Context, entityTypeService entitytype
 		return nil, nil
 	}
 
-	attributes, svcErr := entityTypeService.GetAttributes(ctx, entitytype.TypeCategoryUser, userType,
+	attributes, svcErr := entityTypeService.GetAttributes(ctx, tidentitytype.TypeCategoryUser, userType,
 		entitytype.AttributeFilter{AllowNonCredential: true})
 	if svcErr != nil {
 		return nil, fmt.Errorf("failed to fetch attributes of user type %s: code: %s", userType, svcErr.Code)
@@ -717,7 +719,7 @@ func pinnedVerificationEvidence(ctx *providers.NodeContext) (*verificationEviden
 
 // entityScopeCriterion revokes, for one entity, what a scope grants: the scope itself, or, for a scope of
 // a hierarchical resource server, the subtree of permissions below it.
-func entityScopeCriterion(entityID string, scope revocation.AudienceScope) revocation.Criterion {
+func entityScopeCriterion(entityID string, scope tidrevocation.AudienceScope) revocation.Criterion {
 	if scope.SubtreeDelimiter != "" {
 		return revocation.Criterion{Type: revocation.CriterionTypeEntityScopeSubtree,
 			Value: revocation.EntityScopeSubtreeCriterionValue(entityID, scope.Audience, scope.Scope,
@@ -728,7 +730,7 @@ func entityScopeCriterion(entityID string, scope revocation.AudienceScope) revoc
 }
 
 // entityScopeOUCriterion revokes what a scope grants one entity within one organization unit.
-func entityScopeOUCriterion(entityID string, scope revocation.AudienceScope, ouID string) revocation.Criterion {
+func entityScopeOUCriterion(entityID string, scope tidrevocation.AudienceScope, ouID string) revocation.Criterion {
 	if scope.SubtreeDelimiter != "" {
 		return revocation.Criterion{Type: revocation.CriterionTypeEntityScopeSubtreeOU,
 			Value: revocation.EntityScopeSubtreeOUCriterionValue(entityID, scope.Audience, scope.Scope,

@@ -8,6 +8,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/core"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -79,9 +80,9 @@ func (a *agentTypeResolver) Execute(ctx *providers.NodeContext) (*providers.Exec
 
 	switch ctx.FlowType {
 	case providers.FlowTypeAuthentication:
-		return a.resolveAuthFlow(ctx, entitytype.TypeCategoryAgent, execResp), nil
+		return a.resolveAuthFlow(ctx, tidentitytype.TypeCategoryAgent, execResp), nil
 	case providers.FlowTypeAdministration, providers.FlowTypeRegistration:
-		return a.resolveOnboardingFlow(ctx, entitytype.TypeCategoryAgent, execResp, logger)
+		return a.resolveOnboardingFlow(ctx, tidentitytype.TypeCategoryAgent, execResp, logger)
 	default:
 		logger.Debug(ctx.Context, "Agent type resolver is not applicable for the flow type",
 			log.String("flowType", string(ctx.FlowType)))

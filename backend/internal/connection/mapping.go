@@ -15,7 +15,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
 	"github.com/thunder-id/thunderid/internal/idp"
 	"github.com/thunder-id/thunderid/internal/notification"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/error/apierror"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
@@ -29,12 +28,12 @@ const maskedSecretValue = "******"
 
 // appendProperty appends a property built from the given field, skipping empty values
 // (the IdP service rejects properties with empty values). Secret values are encrypted by
-// cmodels.NewProperty.
-func appendProperty(props []cmodels.Property, name, value string, isSecret bool) ([]cmodels.Property, error) {
+// providers.NewProperty.
+func appendProperty(props []providers.Property, name, value string, isSecret bool) ([]providers.Property, error) {
 	if strings.TrimSpace(value) == "" {
 		return props, nil
 	}
-	property, err := cmodels.NewProperty(name, value, isSecret)
+	property, err := providers.NewProperty(name, value, isSecret)
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +42,7 @@ func appendProperty(props []cmodels.Property, name, value string, isSecret bool)
 
 // propertyValues returns a name→value map for the given properties. Secret values are
 // replaced with the mask placeholder; non-secret values are returned in plain text.
-func propertyValues(props []cmodels.Property) (map[string]string, error) {
+func propertyValues(props []providers.Property) (map[string]string, error) {
 	values := make(map[string]string, len(props))
 	for i := range props {
 		property := props[i]
@@ -72,8 +71,8 @@ func propertyValues(props []cmodels.Property) (map[string]string, error) {
 // method's credential behind for a later switch back to silently reuse. Changing where or as
 // whom the credential is presented must not either, or a caller allowed to edit a connection
 // but not to read its secrets could redirect the stored credential to a server they control.
-func mergeStoredSecrets(incoming, existing []cmodels.Property,
-	credentialTargetKeys ...string) []cmodels.Property {
+func mergeStoredSecrets(incoming, existing []providers.Property,
+	credentialTargetKeys ...string) []providers.Property {
 	incomingNames := make(map[string]bool, len(incoming))
 	for i := range incoming {
 		incomingNames[incoming[i].GetName()] = true
@@ -81,7 +80,7 @@ func mergeStoredSecrets(incoming, existing []cmodels.Property,
 
 	targetUnchanged := credentialTargetUnchanged(incoming, existing, credentialTargetKeys)
 
-	merged := make([]cmodels.Property, 0, len(incoming)+len(existing))
+	merged := make([]providers.Property, 0, len(incoming)+len(existing))
 	merged = append(merged, incoming...)
 	for i := range existing {
 		if !existing[i].IsSecret() || incomingNames[existing[i].GetName()] {
@@ -100,7 +99,7 @@ func mergeStoredSecrets(incoming, existing []cmodels.Property,
 // properties, including the type, and the given transport keys. An absent property compares
 // equal only to an absent property. A value that cannot be read is treated as a change, so the
 // stored credential is dropped rather than risked.
-func credentialTargetUnchanged(incoming, existing []cmodels.Property, credentialTargetKeys []string) bool {
+func credentialTargetUnchanged(incoming, existing []providers.Property, credentialTargetKeys []string) bool {
 	incomingValues, ok := credentialTargetValues(incoming, credentialTargetKeys)
 	if !ok {
 		return false
@@ -114,7 +113,7 @@ func credentialTargetUnchanged(incoming, existing []cmodels.Property, credential
 
 // credentialTargetValues collects the values credentialTargetUnchanged compares. None of them is
 // secret, so they are readable without decryption.
-func credentialTargetValues(props []cmodels.Property, credentialTargetKeys []string) (map[string]string, bool) {
+func credentialTargetValues(props []providers.Property, credentialTargetKeys []string) (map[string]string, bool) {
 	values := make(map[string]string, len(credentialTargetKeys)+2)
 	for i := range props {
 		name := props[i].GetName()

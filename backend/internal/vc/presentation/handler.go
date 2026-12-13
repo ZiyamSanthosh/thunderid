@@ -10,6 +10,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/error/apierror"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -47,7 +48,7 @@ func (h *definitionHandler) HandleCreate(w http.ResponseWriter, r *http.Request)
 // HandleList returns a minimal summary of all presentation definitions, or of a project's when the projectId
 // query parameter names one.
 func (h *definitionHandler) HandleList(w http.ResponseWriter, r *http.Request) {
-	var summaries []PresentationDefinitionList
+	var summaries []tidpresentation.PresentationDefinitionList
 	var svcErr *tidcommon.ServiceError
 	if query := r.URL.Query(); query.Has(projectIDQueryParam) {
 		summaries, svcErr = h.service.ListPresentationDefinitionSummariesByProject(r.Context(),
@@ -112,8 +113,8 @@ func (h *definitionHandler) HandleDelete(w http.ResponseWriter, r *http.Request)
 }
 
 // requestToDTO maps and sanitizes an API request to a managed DTO.
-func requestToDTO(req *presentationDefinitionRequest) *PresentationDefinitionDTO {
-	return &PresentationDefinitionDTO{
+func requestToDTO(req *presentationDefinitionRequest) *tidpresentation.PresentationDefinitionDTO {
+	return &tidpresentation.PresentationDefinitionDTO{
 		Handle:             sysutils.SanitizeString(req.Handle),
 		OUID:               sysutils.SanitizeString(req.OUID),
 		ProjectID:          sysutils.SanitizeString(req.ProjectID),
@@ -131,13 +132,13 @@ func requestToDTO(req *presentationDefinitionRequest) *PresentationDefinitionDTO
 }
 
 // sanitizeTrustedAuthorities returns a new slice with each trusted authority's name and certificate sanitized.
-func sanitizeTrustedAuthorities(in []TrustedAuthority) []TrustedAuthority {
+func sanitizeTrustedAuthorities(in []tidpresentation.TrustedAuthority) []tidpresentation.TrustedAuthority {
 	if len(in) == 0 {
 		return nil
 	}
-	out := make([]TrustedAuthority, 0, len(in))
+	out := make([]tidpresentation.TrustedAuthority, 0, len(in))
 	for _, a := range in {
-		out = append(out, TrustedAuthority{
+		out = append(out, tidpresentation.TrustedAuthority{
 			Name:        sysutils.SanitizeString(a.Name),
 			Certificate: sysutils.SanitizeString(a.Certificate),
 		})

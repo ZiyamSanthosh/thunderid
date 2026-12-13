@@ -8,6 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
 )
 
 // newLayoutMgtStoreInterfaceMock creates a new instance of layoutMgtStoreInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -167,22 +168,22 @@ func (_c *layoutMgtStoreInterfaceMock_DeleteLayout_Call) RunAndReturn(run func(c
 }
 
 // GetLayout provides a mock function for the type layoutMgtStoreInterfaceMock
-func (_mock *layoutMgtStoreInterfaceMock) GetLayout(ctx context.Context, id string) (Layout, error) {
+func (_mock *layoutMgtStoreInterfaceMock) GetLayout(ctx context.Context, id string) (layout.Layout, error) {
 	ret := _mock.Called(ctx, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetLayout")
 	}
 
-	var r0 Layout
+	var r0 layout.Layout
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (Layout, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (layout.Layout, error)); ok {
 		return returnFunc(ctx, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) Layout); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) layout.Layout); ok {
 		r0 = returnFunc(ctx, id)
 	} else {
-		r0 = ret.Get(0).(Layout)
+		r0 = ret.Get(0).(layout.Layout)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
 		r1 = returnFunc(ctx, id)
@@ -222,34 +223,34 @@ func (_c *layoutMgtStoreInterfaceMock_GetLayout_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *layoutMgtStoreInterfaceMock_GetLayout_Call) Return(layout Layout, err error) *layoutMgtStoreInterfaceMock_GetLayout_Call {
-	_c.Call.Return(layout, err)
+func (_c *layoutMgtStoreInterfaceMock_GetLayout_Call) Return(layout1 layout.Layout, err error) *layoutMgtStoreInterfaceMock_GetLayout_Call {
+	_c.Call.Return(layout1, err)
 	return _c
 }
 
-func (_c *layoutMgtStoreInterfaceMock_GetLayout_Call) RunAndReturn(run func(ctx context.Context, id string) (Layout, error)) *layoutMgtStoreInterfaceMock_GetLayout_Call {
+func (_c *layoutMgtStoreInterfaceMock_GetLayout_Call) RunAndReturn(run func(ctx context.Context, id string) (layout.Layout, error)) *layoutMgtStoreInterfaceMock_GetLayout_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetLayoutList provides a mock function for the type layoutMgtStoreInterfaceMock
-func (_mock *layoutMgtStoreInterfaceMock) GetLayoutList(ctx context.Context, limit int, offset int) ([]Layout, error) {
+func (_mock *layoutMgtStoreInterfaceMock) GetLayoutList(ctx context.Context, limit int, offset int) ([]layout.Layout, error) {
 	ret := _mock.Called(ctx, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetLayoutList")
 	}
 
-	var r0 []Layout
+	var r0 []layout.Layout
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int) ([]Layout, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int) ([]layout.Layout, error)); ok {
 		return returnFunc(ctx, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int) []Layout); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int) []layout.Layout); ok {
 		r0 = returnFunc(ctx, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]Layout)
+			r0 = ret.Get(0).([]layout.Layout)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, int, int) error); ok {
@@ -296,34 +297,34 @@ func (_c *layoutMgtStoreInterfaceMock_GetLayoutList_Call) Run(run func(ctx conte
 	return _c
 }
 
-func (_c *layoutMgtStoreInterfaceMock_GetLayoutList_Call) Return(layouts []Layout, err error) *layoutMgtStoreInterfaceMock_GetLayoutList_Call {
+func (_c *layoutMgtStoreInterfaceMock_GetLayoutList_Call) Return(layouts []layout.Layout, err error) *layoutMgtStoreInterfaceMock_GetLayoutList_Call {
 	_c.Call.Return(layouts, err)
 	return _c
 }
 
-func (_c *layoutMgtStoreInterfaceMock_GetLayoutList_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int) ([]Layout, error)) *layoutMgtStoreInterfaceMock_GetLayoutList_Call {
+func (_c *layoutMgtStoreInterfaceMock_GetLayoutList_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int) ([]layout.Layout, error)) *layoutMgtStoreInterfaceMock_GetLayoutList_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetLayoutListByProject provides a mock function for the type layoutMgtStoreInterfaceMock
-func (_mock *layoutMgtStoreInterfaceMock) GetLayoutListByProject(ctx context.Context, projectID string, limit int, offset int) ([]Layout, error) {
+func (_mock *layoutMgtStoreInterfaceMock) GetLayoutListByProject(ctx context.Context, projectID string, limit int, offset int) ([]layout.Layout, error) {
 	ret := _mock.Called(ctx, projectID, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetLayoutListByProject")
 	}
 
-	var r0 []Layout
+	var r0 []layout.Layout
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]Layout, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]layout.Layout, error)); ok {
 		return returnFunc(ctx, projectID, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []Layout); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []layout.Layout); ok {
 		r0 = returnFunc(ctx, projectID, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]Layout)
+			r0 = ret.Get(0).([]layout.Layout)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) error); ok {
@@ -376,12 +377,12 @@ func (_c *layoutMgtStoreInterfaceMock_GetLayoutListByProject_Call) Run(run func(
 	return _c
 }
 
-func (_c *layoutMgtStoreInterfaceMock_GetLayoutListByProject_Call) Return(layouts []Layout, err error) *layoutMgtStoreInterfaceMock_GetLayoutListByProject_Call {
+func (_c *layoutMgtStoreInterfaceMock_GetLayoutListByProject_Call) Return(layouts []layout.Layout, err error) *layoutMgtStoreInterfaceMock_GetLayoutListByProject_Call {
 	_c.Call.Return(layouts, err)
 	return _c
 }
 
-func (_c *layoutMgtStoreInterfaceMock_GetLayoutListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, limit int, offset int) ([]Layout, error)) *layoutMgtStoreInterfaceMock_GetLayoutListByProject_Call {
+func (_c *layoutMgtStoreInterfaceMock_GetLayoutListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, limit int, offset int) ([]layout.Layout, error)) *layoutMgtStoreInterfaceMock_GetLayoutListByProject_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -708,16 +709,16 @@ func (_c *layoutMgtStoreInterfaceMock_IsLayoutHandleConflict_Call) RunAndReturn(
 }
 
 // UpdateLayout provides a mock function for the type layoutMgtStoreInterfaceMock
-func (_mock *layoutMgtStoreInterfaceMock) UpdateLayout(ctx context.Context, id string, layout UpdateLayoutRequest) error {
-	ret := _mock.Called(ctx, id, layout)
+func (_mock *layoutMgtStoreInterfaceMock) UpdateLayout(ctx context.Context, id string, layout1 layout.UpdateLayoutRequest) error {
+	ret := _mock.Called(ctx, id, layout1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateLayout")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, UpdateLayoutRequest) error); ok {
-		r0 = returnFunc(ctx, id, layout)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, layout.UpdateLayoutRequest) error); ok {
+		r0 = returnFunc(ctx, id, layout1)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -732,12 +733,12 @@ type layoutMgtStoreInterfaceMock_UpdateLayout_Call struct {
 // UpdateLayout is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id string
-//   - layout UpdateLayoutRequest
-func (_e *layoutMgtStoreInterfaceMock_Expecter) UpdateLayout(ctx any, id any, layout any) *layoutMgtStoreInterfaceMock_UpdateLayout_Call {
-	return &layoutMgtStoreInterfaceMock_UpdateLayout_Call{Call: _e.mock.On("UpdateLayout", ctx, id, layout)}
+//   - layout1 layout.UpdateLayoutRequest
+func (_e *layoutMgtStoreInterfaceMock_Expecter) UpdateLayout(ctx any, id any, layout1 any) *layoutMgtStoreInterfaceMock_UpdateLayout_Call {
+	return &layoutMgtStoreInterfaceMock_UpdateLayout_Call{Call: _e.mock.On("UpdateLayout", ctx, id, layout1)}
 }
 
-func (_c *layoutMgtStoreInterfaceMock_UpdateLayout_Call) Run(run func(ctx context.Context, id string, layout UpdateLayoutRequest)) *layoutMgtStoreInterfaceMock_UpdateLayout_Call {
+func (_c *layoutMgtStoreInterfaceMock_UpdateLayout_Call) Run(run func(ctx context.Context, id string, layout1 layout.UpdateLayoutRequest)) *layoutMgtStoreInterfaceMock_UpdateLayout_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -747,9 +748,9 @@ func (_c *layoutMgtStoreInterfaceMock_UpdateLayout_Call) Run(run func(ctx contex
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 UpdateLayoutRequest
+		var arg2 layout.UpdateLayoutRequest
 		if args[2] != nil {
-			arg2 = args[2].(UpdateLayoutRequest)
+			arg2 = args[2].(layout.UpdateLayoutRequest)
 		}
 		run(
 			arg0,
@@ -765,7 +766,7 @@ func (_c *layoutMgtStoreInterfaceMock_UpdateLayout_Call) Return(err error) *layo
 	return _c
 }
 
-func (_c *layoutMgtStoreInterfaceMock_UpdateLayout_Call) RunAndReturn(run func(ctx context.Context, id string, layout UpdateLayoutRequest) error) *layoutMgtStoreInterfaceMock_UpdateLayout_Call {
+func (_c *layoutMgtStoreInterfaceMock_UpdateLayout_Call) RunAndReturn(run func(ctx context.Context, id string, layout1 layout.UpdateLayoutRequest) error) *layoutMgtStoreInterfaceMock_UpdateLayout_Call {
 	_c.Call.Return(run)
 	return _c
 }

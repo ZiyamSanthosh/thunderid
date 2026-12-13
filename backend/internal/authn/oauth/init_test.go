@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	syshttp "github.com/thunder-id/thunderid/internal/system/http"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
@@ -60,12 +59,12 @@ func (suite *InitTestSuite) reachableEndpoints() []string {
 }
 
 func (suite *InitTestSuite) idpWithTokenEndpoint(tokenEndpoint string) *providers.IDPDTO {
-	properties := make([]cmodels.Property, 0, 5)
+	properties := make([]providers.Property, 0, 5)
 	for name, value := range map[string]string{
 		"client_id": "test_client", "client_secret": "test_secret", "redirect_uri": "https://app.com/callback",
 		"scopes": "openid", "token_endpoint": tokenEndpoint,
 	} {
-		property, err := cmodels.NewProperty(name, value, false)
+		property, err := providers.NewProperty(name, value, false)
 		suite.Require().NoError(err)
 		properties = append(properties, *property)
 	}

@@ -6,18 +6,18 @@ package groups
 import (
 	"fmt"
 
-	"github.com/thunder-id/thunderid/internal/group"
 	scim "github.com/thunder-id/thunderid/internal/scim/common"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 )
 
 // thunderIDMemberTypeToSCIM maps ThunderID member types to SCIM member types.
-func thunderIDMemberTypeToSCIM(t group.MemberType) string {
+func thunderIDMemberTypeToSCIM(t tidgroup.MemberType) string {
 	switch t {
-	case group.MemberTypeGroup:
+	case tidgroup.MemberTypeGroup:
 		return "Group"
-	case group.MemberTypeApp:
+	case tidgroup.MemberTypeApp:
 		return "App"
-	case group.MemberTypeAgent:
+	case tidgroup.MemberTypeAgent:
 		return "Agent"
 	}
 	return "User"
@@ -25,13 +25,13 @@ func thunderIDMemberTypeToSCIM(t group.MemberType) string {
 
 // buildSCIMGroupMember converts a ThunderID Member to a SCIMGroupMember. App and agent members
 // carry no $ref because SCIM exposes no endpoint for them.
-func buildSCIMGroupMember(m group.Member, baseURL string) SCIMGroupMember {
+func buildSCIMGroupMember(m tidgroup.Member, baseURL string) SCIMGroupMember {
 	scimType := thunderIDMemberTypeToSCIM(m.Type)
 	var ref string
 	switch m.Type {
-	case group.MemberTypeGroup:
+	case tidgroup.MemberTypeGroup:
 		ref = fmt.Sprintf("%s%s/Groups/%s", baseURL, scim.SCIMBasePath, m.ID)
-	case group.MemberTypeApp, group.MemberTypeAgent:
+	case tidgroup.MemberTypeApp, tidgroup.MemberTypeAgent:
 	default:
 		ref = fmt.Sprintf("%s%s/Users/%s", baseURL, scim.SCIMBasePath, m.ID)
 	}
@@ -44,7 +44,7 @@ func buildSCIMGroupMember(m group.Member, baseURL string) SCIMGroupMember {
 }
 
 // buildSCIMGroupResource converts a ThunderID group.Group into a SCIMGroup wire response.
-func buildSCIMGroupResource(g group.Group, baseURL string) SCIMGroup {
+func buildSCIMGroupResource(g tidgroup.Group, baseURL string) SCIMGroup {
 	location := fmt.Sprintf("%s%s/Groups/%s", baseURL, scim.SCIMBasePath, g.ID)
 	members := make([]SCIMGroupMember, 0, len(g.Members))
 	for _, m := range g.Members {

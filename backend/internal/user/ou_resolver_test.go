@@ -9,13 +9,14 @@ import (
 	"errors"
 	"testing"
 
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/entity"
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
@@ -25,10 +26,10 @@ import (
 
 // resolverOverPage returns a resolver whose entity service answers the page request for ou-1 with page.
 func resolverOverPage(
-	t *testing.T, page *entity.OUEntityPage, schema *entitytypemock.EntityTypeServiceInterfaceMock,
+	t *testing.T, page *tidentity.OUEntityPage, schema *entitytypemock.EntityTypeServiceInterfaceMock,
 ) oupkg.OUUserResolver {
 	svc := entitymock.NewEntityServiceInterfaceMock(t)
-	svc.On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryUser, "ou-1", entity.OUEntityScopeAll,
+	svc.On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryUser, "ou-1", tidentity.OUEntityScopeAll,
 		10, 0, (map[string]interface{})(nil)).Return(page, nil).Once()
 	if schema == nil {
 		return newOUUserResolver(svc, nil)
@@ -38,7 +39,7 @@ func resolverOverPage(
 
 func TestOUUserResolver_GetUserListByOUID(t *testing.T) {
 	t.Run("owned users come first, then shared ones", func(t *testing.T) {
-		resolver := resolverOverPage(t, &entity.OUEntityPage{
+		resolver := resolverOverPage(t, &tidentity.OUEntityPage{
 			Owned:        []providers.Entity{{ID: "user-1"}, {ID: "user-2"}},
 			Shared:       []providers.Entity{{ID: "user-3"}},
 			TotalResults: 7,
@@ -48,7 +49,7 @@ func TestOUUserResolver_GetUserListByOUID(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Equal(t, 7, total)
-		require.Equal(t, []oupkg.User{
+		require.Equal(t, []tidou.User{
 			{ID: "user-1", IsOwnedByOU: true},
 			{ID: "user-2", IsOwnedByOU: true},
 			{ID: "user-3", IsOwnedByOU: false},
@@ -57,7 +58,7 @@ func TestOUUserResolver_GetUserListByOUID(t *testing.T) {
 
 	t.Run("store error", func(t *testing.T) {
 		svc := entitymock.NewEntityServiceInterfaceMock(t)
-		svc.On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryUser, "ou-1", entity.OUEntityScopeAll,
+		svc.On("GetEntityPageInOU", mock.Anything, providers.EntityCategoryUser, "ou-1", tidentity.OUEntityScopeAll,
 			10, 0, (map[string]interface{})(nil)).Return(nil, errors.New("db error")).Once()
 		resolver := newOUUserResolver(svc, nil)
 
@@ -80,7 +81,7 @@ func TestOUUserResolver_GetUserListByOUID(t *testing.T) {
 			"employee":   "email",
 			"contractor": "profile.fullName",
 		}, (*tidcommon.ServiceError)(nil)).Once()
-		resolver := resolverOverPage(t, &entity.OUEntityPage{
+		resolver := resolverOverPage(t, &tidentity.OUEntityPage{
 			Owned: []providers.Entity{
 				{ID: "user-1", Type: "employee", Attributes: json.RawMessage(`{"email":"alice@example.com"}`)},
 			},
@@ -108,7 +109,7 @@ func TestOUUserResolver_GetUserListByOUID(t *testing.T) {
 		}
 		schemaMock.On("GetDisplayAttributesByHandles", mock.Anything, mock.Anything, mock.Anything).
 			Return((map[string]string)(nil), schemaErr).Once()
-		resolver := resolverOverPage(t, &entity.OUEntityPage{
+		resolver := resolverOverPage(t, &tidentity.OUEntityPage{
 			Owned: []providers.Entity{
 				{ID: "user-1", Type: "employee", Attributes: json.RawMessage(`{"email":"alice@example.com"}`)},
 			},
@@ -128,7 +129,7 @@ func TestOUUserResolver_GetUserListByOUID(t *testing.T) {
 		schemaMock := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
 		schemaMock.On("GetDisplayAttributesByHandles", mock.Anything, mock.Anything, []string{"employee"}).
 			Return(map[string]string{"employee": "email"}, (*tidcommon.ServiceError)(nil)).Once()
-		resolver := resolverOverPage(t, &entity.OUEntityPage{
+		resolver := resolverOverPage(t, &tidentity.OUEntityPage{
 			Owned: []providers.Entity{
 				{ID: "user-1", Type: "employee", Attributes: json.RawMessage(`{"name":"Alice"}`)},
 			},

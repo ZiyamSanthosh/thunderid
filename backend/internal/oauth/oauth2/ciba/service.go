@@ -28,6 +28,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/jose/jwt"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/utils"
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -201,7 +202,7 @@ func (s *cibaService) InitiateBackchannelAuth(
 		loginHint = sub
 	}
 
-	flowStep, flowErr := s.flowExecService.InitiateAndExecute(ctx, &flowexec.FlowInitContext{
+	flowStep, flowErr := s.flowExecService.InitiateAndExecute(ctx, &tidflowexec.FlowInitContext{
 		ApplicationID: oauthApp.ID,
 		FlowType:      string(providers.FlowTypeAuthentication),
 		RuntimeData:   runtimeData,

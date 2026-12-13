@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/assert"
@@ -21,19 +22,20 @@ import (
 )
 
 type fakeImportService struct {
-	importFn func(context.Context, *ImportRequest) (*ImportResponse, *tidcommon.ServiceError)
-	deleteFn func(context.Context, *DeleteResourceRequest) (*DeleteResourceResponse, *tidcommon.ServiceError)
+	importFn func(context.Context, *tidimporter.ImportRequest) (*tidimporter.ImportResponse, *tidcommon.ServiceError)
+	deleteFn func(context.Context, *tidimporter.DeleteResourceRequest) (*tidimporter.DeleteResourceResponse,
+		*tidcommon.ServiceError)
 }
 
 func (f *fakeImportService) ImportResources(
-	ctx context.Context, r *ImportRequest,
-) (*ImportResponse, *tidcommon.ServiceError) {
+	ctx context.Context, r *tidimporter.ImportRequest,
+) (*tidimporter.ImportResponse, *tidcommon.ServiceError) {
 	return f.importFn(ctx, r)
 }
 
 func (f *fakeImportService) DeleteResource(
-	ctx context.Context, r *DeleteResourceRequest,
-) (*DeleteResourceResponse, *tidcommon.ServiceError) {
+	ctx context.Context, r *tidimporter.DeleteResourceRequest,
+) (*tidimporter.DeleteResourceResponse, *tidcommon.ServiceError) {
 	return f.deleteFn(ctx, r)
 }
 
@@ -71,8 +73,8 @@ func (suite *ImportHandlerTestSuite) TestHandleImportRequest_InvalidJSON() {
 
 func (suite *ImportHandlerTestSuite) TestHandleImportRequest_ServerError() {
 	suite.service.importFn = func(
-		_ context.Context, _ *ImportRequest,
-	) (*ImportResponse, *tidcommon.ServiceError) {
+		_ context.Context, _ *tidimporter.ImportRequest,
+	) (*tidimporter.ImportResponse, *tidcommon.ServiceError) {
 		return nil, &tidcommon.InternalServerError
 	}
 
@@ -87,9 +89,12 @@ func (suite *ImportHandlerTestSuite) TestHandleImportRequest_ServerError() {
 
 func (suite *ImportHandlerTestSuite) TestHandleImportRequest_Success() {
 	suite.service.importFn = func(
-		_ context.Context, _ *ImportRequest,
-	) (*ImportResponse, *tidcommon.ServiceError) {
-		return &ImportResponse{Summary: &ImportSummary{}, Results: []ImportItemOutcome{}}, nil
+		_ context.Context, _ *tidimporter.ImportRequest,
+	) (*tidimporter.ImportResponse, *tidcommon.ServiceError) {
+		return &tidimporter.ImportResponse{
+			Summary: &tidimporter.ImportSummary{},
+			Results: []tidimporter.ImportItemOutcome{},
+		}, nil
 	}
 
 	req := httptest.NewRequest("POST", "/import", strings.NewReader(`{"content":"foo"}`))
@@ -113,8 +118,8 @@ func (suite *ImportHandlerTestSuite) TestHandleDeleteImportRequest_InvalidJSON()
 
 func (suite *ImportHandlerTestSuite) TestHandleDeleteImportRequest_ClientError() {
 	suite.service.deleteFn = func(
-		_ context.Context, _ *DeleteResourceRequest,
-	) (*DeleteResourceResponse, *tidcommon.ServiceError) {
+		_ context.Context, _ *tidimporter.DeleteResourceRequest,
+	) (*tidimporter.DeleteResourceResponse, *tidcommon.ServiceError) {
 		return nil, &ErrorInvalidImportRequest
 	}
 
@@ -129,9 +134,9 @@ func (suite *ImportHandlerTestSuite) TestHandleDeleteImportRequest_ClientError()
 
 func (suite *ImportHandlerTestSuite) TestHandleDeleteImportRequest_Success() {
 	suite.service.deleteFn = func(
-		_ context.Context, _ *DeleteResourceRequest,
-	) (*DeleteResourceResponse, *tidcommon.ServiceError) {
-		return &DeleteResourceResponse{
+		_ context.Context, _ *tidimporter.DeleteResourceRequest,
+	) (*tidimporter.DeleteResourceResponse, *tidcommon.ServiceError) {
+		return &tidimporter.DeleteResourceResponse{
 			ResourceType: "application",
 			ResourceKey:  "app1",
 			DeletedFile:  "app1.yaml",
@@ -156,9 +161,10 @@ func (suite *ImportHandlerTestSuite) TestHandleImportRequest_AnswersWithinTheImp
 	suite.Require().NoError(config.InitializeServerRuntime(suite.T().TempDir(), &config.Config{
 		Import: config.ImportConfig{TimeoutSeconds: 3600},
 	}))
-	suite.service.importFn = func(context.Context, *ImportRequest) (*ImportResponse, *tidcommon.ServiceError) {
+	suite.service.importFn = func(context.Context, *tidimporter.ImportRequest) (*tidimporter.ImportResponse,
+		*tidcommon.ServiceError) {
 		time.Sleep(300 * time.Millisecond)
-		return &ImportResponse{}, nil
+		return &tidimporter.ImportResponse{}, nil
 	}
 	server := httptest.NewUnstartedServer(http.HandlerFunc(suite.handler.HandleImportRequest))
 	server.Config.WriteTimeout = 100 * time.Millisecond

@@ -10,17 +10,6 @@ import (
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
-// BasicIDPDTO represents a basic data transfer object for an identity provider.
-type BasicIDPDTO struct {
-	ID           string
-	Name         string
-	Description  string
-	Type         providers.IDPType
-	OUID         string
-	IsReadOnly   bool
-	IDJagEnabled *bool
-}
-
 // ResolvedAuthorizationMapping is the authorization targets a connection's mapping grants for a
 // federated identity's claims.
 type ResolvedAuthorizationMapping struct {

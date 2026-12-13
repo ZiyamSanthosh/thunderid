@@ -9,7 +9,8 @@ import (
 
 	"github.com/stretchr/testify/mock"
 
-	flowcommon "github.com/thunder-id/thunderid/internal/flow/common"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -35,7 +36,7 @@ func (suite *GroupServiceTestSuite) deletableGroup(flows systemFlowProvider, cas
 
 // isHandle matches a run of the named system flow.
 func isHandle(handle string) interface{} {
-	return mock.MatchedBy(func(c *flowcommon.SystemFlowContext) bool { return c.Handle == handle })
+	return mock.MatchedBy(func(c *tidflow.SystemFlowContext) bool { return c.Handle == handle })
 }
 
 // A group deletion runs the pre flow with the group as input before the cascade, and the revocation post
@@ -46,13 +47,13 @@ func (suite *GroupServiceTestSuite) TestDeleteGroup_RunsThePostFlowBeforeTheGrou
 	shared := map[string]string{"revocationPlan": "plan"}
 	flows := newSystemFlowProviderMock(suite.T())
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything,
-		&flowcommon.SystemFlowContext{Handle: systemFlowGroupDeletePre, Inputs: inputs}).
-		Run(func(context.Context, *flowcommon.SystemFlowContext) { order = append(order, "pre") }).
-		Return(&flowcommon.SystemFlowResult{RuntimeData: shared}, nil).Once()
+		&tidflow.SystemFlowContext{Handle: systemFlowGroupDeletePre, Inputs: inputs}).
+		Run(func(context.Context, *tidflow.SystemFlowContext) { order = append(order, "pre") }).
+		Return(&tidflow.SystemFlowResult{RuntimeData: shared}, nil).Once()
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything,
-		&flowcommon.SystemFlowContext{Handle: systemFlowRevocationPost, Inputs: inputs, RuntimeData: shared}).
-		Run(func(context.Context, *flowcommon.SystemFlowContext) { order = append(order, "post") }).
-		Return(&flowcommon.SystemFlowResult{}, nil).Once()
+		&tidflow.SystemFlowContext{Handle: systemFlowRevocationPost, Inputs: inputs, RuntimeData: shared}).
+		Run(func(context.Context, *tidflow.SystemFlowContext) { order = append(order, "post") }).
+		Return(&tidflow.SystemFlowResult{}, nil).Once()
 	service, storeMock := suite.deletableGroup(flows, nil)
 	storeMock.On("DeleteGroup", mock.Anything, "grp-001").
 		Run(func(mock.Arguments) { order = append(order, "group") }).Return(nil).Once()
@@ -67,7 +68,7 @@ func (suite *GroupServiceTestSuite) TestDeleteGroup_RunsThePostFlowBeforeTheGrou
 func (suite *GroupServiceTestSuite) TestDeleteGroup_RunsThePreFlowBeforeTheCascade() {
 	flows := newSystemFlowProviderMock(suite.T())
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything, isHandle(systemFlowGroupDeletePre)).
-		Return(&flowcommon.SystemFlowResult{}, nil).Once()
+		Return(&tidflow.SystemFlowResult{}, nil).Once()
 	service, storeMock := suite.deletableGroup(flows, errors.New("cascade reached"))
 
 	err := service.DeleteGroup(context.Background(), "grp-001")
@@ -80,7 +81,7 @@ func (suite *GroupServiceTestSuite) TestDeleteGroup_RunsThePreFlowBeforeTheCasca
 func (suite *GroupServiceTestSuite) TestDeleteGroup_FailedPostFlowKeepsTheGroup() {
 	flows := newSystemFlowProviderMock(suite.T())
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything, isHandle(systemFlowGroupDeletePre)).
-		Return(&flowcommon.SystemFlowResult{}, nil).Once()
+		Return(&tidflow.SystemFlowResult{}, nil).Once()
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything, isHandle(systemFlowRevocationPost)).
 		Return(nil, &tidcommon.InternalServerError).Once()
 	service, storeMock := suite.deletableGroup(flows, nil)
@@ -148,17 +149,17 @@ func (suite *GroupServiceTestSuite) TestSetSystemFlowProvider() {
 
 // memberRemoval returns a fixture around grp-001 with the given members, usr-001 alone when none are
 // given, and the order in which a removal writes. Every user it is asked about exists.
-func (suite *GroupServiceTestSuite) memberRemoval(members ...Member) (*groupChangeFixture, *[]string) {
+func (suite *GroupServiceTestSuite) memberRemoval(members ...tidgroup.Member) (*groupChangeFixture, *[]string) {
 	f := newGroupChangeFixture(suite.T())
 	order := []string{}
 	f.mayUpdateGroup()
 	if len(members) == 0 {
-		members = []Member{{ID: "usr-001", Type: memberTypeEntity}}
+		members = []tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeEntity}}
 	}
 	for _, member := range members {
 		f.store.On("GetGroupMember", mock.Anything, "grp-001", member.ID).Return(&member, nil).Maybe()
 	}
-	f.store.On("GetGroupMember", mock.Anything, "grp-001", mock.Anything).Return((*Member)(nil), nil).Maybe()
+	f.store.On("GetGroupMember", mock.Anything, "grp-001", mock.Anything).Return((*tidgroup.Member)(nil), nil).Maybe()
 	f.entities.On("GetEntitiesByIDs", mock.Anything, mock.Anything).Return(
 		func(_ context.Context, ids []string) []providers.Entity {
 			found := make([]providers.Entity, 0, len(ids))
@@ -175,11 +176,11 @@ func (suite *GroupServiceTestSuite) memberRemoval(members ...Member) (*groupChan
 // recordFlows answers every run with err, or else shares the run's handle as its plan, and records each
 // run. When order is given, each run appends its handle to it.
 func (suite *GroupServiceTestSuite) recordFlows(err *tidcommon.ServiceError, order *[]string) (
-	*systemFlowProviderMock, *[]*flowcommon.SystemFlowContext) {
-	runs := &[]*flowcommon.SystemFlowContext{}
+	*systemFlowProviderMock, *[]*tidflow.SystemFlowContext) {
+	runs := &[]*tidflow.SystemFlowContext{}
 	flows := newSystemFlowProviderMock(suite.T())
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.Anything).RunAndReturn(
-		func(_ context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+		func(_ context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 			*tidcommon.ServiceError) {
 			*runs = append(*runs, sysCtx)
 			if order != nil {
@@ -188,7 +189,7 @@ func (suite *GroupServiceTestSuite) recordFlows(err *tidcommon.ServiceError, ord
 			if err != nil {
 				return nil, err
 			}
-			return &flowcommon.SystemFlowResult{RuntimeData: map[string]string{"plan": sysCtx.Handle}}, nil
+			return &tidflow.SystemFlowResult{RuntimeData: map[string]string{"plan": sysCtx.Handle}}, nil
 		}).Maybe()
 	return flows, runs
 }
@@ -201,12 +202,12 @@ func (suite *GroupServiceTestSuite) TestRemoveGroupMembers_RunsThePreAndPostFlow
 	f.service.systemFlows = flows
 
 	_, svcErr := f.service.RemoveGroupMembers(context.Background(), "grp-001",
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}})
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}})
 
 	suite.Require().Nil(svcErr)
 	suite.Equal([]string{systemFlowGroupMembershipRemovalPre, "write", systemFlowRevocationPost}, *order)
 	inputs := map[string]string{systemFlowInputGroup: "grp-001", systemFlowInputMember: "usr-001"}
-	suite.Equal([]*flowcommon.SystemFlowContext{
+	suite.Equal([]*tidflow.SystemFlowContext{
 		{Handle: systemFlowGroupMembershipRemovalPre, Inputs: inputs},
 		{Handle: systemFlowRevocationPost, Inputs: inputs,
 			RuntimeData: map[string]string{"plan": systemFlowGroupMembershipRemovalPre}},
@@ -216,14 +217,20 @@ func (suite *GroupServiceTestSuite) TestRemoveGroupMembers_RunsThePreAndPostFlow
 // Removing several members looks each one up on its own and never lists the membership, which the
 // composite store truncates at its record limit.
 func (suite *GroupServiceTestSuite) TestRemoveGroupMembers_LooksUpEachMemberWithoutListing() {
-	f, _ := suite.memberRemoval(Member{ID: "usr-001", Type: memberTypeEntity},
-		Member{ID: "usr-002", Type: memberTypeEntity}, Member{ID: "usr-003", Type: memberTypeEntity})
+	f, _ := suite.memberRemoval(
+		tidgroup.Member{ID: "usr-001", Type: tidgroup.MemberTypeEntity},
+		tidgroup.Member{
+			ID:   "usr-002",
+			Type: tidgroup.MemberTypeEntity,
+		},
+		tidgroup.Member{ID: "usr-003", Type: tidgroup.MemberTypeEntity},
+	)
 	flows, runs := suite.recordFlows(nil, nil)
 	f.service.systemFlows = flows
 
-	_, svcErr := f.service.RemoveGroupMembers(context.Background(), "grp-001", []Member{
-		{ID: "usr-001", Type: MemberTypeUser}, {ID: "usr-002", Type: MemberTypeUser},
-		{ID: "usr-003", Type: MemberTypeUser}})
+	_, svcErr := f.service.RemoveGroupMembers(context.Background(), "grp-001", []tidgroup.Member{
+		{ID: "usr-001", Type: tidgroup.MemberTypeUser}, {ID: "usr-002", Type: tidgroup.MemberTypeUser},
+		{ID: "usr-003", Type: tidgroup.MemberTypeUser}})
 
 	suite.Require().Nil(svcErr)
 	suite.Len(*runs, 6)
@@ -237,15 +244,15 @@ func (suite *GroupServiceTestSuite) TestRemoveGroupMembers_FailedPostFlowIsRepor
 	flows := newSystemFlowProviderMock(suite.T())
 	f, _ := suite.memberRemoval()
 	f.service.systemFlows = flows
-	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *flowcommon.SystemFlowContext) bool {
+	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *tidflow.SystemFlowContext) bool {
 		return c.Handle == systemFlowGroupMembershipRemovalPre
-	})).Return(&flowcommon.SystemFlowResult{}, nil).Once()
-	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *flowcommon.SystemFlowContext) bool {
+	})).Return(&tidflow.SystemFlowResult{}, nil).Once()
+	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *tidflow.SystemFlowContext) bool {
 		return c.Handle == systemFlowRevocationPost
 	})).Return(nil, &tidcommon.InternalServerError).Once()
 
 	_, svcErr := f.service.RemoveGroupMembers(context.Background(), "grp-001",
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}})
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}})
 
 	suite.Equal(&tidcommon.InternalServerError, svcErr)
 	f.store.AssertCalled(suite.T(), "RemoveGroupMembers", mock.Anything, "grp-001", mock.Anything)
@@ -258,7 +265,7 @@ func (suite *GroupServiceTestSuite) TestRemoveGroupMembers_ANonMemberRunsNoFlow(
 	f.service.systemFlows = flows
 
 	_, svcErr := f.service.RemoveGroupMembers(context.Background(), "grp-001",
-		[]Member{{ID: "usr-002", Type: MemberTypeUser}})
+		[]tidgroup.Member{{ID: "usr-002", Type: tidgroup.MemberTypeUser}})
 
 	suite.Require().Nil(svcErr)
 	suite.Empty(*runs)
@@ -271,7 +278,7 @@ func (suite *GroupServiceTestSuite) TestRemoveGroupMembers_RefusedFlowRemovesNot
 	f.service.systemFlows = flows
 
 	_, svcErr := f.service.RemoveGroupMembers(context.Background(), "grp-001",
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}})
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}})
 
 	suite.Equal(&tidcommon.InternalServerError, svcErr)
 	suite.Len(*runs, 1)
@@ -280,31 +287,33 @@ func (suite *GroupServiceTestSuite) TestRemoveGroupMembers_RefusedFlowRemovesNot
 
 // flowFor matches a run of the given flow for the given member.
 func flowFor(handle, memberID string) interface{} {
-	return mock.MatchedBy(func(c *flowcommon.SystemFlowContext) bool {
+	return mock.MatchedBy(func(c *tidflow.SystemFlowContext) bool {
 		return c.Handle == handle && c.Inputs[systemFlowInputMember] == memberID
 	})
 }
 
 // Only the requested principals that are members are removed, each once, with one pre and one post flow.
 func (suite *GroupServiceTestSuite) TestRemoveGroupMembers_RemovesEachMemberOnce() {
-	for name, requested := range map[string][]Member{
-		"listed twice":      {{ID: "usr-001", Type: MemberTypeUser}, {ID: "usr-001", Type: MemberTypeUser}},
-		"with a non-member": {{ID: "usr-001", Type: MemberTypeUser}, {ID: "usr-002", Type: MemberTypeUser}},
+	for name, requested := range map[string][]tidgroup.Member{
+		"listed twice": {{ID: "usr-001", Type: tidgroup.MemberTypeUser},
+			{ID: "usr-001", Type: tidgroup.MemberTypeUser}},
+		"with a non-member": {{ID: "usr-001", Type: tidgroup.MemberTypeUser},
+			{ID: "usr-002", Type: tidgroup.MemberTypeUser}},
 	} {
 		suite.Run(name, func() {
 			f, _ := suite.memberRemoval()
 			flows := newSystemFlowProviderMock(suite.T())
 			f.service.systemFlows = flows
 			flows.EXPECT().ExecuteSystemFlow(mock.Anything, flowFor(systemFlowGroupMembershipRemovalPre, "usr-001")).
-				Return(&flowcommon.SystemFlowResult{}, nil).Once()
+				Return(&tidflow.SystemFlowResult{}, nil).Once()
 			flows.EXPECT().ExecuteSystemFlow(mock.Anything, flowFor(systemFlowRevocationPost, "usr-001")).
-				Return(&flowcommon.SystemFlowResult{}, nil).Once()
+				Return(&tidflow.SystemFlowResult{}, nil).Once()
 
 			_, svcErr := f.service.RemoveGroupMembers(context.Background(), "grp-001", requested)
 
 			suite.Require().Nil(svcErr)
 			f.store.AssertCalled(suite.T(), "RemoveGroupMembers", mock.Anything, "grp-001",
-				[]Member{{ID: "usr-001", Type: memberTypeEntity}})
+				[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeEntity}})
 		})
 	}
 }
@@ -318,7 +327,7 @@ func (suite *GroupServiceTestSuite) TestRemoveGroupMembers_FailedMemberLookupRem
 	f.service.systemFlows = newSystemFlowProviderMock(suite.T())
 
 	_, svcErr := f.service.RemoveGroupMembers(context.Background(), "grp-001",
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}})
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}})
 
 	suite.Equal(&tidcommon.InternalServerError, svcErr)
 	f.store.AssertNotCalled(suite.T(), "RemoveGroupMembers", mock.Anything, mock.Anything, mock.Anything)
@@ -326,17 +335,23 @@ func (suite *GroupServiceTestSuite) TestRemoveGroupMembers_FailedMemberLookupRem
 
 // A later member's refused pre flow removes nothing and runs no post flow.
 func (suite *GroupServiceTestSuite) TestRemoveGroupMembers_LaterRefusalRemovesNothing() {
-	f, _ := suite.memberRemoval(Member{ID: "usr-001", Type: memberTypeEntity},
-		Member{ID: "usr-002", Type: memberTypeEntity})
+	f, _ := suite.memberRemoval(tidgroup.Member{ID: "usr-001", Type: tidgroup.MemberTypeEntity},
+		tidgroup.Member{ID: "usr-002", Type: tidgroup.MemberTypeEntity})
 	flows := newSystemFlowProviderMock(suite.T())
 	f.service.systemFlows = flows
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything, flowFor(systemFlowGroupMembershipRemovalPre, "usr-001")).
-		Return(&flowcommon.SystemFlowResult{}, nil).Once()
+		Return(&tidflow.SystemFlowResult{}, nil).Once()
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything, flowFor(systemFlowGroupMembershipRemovalPre, "usr-002")).
 		Return(nil, &ErrorGroupNestingTooDeep).Once()
 
-	_, svcErr := f.service.RemoveGroupMembers(context.Background(), "grp-001",
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}, {ID: "usr-002", Type: MemberTypeUser}})
+	_, svcErr := f.service.RemoveGroupMembers(
+		context.Background(),
+		"grp-001",
+		[]tidgroup.Member{
+			{ID: "usr-001", Type: tidgroup.MemberTypeUser},
+			{ID: "usr-002", Type: tidgroup.MemberTypeUser},
+		},
+	)
 
 	suite.Equal(&ErrorGroupNestingTooDeep, svcErr)
 	f.store.AssertNotCalled(suite.T(), "RemoveGroupMembers", mock.Anything, mock.Anything, mock.Anything)
@@ -344,20 +359,26 @@ func (suite *GroupServiceTestSuite) TestRemoveGroupMembers_LaterRefusalRemovesNo
 
 // A failed post flow does not stop the post flows of the other removed members.
 func (suite *GroupServiceTestSuite) TestRemoveGroupMembers_EveryPostFlowRunsAfterOneFails() {
-	f, _ := suite.memberRemoval(Member{ID: "usr-001", Type: memberTypeEntity},
-		Member{ID: "usr-002", Type: memberTypeEntity})
+	f, _ := suite.memberRemoval(tidgroup.Member{ID: "usr-001", Type: tidgroup.MemberTypeEntity},
+		tidgroup.Member{ID: "usr-002", Type: tidgroup.MemberTypeEntity})
 	flows := newSystemFlowProviderMock(suite.T())
 	f.service.systemFlows = flows
-	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *flowcommon.SystemFlowContext) bool {
+	flows.EXPECT().ExecuteSystemFlow(mock.Anything, mock.MatchedBy(func(c *tidflow.SystemFlowContext) bool {
 		return c.Handle == systemFlowGroupMembershipRemovalPre
-	})).Return(&flowcommon.SystemFlowResult{}, nil).Times(2)
+	})).Return(&tidflow.SystemFlowResult{}, nil).Times(2)
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything, flowFor(systemFlowRevocationPost, "usr-001")).
 		Return(nil, &tidcommon.InternalServerError).Once()
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything, flowFor(systemFlowRevocationPost, "usr-002")).
-		Return(&flowcommon.SystemFlowResult{}, nil).Once()
+		Return(&tidflow.SystemFlowResult{}, nil).Once()
 
-	_, svcErr := f.service.RemoveGroupMembers(context.Background(), "grp-001",
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}, {ID: "usr-002", Type: MemberTypeUser}})
+	_, svcErr := f.service.RemoveGroupMembers(
+		context.Background(),
+		"grp-001",
+		[]tidgroup.Member{
+			{ID: "usr-001", Type: tidgroup.MemberTypeUser},
+			{ID: "usr-002", Type: tidgroup.MemberTypeUser},
+		},
+	)
 
 	suite.Equal(&tidcommon.InternalServerError, svcErr)
 }
@@ -379,7 +400,7 @@ func (suite *GroupServiceTestSuite) TestRemoveGroupMembers_RefusesADeclaredMembe
 	f := suite.declarativeGroupRemoval()
 
 	_, svcErr := f.service.RemoveGroupMembers(context.Background(), "grp-001",
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}})
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}})
 
 	suite.Equal(&ErrorImmutableGroup, svcErr)
 	f.store.AssertNotCalled(suite.T(), "GetGroupMember", mock.Anything, mock.Anything, mock.Anything)
@@ -391,7 +412,7 @@ func (suite *GroupServiceTestSuite) TestValidateRemoveGroupMembers_RefusesADecla
 	f := suite.declarativeGroupRemoval()
 
 	svcErr := f.service.ValidateRemoveGroupMembers(context.Background(), "grp-001",
-		[]Member{{ID: "usr-001", Type: MemberTypeUser}})
+		[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}})
 
 	suite.Equal(&ErrorImmutableGroup, svcErr)
 }
@@ -416,7 +437,7 @@ func (suite *GroupServiceTestSuite) TestRemoveGroupMembers_DeclarationCheckFailu
 			f.service.systemFlows = newSystemFlowProviderMock(suite.T())
 
 			_, svcErr := f.service.RemoveGroupMembers(context.Background(), "grp-001",
-				[]Member{{ID: "usr-001", Type: MemberTypeUser}})
+				[]tidgroup.Member{{ID: "usr-001", Type: tidgroup.MemberTypeUser}})
 
 			suite.Equal(&tidcommon.InternalServerError, svcErr)
 			f.store.AssertNotCalled(suite.T(), "RemoveGroupMembers", mock.Anything, mock.Anything, mock.Anything)

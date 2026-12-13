@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 )
 
 // systemFlowFiles are the system flows: flows a service runs in process, such as revoking what a
@@ -32,7 +34,7 @@ func loadSystemFlows(ctx context.Context, files fs.FS, validator FlowValidatorIn
 		if err != nil {
 			return nil, fmt.Errorf("system flow %s: %w", name, err)
 		}
-		var flowDef FlowDefinition
+		var flowDef tidflow.FlowDefinition
 		if err := json.Unmarshal(data, &flowDef); err != nil {
 			return nil, fmt.Errorf("system flow %s: %w", name, err)
 		}

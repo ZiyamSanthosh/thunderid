@@ -10,11 +10,11 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/connection/authzenpdp"
-	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
-	"github.com/thunder-id/thunderid/internal/idp"
-	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tididp "github.com/thunder-id/thunderid/pkg/thunderid/services/idp"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/connection/authzenpdpmock"
@@ -45,37 +45,40 @@ func (s *OUDependencyTestSuite) SetupTest() {
 }
 
 // armIDPs makes the identity provider service list the given providers, or fail with the given error.
-func (s *OUDependencyTestSuite) armIDPs(list []idp.BasicIDPDTO, svcErr *tidcommon.ServiceError) {
+func (s *OUDependencyTestSuite) armIDPs(list []tididp.BasicIDPDTO, svcErr *tidcommon.ServiceError) {
 	s.idpService.On("GetIdentityProviderList", mock.Anything).Return(list, svcErr).Once()
 }
 
 // armSenders makes the notification service list the given senders, or fail with the given error.
-func (s *OUDependencyTestSuite) armSenders(list []ncommon.NotificationSenderDTO, svcErr *tidcommon.ServiceError) {
+func (s *OUDependencyTestSuite) armSenders(
+	list []tidnotificationsender.NotificationSenderDTO,
+	svcErr *tidcommon.ServiceError,
+) {
 	s.notificationService.On("ListSenders", mock.Anything).Return(list, svcErr).Once()
 }
 
 // armPDPs makes the AuthZEN PDP service list the given connections, or fail with the given error.
-func (s *OUDependencyTestSuite) armPDPs(list []authzenpdp.AuthZENPDPConnection, svcErr *tidcommon.ServiceError) {
+func (s *OUDependencyTestSuite) armPDPs(list []tidauthzenpdp.AuthZENPDPConnection, svcErr *tidcommon.ServiceError) {
 	s.pdpService.On("ListAuthZENPDPs", mock.Anything).Return(list, svcErr).Once()
 }
 
 // armHTTPS makes the HTTP connection service list the given connections, or fail with the given error.
-func (s *OUDependencyTestSuite) armHTTPS(list []httpconnection.HTTPConnection, svcErr *tidcommon.ServiceError) {
+func (s *OUDependencyTestSuite) armHTTPS(list []tidhttpconnection.HTTPConnection, svcErr *tidcommon.ServiceError) {
 	s.httpService.On("ListHTTPConnections", mock.Anything).Return(list, svcErr).Once()
 }
 
 func (s *OUDependencyTestSuite) TestReportsOwnedConnections() {
-	s.armIDPs([]idp.BasicIDPDTO{
+	s.armIDPs([]tididp.BasicIDPDTO{
 		{ID: "idp-1", Name: "Google", Type: providers.IDPTypeGoogle, OUID: "ou-1"},
 		{ID: "idp-2", Name: "Other", Type: providers.IDPTypeGoogle, OUID: "ou-2"},
 	}, nil)
-	s.armSenders([]ncommon.NotificationSenderDTO{
+	s.armSenders([]tidnotificationsender.NotificationSenderDTO{
 		{ID: "sender-1", Name: "SMS", OUID: "ou-1"}, {ID: "sender-2", Name: "Mail", OUID: "ou-2"},
 	}, nil)
-	s.armPDPs([]authzenpdp.AuthZENPDPConnection{
+	s.armPDPs([]tidauthzenpdp.AuthZENPDPConnection{
 		{ID: "pdp-1", Name: "PDP", OUID: "ou-1"}, {ID: "pdp-2", Name: "Other PDP", OUID: "ou-2"},
 	}, nil)
-	s.armHTTPS([]httpconnection.HTTPConnection{{ID: "http-1", Name: "Risk", OUID: "ou-1"}}, nil)
+	s.armHTTPS([]tidhttpconnection.HTTPConnection{{ID: "http-1", Name: "Risk", OUID: "ou-1"}}, nil)
 
 	deps, err := s.provider.GetResourceDependencies(context.Background(), resourcedependency.ResourceTypeOU, "ou-1")
 
@@ -94,10 +97,10 @@ func (s *OUDependencyTestSuite) TestReportsOwnedConnections() {
 }
 
 func (s *OUDependencyTestSuite) TestReportsNothingForUnownedOU() {
-	s.armIDPs([]idp.BasicIDPDTO{{ID: "idp-1", Name: "Google", OUID: "ou-1"}}, nil)
-	s.armSenders([]ncommon.NotificationSenderDTO{{ID: "sender-1", Name: "SMS", OUID: "ou-1"}}, nil)
-	s.armPDPs([]authzenpdp.AuthZENPDPConnection{{ID: "pdp-1", Name: "PDP", OUID: "ou-1"}}, nil)
-	s.armHTTPS([]httpconnection.HTTPConnection{{ID: "http-1", Name: "Risk", OUID: "ou-1"}}, nil)
+	s.armIDPs([]tididp.BasicIDPDTO{{ID: "idp-1", Name: "Google", OUID: "ou-1"}}, nil)
+	s.armSenders([]tidnotificationsender.NotificationSenderDTO{{ID: "sender-1", Name: "SMS", OUID: "ou-1"}}, nil)
+	s.armPDPs([]tidauthzenpdp.AuthZENPDPConnection{{ID: "pdp-1", Name: "PDP", OUID: "ou-1"}}, nil)
+	s.armHTTPS([]tidhttpconnection.HTTPConnection{{ID: "http-1", Name: "Risk", OUID: "ou-1"}}, nil)
 
 	deps, err := s.provider.GetResourceDependencies(context.Background(), resourcedependency.ResourceTypeOU, "ou-3")
 

@@ -8,14 +8,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/thunder-id/thunderid/internal/agent/model"
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
 )
 
 // A capture names an agent's values from the agent it is handed, so the exporter must read the ID from it.
 func TestAgentExporterReadsTheResourceID(t *testing.T) {
 	exporter := newAgentExporter(nil, nil, nil)
 
-	assert.Equal(t, "agent-1", exporter.GetResourceID(&model.AgentGetResponse{ID: "agent-1"}))
+	assert.Equal(t, "agent-1", exporter.GetResourceID(&tidagent.AgentGetResponse{ID: "agent-1"}))
 	assert.Empty(t, exporter.GetResourceID("not an agent"))
 	assert.Empty(t, exporter.GetResourceID(nil))
 }

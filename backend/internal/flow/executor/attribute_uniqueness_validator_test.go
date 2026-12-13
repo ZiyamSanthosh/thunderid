@@ -4,6 +4,7 @@
 package executor
 
 import (
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -101,7 +102,7 @@ func (suite *AttributeUniquenessValidatorTestSuite) TestExecute_NoConflict_Retur
 		ExecutionID: "flow-1",
 		UserInputs:  map[string]string{"email": "free@example.com", "username": "newuser"},
 		RuntimeData: map[string]string{
-			categoryNameKey: string(entitytype.TypeCategoryUser),
+			categoryNameKey: string(tidentitytype.TypeCategoryUser),
 			categoryTypeKey: testUniquenessUserType,
 		},
 	}
@@ -140,7 +141,7 @@ func (suite *AttributeUniquenessValidatorTestSuite) TestExecute_AttributeConflic
 				ExecutionID: "flow-1",
 				UserInputs:  map[string]string{tt.attribute: tt.value},
 				RuntimeData: map[string]string{
-					categoryNameKey: string(entitytype.TypeCategoryUser),
+					categoryNameKey: string(tidentitytype.TypeCategoryUser),
 					categoryTypeKey: testUniquenessUserType,
 				},
 			}
@@ -159,8 +160,8 @@ func (suite *AttributeUniquenessValidatorTestSuite) TestExecute_AttributeConflic
 			assert.Equal(suite.T(), providers.ExecUserInputRequired, resp.Status)
 			assert.Equal(suite.T(), tt.attribute, resp.Error.ErrorDescription.Params["attribute"])
 			assert.Equal(suite.T(), tt.attribute, resp.Error.Error.Params["attribute"])
-			assert.Equal(suite.T(), string(entitytype.TypeCategoryUser), resp.Error.Error.Params["entity"])
-			assert.Equal(suite.T(), string(entitytype.TypeCategoryUser),
+			assert.Equal(suite.T(), string(tidentitytype.TypeCategoryUser), resp.Error.Error.Params["entity"])
+			assert.Equal(suite.T(), string(tidentitytype.TypeCategoryUser),
 				resp.Error.ErrorDescription.Params["entity"])
 			assert.Contains(suite.T(), resp.Error.ErrorDescription.String(), "already associated")
 			suite.mockEntityProvider.AssertExpectations(suite.T())
@@ -174,7 +175,7 @@ func (suite *AttributeUniquenessValidatorTestSuite) TestExecute_AttributeConflic
 		ExecutionID: "flow-1",
 		UserInputs:  map[string]string{"email": "taken@example.com", "nickname": "kept"},
 		RuntimeData: map[string]string{
-			categoryNameKey: string(entitytype.TypeCategoryUser),
+			categoryNameKey: string(tidentitytype.TypeCategoryUser),
 			categoryTypeKey: testUniquenessUserType,
 			"email":         "taken@example.com",
 		},
@@ -227,7 +228,7 @@ func (suite *AttributeUniquenessValidatorTestSuite) TestExecute_AttributeConflic
 			ctx := &providers.NodeContext{
 				ExecutionID: "flow-1",
 				UserInputs:  map[string]string{"email": "taken@example.com"},
-				RuntimeData: map[string]string{categoryNameKey: string(entitytype.TypeCategoryUser),
+				RuntimeData: map[string]string{categoryNameKey: string(tidentitytype.TypeCategoryUser),
 					categoryTypeKey: testUniquenessUserType},
 			}
 			suite.mockEntityTypeService.On("GetUniqueAttributes", mock.Anything, mock.Anything, testUniquenessUserType).
@@ -251,12 +252,12 @@ func (suite *AttributeUniquenessValidatorTestSuite) TestExecute_AttributeConflic
 		ExecutionID: "flow-1",
 		UserInputs:  map[string]string{"model": "gpt-5"},
 		RuntimeData: map[string]string{
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testUniquenessAgentType,
 		},
 	}
 
-	suite.mockEntityTypeService.On("GetUniqueAttributes", mock.Anything, entitytype.TypeCategoryAgent,
+	suite.mockEntityTypeService.On("GetUniqueAttributes", mock.Anything, tidentitytype.TypeCategoryAgent,
 		testUniquenessAgentType).Return([]string{"model"}, nil).Once()
 
 	existingID := testExistingUserID
@@ -268,7 +269,7 @@ func (suite *AttributeUniquenessValidatorTestSuite) TestExecute_AttributeConflic
 
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), providers.ExecUserInputRequired, resp.Status)
-	assert.Equal(suite.T(), string(entitytype.TypeCategoryAgent), resp.Error.Error.Params["entity"])
+	assert.Equal(suite.T(), string(tidentitytype.TypeCategoryAgent), resp.Error.Error.Params["entity"])
 	assert.NotContains(suite.T(), resp.Error.Error.String(), "user")
 	assert.NotContains(suite.T(), resp.Error.ErrorDescription.String(), "user")
 	suite.mockEntityProvider.AssertExpectations(suite.T())
@@ -280,11 +281,11 @@ func (suite *AttributeUniquenessValidatorTestSuite) TestExecute_CategoryFromRunt
 		UserInputs:  map[string]string{"name": "Foo"},
 		RuntimeData: map[string]string{
 			categoryTypeKey: testUniquenessAgentType,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 		},
 	}
 
-	suite.mockEntityTypeService.On("GetUniqueAttributes", mock.Anything, entitytype.TypeCategoryAgent,
+	suite.mockEntityTypeService.On("GetUniqueAttributes", mock.Anything, tidentitytype.TypeCategoryAgent,
 		testUniquenessAgentType).Return([]string{"name"}, nil).Once()
 
 	suite.mockEntityProvider.On("IdentifyEntity", mock.Anything,
@@ -326,8 +327,11 @@ func (suite *AttributeUniquenessValidatorTestSuite) TestExecute_EmptyCategoryOrT
 			runtimeData: map[string]string{categoryNameKey: "", categoryTypeKey: testUniquenessUserType},
 		},
 		{
-			name:        "EmptyType",
-			runtimeData: map[string]string{categoryNameKey: string(entitytype.TypeCategoryUser), categoryTypeKey: ""},
+			name: "EmptyType",
+			runtimeData: map[string]string{
+				categoryNameKey: string(tidentitytype.TypeCategoryUser),
+				categoryTypeKey: "",
+			},
 		},
 	}
 
@@ -371,7 +375,7 @@ func (suite *AttributeUniquenessValidatorTestSuite) TestExecute_UniqueAttrNotInI
 		ExecutionID: "flow-1",
 		UserInputs:  map[string]string{"username": "newuser"},
 		RuntimeData: map[string]string{
-			categoryNameKey: string(entitytype.TypeCategoryUser),
+			categoryNameKey: string(tidentitytype.TypeCategoryUser),
 			categoryTypeKey: testUniquenessUserType,
 		},
 	}
@@ -398,7 +402,7 @@ func (suite *AttributeUniquenessValidatorTestSuite) TestExecute_SchemaServiceErr
 		ExecutionID: "flow-1",
 		UserInputs:  map[string]string{"email": "test@example.com"},
 		RuntimeData: map[string]string{
-			categoryNameKey: string(entitytype.TypeCategoryUser),
+			categoryNameKey: string(tidentitytype.TypeCategoryUser),
 			categoryTypeKey: testUniquenessUserType,
 		},
 	}
@@ -421,7 +425,7 @@ func (suite *AttributeUniquenessValidatorTestSuite) TestExecute_IdentifyEntitySy
 		ExecutionID: "flow-1",
 		UserInputs:  map[string]string{"email": "test@example.com"},
 		RuntimeData: map[string]string{
-			categoryNameKey: string(entitytype.TypeCategoryUser),
+			categoryNameKey: string(tidentitytype.TypeCategoryUser),
 			categoryTypeKey: testUniquenessUserType,
 		},
 	}
@@ -445,7 +449,7 @@ func (suite *AttributeUniquenessValidatorTestSuite) TestExecute_AmbiguousLookup_
 		ExecutionID: "flow-1",
 		UserInputs:  map[string]string{"email": "test@example.com"},
 		RuntimeData: map[string]string{
-			categoryNameKey: string(entitytype.TypeCategoryUser),
+			categoryNameKey: string(tidentitytype.TypeCategoryUser),
 			categoryTypeKey: testUniquenessUserType,
 		},
 	}
@@ -468,7 +472,7 @@ func (suite *AttributeUniquenessValidatorTestSuite) TestExecute_NoUniqueAttribut
 		ExecutionID: "flow-1",
 		UserInputs:  map[string]string{"given_name": "John"},
 		RuntimeData: map[string]string{
-			categoryNameKey: string(entitytype.TypeCategoryUser),
+			categoryNameKey: string(tidentitytype.TypeCategoryUser),
 			categoryTypeKey: testUniquenessUserType,
 		},
 	}
@@ -491,7 +495,7 @@ func (suite *AttributeUniquenessValidatorTestSuite) TestExecute_SignInBoundary_L
 			authnprovidercm.SignInBoundary{OUID: "ou-1", ApplicationID: "app-1"}),
 		UserInputs: map[string]string{"email": "taken@example.com"},
 		RuntimeData: map[string]string{
-			categoryNameKey: string(entitytype.TypeCategoryUser),
+			categoryNameKey: string(tidentitytype.TypeCategoryUser),
 			categoryTypeKey: testUniquenessUserType,
 		},
 	}

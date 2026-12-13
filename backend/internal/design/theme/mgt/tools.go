@@ -10,6 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
@@ -97,7 +98,7 @@ func (t *themeTools) listThemes(
 	offset := 0
 
 	for {
-		var resp *ThemeList
+		var resp *tidtheme.ThemeList
 		var svcErr *tidcommon.ServiceError
 		if input.ProjectID != "" {
 			resp, svcErr = t.themeMgtService.GetThemeListByProject(ctx, input.ProjectID, serverconst.MaxPageSize,

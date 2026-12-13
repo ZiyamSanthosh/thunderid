@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
+
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 )
 
 // ---------------------------------------------------------------------------
@@ -101,7 +103,7 @@ func (s *SecurityContextTestSuite) TestHasSufficientSystemPermission_ControlPlan
 // ---------------------------------------------------------------------------
 
 func (s *SecurityContextTestSuite) TestHeldPermissions() {
-	current := PermissionSet{"rs-1": {"system:user"}, "rs-2": {"orders:read"}}
+	current := tidservices.PermissionSet{"rs-1": {"system:user"}, "rs-2": {"orders:read"}}
 
 	held := HeldPermissions([]string{"openid", "system:user:view", "system:group:view", "orders:read"}, current)
 
@@ -1050,8 +1052,8 @@ func TestCovers(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		actor    PermissionSet
-		required PermissionSet
+		actor    tidservices.PermissionSet
+		required tidservices.PermissionSet
 		want     bool
 	}{
 		// ---- Vacuous coverage ----
@@ -1063,101 +1065,101 @@ func TestCovers(t *testing.T) {
 		},
 		{
 			name:     "EmptyRequiredIsCovered",
-			actor:    PermissionSet{},
-			required: PermissionSet{},
+			actor:    tidservices.PermissionSet{},
+			required: tidservices.PermissionSet{},
 			want:     true,
 		},
 		{
 			name:     "RequiredEntryWithNoPermissionsContributesNothing",
-			actor:    PermissionSet{},
-			required: PermissionSet{rsSystem: {}},
+			actor:    tidservices.PermissionSet{},
+			required: tidservices.PermissionSet{rsSystem: {}},
 			want:     true,
 		},
 		{
 			name:     "NilActorCannotCoverNonEmptyRequirement",
 			actor:    nil,
-			required: PermissionSet{rsSystem: {"system:user"}},
+			required: tidservices.PermissionSet{rsSystem: {"system:user"}},
 			want:     false,
 		},
 
 		// ---- Exact and hierarchical matching within a resource server ----
 		{
 			name:     "ExactMatch",
-			actor:    PermissionSet{rsSystem: {"system:group"}},
-			required: PermissionSet{rsSystem: {"system:group"}},
+			actor:    tidservices.PermissionSet{rsSystem: {"system:group"}},
+			required: tidservices.PermissionSet{rsSystem: {"system:group"}},
 			want:     true,
 		},
 		{
 			name:     "ParentCoversChild",
-			actor:    PermissionSet{rsSystem: {"system:user"}},
-			required: PermissionSet{rsSystem: {"system:user:view"}},
+			actor:    tidservices.PermissionSet{rsSystem: {"system:user"}},
+			required: tidservices.PermissionSet{rsSystem: {"system:user:view"}},
 			want:     true,
 		},
 		{
 			name:     "ChildDoesNotCoverParent",
-			actor:    PermissionSet{rsSystem: {"system:user:view"}},
-			required: PermissionSet{rsSystem: {"system:user"}},
+			actor:    tidservices.PermissionSet{rsSystem: {"system:user:view"}},
+			required: tidservices.PermissionSet{rsSystem: {"system:user"}},
 			want:     false,
 		},
 		{
 			name:     "RootCoversEverythingBeneathIt",
-			actor:    PermissionSet{rsSystem: {"system"}},
-			required: PermissionSet{rsSystem: {"system:user", "system:group", "system:ou:view"}},
+			actor:    tidservices.PermissionSet{rsSystem: {"system"}},
+			required: tidservices.PermissionSet{rsSystem: {"system:user", "system:group", "system:ou:view"}},
 			want:     true,
 		},
 		{
 			name:     "SiblingDoesNotCover",
-			actor:    PermissionSet{rsSystem: {"system:group"}},
-			required: PermissionSet{rsSystem: {"system:user"}},
+			actor:    tidservices.PermissionSet{rsSystem: {"system:group"}},
+			required: tidservices.PermissionSet{rsSystem: {"system:user"}},
 			want:     false,
 		},
 		{
 			name:     "PartialCoverageIsNotCoverage",
-			actor:    PermissionSet{rsSystem: {"system:group"}},
-			required: PermissionSet{rsSystem: {"system:group", "system:user"}},
+			actor:    tidservices.PermissionSet{rsSystem: {"system:group"}},
+			required: tidservices.PermissionSet{rsSystem: {"system:group", "system:user"}},
 			want:     false,
 		},
 		{
 			name:     "StringPrefixIsNotScopePrefix",
-			actor:    PermissionSet{rsSystem: {"system:use"}},
-			required: PermissionSet{rsSystem: {"system:user"}},
+			actor:    tidservices.PermissionSet{rsSystem: {"system:use"}},
+			required: tidservices.PermissionSet{rsSystem: {"system:user"}},
 			want:     false,
 		},
 
 		// ---- Incomparable sets ----
 		{
 			name:     "AssistantCannotGrantLibrarian",
-			actor:    PermissionSet{rsSystem: {"system:group", "system:user:view"}},
-			required: PermissionSet{rsSystem: {"system:user", "system:group"}},
+			actor:    tidservices.PermissionSet{rsSystem: {"system:group", "system:user:view"}},
+			required: tidservices.PermissionSet{rsSystem: {"system:user", "system:group"}},
 			want:     false,
 		},
 		{
 			name:     "AssistantCanGrantWhatItAlreadyHolds",
-			actor:    PermissionSet{rsSystem: {"system:group", "system:user:view"}},
-			required: PermissionSet{rsSystem: {"system:group", "system:user:view"}},
+			actor:    tidservices.PermissionSet{rsSystem: {"system:group", "system:user:view"}},
+			required: tidservices.PermissionSet{rsSystem: {"system:group", "system:user:view"}},
 			want:     true,
 		},
 
 		// ---- Coverage never crosses resource servers ----
 		{
 			name:     "RootOnOneResourceServerDoesNotCoverAnother",
-			actor:    PermissionSet{rsSystem: {"system"}},
-			required: PermissionSet{rsPayroll: {"payroll:read"}},
+			actor:    tidservices.PermissionSet{rsSystem: {"system"}},
+			required: tidservices.PermissionSet{rsPayroll: {"payroll:read"}},
 			want:     false,
 		},
 		{
 			name:     "IdenticalStringOnDifferentResourceServerDoesNotCover",
-			actor:    PermissionSet{rsSystem: {"system:user"}},
-			required: PermissionSet{rsPayroll: {"system:user"}},
+			actor:    tidservices.PermissionSet{rsSystem: {"system:user"}},
+			required: tidservices.PermissionSet{rsPayroll: {"system:user"}},
 			want:     false,
 		},
 		{
 			name: "CoverageIsPerResourceServer",
-			actor: PermissionSet{
+			actor: tidservices.PermissionSet{
 				rsSystem:  {"system:group"},
 				rsPayroll: {"payroll"},
 			},
-			required: PermissionSet{
+			required: tidservices.PermissionSet{
 				rsSystem:  {"system:group"},
 				rsPayroll: {"payroll:read"},
 			},
@@ -1165,11 +1167,11 @@ func TestCovers(t *testing.T) {
 		},
 		{
 			name: "OneUncoveredResourceServerFailsTheWholeGrant",
-			actor: PermissionSet{
+			actor: tidservices.PermissionSet{
 				rsSystem:  {"system"},
 				rsPayroll: {"payroll:read"},
 			},
-			required: PermissionSet{
+			required: tidservices.PermissionSet{
 				rsSystem:  {"system:user"},
 				rsPayroll: {"payroll:write"},
 			},
@@ -1179,28 +1181,28 @@ func TestCovers(t *testing.T) {
 		// ---- Malformed requirements are never covered ----
 		{
 			name:     "EmptyRequiredPermissionStringIsNeverCovered",
-			actor:    PermissionSet{rsSystem: {"system"}},
-			required: PermissionSet{rsSystem: {""}},
+			actor:    tidservices.PermissionSet{rsSystem: {"system"}},
+			required: tidservices.PermissionSet{rsSystem: {""}},
 			want:     false,
 		},
 		{
 			name:     "EmptyPermissionAmongValidOnesFailsTheGrant",
-			actor:    PermissionSet{rsSystem: {"system"}},
-			required: PermissionSet{rsSystem: {"system:user", ""}},
+			actor:    tidservices.PermissionSet{rsSystem: {"system"}},
+			required: tidservices.PermissionSet{rsSystem: {"system:user", ""}},
 			want:     false,
 		},
 		{
 			name:     "EmptyResourceServerIDIsNeverCovered",
-			actor:    PermissionSet{"": {"system"}},
-			required: PermissionSet{"": {"system"}},
+			actor:    tidservices.PermissionSet{"": {"system"}},
+			required: tidservices.PermissionSet{"": {"system"}},
 			want:     false,
 		},
 
 		// ---- Extra actor permissions are harmless ----
 		{
 			name:     "ActorMayHoldMoreThanRequired",
-			actor:    PermissionSet{rsSystem: {"system:group", "system:user", "system:ou"}},
-			required: PermissionSet{rsSystem: {"system:group"}},
+			actor:    tidservices.PermissionSet{rsSystem: {"system:group", "system:user", "system:ou"}},
+			required: tidservices.PermissionSet{rsSystem: {"system:group"}},
 			want:     true,
 		},
 	}
@@ -1217,8 +1219,8 @@ func TestCovers(t *testing.T) {
 func TestCoversIsNotSymmetric(t *testing.T) {
 	InitControlPlanePermissions("")
 
-	groupAdmin := PermissionSet{rsSystem: {"system:group"}}
-	userAdmin := PermissionSet{rsSystem: {"system:user"}}
+	groupAdmin := tidservices.PermissionSet{rsSystem: {"system:group"}}
+	userAdmin := tidservices.PermissionSet{rsSystem: {"system:user"}}
 
 	systemDelimiters := map[string]string{rsSystem: ":"}
 
@@ -1238,19 +1240,19 @@ func TestCoversHonoursConfiguredPermissionPrefix(t *testing.T) {
 	systemDelimiters := map[string]string{rsSystem: ":"}
 
 	assert.True(t, Covers(
-		PermissionSet{rsSystem: {p.Root}},
-		PermissionSet{rsSystem: {p.User, p.GroupView}},
+		tidservices.PermissionSet{rsSystem: {p.Root}},
+		tidservices.PermissionSet{rsSystem: {p.User, p.GroupView}},
 		systemDelimiters,
 	))
 	assert.False(t, Covers(
-		PermissionSet{rsSystem: {p.UserView}},
-		PermissionSet{rsSystem: {p.User}},
+		tidservices.PermissionSet{rsSystem: {p.UserView}},
+		tidservices.PermissionSet{rsSystem: {p.User}},
 		systemDelimiters,
 	))
 	// An unprefixed permission must not satisfy a prefixed requirement.
 	assert.False(t, Covers(
-		PermissionSet{rsSystem: {"system"}},
-		PermissionSet{rsSystem: {p.User}},
+		tidservices.PermissionSet{rsSystem: {"system"}},
+		tidservices.PermissionSet{rsSystem: {p.User}},
 		systemDelimiters,
 	))
 }
@@ -1608,15 +1610,15 @@ func (suite *SecurityContextTestSuite) TestAncestorPermissions() {
 func (suite *SecurityContextTestSuite) TestCoversMatchesExactlyWithoutADelimiter() {
 	t := suite.T()
 	const rs = "booking-api"
-	actor := PermissionSet{rs: {"reservations"}}
+	actor := tidservices.PermissionSet{rs: {"reservations"}}
 
-	assert.False(t, Covers(actor, PermissionSet{rs: {"reservations:create"}}, nil),
+	assert.False(t, Covers(actor, tidservices.PermissionSet{rs: {"reservations:create"}}, nil),
 		"no delimiter means no nesting, so the resource confers only itself")
-	assert.False(t, Covers(actor, PermissionSet{rs: {"reservations:create"}}, map[string]string{}),
+	assert.False(t, Covers(actor, tidservices.PermissionSet{rs: {"reservations:create"}}, map[string]string{}),
 		"a resource server absent from the map is matched exactly")
-	assert.True(t, Covers(actor, PermissionSet{rs: {"reservations"}}, nil),
+	assert.True(t, Covers(actor, tidservices.PermissionSet{rs: {"reservations"}}, nil),
 		"the permission still covers itself")
-	assert.True(t, Covers(actor, PermissionSet{rs: {"reservations:create"}}, map[string]string{rs: ":"}),
+	assert.True(t, Covers(actor, tidservices.PermissionSet{rs: {"reservations:create"}}, map[string]string{rs: ":"}),
 		"told the delimiter, the resource confers what sits beneath it")
 }
 
@@ -1628,27 +1630,27 @@ func (suite *SecurityContextTestSuite) TestCoversUsesEachResourceServersOwnDelim
 
 	// A real child on a "-" delimited server: only the right delimiter sees it.
 	assert.True(t, Covers(
-		PermissionSet{dashRS: {"reservations"}},
-		PermissionSet{dashRS: {"reservations-create"}},
+		tidservices.PermissionSet{dashRS: {"reservations"}},
+		tidservices.PermissionSet{dashRS: {"reservations-create"}},
 		map[string]string{dashRS: "-"},
 	))
 	assert.False(t, Covers(
-		PermissionSet{dashRS: {"reservations"}},
-		PermissionSet{dashRS: {"reservations-create"}},
+		tidservices.PermissionSet{dashRS: {"reservations"}},
+		tidservices.PermissionSet{dashRS: {"reservations-create"}},
 		map[string]string{dashRS: ":"},
 	))
 
 	// Two flat handles on a "-" delimited server are unrelated, whatever a colon would suggest.
 	assert.False(t, Covers(
-		PermissionSet{dashRS: {"https"}},
-		PermissionSet{dashRS: {"https://www.googleapis.com/auth/drive"}},
+		tidservices.PermissionSet{dashRS: {"https"}},
+		tidservices.PermissionSet{dashRS: {"https://www.googleapis.com/auth/drive"}},
 		map[string]string{dashRS: "-"},
 	))
 
 	// Each resource server is resolved independently within one grant.
 	assert.False(t, Covers(
-		PermissionSet{dashRS: {"reservations"}, "other": {"a"}},
-		PermissionSet{dashRS: {"reservations-create"}, "other": {"a:b"}},
+		tidservices.PermissionSet{dashRS: {"reservations"}, "other": {"a"}},
+		tidservices.PermissionSet{dashRS: {"reservations-create"}, "other": {"a:b"}},
 		map[string]string{dashRS: "-"},
 	), "the second resource server has no delimiter, so a:b is not conferred")
 }

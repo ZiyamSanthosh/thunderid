@@ -21,6 +21,8 @@ import (
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/export"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
 	"github.com/thunder-id/thunderid/tests/mocks/oumock"
@@ -175,7 +177,7 @@ content:
 // by a database template fails the load.
 func (s *DeclarativeResourceTestSuite) TestValidatorRejectsHandleTakenByDB() {
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "welcome").Return(true, nil)
+	db.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "welcome").Return(true, nil)
 
 	dto, err := parseDeclaredTemplate([]byte(declaredForDBCheck))
 	s.Require().NoError(err)
@@ -187,8 +189,8 @@ func (s *DeclarativeResourceTestSuite) TestValidatorRejectsHandleTakenByDB() {
 // fails the load even when the handle is free.
 func (s *DeclarativeResourceTestSuite) TestValidatorRejectsIDTakenByDB() {
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "welcome").Return(false, nil)
-	db.On("GetTemplate", mock.Anything, ChannelTypeEmail, "welcome-email").
+	db.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "welcome").Return(false, nil)
+	db.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "welcome-email").
 		Return(emailDAO("welcome-email", "DB"), nil)
 
 	dto, err := parseDeclaredTemplate([]byte(declaredForDBCheck))
@@ -201,8 +203,8 @@ func (s *DeclarativeResourceTestSuite) TestValidatorRejectsIDTakenByDB() {
 // the id is taken (the GetTemplate lookup returning not-found is the clean path).
 func (s *DeclarativeResourceTestSuite) TestValidatorPassesWhenFreeInDB() {
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "welcome").Return(false, nil)
-	db.On("GetTemplate", mock.Anything, ChannelTypeEmail, "welcome-email").
+	db.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "welcome").Return(false, nil)
+	db.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "welcome-email").
 		Return(templateDAO{}, errTemplateNotFound)
 
 	dto, err := parseDeclaredTemplate([]byte(declaredForDBCheck))
@@ -214,7 +216,7 @@ func (s *DeclarativeResourceTestSuite) TestValidatorPassesWhenFreeInDB() {
 // surfaced rather than treated as "not taken".
 func (s *DeclarativeResourceTestSuite) TestValidatorSurfacesDBError() {
 	db := newNotificationTemplateStoreInterfaceMock(s.T())
-	db.On("IsHandleExists", mock.Anything, ChannelTypeEmail, "welcome").
+	db.On("IsHandleExists", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "welcome").
 		Return(false, errors.New("db down"))
 
 	dto, err := parseDeclaredTemplate([]byte(declaredForDBCheck))
@@ -239,7 +241,7 @@ func (s *DeclarativeResourceTestSuite) TestLoadDeclarativeTemplatesReadsFromDisk
 	fileStore := newTestFileStore()
 	s.Require().NoError(loadDeclarativeTemplates(fileStore, nil, false, nil))
 
-	got, err := fileStore.GetTemplateByHandle(context.Background(), ChannelTypeEmail, "welcome")
+	got, err := fileStore.GetTemplateByHandle(context.Background(), tidnotificationtemplate.ChannelTypeEmail, "welcome")
 	s.Require().NoError(err)
 	s.Require().Equal("welcome-email", got.ID)
 	s.Require().Equal("01900000-0000-7000-8000-000000000001", got.OUID)
@@ -306,7 +308,7 @@ content:
 	fileStore, err := s.loadTemplateFile(tpl)
 	s.Require().NoError(err)
 
-	got, err := fileStore.GetTemplateByHandle(context.Background(), ChannelTypeEmail, "welcome")
+	got, err := fileStore.GetTemplateByHandle(context.Background(), tidnotificationtemplate.ChannelTypeEmail, "welcome")
 	s.Require().NoError(err)
 	s.Require().Equal("Welcome aboard", got.Content.Subject)
 	expectedBody := "Hi {{ctx(name)}} " +
@@ -345,7 +347,7 @@ content:
 	fileStore, err := s.loadTemplateFile(tpl)
 	s.Require().NoError(err)
 
-	got, err := fileStore.GetTemplateByHandle(context.Background(), ChannelTypeEmail, "otp")
+	got, err := fileStore.GetTemplateByHandle(context.Background(), tidnotificationtemplate.ChannelTypeEmail, "otp")
 	s.Require().NoError(err)
 	s.Require().Equal("otp-email", got.ID)
 }
@@ -376,21 +378,23 @@ func (s *ExporterTestSuite) TestGetParameterizerType() {
 }
 
 func (s *ExporterTestSuite) TestGetAllResourceIDs() {
-	s.service.On("ListTemplates", mock.Anything, ChannelTypeEmail, serverconst.MaxPageSize, 0).
-		Return(&TemplateListResponse{Templates: []TemplateSummary{
+	s.service.On("ListTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, serverconst.MaxPageSize, 0).
+		Return(&tidnotificationtemplate.TemplateListResponse{Templates: []tidnotificationtemplate.TemplateSummary{
 			{ID: "welcome-email"}, {ID: "reset-email"}, {ID: "declared-email"},
 		}}, nil)
-	s.service.On("ListTemplates", mock.Anything, ChannelTypeSMS, serverconst.MaxPageSize, 0).
-		Return(&TemplateListResponse{Templates: []TemplateSummary{{ID: "otp-sms"}}}, nil)
+	s.service.On("ListTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, serverconst.MaxPageSize, 0).
+		Return(&tidnotificationtemplate.TemplateListResponse{
+			Templates: []tidnotificationtemplate.TemplateSummary{{ID: "otp-sms"}},
+		}, nil)
 	// The summary omits isReadOnly, so each template is fetched to decide; the declared one is skipped.
-	s.service.On("GetTemplate", mock.Anything, ChannelTypeEmail, "welcome-email").
-		Return(&Template{ID: "welcome-email"}, nil)
-	s.service.On("GetTemplate", mock.Anything, ChannelTypeEmail, "reset-email").
-		Return(&Template{ID: "reset-email"}, nil)
-	s.service.On("GetTemplate", mock.Anything, ChannelTypeEmail, "declared-email").
-		Return(&Template{ID: "declared-email", IsReadOnly: true}, nil)
-	s.service.On("GetTemplate", mock.Anything, ChannelTypeSMS, "otp-sms").
-		Return(&Template{ID: "otp-sms"}, nil)
+	s.service.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "welcome-email").
+		Return(&tidnotificationtemplate.Template{ID: "welcome-email"}, nil)
+	s.service.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "reset-email").
+		Return(&tidnotificationtemplate.Template{ID: "reset-email"}, nil)
+	s.service.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "declared-email").
+		Return(&tidnotificationtemplate.Template{ID: "declared-email", IsReadOnly: true}, nil)
+	s.service.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, "otp-sms").
+		Return(&tidnotificationtemplate.Template{ID: "otp-sms"}, nil)
 
 	ids, err := s.exporter.GetAllResourceIDs(s.ctx)
 	s.Require().Nil(err)
@@ -402,12 +406,13 @@ func (s *ExporterTestSuite) TestGetAllResourceIDs() {
 // contract: a multi-line body containing ": " must survive export as valid YAML and re-parse intact.
 func (s *ExporterTestSuite) TestExportMultilineBodyRoundTrips() {
 	const body = "Hello {{ctx(name)}}\nNote: your code is {{ctx(otp)}}\nThanks"
-	tmpl := &Template{
+	tmpl := &tidnotificationtemplate.Template{
 		ID: "welcome-email", Handle: "welcome", DisplayName: "Welcome",
-		Content: TemplateContent{Subject: "Subject: your code", Body: body},
+		Content: tidnotificationtemplate.TemplateContent{Subject: "Subject: your code", Body: body},
 	}
-	s.service.On("GetTemplate", mock.Anything, ChannelTypeEmail, "welcome-email").Return(tmpl, nil)
-	s.service.On("GetTemplate", mock.Anything, ChannelTypeSMS, "welcome-email").
+	s.service.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "welcome-email").
+		Return(tmpl, nil)
+	s.service.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, "welcome-email").
 		Return(nil, &ErrorTemplateNotFound).Maybe()
 
 	exportSvc, err := export.Initialize(http.NewServeMux(),
@@ -415,7 +420,7 @@ func (s *ExporterTestSuite) TestExportMultilineBodyRoundTrips() {
 		eventbusmock.NewEventBusInterfaceMock(s.T()))
 	s.Require().NoError(err)
 	result, svcErr := exportSvc.ReadResources(s.ctx,
-		&export.ExportRequest{NotificationTemplates: []string{"welcome-email"}})
+		&tidexport.ExportRequest{NotificationTemplates: []string{"welcome-email"}})
 	s.Require().Nil(svcErr)
 	s.Require().Len(result.Files, 1)
 
@@ -429,9 +434,9 @@ func (s *ExporterTestSuite) TestExportMultilineBodyRoundTrips() {
 
 func (s *ExporterTestSuite) TestGetAllResourceIDs_ListError() {
 	// The channel sweep order is unspecified, so either channel may be the one listed first and error.
-	s.service.On("ListTemplates", mock.Anything, ChannelTypeEmail, serverconst.MaxPageSize, 0).
+	s.service.On("ListTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, serverconst.MaxPageSize, 0).
 		Return(nil, &tidcommon.InternalServerError).Maybe()
-	s.service.On("ListTemplates", mock.Anything, ChannelTypeSMS, serverconst.MaxPageSize, 0).
+	s.service.On("ListTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, serverconst.MaxPageSize, 0).
 		Return(nil, &tidcommon.InternalServerError).Maybe()
 
 	ids, err := s.exporter.GetAllResourceIDs(s.ctx)
@@ -441,10 +446,16 @@ func (s *ExporterTestSuite) TestGetAllResourceIDs_ListError() {
 }
 
 func (s *ExporterTestSuite) TestGetAllResourceIDs_GetTemplateError() {
-	s.service.On("ListTemplates", mock.Anything, ChannelTypeEmail, serverconst.MaxPageSize, 0).
-		Return(&TemplateListResponse{Templates: []TemplateSummary{{ID: "welcome-email"}}}, nil).Maybe()
-	s.service.On("ListTemplates", mock.Anything, ChannelTypeSMS, serverconst.MaxPageSize, 0).
-		Return(&TemplateListResponse{Templates: []TemplateSummary{{ID: "otp-sms"}}}, nil).Maybe()
+	s.service.On("ListTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, serverconst.MaxPageSize, 0).
+		Return(&tidnotificationtemplate.TemplateListResponse{
+			Templates: []tidnotificationtemplate.TemplateSummary{{ID: "welcome-email"}},
+		}, nil).
+		Maybe()
+	s.service.On("ListTemplates", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, serverconst.MaxPageSize, 0).
+		Return(&tidnotificationtemplate.TemplateListResponse{
+			Templates: []tidnotificationtemplate.TemplateSummary{{ID: "otp-sms"}},
+		}, nil).
+		Maybe()
 	// The per-id read-only fetch fails; the error propagates.
 	s.service.On("GetTemplate", mock.Anything, mock.Anything, mock.Anything).
 		Return(nil, &tidcommon.InternalServerError)
@@ -455,11 +466,11 @@ func (s *ExporterTestSuite) TestGetAllResourceIDs_GetTemplateError() {
 }
 
 func (s *ExporterTestSuite) TestGetResourceByID() {
-	s.service.On("GetTemplate", mock.Anything, ChannelTypeEmail, "welcome-email").
-		Return(&Template{ID: "welcome-email", Handle: "welcome", DisplayName: "Welcome",
-			Content: TemplateContent{Subject: "Hi", Body: "Hello"}}, nil)
+	s.service.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "welcome-email").
+		Return(&tidnotificationtemplate.Template{ID: "welcome-email", Handle: "welcome", DisplayName: "Welcome",
+			Content: tidnotificationtemplate.TemplateContent{Subject: "Hi", Body: "Hello"}}, nil)
 	// Sweep order is unspecified; the other channel is queried only if visited before the match.
-	s.service.On("GetTemplate", mock.Anything, ChannelTypeSMS, "welcome-email").
+	s.service.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, "welcome-email").
 		Return(nil, &ErrorTemplateNotFound).Maybe()
 
 	resource, name, err := s.exporter.GetResourceByID(s.ctx, "welcome-email")
@@ -473,11 +484,12 @@ func (s *ExporterTestSuite) TestGetResourceByID() {
 }
 
 func (s *ExporterTestSuite) TestGetResourceByID_SweepsPastNonMatchingChannel() {
-	s.service.On("GetTemplate", mock.Anything, ChannelTypeSMS, "otp-sms").
-		Return(&Template{ID: "otp-sms", Handle: "otp", Content: TemplateContent{Body: "Code"}}, nil)
+	s.service.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, "otp-sms").
+		Return(&tidnotificationtemplate.Template{ID: "otp-sms", Handle: "otp",
+			Content: tidnotificationtemplate.TemplateContent{Body: "Code"}}, nil)
 	// The sweep continues past any channel that reports not-found; that channel is queried only if
 	// visited before the match, so the order is unspecified.
-	s.service.On("GetTemplate", mock.Anything, ChannelTypeEmail, "otp-sms").
+	s.service.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "otp-sms").
 		Return(nil, &ErrorTemplateNotFound).Maybe()
 
 	resource, name, err := s.exporter.GetResourceByID(s.ctx, "otp-sms")
@@ -487,9 +499,9 @@ func (s *ExporterTestSuite) TestGetResourceByID_SweepsPastNonMatchingChannel() {
 }
 
 func (s *ExporterTestSuite) TestGetResourceByID_NotFound() {
-	s.service.On("GetTemplate", mock.Anything, ChannelTypeEmail, "missing").
+	s.service.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "missing").
 		Return(nil, &ErrorTemplateNotFound)
-	s.service.On("GetTemplate", mock.Anything, ChannelTypeSMS, "missing").
+	s.service.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, "missing").
 		Return(nil, &ErrorTemplateNotFound)
 
 	_, _, err := s.exporter.GetResourceByID(s.ctx, "missing")
@@ -499,9 +511,9 @@ func (s *ExporterTestSuite) TestGetResourceByID_NotFound() {
 
 func (s *ExporterTestSuite) TestGetResourceByID_ServiceError() {
 	// The sweep returns on the first non-not-found error; either channel may be visited first.
-	s.service.On("GetTemplate", mock.Anything, ChannelTypeEmail, "welcome").
+	s.service.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "welcome").
 		Return(nil, &tidcommon.InternalServerError).Maybe()
-	s.service.On("GetTemplate", mock.Anything, ChannelTypeSMS, "welcome").
+	s.service.On("GetTemplate", mock.Anything, tidnotificationtemplate.ChannelTypeSMS, "welcome").
 		Return(nil, &tidcommon.InternalServerError).Maybe()
 
 	_, _, err := s.exporter.GetResourceByID(s.ctx, "welcome")
@@ -561,8 +573,17 @@ func (s *DeclarativeResourceTestSuite) TestValidatorAcceptsAProjectWhenOneIsRequ
 }
 
 func (s *DeclarativeResourceTestSuite) TestExportKeepsTheProject() {
-	declared := templateToDeclared(ChannelTypeEmail, &Template{ID: "id-1", OUID: "ou-1", ProjectID: "proj-1",
-		Handle: "plum", DisplayName: "Plum", Content: TemplateContent{Subject: "P", Body: "p"}})
+	declared := templateToDeclared(
+		tidnotificationtemplate.ChannelTypeEmail,
+		&tidnotificationtemplate.Template{
+			ID:          "id-1",
+			OUID:        "ou-1",
+			ProjectID:   "proj-1",
+			Handle:      "plum",
+			DisplayName: "Plum",
+			Content:     tidnotificationtemplate.TemplateContent{Subject: "P", Body: "p"},
+		},
+	)
 	s.Require().Equal("proj-1", declared.ProjectID)
 
 	out, err := yaml.Marshal(declared)

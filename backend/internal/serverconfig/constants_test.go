@@ -7,28 +7,34 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 )
 
 func TestDefaultResourceServerConfigNameSupported(t *testing.T) {
-	assert.Equal(t, ConfigName("defaultResourceServer"), ConfigNameDefaultResourceServer)
-	assert.True(t, ConfigNameDefaultResourceServer.IsValid())
-	assert.Contains(t, supportedConfigNames, ConfigNameDefaultResourceServer)
+	assert.Equal(
+		t,
+		tidserverconfig.ConfigName("defaultResourceServer"),
+		tidserverconfig.ConfigNameDefaultResourceServer,
+	)
+	assert.True(t, tidserverconfig.ConfigNameDefaultResourceServer.IsValid())
+	assert.Contains(t, tidserverconfig.SupportedConfigNames, tidserverconfig.ConfigNameDefaultResourceServer)
 }
 
 func TestAccountAccessConfigNameSupported(t *testing.T) {
-	assert.Equal(t, ConfigName("accountAccess"), ConfigNameAccountAccess)
-	assert.True(t, ConfigNameAccountAccess.IsValid())
-	assert.Contains(t, supportedConfigNames, ConfigNameAccountAccess)
+	assert.Equal(t, tidserverconfig.ConfigName("accountAccess"), tidserverconfig.ConfigNameAccountAccess)
+	assert.True(t, tidserverconfig.ConfigNameAccountAccess.IsValid())
+	assert.Contains(t, tidserverconfig.SupportedConfigNames, tidserverconfig.ConfigNameAccountAccess)
 }
 
 func TestNotificationConfigNameSupported(t *testing.T) {
-	assert.Equal(t, ConfigName("notification"), ConfigNameNotification)
-	assert.True(t, ConfigNameNotification.IsValid())
-	assert.Contains(t, supportedConfigNames, ConfigNameNotification)
+	assert.Equal(t, tidserverconfig.ConfigName("notification"), tidserverconfig.ConfigNameNotification)
+	assert.True(t, tidserverconfig.ConfigNameNotification.IsValid())
+	assert.Contains(t, tidserverconfig.SupportedConfigNames, tidserverconfig.ConfigNameNotification)
 }
 
 func TestOnlyGatewayStaysOnTheServer(t *testing.T) {
-	for _, name := range supportedConfigNames {
-		assert.Equal(t, name != ConfigNameGateway, name.IsPortable(), string(name))
+	for _, name := range tidserverconfig.SupportedConfigNames {
+		assert.Equal(t, name != tidserverconfig.ConfigNameGateway, name.IsPortable(), string(name))
 	}
 }

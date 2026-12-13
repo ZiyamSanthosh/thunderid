@@ -16,6 +16,12 @@ import (
 	"sort"
 	"strings"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
+	tiduser "github.com/thunder-id/thunderid/pkg/thunderid/services/user"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -47,31 +53,34 @@ const loggerComponentName = "UserService"
 // UserServiceInterface defines the interface for the user service.
 type UserServiceInterface interface {
 	GetUserList(ctx context.Context, limit, offset int,
-		filters map[string]interface{}, includeDisplay bool) (*UserListResponse, *tidcommon.ServiceError)
+		filters map[string]interface{}, includeDisplay bool) (*tiduser.UserListResponse, *tidcommon.ServiceError)
 	GetUserListByProject(ctx context.Context, projectID string, limit, offset int,
-		filters map[string]interface{}, includeDisplay bool) (*UserListResponse, *tidcommon.ServiceError)
+		filters map[string]interface{}, includeDisplay bool) (*tiduser.UserListResponse, *tidcommon.ServiceError)
 	GetUsersByPath(ctx context.Context, handlePath string, limit, offset int,
-		filters map[string]interface{}, includeDisplay bool) (*UserListResponse, *tidcommon.ServiceError)
+		filters map[string]interface{}, includeDisplay bool) (*tiduser.UserListResponse, *tidcommon.ServiceError)
 	CreateUser(ctx context.Context, user *providers.User) (*providers.User, *tidcommon.ServiceError)
 	CreateUserByPath(ctx context.Context, handlePath string,
-		request CreateUserByPathRequest) (*providers.User, *tidcommon.ServiceError)
+		request tiduser.CreateUserByPathRequest) (*providers.User, *tidcommon.ServiceError)
 	GetUser(ctx context.Context, userID string, includeDisplay bool) (*providers.User, *tidcommon.ServiceError)
 	GetUserInOU(ctx context.Context, userID, ouID string,
 		includeDisplay bool) (*providers.User, *tidcommon.ServiceError)
 	GetUserGroups(ctx context.Context, userID string,
-		limit, offset int) (*UserGroupListResponse, *tidcommon.ServiceError)
+		limit, offset int) (*tiduser.UserGroupListResponse, *tidcommon.ServiceError)
 	UpdateUser(ctx context.Context, userID string, user *providers.User) (*providers.User, *tidcommon.ServiceError)
 	UpdateUserAttributes(ctx context.Context, userID string,
 		attributes json.RawMessage) (*providers.User, *tidcommon.ServiceError)
 	// UpdateSelfUserAttributes updates the signed-in user's own attributes. A change to a contact attribute needs
 	// a recent sign-in.
 	UpdateSelfUserAttributes(ctx context.Context, attributes json.RawMessage) (*providers.User, *tidcommon.ServiceError)
-	GetUserMetadata(ctx context.Context, userID string) (*entitytype.EntityType, *tidcommon.ServiceError)
+	GetUserMetadata(ctx context.Context, userID string) (*tidentitytype.EntityType, *tidcommon.ServiceError)
 	UpdateUserCredentials(ctx context.Context, userID string,
 		credentials json.RawMessage) *tidcommon.ServiceError
 	// UpdateSelfUserCredential changes one of the signed-in user's own credentials. A credential the user holds
 	// needs its current value; one the user does not hold yet needs a recent sign-in.
-	UpdateSelfUserCredential(ctx context.Context, request UpdateSelfUserCredentialRequest) *tidcommon.ServiceError
+	UpdateSelfUserCredential(
+		ctx context.Context,
+		request tiduser.UpdateSelfUserCredentialRequest,
+	) *tidcommon.ServiceError
 	// ValidateRemoveUserCredential runs the checks of RemoveUserCredential, changing nothing.
 	ValidateRemoveUserCredential(ctx context.Context, userID, credentialType string) *tidcommon.ServiceError
 	// RemoveUserCredential removes one credential the user's type declares, so its value no longer
@@ -84,20 +93,23 @@ type UserServiceInterface interface {
 	ResolveUserOUHandle(ctx context.Context, user *providers.User) *tidcommon.ServiceError
 	SetDependencyRegistry(r resourcedependency.Registry)
 	GetUserUsages(ctx context.Context, userID string) (
-		*resourcedependency.DependenciesResponse, *tidcommon.ServiceError)
+		*tidservices.DependenciesResponse, *tidcommon.ServiceError)
 	CreateSharingPolicy(ctx context.Context, userID string,
-		req sharing.PolicyRequest) (sharing.Policy, *tidcommon.ServiceError)
-	GetSharingPolicy(ctx context.Context, userID, policyID string) (sharing.Policy, *tidcommon.ServiceError)
+		req tidsharing.PolicyRequest) (tidsharing.Policy, *tidcommon.ServiceError)
+	GetSharingPolicy(ctx context.Context, userID, policyID string) (tidsharing.Policy, *tidcommon.ServiceError)
 	ListSharingPolicies(ctx context.Context, userID string,
-		limit, offset int) (sharing.PolicyList, *tidcommon.ServiceError)
+		limit, offset int) (tidsharing.PolicyList, *tidcommon.ServiceError)
 	UpdateSharingPolicy(ctx context.Context, userID, policyID string,
-		req sharing.PolicyRequest) (sharing.Policy, *tidcommon.ServiceError)
+		req tidsharing.PolicyRequest) (tidsharing.Policy, *tidcommon.ServiceError)
 	DeleteSharingPolicy(ctx context.Context, userID, policyID string) *tidcommon.ServiceError
-	ResolveSharingOverlay(ctx context.Context, userID, ouID string) (sharing.ResolvedOverlay, *tidcommon.ServiceError)
+	ResolveSharingOverlay(
+		ctx context.Context,
+		userID, ouID string,
+	) (tidsharing.ResolvedOverlay, *tidcommon.ServiceError)
 	GetAccessibleOrganizationUnits(ctx context.Context, scope string,
-		limit, offset int) (*AccessibleOrganizationUnitListResponse, *tidcommon.ServiceError)
+		limit, offset int) (*tiduser.AccessibleOrganizationUnitListResponse, *tidcommon.ServiceError)
 	GetUserOrganizationUnits(ctx context.Context, userID string,
-		limit, offset int) (*UserOrganizationUnitListResponse, *tidcommon.ServiceError)
+		limit, offset int) (*tiduser.UserOrganizationUnitListResponse, *tidcommon.ServiceError)
 }
 
 // ConfigurableUserService extends UserServiceInterface with the role assignment service injected at startup. It is
@@ -169,7 +181,7 @@ func newUserService(
 // GetUserList retrieves a list of users with pagination and filtering. An organization unit filter
 // lists the users that unit owns, followed by the ones shared into it.
 func (us *userService) GetUserList(ctx context.Context, limit, offset int,
-	filters map[string]interface{}, includeDisplay bool) (*UserListResponse, *tidcommon.ServiceError) {
+	filters map[string]interface{}, includeDisplay bool) (*tiduser.UserListResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
 	if err := validatePaginationParams(limit, offset); err != nil {
@@ -233,7 +245,7 @@ func (us *userService) GetUserList(ctx context.Context, limit, offset int,
 // organization unit owns when the filter names one. A project that does not exist has none. A caller
 // limited to some organization units lists only the project's users in those units.
 func (us *userService) GetUserListByProject(ctx context.Context, projectID string, limit, offset int,
-	filters map[string]interface{}, includeDisplay bool) (*UserListResponse, *tidcommon.ServiceError) {
+	filters map[string]interface{}, includeDisplay bool) (*tiduser.UserListResponse, *tidcommon.ServiceError) {
 	if err := validatePaginationParams(limit, offset); err != nil {
 		return nil, err
 	}
@@ -295,7 +307,7 @@ func (us *userService) GetUserListByProject(ctx context.Context, projectID strin
 func (us *userService) listAllUsers(
 	ctx context.Context, limit, offset int, filters map[string]interface{},
 	includeDisplay bool, listQuery string, logger *log.Logger,
-) (*UserListResponse, *tidcommon.ServiceError) {
+) (*tiduser.UserListResponse, *tidcommon.ServiceError) {
 	totalCount, err := us.entityService.GetEntityListCount(ctx, providers.EntityCategoryUser, filters)
 	if err != nil {
 		return nil, logErrorAndReturnServerError(ctx, logger, "Failed to get user list count", err)
@@ -321,7 +333,7 @@ func (us *userService) listAllUsers(
 func (us *userService) listUsersByOUIDs(
 	ctx context.Context, ouIDs []string, limit, offset int, filters map[string]interface{},
 	includeDisplay bool, listQuery string, logger *log.Logger,
-) (*UserListResponse, *tidcommon.ServiceError) {
+) (*tiduser.UserListResponse, *tidcommon.ServiceError) {
 	if len(ouIDs) == 0 {
 		return buildUserListResponse([]providers.User{}, 0, limit, offset, listQuery), nil
 	}
@@ -355,7 +367,7 @@ func (us *userService) listUsersInOU(
 	includeDisplay bool, logger *log.Logger,
 ) ([]providers.User, int, *tidcommon.ServiceError) {
 	page, err := us.entityService.GetEntityPageInOU(
-		ctx, providers.EntityCategoryUser, ouID, entity.OUEntityScopeAll, limit, offset, filters)
+		ctx, providers.EntityCategoryUser, ouID, tidentity.OUEntityScopeAll, limit, offset, filters)
 	if err != nil {
 		return nil, 0, logErrorAndReturnServerError(ctx, logger, "Failed to list users in organization unit", err)
 	}
@@ -377,8 +389,8 @@ func (us *userService) listUsersInOU(
 // buildUserListResponse constructs a paginated UserListResponse.
 func buildUserListResponse(
 	users []providers.User, totalCount, limit, offset int, listQuery string,
-) *UserListResponse {
-	return &UserListResponse{
+) *tiduser.UserListResponse {
+	return &tiduser.UserListResponse{
 		TotalResults: totalCount,
 		StartIndex:   offset + 1,
 		Count:        len(users),
@@ -391,7 +403,7 @@ func buildUserListResponse(
 func (us *userService) GetUsersByPath(
 	ctx context.Context, handlePath string, limit, offset int, filters map[string]interface{},
 	includeDisplay bool,
-) (*UserListResponse, *tidcommon.ServiceError) {
+) (*tiduser.UserListResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 	logger.Debug(ctx, "Getting users by path", log.String("path", handlePath))
 
@@ -435,7 +447,7 @@ func (us *userService) GetUsersByPath(
 	}
 
 	us.markManaged(ctx, users, logger)
-	return &UserListResponse{
+	return &tiduser.UserListResponse{
 		TotalResults: totalCount,
 		StartIndex:   offset + 1,
 		Count:        len(users),
@@ -525,7 +537,7 @@ func (us *userService) createUser(
 
 // CreateUserByPath creates a new user under the organization unit specified by the handle path.
 func (us *userService) CreateUserByPath(
-	ctx context.Context, handlePath string, request CreateUserByPathRequest,
+	ctx context.Context, handlePath string, request tiduser.CreateUserByPathRequest,
 ) (*providers.User, *tidcommon.ServiceError) {
 	created, svcErr := us.createUserByPath(ctx, handlePath, request)
 	return us.publishCreate(ctx, created, svcErr)
@@ -534,7 +546,7 @@ func (us *userService) CreateUserByPath(
 // createUserByPath creates a new user under the organization unit of the handle path without publishing
 // its audit event.
 func (us *userService) createUserByPath(
-	ctx context.Context, handlePath string, request CreateUserByPathRequest,
+	ctx context.Context, handlePath string, request tiduser.CreateUserByPathRequest,
 ) (*providers.User, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 	logger.Debug(ctx, "Creating user by path",
@@ -725,7 +737,7 @@ func (us *userService) completeUserRead(
 
 	if includeDisplay {
 		displayAttrPaths := entitytype.ResolveDisplayAttributePaths(
-			ctx, entitytype.TypeCategoryUser, []string{user.Type}, us.entityTypeService, logger)
+			ctx, tidentitytype.TypeCategoryUser, []string{user.Type}, us.entityTypeService, logger)
 		user.Display = utils.ResolveDisplay(
 			user.ID, user.Type, user.Attributes, displayAttrPaths)
 
@@ -742,13 +754,13 @@ func (us *userService) completeUserRead(
 // GetUserMetadata retrieves the schema metadata for the authenticated user's type.
 func (us *userService) GetUserMetadata(
 	ctx context.Context, userID string,
-) (*entitytype.EntityType, *tidcommon.ServiceError) {
+) (*tidentitytype.EntityType, *tidcommon.ServiceError) {
 	user, svcErr := us.GetUser(ctx, userID, false)
 	if svcErr != nil {
 		return nil, svcErr
 	}
 
-	schema, svcErr := us.entityTypeService.GetEntityTypeSchema(ctx, entitytype.TypeCategoryUser, user.Type)
+	schema, svcErr := us.entityTypeService.GetEntityTypeSchema(ctx, tidentitytype.TypeCategoryUser, user.Type)
 	if svcErr != nil {
 		return nil, svcErr
 	}
@@ -758,7 +770,7 @@ func (us *userService) GetUserMetadata(
 
 // GetUserGroups retrieves groups of a user with pagination.
 func (as *userService) GetUserGroups(ctx context.Context, userID string, limit, offset int) (
-	*UserGroupListResponse, *tidcommon.ServiceError) {
+	*tiduser.UserGroupListResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
 	if userID == "" {
@@ -805,7 +817,7 @@ func (as *userService) GetUserGroups(ctx context.Context, userID string, limit, 
 	path := fmt.Sprintf("/users/%s/groups", userID)
 	links := utils.BuildPaginationLinks(path, limit, offset, totalCount, "")
 
-	response := &UserGroupListResponse{
+	response := &tiduser.UserGroupListResponse{
 		TotalResults: totalCount,
 		Groups:       entityGroups,
 		StartIndex:   offset + 1,
@@ -914,7 +926,7 @@ func (us *userService) updateUser(
 	// Credentials must go through the dedicated update-credentials endpoint.
 	if len(user.Attributes) > 0 {
 		schemaCredentialInfos, svcErr := us.entityTypeService.GetAttributes(ctx,
-			entitytype.TypeCategoryUser, user.Type, entitytype.AttributeFilter{AllowCredential: true})
+			tidentitytype.TypeCategoryUser, user.Type, entitytype.AttributeFilter{AllowCredential: true})
 		if svcErr != nil {
 			if svcErr.Code == entitytype.ErrorEntityTypeNotFound.Code {
 				return nil, &ErrorEntityTypeNotFound
@@ -990,7 +1002,7 @@ func (us *userService) validateUserAttributes(ctx context.Context, logger *log.L
 func (us *userService) changesContactAttribute(
 	ctx context.Context, user providers.User, attributes json.RawMessage,
 ) (bool, *tidcommon.ServiceError) {
-	schemaAttributes, svcErr := us.entityTypeService.GetAttributes(ctx, entitytype.TypeCategoryUser, user.Type,
+	schemaAttributes, svcErr := us.entityTypeService.GetAttributes(ctx, tidentitytype.TypeCategoryUser, user.Type,
 		entitytype.AttributeFilter{AllowNonCredential: true})
 	if svcErr != nil {
 		return false, logErrorAndReturnServerError(ctx, us.logger, "Failed to get attributes from schema",
@@ -1093,7 +1105,7 @@ func (us *userService) updateUserAttributes(
 		return nil, &tidcommon.InternalServerError
 	}
 	schemaCredentialInfos, svcErr := us.entityTypeService.GetAttributes(ctx,
-		entitytype.TypeCategoryUser, existingUser.Type, entitytype.AttributeFilter{AllowCredential: true})
+		tidentitytype.TypeCategoryUser, existingUser.Type, entitytype.AttributeFilter{AllowCredential: true})
 	if svcErr != nil {
 		if svcErr.Code == entitytype.ErrorEntityTypeNotFound.Code {
 			return nil, &ErrorEntityTypeNotFound
@@ -1263,7 +1275,7 @@ func (us *userService) updateUserCredentials(
 
 // UpdateSelfUserCredential changes one of the signed-in user's own credentials.
 func (us *userService) UpdateSelfUserCredential(
-	ctx context.Context, request UpdateSelfUserCredentialRequest,
+	ctx context.Context, request tiduser.UpdateSelfUserCredentialRequest,
 ) *tidcommon.ServiceError {
 	userID := security.GetSubject(ctx)
 	var written bool
@@ -1279,7 +1291,7 @@ func (us *userService) UpdateSelfUserCredential(
 // updateSelfUserCredential changes one of the user's own credentials without publishing its audit event, and
 // sets written once the credential is stored.
 func (us *userService) updateSelfUserCredential(
-	ctx context.Context, userID string, request UpdateSelfUserCredentialRequest, written *bool,
+	ctx context.Context, userID string, request tiduser.UpdateSelfUserCredentialRequest, written *bool,
 ) *tidcommon.ServiceError {
 	logger := us.logger
 	logger.Debug(ctx, "Updating the user's own credential", log.MaskedString(log.LoggerKeyUserID, userID))
@@ -1322,7 +1334,7 @@ func (us *userService) updateSelfUserCredential(
 // checkCredentialProof asks for the current value of a credential the user holds, and for a recent sign-in to set
 // one they do not hold yet.
 func (us *userService) checkCredentialProof(ctx context.Context, logger *log.Logger, userID string,
-	request UpdateSelfUserCredentialRequest) *tidcommon.ServiceError {
+	request tiduser.UpdateSelfUserCredentialRequest) *tidcommon.ServiceError {
 	held, err := us.entityService.GetHeldCredentialTypes(ctx, userID)
 	if err != nil {
 		return logErrorAndReturnServerError(ctx, logger, "Failed to read the user's credentials", err,
@@ -1522,7 +1534,7 @@ func (us *userService) checkDeclaredCredential(ctx context.Context, logger *log.
 		logger.Error(ctx, "Entity type service is not configured for user operations")
 		return &tidcommon.InternalServerError
 	}
-	declared, svcErr := us.entityTypeService.GetAttributes(ctx, entitytype.TypeCategoryUser, userType,
+	declared, svcErr := us.entityTypeService.GetAttributes(ctx, tidentitytype.TypeCategoryUser, userType,
 		entitytype.AttributeFilter{AllowCredential: true})
 	if svcErr != nil {
 		if svcErr.Code == entitytype.ErrorEntityTypeNotFound.Code {
@@ -1684,7 +1696,7 @@ func (us *userService) ensureNoBlockingDependencies(
 
 // summarizeBlockingUsages renders a deterministic, human-readable summary of blocking dependencies
 // grouped by resource type, e.g. "2 agent(s)".
-func summarizeBlockingUsages(usages []resourcedependency.ResourceDependency) string {
+func summarizeBlockingUsages(usages []tidservices.ResourceDependency) string {
 	counts := make(map[string]int)
 	for _, u := range usages {
 		counts[u.ResourceType]++
@@ -1719,7 +1731,7 @@ func (us *userService) SetRoleAssignmentService(
 // gate deletion on the server.
 func (us *userService) GetUserUsages(
 	ctx context.Context, userID string,
-) (*resourcedependency.DependenciesResponse, *tidcommon.ServiceError) {
+) (*tidservices.DependenciesResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
 	if userID == "" {
@@ -1741,11 +1753,11 @@ func (us *userService) GetUserUsages(
 	if us.dependencyRegistry == nil {
 		logger.Warn(ctx, "Dependency registry not set; returning unknown dependencies",
 			log.MaskedString(log.LoggerKeyUserID, userID))
-		return &resourcedependency.DependenciesResponse{
+		return &tidservices.DependenciesResponse{
 			TotalResults: nil,
 			Count:        0,
 			Summary:      nil,
-			Usages:       []resourcedependency.ResourceDependency{},
+			Usages:       []tidservices.ResourceDependency{},
 		}, nil
 	}
 
@@ -1769,7 +1781,7 @@ func (us *userService) populateUserDisplayNames(ctx context.Context, users []pro
 	}
 
 	displayAttrPaths := entitytype.ResolveDisplayAttributePaths(
-		ctx, entitytype.TypeCategoryUser, userTypes, us.entityTypeService, logger)
+		ctx, tidentitytype.TypeCategoryUser, userTypes, us.entityTypeService, logger)
 
 	// Resolve display for each user.
 	for i := range users {
@@ -1844,7 +1856,7 @@ func (us *userService) validateOrganizationUnitForUserType(
 
 	// Callers authorize the user action first; reading the type it names needs no permission of its own.
 	entityType, svcErr := us.entityTypeService.GetEntityTypeByHandle(security.WithRuntimeContext(ctx),
-		entitytype.TypeCategoryUser, userType)
+		tidentitytype.TypeCategoryUser, userType)
 	if svcErr != nil {
 		if svcErr.Code == entitytype.ErrorEntityTypeNotFound.Code {
 			return &ErrorEntityTypeNotFound
@@ -2179,17 +2191,17 @@ func (us *userService) requireSharing(ctx context.Context, userID string) (strin
 // policy id alone would reach any policy in the deployment through any user's path.
 func (us *userService) requireOwnPolicy(
 	ctx context.Context, userID, policyID string,
-) (string, sharing.Policy, *tidcommon.ServiceError) {
+) (string, tidsharing.Policy, *tidcommon.ServiceError) {
 	owningOUID, svcErr := us.requireSharing(ctx, userID)
 	if svcErr != nil {
-		return "", sharing.Policy{}, svcErr
+		return "", tidsharing.Policy{}, svcErr
 	}
 	policy, svcErr := us.sharingService.GetPolicy(ctx, policyID)
 	if svcErr != nil {
-		return "", sharing.Policy{}, translateSharingError(svcErr)
+		return "", tidsharing.Policy{}, translateSharingError(svcErr)
 	}
 	if policy.ResourceType != UserSharingType || policy.ResourceID != userID {
-		return "", sharing.Policy{}, &ErrorSharingPolicyNotFound
+		return "", tidsharing.Policy{}, &ErrorSharingPolicyNotFound
 	}
 	return owningOUID, policy, nil
 }
@@ -2198,8 +2210,8 @@ func (us *userService) requireOwnPolicy(
 // organization unit's decision, so that unit is the one the caller must be allowed to act for: the
 // owner for a share, or a unit the user already reached for a reshare.
 func (us *userService) CreateSharingPolicy(
-	ctx context.Context, userID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, userID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	policy, svcErr := us.createSharingPolicy(ctx, userID, req)
 	var policyID string
 	if svcErr == nil {
@@ -2212,28 +2224,28 @@ func (us *userService) CreateSharingPolicy(
 
 // createSharingPolicy records a sharing policy of a user without publishing its audit event.
 func (us *userService) createSharingPolicy(
-	ctx context.Context, userID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, userID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	owningOUID, svcErr := us.requireSharing(ctx, userID)
 	if svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	initiatingOUID := req.InitiatingOUID
 	if initiatingOUID == "" {
 		initiatingOUID = owningOUID
 	}
 	if svcErr := us.checkSharingAccess(ctx, security.ActionUpdateUser, initiatingOUID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	// Users that load from resource files only have all their sharing declared there.
 	if isDeclarativeModeEnabled() {
-		return sharing.Policy{}, &ErrorCannotModifyDeclarativeResource
+		return tidsharing.Policy{}, &ErrorCannotModifyDeclarativeResource
 	}
 	// A declared user's own sharing is declared with it; a unit it is shared into may still reshare.
 	if initiatingOUID == owningOUID {
 		logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 		if svcErr := us.checkUserMutable(ctx, userID, logger); svcErr != nil {
-			return sharing.Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 	}
 	policy, svcErr := us.sharingService.CreatePolicy(ctx, UserSharingType, userID, owningOUID, req)
@@ -2244,13 +2256,13 @@ func (us *userService) createSharingPolicy(
 // its user; any other organization unit sees its own.
 func (us *userService) GetSharingPolicy(
 	ctx context.Context, userID, policyID string,
-) (sharing.Policy, *tidcommon.ServiceError) {
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	owningOUID, policy, svcErr := us.requireOwnPolicy(ctx, userID, policyID)
 	if svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if svcErr := us.checkSharingReadAccess(ctx, owningOUID, policy.InitiatingOUID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	return policy, nil
 }
@@ -2260,18 +2272,18 @@ func (us *userService) GetSharingPolicy(
 // organization units made.
 func (us *userService) ListSharingPolicies(
 	ctx context.Context, userID string, limit, offset int,
-) (sharing.PolicyList, *tidcommon.ServiceError) {
+) (tidsharing.PolicyList, *tidcommon.ServiceError) {
 	if limit < 1 || limit > serverconst.MaxPageSize {
-		return sharing.PolicyList{}, &ErrorInvalidLimit
+		return tidsharing.PolicyList{}, &ErrorInvalidLimit
 	}
 	// An offset this close to MaxInt would overflow the page bounds, the start index and the links.
 	if offset < 0 || offset > math.MaxInt-limit {
-		return sharing.PolicyList{}, &ErrorInvalidOffset
+		return tidsharing.PolicyList{}, &ErrorInvalidOffset
 	}
 
 	owningOUID, svcErr := us.requireSharing(ctx, userID)
 	if svcErr != nil {
-		return sharing.PolicyList{}, svcErr
+		return tidsharing.PolicyList{}, svcErr
 	}
 	return sharing.ListReadablePolicies(ctx, us.sharingService, UserSharingType, userID, owningOUID, limit,
 		offset, func(ouID string) *tidcommon.ServiceError {
@@ -2282,8 +2294,8 @@ func (us *userService) ListSharingPolicies(
 // UpdateSharingPolicy replaces a sharing policy's contents. Only the organization unit whose
 // decision it is may change it.
 func (us *userService) UpdateSharingPolicy(
-	ctx context.Context, userID, policyID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, userID, policyID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	updated, svcErr := us.updateSharingPolicy(ctx, userID, policyID, req)
 	us.publishSharingPolicyEvent(ctx, audit.EventUserSharingPolicyUpdate, audit.ActionUpdate, userID,
 		policyID, svcErr)
@@ -2292,22 +2304,22 @@ func (us *userService) UpdateSharingPolicy(
 
 // updateSharingPolicy replaces a sharing policy of a user without publishing its audit event.
 func (us *userService) updateSharingPolicy(
-	ctx context.Context, userID, policyID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, userID, policyID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	owningOUID, policy, svcErr := us.requireOwnPolicy(ctx, userID, policyID)
 	if svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if svcErr := us.checkSharingAccess(ctx, security.ActionUpdateUser, policy.InitiatingOUID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if isDeclarativeModeEnabled() {
-		return sharing.Policy{}, &ErrorCannotModifyDeclarativeResource
+		return tidsharing.Policy{}, &ErrorCannotModifyDeclarativeResource
 	}
 	// A deployed user's own sharing is deployed with it; a unit the user is shared into may still reshare.
 	if policy.InitiatingOUID == owningOUID {
 		if svcErr := us.refuseManaged(ctx, userID, us.logger); svcErr != nil {
-			return sharing.Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 	}
 	updated, svcErr := us.sharingService.UpdatePolicy(ctx, policyID, req)
@@ -2372,33 +2384,34 @@ func (us *userService) publishSharingPolicyEvent(ctx context.Context, name strin
 // ResolveSharingOverlay answers the rules, such as mandated roles, one organization unit holds the user on.
 func (us *userService) ResolveSharingOverlay(
 	ctx context.Context, userID, ouID string,
-) (sharing.ResolvedOverlay, *tidcommon.ServiceError) {
+) (tidsharing.ResolvedOverlay, *tidcommon.ServiceError) {
 	owningOUID, svcErr := us.requireSharing(ctx, userID)
 	if svcErr != nil {
-		return sharing.ResolvedOverlay{}, svcErr
+		return tidsharing.ResolvedOverlay{}, svcErr
 	}
 	if ouID == "" {
-		return sharing.ResolvedOverlay{}, &ErrorMissingOUIDParameter
+		return tidsharing.ResolvedOverlay{}, &ErrorMissingOUIDParameter
 	}
 	if svcErr := us.checkSharingReadAccess(ctx, owningOUID, ouID); svcErr != nil {
-		return sharing.ResolvedOverlay{}, svcErr
+		return tidsharing.ResolvedOverlay{}, svcErr
 	}
 	overlay, svcErr := us.sharingService.ResolveOverlayRules(ctx, UserSharingType, userID, ouID)
 	if svcErr != nil {
 		// An id naming no organization unit leaves nothing to resolve either.
 		if svcErr.Code == oupkg.ErrorOrganizationUnitNotFound.Code {
-			return sharing.ResolvedOverlay{}, &ErrorUserNotSharedToOU
+			return tidsharing.ResolvedOverlay{}, &ErrorUserNotSharedToOU
 		}
-		return sharing.ResolvedOverlay{}, translateSharingError(svcErr)
+		return tidsharing.ResolvedOverlay{}, translateSharingError(svcErr)
 	}
 	if !overlay.Visible {
-		return sharing.ResolvedOverlay{}, &ErrorUserNotSharedToOU
+		return tidsharing.ResolvedOverlay{}, &ErrorUserNotSharedToOU
 	}
 	return overlay, nil
 }
 
 // buildTreePaginationLinks builds pagination links for user responses.
-func buildTreePaginationLinks(handlePath string, limit, offset, totalResults int, displayQuery string) []utils.Link {
+func buildTreePaginationLinks(
+	handlePath string, limit, offset, totalResults int, displayQuery string) []tidservices.Link {
 	treePath := fmt.Sprintf("/users/tree/%s", path.Clean(handlePath))
 	return utils.BuildPaginationLinks(treePath, limit, offset, totalResults, displayQuery)
 }
@@ -2433,7 +2446,7 @@ func (us *userService) ResolveUserOUHandle(
 // it lives in and every one it is shared into, narrowed by scope relative to the current one.
 func (us *userService) GetAccessibleOrganizationUnits(
 	ctx context.Context, scope string, limit, offset int,
-) (*AccessibleOrganizationUnitListResponse, *tidcommon.ServiceError) {
+) (*tiduser.AccessibleOrganizationUnitListResponse, *tidcommon.ServiceError) {
 	if scope != "" && scope != accessibleOUScopeSiblings {
 		return nil, &ErrorInvalidScope
 	}
@@ -2468,7 +2481,7 @@ func (us *userService) GetAccessibleOrganizationUnits(
 		if svcErr != nil {
 			return nil, svcErr
 		}
-		inScope = make([]oupkg.OrganizationUnit, 0, len(accessible))
+		inScope = make([]tidou.OrganizationUnit, 0, len(accessible))
 		for _, ou := range accessible {
 			if found && sameParent(ou.Parent, currentUnit.Parent) {
 				inScope = append(inScope, ou)
@@ -2480,7 +2493,7 @@ func (us *userService) GetAccessibleOrganizationUnits(
 	if scope != "" {
 		scopeQuery = "&scope=" + scope
 	}
-	return &AccessibleOrganizationUnitListResponse{
+	return &tiduser.AccessibleOrganizationUnitListResponse{
 		Current:                          current,
 		UserOrganizationUnitListResponse: pageOUs(inScope, "/users/me/ous", limit, offset, scopeQuery),
 	}, nil
@@ -2490,7 +2503,7 @@ func (us *userService) GetAccessibleOrganizationUnits(
 // every one it is shared into. The caller must be able to read the user.
 func (us *userService) GetUserOrganizationUnits(
 	ctx context.Context, userID string, limit, offset int,
-) (*UserOrganizationUnitListResponse, *tidcommon.ServiceError) {
+) (*tiduser.UserOrganizationUnitListResponse, *tidcommon.ServiceError) {
 	if svcErr := validateOUPage(limit, offset); svcErr != nil {
 		return nil, svcErr
 	}
@@ -2522,7 +2535,7 @@ func validateOUPage(limit, offset int) *tidcommon.ServiceError {
 // shared into, by ID.
 func (us *userService) accessibleOUs(
 	ctx context.Context, units *ouReader, user *providers.User,
-) ([]oupkg.OrganizationUnit, *tidcommon.ServiceError) {
+) ([]tidou.OrganizationUnit, *tidcommon.ServiceError) {
 	reached, svcErr := us.sharingService.ListResourceSharedOUIDs(ctx, UserSharingType, user.ID)
 	if svcErr != nil {
 		return nil, translateSharingError(svcErr)
@@ -2533,7 +2546,7 @@ func (us *userService) accessibleOUs(
 
 	// Read as the runtime, as the caller may not read the units the user is shared into.
 	internalCtx := security.WithRuntimeContext(ctx)
-	accessible := make([]oupkg.OrganizationUnit, 0, len(reached)+1)
+	accessible := make([]tidou.OrganizationUnit, 0, len(reached)+1)
 	for _, ouID := range append([]string{user.OUID}, reached...) {
 		ou, found, svcErr := units.get(internalCtx, ouID)
 		if svcErr != nil {
@@ -2550,15 +2563,15 @@ func (us *userService) accessibleOUs(
 
 // pageOUs returns one page of the listed organization units, linked under path.
 func pageOUs(
-	ous []oupkg.OrganizationUnit, path string, limit, offset int, query string,
-) UserOrganizationUnitListResponse {
+	ous []tidou.OrganizationUnit, path string, limit, offset int, query string,
+) tiduser.UserOrganizationUnitListResponse {
 	page := ous[min(offset, len(ous)):min(offset+limit, len(ous))]
-	items := make([]AccessibleOrganizationUnit, 0, len(page))
+	items := make([]tiduser.AccessibleOrganizationUnit, 0, len(page))
 	for _, ou := range page {
-		items = append(items, AccessibleOrganizationUnit{ID: ou.ID, Handle: ou.Handle, Name: ou.Name,
+		items = append(items, tiduser.AccessibleOrganizationUnit{ID: ou.ID, Handle: ou.Handle, Name: ou.Name,
 			LogoURL: ou.LogoURL})
 	}
-	return UserOrganizationUnitListResponse{
+	return tiduser.UserOrganizationUnitListResponse{
 		TotalResults:      len(ous),
 		StartIndex:        offset + 1,
 		Count:             len(items),
@@ -2578,7 +2591,7 @@ func sameParent(a, b *string) bool {
 // ouReader reads organization units for one request, each at most once.
 type ouReader struct {
 	ouService oupkg.OrganizationUnitServiceInterface
-	units     map[string]oupkg.OrganizationUnit
+	units     map[string]tidou.OrganizationUnit
 	missing   map[string]struct{}
 }
 
@@ -2586,7 +2599,7 @@ type ouReader struct {
 func newOUReader(ouService oupkg.OrganizationUnitServiceInterface) *ouReader {
 	return &ouReader{
 		ouService: ouService,
-		units:     make(map[string]oupkg.OrganizationUnit),
+		units:     make(map[string]tidou.OrganizationUnit),
 		missing:   make(map[string]struct{}),
 	}
 }
@@ -2594,20 +2607,20 @@ func newOUReader(ouService oupkg.OrganizationUnitServiceInterface) *ouReader {
 // get returns one organization unit, reporting whether it exists.
 func (r *ouReader) get(
 	ctx context.Context, ouID string,
-) (oupkg.OrganizationUnit, bool, *tidcommon.ServiceError) {
+) (tidou.OrganizationUnit, bool, *tidcommon.ServiceError) {
 	if ou, ok := r.units[ouID]; ok {
 		return ou, true, nil
 	}
 	if _, ok := r.missing[ouID]; ok {
-		return oupkg.OrganizationUnit{}, false, nil
+		return tidou.OrganizationUnit{}, false, nil
 	}
 	ou, svcErr := r.ouService.GetOrganizationUnit(ctx, ouID)
 	if svcErr != nil {
 		if svcErr.Code == oupkg.ErrorOrganizationUnitNotFound.Code {
 			r.missing[ouID] = struct{}{}
-			return oupkg.OrganizationUnit{}, false, nil
+			return tidou.OrganizationUnit{}, false, nil
 		}
-		return oupkg.OrganizationUnit{}, false, &tidcommon.InternalServerError
+		return tidou.OrganizationUnit{}, false, &tidcommon.InternalServerError
 	}
 	r.units[ouID] = ou
 	return ou, true, nil

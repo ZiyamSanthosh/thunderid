@@ -18,7 +18,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/notification"
 	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
 	"github.com/thunder-id/thunderid/internal/sharing"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
@@ -26,6 +25,10 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/varname"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -108,11 +111,11 @@ func (e *connectionExporter) GetAllResourceIDs(ctx context.Context) ([]string, *
 	}
 	for _, sender := range senders {
 		switch sender.Type {
-		case ncommon.NotificationSenderTypeMessage:
+		case tidnotificationsender.NotificationSenderTypeMessage:
 			if _, ok := smsVendorName(sender.Provider); ok {
 				ids = append(ids, sender.ID)
 			}
-		case ncommon.NotificationSenderTypeEmail:
+		case tidnotificationsender.NotificationSenderTypeEmail:
 			if _, ok := emailVendorName(sender.Provider); ok {
 				ids = append(ids, sender.ID)
 			}
@@ -234,7 +237,7 @@ func (e *connectionExporter) getConnectionModel(ctx context.Context, id string) 
 
 // ValidateResource validates a connection resource prior to export.
 func (e *connectionExporter) ValidateResource(ctx context.Context,
-	resource interface{}, id string, logger *log.Logger) (string, *declarativeresource.ExportError) {
+	resource interface{}, id string, logger *log.Logger) (string, *tidservices.ExportError) {
 	model, ok := resource.(*connectionExportModel)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(resourceTypeConnection, id)
@@ -246,7 +249,7 @@ func (e *connectionExporter) ValidateResource(ctx context.Context,
 		return "", err
 	}
 	if reason := unexportableCredentialNames(model.ID, model.Authentication); reason != "" {
-		return "", &declarativeresource.ExportError{
+		return "", &tidservices.ExportError{
 			ResourceType: resourceTypeConnection,
 			ResourceID:   id,
 			Error:        fmt.Sprintf("connection '%s' cannot be exported: %s", model.Name, reason),
@@ -316,7 +319,7 @@ func (e *connectionExporter) SecretFields() []string {
 // authenticationResourceRules externalizes each secret field of a connection's outbound
 // authentication to a template variable.
 func authenticationResourceRules(
-	auth *outboundauth.Authentication) *declarativeresource.ResourceRules {
+	auth *tidservices.Authentication) *declarativeresource.ResourceRules {
 	variables := outboundauth.SecretVariablePaths(auth, "Authentication.Properties")
 	if len(variables) == 0 {
 		return &declarativeresource.ResourceRules{}
@@ -328,7 +331,7 @@ func authenticationResourceRules(
 // as API-key headers, cannot each be exported as a parameter of their own, or "" when they can. The
 // parameterizer reads a dot as a path separator, and two names deriving one parameter would share a
 // value, so either would leave a secret in the YAML or lose one.
-func unexportableCredentialNames(connectionID string, auth *outboundauth.Authentication) string {
+func unexportableCredentialNames(connectionID string, auth *tidservices.Authentication) string {
 	if auth == nil {
 		return ""
 	}
@@ -359,7 +362,7 @@ func unexportableCredentialNames(connectionID string, auth *outboundauth.Authent
 // values. Unlike propertyValues (used by the live read API), this is only safe for internal
 // consumers that never let the value reach an external response: the export parameterizer
 // captures it here only to immediately externalize it to the generated .env file.
-func rawPropertyValues(props []cmodels.Property) (map[string]string, error) {
+func rawPropertyValues(props []providers.Property) (map[string]string, error) {
 	values := make(map[string]string, len(props))
 	for i := range props {
 		value, err := props[i].GetValue()
@@ -416,7 +419,7 @@ func connectionModelFromIDPDTO(dto providers.IDPDTO) (connectionExportModel, err
 }
 
 // connectionModelFromSenderDTO builds the unified export model from a notification-sender DTO.
-func connectionModelFromSenderDTO(dto ncommon.NotificationSenderDTO) (connectionExportModel, error) {
+func connectionModelFromSenderDTO(dto tidnotificationsender.NotificationSenderDTO) (connectionExportModel, error) {
 	vendor, ok := smsVendorName(dto.Provider)
 	if !ok {
 		if vendor, ok = emailVendorName(dto.Provider); !ok {
@@ -437,15 +440,15 @@ func connectionModelFromSenderDTO(dto ncommon.NotificationSenderDTO) (connection
 		OUID:        dto.OUID,
 	}
 	switch dto.Provider {
-	case ncommon.NotificationProviderTypeTwilio:
+	case tidnotificationsender.NotificationProviderTypeTwilio:
 		model.AccountSID = values[ncommon.TwilioPropKeyAccountSID]
 		model.AuthToken = values[ncommon.TwilioPropKeyAuthToken]
 		model.SenderID = values[ncommon.TwilioPropKeySenderID]
-	case ncommon.NotificationProviderTypeVonage:
+	case tidnotificationsender.NotificationProviderTypeVonage:
 		model.APIKey = values[ncommon.VonagePropKeyAPIKey]
 		model.APISecret = values[ncommon.VonagePropKeyAPISecret]
 		model.SenderID = values[ncommon.VonagePropKeySenderID]
-	case ncommon.NotificationProviderTypeCustom:
+	case tidnotificationsender.NotificationProviderTypeCustom:
 		model.URL = values[ncommon.CustomPropKeyURL]
 		model.HTTPMethod = values[ncommon.CustomPropKeyHTTPMethod]
 		auth := outboundauth.AuthenticationFromValues(values)
@@ -456,7 +459,7 @@ func connectionModelFromSenderDTO(dto ncommon.NotificationSenderDTO) (connection
 		model.HTTPHeaders = headers
 		model.Authentication = &auth
 		model.ContentType = values[ncommon.CustomPropKeyContentType]
-	case ncommon.NotificationProviderTypeSMTP:
+	case tidnotificationsender.NotificationProviderTypeSMTP:
 		model.Host = values[ncommon.SMTPPropKeyHost]
 		model.Port, _ = strconv.Atoi(values[ncommon.SMTPPropKeyPort])
 		model.FromAddress = values[ncommon.SMTPPropKeyFromAddress]
@@ -469,12 +472,12 @@ func connectionModelFromSenderDTO(dto ncommon.NotificationSenderDTO) (connection
 }
 
 // connectionModelFromAuthZENPDP builds the unified export model from an AuthZEN PDP connection.
-func connectionModelFromAuthZENPDP(connection authzenpdp.AuthZENPDPConnection) (connectionExportModel, error) {
+func connectionModelFromAuthZENPDP(connection tidauthzenpdp.AuthZENPDPConnection) (connectionExportModel, error) {
 	authenticationConfig, err := outboundauth.FromProperties(connection.AuthenticationProperties)
 	if err != nil {
 		return connectionExportModel{}, err
 	}
-	authentication := &outboundauth.Authentication{
+	authentication := &tidservices.Authentication{
 		Type: string(authenticationConfig.Type), Properties: authenticationConfig.Properties,
 	}
 	return connectionExportModel{
@@ -494,7 +497,7 @@ func connectionModelFromAuthZENPDP(connection authzenpdp.AuthZENPDPConnection) (
 
 // connectionModelFromHTTP builds the unified export model from an HTTP connection. Its secrets are
 // carried in plain text for the parameterizer to externalize, as for an SMTP connection.
-func connectionModelFromHTTP(connection httpconnection.HTTPConnection) (connectionExportModel, error) {
+func connectionModelFromHTTP(connection tidhttpconnection.HTTPConnection) (connectionExportModel, error) {
 	values, err := rawPropertyValues(connection.AuthProperties)
 	if err != nil {
 		return connectionExportModel{}, err
@@ -516,7 +519,9 @@ func connectionModelFromHTTP(connection httpconnection.HTTPConnection) (connecti
 // connectionModelToDTO converts a parsed connection document into the underlying
 // identity-provider or notification-sender DTO, dispatching on the vendor discriminator.
 // Exactly one of the two returned DTOs is non-nil.
-func connectionModelToDTO(model connectionExportModel) (*providers.IDPDTO, *ncommon.NotificationSenderDTO, error) {
+func connectionModelToDTO(
+	model connectionExportModel,
+) (*providers.IDPDTO, *tidnotificationsender.NotificationSenderDTO, error) {
 	switch model.Type {
 	case "google":
 		dto, err := googleToIDPDTO(googleConnectionRequest{
@@ -626,12 +631,12 @@ func connectionModelToDTO(model connectionExportModel) (*providers.IDPDTO, *ncom
 }
 
 // connectionModelToAuthZENPDP converts the unified connection export model into an AuthZEN PDP connection.
-func connectionModelToAuthZENPDP(model connectionExportModel) (*authzenpdp.AuthZENPDPConnection, error) {
+func connectionModelToAuthZENPDP(model connectionExportModel) (*tidauthzenpdp.AuthZENPDPConnection, error) {
 	retryCount := -1
 	if model.AuthZENPDPRetryCount != nil {
 		retryCount = *model.AuthZENPDPRetryCount
 	}
-	connection, err := authzenpdp.ConnectionFromRequest(authzenpdp.ConnectionRequest{
+	connection, err := authzenpdp.ConnectionFromRequest(tidauthzenpdp.ConnectionRequest{
 		ID:                       model.ID,
 		Name:                     model.Name,
 		Description:              model.Description,
@@ -652,7 +657,7 @@ func connectionModelToAuthZENPDP(model connectionExportModel) (*authzenpdp.AuthZ
 
 // connectionModelToHTTP converts the export model into an HTTP connection, read as an update so an
 // upsert may omit a secret the retention rule keeps.
-func connectionModelToHTTP(model connectionExportModel) (*httpconnection.HTTPConnection, error) {
+func connectionModelToHTTP(model connectionExportModel) (*tidhttpconnection.HTTPConnection, error) {
 	connection, err := httpUpdateToDTO(httpConnectionRequest{
 		Name: model.Name, Description: model.Description, OUID: model.OUID, URL: model.URL,
 		TimeoutMS: model.TimeoutMS, Headers: model.Headers, Authentication: model.Authentication,
@@ -709,11 +714,11 @@ func connectionResourceID(dto interface{}) string {
 	switch d := dto.(type) {
 	case *providers.IDPDTO:
 		return d.ID
-	case *ncommon.NotificationSenderDTO:
+	case *tidnotificationsender.NotificationSenderDTO:
 		return d.ID
-	case *authzenpdp.AuthZENPDPConnection:
+	case *tidauthzenpdp.AuthZENPDPConnection:
 		return d.ID
-	case *httpconnection.HTTPConnection:
+	case *tidhttpconnection.HTTPConnection:
 		return d.ID
 	default:
 		return ""
@@ -763,11 +768,11 @@ func validateConnectionDTOWrapper(dto interface{}, idpService idp.IDPServiceInte
 			idpService.ApplySchemaAwareDefaults(security.WithRuntimeContext(context.Background()), d)
 		}
 		return requireOwner(d.ID, d.OUID)
-	case *ncommon.NotificationSenderDTO:
+	case *tidnotificationsender.NotificationSenderDTO:
 		if d.Name == "" {
 			return fmt.Errorf("connection resource %q is missing a name", d.ID)
 		}
-		if d.Type == ncommon.NotificationSenderTypeEmail {
+		if d.Type == tidnotificationsender.NotificationSenderTypeEmail {
 			if err := notification.ValidateNotificationSender(*d); err != nil {
 				return fmt.Errorf("connection resource %q is invalid: %w", d.ID, err)
 			}
@@ -778,7 +783,7 @@ func validateConnectionDTOWrapper(dto interface{}, idpService idp.IDPServiceInte
 			}
 		}
 		return requireOwner(d.ID, d.OUID)
-	case *authzenpdp.AuthZENPDPConnection:
+	case *tidauthzenpdp.AuthZENPDPConnection:
 		if d.Name == "" || d.Endpoint == "" {
 			return fmt.Errorf("connection resource %q requires a name and endpoint", d.ID)
 		}
@@ -788,7 +793,7 @@ func validateConnectionDTOWrapper(dto interface{}, idpService idp.IDPServiceInte
 			}
 		}
 		return requireOwner(d.ID, d.OUID)
-	case *httpconnection.HTTPConnection:
+	case *tidhttpconnection.HTTPConnection:
 		if svcErr := httpService.ValidateHTTPConnection(context.Background(), d); svcErr != nil {
 			return fmt.Errorf("connection resource %q is invalid: %s", d.ID, svcErr.ErrorDescription.DefaultValue)
 		}
@@ -841,15 +846,15 @@ func (s *connectionDeclarativeStore) Create(id string, data interface{}) error {
 			return nil
 		}
 		return s.idpStore.Create(id, dto)
-	case *ncommon.NotificationSenderDTO:
+	case *tidnotificationsender.NotificationSenderDTO:
 		return s.senderStore.Create(id, dto)
-	case *authzenpdp.AuthZENPDPConnection:
+	case *tidauthzenpdp.AuthZENPDPConnection:
 		if !authzenpdp.ShouldLoadDeclarativeAuthZENPDPResources() {
 			return nil
 		}
 		dto.ID = id
 		return s.authZENPDPStore.Create(id, dto)
-	case *httpconnection.HTTPConnection:
+	case *tidhttpconnection.HTTPConnection:
 		if !httpconnection.ShouldLoadDeclarativeHTTPConnectionResources() {
 			return nil
 		}
@@ -910,13 +915,13 @@ func (e *connectionExporter) ViewResource(_ context.Context, document *yaml.Node
 		return nil, err
 	}
 	switch dto := resource.(type) {
-	case *authzenpdp.AuthZENPDPConnection:
+	case *tidauthzenpdp.AuthZENPDPConnection:
 		return authzenpdp.ToResponse(*dto), nil
-	case *httpconnection.HTTPConnection:
+	case *tidhttpconnection.HTTPConnection:
 		return httpFromDTO(*dto)
 	case *providers.IDPDTO:
 		return viewIDPConnection(*dto)
-	case *ncommon.NotificationSenderDTO:
+	case *tidnotificationsender.NotificationSenderDTO:
 		return viewSenderConnection(*dto)
 	default:
 		return nil, fmt.Errorf("unsupported connection resource type: %T", resource)
@@ -940,15 +945,15 @@ func viewIDPConnection(dto providers.IDPDTO) (interface{}, error) {
 }
 
 // viewSenderConnection maps a notification-sender DTO with the mapper its vendor's read uses.
-func viewSenderConnection(dto ncommon.NotificationSenderDTO) (interface{}, error) {
+func viewSenderConnection(dto tidnotificationsender.NotificationSenderDTO) (interface{}, error) {
 	switch dto.Provider {
-	case ncommon.NotificationProviderTypeTwilio:
+	case tidnotificationsender.NotificationProviderTypeTwilio:
 		return twilioFromSenderDTO(dto)
-	case ncommon.NotificationProviderTypeVonage:
+	case tidnotificationsender.NotificationProviderTypeVonage:
 		return vonageFromSenderDTO(dto)
-	case ncommon.NotificationProviderTypeCustom:
+	case tidnotificationsender.NotificationProviderTypeCustom:
 		return smsGatewayFromSenderDTO(dto)
-	case ncommon.NotificationProviderTypeSMTP:
+	case tidnotificationsender.NotificationProviderTypeSMTP:
 		return emailSMTPFromSenderDTO(dto)
 	default:
 		return nil, fmt.Errorf("unsupported notification provider for connection view: %s", dto.Provider)

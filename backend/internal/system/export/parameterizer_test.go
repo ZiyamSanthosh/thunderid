@@ -17,10 +17,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	kmprovider "github.com/thunder-id/thunderid/internal/system/kmprovider/common"
 	"github.com/thunder-id/thunderid/internal/system/valueref"
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -2514,7 +2514,7 @@ func TestTheTwoPlanesWriteDifferentPlaceholders(t *testing.T) {
 func TestAReferenceExportReportsNoEnvFile(t *testing.T) {
 	svc := &exportService{parameterizer: newParameterizer(templatingRules{}, ValueReferences)}
 
-	envFile := svc.generateEnvFile([]ExportFile{{
+	envFile := svc.generateEnvFile([]tidexport.ExportFile{{
 		Content: "clientId: var:" + tv("APPLICATION", "CLIENT_ID") + "\nclientSecret: sec:" +
 			tv("APPLICATION", "CLIENT_SECRET") + "\n",
 	}}, map[string]string{tv("APPLICATION", "CLIENT_ID"): "the-id"})
@@ -2584,10 +2584,10 @@ func TestAValueThatIsNotAReferenceIsStillParameterized(t *testing.T) {
 }
 
 // connectionWithProperties mirrors the shape a resource carrying dynamic properties has: a named
-// slice of cmodels.Property whose entries are parameterized one by one.
+// slice of providers.Property whose entries are parameterized one by one.
 type connectionWithProperties struct {
-	Name       string             `yaml:"name"`
-	Properties []cmodels.Property `yaml:"properties"`
+	Name       string               `yaml:"name"`
+	Properties []providers.Property `yaml:"properties"`
 }
 
 // propertySpec is one property to build, named so a test reads as what it declares.
@@ -2599,12 +2599,12 @@ type propertySpec struct {
 
 // newProperties builds the property slice, failing the test rather than the export if a secret
 // cannot be encrypted.
-func newProperties(t *testing.T, specs ...propertySpec) []cmodels.Property {
+func newProperties(t *testing.T, specs ...propertySpec) []providers.Property {
 	t.Helper()
 
-	properties := make([]cmodels.Property, 0, len(specs))
+	properties := make([]providers.Property, 0, len(specs))
 	for _, spec := range specs {
-		property, err := cmodels.NewProperty(spec.name, spec.value, spec.isSecret)
+		property, err := providers.NewProperty(spec.name, spec.value, spec.isSecret)
 		require.NoError(t, err, "building property %q", spec.name)
 		properties = append(properties, *property)
 	}
@@ -2705,7 +2705,7 @@ func TestADataPlaneDoesNotPreserveAStoredReferenceInADynamicProperty(t *testing.
 func TestADynamicPropertyWhoseValueCannotBeReadIsStillParameterized(t *testing.T) {
 	unreadable := &connectionWithProperties{
 		Name:       "My Connection",
-		Properties: []cmodels.Property{propertyThatCannotBeRead(t)},
+		Properties: []providers.Property{propertyThatCannotBeRead(t)},
 	}
 
 	doc, _, secrets, err := newParameterizer(templatingRules{}, ValueReferences).
@@ -2720,10 +2720,10 @@ func TestADynamicPropertyWhoseValueCannotBeReadIsStillParameterized(t *testing.T
 
 // propertyThatCannotBeRead builds a secret property holding ciphertext no provider can decrypt, so
 // GetValue fails when the export reads it.
-func propertyThatCannotBeRead(t *testing.T) cmodels.Property {
+func propertyThatCannotBeRead(t *testing.T) providers.Property {
 	t.Helper()
 
-	dto := cmodels.PropertyDTO{Name: "apiKey", Value: "not-ciphertext", IsSecret: true}
+	dto := providers.PropertyDTO{Name: "apiKey", Value: "not-ciphertext", IsSecret: true}
 	property, err := dto.ToProperty()
 	require.NoError(t, err)
 	return *property
@@ -2929,8 +2929,8 @@ func TestAnExportDecryptsEachSecretPropertyOnce(t *testing.T) {
 				Properties: newProperties(t, propertySpec{name: "apiKey", value: "the-key", isSecret: true}),
 			}
 			counter := &countingCrypto{ConfigCryptoProvider: testConfigCrypto}
-			cmodels.SetConfigCryptoProvider(counter)
-			t.Cleanup(func() { cmodels.SetConfigCryptoProvider(testConfigCrypto) })
+			providers.SetConfigCryptoProvider(counter)
+			t.Cleanup(func() { providers.SetConfigCryptoProvider(testConfigCrypto) })
 
 			_, _, _, err := newParameterizer(templatingRules{}, style).
 				ToParameterizedYAML(context.Background(), resource, "Connection", testResourceID,

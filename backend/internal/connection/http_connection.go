@@ -7,52 +7,53 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth/httpauth"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
 )
 
 // httpConnectionRequest is the create/update payload for an HTTP endpoint connection. Credentials
 // live in the same discriminated authentication object SMTP connections use.
 type httpConnectionRequest struct {
-	Name           string                       `json:"name"`
-	Description    string                       `json:"description,omitempty"`
-	OUID           string                       `json:"ouId,omitempty"`
-	URL            string                       `json:"url"`
-	TimeoutMS      int                          `json:"timeoutMs,omitempty"`
-	Headers        []httpconnection.Header      `json:"headers,omitempty"`
-	Authentication *outboundauth.Authentication `json:"authentication,omitempty"`
+	Name           string                      `json:"name"`
+	Description    string                      `json:"description,omitempty"`
+	OUID           string                      `json:"ouId,omitempty"`
+	URL            string                      `json:"url"`
+	TimeoutMS      int                         `json:"timeoutMs,omitempty"`
+	Headers        []tidhttpconnection.Header  `json:"headers,omitempty"`
+	Authentication *tidservices.Authentication `json:"authentication,omitempty"`
 }
 
 // httpConnectionResponse is the detail payload for an HTTP endpoint connection (secret masked).
 type httpConnectionResponse struct {
-	ID             string                      `json:"id"`
-	Name           string                      `json:"name"`
-	Description    string                      `json:"description,omitempty"`
-	OUID           string                      `json:"ouId"`
-	Type           string                      `json:"type"`
-	URL            string                      `json:"url"`
-	TimeoutMS      int                         `json:"timeoutMs"`
-	Headers        []httpconnection.Header     `json:"headers"`
-	Authentication outboundauth.Authentication `json:"authentication"`
+	ID             string                     `json:"id"`
+	Name           string                     `json:"name"`
+	Description    string                     `json:"description,omitempty"`
+	OUID           string                     `json:"ouId"`
+	Type           string                     `json:"type"`
+	URL            string                     `json:"url"`
+	TimeoutMS      int                        `json:"timeoutMs"`
+	Headers        []tidhttpconnection.Header `json:"headers"`
+	Authentication tidservices.Authentication `json:"authentication"`
 
 	connectionOwnership
 }
 
 // httpToDTO converts a create request into an HTTP connection with its authentication in property
 // form. Every secret must be given: there is no stored one to keep.
-func httpToDTO(req httpConnectionRequest) (*httpconnection.HTTPConnection, error) {
+func httpToDTO(req httpConnectionRequest) (*tidhttpconnection.HTTPConnection, error) {
 	return httpRequestToDTO(req, false)
 }
 
 // httpUpdateToDTO converts an update request. A secret may be omitted, and an API-key header value
 // may be sent as the mask, for the update to resolve against the stored connection.
-func httpUpdateToDTO(req httpConnectionRequest) (*httpconnection.HTTPConnection, error) {
+func httpUpdateToDTO(req httpConnectionRequest) (*tidhttpconnection.HTTPConnection, error) {
 	return httpRequestToDTO(req, true)
 }
 
-func httpRequestToDTO(req httpConnectionRequest, update bool) (*httpconnection.HTTPConnection, error) {
-	authConfig := req.Authentication.Config()
+func httpRequestToDTO(req httpConnectionRequest, update bool) (*tidhttpconnection.HTTPConnection, error) {
+	authConfig := outboundauth.ConfigOf(req.Authentication)
 	if _, ok := outboundauth.ParseType(string(authConfig.Type)); !ok ||
 		!slices.Contains(httpauth.SupportedTypes(), authConfig.Type) {
 		return nil, errUnsupportedAuthenticationType
@@ -70,7 +71,7 @@ func httpRequestToDTO(req httpConnectionRequest, update bool) (*httpconnection.H
 	if err != nil {
 		return nil, err
 	}
-	return &httpconnection.HTTPConnection{
+	return &tidhttpconnection.HTTPConnection{
 		Name:           req.Name,
 		Description:    req.Description,
 		OUID:           req.OUID,
@@ -97,14 +98,14 @@ func refuseMaskedCredentialField(authConfig outboundauth.Config) error {
 }
 
 // httpFromDTO converts a stored HTTP connection into its response, with secrets masked.
-func httpFromDTO(dto httpconnection.HTTPConnection) (httpConnectionResponse, error) {
+func httpFromDTO(dto tidhttpconnection.HTTPConnection) (httpConnectionResponse, error) {
 	authentication, err := outboundauth.AuthenticationFromProperties(dto.AuthProperties)
 	if err != nil {
 		return httpConnectionResponse{}, err
 	}
 	headers := dto.Headers
 	if headers == nil {
-		headers = []httpconnection.Header{}
+		headers = []tidhttpconnection.Header{}
 	}
 	return httpConnectionResponse{
 		ID:             dto.ID,

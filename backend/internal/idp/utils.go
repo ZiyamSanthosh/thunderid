@@ -16,7 +16,6 @@ import (
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	authnprovidercm "github.com/thunder-id/thunderid/internal/authnprovider/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	sysconfig "github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
@@ -26,7 +25,7 @@ import (
 
 // GetPropertyValue returns the plain-text value for the named property from the slice,
 // or an empty string if the property is absent or its value cannot be retrieved.
-func GetPropertyValue(properties []cmodels.Property, name string) string {
+func GetPropertyValue(properties []providers.Property, name string) string {
 	for i := range properties {
 		if properties[i].GetName() == name {
 			val, err := properties[i].GetValue()
@@ -43,7 +42,7 @@ func GetPropertyValue(properties []cmodels.Property, name string) string {
 // when the property is absent (or its value cannot be parsed as a boolean). This lets basic IDP
 // listings distinguish trusted-issuer OIDC connections from plain federation ones without
 // exposing full property details.
-func idJagEnabledFromProperties(properties []cmodels.Property) *bool {
+func idJagEnabledFromProperties(properties []providers.Property) *bool {
 	for i := range properties {
 		if properties[i].GetName() != PropIDJagEnabled {
 			continue
@@ -667,8 +666,8 @@ func resolveEndpointDefaults(defaults map[string]string, base string) map[string
 }
 
 // validateIDPProperties validates the properties of the identity provider based on its type.
-func validateIDPProperties(ctx context.Context, idpType providers.IDPType, properties []cmodels.Property,
-	logger *log.Logger) ([]cmodels.Property, *tidcommon.ServiceError) {
+func validateIDPProperties(ctx context.Context, idpType providers.IDPType, properties []providers.Property,
+	logger *log.Logger) ([]providers.Property, *tidcommon.ServiceError) {
 	config, exists := idpPropertyConfigs[idpType]
 	if !exists {
 		logger.Error(ctx, "No property configuration found for IDP type",
@@ -681,7 +680,7 @@ func validateIDPProperties(ctx context.Context, idpType providers.IDPType, prope
 	allowedProps = append(allowedProps, config.Optional...)
 
 	// Filter and validate provided properties
-	filteredPropsMap := make(map[string]cmodels.Property)
+	filteredPropsMap := make(map[string]providers.Property)
 	filteredPropKeys := []string{}
 	for _, prop := range properties {
 		propName := prop.GetName()
@@ -786,7 +785,7 @@ func validateIDPProperties(ctx context.Context, idpType providers.IDPType, prope
 
 // readScopesValue reads the raw value of a scopes property. Shared by the per-provider scope defaults
 // so the failure is reported under a single i18n key rather than one per caller.
-func readScopesValue(scopesProp cmodels.Property) (string, *tidcommon.ServiceError) {
+func readScopesValue(scopesProp providers.Property) (string, *tidcommon.ServiceError) {
 	scopesValue, err := scopesProp.GetValue()
 	if err != nil {
 		return "", tidcommon.CustomServiceError(ErrorInvalidIDPProperty, tidcommon.I18nMessage{
@@ -800,7 +799,7 @@ func readScopesValue(scopesProp cmodels.Property) (string, *tidcommon.ServiceErr
 
 // ensureOpenIDScope ensures that the openid scope is present in the scopes property,
 // defaulting to the standard OIDC scopes (openid, email, profile) when none are supplied.
-func ensureOpenIDScope(ctx context.Context, propertyMap map[string]cmodels.Property,
+func ensureOpenIDScope(ctx context.Context, propertyMap map[string]providers.Property,
 	logger *log.Logger) *tidcommon.ServiceError {
 	scopesProp, exists := propertyMap[PropScopes]
 	if !exists {
@@ -847,7 +846,7 @@ func ensureOpenIDScope(ctx context.Context, propertyMap map[string]cmodels.Prope
 // ensureDefaultGitHubScopes seeds the GitHub email scope when no scopes are supplied, leaving explicitly
 // configured scopes untouched. Applied here rather than through the type's default property map,
 // because those values are rewritten as URLs by resolveEndpointDefaults.
-func ensureDefaultGitHubScopes(ctx context.Context, propertyMap map[string]cmodels.Property,
+func ensureDefaultGitHubScopes(ctx context.Context, propertyMap map[string]providers.Property,
 	logger *log.Logger) *tidcommon.ServiceError {
 	scopesProp, exists := propertyMap[PropScopes]
 	if !exists {
@@ -903,10 +902,10 @@ func ensureAttributeConfiguration(idp *providers.IDPDTO) *providers.AttributeCon
 }
 
 // createAndAppendProperty creates a new property and appends it to the property map.
-func createAndAppendProperty(ctx context.Context, propertyMap map[string]cmodels.Property,
+func createAndAppendProperty(ctx context.Context, propertyMap map[string]providers.Property,
 	name, value string, isSecret bool, logger *log.Logger,
 ) *tidcommon.ServiceError {
-	prop, err := cmodels.NewProperty(name, value, isSecret)
+	prop, err := providers.NewProperty(name, value, isSecret)
 	if err != nil {
 		logger.Error(ctx, "Failed to create property", log.String("propertyName", name), log.Error(err))
 		return &tidcommon.InternalServerError
@@ -916,8 +915,8 @@ func createAndAppendProperty(ctx context.Context, propertyMap map[string]cmodels
 }
 
 // propertyMapToSlice converts a property map to a slice.
-func propertyMapToSlice(propertyMap map[string]cmodels.Property) []cmodels.Property {
-	properties := make([]cmodels.Property, 0, len(propertyMap))
+func propertyMapToSlice(propertyMap map[string]providers.Property) []providers.Property {
+	properties := make([]providers.Property, 0, len(propertyMap))
 	for _, prop := range propertyMap {
 		properties = append(properties, prop)
 	}

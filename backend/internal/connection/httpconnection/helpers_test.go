@@ -8,11 +8,11 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/kmprovider/defaultkm"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 const (
@@ -37,18 +37,18 @@ func initTestRuntime(t *testing.T, declarative bool) {
 	t.Cleanup(config.ResetServerRuntime)
 	_, cfgCryptoSvc, err := defaultkm.Initialize(nil)
 	require.NoError(t, err)
-	cmodels.SetConfigCryptoProvider(cfgCryptoSvc)
+	providers.SetConfigCryptoProvider(cfgCryptoSvc)
 }
 
 // authProperties renders an outbound authentication configuration as the stored property bag.
-func authProperties(t *testing.T, authType outboundauth.Type, values map[string]string) []cmodels.Property {
+func authProperties(t *testing.T, authType outboundauth.Type, values map[string]string) []providers.Property {
 	t.Helper()
 	props, err := outboundauth.ToProperties(outboundauth.Config{Type: authType, Properties: values})
 	require.NoError(t, err)
 	return props
 }
 
-func basicAuthProperties(t *testing.T) []cmodels.Property {
+func basicAuthProperties(t *testing.T) []providers.Property {
 	t.Helper()
 	return authProperties(t, outboundauth.TypeBasic, map[string]string{
 		outboundauth.FieldBasicUsername: "svc-user",

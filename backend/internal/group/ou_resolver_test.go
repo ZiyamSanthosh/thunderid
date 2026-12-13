@@ -10,9 +10,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	oupkg "github.com/thunder-id/thunderid/internal/ou"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 )
 
 func TestOUGroupResolver_GetGroupCountByOUID(t *testing.T) {
@@ -55,8 +55,8 @@ func TestOUGroupResolver_GetGroupListByOUID(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Len(t, groups, 2)
-		require.Equal(t, oupkg.Group{ID: "g1", Name: "Group 1"}, groups[0])
-		require.Equal(t, oupkg.Group{ID: "g2", Name: "Group 2"}, groups[1])
+		require.Equal(t, tidou.Group{ID: "g1", Name: "Group 1"}, groups[0])
+		require.Equal(t, tidou.Group{ID: "g2", Name: "Group 2"}, groups[1])
 	})
 
 	t.Run("store error", func(t *testing.T) {

@@ -9,14 +9,15 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/cache"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 )
 
 // cachedBackedEntityTypeStore wraps a entityTypeStoreInterface with in-memory caching
 // for individual schema lookups by ID and handle. Cache keys are namespaced by category so the
 // same handle in user vs agent categories never collide.
 type cachedBackedEntityTypeStore struct {
-	schemaByIDCache     cache.CacheInterface[*EntityType]
-	schemaByHandleCache cache.CacheInterface[*EntityType]
+	schemaByIDCache     cache.CacheInterface[*tidentitytype.EntityType]
+	schemaByHandleCache cache.CacheInterface[*tidentitytype.EntityType]
 	store               entityTypeStoreInterface
 	logger              *log.Logger
 }
@@ -24,8 +25,8 @@ type cachedBackedEntityTypeStore struct {
 // newCachedBackedEntityTypeStore creates a cache-backed wrapper around the given store.
 func newCachedBackedEntityTypeStore(
 	store entityTypeStoreInterface,
-	entityTypeByIDCache cache.CacheInterface[*EntityType],
-	entityTypeByHandleCache cache.CacheInterface[*EntityType],
+	entityTypeByIDCache cache.CacheInterface[*tidentitytype.EntityType],
+	entityTypeByHandleCache cache.CacheInterface[*tidentitytype.EntityType],
 ) entityTypeStoreInterface {
 	return &cachedBackedEntityTypeStore{
 		schemaByIDCache:     entityTypeByIDCache,
@@ -36,17 +37,17 @@ func newCachedBackedEntityTypeStore(
 	}
 }
 
-func cacheKeyForID(category TypeCategory, schemaID string) cache.CacheKey {
+func cacheKeyForID(category tidentitytype.TypeCategory, schemaID string) cache.CacheKey {
 	return cache.CacheKey{Key: string(category) + ":" + schemaID}
 }
 
-func cacheKeyForHandle(category TypeCategory, handle string) cache.CacheKey {
+func cacheKeyForHandle(category tidentitytype.TypeCategory, handle string) cache.CacheKey {
 	return cache.CacheKey{Key: string(category) + ":" + handle}
 }
 
 // GetEntityTypeByID retrieves an entity type by ID, checking cache first.
-func (s *cachedBackedEntityTypeStore) GetEntityTypeByID(ctx context.Context, category TypeCategory,
-	schemaID string) (EntityType, error) {
+func (s *cachedBackedEntityTypeStore) GetEntityTypeByID(ctx context.Context, category tidentitytype.TypeCategory,
+	schemaID string) (tidentitytype.EntityType, error) {
 	cacheKey := cacheKeyForID(category, schemaID)
 	if cached, ok := s.schemaByIDCache.Get(ctx, cacheKey); ok {
 		return *cached, nil
@@ -63,8 +64,8 @@ func (s *cachedBackedEntityTypeStore) GetEntityTypeByID(ctx context.Context, cat
 }
 
 // GetEntityTypeByHandle retrieves an entity type by handle, checking cache first.
-func (s *cachedBackedEntityTypeStore) GetEntityTypeByHandle(ctx context.Context, category TypeCategory,
-	handle string) (EntityType, error) {
+func (s *cachedBackedEntityTypeStore) GetEntityTypeByHandle(ctx context.Context, category tidentitytype.TypeCategory,
+	handle string) (tidentitytype.EntityType, error) {
 	cacheKey := cacheKeyForHandle(category, handle)
 	if cached, ok := s.schemaByHandleCache.Get(ctx, cacheKey); ok {
 		return *cached, nil
@@ -81,7 +82,7 @@ func (s *cachedBackedEntityTypeStore) GetEntityTypeByHandle(ctx context.Context,
 }
 
 // CreateEntityType creates an entity type and populates the cache.
-func (s *cachedBackedEntityTypeStore) CreateEntityType(ctx context.Context, entityType EntityType) error {
+func (s *cachedBackedEntityTypeStore) CreateEntityType(ctx context.Context, entityType tidentitytype.EntityType) error {
 	if err := s.store.CreateEntityType(ctx, entityType); err != nil {
 		return err
 	}
@@ -93,7 +94,7 @@ func (s *cachedBackedEntityTypeStore) CreateEntityType(ctx context.Context, enti
 
 // UpdateEntityTypeByID updates an entity type, invalidates its cache entries, and caches the new state.
 func (s *cachedBackedEntityTypeStore) UpdateEntityTypeByID(
-	ctx context.Context, category TypeCategory, schemaID string, entityType EntityType,
+	ctx context.Context, category tidentitytype.TypeCategory, schemaID string, entityType tidentitytype.EntityType,
 ) error {
 	if err := s.store.UpdateEntityTypeByID(ctx, category, schemaID, entityType); err != nil {
 		return err
@@ -106,7 +107,7 @@ func (s *cachedBackedEntityTypeStore) UpdateEntityTypeByID(
 }
 
 // DeleteEntityTypeByID deletes an entity type and invalidates its cache entries.
-func (s *cachedBackedEntityTypeStore) DeleteEntityTypeByID(ctx context.Context, category TypeCategory,
+func (s *cachedBackedEntityTypeStore) DeleteEntityTypeByID(ctx context.Context, category tidentitytype.TypeCategory,
 	schemaID string) error {
 	cacheKey := cacheKeyForID(category, schemaID)
 	existing, ok := s.schemaByIDCache.Get(ctx, cacheKey)
@@ -137,45 +138,48 @@ func (s *cachedBackedEntityTypeStore) DeleteEntityTypeByID(ctx context.Context, 
 
 // GetEntityTypeListCount delegates to the underlying store.
 func (s *cachedBackedEntityTypeStore) GetEntityTypeListCount(ctx context.Context,
-	category TypeCategory) (int, error) {
+	category tidentitytype.TypeCategory) (int, error) {
 	return s.store.GetEntityTypeListCount(ctx, category)
 }
 
 // GetEntityTypeList delegates to the underlying store.
 func (s *cachedBackedEntityTypeStore) GetEntityTypeList(
-	ctx context.Context, category TypeCategory, limit, offset int,
-) ([]EntityTypeListItem, error) {
+	ctx context.Context, category tidentitytype.TypeCategory, limit, offset int,
+) ([]tidentitytype.EntityTypeListItem, error) {
 	return s.store.GetEntityTypeList(ctx, category, limit, offset)
 }
 
 // GetEntityTypeListByOUIDs delegates to the underlying store.
 func (s *cachedBackedEntityTypeStore) GetEntityTypeListByOUIDs(
-	ctx context.Context, category TypeCategory, ouIDs []string, limit, offset int,
-) ([]EntityTypeListItem, error) {
+	ctx context.Context, category tidentitytype.TypeCategory, ouIDs []string, limit, offset int,
+) ([]tidentitytype.EntityTypeListItem, error) {
 	return s.store.GetEntityTypeListByOUIDs(ctx, category, ouIDs, limit, offset)
 }
 
 // GetEntityTypeListCountByOUIDs delegates to the underlying store.
 func (s *cachedBackedEntityTypeStore) GetEntityTypeListCountByOUIDs(
-	ctx context.Context, category TypeCategory, ouIDs []string,
+	ctx context.Context, category tidentitytype.TypeCategory, ouIDs []string,
 ) (int, error) {
 	return s.store.GetEntityTypeListCountByOUIDs(ctx, category, ouIDs)
 }
 
 // IsEntityTypeDeclarative delegates to the underlying store.
-func (s *cachedBackedEntityTypeStore) IsEntityTypeDeclarative(category TypeCategory, schemaID string) bool {
+func (s *cachedBackedEntityTypeStore) IsEntityTypeDeclarative(
+	category tidentitytype.TypeCategory,
+	schemaID string,
+) bool {
 	return s.store.IsEntityTypeDeclarative(category, schemaID)
 }
 
 // GetDisplayAttributesByHandles delegates to the underlying store.
 func (s *cachedBackedEntityTypeStore) GetDisplayAttributesByHandles(
-	ctx context.Context, category TypeCategory, handles []string,
+	ctx context.Context, category tidentitytype.TypeCategory, handles []string,
 ) (map[string]string, error) {
 	return s.store.GetDisplayAttributesByHandles(ctx, category, handles)
 }
 
 // cacheEntityType populates both ID and handle caches for the given schema.
-func (s *cachedBackedEntityTypeStore) cacheEntityType(ctx context.Context, schema *EntityType) {
+func (s *cachedBackedEntityTypeStore) cacheEntityType(ctx context.Context, schema *tidentitytype.EntityType) {
 	if schema == nil || schema.Category == "" {
 		return
 	}
@@ -199,7 +203,7 @@ func (s *cachedBackedEntityTypeStore) cacheEntityType(ctx context.Context, schem
 
 // invalidateEntityTypeCache removes entries from both ID and handle caches.
 func (s *cachedBackedEntityTypeStore) invalidateEntityTypeCache(ctx context.Context,
-	category TypeCategory, schemaID, handle string) {
+	category tidentitytype.TypeCategory, schemaID, handle string) {
 	if schemaID != "" {
 		key := cacheKeyForID(category, schemaID)
 		if err := s.schemaByIDCache.Delete(ctx, key); err != nil {

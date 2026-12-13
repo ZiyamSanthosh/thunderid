@@ -16,6 +16,7 @@ import (
 	dbMock "github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 
 	"github.com/thunder-id/thunderid/internal/system/config"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 )
 
@@ -49,7 +50,7 @@ func (suite *StoreTestSuite) TestGetEntityTypeListByOUIDs() {
 		limit         int
 		offset        int
 		mockSetup     func()
-		expectedItems []EntityTypeListItem
+		expectedItems []tidentitytype.EntityTypeListItem
 		expectErr     bool
 	}{
 		{
@@ -58,7 +59,7 @@ func (suite *StoreTestSuite) TestGetEntityTypeListByOUIDs() {
 			limit:         10,
 			offset:        0,
 			mockSetup:     func() {}, // No DB calls expected
-			expectedItems: []EntityTypeListItem{},
+			expectedItems: []tidentitytype.EntityTypeListItem{},
 			expectErr:     false,
 		},
 		{
@@ -81,7 +82,7 @@ func (suite *StoreTestSuite) TestGetEntityTypeListByOUIDs() {
 				suite.mockProvider.On("GetConfigDBClient").Return(suite.mockClient, nil).Once()
 				suite.mockClient.On(
 					"QueryContext", ctx, mock.AnythingOfType("model.DBQuery"),
-					"ou-1", string(TypeCategoryUser), "test-node", 10, 0).
+					"ou-1", string(tidentitytype.TypeCategoryUser), "test-node", 10, 0).
 					Return(nil, errors.New("query error")).Once()
 			},
 			expectedItems: nil,
@@ -119,13 +120,13 @@ func (suite *StoreTestSuite) TestGetEntityTypeListByOUIDs() {
 
 				suite.mockClient.On(
 					"QueryContext", ctx, mock.AnythingOfType("model.DBQuery"),
-					"ou-1", string(TypeCategoryUser), "test-node", 10, 0).
+					"ou-1", string(tidentitytype.TypeCategoryUser), "test-node", 10, 0).
 					Return(rows, nil).Once()
 			},
-			expectedItems: []EntityTypeListItem{
+			expectedItems: []tidentitytype.EntityTypeListItem{
 				{
 					ID:                    "schema-2",
-					Category:              TypeCategoryUser,
+					Category:              tidentitytype.TypeCategoryUser,
 					Handle:                "schema-2",
 					DisplayName:           "Schema 2",
 					OUID:                  "ou-1",
@@ -155,13 +156,13 @@ func (suite *StoreTestSuite) TestGetEntityTypeListByOUIDs() {
 
 				suite.mockClient.On(
 					"QueryContext", ctx, mock.AnythingOfType("model.DBQuery"),
-					"ou-1", "ou-2", string(TypeCategoryUser), "test-node", 5, 10).
+					"ou-1", "ou-2", string(tidentitytype.TypeCategoryUser), "test-node", 5, 10).
 					Return(rows, nil).Once()
 			},
-			expectedItems: []EntityTypeListItem{
+			expectedItems: []tidentitytype.EntityTypeListItem{
 				{
 					ID:                    "schema-1",
-					Category:              TypeCategoryUser,
+					Category:              tidentitytype.TypeCategoryUser,
 					Handle:                "schema-1",
 					DisplayName:           "Schema 1",
 					OUID:                  "ou-1",
@@ -177,7 +178,13 @@ func (suite *StoreTestSuite) TestGetEntityTypeListByOUIDs() {
 			suite.SetupTest() // Reset mocks
 			tc.mockSetup()
 
-			items, err := suite.store.GetEntityTypeListByOUIDs(ctx, TypeCategoryUser, tc.ouIDs, tc.limit, tc.offset)
+			items, err := suite.store.GetEntityTypeListByOUIDs(
+				ctx,
+				tidentitytype.TypeCategoryUser,
+				tc.ouIDs,
+				tc.limit,
+				tc.offset,
+			)
 
 			if tc.expectErr {
 				assert.Error(suite.T(), err)
@@ -224,7 +231,7 @@ func (suite *StoreTestSuite) TestGetEntityTypeListCountByOUIDs() {
 				suite.mockProvider.On("GetConfigDBClient").Return(suite.mockClient, nil).Once()
 				suite.mockClient.On(
 					"QueryContext", ctx, mock.AnythingOfType("model.DBQuery"),
-					"ou-1", string(TypeCategoryUser), "test-node").
+					"ou-1", string(tidentitytype.TypeCategoryUser), "test-node").
 					Return(nil, errors.New("query error")).Once()
 			},
 			expectedCount: 0,
@@ -244,7 +251,7 @@ func (suite *StoreTestSuite) TestGetEntityTypeListCountByOUIDs() {
 
 				suite.mockClient.On(
 					"QueryContext", ctx, mock.AnythingOfType("model.DBQuery"),
-					"ou-1", string(TypeCategoryUser), "test-node").
+					"ou-1", string(tidentitytype.TypeCategoryUser), "test-node").
 					Return(rows, nil).Once()
 			},
 			expectedCount: 0,
@@ -264,7 +271,7 @@ func (suite *StoreTestSuite) TestGetEntityTypeListCountByOUIDs() {
 
 				suite.mockClient.On(
 					"QueryContext", ctx, mock.AnythingOfType("model.DBQuery"),
-					"ou-1", "ou-2", string(TypeCategoryUser), "test-node").
+					"ou-1", "ou-2", string(tidentitytype.TypeCategoryUser), "test-node").
 					Return(rows, nil).Once()
 			},
 			expectedCount: 42,
@@ -277,7 +284,7 @@ func (suite *StoreTestSuite) TestGetEntityTypeListCountByOUIDs() {
 			suite.SetupTest() // Reset mocks
 			tc.mockSetup()
 
-			count, err := suite.store.GetEntityTypeListCountByOUIDs(ctx, TypeCategoryUser, tc.ouIDs)
+			count, err := suite.store.GetEntityTypeListCountByOUIDs(ctx, tidentitytype.TypeCategoryUser, tc.ouIDs)
 
 			if tc.expectErr {
 				assert.Error(suite.T(), err)
@@ -312,12 +319,28 @@ func (suite *StoreTestSuite) TestWriteAgentTypeOUIndexViolationReportsAgentTypeE
 		write    func() error
 	}{
 		"create": {argCount: 9, write: func() error {
-			return suite.store.CreateEntityType(context.Background(),
-				EntityType{ID: "schema-1", Category: TypeCategoryAgent, Handle: "tools", OUID: "ou-1"})
+			return suite.store.CreateEntityType(
+				context.Background(),
+				tidentitytype.EntityType{
+					ID:       "schema-1",
+					Category: tidentitytype.TypeCategoryAgent,
+					Handle:   "tools",
+					OUID:     "ou-1",
+				},
+			)
 		}},
 		"update": {argCount: 8, write: func() error {
-			return suite.store.UpdateEntityTypeByID(context.Background(), TypeCategoryAgent, "schema-1",
-				EntityType{ID: "schema-1", Category: TypeCategoryAgent, Handle: "tools", OUID: "ou-1"})
+			return suite.store.UpdateEntityTypeByID(
+				context.Background(),
+				tidentitytype.TypeCategoryAgent,
+				"schema-1",
+				tidentitytype.EntityType{
+					ID:       "schema-1",
+					Category: tidentitytype.TypeCategoryAgent,
+					Handle:   "tools",
+					OUID:     "ou-1",
+				},
+			)
 		}},
 	}
 
@@ -342,8 +365,15 @@ func (suite *StoreTestSuite) TestWriteOtherUniqueViolationIsNotReportedAsAgentTy
 		Return(nil, errors.New("UNIQUE constraint failed: ENTITY_TYPES.HANDLE, ENTITY_TYPES.CATEGORY, "+
 			"ENTITY_TYPES.DEPLOYMENT_ID (2067)")).Once()
 
-	err := suite.store.CreateEntityType(context.Background(),
-		EntityType{ID: "schema-1", Category: TypeCategoryAgent, Handle: "tools", OUID: "ou-1"})
+	err := suite.store.CreateEntityType(
+		context.Background(),
+		tidentitytype.EntityType{
+			ID:       "schema-1",
+			Category: tidentitytype.TypeCategoryAgent,
+			Handle:   "tools",
+			OUID:     "ou-1",
+		},
+	)
 
 	suite.Error(err)
 	suite.NotErrorIs(err, errAgentTypeExistsInOU)

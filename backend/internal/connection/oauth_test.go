@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/idp"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/idp/idpmock"
@@ -83,7 +82,7 @@ func (s *OAuthTestSuite) TestGetMasksSecret() {
 			ID:   "o-1",
 			Name: "Acme OAuth2",
 			Type: providers.IDPTypeOAuth,
-			Properties: []cmodels.Property{
+			Properties: []providers.Property{
 				mustProperty(s.T(), idp.PropClientSecret, "s3cret", true),
 				mustProperty(s.T(), idp.PropUserInfoEndpoint, "https://acme/userinfo", false),
 			},

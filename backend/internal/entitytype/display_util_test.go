@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/assert"
@@ -21,29 +22,41 @@ func TestResolveDisplayAttributePaths(t *testing.T) {
 	logger := log.GetLogger()
 
 	t.Run("NoServiceOrTypes", func(t *testing.T) {
-		assert.Nil(t, ResolveDisplayAttributePaths(ctx, TypeCategoryAgent, []string{"default"}, nil, logger))
+		assert.Nil(
+			t,
+			ResolveDisplayAttributePaths(ctx, tidentitytype.TypeCategoryAgent, []string{"default"}, nil, logger),
+		)
 
 		svc := NewEntityTypeServiceInterfaceMock(t)
-		assert.Nil(t, ResolveDisplayAttributePaths(ctx, TypeCategoryAgent, nil, svc, logger))
-		assert.Nil(t, ResolveDisplayAttributePaths(ctx, TypeCategoryAgent, []string{"", ""}, svc, logger))
+		assert.Nil(t, ResolveDisplayAttributePaths(ctx, tidentitytype.TypeCategoryAgent, nil, svc, logger))
+		assert.Nil(t, ResolveDisplayAttributePaths(ctx, tidentitytype.TypeCategoryAgent, []string{"", ""}, svc, logger))
 	})
 
 	t.Run("ResolvesUniqueTypesInTheCategory", func(t *testing.T) {
 		svc := NewEntityTypeServiceInterfaceMock(t)
-		svc.On("GetDisplayAttributesByHandles", ctx, TypeCategoryAgent, []string{"default"}).
+		svc.On("GetDisplayAttributesByHandles", ctx, tidentitytype.TypeCategoryAgent, []string{"default"}).
 			Return(map[string]string{"default": "name"}, (*tidcommon.ServiceError)(nil)).Once()
 
-		got := ResolveDisplayAttributePaths(ctx, TypeCategoryAgent, []string{"default", "default"}, svc, logger)
+		got := ResolveDisplayAttributePaths(
+			ctx,
+			tidentitytype.TypeCategoryAgent,
+			[]string{"default", "default"},
+			svc,
+			logger,
+		)
 
 		assert.Equal(t, map[string]string{"default": "name"}, got)
 	})
 
 	t.Run("LookupFailureFallsBackToNil", func(t *testing.T) {
 		svc := NewEntityTypeServiceInterfaceMock(t)
-		svc.On("GetDisplayAttributesByHandles", ctx, TypeCategoryAgent, mock.Anything).
+		svc.On("GetDisplayAttributesByHandles", ctx, tidentitytype.TypeCategoryAgent, mock.Anything).
 			Return(map[string]string(nil), &tidcommon.InternalServerError).Once()
 
-		assert.Nil(t, ResolveDisplayAttributePaths(ctx, TypeCategoryAgent, []string{"default"}, svc, logger))
+		assert.Nil(
+			t,
+			ResolveDisplayAttributePaths(ctx, tidentitytype.TypeCategoryAgent, []string{"default"}, svc, logger),
+		)
 	})
 }
 
@@ -59,9 +72,9 @@ func TestResolveEntityDisplays(t *testing.T) {
 
 	t.Run("ResolvesEachCategoryIndependentlyWithOneLookupEach", func(t *testing.T) {
 		svc := NewEntityTypeServiceInterfaceMock(t)
-		svc.On("GetDisplayAttributesByHandles", ctx, TypeCategoryUser, []string{"shared"}).
+		svc.On("GetDisplayAttributesByHandles", ctx, tidentitytype.TypeCategoryUser, []string{"shared"}).
 			Return(map[string]string{"shared": "username"}, (*tidcommon.ServiceError)(nil)).Once()
-		svc.On("GetDisplayAttributesByHandles", ctx, TypeCategoryAgent, []string{"shared"}).
+		svc.On("GetDisplayAttributesByHandles", ctx, tidentitytype.TypeCategoryAgent, []string{"shared"}).
 			Return(map[string]string{"shared": "name"}, (*tidcommon.ServiceError)(nil)).Once()
 		another := user
 		another.ID = "u2"
@@ -73,9 +86,9 @@ func TestResolveEntityDisplays(t *testing.T) {
 
 	t.Run("FailureInOneCategoryDoesNotBlockTheOther", func(t *testing.T) {
 		svc := NewEntityTypeServiceInterfaceMock(t)
-		svc.On("GetDisplayAttributesByHandles", ctx, TypeCategoryUser, mock.Anything).
+		svc.On("GetDisplayAttributesByHandles", ctx, tidentitytype.TypeCategoryUser, mock.Anything).
 			Return(map[string]string(nil), &tidcommon.InternalServerError).Once()
-		svc.On("GetDisplayAttributesByHandles", ctx, TypeCategoryAgent, mock.Anything).
+		svc.On("GetDisplayAttributesByHandles", ctx, tidentitytype.TypeCategoryAgent, mock.Anything).
 			Return(map[string]string{"shared": "name"}, (*tidcommon.ServiceError)(nil)).Once()
 
 		got := ResolveEntityDisplays(ctx, []providers.Entity{user, agent}, svc, logger)

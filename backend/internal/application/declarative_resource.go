@@ -10,6 +10,9 @@ import (
 	"fmt"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -92,8 +95,8 @@ type applicationDeclarativeResource struct {
 	// than on the application, so no read of an application carries it. A stored Flow Secret is
 	// hashed, so an export leaves it empty and refers to it by name; only a capture, handed what a
 	// write still holds, carries the value.
-	FlowSecret      string                  `yaml:"flowSecret,omitempty" json:"flowSecret,omitempty"`
-	SharingPolicies []sharing.PolicyRequest `yaml:"sharingPolicies,omitempty" json:"sharingPolicies,omitempty"`
+	FlowSecret      string                     `yaml:"flowSecret,omitempty" json:"flowSecret,omitempty"`
+	SharingPolicies []tidsharing.PolicyRequest `yaml:"sharingPolicies,omitempty" json:"sharingPolicies,omitempty"`
 	// holdsFlowSecret records that the exported application holds a Flow Secret.
 	holdsFlowSecret bool
 }
@@ -132,7 +135,7 @@ func (e *applicationExporter) GetResourceByID(ctx context.Context, id string) (
 	if sharingErr != nil {
 		return nil, "", translateSharingError(sharingErr)
 	}
-	policies := make([]sharing.PolicyRequest, 0, len(replayable))
+	policies := make([]tidsharing.PolicyRequest, 0, len(replayable))
 	for _, r := range replayable {
 		policies = append(policies, r.Request)
 	}
@@ -159,7 +162,7 @@ func (e *applicationExporter) holdsFlowSecret(ctx context.Context, app *provider
 	if svcErr != nil {
 		return false, svcErr
 	}
-	if !isFlowSecretEligible(model.ApplicationType(app.Type), oauthConfig) {
+	if !isFlowSecretEligible(tidapplication.ApplicationType(app.Type), oauthConfig) {
 		return false, nil
 	}
 	held, err := e.entityService.GetCredentialsByType(ctx, app.ID, fieldFlowSecret)
@@ -177,7 +180,7 @@ func (e *applicationExporter) holdsFlowSecret(ctx context.Context, app *provider
 // ValidateResource validates an application resource.
 func (e *applicationExporter) ValidateResource(ctx context.Context,
 	resource interface{}, id string, logger *log.Logger,
-) (string, *declarativeresource.ExportError) {
+) (string, *tidservices.ExportError) {
 	app, ok := applicationOf(resource)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(resourceTypeApplication, id)
@@ -255,14 +258,14 @@ func makeAppInboundParser(appService ApplicationServiceInterface) func([]byte) (
 
 // parseToApplicationDTO unmarshals YAML bytes into an ApplicationDTO.
 // Handle fields (ou_handle) are preserved in the DTO for the service layer to resolve.
-func parseToApplicationDTO(data []byte) (*model.ApplicationDTO, error) {
+func parseToApplicationDTO(data []byte) (*tidapplication.ApplicationDTO, error) {
 	var appRequest model.ApplicationRequestWithID
 	err := yaml.Unmarshal(data, &appRequest)
 	if err != nil {
 		return nil, err
 	}
 
-	appDTO := model.ApplicationDTO{
+	appDTO := tidapplication.ApplicationDTO{
 		ID:          appRequest.ID,
 		OUID:        appRequest.OUID,
 		OUHandle:    appRequest.OUHandle,

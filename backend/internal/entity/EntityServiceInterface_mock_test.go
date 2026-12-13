@@ -10,8 +10,9 @@ import (
 	"time"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/identitygovernance"
-	"github.com/thunder-id/thunderid/internal/sharing"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/governance"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -53,24 +54,24 @@ func (_m *EntityServiceInterfaceMock) EXPECT() *EntityServiceInterfaceMock_Expec
 }
 
 // AuthenticateEntity provides a mock function for the type EntityServiceInterfaceMock
-func (_mock *EntityServiceInterfaceMock) AuthenticateEntity(ctx context.Context, identifiers map[string]interface{}, credentials map[string]interface{}) (*AuthenticateResult, string, error) {
+func (_mock *EntityServiceInterfaceMock) AuthenticateEntity(ctx context.Context, identifiers map[string]interface{}, credentials map[string]interface{}) (*entity.AuthenticateResult, string, error) {
 	ret := _mock.Called(ctx, identifiers, credentials)
 
 	if len(ret) == 0 {
 		panic("no return value specified for AuthenticateEntity")
 	}
 
-	var r0 *AuthenticateResult
+	var r0 *entity.AuthenticateResult
 	var r1 string
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, map[string]interface{}, map[string]interface{}) (*AuthenticateResult, string, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, map[string]interface{}, map[string]interface{}) (*entity.AuthenticateResult, string, error)); ok {
 		return returnFunc(ctx, identifiers, credentials)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, map[string]interface{}, map[string]interface{}) *AuthenticateResult); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, map[string]interface{}, map[string]interface{}) *entity.AuthenticateResult); ok {
 		r0 = returnFunc(ctx, identifiers, credentials)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*AuthenticateResult)
+			r0 = ret.Get(0).(*entity.AuthenticateResult)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, map[string]interface{}, map[string]interface{}) string); ok {
@@ -122,35 +123,35 @@ func (_c *EntityServiceInterfaceMock_AuthenticateEntity_Call) Run(run func(ctx c
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_AuthenticateEntity_Call) Return(authenticateResult *AuthenticateResult, s string, err error) *EntityServiceInterfaceMock_AuthenticateEntity_Call {
+func (_c *EntityServiceInterfaceMock_AuthenticateEntity_Call) Return(authenticateResult *entity.AuthenticateResult, s string, err error) *EntityServiceInterfaceMock_AuthenticateEntity_Call {
 	_c.Call.Return(authenticateResult, s, err)
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_AuthenticateEntity_Call) RunAndReturn(run func(ctx context.Context, identifiers map[string]interface{}, credentials map[string]interface{}) (*AuthenticateResult, string, error)) *EntityServiceInterfaceMock_AuthenticateEntity_Call {
+func (_c *EntityServiceInterfaceMock_AuthenticateEntity_Call) RunAndReturn(run func(ctx context.Context, identifiers map[string]interface{}, credentials map[string]interface{}) (*entity.AuthenticateResult, string, error)) *EntityServiceInterfaceMock_AuthenticateEntity_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // AuthenticateEntityByID provides a mock function for the type EntityServiceInterfaceMock
-func (_mock *EntityServiceInterfaceMock) AuthenticateEntityByID(ctx context.Context, entityID string, credentials map[string]interface{}) (*AuthenticateResult, string, error) {
+func (_mock *EntityServiceInterfaceMock) AuthenticateEntityByID(ctx context.Context, entityID string, credentials map[string]interface{}) (*entity.AuthenticateResult, string, error) {
 	ret := _mock.Called(ctx, entityID, credentials)
 
 	if len(ret) == 0 {
 		panic("no return value specified for AuthenticateEntityByID")
 	}
 
-	var r0 *AuthenticateResult
+	var r0 *entity.AuthenticateResult
 	var r1 string
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, map[string]interface{}) (*AuthenticateResult, string, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, map[string]interface{}) (*entity.AuthenticateResult, string, error)); ok {
 		return returnFunc(ctx, entityID, credentials)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, map[string]interface{}) *AuthenticateResult); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, map[string]interface{}) *entity.AuthenticateResult); ok {
 		r0 = returnFunc(ctx, entityID, credentials)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*AuthenticateResult)
+			r0 = ret.Get(0).(*entity.AuthenticateResult)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, map[string]interface{}) string); ok {
@@ -202,12 +203,12 @@ func (_c *EntityServiceInterfaceMock_AuthenticateEntityByID_Call) Run(run func(c
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_AuthenticateEntityByID_Call) Return(authenticateResult *AuthenticateResult, s string, err error) *EntityServiceInterfaceMock_AuthenticateEntityByID_Call {
+func (_c *EntityServiceInterfaceMock_AuthenticateEntityByID_Call) Return(authenticateResult *entity.AuthenticateResult, s string, err error) *EntityServiceInterfaceMock_AuthenticateEntityByID_Call {
 	_c.Call.Return(authenticateResult, s, err)
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_AuthenticateEntityByID_Call) RunAndReturn(run func(ctx context.Context, entityID string, credentials map[string]interface{}) (*AuthenticateResult, string, error)) *EntityServiceInterfaceMock_AuthenticateEntityByID_Call {
+func (_c *EntityServiceInterfaceMock_AuthenticateEntityByID_Call) RunAndReturn(run func(ctx context.Context, entityID string, credentials map[string]interface{}) (*entity.AuthenticateResult, string, error)) *EntityServiceInterfaceMock_AuthenticateEntityByID_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -486,7 +487,7 @@ func (_c *EntityServiceInterfaceMock_ClearOwnerSuspension_Call) RunAndReturn(run
 }
 
 // ClearSuspension provides a mock function for the type EntityServiceInterfaceMock
-func (_mock *EntityServiceInterfaceMock) ClearSuspension(ctx context.Context, entityID string, hold *identitygovernance.AccountHold, suspendedAt string) (bool, error) {
+func (_mock *EntityServiceInterfaceMock) ClearSuspension(ctx context.Context, entityID string, hold *governance.AccountHold, suspendedAt string) (bool, error) {
 	ret := _mock.Called(ctx, entityID, hold, suspendedAt)
 
 	if len(ret) == 0 {
@@ -495,15 +496,15 @@ func (_mock *EntityServiceInterfaceMock) ClearSuspension(ctx context.Context, en
 
 	var r0 bool
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *identitygovernance.AccountHold, string) (bool, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *governance.AccountHold, string) (bool, error)); ok {
 		return returnFunc(ctx, entityID, hold, suspendedAt)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *identitygovernance.AccountHold, string) bool); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *governance.AccountHold, string) bool); ok {
 		r0 = returnFunc(ctx, entityID, hold, suspendedAt)
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *identitygovernance.AccountHold, string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *governance.AccountHold, string) error); ok {
 		r1 = returnFunc(ctx, entityID, hold, suspendedAt)
 	} else {
 		r1 = ret.Error(1)
@@ -519,13 +520,13 @@ type EntityServiceInterfaceMock_ClearSuspension_Call struct {
 // ClearSuspension is a helper method to define mock.On call
 //   - ctx context.Context
 //   - entityID string
-//   - hold *identitygovernance.AccountHold
+//   - hold *governance.AccountHold
 //   - suspendedAt string
 func (_e *EntityServiceInterfaceMock_Expecter) ClearSuspension(ctx any, entityID any, hold any, suspendedAt any) *EntityServiceInterfaceMock_ClearSuspension_Call {
 	return &EntityServiceInterfaceMock_ClearSuspension_Call{Call: _e.mock.On("ClearSuspension", ctx, entityID, hold, suspendedAt)}
 }
 
-func (_c *EntityServiceInterfaceMock_ClearSuspension_Call) Run(run func(ctx context.Context, entityID string, hold *identitygovernance.AccountHold, suspendedAt string)) *EntityServiceInterfaceMock_ClearSuspension_Call {
+func (_c *EntityServiceInterfaceMock_ClearSuspension_Call) Run(run func(ctx context.Context, entityID string, hold *governance.AccountHold, suspendedAt string)) *EntityServiceInterfaceMock_ClearSuspension_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -535,9 +536,9 @@ func (_c *EntityServiceInterfaceMock_ClearSuspension_Call) Run(run func(ctx cont
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 *identitygovernance.AccountHold
+		var arg2 *governance.AccountHold
 		if args[2] != nil {
-			arg2 = args[2].(*identitygovernance.AccountHold)
+			arg2 = args[2].(*governance.AccountHold)
 		}
 		var arg3 string
 		if args[3] != nil {
@@ -558,14 +559,14 @@ func (_c *EntityServiceInterfaceMock_ClearSuspension_Call) Return(b bool, err er
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_ClearSuspension_Call) RunAndReturn(run func(ctx context.Context, entityID string, hold *identitygovernance.AccountHold, suspendedAt string) (bool, error)) *EntityServiceInterfaceMock_ClearSuspension_Call {
+func (_c *EntityServiceInterfaceMock_ClearSuspension_Call) RunAndReturn(run func(ctx context.Context, entityID string, hold *governance.AccountHold, suspendedAt string) (bool, error)) *EntityServiceInterfaceMock_ClearSuspension_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // CreateEntity provides a mock function for the type EntityServiceInterfaceMock
-func (_mock *EntityServiceInterfaceMock) CreateEntity(ctx context.Context, entity *providers.Entity, systemCredentials json.RawMessage, link *providers.LinkedAccount) (*providers.Entity, error) {
-	ret := _mock.Called(ctx, entity, systemCredentials, link)
+func (_mock *EntityServiceInterfaceMock) CreateEntity(ctx context.Context, entity1 *providers.Entity, systemCredentials json.RawMessage, link *providers.LinkedAccount) (*providers.Entity, error) {
+	ret := _mock.Called(ctx, entity1, systemCredentials, link)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateEntity")
@@ -574,17 +575,17 @@ func (_mock *EntityServiceInterfaceMock) CreateEntity(ctx context.Context, entit
 	var r0 *providers.Entity
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, *providers.Entity, json.RawMessage, *providers.LinkedAccount) (*providers.Entity, error)); ok {
-		return returnFunc(ctx, entity, systemCredentials, link)
+		return returnFunc(ctx, entity1, systemCredentials, link)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, *providers.Entity, json.RawMessage, *providers.LinkedAccount) *providers.Entity); ok {
-		r0 = returnFunc(ctx, entity, systemCredentials, link)
+		r0 = returnFunc(ctx, entity1, systemCredentials, link)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*providers.Entity)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, *providers.Entity, json.RawMessage, *providers.LinkedAccount) error); ok {
-		r1 = returnFunc(ctx, entity, systemCredentials, link)
+		r1 = returnFunc(ctx, entity1, systemCredentials, link)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -598,14 +599,14 @@ type EntityServiceInterfaceMock_CreateEntity_Call struct {
 
 // CreateEntity is a helper method to define mock.On call
 //   - ctx context.Context
-//   - entity *providers.Entity
+//   - entity1 *providers.Entity
 //   - systemCredentials json.RawMessage
 //   - link *providers.LinkedAccount
-func (_e *EntityServiceInterfaceMock_Expecter) CreateEntity(ctx any, entity any, systemCredentials any, link any) *EntityServiceInterfaceMock_CreateEntity_Call {
-	return &EntityServiceInterfaceMock_CreateEntity_Call{Call: _e.mock.On("CreateEntity", ctx, entity, systemCredentials, link)}
+func (_e *EntityServiceInterfaceMock_Expecter) CreateEntity(ctx any, entity1 any, systemCredentials any, link any) *EntityServiceInterfaceMock_CreateEntity_Call {
+	return &EntityServiceInterfaceMock_CreateEntity_Call{Call: _e.mock.On("CreateEntity", ctx, entity1, systemCredentials, link)}
 }
 
-func (_c *EntityServiceInterfaceMock_CreateEntity_Call) Run(run func(ctx context.Context, entity *providers.Entity, systemCredentials json.RawMessage, link *providers.LinkedAccount)) *EntityServiceInterfaceMock_CreateEntity_Call {
+func (_c *EntityServiceInterfaceMock_CreateEntity_Call) Run(run func(ctx context.Context, entity1 *providers.Entity, systemCredentials json.RawMessage, link *providers.LinkedAccount)) *EntityServiceInterfaceMock_CreateEntity_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -633,12 +634,12 @@ func (_c *EntityServiceInterfaceMock_CreateEntity_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_CreateEntity_Call) Return(entity1 *providers.Entity, err error) *EntityServiceInterfaceMock_CreateEntity_Call {
-	_c.Call.Return(entity1, err)
+func (_c *EntityServiceInterfaceMock_CreateEntity_Call) Return(entity11 *providers.Entity, err error) *EntityServiceInterfaceMock_CreateEntity_Call {
+	_c.Call.Return(entity11, err)
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_CreateEntity_Call) RunAndReturn(run func(ctx context.Context, entity *providers.Entity, systemCredentials json.RawMessage, link *providers.LinkedAccount) (*providers.Entity, error)) *EntityServiceInterfaceMock_CreateEntity_Call {
+func (_c *EntityServiceInterfaceMock_CreateEntity_Call) RunAndReturn(run func(ctx context.Context, entity1 *providers.Entity, systemCredentials json.RawMessage, link *providers.LinkedAccount) (*providers.Entity, error)) *EntityServiceInterfaceMock_CreateEntity_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -775,7 +776,7 @@ func (_c *EntityServiceInterfaceMock_EntityOUs_Call) RunAndReturn(run func(ctx c
 }
 
 // FormLock provides a mock function for the type EntityServiceInterfaceMock
-func (_mock *EntityServiceInterfaceMock) FormLock(ctx context.Context, entityID string, method providers.AuthenticationMethod, observed identitygovernance.LockEntry, episode identitygovernance.LockEpisode, now time.Time) (bool, error) {
+func (_mock *EntityServiceInterfaceMock) FormLock(ctx context.Context, entityID string, method providers.AuthenticationMethod, observed governance.LockEntry, episode governance.LockEpisode, now time.Time) (bool, error) {
 	ret := _mock.Called(ctx, entityID, method, observed, episode, now)
 
 	if len(ret) == 0 {
@@ -784,15 +785,15 @@ func (_mock *EntityServiceInterfaceMock) FormLock(ctx context.Context, entityID 
 
 	var r0 bool
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AuthenticationMethod, identitygovernance.LockEntry, identitygovernance.LockEpisode, time.Time) (bool, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AuthenticationMethod, governance.LockEntry, governance.LockEpisode, time.Time) (bool, error)); ok {
 		return returnFunc(ctx, entityID, method, observed, episode, now)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AuthenticationMethod, identitygovernance.LockEntry, identitygovernance.LockEpisode, time.Time) bool); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AuthenticationMethod, governance.LockEntry, governance.LockEpisode, time.Time) bool); ok {
 		r0 = returnFunc(ctx, entityID, method, observed, episode, now)
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, providers.AuthenticationMethod, identitygovernance.LockEntry, identitygovernance.LockEpisode, time.Time) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, providers.AuthenticationMethod, governance.LockEntry, governance.LockEpisode, time.Time) error); ok {
 		r1 = returnFunc(ctx, entityID, method, observed, episode, now)
 	} else {
 		r1 = ret.Error(1)
@@ -809,14 +810,14 @@ type EntityServiceInterfaceMock_FormLock_Call struct {
 //   - ctx context.Context
 //   - entityID string
 //   - method providers.AuthenticationMethod
-//   - observed identitygovernance.LockEntry
-//   - episode identitygovernance.LockEpisode
+//   - observed governance.LockEntry
+//   - episode governance.LockEpisode
 //   - now time.Time
 func (_e *EntityServiceInterfaceMock_Expecter) FormLock(ctx any, entityID any, method any, observed any, episode any, now any) *EntityServiceInterfaceMock_FormLock_Call {
 	return &EntityServiceInterfaceMock_FormLock_Call{Call: _e.mock.On("FormLock", ctx, entityID, method, observed, episode, now)}
 }
 
-func (_c *EntityServiceInterfaceMock_FormLock_Call) Run(run func(ctx context.Context, entityID string, method providers.AuthenticationMethod, observed identitygovernance.LockEntry, episode identitygovernance.LockEpisode, now time.Time)) *EntityServiceInterfaceMock_FormLock_Call {
+func (_c *EntityServiceInterfaceMock_FormLock_Call) Run(run func(ctx context.Context, entityID string, method providers.AuthenticationMethod, observed governance.LockEntry, episode governance.LockEpisode, now time.Time)) *EntityServiceInterfaceMock_FormLock_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -830,13 +831,13 @@ func (_c *EntityServiceInterfaceMock_FormLock_Call) Run(run func(ctx context.Con
 		if args[2] != nil {
 			arg2 = args[2].(providers.AuthenticationMethod)
 		}
-		var arg3 identitygovernance.LockEntry
+		var arg3 governance.LockEntry
 		if args[3] != nil {
-			arg3 = args[3].(identitygovernance.LockEntry)
+			arg3 = args[3].(governance.LockEntry)
 		}
-		var arg4 identitygovernance.LockEpisode
+		var arg4 governance.LockEpisode
 		if args[4] != nil {
-			arg4 = args[4].(identitygovernance.LockEpisode)
+			arg4 = args[4].(governance.LockEpisode)
 		}
 		var arg5 time.Time
 		if args[5] != nil {
@@ -859,29 +860,29 @@ func (_c *EntityServiceInterfaceMock_FormLock_Call) Return(b bool, err error) *E
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_FormLock_Call) RunAndReturn(run func(ctx context.Context, entityID string, method providers.AuthenticationMethod, observed identitygovernance.LockEntry, episode identitygovernance.LockEpisode, now time.Time) (bool, error)) *EntityServiceInterfaceMock_FormLock_Call {
+func (_c *EntityServiceInterfaceMock_FormLock_Call) RunAndReturn(run func(ctx context.Context, entityID string, method providers.AuthenticationMethod, observed governance.LockEntry, episode governance.LockEpisode, now time.Time) (bool, error)) *EntityServiceInterfaceMock_FormLock_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetCredentialsByType provides a mock function for the type EntityServiceInterfaceMock
-func (_mock *EntityServiceInterfaceMock) GetCredentialsByType(ctx context.Context, entityID string, credType string) ([]StoredCredential, error) {
+func (_mock *EntityServiceInterfaceMock) GetCredentialsByType(ctx context.Context, entityID string, credType string) ([]entity.StoredCredential, error) {
 	ret := _mock.Called(ctx, entityID, credType)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetCredentialsByType")
 	}
 
-	var r0 []StoredCredential
+	var r0 []entity.StoredCredential
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]StoredCredential, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]entity.StoredCredential, error)); ok {
 		return returnFunc(ctx, entityID, credType)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []StoredCredential); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []entity.StoredCredential); ok {
 		r0 = returnFunc(ctx, entityID, credType)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]StoredCredential)
+			r0 = ret.Get(0).([]entity.StoredCredential)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
@@ -928,12 +929,12 @@ func (_c *EntityServiceInterfaceMock_GetCredentialsByType_Call) Run(run func(ctx
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_GetCredentialsByType_Call) Return(storedCredentials []StoredCredential, err error) *EntityServiceInterfaceMock_GetCredentialsByType_Call {
+func (_c *EntityServiceInterfaceMock_GetCredentialsByType_Call) Return(storedCredentials []entity.StoredCredential, err error) *EntityServiceInterfaceMock_GetCredentialsByType_Call {
 	_c.Call.Return(storedCredentials, err)
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_GetCredentialsByType_Call) RunAndReturn(run func(ctx context.Context, entityID string, credType string) ([]StoredCredential, error)) *EntityServiceInterfaceMock_GetCredentialsByType_Call {
+func (_c *EntityServiceInterfaceMock_GetCredentialsByType_Call) RunAndReturn(run func(ctx context.Context, entityID string, credType string) ([]entity.StoredCredential, error)) *EntityServiceInterfaceMock_GetCredentialsByType_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1144,8 +1145,8 @@ func (_c *EntityServiceInterfaceMock_GetEntity_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_GetEntity_Call) Return(entity *providers.Entity, err error) *EntityServiceInterfaceMock_GetEntity_Call {
-	_c.Call.Return(entity, err)
+func (_c *EntityServiceInterfaceMock_GetEntity_Call) Return(entity1 *providers.Entity, err error) *EntityServiceInterfaceMock_GetEntity_Call {
+	_c.Call.Return(entity1, err)
 	return _c
 }
 
@@ -1505,7 +1506,7 @@ func (_c *EntityServiceInterfaceMock_GetEntityListByProject_Call) RunAndReturn(r
 }
 
 // GetEntityListBySystemAttributes provides a mock function for the type EntityServiceInterfaceMock
-func (_mock *EntityServiceInterfaceMock) GetEntityListBySystemAttributes(ctx context.Context, category providers.EntityCategory, sysQuery SystemAttributeQuery, limit int, offset int) ([]providers.Entity, error) {
+func (_mock *EntityServiceInterfaceMock) GetEntityListBySystemAttributes(ctx context.Context, category providers.EntityCategory, sysQuery entity.SystemAttributeQuery, limit int, offset int) ([]providers.Entity, error) {
 	ret := _mock.Called(ctx, category, sysQuery, limit, offset)
 
 	if len(ret) == 0 {
@@ -1514,17 +1515,17 @@ func (_mock *EntityServiceInterfaceMock) GetEntityListBySystemAttributes(ctx con
 
 	var r0 []providers.Entity
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, SystemAttributeQuery, int, int) ([]providers.Entity, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, entity.SystemAttributeQuery, int, int) ([]providers.Entity, error)); ok {
 		return returnFunc(ctx, category, sysQuery, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, SystemAttributeQuery, int, int) []providers.Entity); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, entity.SystemAttributeQuery, int, int) []providers.Entity); ok {
 		r0 = returnFunc(ctx, category, sysQuery, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]providers.Entity)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, providers.EntityCategory, SystemAttributeQuery, int, int) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, providers.EntityCategory, entity.SystemAttributeQuery, int, int) error); ok {
 		r1 = returnFunc(ctx, category, sysQuery, limit, offset)
 	} else {
 		r1 = ret.Error(1)
@@ -1540,14 +1541,14 @@ type EntityServiceInterfaceMock_GetEntityListBySystemAttributes_Call struct {
 // GetEntityListBySystemAttributes is a helper method to define mock.On call
 //   - ctx context.Context
 //   - category providers.EntityCategory
-//   - sysQuery SystemAttributeQuery
+//   - sysQuery entity.SystemAttributeQuery
 //   - limit int
 //   - offset int
 func (_e *EntityServiceInterfaceMock_Expecter) GetEntityListBySystemAttributes(ctx any, category any, sysQuery any, limit any, offset any) *EntityServiceInterfaceMock_GetEntityListBySystemAttributes_Call {
 	return &EntityServiceInterfaceMock_GetEntityListBySystemAttributes_Call{Call: _e.mock.On("GetEntityListBySystemAttributes", ctx, category, sysQuery, limit, offset)}
 }
 
-func (_c *EntityServiceInterfaceMock_GetEntityListBySystemAttributes_Call) Run(run func(ctx context.Context, category providers.EntityCategory, sysQuery SystemAttributeQuery, limit int, offset int)) *EntityServiceInterfaceMock_GetEntityListBySystemAttributes_Call {
+func (_c *EntityServiceInterfaceMock_GetEntityListBySystemAttributes_Call) Run(run func(ctx context.Context, category providers.EntityCategory, sysQuery entity.SystemAttributeQuery, limit int, offset int)) *EntityServiceInterfaceMock_GetEntityListBySystemAttributes_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1557,9 +1558,9 @@ func (_c *EntityServiceInterfaceMock_GetEntityListBySystemAttributes_Call) Run(r
 		if args[1] != nil {
 			arg1 = args[1].(providers.EntityCategory)
 		}
-		var arg2 SystemAttributeQuery
+		var arg2 entity.SystemAttributeQuery
 		if args[2] != nil {
-			arg2 = args[2].(SystemAttributeQuery)
+			arg2 = args[2].(entity.SystemAttributeQuery)
 		}
 		var arg3 int
 		if args[3] != nil {
@@ -1585,13 +1586,13 @@ func (_c *EntityServiceInterfaceMock_GetEntityListBySystemAttributes_Call) Retur
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_GetEntityListBySystemAttributes_Call) RunAndReturn(run func(ctx context.Context, category providers.EntityCategory, sysQuery SystemAttributeQuery, limit int, offset int) ([]providers.Entity, error)) *EntityServiceInterfaceMock_GetEntityListBySystemAttributes_Call {
+func (_c *EntityServiceInterfaceMock_GetEntityListBySystemAttributes_Call) RunAndReturn(run func(ctx context.Context, category providers.EntityCategory, sysQuery entity.SystemAttributeQuery, limit int, offset int) ([]providers.Entity, error)) *EntityServiceInterfaceMock_GetEntityListBySystemAttributes_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetEntityListBySystemAttributesAndOUIDs provides a mock function for the type EntityServiceInterfaceMock
-func (_mock *EntityServiceInterfaceMock) GetEntityListBySystemAttributesAndOUIDs(ctx context.Context, category providers.EntityCategory, sysQuery SystemAttributeQuery, ouIDs []string, limit int, offset int) ([]providers.Entity, error) {
+func (_mock *EntityServiceInterfaceMock) GetEntityListBySystemAttributesAndOUIDs(ctx context.Context, category providers.EntityCategory, sysQuery entity.SystemAttributeQuery, ouIDs []string, limit int, offset int) ([]providers.Entity, error) {
 	ret := _mock.Called(ctx, category, sysQuery, ouIDs, limit, offset)
 
 	if len(ret) == 0 {
@@ -1600,17 +1601,17 @@ func (_mock *EntityServiceInterfaceMock) GetEntityListBySystemAttributesAndOUIDs
 
 	var r0 []providers.Entity
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, SystemAttributeQuery, []string, int, int) ([]providers.Entity, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, entity.SystemAttributeQuery, []string, int, int) ([]providers.Entity, error)); ok {
 		return returnFunc(ctx, category, sysQuery, ouIDs, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, SystemAttributeQuery, []string, int, int) []providers.Entity); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, entity.SystemAttributeQuery, []string, int, int) []providers.Entity); ok {
 		r0 = returnFunc(ctx, category, sysQuery, ouIDs, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]providers.Entity)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, providers.EntityCategory, SystemAttributeQuery, []string, int, int) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, providers.EntityCategory, entity.SystemAttributeQuery, []string, int, int) error); ok {
 		r1 = returnFunc(ctx, category, sysQuery, ouIDs, limit, offset)
 	} else {
 		r1 = ret.Error(1)
@@ -1626,7 +1627,7 @@ type EntityServiceInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call str
 // GetEntityListBySystemAttributesAndOUIDs is a helper method to define mock.On call
 //   - ctx context.Context
 //   - category providers.EntityCategory
-//   - sysQuery SystemAttributeQuery
+//   - sysQuery entity.SystemAttributeQuery
 //   - ouIDs []string
 //   - limit int
 //   - offset int
@@ -1634,7 +1635,7 @@ func (_e *EntityServiceInterfaceMock_Expecter) GetEntityListBySystemAttributesAn
 	return &EntityServiceInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call{Call: _e.mock.On("GetEntityListBySystemAttributesAndOUIDs", ctx, category, sysQuery, ouIDs, limit, offset)}
 }
 
-func (_c *EntityServiceInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call) Run(run func(ctx context.Context, category providers.EntityCategory, sysQuery SystemAttributeQuery, ouIDs []string, limit int, offset int)) *EntityServiceInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call {
+func (_c *EntityServiceInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call) Run(run func(ctx context.Context, category providers.EntityCategory, sysQuery entity.SystemAttributeQuery, ouIDs []string, limit int, offset int)) *EntityServiceInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1644,9 +1645,9 @@ func (_c *EntityServiceInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Cal
 		if args[1] != nil {
 			arg1 = args[1].(providers.EntityCategory)
 		}
-		var arg2 SystemAttributeQuery
+		var arg2 entity.SystemAttributeQuery
 		if args[2] != nil {
-			arg2 = args[2].(SystemAttributeQuery)
+			arg2 = args[2].(entity.SystemAttributeQuery)
 		}
 		var arg3 []string
 		if args[3] != nil {
@@ -1677,7 +1678,7 @@ func (_c *EntityServiceInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Cal
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call) RunAndReturn(run func(ctx context.Context, category providers.EntityCategory, sysQuery SystemAttributeQuery, ouIDs []string, limit int, offset int) ([]providers.Entity, error)) *EntityServiceInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call {
+func (_c *EntityServiceInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call) RunAndReturn(run func(ctx context.Context, category providers.EntityCategory, sysQuery entity.SystemAttributeQuery, ouIDs []string, limit int, offset int) ([]providers.Entity, error)) *EntityServiceInterfaceMock_GetEntityListBySystemAttributesAndOUIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1991,7 +1992,7 @@ func (_c *EntityServiceInterfaceMock_GetEntityListCountByProject_Call) RunAndRet
 }
 
 // GetEntityListCountBySystemAttributes provides a mock function for the type EntityServiceInterfaceMock
-func (_mock *EntityServiceInterfaceMock) GetEntityListCountBySystemAttributes(ctx context.Context, category providers.EntityCategory, sysQuery SystemAttributeQuery) (int, error) {
+func (_mock *EntityServiceInterfaceMock) GetEntityListCountBySystemAttributes(ctx context.Context, category providers.EntityCategory, sysQuery entity.SystemAttributeQuery) (int, error) {
 	ret := _mock.Called(ctx, category, sysQuery)
 
 	if len(ret) == 0 {
@@ -2000,15 +2001,15 @@ func (_mock *EntityServiceInterfaceMock) GetEntityListCountBySystemAttributes(ct
 
 	var r0 int
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, SystemAttributeQuery) (int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, entity.SystemAttributeQuery) (int, error)); ok {
 		return returnFunc(ctx, category, sysQuery)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, SystemAttributeQuery) int); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, entity.SystemAttributeQuery) int); ok {
 		r0 = returnFunc(ctx, category, sysQuery)
 	} else {
 		r0 = ret.Get(0).(int)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, providers.EntityCategory, SystemAttributeQuery) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, providers.EntityCategory, entity.SystemAttributeQuery) error); ok {
 		r1 = returnFunc(ctx, category, sysQuery)
 	} else {
 		r1 = ret.Error(1)
@@ -2024,12 +2025,12 @@ type EntityServiceInterfaceMock_GetEntityListCountBySystemAttributes_Call struct
 // GetEntityListCountBySystemAttributes is a helper method to define mock.On call
 //   - ctx context.Context
 //   - category providers.EntityCategory
-//   - sysQuery SystemAttributeQuery
+//   - sysQuery entity.SystemAttributeQuery
 func (_e *EntityServiceInterfaceMock_Expecter) GetEntityListCountBySystemAttributes(ctx any, category any, sysQuery any) *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributes_Call {
 	return &EntityServiceInterfaceMock_GetEntityListCountBySystemAttributes_Call{Call: _e.mock.On("GetEntityListCountBySystemAttributes", ctx, category, sysQuery)}
 }
 
-func (_c *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributes_Call) Run(run func(ctx context.Context, category providers.EntityCategory, sysQuery SystemAttributeQuery)) *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributes_Call {
+func (_c *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributes_Call) Run(run func(ctx context.Context, category providers.EntityCategory, sysQuery entity.SystemAttributeQuery)) *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributes_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -2039,9 +2040,9 @@ func (_c *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributes_Call) 
 		if args[1] != nil {
 			arg1 = args[1].(providers.EntityCategory)
 		}
-		var arg2 SystemAttributeQuery
+		var arg2 entity.SystemAttributeQuery
 		if args[2] != nil {
-			arg2 = args[2].(SystemAttributeQuery)
+			arg2 = args[2].(entity.SystemAttributeQuery)
 		}
 		run(
 			arg0,
@@ -2057,13 +2058,13 @@ func (_c *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributes_Call) 
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributes_Call) RunAndReturn(run func(ctx context.Context, category providers.EntityCategory, sysQuery SystemAttributeQuery) (int, error)) *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributes_Call {
+func (_c *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributes_Call) RunAndReturn(run func(ctx context.Context, category providers.EntityCategory, sysQuery entity.SystemAttributeQuery) (int, error)) *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributes_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetEntityListCountBySystemAttributesAndOUIDs provides a mock function for the type EntityServiceInterfaceMock
-func (_mock *EntityServiceInterfaceMock) GetEntityListCountBySystemAttributesAndOUIDs(ctx context.Context, category providers.EntityCategory, sysQuery SystemAttributeQuery, ouIDs []string) (int, error) {
+func (_mock *EntityServiceInterfaceMock) GetEntityListCountBySystemAttributesAndOUIDs(ctx context.Context, category providers.EntityCategory, sysQuery entity.SystemAttributeQuery, ouIDs []string) (int, error) {
 	ret := _mock.Called(ctx, category, sysQuery, ouIDs)
 
 	if len(ret) == 0 {
@@ -2072,15 +2073,15 @@ func (_mock *EntityServiceInterfaceMock) GetEntityListCountBySystemAttributesAnd
 
 	var r0 int
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, SystemAttributeQuery, []string) (int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, entity.SystemAttributeQuery, []string) (int, error)); ok {
 		return returnFunc(ctx, category, sysQuery, ouIDs)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, SystemAttributeQuery, []string) int); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, entity.SystemAttributeQuery, []string) int); ok {
 		r0 = returnFunc(ctx, category, sysQuery, ouIDs)
 	} else {
 		r0 = ret.Get(0).(int)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, providers.EntityCategory, SystemAttributeQuery, []string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, providers.EntityCategory, entity.SystemAttributeQuery, []string) error); ok {
 		r1 = returnFunc(ctx, category, sysQuery, ouIDs)
 	} else {
 		r1 = ret.Error(1)
@@ -2096,13 +2097,13 @@ type EntityServiceInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Cal
 // GetEntityListCountBySystemAttributesAndOUIDs is a helper method to define mock.On call
 //   - ctx context.Context
 //   - category providers.EntityCategory
-//   - sysQuery SystemAttributeQuery
+//   - sysQuery entity.SystemAttributeQuery
 //   - ouIDs []string
 func (_e *EntityServiceInterfaceMock_Expecter) GetEntityListCountBySystemAttributesAndOUIDs(ctx any, category any, sysQuery any, ouIDs any) *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call {
 	return &EntityServiceInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call{Call: _e.mock.On("GetEntityListCountBySystemAttributesAndOUIDs", ctx, category, sysQuery, ouIDs)}
 }
 
-func (_c *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call) Run(run func(ctx context.Context, category providers.EntityCategory, sysQuery SystemAttributeQuery, ouIDs []string)) *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call {
+func (_c *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call) Run(run func(ctx context.Context, category providers.EntityCategory, sysQuery entity.SystemAttributeQuery, ouIDs []string)) *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -2112,9 +2113,9 @@ func (_c *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributesAndOUID
 		if args[1] != nil {
 			arg1 = args[1].(providers.EntityCategory)
 		}
-		var arg2 SystemAttributeQuery
+		var arg2 entity.SystemAttributeQuery
 		if args[2] != nil {
-			arg2 = args[2].(SystemAttributeQuery)
+			arg2 = args[2].(entity.SystemAttributeQuery)
 		}
 		var arg3 []string
 		if args[3] != nil {
@@ -2135,32 +2136,32 @@ func (_c *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributesAndOUID
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call) RunAndReturn(run func(ctx context.Context, category providers.EntityCategory, sysQuery SystemAttributeQuery, ouIDs []string) (int, error)) *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call {
+func (_c *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call) RunAndReturn(run func(ctx context.Context, category providers.EntityCategory, sysQuery entity.SystemAttributeQuery, ouIDs []string) (int, error)) *EntityServiceInterfaceMock_GetEntityListCountBySystemAttributesAndOUIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetEntityPageInOU provides a mock function for the type EntityServiceInterfaceMock
-func (_mock *EntityServiceInterfaceMock) GetEntityPageInOU(ctx context.Context, category providers.EntityCategory, ouID string, scope OUEntityScope, limit int, offset int, filters map[string]interface{}) (*OUEntityPage, error) {
+func (_mock *EntityServiceInterfaceMock) GetEntityPageInOU(ctx context.Context, category providers.EntityCategory, ouID string, scope entity.OUEntityScope, limit int, offset int, filters map[string]interface{}) (*entity.OUEntityPage, error) {
 	ret := _mock.Called(ctx, category, ouID, scope, limit, offset, filters)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetEntityPageInOU")
 	}
 
-	var r0 *OUEntityPage
+	var r0 *entity.OUEntityPage
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, string, OUEntityScope, int, int, map[string]interface{}) (*OUEntityPage, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, string, entity.OUEntityScope, int, int, map[string]interface{}) (*entity.OUEntityPage, error)); ok {
 		return returnFunc(ctx, category, ouID, scope, limit, offset, filters)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, string, OUEntityScope, int, int, map[string]interface{}) *OUEntityPage); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, string, entity.OUEntityScope, int, int, map[string]interface{}) *entity.OUEntityPage); ok {
 		r0 = returnFunc(ctx, category, ouID, scope, limit, offset, filters)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*OUEntityPage)
+			r0 = ret.Get(0).(*entity.OUEntityPage)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, providers.EntityCategory, string, OUEntityScope, int, int, map[string]interface{}) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, providers.EntityCategory, string, entity.OUEntityScope, int, int, map[string]interface{}) error); ok {
 		r1 = returnFunc(ctx, category, ouID, scope, limit, offset, filters)
 	} else {
 		r1 = ret.Error(1)
@@ -2177,7 +2178,7 @@ type EntityServiceInterfaceMock_GetEntityPageInOU_Call struct {
 //   - ctx context.Context
 //   - category providers.EntityCategory
 //   - ouID string
-//   - scope OUEntityScope
+//   - scope entity.OUEntityScope
 //   - limit int
 //   - offset int
 //   - filters map[string]interface{}
@@ -2185,7 +2186,7 @@ func (_e *EntityServiceInterfaceMock_Expecter) GetEntityPageInOU(ctx any, catego
 	return &EntityServiceInterfaceMock_GetEntityPageInOU_Call{Call: _e.mock.On("GetEntityPageInOU", ctx, category, ouID, scope, limit, offset, filters)}
 }
 
-func (_c *EntityServiceInterfaceMock_GetEntityPageInOU_Call) Run(run func(ctx context.Context, category providers.EntityCategory, ouID string, scope OUEntityScope, limit int, offset int, filters map[string]interface{})) *EntityServiceInterfaceMock_GetEntityPageInOU_Call {
+func (_c *EntityServiceInterfaceMock_GetEntityPageInOU_Call) Run(run func(ctx context.Context, category providers.EntityCategory, ouID string, scope entity.OUEntityScope, limit int, offset int, filters map[string]interface{})) *EntityServiceInterfaceMock_GetEntityPageInOU_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -2199,9 +2200,9 @@ func (_c *EntityServiceInterfaceMock_GetEntityPageInOU_Call) Run(run func(ctx co
 		if args[2] != nil {
 			arg2 = args[2].(string)
 		}
-		var arg3 OUEntityScope
+		var arg3 entity.OUEntityScope
 		if args[3] != nil {
-			arg3 = args[3].(OUEntityScope)
+			arg3 = args[3].(entity.OUEntityScope)
 		}
 		var arg4 int
 		if args[4] != nil {
@@ -2228,12 +2229,12 @@ func (_c *EntityServiceInterfaceMock_GetEntityPageInOU_Call) Run(run func(ctx co
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_GetEntityPageInOU_Call) Return(oUEntityPage *OUEntityPage, err error) *EntityServiceInterfaceMock_GetEntityPageInOU_Call {
+func (_c *EntityServiceInterfaceMock_GetEntityPageInOU_Call) Return(oUEntityPage *entity.OUEntityPage, err error) *EntityServiceInterfaceMock_GetEntityPageInOU_Call {
 	_c.Call.Return(oUEntityPage, err)
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_GetEntityPageInOU_Call) RunAndReturn(run func(ctx context.Context, category providers.EntityCategory, ouID string, scope OUEntityScope, limit int, offset int, filters map[string]interface{}) (*OUEntityPage, error)) *EntityServiceInterfaceMock_GetEntityPageInOU_Call {
+func (_c *EntityServiceInterfaceMock_GetEntityPageInOU_Call) RunAndReturn(run func(ctx context.Context, category providers.EntityCategory, ouID string, scope entity.OUEntityScope, limit int, offset int, filters map[string]interface{}) (*entity.OUEntityPage, error)) *EntityServiceInterfaceMock_GetEntityPageInOU_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2296,8 +2297,8 @@ func (_c *EntityServiceInterfaceMock_GetEntityProfile_Call) Run(run func(ctx con
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_GetEntityProfile_Call) Return(entity *providers.Entity, err error) *EntityServiceInterfaceMock_GetEntityProfile_Call {
-	_c.Call.Return(entity, err)
+func (_c *EntityServiceInterfaceMock_GetEntityProfile_Call) Return(entity1 *providers.Entity, err error) *EntityServiceInterfaceMock_GetEntityProfile_Call {
+	_c.Call.Return(entity1, err)
 	return _c
 }
 
@@ -2307,23 +2308,23 @@ func (_c *EntityServiceInterfaceMock_GetEntityProfile_Call) RunAndReturn(run fun
 }
 
 // GetGovernedEntity provides a mock function for the type EntityServiceInterfaceMock
-func (_mock *EntityServiceInterfaceMock) GetGovernedEntity(ctx context.Context, entityID string, seedMissing bool) (*identitygovernance.GovernedEntity, error) {
+func (_mock *EntityServiceInterfaceMock) GetGovernedEntity(ctx context.Context, entityID string, seedMissing bool) (*governance.GovernedEntity, error) {
 	ret := _mock.Called(ctx, entityID, seedMissing)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetGovernedEntity")
 	}
 
-	var r0 *identitygovernance.GovernedEntity
+	var r0 *governance.GovernedEntity
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) (*identitygovernance.GovernedEntity, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) (*governance.GovernedEntity, error)); ok {
 		return returnFunc(ctx, entityID, seedMissing)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) *identitygovernance.GovernedEntity); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, bool) *governance.GovernedEntity); ok {
 		r0 = returnFunc(ctx, entityID, seedMissing)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*identitygovernance.GovernedEntity)
+			r0 = ret.Get(0).(*governance.GovernedEntity)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, bool) error); ok {
@@ -2370,12 +2371,12 @@ func (_c *EntityServiceInterfaceMock_GetGovernedEntity_Call) Run(run func(ctx co
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_GetGovernedEntity_Call) Return(governedEntity *identitygovernance.GovernedEntity, err error) *EntityServiceInterfaceMock_GetGovernedEntity_Call {
+func (_c *EntityServiceInterfaceMock_GetGovernedEntity_Call) Return(governedEntity *governance.GovernedEntity, err error) *EntityServiceInterfaceMock_GetGovernedEntity_Call {
 	_c.Call.Return(governedEntity, err)
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_GetGovernedEntity_Call) RunAndReturn(run func(ctx context.Context, entityID string, seedMissing bool) (*identitygovernance.GovernedEntity, error)) *EntityServiceInterfaceMock_GetGovernedEntity_Call {
+func (_c *EntityServiceInterfaceMock_GetGovernedEntity_Call) RunAndReturn(run func(ctx context.Context, entityID string, seedMissing bool) (*governance.GovernedEntity, error)) *EntityServiceInterfaceMock_GetGovernedEntity_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2853,23 +2854,23 @@ func (_c *EntityServiceInterfaceMock_IdentifyEntity_Call) RunAndReturn(run func(
 }
 
 // IncrementFailure provides a mock function for the type EntityServiceInterfaceMock
-func (_mock *EntityServiceInterfaceMock) IncrementFailure(ctx context.Context, entityID string, method providers.AuthenticationMethod, now time.Time, windowStart time.Time) (identitygovernance.LockEntry, bool, error) {
+func (_mock *EntityServiceInterfaceMock) IncrementFailure(ctx context.Context, entityID string, method providers.AuthenticationMethod, now time.Time, windowStart time.Time) (governance.LockEntry, bool, error) {
 	ret := _mock.Called(ctx, entityID, method, now, windowStart)
 
 	if len(ret) == 0 {
 		panic("no return value specified for IncrementFailure")
 	}
 
-	var r0 identitygovernance.LockEntry
+	var r0 governance.LockEntry
 	var r1 bool
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AuthenticationMethod, time.Time, time.Time) (identitygovernance.LockEntry, bool, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AuthenticationMethod, time.Time, time.Time) (governance.LockEntry, bool, error)); ok {
 		return returnFunc(ctx, entityID, method, now, windowStart)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AuthenticationMethod, time.Time, time.Time) identitygovernance.LockEntry); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, providers.AuthenticationMethod, time.Time, time.Time) governance.LockEntry); ok {
 		r0 = returnFunc(ctx, entityID, method, now, windowStart)
 	} else {
-		r0 = ret.Get(0).(identitygovernance.LockEntry)
+		r0 = ret.Get(0).(governance.LockEntry)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, providers.AuthenticationMethod, time.Time, time.Time) bool); ok {
 		r1 = returnFunc(ctx, entityID, method, now, windowStart)
@@ -2932,12 +2933,12 @@ func (_c *EntityServiceInterfaceMock_IncrementFailure_Call) Run(run func(ctx con
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_IncrementFailure_Call) Return(lockEntry identitygovernance.LockEntry, b bool, err error) *EntityServiceInterfaceMock_IncrementFailure_Call {
+func (_c *EntityServiceInterfaceMock_IncrementFailure_Call) Return(lockEntry governance.LockEntry, b bool, err error) *EntityServiceInterfaceMock_IncrementFailure_Call {
 	_c.Call.Return(lockEntry, b, err)
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_IncrementFailure_Call) RunAndReturn(run func(ctx context.Context, entityID string, method providers.AuthenticationMethod, now time.Time, windowStart time.Time) (identitygovernance.LockEntry, bool, error)) *EntityServiceInterfaceMock_IncrementFailure_Call {
+func (_c *EntityServiceInterfaceMock_IncrementFailure_Call) RunAndReturn(run func(ctx context.Context, entityID string, method providers.AuthenticationMethod, now time.Time, windowStart time.Time) (governance.LockEntry, bool, error)) *EntityServiceInterfaceMock_IncrementFailure_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -3246,7 +3247,7 @@ func (_c *EntityServiceInterfaceMock_ProjectHasEntities_Call) RunAndReturn(run f
 }
 
 // RecordAttributeVerification provides a mock function for the type EntityServiceInterfaceMock
-func (_mock *EntityServiceInterfaceMock) RecordAttributeVerification(ctx context.Context, record AttributeVerificationRecord) (bool, error) {
+func (_mock *EntityServiceInterfaceMock) RecordAttributeVerification(ctx context.Context, record entity.AttributeVerificationRecord) (bool, error) {
 	ret := _mock.Called(ctx, record)
 
 	if len(ret) == 0 {
@@ -3255,15 +3256,15 @@ func (_mock *EntityServiceInterfaceMock) RecordAttributeVerification(ctx context
 
 	var r0 bool
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, AttributeVerificationRecord) (bool, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entity.AttributeVerificationRecord) (bool, error)); ok {
 		return returnFunc(ctx, record)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, AttributeVerificationRecord) bool); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entity.AttributeVerificationRecord) bool); ok {
 		r0 = returnFunc(ctx, record)
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, AttributeVerificationRecord) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entity.AttributeVerificationRecord) error); ok {
 		r1 = returnFunc(ctx, record)
 	} else {
 		r1 = ret.Error(1)
@@ -3278,20 +3279,20 @@ type EntityServiceInterfaceMock_RecordAttributeVerification_Call struct {
 
 // RecordAttributeVerification is a helper method to define mock.On call
 //   - ctx context.Context
-//   - record AttributeVerificationRecord
+//   - record entity.AttributeVerificationRecord
 func (_e *EntityServiceInterfaceMock_Expecter) RecordAttributeVerification(ctx any, record any) *EntityServiceInterfaceMock_RecordAttributeVerification_Call {
 	return &EntityServiceInterfaceMock_RecordAttributeVerification_Call{Call: _e.mock.On("RecordAttributeVerification", ctx, record)}
 }
 
-func (_c *EntityServiceInterfaceMock_RecordAttributeVerification_Call) Run(run func(ctx context.Context, record AttributeVerificationRecord)) *EntityServiceInterfaceMock_RecordAttributeVerification_Call {
+func (_c *EntityServiceInterfaceMock_RecordAttributeVerification_Call) Run(run func(ctx context.Context, record entity.AttributeVerificationRecord)) *EntityServiceInterfaceMock_RecordAttributeVerification_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 AttributeVerificationRecord
+		var arg1 entity.AttributeVerificationRecord
 		if args[1] != nil {
-			arg1 = args[1].(AttributeVerificationRecord)
+			arg1 = args[1].(entity.AttributeVerificationRecord)
 		}
 		run(
 			arg0,
@@ -3306,7 +3307,7 @@ func (_c *EntityServiceInterfaceMock_RecordAttributeVerification_Call) Return(b 
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_RecordAttributeVerification_Call) RunAndReturn(run func(ctx context.Context, record AttributeVerificationRecord) (bool, error)) *EntityServiceInterfaceMock_RecordAttributeVerification_Call {
+func (_c *EntityServiceInterfaceMock_RecordAttributeVerification_Call) RunAndReturn(run func(ctx context.Context, record entity.AttributeVerificationRecord) (bool, error)) *EntityServiceInterfaceMock_RecordAttributeVerification_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -3381,23 +3382,23 @@ func (_c *EntityServiceInterfaceMock_RecordLogin_Call) RunAndReturn(run func(ctx
 }
 
 // RegenerateClientSecret provides a mock function for the type EntityServiceInterfaceMock
-func (_mock *EntityServiceInterfaceMock) RegenerateClientSecret(ctx context.Context, category providers.EntityCategory, entityID string) (*ClientSecretRegeneration, *common.ServiceError) {
+func (_mock *EntityServiceInterfaceMock) RegenerateClientSecret(ctx context.Context, category providers.EntityCategory, entityID string) (*entity.ClientSecretRegeneration, *common.ServiceError) {
 	ret := _mock.Called(ctx, category, entityID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for RegenerateClientSecret")
 	}
 
-	var r0 *ClientSecretRegeneration
+	var r0 *entity.ClientSecretRegeneration
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, string) (*ClientSecretRegeneration, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, string) (*entity.ClientSecretRegeneration, *common.ServiceError)); ok {
 		return returnFunc(ctx, category, entityID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, string) *ClientSecretRegeneration); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, providers.EntityCategory, string) *entity.ClientSecretRegeneration); ok {
 		r0 = returnFunc(ctx, category, entityID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*ClientSecretRegeneration)
+			r0 = ret.Get(0).(*entity.ClientSecretRegeneration)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, providers.EntityCategory, string) *common.ServiceError); ok {
@@ -3446,12 +3447,12 @@ func (_c *EntityServiceInterfaceMock_RegenerateClientSecret_Call) Run(run func(c
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_RegenerateClientSecret_Call) Return(clientSecretRegeneration *ClientSecretRegeneration, serviceError *common.ServiceError) *EntityServiceInterfaceMock_RegenerateClientSecret_Call {
+func (_c *EntityServiceInterfaceMock_RegenerateClientSecret_Call) Return(clientSecretRegeneration *entity.ClientSecretRegeneration, serviceError *common.ServiceError) *EntityServiceInterfaceMock_RegenerateClientSecret_Call {
 	_c.Call.Return(clientSecretRegeneration, serviceError)
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_RegenerateClientSecret_Call) RunAndReturn(run func(ctx context.Context, category providers.EntityCategory, entityID string) (*ClientSecretRegeneration, *common.ServiceError)) *EntityServiceInterfaceMock_RegenerateClientSecret_Call {
+func (_c *EntityServiceInterfaceMock_RegenerateClientSecret_Call) RunAndReturn(run func(ctx context.Context, category providers.EntityCategory, entityID string) (*entity.ClientSecretRegeneration, *common.ServiceError)) *EntityServiceInterfaceMock_RegenerateClientSecret_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -4290,8 +4291,8 @@ func (_c *EntityServiceInterfaceMock_UpdateCredentials_Call) RunAndReturn(run fu
 }
 
 // UpdateEntity provides a mock function for the type EntityServiceInterfaceMock
-func (_mock *EntityServiceInterfaceMock) UpdateEntity(ctx context.Context, entityID string, entity *providers.Entity) (*providers.Entity, error) {
-	ret := _mock.Called(ctx, entityID, entity)
+func (_mock *EntityServiceInterfaceMock) UpdateEntity(ctx context.Context, entityID string, entity1 *providers.Entity) (*providers.Entity, error) {
+	ret := _mock.Called(ctx, entityID, entity1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateEntity")
@@ -4300,17 +4301,17 @@ func (_mock *EntityServiceInterfaceMock) UpdateEntity(ctx context.Context, entit
 	var r0 *providers.Entity
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *providers.Entity) (*providers.Entity, error)); ok {
-		return returnFunc(ctx, entityID, entity)
+		return returnFunc(ctx, entityID, entity1)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *providers.Entity) *providers.Entity); ok {
-		r0 = returnFunc(ctx, entityID, entity)
+		r0 = returnFunc(ctx, entityID, entity1)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*providers.Entity)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *providers.Entity) error); ok {
-		r1 = returnFunc(ctx, entityID, entity)
+		r1 = returnFunc(ctx, entityID, entity1)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -4325,12 +4326,12 @@ type EntityServiceInterfaceMock_UpdateEntity_Call struct {
 // UpdateEntity is a helper method to define mock.On call
 //   - ctx context.Context
 //   - entityID string
-//   - entity *providers.Entity
-func (_e *EntityServiceInterfaceMock_Expecter) UpdateEntity(ctx any, entityID any, entity any) *EntityServiceInterfaceMock_UpdateEntity_Call {
-	return &EntityServiceInterfaceMock_UpdateEntity_Call{Call: _e.mock.On("UpdateEntity", ctx, entityID, entity)}
+//   - entity1 *providers.Entity
+func (_e *EntityServiceInterfaceMock_Expecter) UpdateEntity(ctx any, entityID any, entity1 any) *EntityServiceInterfaceMock_UpdateEntity_Call {
+	return &EntityServiceInterfaceMock_UpdateEntity_Call{Call: _e.mock.On("UpdateEntity", ctx, entityID, entity1)}
 }
 
-func (_c *EntityServiceInterfaceMock_UpdateEntity_Call) Run(run func(ctx context.Context, entityID string, entity *providers.Entity)) *EntityServiceInterfaceMock_UpdateEntity_Call {
+func (_c *EntityServiceInterfaceMock_UpdateEntity_Call) Run(run func(ctx context.Context, entityID string, entity1 *providers.Entity)) *EntityServiceInterfaceMock_UpdateEntity_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -4353,12 +4354,12 @@ func (_c *EntityServiceInterfaceMock_UpdateEntity_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_UpdateEntity_Call) Return(entity1 *providers.Entity, err error) *EntityServiceInterfaceMock_UpdateEntity_Call {
-	_c.Call.Return(entity1, err)
+func (_c *EntityServiceInterfaceMock_UpdateEntity_Call) Return(entity11 *providers.Entity, err error) *EntityServiceInterfaceMock_UpdateEntity_Call {
+	_c.Call.Return(entity11, err)
 	return _c
 }
 
-func (_c *EntityServiceInterfaceMock_UpdateEntity_Call) RunAndReturn(run func(ctx context.Context, entityID string, entity *providers.Entity) (*providers.Entity, error)) *EntityServiceInterfaceMock_UpdateEntity_Call {
+func (_c *EntityServiceInterfaceMock_UpdateEntity_Call) RunAndReturn(run func(ctx context.Context, entityID string, entity1 *providers.Entity) (*providers.Entity, error)) *EntityServiceInterfaceMock_UpdateEntity_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -11,6 +11,8 @@ import (
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"gopkg.in/yaml.v3"
@@ -79,8 +81,8 @@ func (e *definitionExporter) GetResourceByID(ctx context.Context, id string) (
 // ValidateResource validates a presentation definition resource prior to export,
 // extracting its handle as the stable resource name.
 func (e *definitionExporter) ValidateResource(ctx context.Context,
-	resource interface{}, id string, logger *log.Logger) (string, *declarativeresource.ExportError) {
-	dto, ok := resource.(*PresentationDefinitionDTO)
+	resource interface{}, id string, logger *log.Logger) (string, *tidservices.ExportError) {
+	dto, ok := resource.(*tidpresentation.PresentationDefinitionDTO)
 	if !ok {
 		return "", declarativeresource.CreateTypeError(resourceTypePresentationDefinition, id)
 	}
@@ -104,30 +106,33 @@ func (e *definitionExporter) GetResourceRules() *declarativeresource.ResourceRul
 
 // ViewResource shows an exported presentation definition as a read of it returns it.
 func (e *definitionExporter) ViewResource(_ context.Context, document *yaml.Node) (interface{}, error) {
-	return declarativeresource.DecodeView(document, func(dto *PresentationDefinitionDTO) (interface{}, error) {
-		return toResponse(*dto), nil
-	})
+	return declarativeresource.DecodeView(
+		document,
+		func(dto *tidpresentation.PresentationDefinitionDTO) (interface{}, error) {
+			return toResponse(*dto), nil
+		},
+	)
 }
 
 // definitionRequestWithID is the YAML shape of a declarative presentation
 // definition: the management request body plus the stable resource ID. The
 // claim sets, claim/value constraints and trust fields mirror the JSON request.
 type definitionRequestWithID struct {
-	ID                 string              `yaml:"id"`
-	Handle             string              `yaml:"handle"`
-	OUID               string              `yaml:"ouId"`
-	OUHandle           string              `yaml:"ouHandle"`
-	ProjectID          string              `yaml:"projectId"`
-	Name               string              `yaml:"name"`
-	Description        string              `yaml:"description"`
-	VCT                string              `yaml:"vct"`
-	Format             string              `yaml:"format"`
-	RequestedClaims    []string            `yaml:"requestedClaims"`
-	MandatoryClaims    []string            `yaml:"mandatoryClaims"`
-	OptionalClaims     []string            `yaml:"optionalClaims"`
-	ClaimValues        map[string][]string `yaml:"claimValues"`
-	TrustedAuthorities []TrustedAuthority  `yaml:"trustedAuthorities"`
-	SubjectClaim       string              `yaml:"subjectClaim"`
+	ID                 string                             `yaml:"id"`
+	Handle             string                             `yaml:"handle"`
+	OUID               string                             `yaml:"ouId"`
+	OUHandle           string                             `yaml:"ouHandle"`
+	ProjectID          string                             `yaml:"projectId"`
+	Name               string                             `yaml:"name"`
+	Description        string                             `yaml:"description"`
+	VCT                string                             `yaml:"vct"`
+	Format             string                             `yaml:"format"`
+	RequestedClaims    []string                           `yaml:"requestedClaims"`
+	MandatoryClaims    []string                           `yaml:"mandatoryClaims"`
+	OptionalClaims     []string                           `yaml:"optionalClaims"`
+	ClaimValues        map[string][]string                `yaml:"claimValues"`
+	TrustedAuthorities []tidpresentation.TrustedAuthority `yaml:"trustedAuthorities"`
+	SubjectClaim       string                             `yaml:"subjectClaim"`
 }
 
 // loadDeclarativeResources loads declarative presentation-definition resources from YAML files
@@ -145,7 +150,7 @@ func loadDeclarativeResources(
 			return validateDefinitionWrapper(dto, fileStore, dbStore, service)
 		},
 		IDExtractor: func(dto interface{}) string {
-			return dto.(*PresentationDefinitionDTO).ID
+			return dto.(*tidpresentation.PresentationDefinitionDTO).ID
 		},
 	}
 
@@ -163,7 +168,7 @@ func parseToDefinitionDTOWrapper(data []byte) (interface{}, error) {
 }
 
 // parseToDefinitionDTO unmarshals YAML data into a presentation definition DTO.
-func parseToDefinitionDTO(data []byte) (*PresentationDefinitionDTO, error) {
+func parseToDefinitionDTO(data []byte) (*tidpresentation.PresentationDefinitionDTO, error) {
 	var req definitionRequestWithID
 	if err := yaml.Unmarshal(data, &req); err != nil {
 		return nil, err
@@ -173,8 +178,8 @@ func parseToDefinitionDTO(data []byte) (*PresentationDefinitionDTO, error) {
 
 // buildDefinitionDTOFromRequest maps a parsed YAML request to a managed DTO,
 // applying the same field mapping the management API uses in requestToDTO.
-func buildDefinitionDTOFromRequest(req definitionRequestWithID) *PresentationDefinitionDTO {
-	return &PresentationDefinitionDTO{
+func buildDefinitionDTOFromRequest(req definitionRequestWithID) *tidpresentation.PresentationDefinitionDTO {
+	return &tidpresentation.PresentationDefinitionDTO{
 		ID:                 req.ID,
 		Handle:             req.Handle,
 		OUID:               req.OUID,
@@ -200,7 +205,7 @@ func validateDefinitionWrapper(
 	dto interface{}, fileStore *definitionFileBasedStore, dbStore definitionStoreInterface,
 	service presentationDefinitionDeclarativeService,
 ) error {
-	def, ok := dto.(*PresentationDefinitionDTO)
+	def, ok := dto.(*tidpresentation.PresentationDefinitionDTO)
 	if !ok {
 		return fmt.Errorf("invalid type: expected *PresentationDefinitionDTO")
 	}
@@ -236,7 +241,7 @@ func validateDefinitionWrapper(
 // checkDuplicateDefinition rejects a definition whose ID or handle another declarative file already
 // claimed, which would otherwise silently overwrite or shadow the earlier one.
 func checkDuplicateDefinition(
-	ctx context.Context, def *PresentationDefinitionDTO,
+	ctx context.Context, def *tidpresentation.PresentationDefinitionDTO,
 	fileStore *definitionFileBasedStore, dbStore definitionStoreInterface,
 ) error {
 	if fileStore != nil {

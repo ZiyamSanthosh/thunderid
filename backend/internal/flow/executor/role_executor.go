@@ -14,9 +14,9 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/core"
-	"github.com/thunder-id/thunderid/internal/role"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -113,7 +113,7 @@ func (e *roleExecutor) assignNamed(ctx *providers.NodeContext) (*providers.Execu
 		return nil, errors.New("the flow's organization unit or user is not set")
 	}
 
-	assignee := []role.RoleAssignment{{ID: userID, Type: role.AssigneeTypeUser, OUID: ouID}}
+	assignee := []tidrole.RoleAssignment{{ID: userID, Type: tidrole.AssigneeTypeUser, OUID: ouID}}
 	if svcErr := e.assignments.AddAssigneesToRoles(ctx.Context, assignee, roleIDs); svcErr != nil {
 		if svcErr.Type == tidcommon.ServerErrorType {
 			return nil, fmt.Errorf("failed to assign the named roles: %s", svcErr.Error.DefaultValue)
@@ -143,7 +143,7 @@ func (e *roleExecutor) selectRoles(ctx *providers.NodeContext) (*providers.Execu
 			"failed to list assignable roles")
 	}
 	isAssignable := func(id string) bool {
-		return slices.ContainsFunc(assignable, func(r role.Role) bool { return r.ID == id })
+		return slices.ContainsFunc(assignable, func(r tidrole.Role) bool { return r.ID == id })
 	}
 
 	// Roles the node names are not the admin's to change, so one the admin may not assign fails the step.
@@ -233,7 +233,7 @@ func (e *roleExecutor) heldPermissions(ctx context.Context, caller recordedCalle
 }
 
 // rolePrompt asks for one or more of the assignable roles, with the refusal that sent the prompt back if any.
-func rolePrompt(assignable []role.Role, refusal *tidcommon.ServiceError) (*providers.ExecutorResponse, error) {
+func rolePrompt(assignable []tidrole.Role, refusal *tidcommon.ServiceError) (*providers.ExecutorResponse, error) {
 	ids := make([]string, 0, len(assignable))
 	options := make([]roleOption, 0, len(assignable))
 	for _, r := range assignable {
@@ -285,7 +285,7 @@ func (e *roleExecutor) assign(ctx *providers.NodeContext) (*providers.ExecutorRe
 
 	// The role service checks the grant with what the admin still holds.
 	adminCtx := security.WithRecordedCaller(ctx.Context, caller.Subject, caller.OUID, held)
-	assignee := []role.RoleAssignment{{ID: userID, Type: role.AssigneeTypeUser, OUID: ouID}}
+	assignee := []tidrole.RoleAssignment{{ID: userID, Type: tidrole.AssigneeTypeUser, OUID: ouID}}
 	if svcErr := e.assignments.AddAssigneesToRoles(adminCtx, assignee, roleIDs); svcErr != nil {
 		if svcErr.Type == tidcommon.ServerErrorType {
 			return nil, fmt.Errorf("failed to assign the selected roles: %s", svcErr.Error.DefaultValue)

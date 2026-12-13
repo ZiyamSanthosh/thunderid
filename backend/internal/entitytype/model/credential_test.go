@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 )
 
 type CredentialTestSuite struct {
@@ -78,7 +80,7 @@ func (s *CredentialTestSuite) TestGetAttributes_CredentialOnly_ReturnsOnlyCreden
 	}`))
 	s.Require().NoError(err)
 
-	attrs := schema.GetAttributes(AttributeFilter{AllowCredential: true})
+	attrs := schema.GetAttributes(tidentitytype.AttributeFilter{AllowCredential: true})
 	names := make([]string, 0, len(attrs))
 	for _, a := range attrs {
 		names = append(names, a.Attribute)
@@ -95,7 +97,7 @@ func (s *CredentialTestSuite) TestGetAttributes_CredentialOnly_EmptyWhenNoCreden
 	}`))
 	s.Require().NoError(err)
 
-	attrs := schema.GetAttributes(AttributeFilter{AllowCredential: true})
+	attrs := schema.GetAttributes(tidentitytype.AttributeFilter{AllowCredential: true})
 	s.Require().Empty(attrs)
 }
 

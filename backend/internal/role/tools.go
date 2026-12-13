@@ -12,6 +12,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	tidresource "github.com/thunder-id/thunderid/pkg/thunderid/services/resource"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -248,8 +250,12 @@ func RegisterMCPTools(server *mcp.Server, roleService RoleServiceInterface,
 		ouService:         ouService,
 		revokesOnRemoval:  revokesOnRemoval,
 	}
-	assigneeTypes := []string{string(AssigneeTypeUser), string(AssigneeTypeApp), string(AssigneeTypeAgent),
-		string(AssigneeTypeGroup)}
+	assigneeTypes := []string{
+		string(tidrole.AssigneeTypeUser),
+		string(tidrole.AssigneeTypeApp),
+		string(tidrole.AssigneeTypeAgent),
+		string(tidrole.AssigneeTypeGroup),
+	}
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "list_roles",
@@ -376,7 +382,7 @@ func (t *roleTools) listRoles(ctx context.Context, _ *mcp.CallToolRequest, input
 		if input.OUID != "" {
 			searchCtx = security.WithRuntimeContext(ctx)
 		}
-		var roles []Role
+		var roles []tidrole.Role
 		if input.ResourceServer != "" {
 			server, err := t.resourceServerByIdentifier(ctx, input.ResourceServer)
 			if err != nil {
@@ -396,7 +402,7 @@ func (t *roleTools) listRoles(ctx context.Context, _ *mcp.CallToolRequest, input
 				roles = append(roles, *role)
 			}
 		}
-		roles = slices.DeleteFunc(roles, func(r Role) bool { return input.Name != "" && r.Name != input.Name })
+		roles = slices.DeleteFunc(roles, func(r tidrole.Role) bool { return input.Name != "" && r.Name != input.Name })
 		if input.OUID != "" {
 			visible, err := t.rolesVisibleInOU(ctx, input.OUID, roles)
 			if err != nil {
@@ -470,8 +476,8 @@ func (t *roleTools) getRole(ctx context.Context, _ *mcp.CallToolRequest, input g
 
 // rolesVisibleInOU keeps the roles the organization unit lists, owned by it or shared with it, and
 // returns that listing's copies, which say whether the unit owns each one. It reads every page.
-func (t *roleTools) rolesVisibleInOU(ctx context.Context, ouID string, roles []Role) ([]Role, error) {
-	visible := map[string]Role{}
+func (t *roleTools) rolesVisibleInOU(ctx context.Context, ouID string, roles []tidrole.Role) ([]tidrole.Role, error) {
+	visible := map[string]tidrole.Role{}
 	for offset := 0; ; {
 		page, svcErr := t.roleService.GetRoleList(ctx, serverconst.MaxPageSize, offset,
 			map[string]interface{}{filter.AttributeOUID: ouID})
@@ -486,7 +492,7 @@ func (t *roleTools) rolesVisibleInOU(ctx context.Context, ouID string, roles []R
 			break
 		}
 	}
-	kept := []Role{}
+	kept := []tidrole.Role{}
 	for _, r := range roles {
 		if listed, ok := visible[r.ID]; ok {
 			// A role the search found read-only stays read-only, whatever the unit's listing says.
@@ -498,7 +504,11 @@ func (t *roleTools) rolesVisibleInOU(ctx context.Context, ouID string, roles []R
 }
 
 // rolesInProject keeps the roles that are in the project, reading every page of the project's roles.
-func (t *roleTools) rolesInProject(ctx context.Context, projectID string, roles []Role) ([]Role, error) {
+func (t *roleTools) rolesInProject(
+	ctx context.Context,
+	projectID string,
+	roles []tidrole.Role,
+) ([]tidrole.Role, error) {
 	inProject := map[string]bool{}
 	for offset := 0; ; {
 		page, svcErr := t.roleService.GetRoleListByProject(ctx, projectID, serverconst.MaxPageSize, offset, nil)
@@ -513,7 +523,7 @@ func (t *roleTools) rolesInProject(ctx context.Context, projectID string, roles 
 			break
 		}
 	}
-	kept := []Role{}
+	kept := []tidrole.Role{}
 	for _, r := range roles {
 		if inProject[r.ID] {
 			r.ProjectID = projectID
@@ -530,7 +540,7 @@ func (t *roleTools) listResourceServers(ctx context.Context, _ *mcp.CallToolRequ
 	input listResourceServersMCPInput) (*mcp.CallToolResult, *resourceServerListMCPResponse, error) {
 	wanted := strings.ToLower(strings.TrimSpace(input.Name))
 	// A project's resource servers come from the project's own listing.
-	list := func(limit, offset int) (*resourcepkg.ResourceServerList, *tidcommon.ServiceError) {
+	list := func(limit, offset int) (*tidresource.ResourceServerList, *tidcommon.ServiceError) {
 		if input.ProjectID != "" {
 			return t.resourceService.GetResourceServerListByProject(ctx, input.ProjectID, input.OUID, limit, offset)
 		}
@@ -660,14 +670,16 @@ func (t *roleTools) createRole(ctx context.Context, _ *mcp.CallToolRequest, inpu
 		}
 		ouID = ou.ID
 	}
-	detail := RoleCreationDetail{Name: input.Name, Description: input.Description, OUID: ouID,
+	detail := tidrole.RoleCreationDetail{Name: input.Name, Description: input.Description, OUID: ouID,
 		ProjectID: input.ProjectID, Assignments: assignmentsOf(input.Assignees)}
 	if input.ResourceServer != "" {
 		server, err := t.resourceServerByIdentifier(ctx, input.ResourceServer)
 		if err != nil {
 			return nil, nil, fmt.Errorf("failed to create role: %w", err)
 		}
-		detail.Permissions = []ResourcePermissions{{ResourceServerID: server.ID, Permissions: input.Permissions}}
+		detail.Permissions = []tidrole.ResourcePermissions{
+			{ResourceServerID: server.ID, Permissions: input.Permissions},
+		}
 		if !input.AllowDuplicate {
 			existing, err := t.roleGrantingExactly(ctx, ouID, input.ProjectID, server.ID, input.Permissions)
 			if err != nil {
@@ -703,7 +715,7 @@ func (t *roleTools) createRole(ctx context.Context, _ *mcp.CallToolRequest, inpu
 // the given ones on the given resource server, or nil when there is none. An empty project ID matches the
 // roles in no project.
 func (t *roleTools) roleGrantingExactly(ctx context.Context, ouID, projectID, serverID string,
-	permissions []string) (*RoleWithPermissions, error) {
+	permissions []string) (*tidrole.RoleWithPermissions, error) {
 	wanted := slices.Sorted(slices.Values(slices.Compact(slices.Sorted(slices.Values(permissions)))))
 	candidates, svcErr := t.roleService.GetRolesByPermission(ctx, serverID, wanted[0])
 	if svcErr != nil {
@@ -770,7 +782,7 @@ func (t *roleTools) updateRolePermissions(ctx context.Context, _ *mcp.CallToolRe
 			slices.DeleteFunc(slices.Clone(held), func(p string) bool { return slices.Contains(removed, p) }))
 		// On a server that issues tokens the role service runs the permission removal system flow, which
 		// revokes the affected tokens.
-		_, svcErr = t.roleService.UpdateRoleWithPermissions(ctx, current.ID, RoleUpdateDetail{
+		_, svcErr = t.roleService.UpdateRoleWithPermissions(ctx, current.ID, tidrole.RoleUpdateDetail{
 			Name: current.Name, Description: current.Description, OUID: current.OUID, Permissions: permissions})
 		if svcErr != nil {
 			return nil, nil, fmt.Errorf("cannot complete the permission removal, so nothing was added: %s",
@@ -786,7 +798,7 @@ func (t *roleTools) updateRolePermissions(ctx context.Context, _ *mcp.CallToolRe
 		}
 	}
 	if len(added) > 0 {
-		_, svcErr = t.roleService.UpdateRoleWithPermissions(ctx, current.ID, RoleUpdateDetail{
+		_, svcErr = t.roleService.UpdateRoleWithPermissions(ctx, current.ID, tidrole.RoleUpdateDetail{
 			Name: current.Name, Description: current.Description, OUID: current.OUID,
 			Permissions: withPermissions(permissions, server.ID, append(remaining, added...)),
 		})
@@ -851,7 +863,7 @@ func (t *roleTools) revokeRole(ctx context.Context, roleID, ouID string, assigne
 		return errors.New(svcErr.ErrorDescription.String())
 	}
 	if svcErr := t.assignmentService.RemoveAssignments(ctx, roleID, ouID,
-		[]RoleAssignment{{ID: assignee.ID, Type: AssigneeType(assignee.Type)}}); svcErr != nil {
+		[]tidrole.RoleAssignment{{ID: assignee.ID, Type: tidrole.AssigneeType(assignee.Type)}}); svcErr != nil {
 		return errors.New(svcErr.ErrorDescription.String())
 	}
 	return nil
@@ -929,7 +941,7 @@ func pageLimit(limit, offset int) (int, error) {
 }
 
 // roleListOf builds the list_roles output.
-func roleListOf(total int, roles []Role) *roleListMCPResponse {
+func roleListOf(total int, roles []tidrole.Role) *roleListMCPResponse {
 	items := make([]roleMCPItem, 0, len(roles))
 	for _, r := range roles {
 		items = append(items, roleMCPItem{ID: r.ID, Name: r.Name, Description: r.Description, OUID: r.OUID,
@@ -939,16 +951,16 @@ func roleListOf(total int, roles []Role) *roleListMCPResponse {
 }
 
 // assignmentsOf converts tool assignees to role assignments.
-func assignmentsOf(assignees []roleAssigneeMCPInput) []RoleAssignment {
-	assignments := make([]RoleAssignment, 0, len(assignees))
+func assignmentsOf(assignees []roleAssigneeMCPInput) []tidrole.RoleAssignment {
+	assignments := make([]tidrole.RoleAssignment, 0, len(assignees))
 	for _, a := range assignees {
-		assignments = append(assignments, RoleAssignment{ID: a.ID, Type: AssigneeType(a.Type)})
+		assignments = append(assignments, tidrole.RoleAssignment{ID: a.ID, Type: tidrole.AssigneeType(a.Type)})
 	}
 	return assignments
 }
 
 // permissionsOn returns the permissions a set grants on one resource server.
-func permissionsOn(permissions []ResourcePermissions, resourceServerID string) []string {
+func permissionsOn(permissions []tidrole.ResourcePermissions, resourceServerID string) []string {
 	for _, p := range permissions {
 		if p.ResourceServerID == resourceServerID {
 			return slices.Clone(p.Permissions)
@@ -959,9 +971,9 @@ func permissionsOn(permissions []ResourcePermissions, resourceServerID string) [
 
 // withPermissions returns a copy of a permission set with the permissions on one resource server
 // replaced. A resource server left with none is dropped.
-func withPermissions(permissions []ResourcePermissions, resourceServerID string,
-	onServer []string) []ResourcePermissions {
-	result := make([]ResourcePermissions, 0, len(permissions)+1)
+func withPermissions(permissions []tidrole.ResourcePermissions, resourceServerID string,
+	onServer []string) []tidrole.ResourcePermissions {
+	result := make([]tidrole.ResourcePermissions, 0, len(permissions)+1)
 	replaced := false
 	for _, p := range permissions {
 		if p.ResourceServerID != resourceServerID {
@@ -970,11 +982,14 @@ func withPermissions(permissions []ResourcePermissions, resourceServerID string,
 		}
 		replaced = true
 		if len(onServer) > 0 {
-			result = append(result, ResourcePermissions{ResourceServerID: resourceServerID, Permissions: onServer})
+			result = append(
+				result,
+				tidrole.ResourcePermissions{ResourceServerID: resourceServerID, Permissions: onServer},
+			)
 		}
 	}
 	if !replaced && len(onServer) > 0 {
-		result = append(result, ResourcePermissions{ResourceServerID: resourceServerID, Permissions: onServer})
+		result = append(result, tidrole.ResourcePermissions{ResourceServerID: resourceServerID, Permissions: onServer})
 	}
 	return result
 }

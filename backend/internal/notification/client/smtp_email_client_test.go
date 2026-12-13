@@ -24,18 +24,19 @@ import (
 	"testing"
 	"time"
 
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	syshttp "github.com/thunder-id/thunderid/internal/system/http"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth/smtpauth"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/outboundauth/smtpauthmock"
 )
 
@@ -61,18 +62,18 @@ func (suite *SMTPEmailClientTestSuite) SetupSuite() {
 }
 
 // senderFor builds an SMTP sender DTO from a name->value property map.
-func (suite *SMTPEmailClientTestSuite) senderFor(values map[string]string) common.NotificationSenderDTO {
-	props := make([]cmodels.Property, 0, len(values))
+func (suite *SMTPEmailClientTestSuite) senderFor(values map[string]string) tidnotificationsender.NotificationSenderDTO {
+	props := make([]providers.Property, 0, len(values))
 	for name, value := range values {
 		isSecret := name == "authentication_password"
-		prop, err := cmodels.NewProperty(name, value, isSecret)
+		prop, err := providers.NewProperty(name, value, isSecret)
 		suite.Require().NoError(err)
 		props = append(props, *prop)
 	}
-	return common.NotificationSenderDTO{
+	return tidnotificationsender.NotificationSenderDTO{
 		Name:       "Test SMTP",
-		Type:       common.NotificationSenderTypeEmail,
-		Provider:   common.NotificationProviderTypeSMTP,
+		Type:       tidnotificationsender.NotificationSenderTypeEmail,
+		Provider:   tidnotificationsender.NotificationProviderTypeSMTP,
 		Properties: props,
 	}
 }
@@ -991,11 +992,11 @@ func newSelfSignedTLSConfig(t *testing.T) *tls.Config {
 // guardTestClient builds an SMTP client with clients against host and port.
 func (suite *SMTPEmailClientTestSuite) guardTestClient(clients syshttp.OutboundClientFactoryInterface, host string,
 	port int, tlsMode common.TLSMode) EmailClientInterface {
-	client, err := newSMTPEmailClient(context.Background(), common.NotificationSenderDTO{
+	client, err := newSMTPEmailClient(context.Background(), tidnotificationsender.NotificationSenderDTO{
 		Name:     "smtp",
-		Type:     common.NotificationSenderTypeEmail,
-		Provider: common.NotificationProviderTypeSMTP,
-		Properties: []cmodels.Property{
+		Type:     tidnotificationsender.NotificationSenderTypeEmail,
+		Provider: tidnotificationsender.NotificationProviderTypeSMTP,
+		Properties: []providers.Property{
 			createProperty(common.SMTPPropKeyHost, host, false),
 			createProperty(common.SMTPPropKeyPort, strconv.Itoa(port), false),
 			createProperty(common.SMTPPropKeyFromAddress, "noreply@example.com", false),

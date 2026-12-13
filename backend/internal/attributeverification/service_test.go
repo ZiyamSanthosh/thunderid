@@ -19,6 +19,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/observability/event"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
@@ -63,7 +65,7 @@ func (s *ServiceTestSuite) SetupTest() {
 func contactSchema(t *testing.T) *entitytypemock.EntityTypeServiceInterfaceMock {
 	t.Helper()
 	schema := entitytypemock.NewEntityTypeServiceInterfaceMock(t)
-	schema.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, mock.Anything,
+	schema.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything,
 		entitytype.AttributeFilter{AllowNonCredential: true}).Return([]entitytype.AttributeInfo{
 		{Attribute: "workEmail", Type: "email"}, {Attribute: "mobile", Type: "mobile"},
 		{Attribute: "nickname", Type: "string"}, {Attribute: "nested", Type: "object"},
@@ -102,7 +104,7 @@ func pendingRequest(entityType, attribute, value string) providers.AttributeVeri
 
 // contactRecord matches the entity write of the pinned work email for a person, at a set time.
 func contactRecord() interface{} {
-	return mock.MatchedBy(func(record entity.AttributeVerificationRecord) bool {
+	return mock.MatchedBy(func(record tidentity.AttributeVerificationRecord) bool {
 		return record.EntityID == "user-1" && record.EntityCategory == providers.EntityCategoryUser &&
 			record.EntityType == "person" && record.Attribute == "workEmail" &&
 			record.Value == testContactValue && !record.VerifiedAt.IsZero()
@@ -266,7 +268,7 @@ func (s *ServiceTestSuite) TestPreparationSchemaFailures() {
 				want := ErrorAttributeNotVerifiable
 				if !missing {
 					schema := entitytypemock.NewEntityTypeServiceInterfaceMock(s.T())
-					schema.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "person", mock.Anything).
+					schema.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "person", mock.Anything).
 						Return(nil, &tidcommon.InternalServerError).Once()
 					s.svc.entityTypeService = schema
 					want = tidcommon.InternalServerError
@@ -290,7 +292,7 @@ func (s *ServiceTestSuite) TestPreparationSchemaFailures() {
 // A user type that no longer resolves makes the attribute not verifiable rather than a server error.
 func (s *ServiceTestSuite) TestPreparationRefusesAnUnknownUserType() {
 	schema := entitytypemock.NewEntityTypeServiceInterfaceMock(s.T())
-	schema.On("GetAttributes", mock.Anything, entitytype.TypeCategoryUser, "person", mock.Anything).
+	schema.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryUser, "person", mock.Anything).
 		Return(nil, &entitytype.ErrorEntityTypeNotFound).Once()
 	s.svc.entityTypeService = schema
 
@@ -333,7 +335,7 @@ func (s *ServiceTestSuite) TestRecordPublishesTheVerification() {
 
 	s.Require().Nil(s.svc.RecordAttributeVerification(s.ctx, contactPin()))
 
-	record := s.entities.Calls[len(s.entities.Calls)-1].Arguments.Get(1).(entity.AttributeVerificationRecord)
+	record := s.entities.Calls[len(s.entities.Calls)-1].Arguments.Get(1).(tidentity.AttributeVerificationRecord)
 	s.False(record.VerifiedAt.Before(before))
 	s.Require().Len(*s.published, 1)
 	evt := (*s.published)[0]

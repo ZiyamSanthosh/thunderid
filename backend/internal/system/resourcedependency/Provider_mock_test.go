@@ -8,6 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
 )
 
 // NewProviderMock creates a new instance of ProviderMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -47,23 +48,23 @@ func (_m *ProviderMock) EXPECT() *ProviderMock_Expecter {
 }
 
 // GetResourceDependencies provides a mock function for the type ProviderMock
-func (_mock *ProviderMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]ResourceDependency, error) {
+func (_mock *ProviderMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error) {
 	ret := _mock.Called(ctx, resourceType, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetResourceDependencies")
 	}
 
-	var r0 []ResourceDependency
+	var r0 []services.ResourceDependency
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]ResourceDependency, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]services.ResourceDependency, error)); ok {
 		return returnFunc(ctx, resourceType, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []ResourceDependency); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []services.ResourceDependency); ok {
 		r0 = returnFunc(ctx, resourceType, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]ResourceDependency)
+			r0 = ret.Get(0).([]services.ResourceDependency)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
@@ -110,12 +111,12 @@ func (_c *ProviderMock_GetResourceDependencies_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *ProviderMock_GetResourceDependencies_Call) Return(resourceDependencys []ResourceDependency, err error) *ProviderMock_GetResourceDependencies_Call {
+func (_c *ProviderMock_GetResourceDependencies_Call) Return(resourceDependencys []services.ResourceDependency, err error) *ProviderMock_GetResourceDependencies_Call {
 	_c.Call.Return(resourceDependencys, err)
 	return _c
 }
 
-func (_c *ProviderMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]ResourceDependency, error)) *ProviderMock_GetResourceDependencies_Call {
+func (_c *ProviderMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error)) *ProviderMock_GetResourceDependencies_Call {
 	_c.Call.Return(run)
 	return _c
 }

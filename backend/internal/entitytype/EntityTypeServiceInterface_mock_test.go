@@ -10,6 +10,8 @@ import (
 
 	mock "github.com/stretchr/testify/mock"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -50,26 +52,26 @@ func (_m *EntityTypeServiceInterfaceMock) EXPECT() *EntityTypeServiceInterfaceMo
 }
 
 // CreateEntityType provides a mock function for the type EntityTypeServiceInterfaceMock
-func (_mock *EntityTypeServiceInterfaceMock) CreateEntityType(ctx context.Context, category TypeCategory, request CreateEntityTypeRequestWithID) (*EntityType, *common.ServiceError) {
+func (_mock *EntityTypeServiceInterfaceMock) CreateEntityType(ctx context.Context, category entitytype.TypeCategory, request entitytype.CreateEntityTypeRequestWithID) (*entitytype.EntityType, *common.ServiceError) {
 	ret := _mock.Called(ctx, category, request)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateEntityType")
 	}
 
-	var r0 *EntityType
+	var r0 *entitytype.EntityType
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, CreateEntityTypeRequestWithID) (*EntityType, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, entitytype.CreateEntityTypeRequestWithID) (*entitytype.EntityType, *common.ServiceError)); ok {
 		return returnFunc(ctx, category, request)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, CreateEntityTypeRequestWithID) *EntityType); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, entitytype.CreateEntityTypeRequestWithID) *entitytype.EntityType); ok {
 		r0 = returnFunc(ctx, category, request)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*EntityType)
+			r0 = ret.Get(0).(*entitytype.EntityType)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, CreateEntityTypeRequestWithID) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, entitytype.CreateEntityTypeRequestWithID) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, category, request)
 	} else {
 		if ret.Get(1) != nil {
@@ -86,25 +88,25 @@ type EntityTypeServiceInterfaceMock_CreateEntityType_Call struct {
 
 // CreateEntityType is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
-//   - request CreateEntityTypeRequestWithID
+//   - category entitytype.TypeCategory
+//   - request entitytype.CreateEntityTypeRequestWithID
 func (_e *EntityTypeServiceInterfaceMock_Expecter) CreateEntityType(ctx any, category any, request any) *EntityTypeServiceInterfaceMock_CreateEntityType_Call {
 	return &EntityTypeServiceInterfaceMock_CreateEntityType_Call{Call: _e.mock.On("CreateEntityType", ctx, category, request)}
 }
 
-func (_c *EntityTypeServiceInterfaceMock_CreateEntityType_Call) Run(run func(ctx context.Context, category TypeCategory, request CreateEntityTypeRequestWithID)) *EntityTypeServiceInterfaceMock_CreateEntityType_Call {
+func (_c *EntityTypeServiceInterfaceMock_CreateEntityType_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, request entitytype.CreateEntityTypeRequestWithID)) *EntityTypeServiceInterfaceMock_CreateEntityType_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
-		var arg2 CreateEntityTypeRequestWithID
+		var arg2 entitytype.CreateEntityTypeRequestWithID
 		if args[2] != nil {
-			arg2 = args[2].(CreateEntityTypeRequestWithID)
+			arg2 = args[2].(entitytype.CreateEntityTypeRequestWithID)
 		}
 		run(
 			arg0,
@@ -115,18 +117,18 @@ func (_c *EntityTypeServiceInterfaceMock_CreateEntityType_Call) Run(run func(ctx
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_CreateEntityType_Call) Return(entityType *EntityType, serviceError *common.ServiceError) *EntityTypeServiceInterfaceMock_CreateEntityType_Call {
+func (_c *EntityTypeServiceInterfaceMock_CreateEntityType_Call) Return(entityType *entitytype.EntityType, serviceError *common.ServiceError) *EntityTypeServiceInterfaceMock_CreateEntityType_Call {
 	_c.Call.Return(entityType, serviceError)
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_CreateEntityType_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, request CreateEntityTypeRequestWithID) (*EntityType, *common.ServiceError)) *EntityTypeServiceInterfaceMock_CreateEntityType_Call {
+func (_c *EntityTypeServiceInterfaceMock_CreateEntityType_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, request entitytype.CreateEntityTypeRequestWithID) (*entitytype.EntityType, *common.ServiceError)) *EntityTypeServiceInterfaceMock_CreateEntityType_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // DeleteEntityType provides a mock function for the type EntityTypeServiceInterfaceMock
-func (_mock *EntityTypeServiceInterfaceMock) DeleteEntityType(ctx context.Context, category TypeCategory, schemaID string) *common.ServiceError {
+func (_mock *EntityTypeServiceInterfaceMock) DeleteEntityType(ctx context.Context, category entitytype.TypeCategory, schemaID string) *common.ServiceError {
 	ret := _mock.Called(ctx, category, schemaID)
 
 	if len(ret) == 0 {
@@ -134,7 +136,7 @@ func (_mock *EntityTypeServiceInterfaceMock) DeleteEntityType(ctx context.Contex
 	}
 
 	var r0 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, category, schemaID)
 	} else {
 		if ret.Get(0) != nil {
@@ -151,21 +153,21 @@ type EntityTypeServiceInterfaceMock_DeleteEntityType_Call struct {
 
 // DeleteEntityType is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - schemaID string
 func (_e *EntityTypeServiceInterfaceMock_Expecter) DeleteEntityType(ctx any, category any, schemaID any) *EntityTypeServiceInterfaceMock_DeleteEntityType_Call {
 	return &EntityTypeServiceInterfaceMock_DeleteEntityType_Call{Call: _e.mock.On("DeleteEntityType", ctx, category, schemaID)}
 }
 
-func (_c *EntityTypeServiceInterfaceMock_DeleteEntityType_Call) Run(run func(ctx context.Context, category TypeCategory, schemaID string)) *EntityTypeServiceInterfaceMock_DeleteEntityType_Call {
+func (_c *EntityTypeServiceInterfaceMock_DeleteEntityType_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, schemaID string)) *EntityTypeServiceInterfaceMock_DeleteEntityType_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -185,13 +187,13 @@ func (_c *EntityTypeServiceInterfaceMock_DeleteEntityType_Call) Return(serviceEr
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_DeleteEntityType_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, schemaID string) *common.ServiceError) *EntityTypeServiceInterfaceMock_DeleteEntityType_Call {
+func (_c *EntityTypeServiceInterfaceMock_DeleteEntityType_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, schemaID string) *common.ServiceError) *EntityTypeServiceInterfaceMock_DeleteEntityType_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetAttributes provides a mock function for the type EntityTypeServiceInterfaceMock
-func (_mock *EntityTypeServiceInterfaceMock) GetAttributes(ctx context.Context, category TypeCategory, entityType string, filter AttributeFilter) ([]AttributeInfo, *common.ServiceError) {
+func (_mock *EntityTypeServiceInterfaceMock) GetAttributes(ctx context.Context, category entitytype.TypeCategory, entityType string, filter AttributeFilter) ([]AttributeInfo, *common.ServiceError) {
 	ret := _mock.Called(ctx, category, entityType, filter)
 
 	if len(ret) == 0 {
@@ -200,17 +202,17 @@ func (_mock *EntityTypeServiceInterfaceMock) GetAttributes(ctx context.Context, 
 
 	var r0 []AttributeInfo
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string, AttributeFilter) ([]AttributeInfo, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string, AttributeFilter) ([]AttributeInfo, *common.ServiceError)); ok {
 		return returnFunc(ctx, category, entityType, filter)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string, AttributeFilter) []AttributeInfo); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string, AttributeFilter) []AttributeInfo); ok {
 		r0 = returnFunc(ctx, category, entityType, filter)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]AttributeInfo)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, string, AttributeFilter) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, string, AttributeFilter) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, category, entityType, filter)
 	} else {
 		if ret.Get(1) != nil {
@@ -227,22 +229,22 @@ type EntityTypeServiceInterfaceMock_GetAttributes_Call struct {
 
 // GetAttributes is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - entityType string
 //   - filter AttributeFilter
 func (_e *EntityTypeServiceInterfaceMock_Expecter) GetAttributes(ctx any, category any, entityType any, filter any) *EntityTypeServiceInterfaceMock_GetAttributes_Call {
 	return &EntityTypeServiceInterfaceMock_GetAttributes_Call{Call: _e.mock.On("GetAttributes", ctx, category, entityType, filter)}
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetAttributes_Call) Run(run func(ctx context.Context, category TypeCategory, entityType string, filter AttributeFilter)) *EntityTypeServiceInterfaceMock_GetAttributes_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetAttributes_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, entityType string, filter AttributeFilter)) *EntityTypeServiceInterfaceMock_GetAttributes_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -267,29 +269,29 @@ func (_c *EntityTypeServiceInterfaceMock_GetAttributes_Call) Return(attributeInf
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetAttributes_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, entityType string, filter AttributeFilter) ([]AttributeInfo, *common.ServiceError)) *EntityTypeServiceInterfaceMock_GetAttributes_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetAttributes_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, entityType string, filter AttributeFilter) ([]AttributeInfo, *common.ServiceError)) *EntityTypeServiceInterfaceMock_GetAttributes_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetAttributesForEntityType provides a mock function for the type EntityTypeServiceInterfaceMock
-func (_mock *EntityTypeServiceInterfaceMock) GetAttributesForEntityType(ctx context.Context, entityType string, filter AttributeFilter) (map[TypeCategory][]AttributeInfo, *common.ServiceError) {
+func (_mock *EntityTypeServiceInterfaceMock) GetAttributesForEntityType(ctx context.Context, entityType string, filter AttributeFilter) (map[entitytype.TypeCategory][]AttributeInfo, *common.ServiceError) {
 	ret := _mock.Called(ctx, entityType, filter)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetAttributesForEntityType")
 	}
 
-	var r0 map[TypeCategory][]AttributeInfo
+	var r0 map[entitytype.TypeCategory][]AttributeInfo
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, AttributeFilter) (map[TypeCategory][]AttributeInfo, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, AttributeFilter) (map[entitytype.TypeCategory][]AttributeInfo, *common.ServiceError)); ok {
 		return returnFunc(ctx, entityType, filter)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, AttributeFilter) map[TypeCategory][]AttributeInfo); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, AttributeFilter) map[entitytype.TypeCategory][]AttributeInfo); ok {
 		r0 = returnFunc(ctx, entityType, filter)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[TypeCategory][]AttributeInfo)
+			r0 = ret.Get(0).(map[entitytype.TypeCategory][]AttributeInfo)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, AttributeFilter) *common.ServiceError); ok {
@@ -338,18 +340,18 @@ func (_c *EntityTypeServiceInterfaceMock_GetAttributesForEntityType_Call) Run(ru
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetAttributesForEntityType_Call) Return(typeCategoryToAttributeInfos map[TypeCategory][]AttributeInfo, serviceError *common.ServiceError) *EntityTypeServiceInterfaceMock_GetAttributesForEntityType_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetAttributesForEntityType_Call) Return(typeCategoryToAttributeInfos map[entitytype.TypeCategory][]AttributeInfo, serviceError *common.ServiceError) *EntityTypeServiceInterfaceMock_GetAttributesForEntityType_Call {
 	_c.Call.Return(typeCategoryToAttributeInfos, serviceError)
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetAttributesForEntityType_Call) RunAndReturn(run func(ctx context.Context, entityType string, filter AttributeFilter) (map[TypeCategory][]AttributeInfo, *common.ServiceError)) *EntityTypeServiceInterfaceMock_GetAttributesForEntityType_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetAttributesForEntityType_Call) RunAndReturn(run func(ctx context.Context, entityType string, filter AttributeFilter) (map[entitytype.TypeCategory][]AttributeInfo, *common.ServiceError)) *EntityTypeServiceInterfaceMock_GetAttributesForEntityType_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetDisplayAttributesByHandles provides a mock function for the type EntityTypeServiceInterfaceMock
-func (_mock *EntityTypeServiceInterfaceMock) GetDisplayAttributesByHandles(ctx context.Context, category TypeCategory, handles []string) (map[string]string, *common.ServiceError) {
+func (_mock *EntityTypeServiceInterfaceMock) GetDisplayAttributesByHandles(ctx context.Context, category entitytype.TypeCategory, handles []string) (map[string]string, *common.ServiceError) {
 	ret := _mock.Called(ctx, category, handles)
 
 	if len(ret) == 0 {
@@ -358,17 +360,17 @@ func (_mock *EntityTypeServiceInterfaceMock) GetDisplayAttributesByHandles(ctx c
 
 	var r0 map[string]string
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, []string) (map[string]string, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, []string) (map[string]string, *common.ServiceError)); ok {
 		return returnFunc(ctx, category, handles)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, []string) map[string]string); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, []string) map[string]string); ok {
 		r0 = returnFunc(ctx, category, handles)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(map[string]string)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, []string) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, []string) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, category, handles)
 	} else {
 		if ret.Get(1) != nil {
@@ -385,21 +387,21 @@ type EntityTypeServiceInterfaceMock_GetDisplayAttributesByHandles_Call struct {
 
 // GetDisplayAttributesByHandles is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - handles []string
 func (_e *EntityTypeServiceInterfaceMock_Expecter) GetDisplayAttributesByHandles(ctx any, category any, handles any) *EntityTypeServiceInterfaceMock_GetDisplayAttributesByHandles_Call {
 	return &EntityTypeServiceInterfaceMock_GetDisplayAttributesByHandles_Call{Call: _e.mock.On("GetDisplayAttributesByHandles", ctx, category, handles)}
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetDisplayAttributesByHandles_Call) Run(run func(ctx context.Context, category TypeCategory, handles []string)) *EntityTypeServiceInterfaceMock_GetDisplayAttributesByHandles_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetDisplayAttributesByHandles_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, handles []string)) *EntityTypeServiceInterfaceMock_GetDisplayAttributesByHandles_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 []string
 		if args[2] != nil {
@@ -419,32 +421,32 @@ func (_c *EntityTypeServiceInterfaceMock_GetDisplayAttributesByHandles_Call) Ret
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetDisplayAttributesByHandles_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, handles []string) (map[string]string, *common.ServiceError)) *EntityTypeServiceInterfaceMock_GetDisplayAttributesByHandles_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetDisplayAttributesByHandles_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, handles []string) (map[string]string, *common.ServiceError)) *EntityTypeServiceInterfaceMock_GetDisplayAttributesByHandles_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetEntityType provides a mock function for the type EntityTypeServiceInterfaceMock
-func (_mock *EntityTypeServiceInterfaceMock) GetEntityType(ctx context.Context, category TypeCategory, schemaID string, includeDisplay bool) (*EntityType, *common.ServiceError) {
+func (_mock *EntityTypeServiceInterfaceMock) GetEntityType(ctx context.Context, category entitytype.TypeCategory, schemaID string, includeDisplay bool) (*entitytype.EntityType, *common.ServiceError) {
 	ret := _mock.Called(ctx, category, schemaID, includeDisplay)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetEntityType")
 	}
 
-	var r0 *EntityType
+	var r0 *entitytype.EntityType
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string, bool) (*EntityType, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string, bool) (*entitytype.EntityType, *common.ServiceError)); ok {
 		return returnFunc(ctx, category, schemaID, includeDisplay)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string, bool) *EntityType); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string, bool) *entitytype.EntityType); ok {
 		r0 = returnFunc(ctx, category, schemaID, includeDisplay)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*EntityType)
+			r0 = ret.Get(0).(*entitytype.EntityType)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, string, bool) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, string, bool) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, category, schemaID, includeDisplay)
 	} else {
 		if ret.Get(1) != nil {
@@ -461,22 +463,22 @@ type EntityTypeServiceInterfaceMock_GetEntityType_Call struct {
 
 // GetEntityType is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - schemaID string
 //   - includeDisplay bool
 func (_e *EntityTypeServiceInterfaceMock_Expecter) GetEntityType(ctx any, category any, schemaID any, includeDisplay any) *EntityTypeServiceInterfaceMock_GetEntityType_Call {
 	return &EntityTypeServiceInterfaceMock_GetEntityType_Call{Call: _e.mock.On("GetEntityType", ctx, category, schemaID, includeDisplay)}
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetEntityType_Call) Run(run func(ctx context.Context, category TypeCategory, schemaID string, includeDisplay bool)) *EntityTypeServiceInterfaceMock_GetEntityType_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetEntityType_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, schemaID string, includeDisplay bool)) *EntityTypeServiceInterfaceMock_GetEntityType_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -496,37 +498,37 @@ func (_c *EntityTypeServiceInterfaceMock_GetEntityType_Call) Run(run func(ctx co
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetEntityType_Call) Return(entityType *EntityType, serviceError *common.ServiceError) *EntityTypeServiceInterfaceMock_GetEntityType_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetEntityType_Call) Return(entityType *entitytype.EntityType, serviceError *common.ServiceError) *EntityTypeServiceInterfaceMock_GetEntityType_Call {
 	_c.Call.Return(entityType, serviceError)
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetEntityType_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, schemaID string, includeDisplay bool) (*EntityType, *common.ServiceError)) *EntityTypeServiceInterfaceMock_GetEntityType_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetEntityType_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, schemaID string, includeDisplay bool) (*entitytype.EntityType, *common.ServiceError)) *EntityTypeServiceInterfaceMock_GetEntityType_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetEntityTypeByHandle provides a mock function for the type EntityTypeServiceInterfaceMock
-func (_mock *EntityTypeServiceInterfaceMock) GetEntityTypeByHandle(ctx context.Context, category TypeCategory, handle string) (*EntityType, *common.ServiceError) {
+func (_mock *EntityTypeServiceInterfaceMock) GetEntityTypeByHandle(ctx context.Context, category entitytype.TypeCategory, handle string) (*entitytype.EntityType, *common.ServiceError) {
 	ret := _mock.Called(ctx, category, handle)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetEntityTypeByHandle")
 	}
 
-	var r0 *EntityType
+	var r0 *entitytype.EntityType
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string) (*EntityType, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string) (*entitytype.EntityType, *common.ServiceError)); ok {
 		return returnFunc(ctx, category, handle)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string) *EntityType); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string) *entitytype.EntityType); ok {
 		r0 = returnFunc(ctx, category, handle)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*EntityType)
+			r0 = ret.Get(0).(*entitytype.EntityType)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, string) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, string) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, category, handle)
 	} else {
 		if ret.Get(1) != nil {
@@ -543,21 +545,21 @@ type EntityTypeServiceInterfaceMock_GetEntityTypeByHandle_Call struct {
 
 // GetEntityTypeByHandle is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - handle string
 func (_e *EntityTypeServiceInterfaceMock_Expecter) GetEntityTypeByHandle(ctx any, category any, handle any) *EntityTypeServiceInterfaceMock_GetEntityTypeByHandle_Call {
 	return &EntityTypeServiceInterfaceMock_GetEntityTypeByHandle_Call{Call: _e.mock.On("GetEntityTypeByHandle", ctx, category, handle)}
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeByHandle_Call) Run(run func(ctx context.Context, category TypeCategory, handle string)) *EntityTypeServiceInterfaceMock_GetEntityTypeByHandle_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeByHandle_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, handle string)) *EntityTypeServiceInterfaceMock_GetEntityTypeByHandle_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -572,37 +574,37 @@ func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeByHandle_Call) Run(run fun
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeByHandle_Call) Return(entityType *EntityType, serviceError *common.ServiceError) *EntityTypeServiceInterfaceMock_GetEntityTypeByHandle_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeByHandle_Call) Return(entityType *entitytype.EntityType, serviceError *common.ServiceError) *EntityTypeServiceInterfaceMock_GetEntityTypeByHandle_Call {
 	_c.Call.Return(entityType, serviceError)
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeByHandle_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, handle string) (*EntityType, *common.ServiceError)) *EntityTypeServiceInterfaceMock_GetEntityTypeByHandle_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeByHandle_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, handle string) (*entitytype.EntityType, *common.ServiceError)) *EntityTypeServiceInterfaceMock_GetEntityTypeByHandle_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetEntityTypeList provides a mock function for the type EntityTypeServiceInterfaceMock
-func (_mock *EntityTypeServiceInterfaceMock) GetEntityTypeList(ctx context.Context, category TypeCategory, limit int, offset int, includeDisplay bool) (*EntityTypeListResponse, *common.ServiceError) {
+func (_mock *EntityTypeServiceInterfaceMock) GetEntityTypeList(ctx context.Context, category entitytype.TypeCategory, limit int, offset int, includeDisplay bool) (*entitytype.EntityTypeListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, category, limit, offset, includeDisplay)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetEntityTypeList")
 	}
 
-	var r0 *EntityTypeListResponse
+	var r0 *entitytype.EntityTypeListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, int, int, bool) (*EntityTypeListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, int, int, bool) (*entitytype.EntityTypeListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, category, limit, offset, includeDisplay)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, int, int, bool) *EntityTypeListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, int, int, bool) *entitytype.EntityTypeListResponse); ok {
 		r0 = returnFunc(ctx, category, limit, offset, includeDisplay)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*EntityTypeListResponse)
+			r0 = ret.Get(0).(*entitytype.EntityTypeListResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, int, int, bool) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, int, int, bool) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, category, limit, offset, includeDisplay)
 	} else {
 		if ret.Get(1) != nil {
@@ -619,7 +621,7 @@ type EntityTypeServiceInterfaceMock_GetEntityTypeList_Call struct {
 
 // GetEntityTypeList is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - limit int
 //   - offset int
 //   - includeDisplay bool
@@ -627,15 +629,15 @@ func (_e *EntityTypeServiceInterfaceMock_Expecter) GetEntityTypeList(ctx any, ca
 	return &EntityTypeServiceInterfaceMock_GetEntityTypeList_Call{Call: _e.mock.On("GetEntityTypeList", ctx, category, limit, offset, includeDisplay)}
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeList_Call) Run(run func(ctx context.Context, category TypeCategory, limit int, offset int, includeDisplay bool)) *EntityTypeServiceInterfaceMock_GetEntityTypeList_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeList_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, limit int, offset int, includeDisplay bool)) *EntityTypeServiceInterfaceMock_GetEntityTypeList_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 int
 		if args[2] != nil {
@@ -660,37 +662,37 @@ func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeList_Call) Run(run func(ct
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeList_Call) Return(entityTypeListResponse *EntityTypeListResponse, serviceError *common.ServiceError) *EntityTypeServiceInterfaceMock_GetEntityTypeList_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeList_Call) Return(entityTypeListResponse *entitytype.EntityTypeListResponse, serviceError *common.ServiceError) *EntityTypeServiceInterfaceMock_GetEntityTypeList_Call {
 	_c.Call.Return(entityTypeListResponse, serviceError)
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeList_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, limit int, offset int, includeDisplay bool) (*EntityTypeListResponse, *common.ServiceError)) *EntityTypeServiceInterfaceMock_GetEntityTypeList_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeList_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, limit int, offset int, includeDisplay bool) (*entitytype.EntityTypeListResponse, *common.ServiceError)) *EntityTypeServiceInterfaceMock_GetEntityTypeList_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetEntityTypeSchema provides a mock function for the type EntityTypeServiceInterfaceMock
-func (_mock *EntityTypeServiceInterfaceMock) GetEntityTypeSchema(ctx context.Context, category TypeCategory, handle string) (*EntityType, *common.ServiceError) {
+func (_mock *EntityTypeServiceInterfaceMock) GetEntityTypeSchema(ctx context.Context, category entitytype.TypeCategory, handle string) (*entitytype.EntityType, *common.ServiceError) {
 	ret := _mock.Called(ctx, category, handle)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetEntityTypeSchema")
 	}
 
-	var r0 *EntityType
+	var r0 *entitytype.EntityType
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string) (*EntityType, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string) (*entitytype.EntityType, *common.ServiceError)); ok {
 		return returnFunc(ctx, category, handle)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string) *EntityType); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string) *entitytype.EntityType); ok {
 		r0 = returnFunc(ctx, category, handle)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*EntityType)
+			r0 = ret.Get(0).(*entitytype.EntityType)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, string) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, string) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, category, handle)
 	} else {
 		if ret.Get(1) != nil {
@@ -707,21 +709,21 @@ type EntityTypeServiceInterfaceMock_GetEntityTypeSchema_Call struct {
 
 // GetEntityTypeSchema is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - handle string
 func (_e *EntityTypeServiceInterfaceMock_Expecter) GetEntityTypeSchema(ctx any, category any, handle any) *EntityTypeServiceInterfaceMock_GetEntityTypeSchema_Call {
 	return &EntityTypeServiceInterfaceMock_GetEntityTypeSchema_Call{Call: _e.mock.On("GetEntityTypeSchema", ctx, category, handle)}
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeSchema_Call) Run(run func(ctx context.Context, category TypeCategory, handle string)) *EntityTypeServiceInterfaceMock_GetEntityTypeSchema_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeSchema_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, handle string)) *EntityTypeServiceInterfaceMock_GetEntityTypeSchema_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -736,34 +738,34 @@ func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeSchema_Call) Run(run func(
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeSchema_Call) Return(entityType *EntityType, serviceError *common.ServiceError) *EntityTypeServiceInterfaceMock_GetEntityTypeSchema_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeSchema_Call) Return(entityType *entitytype.EntityType, serviceError *common.ServiceError) *EntityTypeServiceInterfaceMock_GetEntityTypeSchema_Call {
 	_c.Call.Return(entityType, serviceError)
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeSchema_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, handle string) (*EntityType, *common.ServiceError)) *EntityTypeServiceInterfaceMock_GetEntityTypeSchema_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetEntityTypeSchema_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, handle string) (*entitytype.EntityType, *common.ServiceError)) *EntityTypeServiceInterfaceMock_GetEntityTypeSchema_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetResourceDependencies provides a mock function for the type EntityTypeServiceInterfaceMock
-func (_mock *EntityTypeServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error) {
+func (_mock *EntityTypeServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error) {
 	ret := _mock.Called(ctx, resourceType, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetResourceDependencies")
 	}
 
-	var r0 []resourcedependency.ResourceDependency
+	var r0 []services.ResourceDependency
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]resourcedependency.ResourceDependency, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]services.ResourceDependency, error)); ok {
 		return returnFunc(ctx, resourceType, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []resourcedependency.ResourceDependency); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []services.ResourceDependency); ok {
 		r0 = returnFunc(ctx, resourceType, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]resourcedependency.ResourceDependency)
+			r0 = ret.Get(0).([]services.ResourceDependency)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
@@ -810,18 +812,18 @@ func (_c *EntityTypeServiceInterfaceMock_GetResourceDependencies_Call) Run(run f
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []resourcedependency.ResourceDependency, err error) *EntityTypeServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []services.ResourceDependency, err error) *EntityTypeServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(resourceDependencys, err)
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error)) *EntityTypeServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error)) *EntityTypeServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetUniqueAttributes provides a mock function for the type EntityTypeServiceInterfaceMock
-func (_mock *EntityTypeServiceInterfaceMock) GetUniqueAttributes(ctx context.Context, category TypeCategory, entityType string) ([]string, *common.ServiceError) {
+func (_mock *EntityTypeServiceInterfaceMock) GetUniqueAttributes(ctx context.Context, category entitytype.TypeCategory, entityType string) ([]string, *common.ServiceError) {
 	ret := _mock.Called(ctx, category, entityType)
 
 	if len(ret) == 0 {
@@ -830,17 +832,17 @@ func (_mock *EntityTypeServiceInterfaceMock) GetUniqueAttributes(ctx context.Con
 
 	var r0 []string
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string) ([]string, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string) ([]string, *common.ServiceError)); ok {
 		return returnFunc(ctx, category, entityType)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string) []string); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string) []string); ok {
 		r0 = returnFunc(ctx, category, entityType)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]string)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, string) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, string) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, category, entityType)
 	} else {
 		if ret.Get(1) != nil {
@@ -857,21 +859,21 @@ type EntityTypeServiceInterfaceMock_GetUniqueAttributes_Call struct {
 
 // GetUniqueAttributes is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - entityType string
 func (_e *EntityTypeServiceInterfaceMock_Expecter) GetUniqueAttributes(ctx any, category any, entityType any) *EntityTypeServiceInterfaceMock_GetUniqueAttributes_Call {
 	return &EntityTypeServiceInterfaceMock_GetUniqueAttributes_Call{Call: _e.mock.On("GetUniqueAttributes", ctx, category, entityType)}
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetUniqueAttributes_Call) Run(run func(ctx context.Context, category TypeCategory, entityType string)) *EntityTypeServiceInterfaceMock_GetUniqueAttributes_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetUniqueAttributes_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, entityType string)) *EntityTypeServiceInterfaceMock_GetUniqueAttributes_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -891,13 +893,13 @@ func (_c *EntityTypeServiceInterfaceMock_GetUniqueAttributes_Call) Return(string
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_GetUniqueAttributes_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, entityType string) ([]string, *common.ServiceError)) *EntityTypeServiceInterfaceMock_GetUniqueAttributes_Call {
+func (_c *EntityTypeServiceInterfaceMock_GetUniqueAttributes_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, entityType string) ([]string, *common.ServiceError)) *EntityTypeServiceInterfaceMock_GetUniqueAttributes_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ResolveEntityTypeHandles provides a mock function for the type EntityTypeServiceInterfaceMock
-func (_mock *EntityTypeServiceInterfaceMock) ResolveEntityTypeHandles(ctx context.Context, entityType *EntityType) *common.ServiceError {
+func (_mock *EntityTypeServiceInterfaceMock) ResolveEntityTypeHandles(ctx context.Context, entityType *entitytype.EntityType) *common.ServiceError {
 	ret := _mock.Called(ctx, entityType)
 
 	if len(ret) == 0 {
@@ -905,7 +907,7 @@ func (_mock *EntityTypeServiceInterfaceMock) ResolveEntityTypeHandles(ctx contex
 	}
 
 	var r0 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *EntityType) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *entitytype.EntityType) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, entityType)
 	} else {
 		if ret.Get(0) != nil {
@@ -922,20 +924,20 @@ type EntityTypeServiceInterfaceMock_ResolveEntityTypeHandles_Call struct {
 
 // ResolveEntityTypeHandles is a helper method to define mock.On call
 //   - ctx context.Context
-//   - entityType *EntityType
+//   - entityType *entitytype.EntityType
 func (_e *EntityTypeServiceInterfaceMock_Expecter) ResolveEntityTypeHandles(ctx any, entityType any) *EntityTypeServiceInterfaceMock_ResolveEntityTypeHandles_Call {
 	return &EntityTypeServiceInterfaceMock_ResolveEntityTypeHandles_Call{Call: _e.mock.On("ResolveEntityTypeHandles", ctx, entityType)}
 }
 
-func (_c *EntityTypeServiceInterfaceMock_ResolveEntityTypeHandles_Call) Run(run func(ctx context.Context, entityType *EntityType)) *EntityTypeServiceInterfaceMock_ResolveEntityTypeHandles_Call {
+func (_c *EntityTypeServiceInterfaceMock_ResolveEntityTypeHandles_Call) Run(run func(ctx context.Context, entityType *entitytype.EntityType)) *EntityTypeServiceInterfaceMock_ResolveEntityTypeHandles_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *EntityType
+		var arg1 *entitytype.EntityType
 		if args[1] != nil {
-			arg1 = args[1].(*EntityType)
+			arg1 = args[1].(*entitytype.EntityType)
 		}
 		run(
 			arg0,
@@ -950,7 +952,7 @@ func (_c *EntityTypeServiceInterfaceMock_ResolveEntityTypeHandles_Call) Return(s
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_ResolveEntityTypeHandles_Call) RunAndReturn(run func(ctx context.Context, entityType *EntityType) *common.ServiceError) *EntityTypeServiceInterfaceMock_ResolveEntityTypeHandles_Call {
+func (_c *EntityTypeServiceInterfaceMock_ResolveEntityTypeHandles_Call) RunAndReturn(run func(ctx context.Context, entityType *entitytype.EntityType) *common.ServiceError) *EntityTypeServiceInterfaceMock_ResolveEntityTypeHandles_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -996,26 +998,26 @@ func (_c *EntityTypeServiceInterfaceMock_SetDependencyRegistry_Call) RunAndRetur
 }
 
 // UpdateEntityType provides a mock function for the type EntityTypeServiceInterfaceMock
-func (_mock *EntityTypeServiceInterfaceMock) UpdateEntityType(ctx context.Context, category TypeCategory, schemaID string, request UpdateEntityTypeRequest) (*EntityType, *common.ServiceError) {
+func (_mock *EntityTypeServiceInterfaceMock) UpdateEntityType(ctx context.Context, category entitytype.TypeCategory, schemaID string, request entitytype.UpdateEntityTypeRequest) (*entitytype.EntityType, *common.ServiceError) {
 	ret := _mock.Called(ctx, category, schemaID, request)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateEntityType")
 	}
 
-	var r0 *EntityType
+	var r0 *entitytype.EntityType
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string, UpdateEntityTypeRequest) (*EntityType, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string, entitytype.UpdateEntityTypeRequest) (*entitytype.EntityType, *common.ServiceError)); ok {
 		return returnFunc(ctx, category, schemaID, request)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string, UpdateEntityTypeRequest) *EntityType); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string, entitytype.UpdateEntityTypeRequest) *entitytype.EntityType); ok {
 		r0 = returnFunc(ctx, category, schemaID, request)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*EntityType)
+			r0 = ret.Get(0).(*entitytype.EntityType)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, string, UpdateEntityTypeRequest) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, string, entitytype.UpdateEntityTypeRequest) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, category, schemaID, request)
 	} else {
 		if ret.Get(1) != nil {
@@ -1032,30 +1034,30 @@ type EntityTypeServiceInterfaceMock_UpdateEntityType_Call struct {
 
 // UpdateEntityType is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - schemaID string
-//   - request UpdateEntityTypeRequest
+//   - request entitytype.UpdateEntityTypeRequest
 func (_e *EntityTypeServiceInterfaceMock_Expecter) UpdateEntityType(ctx any, category any, schemaID any, request any) *EntityTypeServiceInterfaceMock_UpdateEntityType_Call {
 	return &EntityTypeServiceInterfaceMock_UpdateEntityType_Call{Call: _e.mock.On("UpdateEntityType", ctx, category, schemaID, request)}
 }
 
-func (_c *EntityTypeServiceInterfaceMock_UpdateEntityType_Call) Run(run func(ctx context.Context, category TypeCategory, schemaID string, request UpdateEntityTypeRequest)) *EntityTypeServiceInterfaceMock_UpdateEntityType_Call {
+func (_c *EntityTypeServiceInterfaceMock_UpdateEntityType_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, schemaID string, request entitytype.UpdateEntityTypeRequest)) *EntityTypeServiceInterfaceMock_UpdateEntityType_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 string
 		if args[2] != nil {
 			arg2 = args[2].(string)
 		}
-		var arg3 UpdateEntityTypeRequest
+		var arg3 entitytype.UpdateEntityTypeRequest
 		if args[3] != nil {
-			arg3 = args[3].(UpdateEntityTypeRequest)
+			arg3 = args[3].(entitytype.UpdateEntityTypeRequest)
 		}
 		run(
 			arg0,
@@ -1067,18 +1069,18 @@ func (_c *EntityTypeServiceInterfaceMock_UpdateEntityType_Call) Run(run func(ctx
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_UpdateEntityType_Call) Return(entityType *EntityType, serviceError *common.ServiceError) *EntityTypeServiceInterfaceMock_UpdateEntityType_Call {
+func (_c *EntityTypeServiceInterfaceMock_UpdateEntityType_Call) Return(entityType *entitytype.EntityType, serviceError *common.ServiceError) *EntityTypeServiceInterfaceMock_UpdateEntityType_Call {
 	_c.Call.Return(entityType, serviceError)
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_UpdateEntityType_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, schemaID string, request UpdateEntityTypeRequest) (*EntityType, *common.ServiceError)) *EntityTypeServiceInterfaceMock_UpdateEntityType_Call {
+func (_c *EntityTypeServiceInterfaceMock_UpdateEntityType_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, schemaID string, request entitytype.UpdateEntityTypeRequest) (*entitytype.EntityType, *common.ServiceError)) *EntityTypeServiceInterfaceMock_UpdateEntityType_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ValidateEntity provides a mock function for the type EntityTypeServiceInterfaceMock
-func (_mock *EntityTypeServiceInterfaceMock) ValidateEntity(ctx context.Context, category TypeCategory, entityType string, attributes json.RawMessage, skipCredentialRequired bool) (bool, *common.ServiceError) {
+func (_mock *EntityTypeServiceInterfaceMock) ValidateEntity(ctx context.Context, category entitytype.TypeCategory, entityType string, attributes json.RawMessage, skipCredentialRequired bool) (bool, *common.ServiceError) {
 	ret := _mock.Called(ctx, category, entityType, attributes, skipCredentialRequired)
 
 	if len(ret) == 0 {
@@ -1087,15 +1089,15 @@ func (_mock *EntityTypeServiceInterfaceMock) ValidateEntity(ctx context.Context,
 
 	var r0 bool
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string, json.RawMessage, bool) (bool, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string, json.RawMessage, bool) (bool, *common.ServiceError)); ok {
 		return returnFunc(ctx, category, entityType, attributes, skipCredentialRequired)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string, json.RawMessage, bool) bool); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string, json.RawMessage, bool) bool); ok {
 		r0 = returnFunc(ctx, category, entityType, attributes, skipCredentialRequired)
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, string, json.RawMessage, bool) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, string, json.RawMessage, bool) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, category, entityType, attributes, skipCredentialRequired)
 	} else {
 		if ret.Get(1) != nil {
@@ -1112,7 +1114,7 @@ type EntityTypeServiceInterfaceMock_ValidateEntity_Call struct {
 
 // ValidateEntity is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - entityType string
 //   - attributes json.RawMessage
 //   - skipCredentialRequired bool
@@ -1120,15 +1122,15 @@ func (_e *EntityTypeServiceInterfaceMock_Expecter) ValidateEntity(ctx any, categ
 	return &EntityTypeServiceInterfaceMock_ValidateEntity_Call{Call: _e.mock.On("ValidateEntity", ctx, category, entityType, attributes, skipCredentialRequired)}
 }
 
-func (_c *EntityTypeServiceInterfaceMock_ValidateEntity_Call) Run(run func(ctx context.Context, category TypeCategory, entityType string, attributes json.RawMessage, skipCredentialRequired bool)) *EntityTypeServiceInterfaceMock_ValidateEntity_Call {
+func (_c *EntityTypeServiceInterfaceMock_ValidateEntity_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, entityType string, attributes json.RawMessage, skipCredentialRequired bool)) *EntityTypeServiceInterfaceMock_ValidateEntity_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -1158,13 +1160,13 @@ func (_c *EntityTypeServiceInterfaceMock_ValidateEntity_Call) Return(b bool, ser
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_ValidateEntity_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, entityType string, attributes json.RawMessage, skipCredentialRequired bool) (bool, *common.ServiceError)) *EntityTypeServiceInterfaceMock_ValidateEntity_Call {
+func (_c *EntityTypeServiceInterfaceMock_ValidateEntity_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, entityType string, attributes json.RawMessage, skipCredentialRequired bool) (bool, *common.ServiceError)) *EntityTypeServiceInterfaceMock_ValidateEntity_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ValidateEntityUniqueness provides a mock function for the type EntityTypeServiceInterfaceMock
-func (_mock *EntityTypeServiceInterfaceMock) ValidateEntityUniqueness(ctx context.Context, category TypeCategory, entityType string, attributes json.RawMessage, exists func(map[string]interface{}) (bool, error)) (bool, *common.ServiceError) {
+func (_mock *EntityTypeServiceInterfaceMock) ValidateEntityUniqueness(ctx context.Context, category entitytype.TypeCategory, entityType string, attributes json.RawMessage, exists func(map[string]interface{}) (bool, error)) (bool, *common.ServiceError) {
 	ret := _mock.Called(ctx, category, entityType, attributes, exists)
 
 	if len(ret) == 0 {
@@ -1173,15 +1175,15 @@ func (_mock *EntityTypeServiceInterfaceMock) ValidateEntityUniqueness(ctx contex
 
 	var r0 bool
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string, json.RawMessage, func(map[string]interface{}) (bool, error)) (bool, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string, json.RawMessage, func(map[string]interface{}) (bool, error)) (bool, *common.ServiceError)); ok {
 		return returnFunc(ctx, category, entityType, attributes, exists)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string, json.RawMessage, func(map[string]interface{}) (bool, error)) bool); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string, json.RawMessage, func(map[string]interface{}) (bool, error)) bool); ok {
 		r0 = returnFunc(ctx, category, entityType, attributes, exists)
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, string, json.RawMessage, func(map[string]interface{}) (bool, error)) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, string, json.RawMessage, func(map[string]interface{}) (bool, error)) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, category, entityType, attributes, exists)
 	} else {
 		if ret.Get(1) != nil {
@@ -1198,7 +1200,7 @@ type EntityTypeServiceInterfaceMock_ValidateEntityUniqueness_Call struct {
 
 // ValidateEntityUniqueness is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - entityType string
 //   - attributes json.RawMessage
 //   - exists func(map[string]interface{}) (bool, error)
@@ -1206,15 +1208,15 @@ func (_e *EntityTypeServiceInterfaceMock_Expecter) ValidateEntityUniqueness(ctx 
 	return &EntityTypeServiceInterfaceMock_ValidateEntityUniqueness_Call{Call: _e.mock.On("ValidateEntityUniqueness", ctx, category, entityType, attributes, exists)}
 }
 
-func (_c *EntityTypeServiceInterfaceMock_ValidateEntityUniqueness_Call) Run(run func(ctx context.Context, category TypeCategory, entityType string, attributes json.RawMessage, exists func(map[string]interface{}) (bool, error))) *EntityTypeServiceInterfaceMock_ValidateEntityUniqueness_Call {
+func (_c *EntityTypeServiceInterfaceMock_ValidateEntityUniqueness_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, entityType string, attributes json.RawMessage, exists func(map[string]interface{}) (bool, error))) *EntityTypeServiceInterfaceMock_ValidateEntityUniqueness_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -1244,13 +1246,13 @@ func (_c *EntityTypeServiceInterfaceMock_ValidateEntityUniqueness_Call) Return(b
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_ValidateEntityUniqueness_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, entityType string, attributes json.RawMessage, exists func(map[string]interface{}) (bool, error)) (bool, *common.ServiceError)) *EntityTypeServiceInterfaceMock_ValidateEntityUniqueness_Call {
+func (_c *EntityTypeServiceInterfaceMock_ValidateEntityUniqueness_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, entityType string, attributes json.RawMessage, exists func(map[string]interface{}) (bool, error)) (bool, *common.ServiceError)) *EntityTypeServiceInterfaceMock_ValidateEntityUniqueness_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ValidateEntityValues provides a mock function for the type EntityTypeServiceInterfaceMock
-func (_mock *EntityTypeServiceInterfaceMock) ValidateEntityValues(ctx context.Context, category TypeCategory, entityType string, attributes json.RawMessage) (bool, *common.ServiceError) {
+func (_mock *EntityTypeServiceInterfaceMock) ValidateEntityValues(ctx context.Context, category entitytype.TypeCategory, entityType string, attributes json.RawMessage) (bool, *common.ServiceError) {
 	ret := _mock.Called(ctx, category, entityType, attributes)
 
 	if len(ret) == 0 {
@@ -1259,15 +1261,15 @@ func (_mock *EntityTypeServiceInterfaceMock) ValidateEntityValues(ctx context.Co
 
 	var r0 bool
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string, json.RawMessage) (bool, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string, json.RawMessage) (bool, *common.ServiceError)); ok {
 		return returnFunc(ctx, category, entityType, attributes)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, TypeCategory, string, json.RawMessage) bool); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, entitytype.TypeCategory, string, json.RawMessage) bool); ok {
 		r0 = returnFunc(ctx, category, entityType, attributes)
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, TypeCategory, string, json.RawMessage) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, entitytype.TypeCategory, string, json.RawMessage) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, category, entityType, attributes)
 	} else {
 		if ret.Get(1) != nil {
@@ -1284,22 +1286,22 @@ type EntityTypeServiceInterfaceMock_ValidateEntityValues_Call struct {
 
 // ValidateEntityValues is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category TypeCategory
+//   - category entitytype.TypeCategory
 //   - entityType string
 //   - attributes json.RawMessage
 func (_e *EntityTypeServiceInterfaceMock_Expecter) ValidateEntityValues(ctx any, category any, entityType any, attributes any) *EntityTypeServiceInterfaceMock_ValidateEntityValues_Call {
 	return &EntityTypeServiceInterfaceMock_ValidateEntityValues_Call{Call: _e.mock.On("ValidateEntityValues", ctx, category, entityType, attributes)}
 }
 
-func (_c *EntityTypeServiceInterfaceMock_ValidateEntityValues_Call) Run(run func(ctx context.Context, category TypeCategory, entityType string, attributes json.RawMessage)) *EntityTypeServiceInterfaceMock_ValidateEntityValues_Call {
+func (_c *EntityTypeServiceInterfaceMock_ValidateEntityValues_Call) Run(run func(ctx context.Context, category entitytype.TypeCategory, entityType string, attributes json.RawMessage)) *EntityTypeServiceInterfaceMock_ValidateEntityValues_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 TypeCategory
+		var arg1 entitytype.TypeCategory
 		if args[1] != nil {
-			arg1 = args[1].(TypeCategory)
+			arg1 = args[1].(entitytype.TypeCategory)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -1324,7 +1326,7 @@ func (_c *EntityTypeServiceInterfaceMock_ValidateEntityValues_Call) Return(b boo
 	return _c
 }
 
-func (_c *EntityTypeServiceInterfaceMock_ValidateEntityValues_Call) RunAndReturn(run func(ctx context.Context, category TypeCategory, entityType string, attributes json.RawMessage) (bool, *common.ServiceError)) *EntityTypeServiceInterfaceMock_ValidateEntityValues_Call {
+func (_c *EntityTypeServiceInterfaceMock_ValidateEntityValues_Call) RunAndReturn(run func(ctx context.Context, category entitytype.TypeCategory, entityType string, attributes json.RawMessage) (bool, *common.ServiceError)) *EntityTypeServiceInterfaceMock_ValidateEntityValues_Call {
 	_c.Call.Return(run)
 	return _c
 }

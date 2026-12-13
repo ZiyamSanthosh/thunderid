@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"gopkg.in/yaml.v3"
 
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
@@ -73,12 +74,12 @@ func (suite *UtilsTestSuite) TestSharedIntoCallerOU() {
 				Return(sysauthz.Boundary{Type: sysauthz.BoundaryTypeOU, OUID: tc.boundary}).Maybe()
 			sharingSvc := NewSharingServiceInterfaceMock(suite.T())
 			if tc.asksShared {
-				sharingSvc.On("IsVisible", mock.MatchedBy(security.IsRuntimeContext), ResourceType("app"),
+				sharingSvc.On("IsVisible", mock.MatchedBy(security.IsRuntimeContext), tidsharing.ResourceType("app"),
 					resourceID, callerOU).Return(tc.visible, tc.visibleErr).Once()
 			}
 
 			ouID, svcErr := SharedIntoCallerOU(context.Background(), authz, sharingSvc, log.GetLogger(),
-				ResourceType("app"), resourceID, ownerOU, tc.refusal)
+				tidsharing.ResourceType("app"), resourceID, ownerOU, tc.refusal)
 
 			suite.Equal(tc.wantOU, ouID)
 			suite.Equal(tc.wantErr, svcErr)
@@ -126,7 +127,7 @@ func (suite *UtilsTestSuite) TestDecodePolicyBody_RefusesAnUnknownField() {
 
 // policyDocument is a resource document's sharingPolicies, as a resource file or an import states it.
 type policyDocument struct {
-	SharingPolicies []PolicyRequest `yaml:"sharingPolicies"`
+	SharingPolicies []tidsharing.PolicyRequest `yaml:"sharingPolicies"`
 }
 
 func (suite *UtilsTestSuite) TestPolicyRequestYAML_DecodesTheDeclaredFields() {
@@ -177,8 +178,8 @@ sharingPolicies:
 
 	suite.Require().NoError(err)
 	suite.Require().Len(doc.SharingPolicies, 2)
-	suite.Equal(OtherTreeRootsAll, doc.SharingPolicies[0].OtherTreeRoots.Mode)
-	suite.Equal(OtherTreeRootsAll, doc.SharingPolicies[1].OtherTreeRoots.Mode)
+	suite.Equal(tidsharing.OtherTreeRootsAll, doc.SharingPolicies[0].OtherTreeRoots.Mode)
+	suite.Equal(tidsharing.OtherTreeRootsAll, doc.SharingPolicies[1].OtherTreeRoots.Mode)
 	suite.Equal([]string{"partner-root"}, doc.SharingPolicies[1].OtherTreeRoots.ExcludedOUIDs)
 }
 
@@ -215,7 +216,7 @@ func (suite *UtilsTestSuite) TestPolicyRequestYAML_AnAnchorMergingItselfInDoesNo
 	var node yaml.Node
 	suite.Require().NoError(yaml.Unmarshal([]byte("&self { mode: all, <<: *self }\n"), &node))
 
-	err := decodeYAMLStrict(node.Content[0], &OtherTreeRootsRequest{})
+	err := node.Content[0].Decode(&tidsharing.OtherTreeRootsRequest{})
 
 	suite.Require().Error(err)
 }
@@ -255,7 +256,7 @@ func (suite *UtilsTestSuite) TestPolicyRequestYAML_RefusesAnUnknownField() {
 	}
 }
 
-const ownPoliciesType ResourceType = "application"
+const ownPoliciesType tidsharing.ResourceType = "application"
 
 // ListReadablePoliciesTestSuite covers listing the policies of a resource a caller may read.
 type ListReadablePoliciesTestSuite struct {
@@ -287,9 +288,9 @@ func mayReadOU(ouIDs ...string) func(string) *tidcommon.ServiceError {
 func untranslated(svcErr *tidcommon.ServiceError) *tidcommon.ServiceError { return svcErr }
 
 func (s *ListReadablePoliciesTestSuite) policies(ouIDs ...string) {
-	policies := make([]Policy, 0, len(ouIDs))
+	policies := make([]tidsharing.Policy, 0, len(ouIDs))
 	for i, ouID := range ouIDs {
-		policies = append(policies, Policy{ID: string(rune('a' + i)), InitiatingOUID: ouID})
+		policies = append(policies, tidsharing.Policy{ID: string(rune('a' + i)), InitiatingOUID: ouID})
 	}
 	s.svc.On("ListPolicies", mock.Anything, ownPoliciesType, "res-1").Return(policies, nil)
 }
@@ -362,7 +363,7 @@ func (s *ListReadablePoliciesTestSuite) TestTranslatesSharingErrors() {
 }
 
 func (s *ListReadablePoliciesTestSuite) TestReadsEveryPolicyForAnOwnerReader() {
-	page := PolicyList{TotalResults: 3, Count: 1, Policies: []Policy{{ID: "a"}}}
+	page := tidsharing.PolicyList{TotalResults: 3, Count: 1, Policies: []tidsharing.Policy{{ID: "a"}}}
 	s.svc.On("GetPolicyList", mock.Anything, ownPoliciesType, "res-1", 1, 0).Return(page, nil)
 
 	list, svcErr := ListReadablePolicies(context.Background(), s.svc, ownPoliciesType, "res-1", "owner-ou", 1, 0,
@@ -373,7 +374,7 @@ func (s *ListReadablePoliciesTestSuite) TestReadsEveryPolicyForAnOwnerReader() {
 
 func (s *ListReadablePoliciesTestSuite) TestTranslatesAnOwnerReadFailure() {
 	s.svc.On("GetPolicyList", mock.Anything, ownPoliciesType, "res-1", 10, 0).
-		Return(PolicyList{}, &ErrorPolicyNotFound)
+		Return(tidsharing.PolicyList{}, &ErrorPolicyNotFound)
 	translated := &tidcommon.ServiceError{Code: "APP-0000", Type: tidcommon.ClientErrorType}
 
 	_, svcErr := ListReadablePolicies(context.Background(), s.svc, ownPoliciesType, "res-1", "owner-ou", 10, 0,

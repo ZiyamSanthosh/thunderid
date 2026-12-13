@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
+
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 )
 
 // CompositeGroupStoreEdgeCaseTestSuite contains edge case tests for the composite group store.
@@ -118,7 +120,7 @@ func (suite *CompositeGroupStoreEdgeCaseTestSuite) TestDeleteGroup_DelegatesToDB
 
 // Test AddGroupMembers delegates to database store only.
 func (suite *CompositeGroupStoreEdgeCaseTestSuite) TestAddGroupMembers_DelegatesToDB() {
-	members := []Member{{ID: "user1", Type: MemberTypeUser}}
+	members := []tidgroup.Member{{ID: "user1", Type: tidgroup.MemberTypeUser}}
 	suite.mockDBStore.On("AddGroupMembers", suite.ctx, "grp1", members).Return(nil)
 
 	err := suite.store.AddGroupMembers(suite.ctx, "grp1", members)
@@ -130,7 +132,7 @@ func (suite *CompositeGroupStoreEdgeCaseTestSuite) TestAddGroupMembers_Delegates
 
 // Test RemoveGroupMembers delegates to database store only.
 func (suite *CompositeGroupStoreEdgeCaseTestSuite) TestRemoveGroupMembers_DelegatesToDB() {
-	members := []Member{{ID: "user1", Type: MemberTypeUser}}
+	members := []tidgroup.Member{{ID: "user1", Type: tidgroup.MemberTypeUser}}
 	suite.mockDBStore.On("RemoveGroupMembers", suite.ctx, "grp1", members).Return(nil)
 
 	err := suite.store.RemoveGroupMembers(suite.ctx, "grp1", members)
@@ -142,8 +144,8 @@ func (suite *CompositeGroupStoreEdgeCaseTestSuite) TestRemoveGroupMembers_Delega
 
 // Test GetGroupMembers merges members from both stores.
 func (suite *CompositeGroupStoreEdgeCaseTestSuite) TestGetGroupMembers_MergesBothStores() {
-	dbMembers := []Member{{ID: "user1", Type: MemberTypeUser}}
-	fileMembers := []Member{{ID: "user2", Type: MemberTypeUser}}
+	dbMembers := []tidgroup.Member{{ID: "user1", Type: tidgroup.MemberTypeUser}}
+	fileMembers := []tidgroup.Member{{ID: "user2", Type: tidgroup.MemberTypeUser}}
 
 	suite.mockDBStore.On("GetGroupMemberCount", suite.ctx, "grp1").Return(1, nil)
 	suite.mockFileStore.On("GetGroupMemberCount", suite.ctx, "grp1").Return(1, nil)
@@ -158,12 +160,12 @@ func (suite *CompositeGroupStoreEdgeCaseTestSuite) TestGetGroupMembers_MergesBot
 
 // Test GetGroupMembers deduplicates members present in both stores.
 func (suite *CompositeGroupStoreEdgeCaseTestSuite) TestGetGroupMembers_DeduplicatesSameIDAndType() {
-	member := Member{ID: "user1", Type: MemberTypeUser}
+	member := tidgroup.Member{ID: "user1", Type: tidgroup.MemberTypeUser}
 
 	suite.mockDBStore.On("GetGroupMemberCount", suite.ctx, "grp1").Return(1, nil)
 	suite.mockFileStore.On("GetGroupMemberCount", suite.ctx, "grp1").Return(1, nil)
-	suite.mockDBStore.On("GetGroupMembers", suite.ctx, "grp1", 1, 0).Return([]Member{member}, nil)
-	suite.mockFileStore.On("GetGroupMembers", suite.ctx, "grp1", 1, 0).Return([]Member{member}, nil)
+	suite.mockDBStore.On("GetGroupMembers", suite.ctx, "grp1", 1, 0).Return([]tidgroup.Member{member}, nil)
+	suite.mockFileStore.On("GetGroupMembers", suite.ctx, "grp1", 1, 0).Return([]tidgroup.Member{member}, nil)
 
 	result, err := suite.store.GetGroupMembers(suite.ctx, "grp1", 10, 0)
 
@@ -173,11 +175,11 @@ func (suite *CompositeGroupStoreEdgeCaseTestSuite) TestGetGroupMembers_Deduplica
 
 // Test GetGroupMembers returns only file members when DB has none.
 func (suite *CompositeGroupStoreEdgeCaseTestSuite) TestGetGroupMembers_OnlyFileMembers() {
-	fileMembers := []Member{{ID: "user1", Type: MemberTypeUser}}
+	fileMembers := []tidgroup.Member{{ID: "user1", Type: tidgroup.MemberTypeUser}}
 
 	suite.mockDBStore.On("GetGroupMemberCount", suite.ctx, "grp1").Return(0, nil)
 	suite.mockFileStore.On("GetGroupMemberCount", suite.ctx, "grp1").Return(1, nil)
-	suite.mockDBStore.On("GetGroupMembers", suite.ctx, "grp1", 0, 0).Return([]Member{}, nil)
+	suite.mockDBStore.On("GetGroupMembers", suite.ctx, "grp1", 0, 0).Return([]tidgroup.Member{}, nil)
 	suite.mockFileStore.On("GetGroupMembers", suite.ctx, "grp1", 1, 0).Return(fileMembers, nil)
 
 	result, err := suite.store.GetGroupMembers(suite.ctx, "grp1", 10, 0)
@@ -211,8 +213,14 @@ func (suite *CompositeGroupStoreEdgeCaseTestSuite) TestGetGroupMembers_FileCount
 
 // Test GetGroupMemberCount returns merged deduplicated count.
 func (suite *CompositeGroupStoreEdgeCaseTestSuite) TestGetGroupMemberCount_MergesAndDeduplicates() {
-	dbMembers := []Member{{ID: "user1", Type: MemberTypeUser}, {ID: "user2", Type: MemberTypeUser}}
-	fileMembers := []Member{{ID: "user2", Type: MemberTypeUser}, {ID: "user3", Type: MemberTypeUser}}
+	dbMembers := []tidgroup.Member{
+		{ID: "user1", Type: tidgroup.MemberTypeUser},
+		{ID: "user2", Type: tidgroup.MemberTypeUser},
+	}
+	fileMembers := []tidgroup.Member{
+		{ID: "user2", Type: tidgroup.MemberTypeUser},
+		{ID: "user3", Type: tidgroup.MemberTypeUser},
+	}
 
 	suite.mockDBStore.On("GetGroupMemberCount", suite.ctx, "grp1").Return(2, nil)
 	suite.mockFileStore.On("GetGroupMemberCount", suite.ctx, "grp1").Return(2, nil)

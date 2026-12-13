@@ -8,6 +8,7 @@ import (
 	"errors"
 
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 )
 
 // ouRoleResolverAdapter implements oupkg.OURoleResolver using the role service, so the OU package
@@ -25,15 +26,15 @@ func newOURoleResolver(service RoleServiceInterface) oupkg.OURoleResolver {
 // shared with it, and the total across every page.
 func (a *ouRoleResolverAdapter) GetRoleListByOUID(
 	ctx context.Context, ouID string, limit, offset int,
-) ([]oupkg.Role, int, error) {
+) ([]tidou.Role, int, error) {
 	list, svcErr := a.service.GetRoleList(ctx, limit, offset, map[string]interface{}{"ouId": ouID})
 	if svcErr != nil {
 		return nil, 0, errors.New(svcErr.Error.DefaultValue)
 	}
 
-	result := make([]oupkg.Role, len(list.Roles))
+	result := make([]tidou.Role, len(list.Roles))
 	for i, r := range list.Roles {
-		result[i] = oupkg.Role{
+		result[i] = tidou.Role{
 			ID: r.ID, Name: r.Name, Description: r.Description, IsReadOnly: r.IsReadOnly, IsOwnedByOU: r.IsOwnedByOU,
 		}
 	}

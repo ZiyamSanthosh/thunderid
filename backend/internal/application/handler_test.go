@@ -12,6 +12,9 @@ import (
 	"net/url"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -27,7 +30,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/error/apierror"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
-	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
 )
 
 type HandlerTestSuite struct {
@@ -57,7 +59,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_Success() {
 		Metadata:    map[string]interface{}{"key1": "val1"},
 	}
 
-	expectedApp := &model.ApplicationDTO{
+	expectedApp := &tidapplication.ApplicationDTO{
 		ID:          "test-app-id",
 		OUID:        "ou-123",
 		Name:        "TestApp",
@@ -65,7 +67,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_Success() {
 		Metadata:    map[string]interface{}{"key1": "val1"},
 	}
 
-	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO")).
+	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(expectedApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -111,7 +113,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_SuccessWithOAuth
 		},
 	}
 
-	expectedApp := &model.ApplicationDTO{
+	expectedApp := &tidapplication.ApplicationDTO{
 		ID:          "test-app-id",
 		OUID:        "ou-123",
 		Name:        "TestApp",
@@ -131,7 +133,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_SuccessWithOAuth
 		},
 	}
 
-	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO")).
+	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(expectedApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -184,7 +186,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_TemplateScenario
 				Template:    tc.template,
 			}
 
-			expectedApp := &model.ApplicationDTO{
+			expectedApp := &tidapplication.ApplicationDTO{
 				ID:          "test-app-id",
 				OUID:        "ou-123",
 				Name:        "TestApp",
@@ -192,7 +194,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_TemplateScenario
 				Template:    tc.expectedTemplate,
 			}
 
-			mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO")).
+			mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO")).
 				Return(expectedApp, nil)
 
 			body, _ := json.Marshal(appRequest)
@@ -265,7 +267,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_ServiceError() {
 				Name: "TestApp",
 			}
 
-			mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO")).
+			mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO")).
 				Return(nil, tt.svcErr)
 
 			body, _ := json.Marshal(appRequest)
@@ -304,7 +306,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_ProcessInboundAu
 	}
 
 	// Create app with inbound auth config that has unsupported type
-	expectedApp := &model.ApplicationDTO{
+	expectedApp := &tidapplication.ApplicationDTO{
 		ID:   "test-app-id",
 		OUID: "ou-123",
 		Name: "TestApp",
@@ -316,7 +318,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_ProcessInboundAu
 		},
 	}
 
-	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO")).
+	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(expectedApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -335,10 +337,10 @@ func (suite *HandlerTestSuite) TestHandleApplicationListRequest_Success() {
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	handler := newApplicationHandler(mockService)
 
-	expectedList := &model.ApplicationListResponse{
+	expectedList := &tidapplication.ApplicationListResponse{
 		TotalResults: 2,
 		Count:        2,
-		Applications: []model.BasicApplicationResponse{
+		Applications: []tidapplication.BasicApplicationResponse{
 			{
 				ID:          "app1",
 				Name:        "App1",
@@ -362,7 +364,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationListRequest_Success() {
 	assert.Equal(suite.T(), http.StatusOK, w.Code)
 	assert.Equal(suite.T(), "application/json", w.Header().Get("Content-Type"))
 
-	var response model.ApplicationListResponse
+	var response tidapplication.ApplicationListResponse
 	err := json.Unmarshal(w.Body.Bytes(), &response)
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), 2, response.TotalResults)
@@ -376,10 +378,10 @@ func (suite *HandlerTestSuite) TestHandleApplicationListRequest_WithTemplate() {
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	handler := newApplicationHandler(mockService)
 
-	expectedList := &model.ApplicationListResponse{
+	expectedList := &tidapplication.ApplicationListResponse{
 		TotalResults: 2,
 		Count:        2,
-		Applications: []model.BasicApplicationResponse{
+		Applications: []tidapplication.BasicApplicationResponse{
 			{
 				ID:          "app1",
 				Name:        "App1",
@@ -404,7 +406,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationListRequest_WithTemplate() {
 
 	assert.Equal(suite.T(), http.StatusOK, w.Code)
 
-	var response model.ApplicationListResponse
+	var response tidapplication.ApplicationListResponse
 	err := json.Unmarshal(w.Body.Bytes(), &response)
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), 2, response.TotalResults)
@@ -419,7 +421,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationListRequest_WithOrganization
 	handler := newApplicationHandler(mockService)
 
 	mockService.On("GetApplicationList", mock.Anything, map[string]interface{}{"ouId": "ou-1"}).
-		Return(&model.ApplicationListResponse{Applications: []model.BasicApplicationResponse{}}, nil)
+		Return(&tidapplication.ApplicationListResponse{Applications: []tidapplication.BasicApplicationResponse{}}, nil)
 
 	req := httptest.NewRequest(http.MethodGet,
 		"/applications?filter="+url.QueryEscape(`ouId eq "ou-1"`), nil)
@@ -461,7 +463,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationListRequest_WithProject() {
 	handler := newApplicationHandler(mockService)
 
 	mockService.On("GetApplicationListByProject", mock.Anything, testProjectID, mock.Anything).
-		Return(&model.ApplicationListResponse{Applications: []model.BasicApplicationResponse{}}, nil)
+		Return(&tidapplication.ApplicationListResponse{Applications: []tidapplication.BasicApplicationResponse{}}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/applications?projectId=project-1", nil)
 	w := httptest.NewRecorder()
@@ -478,7 +480,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationListRequest_ProjectWithFilte
 
 	mockService.On("GetApplicationListByProject", mock.Anything, testProjectID,
 		map[string]interface{}{"ouId": "ou-1"}).
-		Return(&model.ApplicationListResponse{Applications: []model.BasicApplicationResponse{}}, nil)
+		Return(&tidapplication.ApplicationListResponse{Applications: []tidapplication.BasicApplicationResponse{}}, nil)
 
 	req := httptest.NewRequest(http.MethodGet,
 		"/applications?projectId=project-1&filter="+url.QueryEscape(`ouId eq "ou-1"`), nil)
@@ -494,7 +496,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_PassesTheProject
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	handler := newApplicationHandler(mockService)
 
-	mockService.On("CreateApplication", mock.Anything, mock.MatchedBy(func(app *model.ApplicationDTO) bool {
+	mockService.On("CreateApplication", mock.Anything, mock.MatchedBy(func(app *tidapplication.ApplicationDTO) bool {
 		return app.ProjectID == testProjectID && app.OUID == ""
 	})).Return(nil, &ErrorInvalidProject)
 
@@ -517,7 +519,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_PassesTheProject(
 	handler := newApplicationHandler(mockService)
 
 	mockService.On("UpdateApplication", mock.Anything, "test-app-id",
-		mock.MatchedBy(func(app *model.ApplicationDTO) bool {
+		mock.MatchedBy(func(app *tidapplication.ApplicationDTO) bool {
 			return app.ProjectID == testProjectID && app.OUID == ""
 		})).Return(nil, &ErrorInvalidProject)
 
@@ -873,7 +875,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_Success() {
 		Metadata:    map[string]interface{}{"key2": "val2"},
 	}
 
-	expectedApp := &model.ApplicationDTO{
+	expectedApp := &tidapplication.ApplicationDTO{
 		OUID:        "ou-123",
 		ID:          "test-app-id",
 		Name:        "UpdatedApp",
@@ -882,7 +884,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_Success() {
 	}
 
 	mockService.On("UpdateApplication", mock.Anything, "test-app-id",
-		mock.AnythingOfType("*model.ApplicationDTO")).
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(expectedApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -910,8 +912,8 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_ReportsTheDerived
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	handler := newApplicationHandler(mockService)
 	mockService.On("UpdateApplication", mock.Anything, "test-app-id",
-		mock.MatchedBy(func(dto *model.ApplicationDTO) bool { return dto.Status == nil })).
-		Return(&model.ApplicationDTO{ID: "test-app-id", Name: "UpdatedApp",
+		mock.MatchedBy(func(dto *tidapplication.ApplicationDTO) bool { return dto.Status == nil })).
+		Return(&tidapplication.ApplicationDTO{ID: "test-app-id", Name: "UpdatedApp",
 			Status: &providers.ApplicationStatusReport{Value: providers.AccessStatusActive}}, nil).Once()
 
 	body := `{"ouId":"ou-123","name":"UpdatedApp","status":{"value":"SUSPENDED"}}`
@@ -941,7 +943,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_WithTemplate() {
 		Template:    "mobile",
 	}
 
-	expectedApp := &model.ApplicationDTO{
+	expectedApp := &tidapplication.ApplicationDTO{
 		OUID:        "ou-123",
 		ID:          "test-app-id",
 		Name:        "UpdatedApp",
@@ -950,7 +952,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_WithTemplate() {
 	}
 
 	mockService.On("UpdateApplication", mock.Anything, "test-app-id",
-		mock.AnythingOfType("*model.ApplicationDTO")).
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(expectedApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -1002,7 +1004,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_TemplateScenarios
 				Template:    tc.template,
 			}
 
-			expectedApp := &model.ApplicationDTO{
+			expectedApp := &tidapplication.ApplicationDTO{
 				OUID:        "ou-123",
 				ID:          "test-app-id",
 				Name:        "UpdatedApp",
@@ -1011,7 +1013,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_TemplateScenarios
 			}
 
 			mockService.On("UpdateApplication", mock.Anything, "test-app-id",
-				mock.AnythingOfType("*model.ApplicationDTO")).
+				mock.AnythingOfType("*application.ApplicationDTO")).
 				Return(expectedApp, nil)
 
 			body, _ := json.Marshal(appRequest)
@@ -1092,7 +1094,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_ServiceError() {
 	svcErr := &ErrorInvalidApplicationName
 
 	mockService.On("UpdateApplication", mock.Anything, "test-app-id",
-		mock.AnythingOfType("*model.ApplicationDTO")).
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(nil, svcErr)
 
 	body, _ := json.Marshal(appRequest)
@@ -1125,7 +1127,8 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_NotFound() {
 
 	svcErr := &ErrorApplicationNotFound
 
-	mockService.On("UpdateApplication", mock.Anything, "non-existent-id", mock.AnythingOfType("*model.ApplicationDTO")).
+	mockService.On("UpdateApplication", mock.Anything, "non-existent-id",
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(nil, svcErr)
 
 	body, _ := json.Marshal(appRequest)
@@ -1220,7 +1223,7 @@ func (suite *HandlerTestSuite) TestHandleClientSecretRegenerateRequest_Success()
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	handler := newApplicationHandler(mockService)
 	mockService.On("RegenerateClientSecret", mock.Anything, "test-app-id").
-		Return(&model.ClientSecretResponse{ClientSecret: "new-secret"}, nil).Once()
+		Return(&tidapplication.ClientSecretResponse{ClientSecret: "new-secret"}, nil).Once()
 
 	req := httptest.NewRequest(http.MethodPost, "/applications/test-app-id/client-secret/regenerate", nil)
 	req.SetPathValue("id", "test-app-id")
@@ -1230,7 +1233,7 @@ func (suite *HandlerTestSuite) TestHandleClientSecretRegenerateRequest_Success()
 
 	assert.Equal(suite.T(), http.StatusOK, w.Code)
 	assert.Equal(suite.T(), "no-store", w.Header().Get("Cache-Control"))
-	var resp model.ClientSecretResponse
+	var resp tidapplication.ClientSecretResponse
 	suite.Require().NoError(json.Unmarshal(w.Body.Bytes(), &resp))
 	assert.Equal(suite.T(), "new-secret", resp.ClientSecret)
 	assert.NotContains(suite.T(), w.Body.String(), "revocationIncomplete", "a complete revocation is not flagged")
@@ -1291,7 +1294,7 @@ func (suite *HandlerTestSuite) TestProcessInboundAuthConfig_Success() {
 	handler := newApplicationHandler(mockService)
 	logger := log.GetLogger()
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "test-app-id",
 		Name: "TestApp",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1327,7 +1330,7 @@ func (suite *HandlerTestSuite) TestProcessInboundAuthConfig_EmptyRedirectURIs() 
 	handler := newApplicationHandler(mockService)
 	logger := log.GetLogger()
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "test-app-id",
 		Name: "TestApp",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1362,7 +1365,7 @@ func (suite *HandlerTestSuite) TestProcessInboundAuthConfig_EmptyGrantTypes() {
 	handler := newApplicationHandler(mockService)
 	logger := log.GetLogger()
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "test-app-id",
 		Name: "TestApp",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1397,7 +1400,7 @@ func (suite *HandlerTestSuite) TestProcessInboundAuthConfig_UnsupportedType() {
 	handler := newApplicationHandler(mockService)
 	logger := log.GetLogger()
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "test-app-id",
 		Name: "TestApp",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1423,7 +1426,7 @@ func (suite *HandlerTestSuite) TestProcessInboundAuthConfig_NilOAuthConfig() {
 	handler := newApplicationHandler(mockService)
 	logger := log.GetLogger()
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:   "test-app-id",
 		Name: "TestApp",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{
@@ -1449,7 +1452,7 @@ func (suite *HandlerTestSuite) TestProcessInboundAuthConfig_EmptyInboundAuthConf
 	handler := newApplicationHandler(mockService)
 	logger := log.GetLogger()
 
-	appDTO := &model.ApplicationDTO{
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:                "test-app-id",
 		Name:              "TestApp",
 		InboundAuthConfig: []providers.InboundAuthConfigWithSecret{},
@@ -1769,7 +1772,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_WithCertificate(
 		},
 	}
 
-	expectedApp := &model.ApplicationDTO{
+	expectedApp := &tidapplication.ApplicationDTO{
 		OUID:        "ou-123",
 		ID:          "test-app-id",
 		Name:        "TestApp",
@@ -1787,7 +1790,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_WithCertificate(
 		},
 	}
 
-	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO")).
+	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(expectedApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -1869,7 +1872,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_WithOAuth() {
 		},
 	}
 
-	expectedApp := &model.ApplicationDTO{
+	expectedApp := &tidapplication.ApplicationDTO{
 		ID:          "test-app-id",
 		OUID:        "ou-123",
 		Name:        "UpdatedApp",
@@ -1890,7 +1893,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_WithOAuth() {
 	}
 
 	mockService.On("UpdateApplication", mock.Anything, "test-app-id",
-		mock.AnythingOfType("*model.ApplicationDTO")).
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(expectedApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -1953,8 +1956,8 @@ func (suite *HandlerTestSuite) TestHandleApplicationListRequest_EncodeResponseEr
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	handler := newApplicationHandler(mockService)
 
-	listResponse := &model.ApplicationListResponse{
-		Applications: []model.BasicApplicationResponse{
+	listResponse := &tidapplication.ApplicationListResponse{
+		Applications: []tidapplication.BasicApplicationResponse{
 			{
 				ID:          "test-app-1",
 				Name:        "Test App 1",
@@ -2031,14 +2034,14 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_EncodeResponseEr
 		Description: "Test Description",
 	}
 
-	createdApp := &model.ApplicationDTO{
+	createdApp := &tidapplication.ApplicationDTO{
 		ID:          "test-app-id",
 		Name:        "Test App",
 		Description: "Test Description",
 		OUID:        "ou-123",
 	}
 
-	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO")).
+	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(createdApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -2063,7 +2066,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_EncodeResponseErr
 		Description: "Updated Description",
 	}
 
-	updatedApp := &model.ApplicationDTO{
+	updatedApp := &tidapplication.ApplicationDTO{
 		ID:          "test-app-id",
 		OUID:        "ou-123",
 		Name:        "Updated App",
@@ -2071,7 +2074,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_EncodeResponseErr
 	}
 
 	mockService.On("UpdateApplication", mock.Anything, "test-app-id",
-		mock.AnythingOfType("*model.ApplicationDTO")).
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(updatedApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -2145,7 +2148,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_MultipleInboundA
 		},
 	}
 
-	createdApp := &model.ApplicationDTO{
+	createdApp := &tidapplication.ApplicationDTO{
 		ID:          "multi-config-app-id",
 		Name:        "Multi Config App",
 		Description: "App with multiple inbound auth configs",
@@ -2175,7 +2178,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_MultipleInboundA
 		},
 	}
 
-	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO")).
+	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(createdApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -2239,7 +2242,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_UnsupportedInbou
 	}
 
 	// Service returns app with unsupported auth type
-	createdApp := &model.ApplicationDTO{
+	createdApp := &tidapplication.ApplicationDTO{
 		OUID:        "ou-123",
 		ID:          "test-app-id",
 		Name:        "TestApp",
@@ -2254,7 +2257,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_UnsupportedInbou
 		},
 	}
 
-	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO")).
+	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(createdApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -2287,7 +2290,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_NilOAuthConfig()
 	}
 
 	// Service returns app with OAuth auth type but nil config
-	createdApp := &model.ApplicationDTO{
+	createdApp := &tidapplication.ApplicationDTO{
 		OUID:        "ou-123",
 		ID:          "test-app-id",
 		Name:        "TestApp",
@@ -2300,7 +2303,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_NilOAuthConfig()
 		},
 	}
 
-	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO")).
+	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(createdApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -2333,7 +2336,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_ProcessInboundAu
 	}
 
 	// Service returns app with unsupported auth type
-	createdApp := &model.ApplicationDTO{
+	createdApp := &tidapplication.ApplicationDTO{
 		OUID:        "ou-123",
 		ID:          "test-app-id",
 		Name:        "TestApp",
@@ -2346,7 +2349,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_ProcessInboundAu
 		},
 	}
 
-	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO")).
+	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(createdApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -2371,14 +2374,14 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_SuccessResponseE
 		Description: "Test Description",
 	}
 
-	expectedApp := &model.ApplicationDTO{
+	expectedApp := &tidapplication.ApplicationDTO{
 		OUID:        "ou-123",
 		ID:          "test-app-id",
 		Name:        "TestApp",
 		Description: "Test Description",
 	}
 
-	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*model.ApplicationDTO")).
+	mockService.On("CreateApplication", mock.Anything, mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(expectedApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -2404,7 +2407,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_UnsupportedInboun
 	}
 
 	// Service returns app with unsupported auth type
-	updatedApp := &model.ApplicationDTO{
+	updatedApp := &tidapplication.ApplicationDTO{
 		OUID:        "ou-123",
 		ID:          "test-app-id",
 		Name:        "Updated App",
@@ -2420,7 +2423,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_UnsupportedInboun
 	}
 
 	mockService.On("UpdateApplication", mock.Anything, "test-app-id",
-		mock.AnythingOfType("*model.ApplicationDTO")).
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(updatedApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -2454,7 +2457,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_NilOAuthConfig() 
 	}
 
 	// Service returns app with OAuth auth type but nil config
-	updatedApp := &model.ApplicationDTO{
+	updatedApp := &tidapplication.ApplicationDTO{
 		OUID:        "ou-123",
 		ID:          "test-app-id",
 		Name:        "Updated App",
@@ -2468,7 +2471,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_NilOAuthConfig() 
 	}
 
 	mockService.On("UpdateApplication", mock.Anything, "test-app-id",
-		mock.AnythingOfType("*model.ApplicationDTO")).
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(updatedApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -2501,7 +2504,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_ProcessInboundAut
 		Description: "Updated Description",
 	}
 
-	updatedApp := &model.ApplicationDTO{
+	updatedApp := &tidapplication.ApplicationDTO{
 		OUID:        "ou-123",
 		ID:          "test-app-id",
 		Name:        "Updated App",
@@ -2515,7 +2518,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_ProcessInboundAut
 	}
 
 	mockService.On("UpdateApplication", mock.Anything, "test-app-id",
-		mock.AnythingOfType("*model.ApplicationDTO")).
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(updatedApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -2541,7 +2544,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_SuccessResponseEn
 		Description: "Updated Description",
 	}
 
-	updatedApp := &model.ApplicationDTO{
+	updatedApp := &tidapplication.ApplicationDTO{
 		OUID:        "ou-123",
 		ID:          "test-app-id",
 		Name:        "Updated App",
@@ -2549,7 +2552,7 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_SuccessResponseEn
 	}
 
 	mockService.On("UpdateApplication", mock.Anything, "test-app-id",
-		mock.AnythingOfType("*model.ApplicationDTO")).
+		mock.AnythingOfType("*application.ApplicationDTO")).
 		Return(updatedApp, nil)
 
 	body, _ := json.Marshal(appRequest)
@@ -2721,11 +2724,11 @@ func (suite *HandlerTestSuite) TestHandleApplicationPostRequest_ForwardsPasskeyA
 	}
 	appRequest.PasskeyAllowedOrigins = origins
 
-	expectedApp := &model.ApplicationDTO{ID: "test-app-id", Name: "TestApp"}
+	expectedApp := &tidapplication.ApplicationDTO{ID: "test-app-id", Name: "TestApp"}
 	expectedApp.PasskeyAllowedOrigins = origins
 
 	mockService.On("CreateApplication", mock.Anything,
-		mock.MatchedBy(func(dto *model.ApplicationDTO) bool {
+		mock.MatchedBy(func(dto *tidapplication.ApplicationDTO) bool {
 			return assert.Equal(suite.T(), origins, dto.PasskeyAllowedOrigins)
 		}),
 	).Return(expectedApp, nil)
@@ -2752,11 +2755,11 @@ func (suite *HandlerTestSuite) TestHandleApplicationPutRequest_ForwardsPasskeyAl
 	}
 	appRequest.PasskeyAllowedOrigins = origins
 
-	expectedApp := &model.ApplicationDTO{ID: "test-app-id", Name: "UpdatedApp"}
+	expectedApp := &tidapplication.ApplicationDTO{ID: "test-app-id", Name: "UpdatedApp"}
 	expectedApp.PasskeyAllowedOrigins = origins
 
 	mockService.On("UpdateApplication", mock.Anything, "test-app-id",
-		mock.MatchedBy(func(dto *model.ApplicationDTO) bool {
+		mock.MatchedBy(func(dto *tidapplication.ApplicationDTO) bool {
 			return assert.Equal(suite.T(), origins, dto.PasskeyAllowedOrigins)
 		}),
 	).Return(expectedApp, nil)
@@ -2890,7 +2893,7 @@ func (suite *HandlerTestSuite) TestSharingErrorsCarryTheirOwnStatus() {
 			mockService := NewApplicationServiceInterfaceMock(suite.T())
 			handler := newApplicationHandler(mockService)
 			mockService.EXPECT().GetSharingPolicy(mock.Anything, "app-1", "p1").
-				Return(sharing.Policy{}, tc.svcErr)
+				Return(tidsharing.Policy{}, tc.svcErr)
 
 			w := httptest.NewRecorder()
 			handler.HandleSharingPolicyGetRequest(w,
@@ -2910,8 +2913,8 @@ func (suite *HandlerTestSuite) TestSharingPolicyPostAnswersCreated() {
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	handler := newApplicationHandler(mockService)
 	mockService.EXPECT().CreateSharingPolicy(mock.Anything, "app-1", mock.Anything).
-		Return(sharing.Policy{ID: "p1", Version: 1,
-			ChildUnits: &sharing.ChildUnits{Mode: sharing.ChildUnitsAll}}, nil)
+		Return(tidsharing.Policy{ID: "p1", Version: 1,
+			ChildUnits: &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsAll}}, nil)
 
 	w := httptest.NewRecorder()
 	handler.HandleSharingPolicyPostRequest(w, sharingRequest(http.MethodPost,
@@ -3023,10 +3026,10 @@ func (suite *HandlerTestSuite) TestSharingPolicyPostRefusesWhatTheSchemaOmits() 
 func (suite *HandlerTestSuite) TestSharingPolicyPostAcceptsExclusions() {
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	handler := newApplicationHandler(mockService)
-	var recorded sharing.PolicyRequest
+	var recorded tidsharing.PolicyRequest
 	mockService.EXPECT().CreateSharingPolicy(mock.Anything, "app-1", mock.Anything).
-		Run(func(_ context.Context, _ string, req sharing.PolicyRequest) { recorded = req }).
-		Return(sharing.Policy{ID: "p1", Version: 1}, nil)
+		Run(func(_ context.Context, _ string, req tidsharing.PolicyRequest) { recorded = req }).
+		Return(tidsharing.Policy{ID: "p1", Version: 1}, nil)
 
 	w := httptest.NewRecorder()
 	handler.HandleSharingPolicyPostRequest(w, sharingRequest(http.MethodPost,
@@ -3037,7 +3040,7 @@ func (suite *HandlerTestSuite) TestSharingPolicyPostAcceptsExclusions() {
 
 	suite.Require().Equal(http.StatusCreated, w.Code, "body: %s", w.Body.String())
 	suite.Require().NotNil(recorded.ChildUnits)
-	suite.Equal(sharing.ChildUnitsAll, recorded.ChildUnits.Mode)
+	suite.Equal(tidsharing.ChildUnitsAll, recorded.ChildUnits.Mode)
 	suite.Equal([]string{"acme-trial"}, recorded.ChildUnits.ExcludedOUIDs)
 }
 
@@ -3046,10 +3049,10 @@ func (suite *HandlerTestSuite) TestSharingPolicyPostAcceptsExclusions() {
 func (suite *HandlerTestSuite) TestSharingPolicyPostPassesOverlayRulesToTheService() {
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	handler := newApplicationHandler(mockService)
-	var recorded sharing.PolicyRequest
+	var recorded tidsharing.PolicyRequest
 	mockService.EXPECT().CreateSharingPolicy(mock.Anything, "app-1", mock.Anything).
-		Run(func(_ context.Context, _ string, req sharing.PolicyRequest) { recorded = req }).
-		Return(sharing.Policy{}, &ErrorInvalidSharingPolicy)
+		Run(func(_ context.Context, _ string, req tidsharing.PolicyRequest) { recorded = req }).
+		Return(tidsharing.Policy{}, &ErrorInvalidSharingPolicy)
 
 	w := httptest.NewRecorder()
 	handler.HandleSharingPolicyPostRequest(w, sharingRequest(http.MethodPost,
@@ -3109,7 +3112,7 @@ func (suite *HandlerTestSuite) TestSharingPolicyPostPassesNamedRoots() {
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	handler := newApplicationHandler(mockService)
 	mockService.EXPECT().CreateSharingPolicy(mock.Anything, "app-1", mock.Anything).
-		Return(sharing.Policy{ID: "p1", Version: 1}, nil)
+		Return(tidsharing.Policy{ID: "p1", Version: 1}, nil)
 
 	w := httptest.NewRecorder()
 	handler.HandleSharingPolicyPostRequest(w, sharingRequest(http.MethodPost,
@@ -3146,10 +3149,10 @@ func (suite *HandlerTestSuite) TestSharingPolicyPutRefusesAnIssuer() {
 func (suite *HandlerTestSuite) TestSharingPolicyPutPassesADeploymentWideSection() {
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	handler := newApplicationHandler(mockService)
-	var recorded sharing.PolicyRequest
+	var recorded tidsharing.PolicyRequest
 	mockService.EXPECT().UpdateSharingPolicy(mock.Anything, "app-1", "p1", mock.Anything).
-		Run(func(_ context.Context, _, _ string, req sharing.PolicyRequest) { recorded = req }).
-		Return(sharing.Policy{ID: "p1", Version: 3}, nil)
+		Run(func(_ context.Context, _, _ string, req tidsharing.PolicyRequest) { recorded = req }).
+		Return(tidsharing.Policy{ID: "p1", Version: 3}, nil)
 
 	w := httptest.NewRecorder()
 	handler.HandleSharingPolicyPutRequest(w, sharingRequest(http.MethodPut,
@@ -3184,7 +3187,7 @@ func (suite *HandlerTestSuite) TestOverlayRulesReadsTheUnitFromTheQuery() {
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	handler := newApplicationHandler(mockService)
 	mockService.EXPECT().ResolveSharingOverlay(mock.Anything, "app-1", "child-a").
-		Return(sharing.ResolvedOverlay{OUID: "child-a", Visible: true}, nil)
+		Return(tidsharing.ResolvedOverlay{OUID: "child-a", Visible: true}, nil)
 
 	w := httptest.NewRecorder()
 	handler.HandleOverlayRuleGetRequest(w, sharingRequest(http.MethodGet,
@@ -3204,11 +3207,11 @@ func (suite *HandlerTestSuite) TestSharingPolicyListShapesThePage() {
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	handler := newApplicationHandler(mockService)
 	mockService.EXPECT().ListSharingPolicies(mock.Anything, "app-1", serverconst.DefaultPageSize, 0).
-		Return(sharing.PolicyList{
+		Return(tidsharing.PolicyList{
 			TotalResults: 1, StartIndex: 1, Count: 1,
-			Policies: []sharing.Policy{{ID: "p1", ChildUnits: &sharing.ChildUnits{
-				Mode:  sharing.ChildUnitsSelected,
-				Units: []sharing.ChildUnit{{OUID: "child-a", Reach: sharing.ReachUnit}}}}},
+			Policies: []tidsharing.Policy{{ID: "p1", ChildUnits: &tidsharing.ChildUnits{
+				Mode:  tidsharing.ChildUnitsSelected,
+				Units: []tidsharing.ChildUnit{{OUID: "child-a", Reach: tidsharing.ReachUnit}}}}},
 		}, nil)
 
 	w := httptest.NewRecorder()
@@ -3221,7 +3224,7 @@ func (suite *HandlerTestSuite) TestSharingPolicyListShapesThePage() {
 	suite.Equal(1, body.TotalResults)
 	suite.Require().Len(body.Policies, 1)
 	suite.Require().NotNil(body.Policies[0].ChildUnits)
-	suite.Equal([]sharing.ChildUnitRequest{{OUID: "child-a", Reach: sharing.ReachUnit}},
+	suite.Equal([]tidsharing.ChildUnitRequest{{OUID: "child-a", Reach: tidsharing.ReachUnit}},
 		body.Policies[0].ChildUnits.Units)
 	suite.Empty(body.Links, "one page has nowhere to link to")
 }
@@ -3231,8 +3234,8 @@ func (suite *HandlerTestSuite) TestSharingPolicyListLinksThePages() {
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	handler := newApplicationHandler(mockService)
 	mockService.EXPECT().ListSharingPolicies(mock.Anything, "app-1", 1, 0).
-		Return(sharing.PolicyList{TotalResults: 2, StartIndex: 1, Count: 1,
-			Policies: []sharing.Policy{{ID: "p1"}}}, nil)
+		Return(tidsharing.PolicyList{TotalResults: 2, StartIndex: 1, Count: 1,
+			Policies: []tidsharing.Policy{{ID: "p1"}}}, nil)
 
 	w := httptest.NewRecorder()
 	handler.HandleSharingPolicyListRequest(w, sharingRequest(http.MethodGet,
@@ -3241,6 +3244,6 @@ func (suite *HandlerTestSuite) TestSharingPolicyListLinksThePages() {
 	suite.Require().Equal(http.StatusOK, w.Code, "body: %s", w.Body.String())
 	var body sharing.PolicyListResponse
 	suite.Require().NoError(json.Unmarshal(w.Body.Bytes(), &body))
-	suite.Contains(body.Links, sysutils.Link{
+	suite.Contains(body.Links, tidservices.Link{
 		Href: "/applications/app-1/sharing-policies?offset=1&limit=1", Rel: "next"})
 }

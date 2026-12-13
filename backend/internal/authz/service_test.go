@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -19,7 +20,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/authz/engine"
-	"github.com/thunder-id/thunderid/internal/connection/authzenpdp"
 	entitypkg "github.com/thunder-id/thunderid/internal/entity"
 	"github.com/thunder-id/thunderid/internal/resource"
 	httpservice "github.com/thunder-id/thunderid/internal/system/http"
@@ -36,11 +36,11 @@ type AuthorizationServiceTestSuite struct {
 
 type authZENPDPConnectionServiceFunc func(
 	context.Context, string,
-) (*authzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError)
+) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError)
 
 func (f authZENPDPConnectionServiceFunc) GetAuthZENPDP(
 	ctx context.Context, id string,
-) (*authzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
+) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 	return f(ctx, id)
 }
 
@@ -466,9 +466,9 @@ func TestAuthorizationServiceEvaluateAccessBatchRoutesExternalPDPByResourceServe
 	t.Cleanup(pdpServer.Close)
 	authZENPDPService := authZENPDPConnectionServiceFunc(func(
 		_ context.Context, id string,
-	) (*authzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
+	) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 		require.Equal(t, "pdp-1", id)
-		return &authzenpdp.AuthZENPDPConnection{
+		return &tidauthzenpdp.AuthZENPDPConnection{
 			TimeoutMS:     1000,
 			ID:            "pdp-1",
 			Endpoint:      pdpServer.URL + "/access/v1/evaluation",
@@ -525,16 +525,16 @@ func TestAuthorizationServiceEvaluateAccessBatchResolvesEnginesAndPreservesOrder
 	t.Cleanup(pdpServer.Close)
 	authZENPDPService := authZENPDPConnectionServiceFunc(func(
 		_ context.Context, id string,
-	) (*authzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
+	) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 		if id == "pdp-2" {
-			return &authzenpdp.AuthZENPDPConnection{
+			return &tidauthzenpdp.AuthZENPDPConnection{
 				TimeoutMS:     1000,
 				Endpoint:      pdpServer.URL + "/second/evaluation",
 				BatchEndpoint: pdpServer.URL + "/second/evaluations",
 			}, nil
 		}
 		require.Equal(t, "pdp-1", id)
-		return &authzenpdp.AuthZENPDPConnection{
+		return &tidauthzenpdp.AuthZENPDPConnection{
 			TimeoutMS:     1000,
 			ID:            "pdp-1",
 			Endpoint:      pdpServer.URL + "/access/v1/evaluation",

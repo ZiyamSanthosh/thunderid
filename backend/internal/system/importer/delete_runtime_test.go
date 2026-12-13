@@ -12,15 +12,19 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/connection/authzenpdp"
 	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/group"
 	"github.com/thunder-id/thunderid/internal/notification"
-	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/revocation"
 	"github.com/thunder-id/thunderid/internal/role"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
+	tidrevocation "github.com/thunder-id/thunderid/pkg/thunderid/services/revocation"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -62,7 +66,7 @@ func (f *fakeThemeService) DeleteTheme(context.Context, string) *tidcommon.Servi
 func (f *fakeLayoutService) DeleteLayout(context.Context, string) *tidcommon.ServiceError { return nil }
 
 func (f *fakeEntityTypeService) DeleteEntityType(
-	context.Context, entitytype.TypeCategory, string) *tidcommon.ServiceError {
+	context.Context, tidentitytype.TypeCategory, string) *tidcommon.ServiceError {
 	return nil
 }
 
@@ -82,7 +86,7 @@ func (f *fakeRoleService) DeleteRole(_ context.Context, id string) *tidcommon.Se
 func (f *fakeGroupService) DeleteGroup(context.Context, string) *tidcommon.ServiceError { return nil }
 
 func (f *fakeGroupService) GetDirectGroupMember(
-	_ context.Context, _, memberID string) (*group.Member, *tidcommon.ServiceError) {
+	_ context.Context, _, memberID string) (*tidgroup.Member, *tidcommon.ServiceError) {
 	if f.lookupErr != nil {
 		return nil, f.lookupErr
 	}
@@ -95,16 +99,16 @@ func (f *fakeGroupService) GetDirectGroupMember(
 }
 
 func (f *fakeGroupService) RemoveGroupMembers(
-	_ context.Context, _ string, members []group.Member) (*group.Group, *tidcommon.ServiceError) {
+	_ context.Context, _ string, members []tidgroup.Member) (*tidgroup.Group, *tidcommon.ServiceError) {
 	if f.removeErr != nil {
 		return nil, f.removeErr
 	}
 	f.removed = append(f.removed, members...)
-	return &group.Group{}, nil
+	return &tidgroup.Group{}, nil
 }
 
 func (f *fakeRoleAssignmentService) GetDirectAssignment(
-	_ context.Context, _, ouID, assigneeID string) (*role.RoleAssignmentWithDisplay, *tidcommon.ServiceError) {
+	_ context.Context, _, ouID, assigneeID string) (*tidrole.RoleAssignmentWithDisplay, *tidcommon.ServiceError) {
 	if f.lookupErr != nil {
 		return nil, f.lookupErr
 	}
@@ -117,13 +121,13 @@ func (f *fakeRoleAssignmentService) GetDirectAssignment(
 }
 
 func (f *fakeRoleAssignmentService) ValidateRemoveAssignment(
-	_ context.Context, _, ouID, _ string) (*revocation.AccessRevocationTarget, *tidcommon.ServiceError) {
-	return &revocation.AccessRevocationTarget{}, f.refused[ouID]
+	_ context.Context, _, ouID, _ string) (*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError) {
+	return &tidrevocation.AccessRevocationTarget{}, f.refused[ouID]
 }
 
 // RemoveAssignments records every call, refused or not, so a test sees what was attempted.
 func (f *fakeRoleAssignmentService) RemoveAssignments(
-	_ context.Context, roleID, ouID string, assignments []role.RoleAssignment) *tidcommon.ServiceError {
+	_ context.Context, roleID, ouID string, assignments []tidrole.RoleAssignment) *tidcommon.ServiceError {
 	f.removals = append(f.removals, roleAssignmentRemoval{roleID: roleID, ouID: ouID, assignments: assignments})
 	return f.removalErr
 }
@@ -144,12 +148,12 @@ func (f *fakeResourceServerService) DeleteResourceServer(_ context.Context, id s
 // not hold with nothing, as the real service does.
 type fakeAuthZENPDPDeleteService struct {
 	authZENPDPAdapter
-	byID map[string]*authzenpdp.AuthZENPDPConnection
+	byID map[string]*tidauthzenpdp.AuthZENPDPConnection
 }
 
 func (f *fakeAuthZENPDPDeleteService) GetAuthZENPDP(
 	_ context.Context, id string,
-) (*authzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
+) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError) {
 	return f.byID[id], nil
 }
 
@@ -177,16 +181,20 @@ func newAppService(ids ...string) *fakeApplicationService {
 	return &fakeApplicationService{existing: existing}
 }
 
-func deleteOptions() *ImportOptions {
-	return &ImportOptions{Upsert: boolPtr(true), ContinueOnError: boolPtr(true), Target: importTargetRuntime}
+func deleteOptions() *tidimporter.ImportOptions {
+	return &tidimporter.ImportOptions{
+		Upsert:          boolPtr(true),
+		ContinueOnError: boolPtr(true),
+		Target:          importTargetRuntime,
+	}
 }
 
 func TestImportResources_DeletesResource(t *testing.T) {
 	appSvc := newAppService("app-1", "app-2")
 	svc := newDeleteTestService(appSvc, nil, nil)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeApplication, ID: "app-1"}},
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeApplication, ID: "app-1"}},
 		Options:   deleteOptions(),
 	})
 
@@ -205,8 +213,8 @@ func TestImportResources_DeletesResource(t *testing.T) {
 func TestImportResources_DeleteAbsentResourceIsIdempotent(t *testing.T) {
 	svc := newDeleteTestService(newAppService(), nil, nil)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeApplication, ID: "ghost"}},
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeApplication, ID: "ghost"}},
 		Options:   deleteOptions(),
 	})
 
@@ -222,9 +230,9 @@ func TestImportResources_UpsertAndDeleteInOneRequest(t *testing.T) {
 	appSvc := newAppService("old-app")
 	svc := newDeleteTestService(appSvc, nil, nil)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Content:   "resource_type: application\nid: new-app\nname: New App\n",
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeApplication, ID: "old-app"}},
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeApplication, ID: "old-app"}},
 		Options:   deleteOptions(),
 	})
 
@@ -246,8 +254,8 @@ func TestImportResources_DeleteDryRunDoesNotRemove(t *testing.T) {
 	appSvc := newAppService("app-1")
 	svc := newDeleteTestService(appSvc, nil, nil)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeApplication, ID: "app-1"}},
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeApplication, ID: "app-1"}},
 		DryRun:    true,
 		Options:   deleteOptions(),
 	})
@@ -261,8 +269,8 @@ func TestImportResources_DeleteDryRunDoesNotRemove(t *testing.T) {
 func TestImportResources_DeleteRequiresID(t *testing.T) {
 	svc := newDeleteTestService(newAppService(), nil, nil)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeApplication}},
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeApplication}},
 		Options:   deleteOptions(),
 	})
 
@@ -278,8 +286,8 @@ func TestImportResources_DeleteUnsupportedResourceType(t *testing.T) {
 
 	// Server configuration has no delete operation in its domain service, a translation cannot be
 	// deleted without its adapter, and an unknown type has nothing to delete it with at all.
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{
 			{ResourceType: resourceTypeTranslation, ID: "fr-FR"},
 			{ResourceType: resourceTypeServerConfig, ID: "oauth"},
 			{ResourceType: "nonsense", ID: "x"},
@@ -302,8 +310,8 @@ func TestImportResources_DeleteTranslationClearsTheLanguage(t *testing.T) {
 	svc := newImportService(newAppService(), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		translations, nil, nil, nil, nil, nil, nil, discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeTranslation, ID: "fr-FR"}},
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeTranslation, ID: "fr-FR"}},
 		Options:   deleteOptions(),
 	})
 
@@ -319,8 +327,8 @@ func TestImportResources_DeleteTranslationReportsARefusal(t *testing.T) {
 	svc := newImportService(newAppService(), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		translations, nil, nil, nil, nil, nil, nil, discardingBus{})
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeTranslation, ID: "fr-FR"}},
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeTranslation, ID: "fr-FR"}},
 		Options:   deleteOptions(),
 	})
 
@@ -334,8 +342,8 @@ func TestImportResources_DeleteUnconfiguredAdapterIsReported(t *testing.T) {
 	// The flow adapter is nil, so a flow deletion cannot be served.
 	svc := newDeleteTestService(newAppService(), nil, nil)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeFlow, ID: "flow-1"}},
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeFlow, ID: "flow-1"}},
 		Options:   deleteOptions(),
 	})
 
@@ -350,12 +358,12 @@ func TestImportResources_DeleteConnectionRoutesToOwningService(t *testing.T) {
 		byName: map[string]*providers.IDPDTO{"Google": {ID: "idp-1", Name: "Google"}},
 	}
 	senderSvc := &fakeSenderService{
-		byID: map[string]*ncommon.NotificationSenderDTO{"sender-1": {ID: "sender-1", Name: "Twilio"}},
+		byID: map[string]*tidnotificationsender.NotificationSenderDTO{"sender-1": {ID: "sender-1", Name: "Twilio"}},
 	}
 	svc := newDeleteTestService(newAppService(), idpSvc, senderSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{
 			{ResourceType: resourceTypeConnection, ID: "idp-1"},
 			{ResourceType: resourceTypeConnection, ID: "sender-1"},
 		},
@@ -373,7 +381,7 @@ func TestImportResources_DeleteConnectionRoutesToOwningService(t *testing.T) {
 }
 
 func TestOrderDeletionsByDependencies_ReversesImportOrder(t *testing.T) {
-	ordered := orderDeletionsByDependencies([]ResourceDeletion{
+	ordered := orderDeletionsByDependencies([]tidimporter.ResourceDeletion{
 		{ResourceType: resourceTypeOrganizationUnit, ID: "ou"},
 		{ResourceType: resourceTypeConnection, ID: "conn"},
 		{ResourceType: resourceTypeRole, ID: "role"},
@@ -395,7 +403,7 @@ func TestOrderDeletionsByDependencies_ReversesImportOrder(t *testing.T) {
 }
 
 func TestOrderDeletionsByDependencies_RemovesATemplateBetweenItsFlowAndItsOrganizationUnit(t *testing.T) {
-	ordered := orderDeletionsByDependencies([]ResourceDeletion{
+	ordered := orderDeletionsByDependencies([]tidimporter.ResourceDeletion{
 		{ResourceType: resourceTypeOrganizationUnit, ID: "ou"},
 		{ResourceType: resourceTypeNotificationTemplate, ID: "template"},
 		{ResourceType: resourceTypeFlow, ID: "flow"},
@@ -414,7 +422,7 @@ func TestOrderDeletionsByDependencies_RemovesATemplateBetweenItsFlowAndItsOrgani
 }
 
 func TestOrderDeletionsByDependencies_RemovesAnAuthorizationDetailTypeBeforeItsProject(t *testing.T) {
-	ordered := orderDeletionsByDependencies([]ResourceDeletion{
+	ordered := orderDeletionsByDependencies([]tidimporter.ResourceDeletion{
 		{ResourceType: resourceTypeProject, ID: "project"},
 		{ResourceType: resourceTypeAuthorizationDetailType, ID: "type"},
 	})
@@ -424,7 +432,7 @@ func TestOrderDeletionsByDependencies_RemovesAnAuthorizationDetailTypeBeforeItsP
 }
 
 func TestOrderDeletionsByDependencies_TakesMembersOffFirst(t *testing.T) {
-	ordered := orderDeletionsByDependencies([]ResourceDeletion{
+	ordered := orderDeletionsByDependencies([]tidimporter.ResourceDeletion{
 		{ResourceType: resourceTypeUser, ID: "user"},
 		{ResourceType: removalTypeRoleAssignment, ID: "role"},
 		{ResourceType: resourceTypeRole, ID: "other-role"},
@@ -457,10 +465,10 @@ func newMemberRemovalTestService(
 }
 
 // directlyHeld is a role assigned to user-1 in each of the given organization units.
-func directlyHeld(ouIDs ...string) []role.RoleAssignmentWithDisplay {
-	held := make([]role.RoleAssignmentWithDisplay, 0, len(ouIDs))
+func directlyHeld(ouIDs ...string) []tidrole.RoleAssignmentWithDisplay {
+	held := make([]tidrole.RoleAssignmentWithDisplay, 0, len(ouIDs))
 	for _, ouID := range ouIDs {
-		held = append(held, role.RoleAssignmentWithDisplay{ID: "user-1", Type: role.AssigneeTypeUser, OUID: ouID})
+		held = append(held, tidrole.RoleAssignmentWithDisplay{ID: "user-1", Type: tidrole.AssigneeTypeUser, OUID: ouID})
 	}
 	return held
 }
@@ -469,30 +477,32 @@ func directlyHeld(ouIDs ...string) []role.RoleAssignmentWithDisplay {
 // unit the role is no longer shared with have nothing to remove.
 func TestImportResources_RemovesOnlyTheAssigneesTheRoleHolds(t *testing.T) {
 	held := directlyHeld("ou-1")
-	held = append(held, role.RoleAssignmentWithDisplay{ID: "group-1", Type: role.AssigneeTypeGroup, OUID: "ou-2"})
+	held = append(held, tidrole.RoleAssignmentWithDisplay{ID: "group-1", Type: tidrole.AssigneeTypeGroup, OUID: "ou-2"})
 	roleAssignments := &fakeRoleAssignmentService{held: held}
 	svc := newMemberRemovalTestService(roleAssignments, nil)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: removalTypeRoleAssignment, ID: "role-1", Members: []RemovedMember{
-			{ID: "user-1", Type: "user", OUID: "ou-1"},
-			{ID: "deleted", Type: "user", OUID: "ou-1"},
-			{ID: "user-1", Type: "user", OUID: "unshared"},
-			{ID: "group-1", Type: "group", OUID: "ou-2"},
-		}}},
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{
+			{ResourceType: removalTypeRoleAssignment, ID: "role-1", Members: []tidimporter.RemovedMember{
+				{ID: "user-1", Type: "user", OUID: "ou-1"},
+				{ID: "deleted", Type: "user", OUID: "ou-1"},
+				{ID: "user-1", Type: "user", OUID: "unshared"},
+				{ID: "group-1", Type: "group", OUID: "ou-2"},
+			}},
+		},
 		Options: deleteOptions(),
 	})
 
 	require.Nil(t, err)
 	assert.Equal(t, 1, resp.Summary.Deleted)
 	require.Len(t, resp.Results, 1)
-	assert.Equal(t, ImportItemOutcome{ResourceType: removalTypeRoleAssignment, ResourceID: "role-1",
+	assert.Equal(t, tidimporter.ImportItemOutcome{ResourceType: removalTypeRoleAssignment, ResourceID: "role-1",
 		Operation: operationDelete, Status: statusSuccess}, resp.Results[0])
 	assert.Equal(t, []roleAssignmentRemoval{
 		{roleID: "role-1", ouID: "ou-1",
-			assignments: []role.RoleAssignment{{ID: "user-1", Type: role.AssigneeTypeUser}}},
+			assignments: []tidrole.RoleAssignment{{ID: "user-1", Type: tidrole.AssigneeTypeUser}}},
 		{roleID: "role-1", ouID: "ou-2",
-			assignments: []role.RoleAssignment{{ID: "group-1", Type: role.AssigneeTypeGroup}}},
+			assignments: []tidrole.RoleAssignment{{ID: "group-1", Type: tidrole.AssigneeTypeGroup}}},
 	}, roleAssignments.removals)
 }
 
@@ -502,9 +512,11 @@ func TestImportResources_ARefusedAssigneeLeavesTheRoleAsItWas(t *testing.T) {
 		refused: map[string]*tidcommon.ServiceError{"ou-2": &role.ErrorAssignmentMandated}}
 	svc := newMemberRemovalTestService(roleAssignments, nil)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: removalTypeRoleAssignment, ID: "role-1", Members: []RemovedMember{
-			{ID: "user-1", Type: "user", OUID: "ou-1"}, {ID: "user-1", Type: "user", OUID: "ou-2"}}}},
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{
+			{ResourceType: removalTypeRoleAssignment, ID: "role-1", Members: []tidimporter.RemovedMember{
+				{ID: "user-1", Type: "user", OUID: "ou-1"}, {ID: "user-1", Type: "user", OUID: "ou-2"}}},
+		},
 		Options: deleteOptions(),
 	})
 
@@ -516,18 +528,21 @@ func TestImportResources_ARefusedAssigneeLeavesTheRoleAsItWas(t *testing.T) {
 
 // An organization unit's assignees are taken off in as few requests as the role service takes.
 func TestImportResources_RemovesAssigneesInBatches(t *testing.T) {
-	members := make([]RemovedMember, 0, role.MaxRemovedAssignments+1)
+	members := make([]tidimporter.RemovedMember, 0, role.MaxRemovedAssignments+1)
 	roleAssignments := &fakeRoleAssignmentService{}
 	for i := range role.MaxRemovedAssignments + 1 {
 		id := "user-" + strconv.Itoa(i)
-		members = append(members, RemovedMember{ID: id, Type: "user", OUID: "ou-1"})
+		members = append(members, tidimporter.RemovedMember{ID: id, Type: "user", OUID: "ou-1"})
 		roleAssignments.held = append(roleAssignments.held,
-			role.RoleAssignmentWithDisplay{ID: id, Type: role.AssigneeTypeUser, OUID: "ou-1"})
+			tidrole.RoleAssignmentWithDisplay{ID: id, Type: tidrole.AssigneeTypeUser, OUID: "ou-1"})
 	}
 
 	resp, err := newMemberRemovalTestService(roleAssignments, nil).ImportResources(context.Background(),
-		&ImportRequest{Deletions: []ResourceDeletion{{ResourceType: removalTypeRoleAssignment, ID: "role-1",
-			Members: members}}, Options: deleteOptions()})
+		&tidimporter.ImportRequest{
+			Deletions: []tidimporter.ResourceDeletion{{ResourceType: removalTypeRoleAssignment, ID: "role-1",
+				Members: members}},
+			Options: deleteOptions(),
+		})
 
 	require.Nil(t, err)
 	assert.Equal(t, statusSuccess, resp.Results[0].Status)
@@ -537,26 +552,31 @@ func TestImportResources_RemovesAssigneesInBatches(t *testing.T) {
 }
 
 func TestImportResources_RemovesOnlyTheMembersTheGroupHolds(t *testing.T) {
-	groups := &fakeGroupService{held: []group.Member{{ID: "user-1", Type: group.MemberTypeUser},
-		{ID: "group-2", Type: group.MemberTypeGroup}, {ID: "user-3", Type: group.MemberTypeUser}}}
+	groups := &fakeGroupService{held: []tidgroup.Member{{ID: "user-1", Type: tidgroup.MemberTypeUser},
+		{ID: "group-2", Type: tidgroup.MemberTypeGroup}, {ID: "user-3", Type: tidgroup.MemberTypeUser}}}
 	svc := newMemberRemovalTestService(nil, groups)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: removalTypeGroupMember, ID: "group-1", Members: []RemovedMember{
-			{ID: "user-1", Type: "user"}, {ID: "deleted", Type: "user"}, {ID: "group-2", Type: "group"}}}},
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{
+			{ResourceType: removalTypeGroupMember, ID: "group-1", Members: []tidimporter.RemovedMember{
+				{ID: "user-1", Type: "user"}, {ID: "deleted", Type: "user"}, {ID: "group-2", Type: "group"}}},
+		},
 		Options: deleteOptions(),
 	})
 
 	require.Nil(t, err)
 	assert.Equal(t, 1, resp.Summary.Deleted)
 	assert.Equal(t, statusSuccess, resp.Results[0].Status)
-	assert.Equal(t, []group.Member{{ID: "user-1", Type: group.MemberTypeUser},
-		{ID: "group-2", Type: group.MemberTypeGroup}}, groups.removed)
+	assert.Equal(t, []tidgroup.Member{{ID: "user-1", Type: tidgroup.MemberTypeUser},
+		{ID: "group-2", Type: tidgroup.MemberTypeGroup}}, groups.removed)
 
-	groups = &fakeGroupService{held: []group.Member{{ID: "user-3", Type: group.MemberTypeUser}}}
-	resp, err = newMemberRemovalTestService(nil, groups).ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: removalTypeGroupMember, ID: "group-1",
-			Members: []RemovedMember{{ID: "deleted", Type: "user"}}}},
+	groups = &fakeGroupService{held: []tidgroup.Member{{ID: "user-3", Type: tidgroup.MemberTypeUser}}}
+	resp, err = newMemberRemovalTestService(
+		nil,
+		groups,
+	).ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: removalTypeGroupMember, ID: "group-1",
+			Members: []tidimporter.RemovedMember{{ID: "deleted", Type: "user"}}}},
 		Options: deleteOptions(),
 	})
 
@@ -566,10 +586,10 @@ func TestImportResources_RemovesOnlyTheMembersTheGroupHolds(t *testing.T) {
 }
 
 func TestImportResources_MemberRemovalOutcomes(t *testing.T) {
-	assignee := []RemovedMember{{ID: "user-1", Type: "user", OUID: "ou-1"}}
+	assignee := []tidimporter.RemovedMember{{ID: "user-1", Type: "user", OUID: "ou-1"}}
 	cases := []struct {
 		name            string
-		deletion        ResourceDeletion
+		deletion        tidimporter.ResourceDeletion
 		roleAssignments *fakeRoleAssignmentService
 		groups          *fakeGroupService
 		dryRun          bool
@@ -578,37 +598,57 @@ func TestImportResources_MemberRemovalOutcomes(t *testing.T) {
 		message         string
 	}{
 		{
-			name:            "a role already gone has no assignees left to remove",
-			deletion:        ResourceDeletion{ResourceType: removalTypeRoleAssignment, ID: "role-1", Members: assignee},
+			name: "a role already gone has no assignees left to remove",
+			deletion: tidimporter.ResourceDeletion{
+				ResourceType: removalTypeRoleAssignment,
+				ID:           "role-1",
+				Members:      assignee,
+			},
 			roleAssignments: &fakeRoleAssignmentService{lookupErr: &role.ErrorRoleNotFound},
 			status:          statusSuccess,
 			message:         "resource already absent",
 		},
 		{
-			name:     "a group already gone has no members left to remove",
-			deletion: ResourceDeletion{ResourceType: removalTypeGroupMember, ID: "group-1", Members: assignee},
-			groups:   &fakeGroupService{lookupErr: &group.ErrorGroupNotFound},
-			status:   statusSuccess,
-			message:  "resource already absent",
+			name: "a group already gone has no members left to remove",
+			deletion: tidimporter.ResourceDeletion{
+				ResourceType: removalTypeGroupMember,
+				ID:           "group-1",
+				Members:      assignee,
+			},
+			groups:  &fakeGroupService{lookupErr: &group.ErrorGroupNotFound},
+			status:  statusSuccess,
+			message: "resource already absent",
 		},
 		{
-			name:     "a removal the group service refuses is reported",
-			deletion: ResourceDeletion{ResourceType: removalTypeGroupMember, ID: "group-1", Members: assignee},
-			groups: &fakeGroupService{held: []group.Member{{ID: "user-1", Type: group.MemberTypeUser}},
+			name: "a removal the group service refuses is reported",
+			deletion: tidimporter.ResourceDeletion{
+				ResourceType: removalTypeGroupMember,
+				ID:           "group-1",
+				Members:      assignee,
+			},
+			groups: &fakeGroupService{held: []tidgroup.Member{{ID: "user-1", Type: tidgroup.MemberTypeUser}},
 				removeErr: &group.ErrorInvalidMemberID},
 			status:  statusFailed,
 			code:    group.ErrorInvalidMemberID.Code,
 			message: group.ErrorInvalidMemberID.Error.DefaultValue,
 		},
 		{
-			name:     "a deployment without a group service cannot remove members",
-			deletion: ResourceDeletion{ResourceType: removalTypeGroupMember, ID: "group-1", Members: assignee},
-			status:   statusFailed,
-			code:     ErrorDeleteNotSupported.Code,
+			name: "a deployment without a group service cannot remove members",
+			deletion: tidimporter.ResourceDeletion{
+				ResourceType: removalTypeGroupMember,
+				ID:           "group-1",
+				Members:      assignee,
+			},
+			status: statusFailed,
+			code:   ErrorDeleteNotSupported.Code,
 		},
 		{
-			name:     "a dry run removes nothing",
-			deletion: ResourceDeletion{ResourceType: removalTypeRoleAssignment, ID: "role-1", Members: assignee},
+			name: "a dry run removes nothing",
+			deletion: tidimporter.ResourceDeletion{
+				ResourceType: removalTypeRoleAssignment,
+				ID:           "role-1",
+				Members:      assignee,
+			},
 			roleAssignments: &fakeRoleAssignmentService{held: directlyHeld("ou-1"),
 				removalErr: &role.ErrorAssignmentMandated},
 			dryRun: true,
@@ -616,15 +656,15 @@ func TestImportResources_MemberRemovalOutcomes(t *testing.T) {
 		},
 		{
 			name:            "a removal names at least one member",
-			deletion:        ResourceDeletion{ResourceType: removalTypeRoleAssignment, ID: "role-1"},
+			deletion:        tidimporter.ResourceDeletion{ResourceType: removalTypeRoleAssignment, ID: "role-1"},
 			roleAssignments: &fakeRoleAssignmentService{},
 			status:          statusFailed,
 			code:            ErrorInvalidImportRequest.Code,
 		},
 		{
 			name: "a role's assignee names the unit it was assigned in",
-			deletion: ResourceDeletion{ResourceType: removalTypeRoleAssignment, ID: "role-1",
-				Members: []RemovedMember{{ID: "user-1", Type: "user"}}},
+			deletion: tidimporter.ResourceDeletion{ResourceType: removalTypeRoleAssignment, ID: "role-1",
+				Members: []tidimporter.RemovedMember{{ID: "user-1", Type: "user"}}},
 			roleAssignments: &fakeRoleAssignmentService{held: directlyHeld("ou-1")},
 			status:          statusFailed,
 			code:            ErrorInvalidImportRequest.Code,
@@ -634,8 +674,8 @@ func TestImportResources_MemberRemovalOutcomes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			svc := newMemberRemovalTestService(tc.roleAssignments, tc.groups)
 
-			resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-				Deletions: []ResourceDeletion{tc.deletion},
+			resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+				Deletions: []tidimporter.ResourceDeletion{tc.deletion},
 				DryRun:    tc.dryRun,
 				Options:   deleteOptions(),
 			})
@@ -658,7 +698,7 @@ func TestImportResources_MemberRemovalOutcomes(t *testing.T) {
 func TestImportResources_EmptyRequestStillRejected(t *testing.T) {
 	svc := newDeleteTestService(newAppService(), nil, nil)
 
-	_, err := svc.ImportResources(context.Background(), &ImportRequest{Options: deleteOptions()})
+	_, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{Options: deleteOptions()})
 
 	require.NotNil(t, err)
 	assert.Equal(t, ErrorInvalidImportRequest.Code, err.Code)
@@ -679,8 +719,8 @@ func TestImportResources_DeleteReportsALookupFailure(t *testing.T) {
 	}
 	svc := newDeleteTestService(newAppService(), idpSvc, nil)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeConnection, ID: "conn-1"}},
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeConnection, ID: "conn-1"}},
 		Options:   deleteOptions(),
 	})
 
@@ -701,12 +741,12 @@ func TestImportResources_DeleteReportsALookupFailure(t *testing.T) {
 func TestImportResources_DeleteFallsThroughOnNotFound(t *testing.T) {
 	idpSvc := &fakeIDPService{byID: map[string]*providers.IDPDTO{}, byName: map[string]*providers.IDPDTO{}}
 	senderSvc := &fakeSenderService{
-		byID: map[string]*ncommon.NotificationSenderDTO{"conn-1": {ID: "conn-1"}},
+		byID: map[string]*tidnotificationsender.NotificationSenderDTO{"conn-1": {ID: "conn-1"}},
 	}
 	svc := newDeleteTestService(newAppService(), idpSvc, senderSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeConnection, ID: "conn-1"}},
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeConnection, ID: "conn-1"}},
 		Options:   deleteOptions(),
 	})
 
@@ -723,11 +763,11 @@ func TestImportResources_DeleteFallsThroughOnNotFound(t *testing.T) {
 // did not happen and would drop the message that says why the outcome is a success.
 func TestImportResources_DeleteAConnectionNeitherServiceOwns(t *testing.T) {
 	idpSvc := &fakeIDPService{byID: map[string]*providers.IDPDTO{}, byName: map[string]*providers.IDPDTO{}}
-	senderSvc := &fakeSenderService{byID: map[string]*ncommon.NotificationSenderDTO{}}
+	senderSvc := &fakeSenderService{byID: map[string]*tidnotificationsender.NotificationSenderDTO{}}
 	svc := newDeleteTestService(newAppService(), idpSvc, senderSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeConnection, ID: "owned-by-nobody"}},
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeConnection, ID: "owned-by-nobody"}},
 		Options:   deleteOptions(),
 	})
 
@@ -742,14 +782,14 @@ func TestImportResources_DeleteAConnectionNeitherServiceOwns(t *testing.T) {
 // An AuthZEN PDP connection is the third store, reached only when neither of the others holds the id.
 func TestImportResources_DeleteAnAuthZENPDPConnection(t *testing.T) {
 	idpSvc := &fakeIDPService{byID: map[string]*providers.IDPDTO{}, byName: map[string]*providers.IDPDTO{}}
-	senderSvc := &fakeSenderService{byID: map[string]*ncommon.NotificationSenderDTO{}}
+	senderSvc := &fakeSenderService{byID: map[string]*tidnotificationsender.NotificationSenderDTO{}}
 	pdpSvc := &fakeAuthZENPDPDeleteService{
-		byID: map[string]*authzenpdp.AuthZENPDPConnection{"pdp-1": {ID: "pdp-1"}},
+		byID: map[string]*tidauthzenpdp.AuthZENPDPConnection{"pdp-1": {ID: "pdp-1"}},
 	}
 	svc := newDeleteTestService(newAppService(), idpSvc, senderSvc, pdpSvc)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeConnection, ID: "pdp-1"}},
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeConnection, ID: "pdp-1"}},
 		Options:   deleteOptions(),
 	})
 
@@ -766,8 +806,8 @@ func TestImportResources_DeleteAnAuthZENPDPConnection(t *testing.T) {
 func TestImportResources_DeleteDryRunStillRefusesAnUnsupportedType(t *testing.T) {
 	svc := newDeleteTestService(newAppService(), nil, nil)
 
-	resp, err := svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeTranslation, ID: "fr-FR"}},
+	resp, err := svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeTranslation, ID: "fr-FR"}},
 		DryRun:    true,
 		Options:   deleteOptions(),
 	})
@@ -778,16 +818,16 @@ func TestImportResources_DeleteDryRunStillRefusesAnUnsupportedType(t *testing.T)
 	assert.Equal(t, ErrorDeleteNotSupported.Code, resp.Results[0].Code)
 }
 
-func (s *ImportHTTPConnectionTestSuite) deleteConnections(ids ...string) *ImportResponse {
+func (s *ImportHTTPConnectionTestSuite) deleteConnections(ids ...string) *tidimporter.ImportResponse {
 	s.T().Helper()
 	idpSvc := &fakeIDPService{byID: map[string]*providers.IDPDTO{}, byName: map[string]*providers.IDPDTO{}}
-	senderSvc := &fakeSenderService{byID: map[string]*ncommon.NotificationSenderDTO{}}
+	senderSvc := &fakeSenderService{byID: map[string]*tidnotificationsender.NotificationSenderDTO{}}
 	s.svc = s.newService(idpSvc, senderSvc, s.adapter)
-	deletions := make([]ResourceDeletion, 0, len(ids))
+	deletions := make([]tidimporter.ResourceDeletion, 0, len(ids))
 	for _, id := range ids {
-		deletions = append(deletions, ResourceDeletion{ResourceType: resourceTypeConnection, ID: id})
+		deletions = append(deletions, tidimporter.ResourceDeletion{ResourceType: resourceTypeConnection, ID: id})
 	}
-	resp, err := s.svc.ImportResources(context.Background(), &ImportRequest{
+	resp, err := s.svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
 		Deletions: deletions,
 		Options:   deleteOptions(),
 	})
@@ -799,7 +839,7 @@ func (s *ImportHTTPConnectionTestSuite) deleteConnections(ids ...string) *Import
 // The HTTP connection service is the last one asked, so it is reached only when no other holds the id.
 func (s *ImportHTTPConnectionTestSuite) TestDeleteAnHTTPConnection() {
 	s.adapter.EXPECT().GetHTTPConnection(mock.Anything, "http-1").
-		Return(&httpconnection.HTTPConnection{ID: "http-1"}, nil)
+		Return(&tidhttpconnection.HTTPConnection{ID: "http-1"}, nil)
 	s.adapter.EXPECT().DeleteHTTPConnection(mock.Anything, "http-1").Return(nil)
 	s.adapter.EXPECT().GetHTTPConnection(mock.Anything, "gone").Return(nil, &httpconnection.ErrorNotFound)
 
@@ -814,12 +854,12 @@ func (s *ImportHTTPConnectionTestSuite) TestDeleteAnHTTPConnection() {
 
 func (s *ImportHTTPConnectionTestSuite) TestDeleteADeclaredHTTPConnectionIsRefused() {
 	s.adapter.EXPECT().GetHTTPConnection(mock.Anything, "file-1").
-		Return(&httpconnection.HTTPConnection{ID: "file-1"}, nil)
+		Return(&tidhttpconnection.HTTPConnection{ID: "file-1"}, nil)
 	s.adapter.EXPECT().DeleteHTTPConnection(mock.Anything, "file-1").
 		Return(&declarativeresource.ErrorDeclarativeResourceDeleteOperation)
 
-	resp, err := s.svc.ImportResources(context.Background(), &ImportRequest{
-		Deletions: []ResourceDeletion{{ResourceType: resourceTypeConnection, ID: "file-1"}},
+	resp, err := s.svc.ImportResources(context.Background(), &tidimporter.ImportRequest{
+		Deletions: []tidimporter.ResourceDeletion{{ResourceType: resourceTypeConnection, ID: "file-1"}},
 		Options:   deleteOptions(),
 	})
 

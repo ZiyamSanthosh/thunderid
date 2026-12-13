@@ -8,8 +8,8 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/flow/common"
-	common0 "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
 // newSystemFlowProviderMock creates a new instance of systemFlowProviderMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -49,30 +49,30 @@ func (_m *systemFlowProviderMock) EXPECT() *systemFlowProviderMock_Expecter {
 }
 
 // ExecuteSystemFlow provides a mock function for the type systemFlowProviderMock
-func (_mock *systemFlowProviderMock) ExecuteSystemFlow(ctx context.Context, sysCtx *common.SystemFlowContext) (*common.SystemFlowResult, *common0.ServiceError) {
+func (_mock *systemFlowProviderMock) ExecuteSystemFlow(ctx context.Context, sysCtx *flow.SystemFlowContext) (*flow.SystemFlowResult, *common.ServiceError) {
 	ret := _mock.Called(ctx, sysCtx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ExecuteSystemFlow")
 	}
 
-	var r0 *common.SystemFlowResult
-	var r1 *common0.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *common.SystemFlowContext) (*common.SystemFlowResult, *common0.ServiceError)); ok {
+	var r0 *flow.SystemFlowResult
+	var r1 *common.ServiceError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *flow.SystemFlowContext) (*flow.SystemFlowResult, *common.ServiceError)); ok {
 		return returnFunc(ctx, sysCtx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *common.SystemFlowContext) *common.SystemFlowResult); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *flow.SystemFlowContext) *flow.SystemFlowResult); ok {
 		r0 = returnFunc(ctx, sysCtx)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*common.SystemFlowResult)
+			r0 = ret.Get(0).(*flow.SystemFlowResult)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *common.SystemFlowContext) *common0.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *flow.SystemFlowContext) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, sysCtx)
 	} else {
 		if ret.Get(1) != nil {
-			r1 = ret.Get(1).(*common0.ServiceError)
+			r1 = ret.Get(1).(*common.ServiceError)
 		}
 	}
 	return r0, r1
@@ -85,20 +85,20 @@ type systemFlowProviderMock_ExecuteSystemFlow_Call struct {
 
 // ExecuteSystemFlow is a helper method to define mock.On call
 //   - ctx context.Context
-//   - sysCtx *common.SystemFlowContext
+//   - sysCtx *flow.SystemFlowContext
 func (_e *systemFlowProviderMock_Expecter) ExecuteSystemFlow(ctx any, sysCtx any) *systemFlowProviderMock_ExecuteSystemFlow_Call {
 	return &systemFlowProviderMock_ExecuteSystemFlow_Call{Call: _e.mock.On("ExecuteSystemFlow", ctx, sysCtx)}
 }
 
-func (_c *systemFlowProviderMock_ExecuteSystemFlow_Call) Run(run func(ctx context.Context, sysCtx *common.SystemFlowContext)) *systemFlowProviderMock_ExecuteSystemFlow_Call {
+func (_c *systemFlowProviderMock_ExecuteSystemFlow_Call) Run(run func(ctx context.Context, sysCtx *flow.SystemFlowContext)) *systemFlowProviderMock_ExecuteSystemFlow_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *common.SystemFlowContext
+		var arg1 *flow.SystemFlowContext
 		if args[1] != nil {
-			arg1 = args[1].(*common.SystemFlowContext)
+			arg1 = args[1].(*flow.SystemFlowContext)
 		}
 		run(
 			arg0,
@@ -108,12 +108,12 @@ func (_c *systemFlowProviderMock_ExecuteSystemFlow_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *systemFlowProviderMock_ExecuteSystemFlow_Call) Return(systemFlowResult *common.SystemFlowResult, serviceError *common0.ServiceError) *systemFlowProviderMock_ExecuteSystemFlow_Call {
+func (_c *systemFlowProviderMock_ExecuteSystemFlow_Call) Return(systemFlowResult *flow.SystemFlowResult, serviceError *common.ServiceError) *systemFlowProviderMock_ExecuteSystemFlow_Call {
 	_c.Call.Return(systemFlowResult, serviceError)
 	return _c
 }
 
-func (_c *systemFlowProviderMock_ExecuteSystemFlow_Call) RunAndReturn(run func(ctx context.Context, sysCtx *common.SystemFlowContext) (*common.SystemFlowResult, *common0.ServiceError)) *systemFlowProviderMock_ExecuteSystemFlow_Call {
+func (_c *systemFlowProviderMock_ExecuteSystemFlow_Call) RunAndReturn(run func(ctx context.Context, sysCtx *flow.SystemFlowContext) (*flow.SystemFlowResult, *common.ServiceError)) *systemFlowProviderMock_ExecuteSystemFlow_Call {
 	_c.Call.Return(run)
 	return _c
 }

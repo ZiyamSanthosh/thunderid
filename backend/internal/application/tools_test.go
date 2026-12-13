@@ -16,6 +16,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/mcp/tool"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
@@ -66,7 +67,7 @@ func (suite *ApplicationToolsTestSuite) TestListApplications_Success() {
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	tools := &applicationTools{appService: mockService}
 
-	expectedApps := []model.BasicApplicationResponse{
+	expectedApps := []tidapplication.BasicApplicationResponse{
 		{
 			ID:   "app1",
 			Name: "App 1",
@@ -77,7 +78,7 @@ func (suite *ApplicationToolsTestSuite) TestListApplications_Success() {
 		},
 	}
 
-	mockService.On("GetApplicationList", mock.Anything, mock.Anything).Return(&model.ApplicationListResponse{
+	mockService.On("GetApplicationList", mock.Anything, mock.Anything).Return(&tidapplication.ApplicationListResponse{
 		TotalResults: 2,
 		Applications: expectedApps,
 	}, nil)
@@ -118,9 +119,9 @@ func (suite *ApplicationToolsTestSuite) TestListApplications_Error() {
 }
 
 func (suite *ApplicationToolsTestSuite) TestListApplications_Scoped() {
-	listed := &model.ApplicationListResponse{
+	listed := &tidapplication.ApplicationListResponse{
 		TotalResults: 1,
-		Applications: []model.BasicApplicationResponse{{ID: "app1"}},
+		Applications: []tidapplication.BasicApplicationResponse{{ID: "app1"}},
 	}
 	ouFilter := map[string]interface{}{"ouId": "ou-1"}
 
@@ -307,12 +308,12 @@ func (suite *ApplicationToolsTestSuite) TestCreateApplication_Success() {
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	tools := &applicationTools{appService: mockService}
 
-	inputApp := model.ApplicationDTO{
+	inputApp := tidapplication.ApplicationDTO{
 		Name:        "New App",
 		Description: "New Description",
 	}
 
-	createdApp := &model.ApplicationDTO{
+	createdApp := &tidapplication.ApplicationDTO{
 		ID:          "new-app-id",
 		Name:        "New App",
 		Description: "New Description",
@@ -336,7 +337,7 @@ func (suite *ApplicationToolsTestSuite) TestCreateApplication_Error() {
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	tools := &applicationTools{appService: mockService}
 
-	inputApp := model.ApplicationDTO{
+	inputApp := tidapplication.ApplicationDTO{
 		Name: "New App",
 	}
 
@@ -361,13 +362,13 @@ func (suite *ApplicationToolsTestSuite) TestUpdateApplication_Success() {
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	tools := &applicationTools{appService: mockService}
 
-	inputApp := model.ApplicationDTO{
+	inputApp := tidapplication.ApplicationDTO{
 		ID:          "app123",
 		Name:        "Updated App",
 		Description: "Updated Description",
 	}
 
-	updatedApp := &model.ApplicationDTO{
+	updatedApp := &tidapplication.ApplicationDTO{
 		ID:          "app123",
 		Name:        "Updated App",
 		Description: "Updated Description",
@@ -391,7 +392,7 @@ func (suite *ApplicationToolsTestSuite) TestUpdateApplication_Error() {
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	tools := &applicationTools{appService: mockService}
 
-	inputApp := model.ApplicationDTO{
+	inputApp := tidapplication.ApplicationDTO{
 		ID:   "app123",
 		Name: "Updated App",
 	}
@@ -416,14 +417,16 @@ func (suite *ApplicationToolsTestSuite) TestUpdateApplication_Error() {
 // The notice says whether the tokens the old secret issued were revoked, as it happened.
 func (suite *ApplicationToolsTestSuite) TestRegenerateApplicationSecret_Success() {
 	cases := map[string]struct {
-		response *model.ClientSecretResponse
+		response *tidapplication.ClientSecretResponse
 		says     string
 	}{
-		"revoked": {&model.ClientSecretResponse{ClientSecret: "new-secret", Revoked: true},
+		"revoked": {&tidapplication.ClientSecretResponse{ClientSecret: "new-secret", Revoked: true},
 			"the tokens it issued are revoked"},
-		"revocation incomplete": {&model.ClientSecretResponse{ClientSecret: "new-secret", RevocationIncomplete: true},
-			"revoking the tokens issued while it was replaced failed"},
-		"nothing revoked": {&model.ClientSecretResponse{ClientSecret: "new-secret"},
+		"revocation incomplete": {
+			&tidapplication.ClientSecretResponse{ClientSecret: "new-secret", RevocationIncomplete: true},
+			"revoking the tokens issued while it was replaced failed",
+		},
+		"nothing revoked": {&tidapplication.ClientSecretResponse{ClientSecret: "new-secret"},
 			"were not revoked"},
 	}
 	for name, tc := range cases {
@@ -589,16 +592,16 @@ func (suite *ApplicationToolsTestSuite) TestCreateApplication_IgnoresSubjectAttr
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	tools := &applicationTools{appService: mockService}
 
-	inputApp := model.ApplicationDTO{
+	inputApp := tidapplication.ApplicationDTO{
 		Name: "New App",
 		InboundAuthProfile: providers.InboundAuthProfile{
 			AllowedUserTypes: []string{"customer"},
 			SubjectAttribute: map[string]string{"customer": "email"},
 		},
 	}
-	createdApp := &model.ApplicationDTO{ID: "new-app-id", Name: "New App"}
+	createdApp := &tidapplication.ApplicationDTO{ID: "new-app-id", Name: "New App"}
 
-	mockService.On("CreateApplication", mock.Anything, mock.MatchedBy(func(dto *model.ApplicationDTO) bool {
+	mockService.On("CreateApplication", mock.Anything, mock.MatchedBy(func(dto *tidapplication.ApplicationDTO) bool {
 		return dto.SubjectAttribute == nil && len(dto.AllowedUserTypes) == 1
 	})).Return(createdApp, nil)
 
@@ -613,7 +616,7 @@ func (suite *ApplicationToolsTestSuite) TestUpdateApplication_IgnoresSubjectAttr
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
 	tools := &applicationTools{appService: mockService}
 
-	inputApp := model.ApplicationDTO{
+	inputApp := tidapplication.ApplicationDTO{
 		ID:   "app123",
 		Name: "Updated App",
 		InboundAuthProfile: providers.InboundAuthProfile{
@@ -621,10 +624,10 @@ func (suite *ApplicationToolsTestSuite) TestUpdateApplication_IgnoresSubjectAttr
 			SubjectAttribute: map[string]string{"customer": "email"},
 		},
 	}
-	updatedApp := &model.ApplicationDTO{ID: "app123", Name: "Updated App"}
+	updatedApp := &tidapplication.ApplicationDTO{ID: "app123", Name: "Updated App"}
 
 	mockService.On("UpdateApplication", mock.Anything, "app123",
-		mock.MatchedBy(func(dto *model.ApplicationDTO) bool {
+		mock.MatchedBy(func(dto *tidapplication.ApplicationDTO) bool {
 			return dto.SubjectAttribute == nil && len(dto.AllowedUserTypes) == 1
 		})).Return(updatedApp, nil)
 
@@ -716,7 +719,7 @@ func (suite *ApplicationToolsTestSuite) TestCallTool_ProfileWithoutSubjectAttrib
 // counted rather than failing inside the server.
 func (suite *ApplicationToolsTestSuite) toolCallMock() *ApplicationServiceInterfaceMock {
 	mockService := NewApplicationServiceInterfaceMock(suite.T())
-	returned := &model.ApplicationDTO{ID: "app123", Name: "App"}
+	returned := &tidapplication.ApplicationDTO{ID: "app123", Name: "App"}
 	mockService.On("CreateApplication", mock.Anything, mock.Anything).Return(returned, nil).Maybe()
 	mockService.On("UpdateApplication", mock.Anything, "app123", mock.Anything).Return(returned, nil).Maybe()
 	return mockService
@@ -745,7 +748,7 @@ func (suite *ApplicationToolsTestSuite) TestUpdateApplication_AcceptsGetApplicat
 		ProjectID:   "project1",
 		Name:        "App",
 		Description: "An application",
-		Type:        string(model.ApplicationTypeFullStack),
+		Type:        string(tidapplication.ApplicationTypeFullStack),
 		Template:    "react",
 		URL:         "https://app.example.com",
 		LogoURL:     "https://app.example.com/logo.png",
@@ -798,10 +801,10 @@ func (suite *ApplicationToolsTestSuite) TestUpdateApplication_AcceptsGetApplicat
 			mockService.On("GetOAuthApplication", mock.Anything, "client1").
 				Return(&providers.OAuthClient{ID: "app123", ClientID: "client1"}, nil).Maybe()
 			mockService.On("GetApplication", mock.Anything, "app123").Return(app, nil).Maybe()
-			var updated *model.ApplicationDTO
+			var updated *tidapplication.ApplicationDTO
 			mockService.On("UpdateApplication", mock.Anything, "app123", mock.Anything).
-				Run(func(args mock.Arguments) { updated = args.Get(2).(*model.ApplicationDTO) }).
-				Return(&model.ApplicationDTO{ID: "app123", Name: "App"}, nil).Maybe()
+				Run(func(args mock.Arguments) { updated = args.Get(2).(*tidapplication.ApplicationDTO) }).
+				Return(&tidapplication.ApplicationDTO{ID: "app123", Name: "App"}, nil).Maybe()
 			session := suite.toolSession(mockService)
 			ctx := context.Background()
 

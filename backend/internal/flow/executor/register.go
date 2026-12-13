@@ -36,7 +36,11 @@ import (
 	httpservice "github.com/thunder-id/thunderid/internal/system/http"
 	"github.com/thunder-id/thunderid/internal/system/jose/jwt"
 	"github.com/thunder-id/thunderid/internal/system/log"
-	"github.com/thunder-id/thunderid/internal/system/security"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
+	tidrevocation "github.com/thunder-id/thunderid/pkg/thunderid/services/revocation"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -44,7 +48,7 @@ import (
 // notificationTemplateRenderer is the narrow renderer surface the email and SMS executors consume.
 type notificationTemplateRenderer interface {
 	Resolve(
-		ctx context.Context, channel notificationtemplate.ChannelType, handle string,
+		ctx context.Context, channel tidnotificationtemplate.ChannelType, handle string,
 		in notificationtemplate.RenderInput,
 	) (*notificationtemplate.ResolvedContent, *tidcommon.ServiceError)
 }
@@ -566,43 +570,43 @@ type applicationAdminProvider interface {
 
 // roleAdminProvider is the role seam the access change validator and the role executor consume.
 type roleAdminProvider interface {
-	ValidateDeleteRole(ctx context.Context, id string) (*revocation.AccessRevocationTarget, *tidcommon.ServiceError)
-	ValidateUpdateRolePermissions(ctx context.Context, id string, permissions []role.ResourcePermissions) (
-		*revocation.AccessRevocationTarget, *tidcommon.ServiceError)
+	ValidateDeleteRole(ctx context.Context, id string) (*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError)
+	ValidateUpdateRolePermissions(ctx context.Context, id string, permissions []tidrole.ResourcePermissions) (
+		*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError)
 	ValidateGroupDeletion(ctx context.Context, groupID string) (
-		*revocation.AccessRevocationTarget, *tidcommon.ServiceError)
+		*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError)
 	ValidateGroupMembershipRemoval(ctx context.Context, groupID, memberID string) (
-		*revocation.AccessRevocationTarget, *tidcommon.ServiceError)
+		*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError)
 	GetUnshareRevocationTarget(ctx context.Context, id, ouID string) (
-		*revocation.AccessRevocationTarget, *tidcommon.ServiceError)
+		*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError)
 }
 
 // entityPermissionResolver resolves the permissions an entity holds now, directly and through its groups.
 type entityPermissionResolver interface {
-	ResolveForEntity(ctx context.Context, entityID string) (security.PermissionSet, error)
+	ResolveForEntity(ctx context.Context, entityID string) (tidservices.PermissionSet, error)
 }
 
 // roleAssignmentAdminProvider is the assignment seam the access change validator and role executor consume.
 type roleAssignmentAdminProvider interface {
 	ValidateRemoveAssignment(ctx context.Context, id, ouID, assigneeID string) (
-		*revocation.AccessRevocationTarget, *tidcommon.ServiceError)
+		*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError)
 	GetMandateRemovalRevocationTarget(ctx context.Context, id, ouID, assigneeID string) (
-		*revocation.AccessRevocationTarget, *tidcommon.ServiceError)
-	ListAssignableRoles(ctx context.Context, ouID string) ([]role.Role, *tidcommon.ServiceError)
-	AddAssigneesToRoles(ctx context.Context, assignments []role.RoleAssignment,
+		*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError)
+	ListAssignableRoles(ctx context.Context, ouID string) ([]tidrole.Role, *tidcommon.ServiceError)
+	AddAssigneesToRoles(ctx context.Context, assignments []tidrole.RoleAssignment,
 		roleIDs []string) *tidcommon.ServiceError
 }
 
 // sharingAdminProvider is the sharing seam the sharing executor consumes.
 type sharingAdminProvider interface {
-	ValidateShareIntoChildOU(ctx context.Context, rt sharing.ResourceType,
+	ValidateShareIntoChildOU(ctx context.Context, rt tidsharing.ResourceType,
 		resourceID, owningOUID, targetOUID string) *tidcommon.ServiceError
-	ShareIntoChildOU(ctx context.Context, rt sharing.ResourceType,
+	ShareIntoChildOU(ctx context.Context, rt tidsharing.ResourceType,
 		resourceID, targetOUID string) *tidcommon.ServiceError
 }
 
 // resourceAdminProvider is the resource seam the action deletion validator consumes.
 type resourceAdminProvider interface {
 	ValidateDeleteAction(ctx context.Context, resourceServerID string, resourceID *string, id string) (
-		*revocation.AccessRevocationTarget, *tidcommon.ServiceError)
+		*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError)
 }

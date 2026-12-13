@@ -16,8 +16,9 @@ import (
 	"gopkg.in/yaml.v3"
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
-	"github.com/thunder-id/thunderid/internal/system/export"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -36,7 +37,7 @@ func (f *fakeResourceExporter) GetResourceByID(context.Context, string) (
 	return nil, "", nil
 }
 func (f *fakeResourceExporter) ValidateResource(context.Context, interface{}, string, *log.Logger) (
-	string, *declarativeresource.ExportError) {
+	string, *tidservices.ExportError) {
 	return "", nil
 }
 func (f *fakeResourceExporter) GetResourceRules() *declarativeresource.ResourceRules { return nil }
@@ -84,7 +85,7 @@ func newAppliedConfigurationFixture(t *testing.T, documents ...string) *appliedC
 	f := newVersionFixture(t)
 	f.exporter.response = exportOf("")
 	for _, document := range documents {
-		f.exporter.response.Files = append(f.exporter.response.Files, export.ExportFile{Content: document})
+		f.exporter.response.Files = append(f.exporter.response.Files, tidexport.ExportFile{Content: document})
 	}
 	_, svcErr := f.svc.Capture(context.Background(), CaptureRequest{})
 	require.Nil(t, svcErr)

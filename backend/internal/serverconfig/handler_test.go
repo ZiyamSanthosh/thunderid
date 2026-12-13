@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -40,7 +41,7 @@ func (suite *HandlerTestSuite) decodeErrorCode(body []byte) string {
 	return errResp.Code
 }
 
-var corsLayers = ServerConfigLayers{
+var corsLayers = tidserverconfig.ServerConfigLayers{
 	ReadOnly: declarative,
 	Writable: corsValue,
 	Merged:   mergedValue,
@@ -49,16 +50,18 @@ var corsLayers = ServerConfigLayers{
 // --- GET /list ---
 
 func (suite *HandlerTestSuite) TestHandleListServerConfigs_OK() {
-	suite.mockService.EXPECT().ListConfigNames(mock.Anything).Return([]ConfigName{ConfigNameCORS}, nil)
+	suite.mockService.EXPECT().
+		ListConfigNames(mock.Anything).
+		Return([]tidserverconfig.ConfigName{tidserverconfig.ConfigNameCORS}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/server-config", nil)
 	w := httptest.NewRecorder()
 	suite.handler.HandleListServerConfigs(w, req)
 
 	assert.Equal(suite.T(), http.StatusOK, w.Code)
-	var names []ConfigName
+	var names []tidserverconfig.ConfigName
 	suite.Require().NoError(json.Unmarshal(w.Body.Bytes(), &names))
-	assert.Equal(suite.T(), []ConfigName{ConfigNameCORS}, names)
+	assert.Equal(suite.T(), []tidserverconfig.ConfigName{tidserverconfig.ConfigNameCORS}, names)
 }
 
 func (suite *HandlerTestSuite) TestHandleListServerConfigs_ServiceError() {
@@ -74,10 +77,10 @@ func (suite *HandlerTestSuite) TestHandleListServerConfigs_ServiceError() {
 // --- GET /{name} ---
 
 func (suite *HandlerTestSuite) TestHandleGetServerConfig_OK() {
-	suite.mockService.EXPECT().GetConfig(mock.Anything, ConfigNameCORS).Return(corsLayers, nil)
+	suite.mockService.EXPECT().GetConfig(mock.Anything, tidserverconfig.ConfigNameCORS).Return(corsLayers, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/server-config/cors", nil)
-	req.SetPathValue("name", string(ConfigNameCORS))
+	req.SetPathValue("name", string(tidserverconfig.ConfigNameCORS))
 	w := httptest.NewRecorder()
 	suite.handler.HandleGetServerConfig(w, req)
 
@@ -103,8 +106,8 @@ func decodeLayersResponse(suite *HandlerTestSuite, body []byte) rawLayersRespons
 }
 
 func (suite *HandlerTestSuite) TestHandleGetServerConfig_UnsupportedName() {
-	suite.mockService.EXPECT().GetConfig(mock.Anything, ConfigName("bogus")).
-		Return(ServerConfigLayers{}, &ErrorUnsupportedConfigName)
+	suite.mockService.EXPECT().GetConfig(mock.Anything, tidserverconfig.ConfigName("bogus")).
+		Return(tidserverconfig.ServerConfigLayers{}, &ErrorUnsupportedConfigName)
 
 	req := httptest.NewRequest(http.MethodGet, "/server-config/bogus", nil)
 	req.SetPathValue("name", "bogus")
@@ -116,11 +119,11 @@ func (suite *HandlerTestSuite) TestHandleGetServerConfig_UnsupportedName() {
 }
 
 func (suite *HandlerTestSuite) TestHandleGetServerConfig_ServiceError() {
-	suite.mockService.EXPECT().GetConfig(mock.Anything, ConfigNameCORS).
-		Return(ServerConfigLayers{}, &common.InternalServerError)
+	suite.mockService.EXPECT().GetConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
+		Return(tidserverconfig.ServerConfigLayers{}, &common.InternalServerError)
 
 	req := httptest.NewRequest(http.MethodGet, "/server-config/cors", nil)
-	req.SetPathValue("name", string(ConfigNameCORS))
+	req.SetPathValue("name", string(tidserverconfig.ConfigNameCORS))
 	w := httptest.NewRecorder()
 	suite.handler.HandleGetServerConfig(w, req)
 
@@ -131,12 +134,13 @@ func (suite *HandlerTestSuite) TestHandleGetServerConfig_ServiceError() {
 
 func (suite *HandlerTestSuite) TestHandleUpdateServerConfig_OK() {
 	suite.mockService.EXPECT().
-		SetConfig(mock.Anything, ConfigNameCORS, json.RawMessage(`["https://app.example.com"]`)).Return(nil)
-	suite.mockService.EXPECT().GetConfig(mock.Anything, ConfigNameCORS).Return(corsLayers, nil)
+		SetConfig(mock.Anything, tidserverconfig.ConfigNameCORS, json.RawMessage(`["https://app.example.com"]`)).
+		Return(nil)
+	suite.mockService.EXPECT().GetConfig(mock.Anything, tidserverconfig.ConfigNameCORS).Return(corsLayers, nil)
 
 	req := httptest.NewRequest(http.MethodPut, "/server-config/cors",
 		strings.NewReader(`["https://app.example.com"]`))
-	req.SetPathValue("name", string(ConfigNameCORS))
+	req.SetPathValue("name", string(tidserverconfig.ConfigNameCORS))
 	w := httptest.NewRecorder()
 	suite.handler.HandleUpdateServerConfig(w, req)
 
@@ -147,7 +151,7 @@ func (suite *HandlerTestSuite) TestHandleUpdateServerConfig_OK() {
 
 func (suite *HandlerTestSuite) TestHandleUpdateServerConfig_MalformedBody() {
 	req := httptest.NewRequest(http.MethodPut, "/server-config/cors", strings.NewReader(`not json`))
-	req.SetPathValue("name", string(ConfigNameCORS))
+	req.SetPathValue("name", string(tidserverconfig.ConfigNameCORS))
 	w := httptest.NewRecorder()
 	suite.handler.HandleUpdateServerConfig(w, req)
 
@@ -157,11 +161,11 @@ func (suite *HandlerTestSuite) TestHandleUpdateServerConfig_MalformedBody() {
 }
 
 func (suite *HandlerTestSuite) TestHandleUpdateServerConfig_InvalidValue() {
-	suite.mockService.EXPECT().SetConfig(mock.Anything, ConfigNameCORS, mock.Anything).
+	suite.mockService.EXPECT().SetConfig(mock.Anything, tidserverconfig.ConfigNameCORS, mock.Anything).
 		Return(&ErrorInvalidConfigValue)
 
 	req := httptest.NewRequest(http.MethodPut, "/server-config/cors", strings.NewReader(`["*"]`))
-	req.SetPathValue("name", string(ConfigNameCORS))
+	req.SetPathValue("name", string(tidserverconfig.ConfigNameCORS))
 	w := httptest.NewRecorder()
 	suite.handler.HandleUpdateServerConfig(w, req)
 
@@ -170,11 +174,11 @@ func (suite *HandlerTestSuite) TestHandleUpdateServerConfig_InvalidValue() {
 }
 
 func (suite *HandlerTestSuite) TestHandleUpdateServerConfig_Unauthorized() {
-	suite.mockService.EXPECT().SetConfig(mock.Anything, ConfigNameCORS, mock.Anything).
+	suite.mockService.EXPECT().SetConfig(mock.Anything, tidserverconfig.ConfigNameCORS, mock.Anything).
 		Return(&common.ErrorUnauthorized)
 
 	req := httptest.NewRequest(http.MethodPut, "/server-config/cors", strings.NewReader(`["*"]`))
-	req.SetPathValue("name", string(ConfigNameCORS))
+	req.SetPathValue("name", string(tidserverconfig.ConfigNameCORS))
 	w := httptest.NewRecorder()
 	suite.handler.HandleUpdateServerConfig(w, req)
 
@@ -187,10 +191,13 @@ func (suite *HandlerTestSuite) TestHandleUpdateServerConfig_Unauthorized() {
 func (suite *HandlerTestSuite) TestHandleUpdateServerConfig_ASectionSetElsewhereIsForbidden() {
 	for _, svcErr := range []*common.ServiceError{&ErrorManagedConfig, &ErrorDeclarativeConfig} {
 		suite.Run(svcErr.Code, func() {
-			suite.mockService.EXPECT().SetConfig(mock.Anything, ConfigNameCORS, mock.Anything).Return(svcErr).Once()
+			suite.mockService.EXPECT().
+				SetConfig(mock.Anything, tidserverconfig.ConfigNameCORS, mock.Anything).
+				Return(svcErr).
+				Once()
 
 			req := httptest.NewRequest(http.MethodPut, "/server-config/cors", strings.NewReader(`["*"]`))
-			req.SetPathValue("name", string(ConfigNameCORS))
+			req.SetPathValue("name", string(tidserverconfig.ConfigNameCORS))
 			w := httptest.NewRecorder()
 			suite.handler.HandleUpdateServerConfig(w, req)
 
@@ -201,13 +208,13 @@ func (suite *HandlerTestSuite) TestHandleUpdateServerConfig_ASectionSetElsewhere
 }
 
 func (suite *HandlerTestSuite) TestHandleUpdateServerConfig_GetAfterSetError() {
-	suite.mockService.EXPECT().SetConfig(mock.Anything, ConfigNameCORS, mock.Anything).Return(nil)
-	suite.mockService.EXPECT().GetConfig(mock.Anything, ConfigNameCORS).
-		Return(ServerConfigLayers{}, &common.InternalServerError)
+	suite.mockService.EXPECT().SetConfig(mock.Anything, tidserverconfig.ConfigNameCORS, mock.Anything).Return(nil)
+	suite.mockService.EXPECT().GetConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
+		Return(tidserverconfig.ServerConfigLayers{}, &common.InternalServerError)
 
 	req := httptest.NewRequest(http.MethodPut, "/server-config/cors",
 		strings.NewReader(`["https://app.example.com"]`))
-	req.SetPathValue("name", string(ConfigNameCORS))
+	req.SetPathValue("name", string(tidserverconfig.ConfigNameCORS))
 	w := httptest.NewRecorder()
 	suite.handler.HandleUpdateServerConfig(w, req)
 

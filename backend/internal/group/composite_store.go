@@ -9,6 +9,7 @@ import (
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -240,7 +241,7 @@ func (c *compositeGroupStore) GetGroup(ctx context.Context, id string) (GroupDAO
 // DB members take precedence over file-based members with the same ID+Type.
 func (c *compositeGroupStore) GetGroupMembers(
 	ctx context.Context, groupID string, limit, offset int,
-) ([]Member, error) {
+) ([]tidgroup.Member, error) {
 	return compositeMergeByID(
 		ctx, groupID,
 		c.dbStore.GetGroupMemberCount, c.fileStore.GetGroupMemberCount,
@@ -261,7 +262,7 @@ func (c *compositeGroupStore) GetGroupMemberCount(ctx context.Context, groupID s
 
 // GetGroupMember returns the group's direct member with the given ID from either store, checking the
 // database store first.
-func (c *compositeGroupStore) GetGroupMember(ctx context.Context, groupID, memberID string) (*Member, error) {
+func (c *compositeGroupStore) GetGroupMember(ctx context.Context, groupID, memberID string) (*tidgroup.Member, error) {
 	member, err := c.dbStore.GetGroupMember(ctx, groupID, memberID)
 	if err != nil || member != nil {
 		return member, err
@@ -390,12 +391,12 @@ func compositeMergeByID[T any](
 }
 
 // AddGroupMembers adds members to a group in the database store only.
-func (c *compositeGroupStore) AddGroupMembers(ctx context.Context, groupID string, members []Member) error {
+func (c *compositeGroupStore) AddGroupMembers(ctx context.Context, groupID string, members []tidgroup.Member) error {
 	return c.dbStore.AddGroupMembers(ctx, groupID, members)
 }
 
 // RemoveGroupMembers removes members from a group in the database store only.
-func (c *compositeGroupStore) RemoveGroupMembers(ctx context.Context, groupID string, members []Member) error {
+func (c *compositeGroupStore) RemoveGroupMembers(ctx context.Context, groupID string, members []tidgroup.Member) error {
 	return c.dbStore.RemoveGroupMembers(ctx, groupID, members)
 }
 
@@ -514,7 +515,7 @@ func (c *compositeGroupStore) GetTransitiveGroupsForEntity(
 // has its database ancestors resolved here.
 func (c *compositeGroupStore) appendDeclarativeGroupsHeldInDB(ctx context.Context, entityID string,
 	result []providers.EntityGroup, seen, resolvedInDB map[string]bool) ([]providers.EntityGroup, error) {
-	directIDs, err := c.dbStore.GetMemberGroupIDs(ctx, string(memberTypeEntity), entityID)
+	directIDs, err := c.dbStore.GetMemberGroupIDs(ctx, string(tidgroup.MemberTypeEntity), entityID)
 	if err != nil {
 		return nil, err
 	}
@@ -585,9 +586,9 @@ func (c *compositeGroupStore) GetDirectGroupParents(
 
 // mergeMembers deduplicates and merges members from database and file stores.
 // Database members take precedence over file-based members with the same ID and type.
-func mergeMembers(dbMembers, fileMembers []Member) []Member {
+func mergeMembers(dbMembers, fileMembers []tidgroup.Member) []tidgroup.Member {
 	seen := make(map[string]bool, len(dbMembers))
-	result := make([]Member, 0, len(dbMembers)+len(fileMembers))
+	result := make([]tidgroup.Member, 0, len(dbMembers)+len(fileMembers))
 
 	for _, m := range dbMembers {
 		key := string(m.Type) + ":" + m.ID

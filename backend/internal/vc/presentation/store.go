@@ -12,6 +12,7 @@ import (
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 )
 
 // ErrNotFound is the store-level not-found sentinel.
@@ -28,16 +29,22 @@ type claimsBlob struct {
 
 // definitionStoreInterface persists managed presentation definitions in configdb.
 type definitionStoreInterface interface {
-	CreatePresentationDefinition(ctx context.Context, dto PresentationDefinitionDTO) error
-	GetPresentationDefinitionByID(ctx context.Context, id string) (*PresentationDefinitionDTO, error)
-	GetPresentationDefinitionByHandle(ctx context.Context, handle string) (*PresentationDefinitionDTO, error)
-	ListPresentationDefinitions(ctx context.Context) ([]PresentationDefinitionDTO, error)
-	ListPresentationDefinitionSummaries(ctx context.Context) ([]PresentationDefinitionList, error)
-	ListPresentationDefinitionSummariesByOUID(ctx context.Context, ouID string) ([]PresentationDefinitionList, error)
+	CreatePresentationDefinition(ctx context.Context, dto tidpresentation.PresentationDefinitionDTO) error
+	GetPresentationDefinitionByID(ctx context.Context, id string) (*tidpresentation.PresentationDefinitionDTO, error)
+	GetPresentationDefinitionByHandle(
+		ctx context.Context,
+		handle string,
+	) (*tidpresentation.PresentationDefinitionDTO, error)
+	ListPresentationDefinitions(ctx context.Context) ([]tidpresentation.PresentationDefinitionDTO, error)
+	ListPresentationDefinitionSummaries(ctx context.Context) ([]tidpresentation.PresentationDefinitionList, error)
+	ListPresentationDefinitionSummariesByOUID(
+		ctx context.Context,
+		ouID string,
+	) ([]tidpresentation.PresentationDefinitionList, error)
 	ListPresentationDefinitionSummariesByProject(
-		ctx context.Context, projectID string) ([]PresentationDefinitionList, error)
+		ctx context.Context, projectID string) ([]tidpresentation.PresentationDefinitionList, error)
 	CountPresentationDefinitionsByProject(ctx context.Context, projectID string) (int, error)
-	UpdatePresentationDefinition(ctx context.Context, dto PresentationDefinitionDTO) error
+	UpdatePresentationDefinition(ctx context.Context, dto tidpresentation.PresentationDefinitionDTO) error
 	DeletePresentationDefinition(ctx context.Context, id string) error
 	IsPresentationDefinitionDeclarative(ctx context.Context, id string) (bool, error)
 }
@@ -60,7 +67,10 @@ func (s *definitionStore) scope(ctx context.Context) string {
 }
 
 // CreatePresentationDefinition inserts a new presentation definition into the config database.
-func (s *definitionStore) CreatePresentationDefinition(ctx context.Context, dto PresentationDefinitionDTO) error {
+func (s *definitionStore) CreatePresentationDefinition(
+	ctx context.Context,
+	dto tidpresentation.PresentationDefinitionDTO,
+) error {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return fmt.Errorf("failed to get database client: %w", err)
@@ -85,21 +95,21 @@ func (s *definitionStore) CreatePresentationDefinition(ctx context.Context, dto 
 // GetPresentationDefinitionByID returns the presentation definition matching the given ID.
 func (s *definitionStore) GetPresentationDefinitionByID(
 	ctx context.Context, id string,
-) (*PresentationDefinitionDTO, error) {
+) (*tidpresentation.PresentationDefinitionDTO, error) {
 	return s.getOne(ctx, queryGetDefinitionByID, id)
 }
 
 // GetPresentationDefinitionByHandle returns the presentation definition matching the given handle.
 func (s *definitionStore) GetPresentationDefinitionByHandle(
 	ctx context.Context, handle string,
-) (*PresentationDefinitionDTO, error) {
+) (*tidpresentation.PresentationDefinitionDTO, error) {
 	return s.getOne(ctx, queryGetDefinitionByHandle, handle)
 }
 
 // getOne runs the given single-row query with the identifier and returns the resulting definition, or ErrNotFound.
 func (s *definitionStore) getOne(
 	ctx context.Context, query dbmodel.DBQuery, identifier string,
-) (*PresentationDefinitionDTO, error) {
+) (*tidpresentation.PresentationDefinitionDTO, error) {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)
@@ -115,7 +125,9 @@ func (s *definitionStore) getOne(
 }
 
 // ListPresentationDefinitions returns all presentation definitions stored in the config database.
-func (s *definitionStore) ListPresentationDefinitions(ctx context.Context) ([]PresentationDefinitionDTO, error) {
+func (s *definitionStore) ListPresentationDefinitions(
+	ctx context.Context,
+) ([]tidpresentation.PresentationDefinitionDTO, error) {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)
@@ -124,7 +136,7 @@ func (s *definitionStore) ListPresentationDefinitions(ctx context.Context) ([]Pr
 	if err != nil {
 		return nil, fmt.Errorf("failed to list presentation definitions: %w", err)
 	}
-	defs := make([]PresentationDefinitionDTO, 0, len(results))
+	defs := make([]tidpresentation.PresentationDefinitionDTO, 0, len(results))
 	for _, row := range results {
 		dto, err := buildDefinitionDTOFromRow(row)
 		if err != nil {
@@ -138,7 +150,7 @@ func (s *definitionStore) ListPresentationDefinitions(ctx context.Context) ([]Pr
 // ListPresentationDefinitionSummaries returns summary rows for all presentation definitions in the config database.
 func (s *definitionStore) ListPresentationDefinitionSummaries(
 	ctx context.Context,
-) ([]PresentationDefinitionList, error) {
+) ([]tidpresentation.PresentationDefinitionList, error) {
 	return s.listSummaries(ctx, queryListDefinitionSummaries, s.scope(ctx))
 }
 
@@ -146,7 +158,7 @@ func (s *definitionStore) ListPresentationDefinitionSummaries(
 // organization unit owns in the config database.
 func (s *definitionStore) ListPresentationDefinitionSummariesByOUID(
 	ctx context.Context, ouID string,
-) ([]PresentationDefinitionList, error) {
+) ([]tidpresentation.PresentationDefinitionList, error) {
 	return s.listSummaries(ctx, queryListDefinitionSummariesByOUID, ouID, s.scope(ctx))
 }
 
@@ -154,7 +166,7 @@ func (s *definitionStore) ListPresentationDefinitionSummariesByOUID(
 // project in the config database.
 func (s *definitionStore) ListPresentationDefinitionSummariesByProject(
 	ctx context.Context, projectID string,
-) ([]PresentationDefinitionList, error) {
+) ([]tidpresentation.PresentationDefinitionList, error) {
 	return s.listSummaries(ctx, queryListDefinitionSummariesByProject, projectID, s.scope(ctx))
 }
 
@@ -185,7 +197,10 @@ func (s *definitionStore) CountPresentationDefinitionsByProject(ctx context.Cont
 }
 
 // UpdatePresentationDefinition persists changes to an existing presentation definition in the config database.
-func (s *definitionStore) UpdatePresentationDefinition(ctx context.Context, dto PresentationDefinitionDTO) error {
+func (s *definitionStore) UpdatePresentationDefinition(
+	ctx context.Context,
+	dto tidpresentation.PresentationDefinitionDTO,
+) error {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return fmt.Errorf("failed to get database client: %w", err)
@@ -228,7 +243,7 @@ func (s *definitionStore) IsPresentationDefinitionDeclarative(_ context.Context,
 // listSummaries runs a summary list query and maps its rows.
 func (s *definitionStore) listSummaries(
 	ctx context.Context, query dbmodel.DBQuery, args ...any,
-) ([]PresentationDefinitionList, error) {
+) ([]tidpresentation.PresentationDefinitionList, error) {
 	dbClient, err := s.dbProvider.GetConfigDBClient()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get database client: %w", err)
@@ -237,9 +252,9 @@ func (s *definitionStore) listSummaries(
 	if err != nil {
 		return nil, fmt.Errorf("failed to list presentation definition summaries: %w", err)
 	}
-	summaries := make([]PresentationDefinitionList, 0, len(results))
+	summaries := make([]tidpresentation.PresentationDefinitionList, 0, len(results))
 	for _, row := range results {
-		summaries = append(summaries, PresentationDefinitionList{
+		summaries = append(summaries, tidpresentation.PresentationDefinitionList{
 			ID:        columnString(row["id"]),
 			Handle:    columnString(row["handle"]),
 			OUID:      columnString(row["ou_id"]),
@@ -253,7 +268,7 @@ func (s *definitionStore) listSummaries(
 }
 
 // marshalClaims serializes the claim sets to the CLAIMS JSON column.
-func marshalClaims(dto PresentationDefinitionDTO) (string, error) {
+func marshalClaims(dto tidpresentation.PresentationDefinitionDTO) (string, error) {
 	claimsBytes, err := json.Marshal(claimsBlob{
 		Requested: dto.RequestedClaims,
 		Mandatory: dto.MandatoryClaims,
@@ -269,7 +284,7 @@ func marshalClaims(dto PresentationDefinitionDTO) (string, error) {
 
 // marshalTrustedAuthorities serializes the trusted authorities, with their certificates,
 // to a JSON array, returning nil (SQL NULL) when none are configured.
-func marshalTrustedAuthorities(authorities []TrustedAuthority) (interface{}, error) {
+func marshalTrustedAuthorities(authorities []tidpresentation.TrustedAuthority) (interface{}, error) {
 	if len(authorities) == 0 {
 		return nil, nil
 	}
@@ -289,8 +304,8 @@ func nullableString(value string) interface{} {
 }
 
 // buildDefinitionDTOFromRow reconstructs a DTO from a result row.
-func buildDefinitionDTOFromRow(row map[string]interface{}) (*PresentationDefinitionDTO, error) {
-	dto := &PresentationDefinitionDTO{
+func buildDefinitionDTOFromRow(row map[string]interface{}) (*tidpresentation.PresentationDefinitionDTO, error) {
+	dto := &tidpresentation.PresentationDefinitionDTO{
 		ID:          columnString(row["id"]),
 		Handle:      columnString(row["handle"]),
 		OUID:        columnString(row["ou_id"]),

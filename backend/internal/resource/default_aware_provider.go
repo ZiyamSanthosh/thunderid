@@ -7,6 +7,7 @@ import (
 	"context"
 
 	"github.com/thunder-id/thunderid/internal/serverconfig"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -53,7 +54,7 @@ func (p *defaultAwareResourceServerProvider) GetResourceServerByIdentifier(
 		return p.ResourceServiceInterface.GetResourceServerByIdentifier(ctx, identifier)
 	}
 	merged, svcErr := p.serverConfigService.GetMergedConfig(
-		ctx, string(serverconfig.ConfigNameDefaultResourceServer))
+		ctx, string(tidserverconfig.ConfigNameDefaultResourceServer))
 	if svcErr != nil {
 		return nil, svcErr
 	}

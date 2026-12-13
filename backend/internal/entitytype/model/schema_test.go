@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/testhelpers"
 )
@@ -468,12 +469,12 @@ func (s *SchemaValidateTestSuite) TestGetAttributes_NonCredentialRequiredOnly_Re
 	}`))
 	s.Require().NoError(err)
 
-	attrs := schema.GetAttributes(AttributeFilter{AllowNonCredential: true, RequiredOnly: true})
+	attrs := schema.GetAttributes(tidentitytype.AttributeFilter{AllowNonCredential: true, RequiredOnly: true})
 
 	// Only email and firstName should be returned — password is credential, age is not required.
 	s.Len(attrs, 2)
 
-	attrMap := make(map[string]AttributeInfo, len(attrs))
+	attrMap := make(map[string]tidentitytype.AttributeInfo, len(attrs))
 	for _, a := range attrs {
 		attrMap[a.Attribute] = a
 	}
@@ -504,8 +505,8 @@ func (s *SchemaValidateTestSuite) TestGetAttributes_EnumKeepsDeclaredOrder() {
 	}`))
 	s.Require().NoError(err)
 
-	attrMap := make(map[string]AttributeInfo)
-	for _, a := range schema.GetAttributes(AttributeFilter{AllowNonCredential: true}) {
+	attrMap := make(map[string]tidentitytype.AttributeInfo)
+	for _, a := range schema.GetAttributes(tidentitytype.AttributeFilter{AllowNonCredential: true}) {
 		attrMap[a.Attribute] = a
 	}
 
@@ -523,8 +524,8 @@ func (s *SchemaValidateTestSuite) TestGetAttributes_DisplaySettings() {
 	}`))
 	s.Require().NoError(err)
 
-	attrMap := make(map[string]AttributeInfo)
-	for _, a := range schema.GetAttributes(AttributeFilter{AllowNonCredential: true}) {
+	attrMap := make(map[string]tidentitytype.AttributeInfo)
+	for _, a := range schema.GetAttributes(tidentitytype.AttributeFilter{AllowNonCredential: true}) {
 		attrMap[a.Attribute] = a
 	}
 
@@ -592,7 +593,7 @@ func (s *SchemaValidateTestSuite) TestValidate_IgnoresDisplaySettings() {
 func (s *SchemaValidateTestSuite) TestGetAttributes_NonCredentialRequiredOnly_EmptySchema() {
 	schema := &Schema{properties: map[string]property{}}
 
-	attrs := schema.GetAttributes(AttributeFilter{AllowNonCredential: true, RequiredOnly: true})
+	attrs := schema.GetAttributes(tidentitytype.AttributeFilter{AllowNonCredential: true, RequiredOnly: true})
 
 	s.Empty(attrs, "empty schema should return no required attributes")
 }
@@ -604,7 +605,7 @@ func (s *SchemaValidateTestSuite) TestGetAttributes_NonCredentialRequiredOnly_Al
 	}`))
 	s.Require().NoError(err)
 
-	attrs := schema.GetAttributes(AttributeFilter{AllowNonCredential: true, RequiredOnly: true})
+	attrs := schema.GetAttributes(tidentitytype.AttributeFilter{AllowNonCredential: true, RequiredOnly: true})
 
 	s.Empty(attrs, "all required properties are credentials, result should be empty")
 }
@@ -618,12 +619,12 @@ func (s *SchemaValidateTestSuite) TestGetAttributes_NonCredentialAllAttrs_Includ
 	}`))
 	s.Require().NoError(err)
 
-	attrs := schema.GetAttributes(AttributeFilter{AllowNonCredential: true})
+	attrs := schema.GetAttributes(tidentitytype.AttributeFilter{AllowNonCredential: true})
 
 	// email, firstName, age — password excluded (credential).
 	s.Len(attrs, 3, "all non-credential attributes should be returned regardless of required flag")
 
-	attrMap := make(map[string]AttributeInfo, len(attrs))
+	attrMap := make(map[string]tidentitytype.AttributeInfo, len(attrs))
 	for _, a := range attrs {
 		attrMap[a.Attribute] = a
 	}
@@ -645,10 +646,10 @@ func (s *SchemaValidateTestSuite) TestGetAttributes_NonCredentialDisplayNameOnNo
 	}`))
 	s.Require().NoError(err)
 
-	attrs := schema.GetAttributes(AttributeFilter{AllowNonCredential: true})
+	attrs := schema.GetAttributes(tidentitytype.AttributeFilter{AllowNonCredential: true})
 	s.Len(attrs, 4)
 
-	attrMap := make(map[string]AttributeInfo, len(attrs))
+	attrMap := make(map[string]tidentitytype.AttributeInfo, len(attrs))
 	for _, a := range attrs {
 		attrMap[a.Attribute] = a
 	}
@@ -666,7 +667,7 @@ func (s *SchemaValidateTestSuite) TestGetAttributes_CredentialRequiredOnly_Retur
 	}`))
 	s.Require().NoError(err)
 
-	attrs := schema.GetAttributes(AttributeFilter{AllowCredential: true, RequiredOnly: true})
+	attrs := schema.GetAttributes(tidentitytype.AttributeFilter{AllowCredential: true, RequiredOnly: true})
 
 	s.Len(attrs, 1)
 	s.Equal("password", attrs[0].Attribute)
@@ -683,10 +684,10 @@ func (s *SchemaValidateTestSuite) TestGetAttributes_CredentialAllAttrs_IncludesO
 	}`))
 	s.Require().NoError(err)
 
-	attrs := schema.GetAttributes(AttributeFilter{AllowCredential: true})
+	attrs := schema.GetAttributes(tidentitytype.AttributeFilter{AllowCredential: true})
 
 	s.Len(attrs, 2)
-	attrMap := make(map[string]AttributeInfo, len(attrs))
+	attrMap := make(map[string]tidentitytype.AttributeInfo, len(attrs))
 	for _, a := range attrs {
 		attrMap[a.Attribute] = a
 	}
@@ -708,10 +709,10 @@ func (s *SchemaValidateTestSuite) TestGetAttributes_AllAttrs_CredentialFieldSet(
 	}`))
 	s.Require().NoError(err)
 
-	attrs := schema.GetAttributes(AttributeFilter{AllowCredential: true, AllowNonCredential: true})
+	attrs := schema.GetAttributes(tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true})
 
 	s.Len(attrs, 2)
-	attrMap := make(map[string]AttributeInfo, len(attrs))
+	attrMap := make(map[string]tidentitytype.AttributeInfo, len(attrs))
 	for _, a := range attrs {
 		attrMap[a.Attribute] = a
 	}
@@ -731,10 +732,10 @@ func (s *SchemaValidateTestSuite) TestGetAttributes_UniqueOnlyAndType() {
 
 	// UniqueOnly across credential + non-credential returns every unique attribute, with the Unique
 	// and Type output fields populated.
-	unique := schema.GetAttributes(AttributeFilter{
+	unique := schema.GetAttributes(tidentitytype.AttributeFilter{
 		AllowCredential: true, AllowNonCredential: true, UniqueOnly: true,
 	})
-	byName := make(map[string]AttributeInfo, len(unique))
+	byName := make(map[string]tidentitytype.AttributeInfo, len(unique))
 	for _, a := range unique {
 		byName[a.Attribute] = a
 		s.True(a.Unique, "%s came back from a UniqueOnly filter", a.Attribute)
@@ -747,7 +748,7 @@ func (s *SchemaValidateTestSuite) TestGetAttributes_UniqueOnlyAndType() {
 
 	// Combining UniqueOnly + RequiredOnly + string Type + non-credential narrows to a single valid
 	// subject-attribute candidate (the same filter used by subject-mapping validation).
-	subjectCandidates := schema.GetAttributes(AttributeFilter{
+	subjectCandidates := schema.GetAttributes(tidentitytype.AttributeFilter{
 		AllowNonCredential: true, RequiredOnly: true, UniqueOnly: true, Type: TypeString,
 	})
 	s.Require().Len(subjectCandidates, 1)
@@ -877,7 +878,7 @@ func (s *SchemaValidateTestSuite) TestGetAttributes_ContactType() {
 	}`))
 	s.Require().NoError(err)
 
-	attrs := schema.GetAttributes(AttributeFilter{AllowNonCredential: true, Type: TypeEmail})
+	attrs := schema.GetAttributes(tidentitytype.AttributeFilter{AllowNonCredential: true, Type: TypeEmail})
 	s.Require().Len(attrs, 1)
 	s.Equal("work", attrs[0].Attribute)
 	s.Equal(TypeEmail, attrs[0].Type)
@@ -972,7 +973,7 @@ func (s *SchemaValidateTestSuite) TestCanonicalContactValue() {
 }
 
 func (s *SchemaValidateTestSuite) TestVerificationClaims() {
-	claims := VerificationClaims([]AttributeInfo{
+	claims := VerificationClaims([]tidentitytype.AttributeInfo{
 		{Attribute: "email", Type: TypeEmail},
 		{Attribute: "mobile", Type: TypeMobile},
 		{Attribute: "workEmail", Type: TypeEmail},

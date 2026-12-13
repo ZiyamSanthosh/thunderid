@@ -11,9 +11,10 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	"github.com/thunder-id/thunderid/internal/notificationtemplate"
-	"github.com/thunder-id/thunderid/internal/resource"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
+	tidresource "github.com/thunder-id/thunderid/pkg/thunderid/services/resource"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -45,7 +46,7 @@ type everyDeleter struct {
 	id     string
 	// category records the entity type category a deletion resolved to, which is the one branch
 	// that derives a value rather than passing the id straight through.
-	category entitytype.TypeCategory
+	category tidentitytype.TypeCategory
 }
 
 func (e *everyDeleter) record(name, id string) *tidcommon.ServiceError {
@@ -62,7 +63,7 @@ func (e *everyDeleter) DeleteFlow(_ context.Context, id string) *tidcommon.Servi
 func (e *everyDeleter) DeleteOrganizationUnit(_ context.Context, id string) *tidcommon.ServiceError {
 	return e.record(resourceTypeOrganizationUnit, id)
 }
-func (e *everyDeleter) DeleteEntityType(_ context.Context, category entitytype.TypeCategory,
+func (e *everyDeleter) DeleteEntityType(_ context.Context, category tidentitytype.TypeCategory,
 	id string) *tidcommon.ServiceError {
 	e.category = category
 	return e.record(resourceTypeEntityType, id)
@@ -81,8 +82,8 @@ func (e *everyDeleter) GetAllResourceList(
 
 func (e *everyDeleter) GetActionList(
 	context.Context, string, *string, providers.ActionKind, int, int,
-) (*resource.ActionList, *tidcommon.ServiceError) {
-	return &resource.ActionList{}, nil
+) (*tidresource.ActionList, *tidcommon.ServiceError) {
+	return &tidresource.ActionList{}, nil
 }
 
 func (e *everyDeleter) DeleteResourceServer(_ context.Context, id string) *tidcommon.ServiceError {
@@ -155,8 +156,8 @@ func TestDeleterForRefusesAnAdapterThatIsNotConfigured(t *testing.T) {
 // A template id is unique across channels, so its delete is asked of every channel.
 func TestDeleterForDeletesANotificationTemplateOnEveryChannel(t *testing.T) {
 	templates := newNotificationTemplateAdapterMock(t)
-	templates.EXPECT().DeleteTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail, "the-id").Return(nil)
-	templates.EXPECT().DeleteTemplate(mock.Anything, notificationtemplate.ChannelTypeSMS, "the-id").Return(nil)
+	templates.EXPECT().DeleteTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "the-id").Return(nil)
+	templates.EXPECT().DeleteTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeSMS, "the-id").Return(nil)
 	svc := &importService{notifTemplateService: templates}
 
 	deleteFn := svc.deleterFor(resourceTypeNotificationTemplate)
@@ -169,7 +170,9 @@ func TestDeleterForDeletesANotificationTemplateOnEveryChannel(t *testing.T) {
 func TestDeleterForStopsANotificationTemplateDeleteThatFails(t *testing.T) {
 	templates := newNotificationTemplateAdapterMock(t)
 	conflict := &notificationtemplate.ErrorTemplateInUse
-	templates.EXPECT().DeleteTemplate(mock.Anything, notificationtemplate.ChannelTypeEmail, "the-id").Return(conflict)
+	templates.EXPECT().
+		DeleteTemplate(mock.Anything, tidnotificationtemplate.ChannelTypeEmail, "the-id").
+		Return(conflict)
 	svc := &importService{notifTemplateService: templates}
 
 	assert.Equal(t, conflict, svc.deleterFor(resourceTypeNotificationTemplate)(context.Background(), "the-id"))
@@ -208,9 +211,9 @@ func TestDeleterForAsksTheRightService(t *testing.T) {
 
 // user_type and agent_type are separate resource types, and each deletes within its own category.
 func TestDeleterForScopesEntityTypesByCategory(t *testing.T) {
-	for resourceType, category := range map[string]entitytype.TypeCategory{
-		resourceTypeEntityType: entitytype.TypeCategoryUser,
-		resourceTypeAgentType:  entitytype.TypeCategoryAgent,
+	for resourceType, category := range map[string]tidentitytype.TypeCategory{
+		resourceTypeEntityType: tidentitytype.TypeCategoryUser,
+		resourceTypeAgentType:  tidentitytype.TypeCategoryAgent,
 	} {
 		fake := &everyDeleter{}
 		require.Nil(t, serviceWithDeleters(fake).deleterFor(resourceType)(context.Background(), "the-id"))

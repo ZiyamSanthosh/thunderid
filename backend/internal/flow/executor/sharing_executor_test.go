@@ -12,10 +12,10 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/core"
-	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/cache"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -88,7 +88,7 @@ func existingUserProperties() map[string]interface{} {
 
 func (s *SharingExecutorTestSuite) TestValidate_RecordsTheAuthorizedTarget() {
 	ctx := s.nodeContext(adminContext(), ExecutorModeValidate, existingUserProperties())
-	s.provider.EXPECT().ValidateShareIntoChildOU(ctx.Context, sharing.ResourceType("user"), "user-1", "", "ou-a").
+	s.provider.EXPECT().ValidateShareIntoChildOU(ctx.Context, tidsharing.ResourceType("user"), "user-1", "", "ou-a").
 		Return(nil).Once()
 
 	resp, err := s.executor.Execute(ctx)
@@ -105,7 +105,7 @@ func (s *SharingExecutorTestSuite) TestValidate_ANewUserNamesItsOwningUnit() {
 		propertyKeyTargetOUID:   "{{ctx(ouId)}}",
 	})
 	ctx.RuntimeData["defaultOUID"] = "root"
-	s.provider.EXPECT().ValidateShareIntoChildOU(ctx.Context, sharing.ResourceType("user"), "", "root", "ou-a").
+	s.provider.EXPECT().ValidateShareIntoChildOU(ctx.Context, tidsharing.ResourceType("user"), "", "root", "ou-a").
 		Return(nil).Once()
 
 	resp, err := s.executor.Execute(ctx)
@@ -118,7 +118,7 @@ func (s *SharingExecutorTestSuite) TestValidate_ANewUserNamesItsOwningUnit() {
 func (s *SharingExecutorTestSuite) TestValidate_RefusalCarriesTheProvidersErrorAndRecordsNothing() {
 	ctx := s.nodeContext(adminContext(), ExecutorModeValidate, existingUserProperties())
 	refusal := tidcommon.ServiceError{Type: tidcommon.ClientErrorType, Code: "SHR-1029"}
-	s.provider.EXPECT().ValidateShareIntoChildOU(mock.Anything, sharing.ResourceType("user"), "user-1", "", "ou-a").
+	s.provider.EXPECT().ValidateShareIntoChildOU(mock.Anything, tidsharing.ResourceType("user"), "user-1", "", "ou-a").
 		Return(&refusal)
 
 	resp, err := s.executor.Execute(ctx)
@@ -155,7 +155,10 @@ func (s *SharingExecutorTestSuite) TestShare_SharesTheRecordedTarget() {
 	ctx := s.nodeContext(security.WithRuntimeContext(context.Background()), ExecutorModeShare,
 		existingUserProperties())
 	ctx.RuntimeData[common.RuntimeKeyAuthorizedShare] = recordedShareTarget
-	s.provider.EXPECT().ShareIntoChildOU(ctx.Context, sharing.ResourceType("user"), "user-1", "ou-a").Return(nil).Once()
+	s.provider.EXPECT().
+		ShareIntoChildOU(ctx.Context, tidsharing.ResourceType("user"), "user-1", "ou-a").
+		Return(nil).
+		Once()
 
 	resp, err := s.executor.Execute(ctx)
 
@@ -218,7 +221,7 @@ func (s *SharingExecutorTestSuite) TestShare_ProviderOutcomes() {
 		ctx := s.nodeContext(security.WithRuntimeContext(context.Background()), ExecutorModeShare,
 			existingUserProperties())
 		ctx.RuntimeData[common.RuntimeKeyAuthorizedShare] = recordedShareTarget
-		s.provider.EXPECT().ShareIntoChildOU(mock.Anything, sharing.ResourceType("user"), "user-1", "ou-a").Return(
+		s.provider.EXPECT().ShareIntoChildOU(mock.Anything, tidsharing.ResourceType("user"), "user-1", "ou-a").Return(
 			&tidcommon.ServiceError{Type: tidcommon.ClientErrorType, Code: "SHR-1029"}).Once()
 
 		resp, err := s.executor.Execute(ctx)
@@ -232,7 +235,7 @@ func (s *SharingExecutorTestSuite) TestShare_ProviderOutcomes() {
 		ctx := s.nodeContext(security.WithRuntimeContext(context.Background()), ExecutorModeShare,
 			existingUserProperties())
 		ctx.RuntimeData[common.RuntimeKeyAuthorizedShare] = recordedShareTarget
-		s.provider.EXPECT().ShareIntoChildOU(mock.Anything, sharing.ResourceType("user"), "user-1", "ou-a").Return(
+		s.provider.EXPECT().ShareIntoChildOU(mock.Anything, tidsharing.ResourceType("user"), "user-1", "ou-a").Return(
 			&tidcommon.InternalServerError).Once()
 
 		_, err := s.executor.Execute(ctx)
@@ -245,7 +248,7 @@ func (s *SharingExecutorTestSuite) TestShare_SignUpSharesWhatItNames() {
 	for _, flowType := range []providers.FlowType{providers.FlowTypeAuthentication, providers.FlowTypeRegistration} {
 		s.Run(string(flowType), func() {
 			ctx := s.signUpContext(flowType)
-			s.provider.EXPECT().ShareIntoChildOU(ctx.Context, sharing.ResourceType("user"), "user-new", "ou-new").
+			s.provider.EXPECT().ShareIntoChildOU(ctx.Context, tidsharing.ResourceType("user"), "user-new", "ou-new").
 				Return(nil).Once()
 
 			resp, err := s.executor.Execute(ctx)

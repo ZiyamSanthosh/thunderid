@@ -16,6 +16,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
@@ -88,8 +90,8 @@ func (s *FlowSharingAuditTestSuite) SetupSubTest() {
 }
 
 // flowPolicy is a policy of the flow made by the initiating organization unit.
-func flowPolicy(initiating string) sharing.Policy {
-	return sharing.Policy{ID: testAuditPolicyID, ResourceType: FlowSharingType, ResourceID: flowIDVar,
+func flowPolicy(initiating string) tidsharing.Policy {
+	return tidsharing.Policy{ID: testAuditPolicyID, ResourceType: FlowSharingType, ResourceID: flowIDVar,
 		InitiatingOUID: initiating}
 }
 
@@ -128,7 +130,7 @@ func (s *FlowSharingAuditTestSuite) TestCreateSharingPolicy_PublishesOneEventPer
 	cases := []struct {
 		name     string
 		flowID   string
-		request  sharing.PolicyRequest
+		request  tidsharing.PolicyRequest
 		arrange  func()
 		policyID string
 		outcome  audit.Outcome
@@ -143,14 +145,14 @@ func (s *FlowSharingAuditTestSuite) TestCreateSharingPolicy_PublishesOneEventPer
 		},
 		{
 			name: "the caller may not act for the initiating unit", flowID: flowIDVar,
-			request: sharing.PolicyRequest{InitiatingOUID: childOU},
+			request: tidsharing.PolicyRequest{InitiatingOUID: childOU},
 			arrange: func() {}, outcome: audit.OutcomeDenied("forbidden"),
 		},
 		{
 			name: "the framework refuses the policy", flowID: flowIDVar,
 			arrange: func() {
 				s.sharing.EXPECT().CreatePolicy(mock.Anything, FlowSharingType, flowIDVar, ownerOU, mock.Anything).
-					Return(sharing.Policy{}, &sharing.ErrorPolicyExists).Once()
+					Return(tidsharing.Policy{}, &sharing.ErrorPolicyExists).Once()
 			},
 			outcome: audit.OutcomeFailed("flm_1031"),
 		},
@@ -162,7 +164,7 @@ func (s *FlowSharingAuditTestSuite) TestCreateSharingPolicy_PublishesOneEventPer
 			// The flow is looked up before the caller is checked, so a flow that is not there is a failed
 			// attempt whoever the initiating unit is, and records no subject.
 			name: "the flow does not exist and the caller may not act for the initiating unit", flowID: "missing",
-			request: sharing.PolicyRequest{InitiatingOUID: childOU},
+			request: tidsharing.PolicyRequest{InitiatingOUID: childOU},
 			arrange: func() {}, outcome: audit.OutcomeFailed("flm_1003"),
 		},
 	}
@@ -182,7 +184,7 @@ func (s *FlowSharingAuditTestSuite) TestCreateSharingPolicy_PublishesOneEventPer
 func (s *FlowSharingAuditTestSuite) TestUpdateSharingPolicy_PublishesOneEventPerAttempt() {
 	cases := []struct {
 		name    string
-		policy  sharing.Policy
+		policy  tidsharing.Policy
 		arrange func()
 		outcome audit.Outcome
 	}{
@@ -198,7 +200,7 @@ func (s *FlowSharingAuditTestSuite) TestUpdateSharingPolicy_PublishesOneEventPer
 			outcome: audit.OutcomeDenied("forbidden")},
 		{
 			name: "the policy belongs to another flow",
-			policy: sharing.Policy{ID: testAuditPolicyID, ResourceType: FlowSharingType, ResourceID: "another-flow",
+			policy: tidsharing.Policy{ID: testAuditPolicyID, ResourceType: FlowSharingType, ResourceID: "another-flow",
 				InitiatingOUID: ownerOU},
 			arrange: func() {}, outcome: audit.OutcomeFailed("flm_1030"),
 		},
@@ -209,7 +211,7 @@ func (s *FlowSharingAuditTestSuite) TestUpdateSharingPolicy_PublishesOneEventPer
 			tc.arrange()
 
 			_, svcErr := s.service.UpdateSharingPolicy(adminContext(), flowIDVar, testAuditPolicyID,
-				sharing.PolicyRequest{Version: 1})
+				tidsharing.PolicyRequest{Version: 1})
 
 			s.Equal(tc.outcome == audit.OutcomeSucceeded, svcErr == nil)
 			s.requireOnlyEvent(audit.EventFlowSharingPolicyUpdate, audit.ActionUpdate,
@@ -223,7 +225,7 @@ func (s *FlowSharingAuditTestSuite) TestDeleteSharingPolicy_PublishesOneEventPer
 	declared.Declared = true
 	cases := []struct {
 		name    string
-		policy  sharing.Policy
+		policy  tidsharing.Policy
 		arrange func()
 		outcome audit.Outcome
 	}{
@@ -257,11 +259,11 @@ func (s *FlowSharingAuditTestSuite) TestDeleteSharingPolicy_PublishesOneEventPer
 func (s *FlowSharingAuditTestSuite) TestDeleteSharingPolicy_PublishesNothingForAMissingPolicy() {
 	cases := []struct {
 		name   string
-		policy sharing.Policy
+		policy tidsharing.Policy
 		err    *tidcommon.ServiceError
 	}{
 		{name: "no policy has the ID", err: &sharing.ErrorPolicyNotFound},
-		{name: "the policy belongs to another flow", policy: sharing.Policy{ID: testAuditPolicyID,
+		{name: "the policy belongs to another flow", policy: tidsharing.Policy{ID: testAuditPolicyID,
 			ResourceType: FlowSharingType, ResourceID: "another-flow", InitiatingOUID: ownerOU}},
 	}
 	for _, tc := range cases {
@@ -280,7 +282,7 @@ func (s *FlowSharingAuditTestSuite) TestDeleteSharingPolicy_PublishesNothingForA
 func (s *FlowSharingAuditTestSuite) TestUpdateAndDeleteSharingPolicy_FailWhenTheFlowDoesNotExist() {
 	s.Run("update", func() {
 		_, svcErr := s.service.UpdateSharingPolicy(adminContext(), "missing", testAuditPolicyID,
-			sharing.PolicyRequest{Version: 1})
+			tidsharing.PolicyRequest{Version: 1})
 
 		s.Require().NotNil(svcErr)
 		s.requireOnlyEvent(audit.EventFlowSharingPolicyUpdate, audit.ActionUpdate,
@@ -301,7 +303,7 @@ func (s *FlowSharingAuditTestSuite) TestUpdateAndDeleteSharingPolicy_FailWhenThe
 func (s *FlowSharingAuditTestSuite) shareWithChild() {
 	key := sharingKey(testAuditVariableName)
 	rule := sharing.FieldRule{OUID: childOU, Visible: true, Source: sharing.SourcePolicy,
-		Rule: sharing.OverlayRule{Editable: true}}
+		Rule: tidsharing.OverlayRule{Editable: true}}
 	s.sharing.EXPECT().IsVisible(mock.Anything, FlowSharingType, flowIDVar, childOU).Return(true, nil).Maybe()
 	s.sharing.EXPECT().ResolveFieldRule(mock.Anything, FlowSharingType, flowIDVar, childOU, key).
 		Return(rule, nil).Maybe()
@@ -374,7 +376,7 @@ func (s *FlowSharingAuditTestSuite) TestSetVariables_PublishesOneEventPerAttempt
 				value = testAuditVariableValue
 			}
 
-			_, svcErr := s.service.SetVariables(adminContext(), tc.flowID, childOU, SetVariablesRequest{
+			_, svcErr := s.service.SetVariables(adminContext(), tc.flowID, childOU, tidflow.SetVariablesRequest{
 				Values: map[string]interface{}{testAuditVariableName: value}})
 
 			s.Equal(tc.outcome == audit.OutcomeSucceeded, svcErr == nil)
@@ -436,7 +438,7 @@ func (s *FlowSharingAuditTestSuite) TestSetVariables_RecordsTheWriteWhateverTheR
 				mock.Anything, mock.Anything).Return(nil).Once()
 			tc.readBack()
 
-			resp, svcErr := s.service.SetVariables(adminContext(), flowIDVar, childOU, SetVariablesRequest{
+			resp, svcErr := s.service.SetVariables(adminContext(), flowIDVar, childOU, tidflow.SetVariablesRequest{
 				Values: map[string]interface{}{testAuditVariableName: testAuditVariableValue}})
 
 			s.Equal(tc.wantErr, svcErr != nil)
@@ -458,7 +460,7 @@ func (s *FlowSharingAuditTestSuite) TestCreateSharingPolicy_SucceedsWhenTheBusRe
 	s.sharing.EXPECT().CreatePolicy(mock.Anything, FlowSharingType, flowIDVar, ownerOU, mock.Anything).
 		Return(flowPolicy(ownerOU), nil).Once()
 
-	policy, svcErr := s.service.CreateSharingPolicy(adminContext(), flowIDVar, sharing.PolicyRequest{})
+	policy, svcErr := s.service.CreateSharingPolicy(adminContext(), flowIDVar, tidsharing.PolicyRequest{})
 
 	s.Nil(svcErr)
 	s.Equal(testAuditPolicyID, policy.ID)

@@ -19,6 +19,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
 )
 
@@ -147,13 +148,13 @@ func (suite *ThemeServiceAuditTestSuite) requireOnlyEvent(name string, action au
 }
 
 func (suite *ThemeServiceAuditTestSuite) TestCreateTheme_PublishesOneEventPerAttempt() {
-	request := func() CreateThemeRequestWithID {
-		return CreateThemeRequestWithID{ID: testAuditThemeID, Handle: testAuditHandle,
+	request := func() tidtheme.CreateThemeRequestWithID {
+		return tidtheme.CreateThemeRequestWithID{ID: testAuditThemeID, Handle: testAuditHandle,
 			DisplayName: testAuditDisplayName, Description: testAuditDescription, Theme: auditedThemeContent()}
 	}
 	cases := []struct {
 		name    string
-		request func() CreateThemeRequestWithID
+		request func() tidtheme.CreateThemeRequestWithID
 		arrange func()
 		id      string
 		outcome audit.Outcome
@@ -170,7 +171,7 @@ func (suite *ThemeServiceAuditTestSuite) TestCreateTheme_PublishesOneEventPerAtt
 		},
 		{
 			name: "the request has no display name",
-			request: func() CreateThemeRequestWithID {
+			request: func() tidtheme.CreateThemeRequestWithID {
 				r := request()
 				r.DisplayName = ""
 				return r
@@ -213,15 +214,15 @@ func (suite *ThemeServiceAuditTestSuite) TestCreateTheme_PublishesOneEventPerAtt
 }
 
 func (suite *ThemeServiceAuditTestSuite) TestUpdateTheme_PublishesOneEventPerAttempt() {
-	stored := Theme{ID: testAuditThemeID, Handle: testAuditHandle, DisplayName: testAuditDisplayName,
+	stored := tidtheme.Theme{ID: testAuditThemeID, Handle: testAuditHandle, DisplayName: testAuditDisplayName,
 		Theme: auditedThemeContent()}
-	request := func() UpdateThemeRequest {
-		return UpdateThemeRequest{DisplayName: testAuditDisplayName, Description: testAuditDescription,
+	request := func() tidtheme.UpdateThemeRequest {
+		return tidtheme.UpdateThemeRequest{DisplayName: testAuditDisplayName, Description: testAuditDescription,
 			Theme: auditedThemeContent()}
 	}
 	cases := []struct {
 		name    string
-		request func() UpdateThemeRequest
+		request func() tidtheme.UpdateThemeRequest
 		arrange func()
 		outcome audit.Outcome
 	}{
@@ -240,7 +241,7 @@ func (suite *ThemeServiceAuditTestSuite) TestUpdateTheme_PublishesOneEventPerAtt
 			request: request,
 			arrange: func() {
 				suite.store.On("IsThemeDeclarative", mock.Anything, testAuditThemeID).Return(false)
-				suite.store.On("GetTheme", mock.Anything, testAuditThemeID).Return(Theme{}, errThemeNotFound)
+				suite.store.On("GetTheme", mock.Anything, testAuditThemeID).Return(tidtheme.Theme{}, errThemeNotFound)
 			},
 			outcome: audit.OutcomeFailed("thm_1003"),
 		},
@@ -254,7 +255,7 @@ func (suite *ThemeServiceAuditTestSuite) TestUpdateTheme_PublishesOneEventPerAtt
 		},
 		{
 			name: "the request changes the handle",
-			request: func() UpdateThemeRequest {
+			request: func() tidtheme.UpdateThemeRequest {
 				r := request()
 				r.Handle = "another-handle"
 				return r
@@ -364,7 +365,7 @@ func (suite *ThemeServiceAuditTestSuite) TestCreateTheme_SucceedsWhenTheBusRefus
 	suite.store.On("IsThemeHandleConflict", mock.Anything, testAuditHandle, "").Return(false, nil)
 	suite.store.On("CreateTheme", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
-	created, svcErr := suite.service.CreateTheme(adminContext(), CreateThemeRequestWithID{
+	created, svcErr := suite.service.CreateTheme(adminContext(), tidtheme.CreateThemeRequestWithID{
 		Handle: testAuditHandle, DisplayName: testAuditDisplayName, Theme: auditedThemeContent()})
 
 	suite.Nil(svcErr)

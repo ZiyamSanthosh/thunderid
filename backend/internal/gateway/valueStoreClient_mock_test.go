@@ -10,6 +10,7 @@ import (
 
 	mock "github.com/stretchr/testify/mock"
 	"github.com/thunder-id/thunderid/internal/variablestore"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 )
 
 // newValueStoreClientMock creates a new instance of valueStoreClientMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -301,23 +302,23 @@ func (_c *valueStoreClientMock_ListSecrets_Call) RunAndReturn(run func(ctx conte
 }
 
 // ListVariables provides a mock function for the type valueStoreClientMock
-func (_mock *valueStoreClientMock) ListVariables(ctx context.Context, gw *Gateway, key string, query StoreListQuery) (*variablestore.VariableListResponse, error) {
+func (_mock *valueStoreClientMock) ListVariables(ctx context.Context, gw *Gateway, key string, query StoreListQuery) (*variable.VariableListResponse, error) {
 	ret := _mock.Called(ctx, gw, key, query)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListVariables")
 	}
 
-	var r0 *variablestore.VariableListResponse
+	var r0 *variable.VariableListResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *Gateway, string, StoreListQuery) (*variablestore.VariableListResponse, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *Gateway, string, StoreListQuery) (*variable.VariableListResponse, error)); ok {
 		return returnFunc(ctx, gw, key, query)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *Gateway, string, StoreListQuery) *variablestore.VariableListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *Gateway, string, StoreListQuery) *variable.VariableListResponse); ok {
 		r0 = returnFunc(ctx, gw, key, query)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*variablestore.VariableListResponse)
+			r0 = ret.Get(0).(*variable.VariableListResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, *Gateway, string, StoreListQuery) error); ok {
@@ -370,12 +371,12 @@ func (_c *valueStoreClientMock_ListVariables_Call) Run(run func(ctx context.Cont
 	return _c
 }
 
-func (_c *valueStoreClientMock_ListVariables_Call) Return(variableListResponse *variablestore.VariableListResponse, err error) *valueStoreClientMock_ListVariables_Call {
+func (_c *valueStoreClientMock_ListVariables_Call) Return(variableListResponse *variable.VariableListResponse, err error) *valueStoreClientMock_ListVariables_Call {
 	_c.Call.Return(variableListResponse, err)
 	return _c
 }
 
-func (_c *valueStoreClientMock_ListVariables_Call) RunAndReturn(run func(ctx context.Context, gw *Gateway, key string, query StoreListQuery) (*variablestore.VariableListResponse, error)) *valueStoreClientMock_ListVariables_Call {
+func (_c *valueStoreClientMock_ListVariables_Call) RunAndReturn(run func(ctx context.Context, gw *Gateway, key string, query StoreListQuery) (*variable.VariableListResponse, error)) *valueStoreClientMock_ListVariables_Call {
 	_c.Call.Return(run)
 	return _c
 }

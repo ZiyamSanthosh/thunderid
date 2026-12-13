@@ -6,9 +6,8 @@ package group
 import (
 	"context"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
-
-	flowcommon "github.com/thunder-id/thunderid/internal/flow/common"
 )
 
 // The system flow every group change whose pre flow revokes up to a cutoff runs after its write, and
@@ -21,7 +20,7 @@ const (
 
 // systemFlowProvider runs a system flow to completion. The flow engine implements it.
 type systemFlowProvider interface {
-	ExecuteSystemFlow(ctx context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+	ExecuteSystemFlow(ctx context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 		*tidcommon.ServiceError)
 }
 
@@ -32,7 +31,7 @@ func (gs *groupService) runSystemFlow(ctx context.Context, handle string,
 	if gs.systemFlows == nil {
 		return nil, nil
 	}
-	result, svcErr := gs.systemFlows.ExecuteSystemFlow(ctx, &flowcommon.SystemFlowContext{
+	result, svcErr := gs.systemFlows.ExecuteSystemFlow(ctx, &tidflow.SystemFlowContext{
 		Handle: handle, Inputs: inputs, RuntimeData: runtimeData})
 	if svcErr != nil {
 		return nil, svcErr

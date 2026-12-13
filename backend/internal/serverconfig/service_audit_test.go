@@ -18,6 +18,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
 )
 
@@ -101,21 +102,33 @@ func (suite *ServerConfigServiceAuditTestSuite) SetupSubTest() {
 
 // service builds the service over the suite mocks, publishing on bus.
 func (suite *ServerConfigServiceAuditTestSuite) service(bus eventbus.EventBusInterface) ServerConfigService {
-	return newServerConfigService(suite.mockStore,
-		map[ConfigName]ServerConfigHandlerInterface{ConfigNameCORS: suite.mockHandler}, nil, bus,
-		allowingAuthz(suite.T()), false)
+	return newServerConfigService(
+		suite.mockStore,
+		map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{
+			tidserverconfig.ConfigNameCORS: suite.mockHandler,
+		},
+		nil,
+		bus,
+		allowingAuthz(suite.T()),
+		false,
+	)
 }
 
 // expectWrite arranges a write of the suite value to the CORS section that reaches the store, which
 // answers with storeErr.
 func (suite *ServerConfigServiceAuditTestSuite) expectWrite(storeErr error) {
 	suite.mockHandler.EXPECT().Decode(suite.value).Return("incoming", nil).Once()
-	suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).Return(storeLayers{}, nil).Once()
+	suite.mockStore.EXPECT().
+		GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
+		Return(storeLayers{}, nil).
+		Once()
 	suite.mockHandler.EXPECT().Decode(json.RawMessage(nil)).Return(nil, nil).Twice()
 	suite.mockHandler.EXPECT().IsReadOnly(nil).Return(false).Once()
 	suite.mockHandler.EXPECT().Validate(mock.Anything, "incoming", nil, nil).Return(nil).Once()
-	suite.mockStore.EXPECT().UpsertServerConfig(mock.Anything, ServerConfig{Name: ConfigNameCORS, Value: suite.value}).
-		Return(storeErr).Once()
+	suite.mockStore.EXPECT().
+		UpsertServerConfig(mock.Anything, ServerConfig{Name: tidserverconfig.ConfigNameCORS, Value: suite.value}).
+		Return(storeErr).
+		Once()
 }
 
 // requireOnlyEvent checks that exactly one server_config.update was published, for an attempt by the
@@ -145,27 +158,27 @@ func (suite *ServerConfigServiceAuditTestSuite) TestSetConfig_PublishesTheChange
 	bus, published := newRecordingBus(suite.T())
 	suite.expectWrite(nil)
 
-	svcErr := suite.service(bus).SetConfig(adminContext(), ConfigNameCORS, suite.value)
+	svcErr := suite.service(bus).SetConfig(adminContext(), tidserverconfig.ConfigNameCORS, suite.value)
 
 	suite.Require().Nil(svcErr)
-	suite.requireOnlyEvent(published(), string(ConfigNameCORS), audit.OutcomeSucceeded)
+	suite.requireOnlyEvent(published(), string(tidserverconfig.ConfigNameCORS), audit.OutcomeSucceeded)
 }
 
 func (suite *ServerConfigServiceAuditTestSuite) TestSetConfig_PublishesTheSameNameWhenItFails() {
 	cases := []struct {
 		name    string
-		section ConfigName
+		section tidserverconfig.ConfigName
 		arrange func()
 		outcome audit.Outcome
 	}{
 		{
 			name:    "the section is not one the server has",
-			section: ConfigName("no-such-section"),
+			section: tidserverconfig.ConfigName("no-such-section"),
 			outcome: audit.OutcomeFailed("scf_1001"),
 		},
 		{
 			name:    "the value does not decode",
-			section: ConfigNameCORS,
+			section: tidserverconfig.ConfigNameCORS,
 			arrange: func() {
 				suite.mockHandler.EXPECT().Decode(suite.value).Return(nil, errors.New("not a CORS value")).Once()
 			},
@@ -173,10 +186,10 @@ func (suite *ServerConfigServiceAuditTestSuite) TestSetConfig_PublishesTheSameNa
 		},
 		{
 			name:    "the value is refused by the section",
-			section: ConfigNameCORS,
+			section: tidserverconfig.ConfigNameCORS,
 			arrange: func() {
 				suite.mockHandler.EXPECT().Decode(suite.value).Return("incoming", nil).Once()
-				suite.mockStore.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+				suite.mockStore.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 					Return(storeLayers{}, nil).Once()
 				suite.mockHandler.EXPECT().Decode(json.RawMessage(nil)).Return(nil, nil).Twice()
 				suite.mockHandler.EXPECT().IsReadOnly(nil).Return(false).Once()
@@ -187,7 +200,7 @@ func (suite *ServerConfigServiceAuditTestSuite) TestSetConfig_PublishesTheSameNa
 		},
 		{
 			name:    "the store fails",
-			section: ConfigNameCORS,
+			section: tidserverconfig.ConfigNameCORS,
 			arrange: func() { suite.expectWrite(errors.New("db error")) },
 			outcome: audit.OutcomeFailed("sse_5000"),
 		},
@@ -213,7 +226,7 @@ func (suite *ServerConfigServiceAuditTestSuite) TestSetConfig_SucceedsWhenTheBus
 	failing.EXPECT().Publish(mock.Anything, mock.Anything).Return(errors.New("audit queue is full")).Once()
 	suite.expectWrite(nil)
 
-	svcErr := suite.service(failing).SetConfig(adminContext(), ConfigNameCORS, suite.value)
+	svcErr := suite.service(failing).SetConfig(adminContext(), tidserverconfig.ConfigNameCORS, suite.value)
 
 	suite.Nil(svcErr)
 }
@@ -224,35 +237,35 @@ func (suite *ServerConfigServiceAuditTestSuite) TestUpdateConfig_PublishesOneEve
 	cases := []struct {
 		name    string
 		store   serverConfigStoreInterface
-		section ConfigName
-		updater ConfigUpdater
+		section tidserverconfig.ConfigName
+		updater tidserverconfig.ConfigUpdater
 		outcome audit.Outcome
 	}{
 		{
 			name:    "the section is updated after another write",
-			store:   &memStore{layers: map[ConfigName]json.RawMessage{}},
-			section: ConfigNameCORS,
+			store:   &memStore{layers: map[tidserverconfig.ConfigName]json.RawMessage{}},
+			section: tidserverconfig.ConfigNameCORS,
 			updater: setKey{"origin", testAuditOrigin},
 			outcome: audit.OutcomeSucceeded,
 		},
 		{
 			name:    "the section keeps changing",
-			store:   &busyStore{memStore: memStore{layers: map[ConfigName]json.RawMessage{}}},
-			section: ConfigNameCORS,
+			store:   &busyStore{memStore: memStore{layers: map[tidserverconfig.ConfigName]json.RawMessage{}}},
+			section: tidserverconfig.ConfigNameCORS,
 			updater: setKey{"origin", testAuditOrigin},
 			outcome: audit.OutcomeFailed("scf_1005"),
 		},
 		{
 			name:    "the update is refused",
-			store:   &memStore{layers: map[ConfigName]json.RawMessage{}},
-			section: ConfigNameCORS,
+			store:   &memStore{layers: map[tidserverconfig.ConfigName]json.RawMessage{}},
+			section: tidserverconfig.ConfigNameCORS,
 			updater: refuse{},
 			outcome: audit.OutcomeFailed("scf_1003"),
 		},
 		{
 			name:    "the section is not one the server has",
-			store:   &memStore{layers: map[ConfigName]json.RawMessage{}},
-			section: ConfigName("no-such-section"),
+			store:   &memStore{layers: map[tidserverconfig.ConfigName]json.RawMessage{}},
+			section: tidserverconfig.ConfigName("no-such-section"),
 			updater: setKey{"origin", testAuditOrigin},
 			outcome: audit.OutcomeFailed("scf_1001"),
 		},
@@ -260,12 +273,21 @@ func (suite *ServerConfigServiceAuditTestSuite) TestUpdateConfig_PublishesOneEve
 	for _, tc := range cases {
 		suite.Run(tc.name, func() {
 			if mem, ok := tc.store.(*memStore); ok && tc.outcome.Result == audit.ResultSucceeded {
-				mem.beforeWrite = func() { mem.layers[ConfigNameCORS] = json.RawMessage(`{"other":"node"}`) }
+				mem.beforeWrite = func() {
+					mem.layers[tidserverconfig.ConfigNameCORS] = json.RawMessage(`{"other":"node"}`)
+				}
 			}
 			bus, published := newRecordingBus(suite.T())
-			service := newServerConfigService(tc.store,
-				map[ConfigName]ServerConfigHandlerInterface{ConfigNameCORS: objectSection(suite.T(), nil)}, nil, bus,
-				allowingAuthz(suite.T()), false)
+			service := newServerConfigService(
+				tc.store,
+				map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{
+					tidserverconfig.ConfigNameCORS: objectSection(suite.T(), nil),
+				},
+				nil,
+				bus,
+				allowingAuthz(suite.T()),
+				false,
+			)
 
 			svcErr := service.UpdateConfig(adminContext(), tc.section, tc.updater)
 

@@ -15,6 +15,8 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
+
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 )
 
 // reversingCrypto stands in for the key manager. It is reversible so a test can prove a stored value
@@ -55,15 +57,15 @@ func (s *ServiceTestSuite) SetupTest() {
 
 func (s *ServiceTestSuite) TestCreateVariableStoresAndReadsBack() {
 	ctx := context.Background()
-	stored := Variable{Name: "API_URL", Value: "https://example.test", CreatedAt: "2026-01-01T00:00:00Z"}
+	stored := tidvariable.Variable{Name: "API_URL", Value: "https://example.test", CreatedAt: "2026-01-01T00:00:00Z"}
 
 	s.store.On("GetVariable", ctx, "API_URL").Return(nil, nil).Once()
-	s.store.On("InsertVariable", ctx, mock.MatchedBy(func(v Variable) bool {
+	s.store.On("InsertVariable", ctx, mock.MatchedBy(func(v tidvariable.Variable) bool {
 		return v.Name == "API_URL" && v.Value == "https://example.test"
 	})).Return(true, nil).Once()
 	s.store.On("GetVariable", ctx, "API_URL").Return(&stored, nil).Once()
 
-	created, svcErr := s.service.CreateVariable(ctx, VariableRequest{
+	created, svcErr := s.service.CreateVariable(ctx, tidvariable.VariableRequest{
 		Name: "API_URL", Value: "https://example.test"})
 
 	s.Nil(svcErr)
@@ -75,9 +77,9 @@ func (s *ServiceTestSuite) TestCreateVariableStoresAndReadsBack() {
 
 func (s *ServiceTestSuite) TestCreateVariableRefusesADuplicate() {
 	ctx := context.Background()
-	s.store.On("GetVariable", ctx, "API_URL").Return(&Variable{Name: "API_URL"}, nil).Once()
+	s.store.On("GetVariable", ctx, "API_URL").Return(&tidvariable.Variable{Name: "API_URL"}, nil).Once()
 
-	_, svcErr := s.service.CreateVariable(ctx, VariableRequest{Name: "API_URL", Value: "x"})
+	_, svcErr := s.service.CreateVariable(ctx, tidvariable.VariableRequest{Name: "API_URL", Value: "x"})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorAlreadyExists.Code, svcErr.Code)
@@ -92,11 +94,15 @@ func (s *ServiceTestSuite) TestCreateVariableRefusesAReferenceAsItsValue() {
 		`["var:APP_REDIRECT_URIS"]`,
 		`["https://app.test/cb", "var:APP_REDIRECT_URIS"]`,
 	} {
-		_, svcErr := s.service.CreateVariable(ctx, VariableRequest{Name: "APP_REDIRECT_URIS", Value: value})
+		_, svcErr := s.service.CreateVariable(ctx, tidvariable.VariableRequest{Name: "APP_REDIRECT_URIS", Value: value})
 		s.Require().NotNil(svcErr, value)
 		s.Equal(ErrorReferenceValue.Code, svcErr.Code, value)
 
-		_, _, svcErr = s.service.UpdateVariable(ctx, "APP_REDIRECT_URIS", VariableUpdateRequest{Value: value})
+		_, _, svcErr = s.service.UpdateVariable(
+			ctx,
+			"APP_REDIRECT_URIS",
+			tidvariable.VariableUpdateRequest{Value: value},
+		)
 		s.Require().NotNil(svcErr, value)
 		s.Equal(ErrorReferenceValue.Code, svcErr.Code, value)
 	}
@@ -125,9 +131,9 @@ func (s *ServiceTestSuite) TestCreateVariableAcceptsAnEmptyValue() {
 	ctx := context.Background()
 	s.store.On("GetVariable", ctx, "EMPTY").Return(nil, nil).Once()
 	s.store.On("InsertVariable", ctx, mock.Anything).Return(true, nil).Once()
-	s.store.On("GetVariable", ctx, "EMPTY").Return(&Variable{Name: "EMPTY"}, nil).Once()
+	s.store.On("GetVariable", ctx, "EMPTY").Return(&tidvariable.Variable{Name: "EMPTY"}, nil).Once()
 
-	_, svcErr := s.service.CreateVariable(ctx, VariableRequest{Name: "EMPTY", Value: ""})
+	_, svcErr := s.service.CreateVariable(ctx, tidvariable.VariableRequest{Name: "EMPTY", Value: ""})
 
 	s.Nil(svcErr)
 }
@@ -145,10 +151,10 @@ func (s *ServiceTestSuite) TestGetVariableReportsAMissingOne() {
 // PUT is create-or-replace, so an unused name creates rather than failing.
 func (s *ServiceTestSuite) TestUpdateVariableCreatesWhenTheNameIsUnused() {
 	ctx := context.Background()
-	s.store.On("UpsertVariable", ctx, Variable{Name: "NEW", Value: "x"}).Return(true, nil).Once()
-	s.store.On("GetVariable", ctx, "NEW").Return(&Variable{Name: "NEW", Value: "x"}, nil).Once()
+	s.store.On("UpsertVariable", ctx, tidvariable.Variable{Name: "NEW", Value: "x"}).Return(true, nil).Once()
+	s.store.On("GetVariable", ctx, "NEW").Return(&tidvariable.Variable{Name: "NEW", Value: "x"}, nil).Once()
 
-	variable, created, svcErr := s.service.UpdateVariable(ctx, "NEW", VariableUpdateRequest{Value: "x"})
+	variable, created, svcErr := s.service.UpdateVariable(ctx, "NEW", tidvariable.VariableUpdateRequest{Value: "x"})
 
 	s.Nil(svcErr)
 	s.True(created, "an unused name must report that it created")
@@ -248,10 +254,10 @@ func (s *ServiceTestSuite) TestUpdateSecretRotatesWithoutReadingTheOldValue() {
 
 func (s *ServiceTestSuite) TestListVariablesReportsTheTotalBeyondThePage() {
 	ctx := context.Background()
-	page := []Variable{{Name: "A"}, {Name: "B"}}
-	s.store.On("ListVariables", ctx, listQuery{limit: 2, offset: 0}).Return(page, 7, nil).Once()
+	page := []tidvariable.Variable{{Name: "A"}, {Name: "B"}}
+	s.store.On("ListVariables", ctx, tidvariable.ListQuery{Limit: 2, Offset: 0}).Return(page, 7, nil).Once()
 
-	response, svcErr := s.service.ListVariables(ctx, listQuery{limit: 2, offset: 0})
+	response, svcErr := s.service.ListVariables(ctx, tidvariable.ListQuery{Limit: 2, Offset: 0})
 
 	s.Nil(svcErr)
 	s.Require().NotNil(response)
@@ -264,7 +270,7 @@ func (s *ServiceTestSuite) TestListVariablesReportsTheTotalBeyondThePage() {
 
 func (s *ServiceTestSuite) TestListSecretsOnTheLastPageOffersNoNextLink() {
 	ctx := context.Background()
-	q := listQuery{limit: 2, offset: 6}
+	q := tidvariable.ListQuery{Limit: 2, Offset: 6}
 	s.store.On("ListSecrets", ctx, q).Return([]Secret{{Name: "G", Exists: true}}, 7, nil).Once()
 
 	response, svcErr := s.service.ListSecrets(ctx, q)
@@ -285,6 +291,48 @@ func (s *ServiceTestSuite) TestAnInvalidNameIsRefusedBeforeTheStoreIsTouched() {
 		s.Equal(ErrorInvalidName.Code, svcErr.Code)
 	}
 	// Every assertion above returned before reaching the store, which has no expectations set.
+}
+
+func (s *ServiceTestSuite) TestAnInvalidListQueryIsRefusedBeforeTheStoreIsTouched() {
+	ctx := context.Background()
+	cases := []struct {
+		name string
+		q    tidvariable.ListQuery
+		code string
+	}{
+		{"zero limit", tidvariable.ListQuery{}, ErrorInvalidPagination.Code},
+		{"limit above the maximum", tidvariable.ListQuery{Limit: maxLimit + 1}, ErrorInvalidPagination.Code},
+		{"negative offset", tidvariable.ListQuery{Limit: 10, Offset: -1}, ErrorInvalidPagination.Code},
+		{"too many names", tidvariable.ListQuery{Limit: 10, Names: make([]string, maxNamesPerQuery+1)},
+			ErrorTooManyNames.Code},
+		{"invalid name", tidvariable.ListQuery{Limit: 10, Names: []string{"has space"}}, ErrorInvalidName.Code},
+		{"prefix and equals together", tidvariable.ListQuery{Limit: 10, NamePrefix: "DB_", NameEquals: "DB_URL"},
+			ErrorInvalidFilter.Code},
+		{"invalid prefix", tidvariable.ListQuery{Limit: 10, NamePrefix: "dash-ed"}, ErrorInvalidFilter.Code},
+		{"invalid equals", tidvariable.ListQuery{Limit: 10, NameEquals: "1leading"}, ErrorInvalidFilter.Code},
+	}
+	for _, tc := range cases {
+		_, svcErr := s.service.ListVariables(ctx, tc.q)
+		s.Require().NotNil(svcErr, tc.name)
+		s.Equal(tc.code, svcErr.Code, tc.name)
+
+		_, svcErr = s.service.ListSecrets(ctx, tc.q)
+		s.Require().NotNil(svcErr, tc.name)
+		s.Equal(tc.code, svcErr.Code, tc.name)
+	}
+	// Every call above returned before reaching the store, which has no expectations set.
+}
+
+func (s *ServiceTestSuite) TestListVariablesAcceptsANarrowedQuery() {
+	ctx := context.Background()
+	q := tidvariable.ListQuery{Limit: maxLimit, Offset: 0, NamePrefix: "DB_"}
+	s.store.On("ListVariables", ctx, q).Return([]tidvariable.Variable{{Name: "DB_URL"}}, 1, nil).Once()
+
+	response, svcErr := s.service.ListVariables(ctx, q)
+
+	s.Nil(svcErr)
+	s.Require().NotNil(response)
+	s.Equal(1, response.Count)
 }
 
 func mustMarshal(t require.TestingT, value interface{}) string {
@@ -334,10 +382,14 @@ func (s *ServiceTestSuite) TestDeleteVariableRemovesAStoredOne() {
 
 func (s *ServiceTestSuite) TestUpdateVariableReplacesTheValue() {
 	ctx := context.Background()
-	s.store.On("UpsertVariable", ctx, Variable{Name: "API_URL", Value: "new"}).Return(false, nil).Once()
-	s.store.On("GetVariable", ctx, "API_URL").Return(&Variable{Name: "API_URL", Value: "new"}, nil).Once()
+	s.store.On("UpsertVariable", ctx, tidvariable.Variable{Name: "API_URL", Value: "new"}).Return(false, nil).Once()
+	s.store.On("GetVariable", ctx, "API_URL").Return(&tidvariable.Variable{Name: "API_URL", Value: "new"}, nil).Once()
 
-	updated, created, svcErr := s.service.UpdateVariable(ctx, "API_URL", VariableUpdateRequest{Value: "new"})
+	updated, created, svcErr := s.service.UpdateVariable(
+		ctx,
+		"API_URL",
+		tidvariable.VariableUpdateRequest{Value: "new"},
+	)
 
 	s.Nil(svcErr)
 	s.False(created, "a name already in use must report that it replaced")
@@ -359,7 +411,7 @@ func (s *ServiceTestSuite) TestUpdateSecretStoresWhenTheNameIsUnused() {
 func (s *ServiceTestSuite) TestAnOverlongDescriptionIsRefused() {
 	ctx := context.Background()
 
-	_, svcErr := s.service.CreateVariable(ctx, VariableRequest{
+	_, svcErr := s.service.CreateVariable(ctx, tidvariable.VariableRequest{
 		Name: "API_URL", Value: "v", Description: strings.Repeat("d", maxDescriptionLength+1)})
 
 	s.Require().NotNil(svcErr)
@@ -373,7 +425,7 @@ func (s *ServiceTestSuite) TestCreateVariableLosingTheRaceIsAConflict() {
 	s.store.On("GetVariable", ctx, "API_URL").Return(nil, nil).Once()
 	s.store.On("InsertVariable", ctx, mock.Anything).Return(false, nil).Once()
 
-	_, svcErr := s.service.CreateVariable(ctx, VariableRequest{Name: "API_URL", Value: "v"})
+	_, svcErr := s.service.CreateVariable(ctx, tidvariable.VariableRequest{Name: "API_URL", Value: "v"})
 
 	s.Require().NotNil(svcErr)
 	s.Equal(ErrorAlreadyExists.Code, svcErr.Code)
@@ -393,7 +445,9 @@ func (s *ServiceTestSuite) TestCreateSecretLosingTheRaceIsAConflict() {
 // A variable resolves to its value, and a name with nothing held resolves to nothing.
 func (s *ServiceTestSuite) TestResolveVariableReturnsItsValue() {
 	ctx := context.Background()
-	s.store.On("GetVariable", ctx, "API_URL").Return(&Variable{Name: "API_URL", Value: "https://x.test"}, nil).Once()
+	s.store.On("GetVariable", ctx, "API_URL").
+		Return(&tidvariable.Variable{Name: "API_URL", Value: "https://x.test"}, nil).
+		Once()
 	s.store.On("GetVariable", ctx, "ABSENT").Return(nil, nil).Once()
 	resolver := s.service.(ReferenceResolverInterface)
 

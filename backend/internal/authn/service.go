@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -44,7 +46,7 @@ const svcLoggerComponentName = "AuthenticationService"
 // notificationTemplateRenderer is the narrow renderer surface the authentication service consumes.
 type notificationTemplateRenderer interface {
 	Resolve(
-		ctx context.Context, channel notificationtemplate.ChannelType, handle string,
+		ctx context.Context, channel tidnotificationtemplate.ChannelType, handle string,
 		in notificationtemplate.RenderInput,
 	) (*notificationtemplate.ResolvedContent, *tidcommon.ServiceError)
 }
@@ -239,7 +241,7 @@ func (as *authenticationService) SendOTP(ctx context.Context, senderID string, c
 		"expiryTime": systemutils.FormatExpiryDuration(expirySeconds),
 	}
 	// Locale omitted (renderer falls back to system language).
-	rendered, renderErr := as.templateRenderer.Resolve(ctx, notificationtemplate.ChannelTypeSMS, "otp",
+	rendered, renderErr := as.templateRenderer.Resolve(ctx, tidnotificationtemplate.ChannelTypeSMS, "otp",
 		notificationtemplate.RenderInput{
 			Data: templateData,
 		})
@@ -559,7 +561,7 @@ func (as *authenticationService) validateAndAppendAuthAssertion(
 // resolveUserTypeDisplayName resolves the display name of a user type from its handle.
 func (as *authenticationService) resolveUserTypeDisplayName(ctx context.Context, handle string,
 	logger *log.Logger) (string, *tidcommon.ServiceError) {
-	entityType, svcErr := as.entityTypeService.GetEntityTypeByHandle(ctx, entitytype.TypeCategoryUser, handle)
+	entityType, svcErr := as.entityTypeService.GetEntityTypeByHandle(ctx, tidentitytype.TypeCategoryUser, handle)
 	if svcErr != nil {
 		logger.Error(ctx, "Failed to fetch entity type details", log.String("handle", handle),
 			log.String("error", svcErr.ErrorDescription.DefaultValue))

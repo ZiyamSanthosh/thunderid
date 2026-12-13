@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
+
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 )
 
 type CompositeStoreTestSuite struct {
@@ -34,38 +36,38 @@ func (suite *CompositeStoreTestSuite) SetupTest() {
 }
 
 func (suite *CompositeStoreTestSuite) TestGetServerConfig_CombinesLayers() {
-	suite.mockFile.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockFile.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{ReadOnly: declarative}, nil)
-	suite.mockDB.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockDB.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{Writable: corsValue}, nil)
 
-	layers, err := suite.composite.GetServerConfig(suite.ctx, ConfigNameCORS)
+	layers, err := suite.composite.GetServerConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), declarative, layers.ReadOnly)
 	assert.Equal(suite.T(), corsValue, layers.Writable)
 }
 
 func (suite *CompositeStoreTestSuite) TestGetServerConfig_FileError() {
-	suite.mockFile.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockFile.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{}, errors.New("file error"))
 
-	_, err := suite.composite.GetServerConfig(suite.ctx, ConfigNameCORS)
+	_, err := suite.composite.GetServerConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
 	assert.Error(suite.T(), err)
 	suite.mockDB.AssertNotCalled(suite.T(), "GetServerConfig", mock.Anything, mock.Anything)
 }
 
 func (suite *CompositeStoreTestSuite) TestGetServerConfig_DBError() {
-	suite.mockFile.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockFile.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{ReadOnly: declarative}, nil)
-	suite.mockDB.EXPECT().GetServerConfig(mock.Anything, ConfigNameCORS).
+	suite.mockDB.EXPECT().GetServerConfig(mock.Anything, tidserverconfig.ConfigNameCORS).
 		Return(storeLayers{}, errors.New("db error"))
 
-	_, err := suite.composite.GetServerConfig(suite.ctx, ConfigNameCORS)
+	_, err := suite.composite.GetServerConfig(suite.ctx, tidserverconfig.ConfigNameCORS)
 	assert.Error(suite.T(), err)
 }
 
 func (suite *CompositeStoreTestSuite) TestUpsertServerConfig_GoesToDB() {
-	cfg := ServerConfig{Name: ConfigNameCORS, Value: corsValue}
+	cfg := ServerConfig{Name: tidserverconfig.ConfigNameCORS, Value: corsValue}
 	suite.mockDB.EXPECT().UpsertServerConfig(mock.Anything, cfg).Return(nil)
 
 	assert.NoError(suite.T(), suite.composite.UpsertServerConfig(suite.ctx, cfg))
@@ -73,7 +75,7 @@ func (suite *CompositeStoreTestSuite) TestUpsertServerConfig_GoesToDB() {
 }
 
 func (suite *CompositeStoreTestSuite) TestReplaceServerConfigIf_GoesToDB() {
-	cfg := ServerConfig{Name: ConfigNameCORS, Value: corsValue}
+	cfg := ServerConfig{Name: tidserverconfig.ConfigNameCORS, Value: corsValue}
 	suite.mockDB.EXPECT().ReplaceServerConfigIf(mock.Anything, cfg, json.RawMessage(nil)).Return(true, nil)
 
 	written, err := suite.composite.ReplaceServerConfigIf(suite.ctx, cfg, nil)

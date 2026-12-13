@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	tidsession "github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -17,31 +18,31 @@ import (
 // used outside the package.
 type sessionStore interface {
 	// Create persists a new session.
-	Create(ctx context.Context, s Session) error
+	Create(ctx context.Context, s tidsession.Session) error
 	// GetByHandle fetches a session by its opaque handle ID. It returns (nil, nil) when no
 	// session matches; liveness checks are the resolver's responsibility.
-	GetByHandle(ctx context.Context, handleID string) (*Session, error)
+	GetByHandle(ctx context.Context, handleID string) (*tidsession.Session, error)
 	// GetByExecutionID fetches the session established by the given flow execution, or (nil, nil)
 	// when that execution has not established one.
-	GetByExecutionID(ctx context.Context, flowExecutionID string) (*Session, error)
+	GetByExecutionID(ctx context.Context, flowExecutionID string) (*tidsession.Session, error)
 	// GetByID fetches a session, SSO or direct, by its id, the sid its tokens carry. It returns (nil, nil)
 	// when no session matches; liveness checks are the caller's responsibility.
-	GetByID(ctx context.Context, sessionID string) (*Session, error)
+	GetByID(ctx context.Context, sessionID string) (*tidsession.Session, error)
 	// ListBySubject returns every session belonging to the subject, SSO and direct.
-	ListBySubject(ctx context.Context, subjectID string) ([]Session, error)
+	ListBySubject(ctx context.Context, subjectID string) ([]tidsession.Session, error)
 	// ListLiveBySubject returns one page of the subject's live sessions at now, SSO and direct, most recently
 	// active first. A non-nil ouID keeps only the sessions with an application signed in under it.
 	ListLiveBySubject(ctx context.Context, subjectID string, ouID *string, now time.Time, limit, offset int) (
-		[]Session, error)
+		[]tidsession.Session, error)
 	// ListAllLiveBySubject returns every live session of the subject, SSO and direct: active and within both stored
 	// deadlines at now.
-	ListAllLiveBySubject(ctx context.Context, subjectID string, now time.Time) ([]Session, error)
+	ListAllLiveBySubject(ctx context.Context, subjectID string, now time.Time) ([]tidsession.Session, error)
 	// CountLiveBySubject counts the subject's live sessions at now, under ouID when it is not nil.
 	CountLiveBySubject(ctx context.Context, subjectID string, ouID *string, now time.Time) (int, error)
 	// ListLiveByApp returns one page of the live sessions at now that the application has joined, SSO and
 	// direct, most recently active first. A non-nil ouID keeps only the sessions it joined under that unit.
 	ListLiveByApp(ctx context.Context, appID string, ouID *string, now time.Time, limit, offset int) (
-		[]Session, error)
+		[]tidsession.Session, error)
 	// CountLiveByApp counts the live sessions at now that the application has joined, under ouID when it is
 	// not nil.
 	CountLiveByApp(ctx context.Context, appID string, ouID *string, now time.Time) (int, error)
@@ -51,12 +52,12 @@ type sessionStore interface {
 	// Update writes the mutable fields of an existing session under an optimistic-lock guard. It
 	// returns errVersionConflict when the stored version no longer matches, and bumps the in-memory
 	// Version on success.
-	Update(ctx context.Context, s *Session) error
+	Update(ctx context.Context, s *tidsession.Session) error
 	// TouchAuthenticatedAt records a fresh authentication inside an existing session, with the session's
 	// properties (carrying the IP it came from), and slides the idle deadline with it. It carries no
 	// version guard, so it never loses to a concurrent slide.
 	TouchAuthenticatedAt(ctx context.Context, sessionID string, authenticatedAt,
-		idleExpiresAt time.Time, properties SessionProperties) error
+		idleExpiresAt time.Time, properties tidsession.SessionProperties) error
 	// SlideIdleDeadline moves an active, unexpired session's last-active timestamp and idle deadline as
 	// slide says, unless the session was refreshed after slide.refreshedBefore. It matches only a session
 	// last active after slide.activeAfter and created after slide.createdAfter, so a timeout shortened

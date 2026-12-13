@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"testing"
 
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/assert"
@@ -28,17 +29,17 @@ func TestThemeInitTestSuite(t *testing.T) {
 func (suite *ThemeInitTestSuite) TestRegisterRoutes() {
 	mux := http.NewServeMux()
 	mockSvc := &mockThemeService{
-		getThemeListFunc: func(limit, offset int) (*ThemeList, *tidcommon.ServiceError) {
-			return &ThemeList{Themes: []Theme{}, Links: []Link{}}, nil
+		getThemeListFunc: func(limit, offset int) (*tidtheme.ThemeList, *tidcommon.ServiceError) {
+			return &tidtheme.ThemeList{Themes: []tidtheme.Theme{}, Links: []tidtheme.Link{}}, nil
 		},
-		createThemeFunc: func(theme CreateThemeRequestWithID) (*Theme, *tidcommon.ServiceError) {
-			return &Theme{}, nil
+		createThemeFunc: func(theme tidtheme.CreateThemeRequestWithID) (*tidtheme.Theme, *tidcommon.ServiceError) {
+			return &tidtheme.Theme{}, nil
 		},
-		getThemeFunc: func(id string) (*Theme, *tidcommon.ServiceError) {
-			return &Theme{}, nil
+		getThemeFunc: func(id string) (*tidtheme.Theme, *tidcommon.ServiceError) {
+			return &tidtheme.Theme{}, nil
 		},
-		updateThemeFunc: func(id string, theme UpdateThemeRequest) (*Theme, *tidcommon.ServiceError) {
-			return &Theme{}, nil
+		updateThemeFunc: func(id string, theme tidtheme.UpdateThemeRequest) (*tidtheme.Theme, *tidcommon.ServiceError) {
+			return &tidtheme.Theme{}, nil
 		},
 		deleteThemeFunc: func(id string) *tidcommon.ServiceError {
 			return nil

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -911,12 +912,12 @@ func (a *authAssertExecutor) appendUserTypeDetailsToClaims(ctx context.Context, 
 
 // typeCategoryFromEntityCategory maps the entity-category string carried on an EntityReference
 // to the entitytype package's TypeCategory enum.
-func typeCategoryFromEntityCategory(entityCategory string) (entitytype.TypeCategory, bool) {
+func typeCategoryFromEntityCategory(entityCategory string) (tidentitytype.TypeCategory, bool) {
 	switch providers.EntityCategory(entityCategory) {
 	case providers.EntityCategoryUser:
-		return entitytype.TypeCategoryUser, true
+		return tidentitytype.TypeCategoryUser, true
 	case providers.EntityCategoryAgent:
-		return entitytype.TypeCategoryAgent, true
+		return tidentitytype.TypeCategoryAgent, true
 	default:
 		return "", false
 	}

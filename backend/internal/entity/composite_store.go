@@ -11,6 +11,7 @@ import (
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -222,7 +223,7 @@ func (c *entityCompositeStore) GetEntityList(ctx context.Context, category strin
 // GetEntityListCountBySystemAttributes retrieves the number of entities a system attribute query
 // selects from both stores.
 func (c *entityCompositeStore) GetEntityListCountBySystemAttributes(ctx context.Context, category string,
-	sysQuery SystemAttributeQuery) (int, error) {
+	sysQuery tidentity.SystemAttributeQuery) (int, error) {
 	return c.getDistinctEntityCount(
 		func() (int, error) { return c.dbStore.GetEntityListCountBySystemAttributes(ctx, category, sysQuery) },
 		func() (int, error) { return c.fileStore.GetEntityListCountBySystemAttributes(ctx, category, sysQuery) },
@@ -238,7 +239,7 @@ func (c *entityCompositeStore) GetEntityListCountBySystemAttributes(ctx context.
 // GetEntityListBySystemAttributes retrieves the entities a system attribute query selects from both
 // stores with pagination.
 func (c *entityCompositeStore) GetEntityListBySystemAttributes(ctx context.Context, category string,
-	sysQuery SystemAttributeQuery, limit, offset int) ([]providers.Entity, error) {
+	sysQuery tidentity.SystemAttributeQuery, limit, offset int) ([]providers.Entity, error) {
 	entities, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		func() (int, error) { return c.dbStore.GetEntityListCountBySystemAttributes(ctx, category, sysQuery) },
 		func() (int, error) { return c.fileStore.GetEntityListCountBySystemAttributes(ctx, category, sysQuery) },
@@ -265,7 +266,7 @@ func (c *entityCompositeStore) GetEntityListBySystemAttributes(ctx context.Conte
 // GetEntityListCountBySystemAttributesAndOUIDs retrieves the number of entities a system attribute query
 // selects within the given organization units from both stores.
 func (c *entityCompositeStore) GetEntityListCountBySystemAttributesAndOUIDs(ctx context.Context,
-	category string, sysQuery SystemAttributeQuery, ouIDs []string) (int, error) {
+	category string, sysQuery tidentity.SystemAttributeQuery, ouIDs []string) (int, error) {
 	return c.getDistinctEntityCount(
 		func() (int, error) {
 			return c.dbStore.GetEntityListCountBySystemAttributesAndOUIDs(ctx, category, sysQuery, ouIDs)
@@ -285,7 +286,7 @@ func (c *entityCompositeStore) GetEntityListCountBySystemAttributesAndOUIDs(ctx 
 // GetEntityListBySystemAttributesAndOUIDs retrieves the entities a system attribute query selects within
 // the given organization units from both stores with pagination.
 func (c *entityCompositeStore) GetEntityListBySystemAttributesAndOUIDs(ctx context.Context,
-	category string, sysQuery SystemAttributeQuery, ouIDs []string, limit, offset int) (
+	category string, sysQuery tidentity.SystemAttributeQuery, ouIDs []string, limit, offset int) (
 	[]providers.Entity, error) {
 	entities, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		func() (int, error) {

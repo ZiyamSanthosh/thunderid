@@ -9,6 +9,7 @@ import (
 	"time"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 )
 
 // NewResolverMock creates a new instance of ResolverMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -48,23 +49,23 @@ func (_m *ResolverMock) EXPECT() *ResolverMock_Expecter {
 }
 
 // Resolve provides a mock function for the type ResolverMock
-func (_mock *ResolverMock) Resolve(ctx context.Context, handleID string, now time.Time) (*Session, error) {
+func (_mock *ResolverMock) Resolve(ctx context.Context, handleID string, now time.Time) (*session.Session, error) {
 	ret := _mock.Called(ctx, handleID, now)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Resolve")
 	}
 
-	var r0 *Session
+	var r0 *session.Session
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time) (*Session, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time) (*session.Session, error)); ok {
 		return returnFunc(ctx, handleID, now)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time) *Session); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time) *session.Session); ok {
 		r0 = returnFunc(ctx, handleID, now)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Session)
+			r0 = ret.Get(0).(*session.Session)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, time.Time) error); ok {
@@ -111,12 +112,12 @@ func (_c *ResolverMock_Resolve_Call) Run(run func(ctx context.Context, handleID 
 	return _c
 }
 
-func (_c *ResolverMock_Resolve_Call) Return(session *Session, err error) *ResolverMock_Resolve_Call {
-	_c.Call.Return(session, err)
+func (_c *ResolverMock_Resolve_Call) Return(session1 *session.Session, err error) *ResolverMock_Resolve_Call {
+	_c.Call.Return(session1, err)
 	return _c
 }
 
-func (_c *ResolverMock_Resolve_Call) RunAndReturn(run func(ctx context.Context, handleID string, now time.Time) (*Session, error)) *ResolverMock_Resolve_Call {
+func (_c *ResolverMock_Resolve_Call) RunAndReturn(run func(ctx context.Context, handleID string, now time.Time) (*session.Session, error)) *ResolverMock_Resolve_Call {
 	_c.Call.Return(run)
 	return _c
 }

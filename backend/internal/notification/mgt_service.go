@@ -10,10 +10,12 @@ import (
 	"fmt"
 	"strings"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
-	"github.com/thunder-id/thunderid/internal/notification/common"
 	"github.com/thunder-id/thunderid/internal/ou"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
@@ -25,24 +27,37 @@ import (
 
 // NotificationSenderMgtSvcInterface defines the interface for managing notification senders.
 type NotificationSenderMgtSvcInterface interface {
-	CreateSender(ctx context.Context, sender common.NotificationSenderDTO) (*common.NotificationSenderDTO,
+	CreateSender(
+		ctx context.Context,
+		sender tidnotificationsender.NotificationSenderDTO,
+	) (*tidnotificationsender.NotificationSenderDTO,
 		*tidcommon.ServiceError)
-	ListSenders(ctx context.Context) ([]common.NotificationSenderDTO, *tidcommon.ServiceError)
-	ListSendersByType(ctx context.Context, senderType common.NotificationSenderType) ([]common.NotificationSenderDTO,
+	ListSenders(ctx context.Context) ([]tidnotificationsender.NotificationSenderDTO, *tidcommon.ServiceError)
+	ListSendersByType(
+		ctx context.Context,
+		senderType tidnotificationsender.NotificationSenderType,
+	) ([]tidnotificationsender.NotificationSenderDTO,
 		*tidcommon.ServiceError)
-	GetSender(ctx context.Context, id string) (*common.NotificationSenderDTO, *tidcommon.ServiceError)
-	GetSenderByName(ctx context.Context, name string) (*common.NotificationSenderDTO, *tidcommon.ServiceError)
-	UpdateSender(ctx context.Context, id string, sender common.NotificationSenderDTO) (*common.NotificationSenderDTO,
+	GetSender(ctx context.Context, id string) (*tidnotificationsender.NotificationSenderDTO, *tidcommon.ServiceError)
+	GetSenderByName(
+		ctx context.Context,
+		name string,
+	) (*tidnotificationsender.NotificationSenderDTO, *tidcommon.ServiceError)
+	UpdateSender(
+		ctx context.Context,
+		id string,
+		sender tidnotificationsender.NotificationSenderDTO,
+	) (*tidnotificationsender.NotificationSenderDTO,
 		*tidcommon.ServiceError)
 	DeleteSender(ctx context.Context, id string) *tidcommon.ServiceError
-	GetSenderUsages(ctx context.Context, id string) (*resourcedependency.DependenciesResponse,
+	GetSenderUsages(ctx context.Context, id string) (*tidservices.DependenciesResponse,
 		*tidcommon.ServiceError)
 	SetDependencyRegistry(r resourcedependency.Registry)
-	ResolveSenderOU(ctx context.Context, sender *common.NotificationSenderDTO) *tidcommon.ServiceError
+	ResolveSenderOU(ctx context.Context, sender *tidnotificationsender.NotificationSenderDTO) *tidcommon.ServiceError
 }
 
 // ownerErrors are the errors given when the organization unit of a notification sender is refused.
-var ownerErrors = ou.OwnerErrors{
+var ownerErrors = tidou.OwnerErrors{
 	Required: ErrorSenderOURequired,
 	NotFound: ErrorInvalidSenderOU,
 	Changed:  ErrorSenderOUUpdateNotAllowed,
@@ -73,8 +88,8 @@ func newNotificationSenderMgtService(
 
 // CreateSender creates a new notification sender.
 func (s *notificationSenderMgtService) CreateSender(
-	ctx context.Context, sender common.NotificationSenderDTO) (
-	*common.NotificationSenderDTO, *tidcommon.ServiceError) {
+	ctx context.Context, sender tidnotificationsender.NotificationSenderDTO) (
+	*tidnotificationsender.NotificationSenderDTO, *tidcommon.ServiceError) {
 	created, svcErr := s.createSender(ctx, sender)
 	var senderID string
 	if svcErr == nil {
@@ -86,8 +101,8 @@ func (s *notificationSenderMgtService) CreateSender(
 
 // createSender creates a new notification sender without publishing its audit event.
 func (s *notificationSenderMgtService) createSender(
-	ctx context.Context, sender common.NotificationSenderDTO) (
-	*common.NotificationSenderDTO, *tidcommon.ServiceError) {
+	ctx context.Context, sender tidnotificationsender.NotificationSenderDTO) (
+	*tidnotificationsender.NotificationSenderDTO, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "NotificationSenderMgtService"))
 	logger.Debug(ctx, "Creating notification sender", log.String("name", sender.Name))
 
@@ -144,7 +159,7 @@ func (s *notificationSenderMgtService) createSender(
 		return nil, &tidcommon.InternalServerError
 	}
 
-	return &common.NotificationSenderDTO{
+	return &tidnotificationsender.NotificationSenderDTO{
 		ID:          sender.ID,
 		Name:        sender.Name,
 		Description: sender.Description,
@@ -159,7 +174,7 @@ func (s *notificationSenderMgtService) createSender(
 // and a handle is resolved to the id of the unit it names; when both are given the id wins. A sender has to name an
 // organization unit, and it has to exist.
 func (s *notificationSenderMgtService) ResolveSenderOU(
-	ctx context.Context, sender *common.NotificationSenderDTO) *tidcommon.ServiceError {
+	ctx context.Context, sender *tidnotificationsender.NotificationSenderDTO) *tidcommon.ServiceError {
 	ouID, svcErr := s.ouService.ResolveOwner(ctx, sender.OUID, sender.OUHandle, ownerErrors)
 	if svcErr != nil {
 		return svcErr
@@ -169,7 +184,7 @@ func (s *notificationSenderMgtService) ResolveSenderOU(
 }
 
 // ListSenders retrieves all notification senders.
-func (s *notificationSenderMgtService) ListSenders(ctx context.Context) ([]common.NotificationSenderDTO,
+func (s *notificationSenderMgtService) ListSenders(ctx context.Context) ([]tidnotificationsender.NotificationSenderDTO,
 	*tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "NotificationSenderMgtService"))
 	logger.Debug(ctx, "Listing all notification senders")
@@ -186,8 +201,8 @@ func (s *notificationSenderMgtService) ListSenders(ctx context.Context) ([]commo
 // ListSendersByType retrieves all notification senders of the given type (e.g. only
 // message/SMS senders, excluding email senders).
 func (s *notificationSenderMgtService) ListSendersByType(
-	ctx context.Context, senderType common.NotificationSenderType,
-) ([]common.NotificationSenderDTO, *tidcommon.ServiceError) {
+	ctx context.Context, senderType tidnotificationsender.NotificationSenderType,
+) ([]tidnotificationsender.NotificationSenderDTO, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "NotificationSenderMgtService"))
 	logger.Debug(ctx, "Listing notification senders by type", log.String("type", string(senderType)))
 
@@ -201,7 +216,10 @@ func (s *notificationSenderMgtService) ListSendersByType(
 }
 
 // GetSender retrieves a notification sender by ID.
-func (s *notificationSenderMgtService) GetSender(ctx context.Context, id string) (*common.NotificationSenderDTO,
+func (s *notificationSenderMgtService) GetSender(
+	ctx context.Context,
+	id string,
+) (*tidnotificationsender.NotificationSenderDTO,
 	*tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "NotificationSenderMgtService"))
 	logger.Debug(ctx, "Retrieving notification sender", log.String("id", id))
@@ -224,7 +242,10 @@ func (s *notificationSenderMgtService) GetSender(ctx context.Context, id string)
 }
 
 // GetSenderByName retrieves a notification sender by name.
-func (s *notificationSenderMgtService) GetSenderByName(ctx context.Context, name string) (*common.NotificationSenderDTO,
+func (s *notificationSenderMgtService) GetSenderByName(
+	ctx context.Context,
+	name string,
+) (*tidnotificationsender.NotificationSenderDTO,
 	*tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "NotificationSenderMgtService"))
 	logger.Debug(ctx, "Retrieving notification sender by name", log.String("name", name))
@@ -247,16 +268,22 @@ func (s *notificationSenderMgtService) GetSenderByName(ctx context.Context, name
 }
 
 // UpdateSender updates an existing notification sender
-func (s *notificationSenderMgtService) UpdateSender(ctx context.Context, id string,
-	sender common.NotificationSenderDTO) (*common.NotificationSenderDTO, *tidcommon.ServiceError) {
+func (s *notificationSenderMgtService) UpdateSender(
+	ctx context.Context,
+	id string,
+	sender tidnotificationsender.NotificationSenderDTO,
+) (*tidnotificationsender.NotificationSenderDTO, *tidcommon.ServiceError) {
 	updated, svcErr := s.updateSender(ctx, id, sender)
 	s.publishSenderEvent(ctx, audit.EventNotificationSenderUpdate, audit.ActionUpdate, id, svcErr)
 	return updated, svcErr
 }
 
 // updateSender updates an existing notification sender without publishing its audit event.
-func (s *notificationSenderMgtService) updateSender(ctx context.Context, id string,
-	sender common.NotificationSenderDTO) (*common.NotificationSenderDTO, *tidcommon.ServiceError) {
+func (s *notificationSenderMgtService) updateSender(
+	ctx context.Context,
+	id string,
+	sender tidnotificationsender.NotificationSenderDTO,
+) (*tidnotificationsender.NotificationSenderDTO, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "NotificationSenderMgtService"))
 	logger.Debug(ctx, "Updating notification sender", log.String("id", id), log.String("name", sender.Name))
 
@@ -334,7 +361,7 @@ func (s *notificationSenderMgtService) updateSender(ctx context.Context, id stri
 		return nil, &tidcommon.InternalServerError
 	}
 
-	return &common.NotificationSenderDTO{
+	return &tidnotificationsender.NotificationSenderDTO{
 		ID:          id,
 		Name:        sender.Name,
 		Description: sender.Description,
@@ -427,7 +454,7 @@ func (s *notificationSenderMgtService) SetDependencyRegistry(r resourcedependenc
 // deletion on the server (deletion is gated separately by ensureNoBlockingDependencies).
 func (s *notificationSenderMgtService) GetSenderUsages(
 	ctx context.Context, id string,
-) (*resourcedependency.DependenciesResponse, *tidcommon.ServiceError) {
+) (*tidservices.DependenciesResponse, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "NotificationSenderMgtService"))
 
 	if strings.TrimSpace(id) == "" {
@@ -445,11 +472,11 @@ func (s *notificationSenderMgtService) GetSenderUsages(
 
 	if s.dependencyRegistry == nil {
 		logger.Warn(ctx, "Dependency registry not set; returning unknown dependencies", log.String("id", id))
-		return &resourcedependency.DependenciesResponse{
+		return &tidservices.DependenciesResponse{
 			TotalResults: nil,
 			Count:        0,
 			Summary:      nil,
-			Usages:       []resourcedependency.ResourceDependency{},
+			Usages:       []tidservices.ResourceDependency{},
 		}, nil
 	}
 

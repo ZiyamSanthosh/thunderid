@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -49,24 +50,24 @@ func (_m *ServerConfigServiceMock) EXPECT() *ServerConfigServiceMock_Expecter {
 }
 
 // GetConfig provides a mock function for the type ServerConfigServiceMock
-func (_mock *ServerConfigServiceMock) GetConfig(ctx context.Context, name ConfigName) (ServerConfigLayers, *common.ServiceError) {
+func (_mock *ServerConfigServiceMock) GetConfig(ctx context.Context, name serverconfig.ConfigName) (serverconfig.ServerConfigLayers, *common.ServiceError) {
 	ret := _mock.Called(ctx, name)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetConfig")
 	}
 
-	var r0 ServerConfigLayers
+	var r0 serverconfig.ServerConfigLayers
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ConfigName) (ServerConfigLayers, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, serverconfig.ConfigName) (serverconfig.ServerConfigLayers, *common.ServiceError)); ok {
 		return returnFunc(ctx, name)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ConfigName) ServerConfigLayers); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, serverconfig.ConfigName) serverconfig.ServerConfigLayers); ok {
 		r0 = returnFunc(ctx, name)
 	} else {
-		r0 = ret.Get(0).(ServerConfigLayers)
+		r0 = ret.Get(0).(serverconfig.ServerConfigLayers)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ConfigName) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, serverconfig.ConfigName) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, name)
 	} else {
 		if ret.Get(1) != nil {
@@ -83,20 +84,20 @@ type ServerConfigServiceMock_GetConfig_Call struct {
 
 // GetConfig is a helper method to define mock.On call
 //   - ctx context.Context
-//   - name ConfigName
+//   - name serverconfig.ConfigName
 func (_e *ServerConfigServiceMock_Expecter) GetConfig(ctx any, name any) *ServerConfigServiceMock_GetConfig_Call {
 	return &ServerConfigServiceMock_GetConfig_Call{Call: _e.mock.On("GetConfig", ctx, name)}
 }
 
-func (_c *ServerConfigServiceMock_GetConfig_Call) Run(run func(ctx context.Context, name ConfigName)) *ServerConfigServiceMock_GetConfig_Call {
+func (_c *ServerConfigServiceMock_GetConfig_Call) Run(run func(ctx context.Context, name serverconfig.ConfigName)) *ServerConfigServiceMock_GetConfig_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ConfigName
+		var arg1 serverconfig.ConfigName
 		if args[1] != nil {
-			arg1 = args[1].(ConfigName)
+			arg1 = args[1].(serverconfig.ConfigName)
 		}
 		run(
 			arg0,
@@ -106,12 +107,12 @@ func (_c *ServerConfigServiceMock_GetConfig_Call) Run(run func(ctx context.Conte
 	return _c
 }
 
-func (_c *ServerConfigServiceMock_GetConfig_Call) Return(serverConfigLayers ServerConfigLayers, serviceError *common.ServiceError) *ServerConfigServiceMock_GetConfig_Call {
+func (_c *ServerConfigServiceMock_GetConfig_Call) Return(serverConfigLayers serverconfig.ServerConfigLayers, serviceError *common.ServiceError) *ServerConfigServiceMock_GetConfig_Call {
 	_c.Call.Return(serverConfigLayers, serviceError)
 	return _c
 }
 
-func (_c *ServerConfigServiceMock_GetConfig_Call) RunAndReturn(run func(ctx context.Context, name ConfigName) (ServerConfigLayers, *common.ServiceError)) *ServerConfigServiceMock_GetConfig_Call {
+func (_c *ServerConfigServiceMock_GetConfig_Call) RunAndReturn(run func(ctx context.Context, name serverconfig.ConfigName) (serverconfig.ServerConfigLayers, *common.ServiceError)) *ServerConfigServiceMock_GetConfig_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -327,23 +328,23 @@ func (_c *ServerConfigServiceMock_GetWritableConfig_Call) RunAndReturn(run func(
 }
 
 // ListConfigNames provides a mock function for the type ServerConfigServiceMock
-func (_mock *ServerConfigServiceMock) ListConfigNames(ctx context.Context) ([]ConfigName, *common.ServiceError) {
+func (_mock *ServerConfigServiceMock) ListConfigNames(ctx context.Context) ([]serverconfig.ConfigName, *common.ServiceError) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListConfigNames")
 	}
 
-	var r0 []ConfigName
+	var r0 []serverconfig.ConfigName
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]ConfigName, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]serverconfig.ConfigName, *common.ServiceError)); ok {
 		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []ConfigName); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []serverconfig.ConfigName); ok {
 		r0 = returnFunc(ctx)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]ConfigName)
+			r0 = ret.Get(0).([]serverconfig.ConfigName)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context) *common.ServiceError); ok {
@@ -380,18 +381,18 @@ func (_c *ServerConfigServiceMock_ListConfigNames_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *ServerConfigServiceMock_ListConfigNames_Call) Return(configNames []ConfigName, serviceError *common.ServiceError) *ServerConfigServiceMock_ListConfigNames_Call {
+func (_c *ServerConfigServiceMock_ListConfigNames_Call) Return(configNames []serverconfig.ConfigName, serviceError *common.ServiceError) *ServerConfigServiceMock_ListConfigNames_Call {
 	_c.Call.Return(configNames, serviceError)
 	return _c
 }
 
-func (_c *ServerConfigServiceMock_ListConfigNames_Call) RunAndReturn(run func(ctx context.Context) ([]ConfigName, *common.ServiceError)) *ServerConfigServiceMock_ListConfigNames_Call {
+func (_c *ServerConfigServiceMock_ListConfigNames_Call) RunAndReturn(run func(ctx context.Context) ([]serverconfig.ConfigName, *common.ServiceError)) *ServerConfigServiceMock_ListConfigNames_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // SetConfig provides a mock function for the type ServerConfigServiceMock
-func (_mock *ServerConfigServiceMock) SetConfig(ctx context.Context, name ConfigName, value json.RawMessage) *common.ServiceError {
+func (_mock *ServerConfigServiceMock) SetConfig(ctx context.Context, name serverconfig.ConfigName, value json.RawMessage) *common.ServiceError {
 	ret := _mock.Called(ctx, name, value)
 
 	if len(ret) == 0 {
@@ -399,7 +400,7 @@ func (_mock *ServerConfigServiceMock) SetConfig(ctx context.Context, name Config
 	}
 
 	var r0 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ConfigName, json.RawMessage) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, serverconfig.ConfigName, json.RawMessage) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, name, value)
 	} else {
 		if ret.Get(0) != nil {
@@ -416,21 +417,21 @@ type ServerConfigServiceMock_SetConfig_Call struct {
 
 // SetConfig is a helper method to define mock.On call
 //   - ctx context.Context
-//   - name ConfigName
+//   - name serverconfig.ConfigName
 //   - value json.RawMessage
 func (_e *ServerConfigServiceMock_Expecter) SetConfig(ctx any, name any, value any) *ServerConfigServiceMock_SetConfig_Call {
 	return &ServerConfigServiceMock_SetConfig_Call{Call: _e.mock.On("SetConfig", ctx, name, value)}
 }
 
-func (_c *ServerConfigServiceMock_SetConfig_Call) Run(run func(ctx context.Context, name ConfigName, value json.RawMessage)) *ServerConfigServiceMock_SetConfig_Call {
+func (_c *ServerConfigServiceMock_SetConfig_Call) Run(run func(ctx context.Context, name serverconfig.ConfigName, value json.RawMessage)) *ServerConfigServiceMock_SetConfig_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ConfigName
+		var arg1 serverconfig.ConfigName
 		if args[1] != nil {
-			arg1 = args[1].(ConfigName)
+			arg1 = args[1].(serverconfig.ConfigName)
 		}
 		var arg2 json.RawMessage
 		if args[2] != nil {
@@ -450,13 +451,13 @@ func (_c *ServerConfigServiceMock_SetConfig_Call) Return(serviceError *common.Se
 	return _c
 }
 
-func (_c *ServerConfigServiceMock_SetConfig_Call) RunAndReturn(run func(ctx context.Context, name ConfigName, value json.RawMessage) *common.ServiceError) *ServerConfigServiceMock_SetConfig_Call {
+func (_c *ServerConfigServiceMock_SetConfig_Call) RunAndReturn(run func(ctx context.Context, name serverconfig.ConfigName, value json.RawMessage) *common.ServiceError) *ServerConfigServiceMock_SetConfig_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UpdateConfig provides a mock function for the type ServerConfigServiceMock
-func (_mock *ServerConfigServiceMock) UpdateConfig(ctx context.Context, name ConfigName, updater ConfigUpdater) *common.ServiceError {
+func (_mock *ServerConfigServiceMock) UpdateConfig(ctx context.Context, name serverconfig.ConfigName, updater serverconfig.ConfigUpdater) *common.ServiceError {
 	ret := _mock.Called(ctx, name, updater)
 
 	if len(ret) == 0 {
@@ -464,7 +465,7 @@ func (_mock *ServerConfigServiceMock) UpdateConfig(ctx context.Context, name Con
 	}
 
 	var r0 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ConfigName, ConfigUpdater) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, serverconfig.ConfigName, serverconfig.ConfigUpdater) *common.ServiceError); ok {
 		r0 = returnFunc(ctx, name, updater)
 	} else {
 		if ret.Get(0) != nil {
@@ -481,25 +482,25 @@ type ServerConfigServiceMock_UpdateConfig_Call struct {
 
 // UpdateConfig is a helper method to define mock.On call
 //   - ctx context.Context
-//   - name ConfigName
-//   - updater ConfigUpdater
+//   - name serverconfig.ConfigName
+//   - updater serverconfig.ConfigUpdater
 func (_e *ServerConfigServiceMock_Expecter) UpdateConfig(ctx any, name any, updater any) *ServerConfigServiceMock_UpdateConfig_Call {
 	return &ServerConfigServiceMock_UpdateConfig_Call{Call: _e.mock.On("UpdateConfig", ctx, name, updater)}
 }
 
-func (_c *ServerConfigServiceMock_UpdateConfig_Call) Run(run func(ctx context.Context, name ConfigName, updater ConfigUpdater)) *ServerConfigServiceMock_UpdateConfig_Call {
+func (_c *ServerConfigServiceMock_UpdateConfig_Call) Run(run func(ctx context.Context, name serverconfig.ConfigName, updater serverconfig.ConfigUpdater)) *ServerConfigServiceMock_UpdateConfig_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ConfigName
+		var arg1 serverconfig.ConfigName
 		if args[1] != nil {
-			arg1 = args[1].(ConfigName)
+			arg1 = args[1].(serverconfig.ConfigName)
 		}
-		var arg2 ConfigUpdater
+		var arg2 serverconfig.ConfigUpdater
 		if args[2] != nil {
-			arg2 = args[2].(ConfigUpdater)
+			arg2 = args[2].(serverconfig.ConfigUpdater)
 		}
 		run(
 			arg0,
@@ -515,7 +516,7 @@ func (_c *ServerConfigServiceMock_UpdateConfig_Call) Return(serviceError *common
 	return _c
 }
 
-func (_c *ServerConfigServiceMock_UpdateConfig_Call) RunAndReturn(run func(ctx context.Context, name ConfigName, updater ConfigUpdater) *common.ServiceError) *ServerConfigServiceMock_UpdateConfig_Call {
+func (_c *ServerConfigServiceMock_UpdateConfig_Call) RunAndReturn(run func(ctx context.Context, name serverconfig.ConfigName, updater serverconfig.ConfigUpdater) *common.ServiceError) *ServerConfigServiceMock_UpdateConfig_Call {
 	_c.Call.Return(run)
 	return _c
 }

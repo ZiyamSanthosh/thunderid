@@ -17,6 +17,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/cryptolib"
 	"github.com/thunder-id/thunderid/internal/system/transaction"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/crypto/hashmock"
 	"github.com/thunder-id/thunderid/tests/testhelpers"
@@ -289,7 +291,7 @@ func (s *DeclarativeResourceTestSuite) TestLoadDeclarativeResources_HashesSystem
 	hashService.On("Generate", []byte("plain-secret")).Return(cryptolib.Credential{
 		Algorithm: "PBKDF2",
 		Hash:      "hashed-secret",
-		Parameters: cryptolib.CredParameters{
+		Parameters: tidservices.CredParameters{
 			Salt: "salt", Iterations: 1, KeySize: 32,
 		},
 	}, nil).Once()
@@ -318,12 +320,12 @@ func (s *DeclarativeResourceTestSuite) TestLoadDeclarativeResources_HashesSystem
 	result, err := fileStore.GetEntityWithCredentials(context.Background(), "app-1")
 	s.NoError(err)
 
-	var systemCreds map[string][]StoredCredential
+	var systemCreds map[string][]tidentity.StoredCredential
 	err = json.Unmarshal(result.SystemCredentials, &systemCreds)
 	s.NoError(err)
-	s.Equal([]StoredCredential{{
+	s.Equal([]tidentity.StoredCredential{{
 		StorageAlgo: "PBKDF2",
-		StorageAlgoParams: cryptolib.CredParameters{
+		StorageAlgoParams: tidservices.CredParameters{
 			Salt: "salt", Iterations: 1, KeySize: 32,
 		},
 		Value: "hashed-secret",

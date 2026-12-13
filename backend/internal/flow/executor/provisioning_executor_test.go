@@ -20,10 +20,11 @@ import (
 	"github.com/thunder-id/thunderid/internal/entitytype/model"
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/core"
-	"github.com/thunder-id/thunderid/internal/group"
-	"github.com/thunder-id/thunderid/internal/role"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/user"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/agentmgtprovidermock"
@@ -104,8 +105,8 @@ func (suite *ProvisioningExecutorTestSuite) SetupTest() {
 // This version does NOT include credentials - use expectSchemaWithCredentials if needed.
 func (suite *ProvisioningExecutorTestSuite) expectSchemaForProvisioning() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "username", Required: false},
 			{Attribute: attributeEmail, Required: false},
 			{Attribute: "sub", Required: false},
@@ -114,9 +115,9 @@ func (suite *ProvisioningExecutorTestSuite) expectSchemaForProvisioning() {
 
 // expectSchemaForAgentProvisioning sets up the agent type schema mock for agent-mode Execute tests.
 func (suite *ProvisioningExecutorTestSuite) expectSchemaForAgentProvisioning() {
-	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, entitytype.TypeCategoryAgent, testAgentType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryAgent, testAgentType,
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "name", Required: true}, {Attribute: "model", Required: false},
 		}, nil).Maybe()
 }
@@ -244,11 +245,15 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_Success() {
 	// A user the node creates is signed in with the provisioned-entity credential.
 	suite.expectProvisionedSignIn(testNewUserID)
 
-	suite.mockGroupService.On("AddMembersToGroups",
-		mock.Anything, []group.Member{{ID: testNewUserID, Type: group.MemberTypeUser}}, []string{"test-group-id"}).
+	suite.mockGroupService.On(
+		"AddMembersToGroups",
+		mock.Anything,
+		[]tidgroup.Member{{ID: testNewUserID, Type: tidgroup.MemberTypeUser}},
+		[]string{"test-group-id"},
+	).
 		Return((*tidcommon.ServiceError)(nil))
 	suite.mockRoleAssignmentService.On("AddAssigneesToRoles", mock.Anything,
-		[]role.RoleAssignment{{ID: testNewUserID, Type: role.AssigneeTypeUser}}, []string{"test-role-id"}).
+		[]tidrole.RoleAssignment{{ID: testNewUserID, Type: tidrole.AssigneeTypeUser}}, []string{"test-role-id"}).
 		Return((*tidcommon.ServiceError)(nil))
 
 	resp, err := suite.executor.Execute(ctx)
@@ -467,8 +472,8 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_CreateUserFails_Attribut
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_AttributesFromAuthUser() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{}, nil).Once()
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{}, nil).Once()
 
 	ctx := &providers.NodeContext{
 		ExecutionID: "flow-123",
@@ -492,8 +497,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_AttributesFrom
 // render a control that produces a value the schema accepts.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_PromptsBooleanAttributeAsCheckbox() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "username", Type: model.TypeString, Required: true},
 			{Attribute: "active", Type: model.TypeBoolean, Required: true},
 			{Attribute: "age", Type: model.TypeNumber, Required: true},
@@ -525,8 +530,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_PromptsBoolean
 // engine carries as strings, reach the store as the types the schema declares.
 func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_ConvertsToSchemaTypes() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "username", Type: model.TypeString, Required: true},
 			{Attribute: "active", Type: model.TypeBoolean, Required: true},
 			{Attribute: "verified", Type: model.TypeBoolean, Required: true},
@@ -543,7 +548,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Con
 		NodeInputs:  []providers.Input{},
 	}
 
-	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.Equal(suite.T(), "testuser", result["username"])
 	assert.Equal(suite.T(), true, result["active"])
@@ -555,8 +560,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Con
 // an external party chose is not one the End-User set.
 func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_ExternalClaims() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "username", Type: model.TypeString, Required: true},
 			{Attribute: "password", Type: model.TypeString, Credential: true},
 		}, nil).Once()
@@ -570,7 +575,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Ext
 		NodeInputs: []providers.Input{},
 	}
 
-	identifying, credentials, err := suite.executor.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	identifying, credentials, err := suite.executor.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), "claimed", identifying["username"])
@@ -602,8 +607,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Cla
 		{"credential issuer", core.ExternalIdentity{Claims: claims}, all},
 	}
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "username", Type: model.TypeString, Required: true},
 			{Attribute: "nickname", Type: model.TypeString},
 			{Attribute: "tags", Type: model.TypeArray},
@@ -623,7 +628,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Cla
 				NodeInputs: []providers.Input{},
 			}
 
-			identifying, _, err := suite.executor.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+			identifying, _, err := suite.executor.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 			suite.Require().NoError(err)
 			suite.Equal(tc.want, identifying)
@@ -641,7 +646,7 @@ func (suite *ProvisioningExecutorTestSuite) TestBuildMissingInputs_ExternalClaim
 		},
 	}
 
-	credRequired, _, ncRequired, _ := suite.executor.buildMissingInputs(ctx, []model.AttributeInfo{
+	credRequired, _, ncRequired, _ := suite.executor.buildMissingInputs(ctx, []tidentitytype.AttributeInfo{
 		{Attribute: "username", Type: model.TypeString, Required: true},
 		{Attribute: "password", Type: model.TypeString, Required: true, Credential: true},
 	}, map[string]providers.Input{})
@@ -660,7 +665,7 @@ func (suite *ProvisioningExecutorTestSuite) TestBuildMissingInputs_ClaimOfTheWro
 		},
 	}
 
-	_, _, ncRequired, _ := suite.executor.buildMissingInputs(ctx, []model.AttributeInfo{
+	_, _, ncRequired, _ := suite.executor.buildMissingInputs(ctx, []tidentitytype.AttributeInfo{
 		{Attribute: "username", Type: model.TypeString, Required: true},
 		{Attribute: "title", Type: model.TypeString, Required: true},
 	}, map[string]providers.Input{})
@@ -684,8 +689,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetEntityType_IgnoresExternalCla
 // silently substituted.
 func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_UnparseableBooleanIsPassedThrough() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "active", Type: model.TypeBoolean, Required: true},
 		}, nil).Once()
 
@@ -695,7 +700,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Unp
 		NodeInputs:  []providers.Input{},
 	}
 
-	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.Equal(suite.T(), "affirmative", result["active"])
 }
@@ -709,7 +714,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Sch
 		NodeInputs:  []providers.Input{},
 	}
 
-	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.Empty(suite.T(), result)
 }
@@ -718,8 +723,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Sch
 // acts as a whitelist — attributes not in the schema are excluded even if present in context.
 func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_SchemaWhitelist_ExcludesNonSchemaAttrs() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{{Attribute: "username", Required: true}}, nil).Once()
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{{Attribute: "username", Required: true}}, nil).Once()
 
 	ctx := &providers.NodeContext{
 		UserInputs: map[string]string{
@@ -731,7 +736,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Sch
 		NodeInputs:  []providers.Input{},
 	}
 
-	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.Equal(suite.T(), "testuser", result["username"])
 	assert.NotContains(suite.T(), result, "userID")
@@ -806,8 +811,8 @@ func (suite *ProvisioningExecutorTestSuite) TestCollectedValue_ConsumesTheSubmit
 // attributes are resolved from UserInputs and RuntimeData.
 func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_RequiredAttrsFromMultipleSources() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "username", Required: true},
 			{Attribute: attributeEmail, Required: true},
 			{Attribute: "given_name", Required: true},
@@ -825,7 +830,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Req
 		NodeInputs: []providers.Input{},
 	}
 
-	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.Equal(suite.T(), "testuser", result["username"])
 	assert.Equal(suite.T(), "auth@example.com", result[attributeEmail])
@@ -837,8 +842,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Req
 // AuthenticatedUser.Attributes which wins over RuntimeData (first non-empty source wins).
 func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_ContextPriority() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, Required: true},
 			{Attribute: "name", Required: true},
 			{Attribute: "phone", Required: true},
@@ -855,7 +860,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Con
 		NodeInputs: []providers.Input{},
 	}
 
-	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	// UserInputs is checked first — wins for email.
 	assert.Equal(suite.T(), "userinput@example.com", result[attributeEmail])
@@ -869,8 +874,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Con
 // node inputs are empty, all schema attrs with available values are collected (both required and optional).
 func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_AllAttrsCollectedWhenNoNodeInputs() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, Required: true},
 			{Attribute: "phone", Required: false},
 		}, nil).Once()
@@ -884,7 +889,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_All
 		NodeInputs: []providers.Input{},
 	}
 
-	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.Equal(suite.T(), "user@example.com", result[attributeEmail])
 	assert.Equal(suite.T(), "+1234567890", result["phone"],
@@ -901,8 +906,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Opt
 	exec := suite.newExecutorWithNodeInputs(nodeInputs)
 
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, Required: true},
 			{Attribute: "phone", Required: false},
 		}, nil).Once()
@@ -916,7 +921,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Opt
 		NodeInputs:  nodeInputs,
 	}
 
-	result, _, _ := exec.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, _ := exec.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.Equal(suite.T(), "user@example.com", result[attributeEmail])
 	assert.Equal(suite.T(), "+1234567890", result["phone"],
@@ -925,8 +930,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Opt
 
 func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_EmptyCredentialFallsBackToRuntime() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributePassword, Required: true, Credential: true},
 		}, nil).Once()
 
@@ -941,7 +946,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Emp
 		NodeInputs: []providers.Input{},
 	}
 
-	_, credentialAttrs, err := suite.executor.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	_, credentialAttrs, err := suite.executor.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), "runtime-secret", credentialAttrs[attributePassword])
@@ -949,8 +954,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Emp
 
 func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_CredentialFromUserInputs() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributePassword, Required: true, Credential: true},
 		}, nil).Once()
 
@@ -965,7 +970,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Cre
 		NodeInputs: []providers.Input{},
 	}
 
-	_, credentialAttrs, err := suite.executor.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	_, credentialAttrs, err := suite.executor.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), "input-secret", credentialAttrs[attributePassword])
@@ -1000,8 +1005,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Fil
 	exec := suite.newExecutorWithNodeInputs(nodeInputs)
 
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "username", Required: true},
 			{Attribute: attributeEmail, Required: true},
 			{Attribute: "mobile_number", Required: true},
@@ -1017,7 +1022,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Fil
 		NodeInputs:  nodeInputs,
 	}
 
-	result, _, _ := exec.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, _ := exec.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.Equal(suite.T(), "testuser", result["username"])
 	assert.Equal(suite.T(), "test@example.com", result[attributeEmail])
@@ -1032,8 +1037,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Fil
 	exec := suite.newExecutorWithNodeInputs(nodeInputs)
 
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "username", Required: true},
 			{Attribute: attributeEmail, Required: true},
 			{Attribute: "given_name", Required: true},
@@ -1051,7 +1056,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Fil
 		NodeInputs: nodeInputs,
 	}
 
-	result, _, _ := exec.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, _ := exec.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.Equal(suite.T(), "testuser", result["username"])
 	assert.Equal(suite.T(), "federated@example.com", result[attributeEmail])
@@ -1066,8 +1071,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Fil
 	exec := suite.newExecutorWithNodeInputs(nodeInputs)
 
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, Required: true},
 			{Attribute: "username", Required: true},
 		}, nil).Once()
@@ -1081,7 +1086,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Fil
 		NodeInputs: nodeInputs,
 	}
 
-	result, _, _ := exec.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, _ := exec.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.Equal(suite.T(), "userinput@example.com", result[attributeEmail],
 		"UserInputs must win over RuntimeData for the same key")
@@ -1478,7 +1483,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetOUID() {
 func (suite *ProvisioningExecutorTestSuite) TestGetEntityType() {
 	tests := []struct {
 		name        string
-		category    entitytype.TypeCategory
+		category    tidentitytype.TypeCategory
 		runtimeData map[string]string
 		expected    string
 	}{
@@ -1524,7 +1529,7 @@ func (suite *ProvisioningExecutorTestSuite) TestResolveCategory() {
 	tests := []struct {
 		name        string
 		runtimeData map[string]string
-		expected    entitytype.TypeCategory
+		expected    tidentitytype.TypeCategory
 		expectErr   bool
 	}{
 		{name: "NoRuntimeCategoryUsesDefault", expected: defaultProvisioningCategory},
@@ -1536,12 +1541,12 @@ func (suite *ProvisioningExecutorTestSuite) TestResolveCategory() {
 		{
 			name:        "UserCategory",
 			runtimeData: map[string]string{categoryNameKey: "user"},
-			expected:    entitytype.TypeCategoryUser,
+			expected:    tidentitytype.TypeCategoryUser,
 		},
 		{
 			name:        "AgentCategory",
 			runtimeData: map[string]string{categoryNameKey: "agent"},
-			expected:    entitytype.TypeCategoryAgent,
+			expected:    tidentitytype.TypeCategoryAgent,
 		},
 		{
 			name:        "UnknownCategory",
@@ -1630,7 +1635,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Delega
 		},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 			ownerIDKey:      "user-owner-1",
 		},
@@ -1682,7 +1687,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_NameOn
 		UserInputs:  map[string]string{"name": "support-bot"},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 		NodeInputs: []providers.Input{},
@@ -1701,9 +1706,9 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_NameOn
 // declares the field itself carries empty options and is enriched from these by identifier, which
 // is what lets a flow fix the field order without repeating the permitted values.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_EnumAttributeIsOfferedAsSelect() {
-	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, entitytype.TypeCategoryAgent, testAgentType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryAgent, testAgentType,
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "modelProvider", Required: false, Type: "string",
 				Enum: []string{"openai", "anthropic", "gemini"}},
 			{Attribute: "model", Required: false, Type: "string"},
@@ -1718,7 +1723,7 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_EnumAttributeI
 		UserInputs: map[string]string{},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 		NodeInputs: []providers.Input{},
@@ -1777,8 +1782,8 @@ func inputByIdentifier(
 // restricts is offered as a select with its ref set too.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_EnumAttributeIsOfferedAsSelect_ForUsers() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "tier", Required: true, Type: "string", Enum: []string{"free", "pro"}},
 		}, nil).Once()
 
@@ -1802,9 +1807,9 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_EnumAttributeI
 
 // A required enum attribute is a select as well, and is requested ahead of the optional ones.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_RequiredEnumAttributeIsOfferedAsSelect() {
-	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, entitytype.TypeCategoryAgent, testAgentType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryAgent, testAgentType,
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "function", Required: true, Type: "string", Enum: []string{"support", "research"}},
 		}, nil).Once()
 
@@ -1814,7 +1819,7 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_RequiredEnumAt
 		UserInputs:  map[string]string{},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 		NodeInputs: []providers.Input{},
@@ -1833,9 +1838,9 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_RequiredEnumAt
 // A field the node declares keeps the ref the flow gave it, and still takes its options from the
 // schema, so the flow need not repeat the permitted values.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_DeclaredEnumAttributeKeepsItsRef() {
-	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, entitytype.TypeCategoryAgent, testAgentType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryAgent, testAgentType,
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "function", Required: false, Type: "string", Enum: []string{"support", "research"}},
 		}, nil).Once()
 
@@ -1845,7 +1850,7 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_DeclaredEnumAt
 		UserInputs:  map[string]string{},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 		NodeInputs: []providers.Input{
@@ -1895,10 +1900,10 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Assign
 		Return(&providers.Agent{ID: testNewAgentID}, nil).Once()
 
 	suite.mockGroupService.On("AddMembersToGroups", mock.Anything,
-		[]group.Member{{ID: testNewAgentID, Type: group.MemberTypeAgent}}, []string{"agent-group-id"}).
+		[]tidgroup.Member{{ID: testNewAgentID, Type: tidgroup.MemberTypeAgent}}, []string{"agent-group-id"}).
 		Return((*tidcommon.ServiceError)(nil))
 	suite.mockRoleAssignmentService.On("AddAssigneesToRoles", mock.Anything,
-		[]role.RoleAssignment{{ID: testNewAgentID, Type: role.AssigneeTypeAgent}}, []string{"agent-role-id"}).
+		[]tidrole.RoleAssignment{{ID: testNewAgentID, Type: tidrole.AssigneeTypeAgent}}, []string{"agent-role-id"}).
 		Return((*tidcommon.ServiceError)(nil))
 
 	ctx := &providers.NodeContext{
@@ -1911,7 +1916,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Assign
 		UserInputs: map[string]string{"name": "support-bot"},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 		NodeInputs: []providers.Input{},
@@ -1967,7 +1972,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Redire
 				},
 				RuntimeData: map[string]string{
 					ouIDKey:         testOUID,
-					categoryNameKey: string(entitytype.TypeCategoryAgent),
+					categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 					categoryTypeKey: testAgentType,
 				},
 				NodeInputs: []providers.Input{},
@@ -2000,7 +2005,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Separa
 		},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 	})
@@ -2032,7 +2037,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Reject
 		},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 	}
@@ -2063,7 +2068,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Delega
 		UserInputs:  map[string]string{"model": "claude", "name": "support-bot", delegatedKey: dataValueTrue},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 	}
@@ -2115,7 +2120,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Delega
 		},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 	}
@@ -2146,7 +2151,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Redire
 		UserInputs:  map[string]string{"model": "claude", "name": "support-bot", delegatedKey: dataValueFalse},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 	}
@@ -2178,7 +2183,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_NotDel
 		},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 	}
@@ -2244,7 +2249,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Delega
 			}
 			runtime := map[string]string{
 				ouIDKey:         testOUID,
-				categoryNameKey: string(entitytype.TypeCategoryAgent),
+				categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 				categoryTypeKey: testAgentType,
 			}
 			if tt.runtime != "" {
@@ -2280,7 +2285,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Proper
 		UserInputs: map[string]string{"model": "claude", "name": "support-bot"},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 	})
@@ -2310,7 +2315,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Reject
 		UserInputs: map[string]string{"model": "claude", "name": "support-bot"},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 	})
@@ -2334,14 +2339,14 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRecordValues() {
 		suite.Run(key, func() {
 			ctx := &providers.NodeContext{UserInputs: map[string]string{key: "value"}}
 
-			assert.True(suite.T(), hasRecordValues(ctx, entitytype.TypeCategoryAgent))
+			assert.True(suite.T(), hasRecordValues(ctx, tidentitytype.TypeCategoryAgent))
 			// A user carries every value in its schema, so it has no record fields of its own.
-			assert.False(suite.T(), hasRecordValues(ctx, entitytype.TypeCategoryUser))
+			assert.False(suite.T(), hasRecordValues(ctx, tidentitytype.TypeCategoryUser))
 		})
 	}
 
 	empty := &providers.NodeContext{UserInputs: map[string]string{}}
-	assert.False(suite.T(), hasRecordValues(empty, entitytype.TypeCategoryAgent))
+	assert.False(suite.T(), hasRecordValues(empty, tidentitytype.TypeCategoryAgent))
 }
 
 // Delegated is read from a fixed collected input rather than the entity type schema, and reaches
@@ -2395,7 +2400,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Delega
 				UserInputs:  userInputs,
 				RuntimeData: map[string]string{
 					ouIDKey:         testOUID,
-					categoryNameKey: string(entitytype.TypeCategoryAgent),
+					categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 					categoryTypeKey: testAgentType,
 				},
 				NodeInputs: []providers.Input{{Identifier: "model", Type: "string", Required: true}},
@@ -2441,7 +2446,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Surfac
 		UserInputs:  map[string]string{"model": "claude", "name": "support-bot"},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 		NodeInputs: []providers.Input{{Identifier: "model", Type: "string", Required: true}},
@@ -2463,7 +2468,7 @@ func (suite *ProvisioningExecutorTestSuite) TestCreateEntity_UnsupportedCategory
 	execResp := &providers.ExecutorResponse{AdditionalData: map[string]string{}}
 
 	entityID, svcErr := suite.executor.createEntity(&providers.NodeContext{ExecutionID: "flow-123"},
-		entitytype.TypeCategory("machine"), map[string]interface{}{}, execResp, suite.executor.logger)
+		tidentitytype.TypeCategory("machine"), map[string]interface{}{}, execResp, suite.executor.logger)
 
 	assert.Empty(suite.T(), entityID)
 	require.NotNil(suite.T(), svcErr)
@@ -2473,9 +2478,9 @@ func (suite *ProvisioningExecutorTestSuite) TestCreateEntity_UnsupportedCategory
 
 // The already-exists errors name the category being provisioned rather than hard-coding "user".
 func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentAlreadyExists_ErrorNamesTheCategory() {
-	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, entitytype.TypeCategoryAgent, testAgentType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{{Attribute: "username", Required: false}}, nil).Maybe()
+	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryAgent, testAgentType,
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{{Attribute: "username", Required: false}}, nil).Maybe()
 	existingID := "agent-existing"
 	suite.mockEntityProvider.On("IdentifyEntity", mock.Anything, mock.Anything).Return(&existingID, nil)
 
@@ -2485,7 +2490,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentAlreadyExists_Error
 		UserInputs:  map[string]string{"username": "newagent", "name": "support-bot"},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 		NodeInputs: []providers.Input{{Identifier: "username", Type: "string", Required: true}},
@@ -2509,7 +2514,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetDefaultEntityRef_UserCategory
 	tests := []struct {
 		name        string
 		allowed     []string
-		entityTypes map[string]*entitytype.EntityType
+		entityTypes map[string]*tidentitytype.EntityType
 		expected    *entityRef
 	}{
 		{
@@ -2520,7 +2525,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetDefaultEntityRef_UserCategory
 		{
 			name:    "SingleSelfRegistrableTypeResolves",
 			allowed: []string{testUserType},
-			entityTypes: map[string]*entitytype.EntityType{
+			entityTypes: map[string]*tidentitytype.EntityType{
 				testUserType: {Handle: testUserType, OUID: testOUID, AllowSelfRegistration: true},
 			},
 			expected: &entityRef{entityType: testUserType, ouID: testOUID},
@@ -2528,7 +2533,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetDefaultEntityRef_UserCategory
 		{
 			name:    "NoSelfRegistrableType",
 			allowed: []string{testUserType},
-			entityTypes: map[string]*entitytype.EntityType{
+			entityTypes: map[string]*tidentitytype.EntityType{
 				testUserType: {Handle: testUserType, OUID: testOUID, AllowSelfRegistration: false},
 			},
 			expected: nil,
@@ -2536,7 +2541,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetDefaultEntityRef_UserCategory
 		{
 			name:    "AmbiguousSelfRegistrableTypes",
 			allowed: []string{testUserType, "EXTERNAL"},
-			entityTypes: map[string]*entitytype.EntityType{
+			entityTypes: map[string]*tidentitytype.EntityType{
 				testUserType: {Handle: testUserType, OUID: testOUID, AllowSelfRegistration: true},
 				"EXTERNAL":   {Handle: "EXTERNAL", OUID: testOUID, AllowSelfRegistration: true},
 			},
@@ -2549,7 +2554,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetDefaultEntityRef_UserCategory
 			suite.SetupTest()
 			for name, et := range tt.entityTypes {
 				suite.mockEntityTypeService.On("GetEntityTypeByHandle", mock.Anything,
-					entitytype.TypeCategoryUser, name).
+					tidentitytype.TypeCategoryUser, name).
 					Return(et, (*tidcommon.ServiceError)(nil)).Maybe()
 			}
 			ctx := &providers.NodeContext{
@@ -2559,7 +2564,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetDefaultEntityRef_UserCategory
 				},
 			}
 
-			ref, err := suite.executor.getDefaultEntityRef(ctx, entitytype.TypeCategoryUser)
+			ref, err := suite.executor.getDefaultEntityRef(ctx, tidentitytype.TypeCategoryUser)
 
 			assert.NoError(suite.T(), err)
 			assert.Equal(suite.T(), tt.expected, ref)
@@ -2569,7 +2574,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetDefaultEntityRef_UserCategory
 
 func (suite *ProvisioningExecutorTestSuite) TestGetDefaultEntityRef_EntityTypeLookupFails() {
 	suite.mockEntityTypeService.On("GetEntityTypeByHandle", mock.Anything,
-		entitytype.TypeCategoryUser, testUserType).
+		tidentitytype.TypeCategoryUser, testUserType).
 		Return(nil, &tidcommon.ServiceError{Code: "internal_error",
 			Error: tidcommon.I18nMessage{DefaultValue: "boom"}}).Once()
 	ctx := &providers.NodeContext{
@@ -2579,7 +2584,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetDefaultEntityRef_EntityTypeLo
 		},
 	}
 
-	ref, err := suite.executor.getDefaultEntityRef(ctx, entitytype.TypeCategoryUser)
+	ref, err := suite.executor.getDefaultEntityRef(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.Nil(suite.T(), ref)
 	assert.Error(suite.T(), err)
@@ -2600,20 +2605,20 @@ func (suite *ProvisioningExecutorTestSuite) TestGetEntityType_ComesFromRuntimeDa
 
 // The steps around the create address the provisioned entity as a principal of its own category.
 func (suite *ProvisioningExecutorTestSuite) TestCategoryPrincipalTypes() {
-	userTraits := traitsFor(entitytype.TypeCategoryUser)
-	agentTraits := traitsFor(entitytype.TypeCategoryAgent)
+	userTraits := traitsFor(tidentitytype.TypeCategoryUser)
+	agentTraits := traitsFor(tidentitytype.TypeCategoryAgent)
 
-	assert.Equal(suite.T(), group.MemberTypeUser, userTraits.groupMemberType)
-	assert.Equal(suite.T(), group.MemberTypeAgent, agentTraits.groupMemberType)
-	assert.Equal(suite.T(), role.AssigneeTypeUser, userTraits.roleAssigneeType)
-	assert.Equal(suite.T(), role.AssigneeTypeAgent, agentTraits.roleAssigneeType)
+	assert.Equal(suite.T(), tidgroup.MemberTypeUser, userTraits.groupMemberType)
+	assert.Equal(suite.T(), tidgroup.MemberTypeAgent, agentTraits.groupMemberType)
+	assert.Equal(suite.T(), tidrole.AssigneeTypeUser, userTraits.roleAssigneeType)
+	assert.Equal(suite.T(), tidrole.AssigneeTypeAgent, agentTraits.roleAssigneeType)
 	assert.Equal(suite.T(), user.ErrorAttributeConflict.Code, userTraits.attributeConflictCode)
 	assert.Equal(suite.T(), agentAttributeConflictCode, agentTraits.attributeConflictCode)
 	assert.Equal(suite.T(), propertyKeyAllowedUserTypes, userTraits.allowedTypesProperty)
 	assert.Equal(suite.T(), common.NodePropertyAllowedAgentTypes, agentTraits.allowedTypesProperty)
 	// An unrecognized category behaves as the user category did before any other was supported.
 	// Compared field by field: the traits carry funcs, and funcs are never equal to one another.
-	unknown := traitsFor(entitytype.TypeCategory("unknown"))
+	unknown := traitsFor(tidentitytype.TypeCategory("unknown"))
 	assert.Equal(suite.T(), userTraits.groupMemberType, unknown.groupMemberType)
 	assert.Equal(suite.T(), userTraits.roleAssigneeType, unknown.roleAssigneeType)
 	assert.Equal(suite.T(), userTraits.attributeConflictCode, unknown.attributeConflictCode)
@@ -2622,8 +2627,8 @@ func (suite *ProvisioningExecutorTestSuite) TestCategoryPrincipalTypes() {
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_AllAttributesInRuntimeData() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{}, nil).Once()
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{}, nil).Once()
 
 	ctx := &providers.NodeContext{
 		ExecutionID: "flow-123",
@@ -2686,8 +2691,12 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_Failure_GroupAssignmentF
 
 	suite.mockUserMgtProvider.On("CreateUser", mock.Anything, mock.Anything).Return(createdUser, nil)
 
-	suite.mockGroupService.On("AddMembersToGroups",
-		mock.Anything, []group.Member{{ID: testNewUserID, Type: group.MemberTypeUser}}, []string{"test-group-id"}).
+	suite.mockGroupService.On(
+		"AddMembersToGroups",
+		mock.Anything,
+		[]tidgroup.Member{{ID: testNewUserID, Type: tidgroup.MemberTypeUser}},
+		[]string{"test-group-id"},
+	).
 		Return(&tidcommon.ServiceError{
 			Error: tidcommon.I18nMessage{Key: "error.test.group_not_found", DefaultValue: "Group not found"},
 		})
@@ -2739,11 +2748,15 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_Failure_RoleAssignmentFa
 
 	suite.mockUserMgtProvider.On("CreateUser", mock.Anything, mock.Anything).Return(createdUser, nil)
 
-	suite.mockGroupService.On("AddMembersToGroups",
-		mock.Anything, []group.Member{{ID: testNewUserID, Type: group.MemberTypeUser}}, []string{"test-group-id"}).
+	suite.mockGroupService.On(
+		"AddMembersToGroups",
+		mock.Anything,
+		[]tidgroup.Member{{ID: testNewUserID, Type: tidgroup.MemberTypeUser}},
+		[]string{"test-group-id"},
+	).
 		Return((*tidcommon.ServiceError)(nil))
 	suite.mockRoleAssignmentService.On("AddAssigneesToRoles", mock.Anything,
-		[]role.RoleAssignment{{ID: testNewUserID, Type: role.AssigneeTypeUser}}, []string{"test-role-id"}).
+		[]tidrole.RoleAssignment{{ID: testNewUserID, Type: tidrole.AssigneeTypeUser}}, []string{"test-role-id"}).
 		Return(&tidcommon.ServiceError{
 			Error: tidcommon.I18nMessage{Key: "error.test.role_not_found", DefaultValue: "Role not found"},
 		})
@@ -2796,11 +2809,15 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_GroupWithExistingMembers
 
 	suite.mockUserMgtProvider.On("CreateUser", mock.Anything, mock.Anything).Return(createdUser, nil)
 
-	suite.mockGroupService.On("AddMembersToGroups",
-		mock.Anything, []group.Member{{ID: testNewUserID, Type: group.MemberTypeUser}}, []string{"test-group-id"}).
+	suite.mockGroupService.On(
+		"AddMembersToGroups",
+		mock.Anything,
+		[]tidgroup.Member{{ID: testNewUserID, Type: tidgroup.MemberTypeUser}},
+		[]string{"test-group-id"},
+	).
 		Return((*tidcommon.ServiceError)(nil))
 	suite.mockRoleAssignmentService.On("AddAssigneesToRoles", mock.Anything,
-		[]role.RoleAssignment{{ID: testNewUserID, Type: role.AssigneeTypeUser}}, []string{"test-role-id"}).
+		[]tidrole.RoleAssignment{{ID: testNewUserID, Type: tidrole.AssigneeTypeUser}}, []string{"test-role-id"}).
 		Return((*tidcommon.ServiceError)(nil))
 
 	resp, err := suite.executor.Execute(ctx)
@@ -2848,11 +2865,15 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AuthFlow_AutoProvisionin
 
 	suite.mockUserMgtProvider.On("CreateUser", mock.Anything, mock.Anything).Return(createdUser, nil)
 
-	suite.mockGroupService.On("AddMembersToGroups",
-		mock.Anything, []group.Member{{ID: "user-provisioned", Type: group.MemberTypeUser}}, []string{"test-group-id"}).
+	suite.mockGroupService.On(
+		"AddMembersToGroups",
+		mock.Anything,
+		[]tidgroup.Member{{ID: "user-provisioned", Type: tidgroup.MemberTypeUser}},
+		[]string{"test-group-id"},
+	).
 		Return((*tidcommon.ServiceError)(nil))
 	suite.mockRoleAssignmentService.On("AddAssigneesToRoles", mock.Anything,
-		[]role.RoleAssignment{{ID: "user-provisioned", Type: role.AssigneeTypeUser}}, []string{"test-role-id"}).
+		[]tidrole.RoleAssignment{{ID: "user-provisioned", Type: tidrole.AssigneeTypeUser}}, []string{"test-role-id"}).
 		Return((*tidcommon.ServiceError)(nil))
 
 	resp, err := suite.executor.Execute(ctx)
@@ -2907,11 +2928,15 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_Success_WithGroupAndRole
 			return u.OUID == testOUID && u.Type == testUserType
 		})).Return(createdUser, nil)
 
-	suite.mockGroupService.On("AddMembersToGroups",
-		mock.Anything, []group.Member{{ID: testNewUserID, Type: group.MemberTypeUser}}, []string{"test-group-id"}).
+	suite.mockGroupService.On(
+		"AddMembersToGroups",
+		mock.Anything,
+		[]tidgroup.Member{{ID: testNewUserID, Type: tidgroup.MemberTypeUser}},
+		[]string{"test-group-id"},
+	).
 		Return((*tidcommon.ServiceError)(nil))
 	suite.mockRoleAssignmentService.On("AddAssigneesToRoles", mock.Anything,
-		[]role.RoleAssignment{{ID: testNewUserID, Type: role.AssigneeTypeUser}}, []string{"test-role-id"}).
+		[]tidrole.RoleAssignment{{ID: testNewUserID, Type: tidrole.AssigneeTypeUser}}, []string{"test-role-id"}).
 		Return((*tidcommon.ServiceError)(nil))
 
 	resp, err := suite.executor.Execute(ctx)
@@ -2958,11 +2983,15 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_Success_WithMultipleGrou
 	}
 	suite.mockUserMgtProvider.On("CreateUser", mock.Anything, mock.Anything).Return(createdUser, nil)
 
-	suite.mockGroupService.On("AddMembersToGroups",
-		mock.Anything, []group.Member{{ID: testNewUserID, Type: group.MemberTypeUser}}, []string{"group-1", "group-2"}).
+	suite.mockGroupService.On(
+		"AddMembersToGroups",
+		mock.Anything,
+		[]tidgroup.Member{{ID: testNewUserID, Type: tidgroup.MemberTypeUser}},
+		[]string{"group-1", "group-2"},
+	).
 		Return((*tidcommon.ServiceError)(nil))
 	suite.mockRoleAssignmentService.On("AddAssigneesToRoles", mock.Anything,
-		[]role.RoleAssignment{{ID: testNewUserID, Type: role.AssigneeTypeUser}}, []string{"role-1", "role-2"}).
+		[]tidrole.RoleAssignment{{ID: testNewUserID, Type: tidrole.AssigneeTypeUser}}, []string{"role-1", "role-2"}).
 		Return((*tidcommon.ServiceError)(nil))
 
 	resp, err := suite.executor.Execute(ctx)
@@ -3368,8 +3397,8 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_CrossOU_GetUserError() {
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_SchemaAttrSatisfiedByUserInputs() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{{Attribute: attributeEmail, DisplayName: "Email"}}, nil).Once()
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{{Attribute: attributeEmail, DisplayName: "Email"}}, nil).Once()
 
 	ctx := &providers.NodeContext{
 		ExecutionID: "flow-123",
@@ -3387,8 +3416,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_SchemaAttrSati
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_SchemaAttrSatisfiedByRuntimeData() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{{Attribute: attributeEmail, DisplayName: ""}}, nil).Once()
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{{Attribute: attributeEmail, DisplayName: ""}}, nil).Once()
 
 	ctx := &providers.NodeContext{
 		ExecutionID: "flow-123",
@@ -3405,8 +3434,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_SchemaAttrSati
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_SchemaAttrSatisfiedByAuthnAttrs() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, DisplayName: "Email"},
 			{Attribute: "firstName", DisplayName: "First Name"},
 		}, nil).Once()
@@ -3426,8 +3455,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_SchemaAttrSati
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_SchemaAttrMissing_AppendedToInputsAndForwardedData() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, DisplayName: "Email Address", Required: true},
 			{Attribute: "firstName", DisplayName: "", Required: true},
 		}, nil).Once()
@@ -3468,8 +3497,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_SchemaAttrMiss
 // includeOptional=true, optional schema attrs are forwarded with Required=false.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptionalTrue_OptionalRenderedAsNotRequired() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, DisplayName: "Email", Required: true},
 			{Attribute: "nickname", DisplayName: "Nickname", Required: false},
 		}, nil).Once()
@@ -3501,8 +3530,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptiona
 // is not re-prompted, even if the user left it empty.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptionalTrue_SkipsOptionalAlreadyPresented() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, DisplayName: "Email", Required: true},
 			{Attribute: "nickname", DisplayName: "Nickname", Required: false},
 		}, nil).Once()
@@ -3533,8 +3562,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptiona
 // presented-input tracking is now owned by the flow engine, not provisioning.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptionalTrue_DoesNotStorePresentedOptionals() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, DisplayName: "Email", Required: true},
 			{Attribute: "nickname", DisplayName: "Nickname", Required: false},
 		}, nil).Once()
@@ -3559,8 +3588,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptiona
 // attrs always appear before optional ones in the prompted list.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptionalTrue_RequiredBeforeOptional() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "nickname", DisplayName: "Nickname", Required: false},
 			{Attribute: attributeEmail, DisplayName: "Email", Required: true},
 			{Attribute: "phone", DisplayName: "Phone", Required: false},
@@ -3592,8 +3621,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptiona
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_SchemaAttrCoveredByNodeInput_NotDuplicated() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{{Attribute: attributeEmail, DisplayName: "Email"}}, nil).Once()
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{{Attribute: attributeEmail, DisplayName: "Email"}}, nil).Once()
 
 	// email is already a node-defined input — schema must not create a second copy
 	ctx := &providers.NodeContext{
@@ -3618,8 +3647,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_SchemaAttrCove
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IgnoresAbsentNodeInputWhenSchemaAttrsSatisfied() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{{Attribute: attributeEmail, DisplayName: ""}}, nil).Once()
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{{Attribute: attributeEmail, DisplayName: ""}}, nil).Once()
 
 	ctx := &providers.NodeContext{
 		ExecutionID: "flow-123",
@@ -3636,7 +3665,7 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IgnoresAbsentN
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_SchemaServiceError_ReturnsFailure() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
 		Return(nil, &tidcommon.ServiceError{Code: "internal_error"}).Once()
 
 	ctx := &providers.NodeContext{
@@ -3655,8 +3684,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_SchemaServiceE
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_RequiredCredential_PromptedAsPassword() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributePassword, DisplayName: "Password", Required: true, Credential: true},
 		}, nil).Once()
 
@@ -3683,8 +3712,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_RequiredCreden
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_ConsumesSubmittedAttributes() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, DisplayName: "Email", Required: true},
 			{Attribute: attributePassword, DisplayName: "Password", Required: true, Credential: true},
 		}, nil).Once()
@@ -3704,8 +3733,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_ConsumesSubmit
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_RequiredCredentialSatisfied_ReturnsTrue() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributePassword, DisplayName: "Password", Required: true, Credential: true},
 		}, nil).Once()
 
@@ -3724,8 +3753,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_RequiredCreden
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_RequiredCredentialInAuthnAttrs_StillPrompted() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributePassword, DisplayName: "Password", Required: true, Credential: true},
 		}, nil).Once()
 
@@ -3745,8 +3774,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_RequiredCreden
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_AllCredentials_PromptedByDefault() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributePassword, DisplayName: "Password", Required: true, Credential: true},
 			{Attribute: attributePin, DisplayName: "PIN", Required: false, Credential: true},
 		}, nil).Once()
@@ -3783,8 +3812,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_AllCredentials
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptionalCreds_False_OnlyRequired() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributePassword, DisplayName: "Password", Required: true, Credential: true},
 			{Attribute: attributePin, DisplayName: "PIN", Required: false, Credential: true},
 			{Attribute: attributeEmail, DisplayName: "Email", Required: true},
@@ -3829,8 +3858,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptiona
 	// includeOptional controls non-credential attrs, includeOptionalCredentials (default false)
 	// controls optional credentials independently.
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "nickname", DisplayName: "Nickname", Required: false},
 			{Attribute: attributePin, DisplayName: "PIN", Required: false, Credential: true},
 		}, nil).Once()
@@ -3864,8 +3893,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptiona
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_NodeInputUpgradesOptionalCredentialToRequired() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributePin, DisplayName: "PIN", Required: false, Credential: true},
 		}, nil).Once()
 
@@ -3897,8 +3926,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_NodeInputUpgra
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_AlreadyPromptedOptionalCredential_Skipped() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributePin, DisplayName: "PIN", Required: false, Credential: true},
 		}, nil).Once()
 
@@ -3926,8 +3955,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_AlreadyPrompte
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptionalCreds_True_AllPrompted() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributePassword, DisplayName: "Password", Required: true, Credential: true},
 			{Attribute: attributePin, DisplayName: "PIN", Required: false, Credential: true},
 		}, nil).Once()
@@ -3966,8 +3995,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptiona
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptionalCredentials_AlreadyPrompted_Skipped() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributePin, DisplayName: "PIN", Required: false, Credential: true},
 		}, nil).Once()
 
@@ -3996,8 +4025,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptiona
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptionalCreds_WithRequired() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributePassword, DisplayName: "Password", Required: true, Credential: true},
 			{Attribute: attributeEmail, DisplayName: "Email", Required: true},
 		}, nil).Once()
@@ -4034,8 +4063,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptiona
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_OptionalCreds_IndependentOfOptional() {
 	// includeOptionalCredentials and includeOptional work independently.
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "nickname", DisplayName: "Nickname", Required: false},
 			{Attribute: attributePin, DisplayName: "PIN", Required: false, Credential: true},
 		}, nil).Once()
@@ -4070,8 +4099,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_OptionalCreds_
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_SchemaRequiredCredentialNotLoweredByNodeInput() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributePassword, DisplayName: "Password", Required: true, Credential: true},
 		}, nil).Once()
 
@@ -4101,8 +4130,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_SchemaRequired
 // non-credentials → required credentials → optional credentials ordering.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_Ordering_NonCredFirst_CredNext() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "nickname", DisplayName: "Nickname", Required: false},
 			{Attribute: attributeEmail, DisplayName: "Email", Required: true},
 			{Attribute: attributePin, DisplayName: "PIN", Required: false, Credential: true},
@@ -4134,8 +4163,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_Ordering_NonCr
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_Ordering_SortedByAttributeWithinGroup() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "phone", DisplayName: "Phone", Required: true},
 			{Attribute: "nickname", DisplayName: "Nickname", Required: false},
 			{Attribute: attributePin, DisplayName: "PIN", Required: true, Credential: true},
@@ -4175,8 +4204,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_Ordering_Sorte
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_Ordering_DisplayOrderLeads() {
 	zero, one, two := 0, 1, 2
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, DisplayName: "Email", Required: true},
 			{Attribute: "nickname", DisplayName: "Nickname", DisplayOrder: &two},
 			{Attribute: attributePassword, DisplayName: "Password", Required: true, Credential: true,
@@ -4209,8 +4238,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_Ordering_Displ
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_HiddenOnCreate() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, DisplayName: "Email", Required: true, HiddenOnCreate: true},
 			{Attribute: "nickname", DisplayName: "Nickname", HiddenOnCreate: true},
 			{Attribute: "address", DisplayName: "Address", HiddenOnCreate: true},
@@ -4242,8 +4271,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_HiddenOnCreate
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_MaxPerPrompt_CapsForwardedPromptBatchOnly() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, DisplayName: "Email", Required: true},
 			{Attribute: "phone", DisplayName: "Phone", Required: true},
 			{Attribute: "firstName", DisplayName: "First Name", Required: true},
@@ -4283,8 +4312,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_MaxPerPrompt_C
 
 func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_SchemaFilteredNoNodeInputs() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "username", Required: true},
 			{Attribute: attributeEmail, Required: true},
 		}, nil).Once()
@@ -4301,7 +4330,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Sch
 		NodeInputs: []providers.Input{},
 	}
 
-	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.Equal(suite.T(), "testuser", result["username"])
 	assert.Equal(suite.T(), "test@example.com", result[attributeEmail])
@@ -4311,8 +4340,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Sch
 
 func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_OptionalAttrCollectedWhenNoNodeInputs() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, Required: true},
 			{Attribute: "phone", Required: false},
 		}, nil).Once()
@@ -4323,7 +4352,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Opt
 		NodeInputs:  []providers.Input{},
 	}
 
-	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, _ := suite.executor.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.Equal(suite.T(), "user@example.com", result[attributeEmail])
 	assert.Equal(suite.T(), "+1234567890", result["phone"],
@@ -4332,7 +4361,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Opt
 
 func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_SchemaServiceError_ReturnsError() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
 		Return(nil, &tidcommon.ServiceError{Code: "internal_error"}).Once()
 
 	ctx := &providers.NodeContext{
@@ -4341,7 +4370,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Sch
 		NodeInputs:  []providers.Input{},
 	}
 
-	result, _, err := suite.executor.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, err := suite.executor.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.Nil(suite.T(), result, "schema service error must return nil map")
 	assert.Error(suite.T(), err, "schema service error must propagate as an error")
@@ -4352,8 +4381,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Opt
 	exec := suite.newExecutorWithNodeInputs(nodeInputs)
 
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, Required: true},
 			{Attribute: "phone", Required: false},
 		}, nil).Once()
@@ -4364,7 +4393,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Opt
 		NodeInputs:  nodeInputs,
 	}
 
-	result, _, err := exec.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, err := exec.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), "user@example.com", result[attributeEmail])
@@ -4374,10 +4403,10 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Opt
 
 func (suite *ProvisioningExecutorTestSuite) TestExecute_GetAttributesError_ReturnsServerError() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{}, nil).Once()
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{}, nil).Once()
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
 		Return(nil, &tidcommon.ServiceError{Code: "internal_error"}).Once()
 
 	ctx := &providers.NodeContext{
@@ -4396,11 +4425,11 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_GetAttributesError_Retur
 
 func (suite *ProvisioningExecutorTestSuite) TestExecute_EmptySchemaAttrs_NoUserAttributes() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{}, nil).Once()
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{}, nil).Once()
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{}, nil).Once()
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{}, nil).Once()
 
 	ctx := &providers.NodeContext{
 		ExecutionID: "flow-123",
@@ -4477,8 +4506,8 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_UnmarshalAttributesError
 
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_NilRuntimeData_IsInitialized() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{}, nil).Once()
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{}, nil).Once()
 
 	ctx := &providers.NodeContext{
 		ExecutionID: "flow-123",
@@ -4532,7 +4561,7 @@ func (suite *ProvisioningExecutorTestSuite) TestFetchSchemaAttributeInfos_NilSer
 		RuntimeData: map[string]string{categoryTypeKey: testUserType},
 	}
 
-	attrs, err := pe.fetchSchemaAttributes(ctx, entitytype.TypeCategoryUser, false, true)
+	attrs, err := pe.fetchSchemaAttributes(ctx, tidentitytype.TypeCategoryUser, false, true)
 
 	assert.NoError(suite.T(), err)
 	assert.Nil(suite.T(), attrs)
@@ -4540,14 +4569,14 @@ func (suite *ProvisioningExecutorTestSuite) TestFetchSchemaAttributeInfos_NilSer
 
 func (suite *ProvisioningExecutorTestSuite) TestFetchSchemaAttributeInfos_NonCred_ServiceError_ReturnsError() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowNonCredential: true}).
+		tidentitytype.AttributeFilter{AllowNonCredential: true}).
 		Return(nil, &tidcommon.ServiceError{Code: "internal_error"}).Once()
 
 	ctx := &providers.NodeContext{
 		RuntimeData: map[string]string{categoryTypeKey: testUserType},
 	}
 
-	attrs, err := suite.executor.fetchSchemaAttributes(ctx, entitytype.TypeCategoryUser, false, true)
+	attrs, err := suite.executor.fetchSchemaAttributes(ctx, tidentitytype.TypeCategoryUser, false, true)
 
 	assert.Nil(suite.T(), attrs)
 	assert.Error(suite.T(), err)
@@ -4556,14 +4585,14 @@ func (suite *ProvisioningExecutorTestSuite) TestFetchSchemaAttributeInfos_NonCre
 
 func (suite *ProvisioningExecutorTestSuite) TestFetchSchemaAttributeInfos_Cred_ServiceError_ReturnsError() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true}).
+		tidentitytype.AttributeFilter{AllowCredential: true}).
 		Return(nil, &tidcommon.ServiceError{Code: "internal_error"}).Once()
 
 	ctx := &providers.NodeContext{
 		RuntimeData: map[string]string{categoryTypeKey: testUserType},
 	}
 
-	attrs, err := suite.executor.fetchSchemaAttributes(ctx, entitytype.TypeCategoryUser, true, false)
+	attrs, err := suite.executor.fetchSchemaAttributes(ctx, tidentitytype.TypeCategoryUser, true, false)
 
 	assert.Nil(suite.T(), attrs)
 	assert.Error(suite.T(), err)
@@ -4607,8 +4636,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_MissingUserTyp
 // includeOptional=true, missing optional schema attributes are also requested via prompt.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptionalTrue_PromptsOptionals() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, DisplayName: "Email", Required: true},
 			{Attribute: "nickname", DisplayName: "Nickname", Required: false},
 		}, nil).Once()
@@ -4640,8 +4669,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptiona
 // behavior: optional schema attrs are not prompted when includeOptional is absent or false.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptionalFalse_SkipsOptionals() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, DisplayName: "Email", Required: true},
 		}, nil).Once()
 
@@ -4665,8 +4694,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_IncludeOptiona
 // for it, even if includeOptional is absent or false.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_NodeOptionalAttr_PromptedWithoutIncludeOptional() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, DisplayName: "Email", Required: true},
 			{Attribute: "nickname", DisplayName: "Nickname", Required: false},
 		}, nil).Once()
@@ -4699,8 +4728,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_NodeOptionalAt
 // only one missing schema attribute is forwarded to the prompt per iteration.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_MaxPerPrompt_LimitsPromptedAttrs() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "firstName", DisplayName: "First Name", Required: true},
 			{Attribute: "lastName", DisplayName: "Last Name", Required: true},
 			{Attribute: "phone", DisplayName: "Phone", Required: true},
@@ -4731,8 +4760,8 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_MaxPerPrompt_L
 // (the default) prompts all missing attributes at once.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_MaxPerPrompt_Zero_PromptsAllMissingAttrs() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "firstName", DisplayName: "First Name", Required: true},
 			{Attribute: "lastName", DisplayName: "Last Name", Required: true},
 		}, nil).Once()
@@ -4761,8 +4790,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Inc
 	exec := suite.newExecutorWithNodeInputs(nodeInputs)
 
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, Required: true},
 			{Attribute: "nickname", Required: false},
 		}, nil).Once()
@@ -4779,7 +4808,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Inc
 		},
 	}
 
-	result, _, err := exec.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, err := exec.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), "user@example.com", result[attributeEmail])
@@ -4796,8 +4825,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Inc
 	exec := suite.newExecutorWithNodeInputs(nodeInputs)
 
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: attributeEmail, Required: true},
 			{Attribute: "nickname", Required: false},
 		}, nil).Once()
@@ -4812,7 +4841,7 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Inc
 		NodeProperties: map[string]interface{}{},
 	}
 
-	result, _, err := exec.getAttributesForProvisioning(ctx, entitytype.TypeCategoryUser)
+	result, _, err := exec.getAttributesForProvisioning(ctx, tidentitytype.TypeCategoryUser)
 
 	assert.NoError(suite.T(), err)
 	assert.Equal(suite.T(), "user@example.com", result[attributeEmail])
@@ -4825,8 +4854,8 @@ func (suite *ProvisioningExecutorTestSuite) TestGetAttributesForProvisioning_Inc
 // forwarded prompt batch.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_MaxPerPrompt_Float64_LimitsPromptedAttrs() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "firstName", DisplayName: "First Name", Required: true},
 			{Attribute: "lastName", DisplayName: "Last Name", Required: true},
 		}, nil).Once()
@@ -4858,11 +4887,11 @@ func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_MaxPerPrompt_F
 func (suite *ProvisioningExecutorTestSuite) TestExecute_SchemaErrorOnProvisioning_ReturnsServerError() {
 	// HasRequiredInputs: username is satisfied so execution proceeds.
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{{Attribute: "username", Required: true}}, nil).Once()
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{{Attribute: "username", Required: true}}, nil).Once()
 	// getAttributesForProvisioning: schema service fails.
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
 		Return(nil, &tidcommon.ServiceError{Error: tidcommon.I18nMessage{DefaultValue: "schema unavailable"}}).Once()
 
 	ctx := &providers.NodeContext{
@@ -4884,8 +4913,8 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_SchemaErrorOnProvisionin
 // executor falls back to prompting only required schema attributes, all at once.
 func (suite *ProvisioningExecutorTestSuite) TestHasRequiredInputs_NoProperties_DefaultBehavior() {
 	suite.mockEntityTypeService.On("GetAttributes", mock.Anything, mock.Anything, testUserType,
-		model.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
-		Return([]model.AttributeInfo{
+		tidentitytype.AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
+		Return([]tidentitytype.AttributeInfo{
 			{Attribute: "firstName", DisplayName: "First Name", Required: true},
 			{Attribute: "lastName", DisplayName: "Last Name", Required: true},
 		}, nil).Once()
@@ -5121,7 +5150,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_NameIs
 		UserInputs:  map[string]string{"model": "claude"},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 	}
@@ -5155,7 +5184,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Descri
 		UserInputs:  map[string]string{"model": "claude", "name": "support-bot"},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 	}
@@ -5185,7 +5214,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Passes
 		},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 	}
@@ -5221,7 +5250,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Ignore
 		},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 	}
@@ -5251,7 +5280,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_UsesRe
 			"model": "claude", "name": "support-bot", ownerKey: "injected-owner",
 		},
 		RuntimeData: map[string]string{
-			ouIDKey: testOUID, categoryNameKey: string(entitytype.TypeCategoryAgent), categoryTypeKey: testAgentType,
+			ouIDKey: testOUID, categoryNameKey: string(tidentitytype.TypeCategoryAgent), categoryTypeKey: testAgentType,
 			ownerIDKey: "resolved-owner",
 		},
 	}
@@ -5292,7 +5321,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Consta
 			{Identifier: delegatedKey, Constant: true},
 		},
 		RuntimeData: map[string]string{
-			ouIDKey: testOUID, categoryNameKey: string(entitytype.TypeCategoryAgent), categoryTypeKey: testAgentType,
+			ouIDKey: testOUID, categoryNameKey: string(tidentitytype.TypeCategoryAgent), categoryTypeKey: testAgentType,
 			descriptionKey:  "From the runtime",
 			logoURLKey:      "https://example.com/runtime.png",
 			redirectURIsKey: "https://example.com/runtime",
@@ -5320,7 +5349,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Refuse
 		UserInputs:  map[string]string{"name": "support-bot"},
 		RuntimeData: map[string]string{
 			ouIDKey:         testOUID,
-			categoryNameKey: string(entitytype.TypeCategoryAgent),
+			categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType,
 		},
 	}
@@ -5349,7 +5378,7 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_AgentProvisioning_Refuse
 				UserInputs:  map[string]string{"name": "support-bot"},
 				RuntimeData: map[string]string{
 					ouIDKey:         testOUID,
-					categoryNameKey: string(entitytype.TypeCategoryAgent),
+					categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 					categoryTypeKey: testAgentType,
 				},
 			}
@@ -5375,21 +5404,21 @@ func (suite *ProvisioningExecutorTestSuite) TestSelfRegistrableEntityTypes_Reads
 			},
 		},
 	}
-	for category, name := range map[entitytype.TypeCategory]string{
-		entitytype.TypeCategoryUser:  testUserType,
-		entitytype.TypeCategoryAgent: testAgentType,
+	for category, name := range map[tidentitytype.TypeCategory]string{
+		tidentitytype.TypeCategoryUser:  testUserType,
+		tidentitytype.TypeCategoryAgent: testAgentType,
 	} {
 		suite.mockEntityTypeService.On("GetEntityTypeByHandle", mock.Anything, category, name).
-			Return(&entitytype.EntityType{Handle: name, OUID: testOUID, AllowSelfRegistration: true},
+			Return(&tidentitytype.EntityType{Handle: name, OUID: testOUID, AllowSelfRegistration: true},
 				(*tidcommon.ServiceError)(nil)).Once()
 	}
 
-	userTypes, err := suite.executor.selfRegistrableEntityTypes(ctx, entitytype.TypeCategoryUser)
+	userTypes, err := suite.executor.selfRegistrableEntityTypes(ctx, tidentitytype.TypeCategoryUser)
 	assert.NoError(suite.T(), err)
 	require.Len(suite.T(), userTypes, 1)
 	assert.Equal(suite.T(), testUserType, userTypes[0].Handle)
 
-	agentTypes, err := suite.executor.selfRegistrableEntityTypes(ctx, entitytype.TypeCategoryAgent)
+	agentTypes, err := suite.executor.selfRegistrableEntityTypes(ctx, tidentitytype.TypeCategoryAgent)
 	assert.NoError(suite.T(), err)
 	require.Len(suite.T(), agentTypes, 1)
 	assert.Equal(suite.T(), testAgentType, agentTypes[0].Handle)
@@ -5979,8 +6008,9 @@ func (suite *ProvisioningExecutorTestSuite) TestExecute_ProvisioningOUUserTypeWi
 		map[string]interface{}{propertyKeyProvisioningOU: string(provisioningOUUserType)})
 	delete(ctx.RuntimeData, defaultOUIDKey)
 	ctx.RuntimeData[common.RuntimeKeyUserEligibleForProvisioning] = dataValueTrue
-	suite.mockEntityTypeService.On("GetEntityTypeByHandle", runtimeContext, entitytype.TypeCategoryUser, testUserType).
-		Return(&entitytype.EntityType{Handle: testUserType, OUID: "type-ou"}, (*tidcommon.ServiceError)(nil))
+	suite.mockEntityTypeService.On("GetEntityTypeByHandle", runtimeContext, tidentitytype.TypeCategoryUser,
+		testUserType).
+		Return(&tidentitytype.EntityType{Handle: testUserType, OUID: "type-ou"}, (*tidcommon.ServiceError)(nil))
 	suite.expectCreateUserIn("type-ou")
 
 	resp, err := suite.executor.Execute(ctx)
@@ -6039,7 +6069,7 @@ func personalAgentRegistrationContext(userInputs map[string]string) *providers.N
 		ExecutionID: "flow-123",
 		FlowType:    providers.FlowTypeRegistration,
 		UserInputs:  userInputs,
-		RuntimeData: map[string]string{ouIDKey: testOUID, categoryNameKey: string(entitytype.TypeCategoryAgent),
+		RuntimeData: map[string]string{ouIDKey: testOUID, categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType},
 		AuthUser: newAuthenticatedAuthUser(),
 		Application: providers.Application{
@@ -6348,7 +6378,7 @@ func adminAgentContext(inputs map[string]string) *providers.NodeContext {
 		ExecutionID: "flow-123",
 		FlowType:    providers.FlowTypeAdministration,
 		UserInputs:  userInputs,
-		RuntimeData: map[string]string{ouIDKey: testOUID, categoryNameKey: string(entitytype.TypeCategoryAgent),
+		RuntimeData: map[string]string{ouIDKey: testOUID, categoryNameKey: string(tidentitytype.TypeCategoryAgent),
 			categoryTypeKey: testAgentType},
 		NodeInputs: []providers.Input{},
 	}

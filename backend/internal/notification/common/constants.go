@@ -3,30 +3,6 @@
 
 package common
 
-// NotificationSenderType defines the type of notification sender.
-type NotificationSenderType string
-
-const (
-	// NotificationSenderTypeMessage represents a message notification sender.
-	NotificationSenderTypeMessage NotificationSenderType = "MESSAGE"
-	// NotificationSenderTypeEmail represents an email notification sender.
-	NotificationSenderTypeEmail NotificationSenderType = "EMAIL"
-)
-
-// NotificationProviderType defines the type of messaging provider.
-type NotificationProviderType string
-
-const (
-	// NotificationProviderTypeVonage represents the Vonage messaging provider.
-	NotificationProviderTypeVonage NotificationProviderType = "vonage"
-	// NotificationProviderTypeTwilio represents the Twilio messaging provider.
-	NotificationProviderTypeTwilio NotificationProviderType = "twilio"
-	// NotificationProviderTypeCustom represents a custom messaging provider.
-	NotificationProviderTypeCustom NotificationProviderType = "custom"
-	// NotificationProviderTypeSMTP represents the SMTP email provider.
-	NotificationProviderTypeSMTP NotificationProviderType = "smtp"
-)
-
 // ChannelType defines the type of communication channel.
 type ChannelType string
 

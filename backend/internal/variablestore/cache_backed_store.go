@@ -9,6 +9,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/cache"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 )
 
 // cacheBackedStore wraps a store with read-through caching for single-name reads.
@@ -30,14 +31,14 @@ import (
 // copy of every secret the deployment holds, sitting in memory and, under a shared backend, in
 // another process entirely.
 type cacheBackedStore struct {
-	variables cache.CacheInterface[*Variable]
+	variables cache.CacheInterface[*tidvariable.Variable]
 	secrets   cache.CacheInterface[*Secret]
 	store     storeInterface
 	logger    *log.Logger
 }
 
 // newCacheBackedStore wraps a store with read-through caching.
-func newCacheBackedStore(store storeInterface, variables cache.CacheInterface[*Variable],
+func newCacheBackedStore(store storeInterface, variables cache.CacheInterface[*tidvariable.Variable],
 	secrets cache.CacheInterface[*Secret]) storeInterface {
 	return &cacheBackedStore{
 		variables: variables,
@@ -55,7 +56,7 @@ func newCacheBackedStore(store storeInterface, variables cache.CacheInterface[*V
 // which is the failure this exists to avoid, and writing the new value into the cache instead would
 // trust that what was written is what the database now holds.
 
-func (s *cacheBackedStore) GetVariable(ctx context.Context, name string) (*Variable, error) {
+func (s *cacheBackedStore) GetVariable(ctx context.Context, name string) (*tidvariable.Variable, error) {
 	if held, found := s.variables.Get(ctx, cache.CacheKey{Key: name}); found {
 		return held, nil
 	}
@@ -71,11 +72,13 @@ func (s *cacheBackedStore) GetVariable(ctx context.Context, name string) (*Varia
 	return variable, nil
 }
 
-func (s *cacheBackedStore) ListVariables(ctx context.Context, q listQuery) ([]Variable, int, error) {
+func (s *cacheBackedStore) ListVariables(
+	ctx context.Context, q tidvariable.ListQuery,
+) ([]tidvariable.Variable, int, error) {
 	return s.store.ListVariables(ctx, q)
 }
 
-func (s *cacheBackedStore) InsertVariable(ctx context.Context, v Variable) (bool, error) {
+func (s *cacheBackedStore) InsertVariable(ctx context.Context, v tidvariable.Variable) (bool, error) {
 	inserted, err := s.store.InsertVariable(ctx, v)
 	if err == nil {
 		s.forgetVariable(ctx, v.Name)
@@ -83,7 +86,7 @@ func (s *cacheBackedStore) InsertVariable(ctx context.Context, v Variable) (bool
 	return inserted, err
 }
 
-func (s *cacheBackedStore) UpsertVariable(ctx context.Context, v Variable) (bool, error) {
+func (s *cacheBackedStore) UpsertVariable(ctx context.Context, v tidvariable.Variable) (bool, error) {
 	created, err := s.store.UpsertVariable(ctx, v)
 	if err == nil {
 		s.forgetVariable(ctx, v.Name)
@@ -132,7 +135,7 @@ func (s *cacheBackedStore) GetSecretValue(ctx context.Context, name string) (str
 	return s.store.GetSecretValue(ctx, name)
 }
 
-func (s *cacheBackedStore) ListSecrets(ctx context.Context, q listQuery) ([]Secret, int, error) {
+func (s *cacheBackedStore) ListSecrets(ctx context.Context, q tidvariable.ListQuery) ([]Secret, int, error) {
 	return s.store.ListSecrets(ctx, q)
 }
 

@@ -9,9 +9,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	entitytypemodel "github.com/thunder-id/thunderid/internal/entitytype/model"
 	scim "github.com/thunder-id/thunderid/internal/scim/common"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 )
 
 // SchemaBuilderTestSuite groups the tests in schema_builder_test.go.
@@ -46,7 +46,7 @@ func (suite *SchemaBuilderTestSuite) TestMapRawPropertyToSCIMAttribute_Credentia
 // TestBuildEnterpriseUserSchema_Success tests buildEnterpriseUserSchema for an entity type with enterprise attributes.
 func (suite *SchemaBuilderTestSuite) TestBuildEnterpriseUserSchema_Success() {
 	t := suite.T()
-	et := entitytype.EntityType{
+	et := tidentitytype.EntityType{
 		ID:          "et-emp",
 		Handle:      "employee",
 		DisplayName: "Employee",
@@ -85,7 +85,7 @@ func (suite *SchemaBuilderTestSuite) TestBuildEnterpriseUserSchema_Success() {
 // has no enterprise attributes.
 func (suite *SchemaBuilderTestSuite) TestBuildEnterpriseUserSchema_NoEnterpriseAttrs() {
 	t := suite.T()
-	et := entitytype.EntityType{
+	et := tidentitytype.EntityType{
 		ID:          "et-user",
 		Handle:      "user",
 		DisplayName: "User",
@@ -103,7 +103,7 @@ func (suite *SchemaBuilderTestSuite) TestBuildEnterpriseUserSchema_NoEnterpriseA
 // TestBuildEnterpriseUserSchema_MalformedJSON tests buildEnterpriseUserSchema with invalid JSON.
 func (suite *SchemaBuilderTestSuite) TestBuildEnterpriseUserSchema_MalformedJSON() {
 	t := suite.T()
-	et := entitytype.EntityType{
+	et := tidentitytype.EntityType{
 		ID:          "et-bad",
 		Handle:      "bad",
 		DisplayName: "Bad",
@@ -122,7 +122,7 @@ func (suite *SchemaBuilderTestSuite) TestBuildEnterpriseUserSchema_MalformedJSON
 // the actual response for this case.
 func (suite *SchemaBuilderTestSuite) TestBuildCoreUserSchema_CredentialMappedCandidate_DeclaresNeverWriteOnly() {
 	t := suite.T()
-	et := entitytype.EntityType{
+	et := tidentitytype.EntityType{
 		ID:          "et-user",
 		Handle:      "user",
 		DisplayName: "User",

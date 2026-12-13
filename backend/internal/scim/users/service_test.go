@@ -16,6 +16,8 @@ import (
 	scim "github.com/thunder-id/thunderid/internal/scim/common"
 	scimconfig "github.com/thunder-id/thunderid/internal/scim/config"
 	"github.com/thunder-id/thunderid/internal/user"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tiduser "github.com/thunder-id/thunderid/pkg/thunderid/services/user"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitytypemock"
@@ -51,11 +53,11 @@ func (suite *ServiceTestSuite) TestGetUser_Success() {
 	}
 	mockUserService.On("GetUser", mock.Anything, "user-123", false).Return(internalUser, (*tidcommon.ServiceError)(nil))
 	mockUserTypeService.On(
-		"GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 100, 0, false,
+		"GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false,
 	).Return(makeEntityTypeListPage(), (*tidcommon.ServiceError)(nil))
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{
 		Handle: testUserTypeEmployee, Schema: json.RawMessage(`{"password":{"credential":true}}`),
 	}, (*tidcommon.ServiceError)(nil))
 
@@ -84,8 +86,9 @@ func (suite *ServiceTestSuite) TestGetUser_SchemaLookupFailure_DoesNotLeakAttrib
 	}
 	mockUserService.On("GetUser", mock.Anything, "user-123", false).Return(internalUser, (*tidcommon.ServiceError)(nil))
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return((*entitytype.EntityType)(nil), &tidcommon.ServiceError{Code: "SVC-500", Type: tidcommon.ServerErrorType})
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return((*tidentitytype.EntityType)(nil), &tidcommon.ServiceError{Code: "SVC-500",
+		Type: tidcommon.ServerErrorType})
 
 	scimUser, err := service.GetUser(context.Background(), "user-123", testBaseURL)
 
@@ -217,16 +220,16 @@ func (suite *ServiceTestSuite) TestListUsers_Success() {
 		Attributes: []byte(`{"given_name":"Alice"}`),
 	}
 	mockUserTypeService.On(
-		"GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 100, 0, false,
+		"GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false,
 	).Return(makeEntityTypeListPage(), (*tidcommon.ServiceError)(nil))
 	mockUserService.On("GetUserList", mock.Anything, 20, 0, (map[string]interface{})(nil), false).
-		Return(&user.UserListResponse{
+		Return(&tiduser.UserListResponse{
 			TotalResults: 1,
 			Users:        []providers.User{internalUser},
 		}, (*tidcommon.ServiceError)(nil))
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{Handle: testUserTypeEmployee}, (*tidcommon.ServiceError)(nil))
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{Handle: testUserTypeEmployee}, (*tidcommon.ServiceError)(nil))
 
 	resp, err := service.ListUsers(context.Background(), 1, 20, nil, testBaseURL)
 
@@ -260,19 +263,20 @@ func (suite *ServiceTestSuite) TestListUsers_UnresolvableUserType_ReturnsBareRes
 		Attributes: []byte(`{"given_name":"Alice"}`),
 	}
 	mockUserTypeService.On(
-		"GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 100, 0, false,
+		"GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false,
 	).Return(makeEntityTypeListPage(), (*tidcommon.ServiceError)(nil))
 	mockUserService.On("GetUserList", mock.Anything, 20, 0, (map[string]interface{})(nil), false).
-		Return(&user.UserListResponse{
+		Return(&tiduser.UserListResponse{
 			TotalResults: 2,
 			Users:        []providers.User{ghostUser, goodUser},
 		}, (*tidcommon.ServiceError)(nil))
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUnknownUserType,
-	).Return((*entitytype.EntityType)(nil), &tidcommon.ServiceError{Code: "USRS-1002", Type: tidcommon.ClientErrorType})
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUnknownUserType,
+	).Return((*tidentitytype.EntityType)(nil), &tidcommon.ServiceError{Code: "USRS-1002",
+		Type: tidcommon.ClientErrorType})
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{Handle: testUserTypeEmployee}, (*tidcommon.ServiceError)(nil))
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{Handle: testUserTypeEmployee}, (*tidcommon.ServiceError)(nil))
 
 	resp, err := service.ListUsers(context.Background(), 1, 20, nil, testBaseURL)
 
@@ -301,7 +305,7 @@ func (suite *ServiceTestSuite) TestListUsers_ServiceError() {
 		mockUserService, mockUserTypeService, testSCIMConfig)
 
 	mockUserService.On("GetUserList", mock.Anything, 20, 0, (map[string]interface{})(nil), false).
-		Return((*user.UserListResponse)(nil), &user.ErrorUserNotFound)
+		Return((*tiduser.UserListResponse)(nil), &user.ErrorUserNotFound)
 
 	resp, err := service.ListUsers(context.Background(), 1, 20, nil, testBaseURL)
 
@@ -321,7 +325,7 @@ func (suite *ServiceTestSuite) TestListUsers_ExplicitZeroCountReturnsNoResources
 
 	mockUserService.On("GetUserList",
 		mock.Anything, 1, 0, (map[string]interface{})(nil), false).
-		Return(&user.UserListResponse{TotalResults: 5, Users: []providers.User{{ID: "user-1", Type: "employee"}}},
+		Return(&tiduser.UserListResponse{TotalResults: 5, Users: []providers.User{{ID: "user-1", Type: "employee"}}},
 			(*tidcommon.ServiceError)(nil))
 
 	resp, err := service.ListUsers(context.Background(), 0, 0, nil, testBaseURL)
@@ -383,10 +387,10 @@ func (suite *ServiceTestSuite) TestMapUserServiceErrorToSCIM_Nil_ReturnsNil() {
 //   userService.CreateUser / UpdateUser → created/updated User
 
 // makeEntityTypeListPage handles make entity type list page.
-func makeEntityTypeListPage() *entitytype.EntityTypeListResponse {
-	return &entitytype.EntityTypeListResponse{
+func makeEntityTypeListPage() *tidentitytype.EntityTypeListResponse {
+	return &tidentitytype.EntityTypeListResponse{
 		TotalResults: 1,
-		Types: []entitytype.EntityTypeListItem{
+		Types: []tidentitytype.EntityTypeListItem{
 			{Handle: testUserTypeEmployee, OUID: testOUID},
 		},
 	}
@@ -416,8 +420,8 @@ func (suite *ServiceTestSuite) TestCreateUser_Success() {
 
 	// GetEntityTypeByHandle after resolution
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{Handle: testUserTypeEmployee, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{Handle: testUserTypeEmployee, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
 
 	mockUserService.On("CreateUser", mock.Anything, mock.MatchedBy(func(u *providers.User) bool {
 		return u.Type == testUserTypeEmployee && u.OUID == testOUID
@@ -447,8 +451,8 @@ func (suite *ServiceTestSuite) TestCreateUser_MissingRequiredAttribute_ReturnsSc
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{
 		Handle: testUserTypeEmployee, OUID: testOUID,
 		Schema: json.RawMessage(`{"department":{"required":true}}`),
 	}, (*tidcommon.ServiceError)(nil))
@@ -480,8 +484,8 @@ func (suite *ServiceTestSuite) TestCreateUser_UndeclaredAttribute_ReturnsSchemaV
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{
 		Handle: testUserTypeEmployee, OUID: testOUID,
 		Schema: json.RawMessage(`{"department":{"required":true}}`),
 	}, (*tidcommon.ServiceError)(nil))
@@ -512,11 +516,11 @@ func (suite *ServiceTestSuite) TestCreateUser_MalformedSchemaJSON_ReturnsInterna
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 100, 0, false,
+		"GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false,
 	).Return(makeEntityTypeListPage(), (*tidcommon.ServiceError)(nil))
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{
 		Handle: testUserTypeEmployee, OUID: testOUID,
 		Schema: json.RawMessage(`invalid json`),
 	}, (*tidcommon.ServiceError)(nil))
@@ -546,11 +550,11 @@ func (suite *ServiceTestSuite) TestReplaceUser_MalformedSchemaJSON_ReturnsIntern
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 100, 0, false,
+		"GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false,
 	).Return(makeEntityTypeListPage(), (*tidcommon.ServiceError)(nil))
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{
 		Handle: testUserTypeEmployee, OUID: testOUID,
 		Schema: json.RawMessage(`invalid json`),
 	}, (*tidcommon.ServiceError)(nil))
@@ -596,11 +600,11 @@ func (suite *ServiceTestSuite) TestCreateUser_SchemaAttributeErrors() {
 				mockUserService, mockUserTypeService, testSCIMConfig)
 
 			mockUserTypeService.On(
-				"GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 100, 0, false,
+				"GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false,
 			).Return(makeEntityTypeListPage(), (*tidcommon.ServiceError)(nil))
 			mockUserTypeService.On(
-				"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-			).Return(&entitytype.EntityType{
+				"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+			).Return(&tidentitytype.EntityType{
 				Handle: testUserTypeEmployee, OUID: testOUID,
 				Schema: json.RawMessage(tt.schema),
 			}, (*tidcommon.ServiceError)(nil))
@@ -637,11 +641,11 @@ func (suite *ServiceTestSuite) TestCreateUser_MatchingCoreAndCustomValue_Succeed
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 100, 0, false,
+		"GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false,
 	).Return(makeEntityTypeListPage(), (*tidcommon.ServiceError)(nil))
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{
 		Handle: testUserTypeEmployee, OUID: testOUID,
 		Schema: json.RawMessage(`{"username":{"type":"string"}}`),
 	}, (*tidcommon.ServiceError)(nil))
@@ -680,11 +684,11 @@ func (suite *ServiceTestSuite) TestCreateUser_CoreOnly_SingleUserType_DefaultsTo
 	// scim.ResolveDefaultUserTypeHandle pages GetEntityTypeList and, finding
 	// exactly one configured user type, defaults to it.
 	mockUserTypeService.On(
-		"GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 100, 0, false,
+		"GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false,
 	).Return(makeEntityTypeListPage(), (*tidcommon.ServiceError)(nil))
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{
 		Handle: testUserTypeEmployee, OUID: testOUID,
 		Schema: json.RawMessage(`{"username":{"type":"string"}}`),
 	}, (*tidcommon.ServiceError)(nil))
@@ -715,10 +719,10 @@ func (suite *ServiceTestSuite) TestCreateUser_CoreOnly_MultipleUserTypes_Returns
 
 	// Two configured user types: which one to default to is ambiguous.
 	mockUserTypeService.On(
-		"GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 100, 0, false,
-	).Return(&entitytype.EntityTypeListResponse{
+		"GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false,
+	).Return(&tidentitytype.EntityTypeListResponse{
 		TotalResults: 2,
-		Types: []entitytype.EntityTypeListItem{
+		Types: []tidentitytype.EntityTypeListItem{
 			{Handle: testUserTypeEmployee, OUID: testOUID},
 			{Handle: "person", OUID: "ou-def"},
 		},
@@ -754,14 +758,14 @@ func (suite *ServiceTestSuite) TestCreateUser_CoreOnly_ConfiguredCoreUserTypeID_
 	}
 
 	mockUserTypeService.On(
-		"GetEntityType", mock.Anything, entitytype.TypeCategoryUser, "type-employee-id", false,
-	).Return(&entitytype.EntityType{
+		"GetEntityType", mock.Anything, tidentitytype.TypeCategoryUser, "type-employee-id", false,
+	).Return(&tidentitytype.EntityType{
 		ID: "type-employee-id", Handle: testUserTypeEmployee, OUID: testOUID,
 		Schema: json.RawMessage(`{"username":{"type":"string"}}`),
 	}, (*tidcommon.ServiceError)(nil))
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{
 		Handle: testUserTypeEmployee, OUID: testOUID,
 		Schema: json.RawMessage(`{"username":{"type":"string"}}`),
 	}, (*tidcommon.ServiceError)(nil))
@@ -790,8 +794,8 @@ func (suite *ServiceTestSuite) TestCreateUser_CoreOnly_ZeroUserTypes_ReturnsMiss
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 100, 0, false,
-	).Return(&entitytype.EntityTypeListResponse{TotalResults: 0, Types: []entitytype.EntityTypeListItem{}},
+		"GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false,
+	).Return(&tidentitytype.EntityTypeListResponse{TotalResults: 0, Types: []tidentitytype.EntityTypeListItem{}},
 		(*tidcommon.ServiceError)(nil))
 
 	scimUser, err := service.CreateUser(context.Background(), payload, testBaseURL)
@@ -817,8 +821,8 @@ func (suite *ServiceTestSuite) TestCreateUser_EntityTypeNotFound_ReturnsUnknownU
 
 	// resolver finds no user type with the handle
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "ghost",
-	).Return((*entitytype.EntityType)(nil), &entitytype.ErrorUserTypeNotFound)
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "ghost",
+	).Return((*tidentitytype.EntityType)(nil), &entitytype.ErrorUserTypeNotFound)
 
 	scimUser, err := service.CreateUser(context.Background(), payload, testBaseURL)
 
@@ -842,8 +846,8 @@ func (suite *ServiceTestSuite) TestCreateUser_EntityTypeLookupError_ReturnsUnkno
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return((*entitytype.EntityType)(nil), &tidcommon.ErrorUnauthorized)
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return((*tidentitytype.EntityType)(nil), &tidcommon.ErrorUnauthorized)
 
 	scimUser, err := service.CreateUser(context.Background(), payload, testBaseURL)
 
@@ -867,8 +871,8 @@ func (suite *ServiceTestSuite) TestCreateUser_GetEntityTypeByHandleError_Returns
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return((*entitytype.EntityType)(nil), &user.ErrorEntityTypeNotFound)
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return((*tidentitytype.EntityType)(nil), &user.ErrorEntityTypeNotFound)
 
 	scimUser, err := service.CreateUser(context.Background(), payload, testBaseURL)
 
@@ -911,9 +915,9 @@ func (suite *ServiceTestSuite) TestCreateUser_Error_Scenarios() {
 			}
 
 			mockUserTypeService.On(
-				"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
+				"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
 			).Return(
-				&entitytype.EntityType{Handle: testUserTypeEmployee, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
+				&tidentitytype.EntityType{Handle: testUserTypeEmployee, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
 			mockUserService.On("CreateUser", mock.Anything, mock.Anything).
 				Return((*providers.User)(nil), tc.mockError)
 
@@ -949,8 +953,8 @@ func (suite *ServiceTestSuite) TestReplaceUser_Success() {
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{Handle: testUserTypeEmployee, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{Handle: testUserTypeEmployee, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
 	mockUserService.On("GetUser", mock.Anything, "user-123", false).
 		Return(&providers.User{ID: "user-123", Type: testUserTypeEmployee}, (*tidcommon.ServiceError)(nil))
 	mockUserService.On("UpdateUser", mock.Anything, "user-123", mock.MatchedBy(func(u *providers.User) bool {
@@ -986,8 +990,8 @@ func (suite *ServiceTestSuite) TestReplaceUser_IsSelf_UsesUpdateUserAttributes()
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{Handle: testUserTypeEmployee, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{Handle: testUserTypeEmployee, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
 	mockUserService.On("GetUser", mock.Anything, "user-123", false).
 		Return(&providers.User{ID: "user-123", Type: testUserTypeEmployee}, (*tidcommon.ServiceError)(nil))
 	// Self-service replace must go through UpdateUserAttributes, not UpdateUser:
@@ -1028,14 +1032,14 @@ func (suite *ServiceTestSuite) TestReplaceUser_CoreOnly_NoExtensionURN_DefaultsT
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{
 		Handle: testUserTypeEmployee, OUID: testOUID, Schema: json.RawMessage(`{"username":{"type":"string"}}`),
 	}, (*tidcommon.ServiceError)(nil))
 	// resolveIsCoreUserType resolves the designated core type to check the CoreAttrs against it;
 	// with no CoreUserTypeID configured, that falls back to the sole configured user type.
 	mockUserTypeService.On(
-		"GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 100, 0, false,
+		"GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false,
 	).Return(makeEntityTypeListPage(), (*tidcommon.ServiceError)(nil))
 	mockUserService.On("GetUser", mock.Anything, "user-123", false).
 		Return(&providers.User{ID: "user-123", Type: testUserTypeEmployee}, (*tidcommon.ServiceError)(nil))
@@ -1066,8 +1070,8 @@ func (suite *ServiceTestSuite) TestReplaceUser_MissingRequiredAttribute_ReturnsS
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{
 		Handle: testUserTypeEmployee, OUID: testOUID,
 		Schema: json.RawMessage(`{"department":{"required":true}}`),
 	}, (*tidcommon.ServiceError)(nil))
@@ -1101,8 +1105,8 @@ func (suite *ServiceTestSuite) TestReplaceUser_UndeclaredAttribute_ReturnsSchema
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{
 		Handle: testUserTypeEmployee, OUID: testOUID,
 		Schema: json.RawMessage(`{"department":{"required":true}}`),
 	}, (*tidcommon.ServiceError)(nil))
@@ -1134,11 +1138,11 @@ func (suite *ServiceTestSuite) TestReplaceUser_ConflictingCoreAndCustomValue_Ret
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 100, 0, false,
+		"GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false,
 	).Return(makeEntityTypeListPage(), (*tidcommon.ServiceError)(nil))
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{
 		Handle: testUserTypeEmployee, OUID: testOUID,
 		Schema: json.RawMessage(`{"username":{"type":"string"}}`),
 	}, (*tidcommon.ServiceError)(nil))
@@ -1168,8 +1172,8 @@ func (suite *ServiceTestSuite) TestReplaceUser_EntityTypeNotFound_ReturnsUnknown
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "ghost",
-	).Return((*entitytype.EntityType)(nil), &entitytype.ErrorUserTypeNotFound)
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "ghost",
+	).Return((*tidentitytype.EntityType)(nil), &entitytype.ErrorUserTypeNotFound)
 	mockUserService.On("GetUser", mock.Anything, "user-123", false).
 		Return(&providers.User{ID: "user-123", Type: testUserTypeEmployee}, (*tidcommon.ServiceError)(nil))
 
@@ -1227,8 +1231,8 @@ func (suite *ServiceTestSuite) TestReplaceUser_Error_Scenarios() {
 					Return((*providers.User)(nil), tc.mockError)
 			} else {
 				mockUserTypeService.On(
-					"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-				).Return(&entitytype.EntityType{
+					"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+				).Return(&tidentitytype.EntityType{
 					Handle: testUserTypeEmployee, OUID: testOUID,
 				}, (*tidcommon.ServiceError)(nil))
 				mockUserService.On("GetUser", mock.Anything, tc.userID, false).
@@ -1260,8 +1264,8 @@ func (suite *ServiceTestSuite) TestReplaceUser_TypeMismatch() {
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{Handle: testUserTypeEmployee, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{Handle: testUserTypeEmployee, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
 
 	mockUserService.On("GetUser", mock.Anything, "user-123", false).
 		Return(&providers.User{ID: "user-123", Type: "customer"}, (*tidcommon.ServiceError)(nil))
@@ -1289,8 +1293,8 @@ func (suite *ServiceTestSuite) TestReplaceUser_GetEntityTypeByHandleError() {
 		Return(&providers.User{ID: "user-123", Type: testUserTypeEmployee}, (*tidcommon.ServiceError)(nil))
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return((*entitytype.EntityType)(nil), &user.ErrorEntityTypeNotFound)
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return((*tidentitytype.EntityType)(nil), &user.ErrorEntityTypeNotFound)
 
 	scimUser, err := service.ReplaceUser(context.Background(), "user-123", payload, testBaseURL, false)
 
@@ -1313,8 +1317,8 @@ func (suite *ServiceTestSuite) TestCreateUser_MarshalExtensionAttrsError() {
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{Handle: testUserTypeEmployee, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{Handle: testUserTypeEmployee, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
 
 	scimUser, err := service.CreateUser(context.Background(), payload, testBaseURL)
 
@@ -1340,8 +1344,8 @@ func (suite *ServiceTestSuite) TestReplaceUser_MarshalExtensionAttrsError() {
 		Return(&providers.User{ID: "user-123", Type: testUserTypeEmployee}, (*tidcommon.ServiceError)(nil))
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{Handle: testUserTypeEmployee, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{Handle: testUserTypeEmployee, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
 
 	scimUser, err := service.ReplaceUser(context.Background(), "user-123", payload, testBaseURL, false)
 
@@ -1548,7 +1552,7 @@ func (suite *ServiceTestSuite) TestCreateUser_EnterpriseSchema_Success() {
 		ExtensionAttrs:      make(map[string]json.RawMessage),
 	}
 
-	et := &entitytype.EntityType{
+	et := &tidentitytype.EntityType{
 		ID:     "et-emp",
 		Handle: testUserTypeEmployee,
 		OUID:   testOUID,
@@ -1559,11 +1563,11 @@ func (suite *ServiceTestSuite) TestCreateUser_EnterpriseSchema_Success() {
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
 	).Return(et, (*tidcommon.ServiceError)(nil))
 
 	mockUserTypeService.On(
-		"GetEntityType", mock.Anything, entitytype.TypeCategoryUser, "et-emp", false,
+		"GetEntityType", mock.Anything, tidentitytype.TypeCategoryUser, "et-emp", false,
 	).Return(et, (*tidcommon.ServiceError)(nil))
 
 	createdUser := &providers.User{
@@ -1611,23 +1615,23 @@ func (suite *ServiceTestSuite) TestCreateUser_EnterpriseSchema_NotSupportedForNo
 		HasEnterpriseSchema: true,
 	}
 
-	customerET := &entitytype.EntityType{
+	customerET := &tidentitytype.EntityType{
 		ID:     "et-cust",
 		Handle: "customer",
 		OUID:   testOUID,
 	}
-	empET := &entitytype.EntityType{
+	empET := &tidentitytype.EntityType{
 		ID:     "et-emp",
 		Handle: "employee",
 		OUID:   testOUID,
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "customer",
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "customer",
 	).Return(customerET, (*tidcommon.ServiceError)(nil))
 
 	mockUserTypeService.On(
-		"GetEntityType", mock.Anything, entitytype.TypeCategoryUser, "et-emp", false,
+		"GetEntityType", mock.Anything, tidentitytype.TypeCategoryUser, "et-emp", false,
 	).Return(empET, (*tidcommon.ServiceError)(nil))
 
 	scimUser, err := service.CreateUser(context.Background(), payload, testBaseURL)
@@ -1657,23 +1661,23 @@ func (suite *ServiceTestSuite) TestCreateUser_CoreSchema_NotSupportedForNonCoreU
 		ExtensionAttrs: map[string]json.RawMessage{},
 	}
 
-	customerET := &entitytype.EntityType{
+	customerET := &tidentitytype.EntityType{
 		ID:     "et-cust",
 		Handle: "customer",
 		OUID:   testOUID,
 	}
-	empET := &entitytype.EntityType{
+	empET := &tidentitytype.EntityType{
 		ID:     "et-emp",
 		Handle: "employee",
 		OUID:   testOUID,
 	}
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "customer",
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "customer",
 	).Return(customerET, (*tidcommon.ServiceError)(nil))
 
 	mockUserTypeService.On(
-		"GetEntityType", mock.Anything, entitytype.TypeCategoryUser, "et-emp", false,
+		"GetEntityType", mock.Anything, tidentitytype.TypeCategoryUser, "et-emp", false,
 	).Return(empET, (*tidcommon.ServiceError)(nil))
 
 	scimUser, err := service.CreateUser(context.Background(), payload, testBaseURL)
@@ -1705,7 +1709,7 @@ func (suite *ServiceTestSuite) TestCreateUser_CoreSchema_UndeclaredAttribute_Ret
 		ExtensionAttrs: map[string]json.RawMessage{},
 	}
 
-	et := &entitytype.EntityType{
+	et := &tidentitytype.EntityType{
 		ID:     "et-emp",
 		Handle: testUserTypeEmployee,
 		OUID:   testOUID,
@@ -1715,11 +1719,11 @@ func (suite *ServiceTestSuite) TestCreateUser_CoreSchema_UndeclaredAttribute_Ret
 	}
 
 	mockUserTypeService.On(
-		"GetEntityType", mock.Anything, entitytype.TypeCategoryUser, "et-emp", false,
+		"GetEntityType", mock.Anything, tidentitytype.TypeCategoryUser, "et-emp", false,
 	).Return(et, (*tidcommon.ServiceError)(nil))
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
 	).Return(et, (*tidcommon.ServiceError)(nil))
 
 	scimUser, err := service.CreateUser(context.Background(), payload, testBaseURL)
@@ -1820,8 +1824,8 @@ func (suite *ServiceTestSuite) TestValidateAttributePaths_CustomSchemaURN_Regist
 	service := newSCIMUsersService(mockUserService, mockUserTypeService, testSCIMConfig)
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-	).Return(&entitytype.EntityType{Handle: testUserTypeEmployee, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+	).Return(&tidentitytype.EntityType{Handle: testUserTypeEmployee, OUID: testOUID}, (*tidcommon.ServiceError)(nil))
 
 	svcErr := service.ValidateAttributePaths(context.Background(),
 		[]string{"urn:thunderid:params:scim:schemas:employee:2.0:User:customAttr"}, nil)
@@ -1839,8 +1843,8 @@ func (suite *ServiceTestSuite) TestValidateAttributePaths_CustomSchemaURN_Unregi
 	service := newSCIMUsersService(mockUserService, mockUserTypeService, testSCIMConfig)
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "employee2",
-	).Return((*entitytype.EntityType)(nil), &entitytype.ErrorUserTypeNotFound)
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "employee2",
+	).Return((*tidentitytype.EntityType)(nil), &entitytype.ErrorUserTypeNotFound)
 
 	svcErr := service.ValidateAttributePaths(context.Background(),
 		[]string{"urn:thunderid:params:scim:schemas:employee2:2.0:User:department"}, nil)
@@ -1883,8 +1887,8 @@ func (suite *ServiceTestSuite) TestValidateFilterSchemaAttribute() {
 
 			if tt.expectLookup {
 				mockUserTypeService.On(
-					"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee,
-				).Return(&entitytype.EntityType{
+					"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserTypeEmployee,
+				).Return(&tidentitytype.EntityType{
 					Handle: testUserTypeEmployee, OUID: testOUID,
 					Schema: json.RawMessage(`{"department":{"type":"string"}}`),
 				}, (*tidcommon.ServiceError)(nil))
@@ -1911,8 +1915,8 @@ func (suite *ServiceTestSuite) TestValidateFilterSchemaAttribute_UnregisteredTyp
 	service := newSCIMUsersService(mockUserService, mockUserTypeService, testSCIMConfig)
 
 	mockUserTypeService.On(
-		"GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "ghost",
-	).Return((*entitytype.EntityType)(nil), &tidcommon.ServiceError{Type: tidcommon.ClientErrorType})
+		"GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "ghost",
+	).Return((*tidentitytype.EntityType)(nil), &tidcommon.ServiceError{Type: tidcommon.ClientErrorType})
 
 	svcErr := service.ValidateFilterSchemaAttribute(
 		context.Background(), "urn:thunderid:params:scim:schemas:ghost:2.0:User:", "department")
@@ -1931,8 +1935,8 @@ func newCoreResolutionUser() providers.User {
 	}
 }
 
-func coreResolutionEntityType() *entitytype.EntityType {
-	return &entitytype.EntityType{
+func coreResolutionEntityType() *tidentitytype.EntityType {
+	return &tidentitytype.EntityType{
 		ID: "et-emp", Handle: testUserTypeEmployee,
 		Schema: json.RawMessage(`{"given_name":{"type":"string"}}`),
 	}
@@ -1948,9 +1952,10 @@ func (suite *ServiceTestSuite) TestGetUser_CoreUserTypeIDUnset_SoleUserType_Incl
 
 	u := newCoreResolutionUser()
 	mockUserService.On("GetUser", mock.Anything, "user-1", false).Return(&u, (*tidcommon.ServiceError)(nil))
-	mockUserTypeService.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee).
+	mockUserTypeService.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser,
+		testUserTypeEmployee).
 		Return(coreResolutionEntityType(), (*tidcommon.ServiceError)(nil))
-	mockUserTypeService.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 100, 0, false).
+	mockUserTypeService.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false).
 		Return(makeEntityTypeListPage(), (*tidcommon.ServiceError)(nil))
 
 	scimUser, err := service.GetUser(context.Background(), "user-1", testBaseURL)
@@ -1969,12 +1974,13 @@ func (suite *ServiceTestSuite) TestGetUser_CoreUserTypeIDUnset_MultipleUserTypes
 
 	u := newCoreResolutionUser()
 	mockUserService.On("GetUser", mock.Anything, "user-1", false).Return(&u, (*tidcommon.ServiceError)(nil))
-	mockUserTypeService.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee).
+	mockUserTypeService.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser,
+		testUserTypeEmployee).
 		Return(coreResolutionEntityType(), (*tidcommon.ServiceError)(nil))
-	mockUserTypeService.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 100, 0, false).
-		Return(&entitytype.EntityTypeListResponse{
+	mockUserTypeService.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false).
+		Return(&tidentitytype.EntityTypeListResponse{
 			TotalResults: 2,
-			Types: []entitytype.EntityTypeListItem{
+			Types: []tidentitytype.EntityTypeListItem{
 				{Handle: testUserTypeEmployee}, {Handle: "customer"},
 			},
 		}, (*tidcommon.ServiceError)(nil))
@@ -1996,11 +2002,12 @@ func (suite *ServiceTestSuite) TestListUsers_CoreUserTypeIDUnset_ResolvesCoreTyp
 	first, second := newCoreResolutionUser(), newCoreResolutionUser()
 	second.ID = "user-2"
 	mockUserService.On("GetUserList", mock.Anything, 20, 0, (map[string]interface{})(nil), false).
-		Return(&user.UserListResponse{TotalResults: 2, Users: []providers.User{first, second}},
+		Return(&tiduser.UserListResponse{TotalResults: 2, Users: []providers.User{first, second}},
 			(*tidcommon.ServiceError)(nil))
-	mockUserTypeService.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserTypeEmployee).
+	mockUserTypeService.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser,
+		testUserTypeEmployee).
 		Return(coreResolutionEntityType(), (*tidcommon.ServiceError)(nil))
-	mockUserTypeService.On("GetEntityTypeList", mock.Anything, entitytype.TypeCategoryUser, 100, 0, false).
+	mockUserTypeService.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, 100, 0, false).
 		Return(makeEntityTypeListPage(), (*tidcommon.ServiceError)(nil)).Once()
 
 	resp, err := service.ListUsers(context.Background(), 1, 20, nil, testBaseURL)

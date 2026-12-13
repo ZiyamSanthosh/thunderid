@@ -11,7 +11,8 @@ import (
 	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth/smtpauth"
-	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -40,14 +41,14 @@ const smsGatewayVendorName = "sms-gateway"
 // smsBackedVendor maps a connection path segment to an underlying message provider.
 type smsBackedVendor struct {
 	name     string
-	provider ncommon.NotificationProviderType
+	provider tidnotificationsender.NotificationProviderType
 }
 
 // smsBackedVendors is the set of connection types backed by the notification-sender service.
 var smsBackedVendors = []smsBackedVendor{
-	{name: "twilio", provider: ncommon.NotificationProviderTypeTwilio},
-	{name: "vonage", provider: ncommon.NotificationProviderTypeVonage},
-	{name: smsGatewayVendorName, provider: ncommon.NotificationProviderTypeCustom},
+	{name: "twilio", provider: tidnotificationsender.NotificationProviderTypeTwilio},
+	{name: "vonage", provider: tidnotificationsender.NotificationProviderTypeVonage},
+	{name: smsGatewayVendorName, provider: tidnotificationsender.NotificationProviderTypeCustom},
 }
 
 // authZENPDPVendorName is the connection vendor name for an AuthZEN policy decision point.
@@ -69,7 +70,7 @@ const emailSMTPVendorName = "email-smtp"
 // credential to be supplied again rather than carried over.
 type emailBackedVendor struct {
 	name                 string
-	provider             ncommon.NotificationProviderType
+	provider             tidnotificationsender.NotificationProviderType
 	authTypes            []outboundauth.Type
 	credentialTargetKeys []string
 }
@@ -77,7 +78,7 @@ type emailBackedVendor struct {
 // emailBackedVendors is the set of email connection types backed by the notification-sender
 // service.
 var emailBackedVendors = []emailBackedVendor{
-	{name: emailSMTPVendorName, provider: ncommon.NotificationProviderTypeSMTP,
+	{name: emailSMTPVendorName, provider: tidnotificationsender.NotificationProviderTypeSMTP,
 		authTypes:            smtpauth.SupportedTypes(),
 		credentialTargetKeys: []string{ncommon.SMTPPropKeyHost, ncommon.SMTPPropKeyPort}},
 }
@@ -126,7 +127,7 @@ type connectionListResponse struct {
 	StartIndex   int                  `json:"startIndex"`
 	Count        int                  `json:"count"`
 	Connections  []connectionInstance `json:"connections"`
-	Links        []sysutils.Link      `json:"links"`
+	Links        []tidservices.Link   `json:"links"`
 }
 
 // connectionInstanceSummary is a single configured instance returned by

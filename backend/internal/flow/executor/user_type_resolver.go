@@ -4,6 +4,7 @@
 package executor
 
 import (
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/thunder-id/thunderid/internal/entitytype"
@@ -70,18 +71,18 @@ func (u *userTypeResolver) Execute(ctx *providers.NodeContext) (*providers.Execu
 
 	switch ctx.FlowType {
 	case providers.FlowTypeAuthentication:
-		return u.resolveAuthFlow(ctx, entitytype.TypeCategoryUser, execResp), nil
+		return u.resolveAuthFlow(ctx, tidentitytype.TypeCategoryUser, execResp), nil
 	case providers.FlowTypeRegistration:
-		return u.resolveRegistrationFlow(ctx, entitytype.TypeCategoryUser, execResp, logger)
+		return u.resolveRegistrationFlow(ctx, tidentitytype.TypeCategoryUser, execResp, logger)
 	case providers.FlowTypeUserOnboarding:
-		return u.resolveOnboardingFlow(ctx, entitytype.TypeCategoryUser, execResp, logger)
+		return u.resolveOnboardingFlow(ctx, tidentitytype.TypeCategoryUser, execResp, logger)
 	case providers.FlowTypeInvitation:
 		if len(allowedTypesFromProperties(ctx, propertyKeyAllowedUserTypes)) != 1 {
 			execResp.Status = providers.ExecFailure
-			execResp.Error = errForEntityCategory(ErrInvitationEntityTypeNotNamed, entitytype.TypeCategoryUser)
+			execResp.Error = errForEntityCategory(ErrInvitationEntityTypeNotNamed, tidentitytype.TypeCategoryUser)
 			return execResp, nil
 		}
-		return u.resolveOnboardingFlow(ctx, entitytype.TypeCategoryUser, execResp, logger)
+		return u.resolveOnboardingFlow(ctx, tidentitytype.TypeCategoryUser, execResp, logger)
 	default:
 		logger.Debug(ctx.Context, "User type resolver is not applicable for the flow type",
 			log.String("flowType", string(ctx.FlowType)))

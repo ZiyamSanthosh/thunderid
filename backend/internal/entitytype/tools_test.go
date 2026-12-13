@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -29,7 +30,7 @@ func (suite *EntityTypeToolsTestSuite) TestListUserTypes_Success() {
 	mockService := NewEntityTypeServiceInterfaceMock(suite.T())
 	tools := &entityTypeTools{entityTypeService: mockService}
 
-	expectedTypes := []EntityTypeListItem{
+	expectedTypes := []tidentitytype.EntityTypeListItem{
 		{
 			ID:                    "et1",
 			Handle:                "employee",
@@ -50,8 +51,9 @@ func (suite *EntityTypeToolsTestSuite) TestListUserTypes_Success() {
 		},
 	}
 
-	mockService.On("GetEntityTypeList", mock.Anything, TypeCategoryUser, mock.Anything, mock.Anything, false).
-		Return(&EntityTypeListResponse{
+	mockService.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything,
+		false).
+		Return(&tidentitytype.EntityTypeListResponse{
 			TotalResults: 2,
 			Types:        expectedTypes,
 		}, nil)
@@ -88,7 +90,8 @@ func (suite *EntityTypeToolsTestSuite) TestListUserTypes_ServiceError() {
 	mockService := NewEntityTypeServiceInterfaceMock(suite.T())
 	tools := &entityTypeTools{entityTypeService: mockService}
 
-	mockService.On("GetEntityTypeList", mock.Anything, TypeCategoryUser, mock.Anything, mock.Anything, false).
+	mockService.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryUser, mock.Anything, mock.Anything,
+		false).
 		Return(nil, &tidcommon.ServiceError{
 			ErrorDescription: tidcommon.I18nMessage{DefaultValue: "database error"},
 		})
@@ -140,12 +143,14 @@ func (suite *EntityTypeToolsTestSuite) TestListAgentTypes_Success() {
 	mockService := NewEntityTypeServiceInterfaceMock(suite.T())
 	tools := &entityTypeTools{entityTypeService: mockService}
 
-	listCall := mockService.On("GetEntityTypeList", mock.Anything, TypeCategoryAgent, mock.Anything, 0, false).
-		Return(&EntityTypeListResponse{TotalResults: 1, Types: []EntityTypeListItem{{
+	listCall := mockService.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything, 0,
+		false).
+		Return(&tidentitytype.EntityTypeListResponse{TotalResults: 1, Types: []tidentitytype.EntityTypeListItem{{
 			ID: "at1", Handle: DefaultAgentTypeHandle, OUID: "ou1",
-			SystemAttributes: &SystemAttributes{Display: "name"},
-		}}}, nil).Once()
-	mockService.On("GetAttributes", mock.Anything, TypeCategoryAgent, DefaultAgentTypeHandle,
+			SystemAttributes: &tidentitytype.SystemAttributes{Display: "name"},
+		}}}, nil).
+		Once()
+	mockService.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryAgent, DefaultAgentTypeHandle,
 		AttributeFilter{AllowCredential: true, AllowNonCredential: true}).
 		Return([]AttributeInfo{
 			{Attribute: "name", Type: "string", Required: true, Unique: true},
@@ -174,7 +179,7 @@ func (suite *EntityTypeToolsTestSuite) TestListAgentTypes_ServiceErrors() {
 	suite.Run("list", func() {
 		mockService := NewEntityTypeServiceInterfaceMock(suite.T())
 		tools := &entityTypeTools{entityTypeService: mockService}
-		mockService.On("GetEntityTypeList", mock.Anything, TypeCategoryAgent, mock.Anything, 0, false).
+		mockService.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything, 0, false).
 			Return(nil, failure).Once()
 
 		_, output, err := tools.listAgentTypes(context.Background(), &mcp.CallToolRequest{}, nil)
@@ -188,10 +193,15 @@ func (suite *EntityTypeToolsTestSuite) TestListAgentTypes_ServiceErrors() {
 	suite.Run("attributes", func() {
 		mockService := NewEntityTypeServiceInterfaceMock(suite.T())
 		tools := &entityTypeTools{entityTypeService: mockService}
-		mockService.On("GetEntityTypeList", mock.Anything, TypeCategoryAgent, mock.Anything, 0, false).
-			Return(&EntityTypeListResponse{Types: []EntityTypeListItem{{Handle: DefaultAgentTypeHandle}}}, nil).Once()
-		mockService.On("GetAttributes", mock.Anything, TypeCategoryAgent, DefaultAgentTypeHandle, mock.Anything).
-			Return(nil, failure).Once()
+		mockService.On("GetEntityTypeList", mock.Anything, tidentitytype.TypeCategoryAgent, mock.Anything, 0, false).
+			Return(&tidentitytype.EntityTypeListResponse{
+				Types: []tidentitytype.EntityTypeListItem{{Handle: DefaultAgentTypeHandle}},
+			}, nil).
+			Once()
+		mockService.On("GetAttributes", mock.Anything, tidentitytype.TypeCategoryAgent, DefaultAgentTypeHandle,
+			mock.Anything).
+			Return(nil, failure).
+			Once()
 
 		_, output, err := tools.listAgentTypes(context.Background(), &mcp.CallToolRequest{}, nil)
 

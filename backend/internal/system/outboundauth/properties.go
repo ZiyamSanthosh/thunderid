@@ -9,7 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // propertyKeyPrefix namespaces every property this package owns inside a consumer's flat
@@ -41,14 +42,14 @@ func OwnsPropertyKey(name string) bool {
 }
 
 // ToProperties renders cfg for a consumer's property bag. The registered method decides which
-// values are secret, so cmodels.NewProperty encrypts them on construction. A field with a blank
+// values are secret, so providers.NewProperty encrypts them on construction. A field with a blank
 // value is skipped, matching how the sender services treat a missing property.
 //
 // A field the method does not declare is dropped rather than stored, which guarantees nothing
 // can reach storage unencrypted by being named something the registry does not know. That makes
 // an undeclared property silently ignored rather than rejected, consistent with how the rest of
 // the API treats unknown request fields.
-func ToProperties(cfg Config) ([]cmodels.Property, error) {
+func ToProperties(cfg Config) ([]providers.Property, error) {
 	authType := cfg.Type
 	if authType == "" {
 		authType = TypeNone
@@ -59,8 +60,8 @@ func ToProperties(cfg Config) ([]cmodels.Property, error) {
 		return nil, fmt.Errorf("%w: %s", errUnsupportedType, cfg.Type)
 	}
 
-	props := make([]cmodels.Property, 0, len(method.Fields)+1)
-	typeProp, err := cmodels.NewProperty(PropertyKeyType, string(authType), false)
+	props := make([]providers.Property, 0, len(method.Fields)+1)
+	typeProp, err := providers.NewProperty(PropertyKeyType, string(authType), false)
 	if err != nil {
 		return nil, fmt.Errorf("failed to build property %s: %w", PropertyKeyType, err)
 	}
@@ -76,7 +77,7 @@ func ToProperties(cfg Config) ([]cmodels.Property, error) {
 		if value == "" {
 			continue
 		}
-		prop, err := cmodels.NewProperty(propertyKey(field.Key), value, field.Credential)
+		prop, err := providers.NewProperty(propertyKey(field.Key), value, field.Credential)
 		if err != nil {
 			return nil, fmt.Errorf("failed to build property %s: %w", propertyKey(field.Key), err)
 		}
@@ -84,7 +85,7 @@ func ToProperties(cfg Config) ([]cmodels.Property, error) {
 	}
 	if method.AdditionalProperties != nil {
 		for name, value := range cfg.Properties {
-			prop, err := cmodels.NewProperty(propertyKey(name), value, method.AdditionalProperties.Credential)
+			prop, err := providers.NewProperty(propertyKey(name), value, method.AdditionalProperties.Credential)
 			if err != nil {
 				return nil, fmt.Errorf("failed to build property %s: %w", propertyKey(name), err)
 			}
@@ -98,7 +99,7 @@ func ToProperties(cfg Config) ([]cmodels.Property, error) {
 // FromProperties reads a configuration back out of a property bag, ignoring every key this
 // package does not own. Secret values are decrypted, so the returned Config carries plaintext
 // and must not reach a response unmasked; see FromValues for the masked path.
-func FromProperties(props []cmodels.Property) (Config, error) {
+func FromProperties(props []providers.Property) (Config, error) {
 	values := make(map[string]string, len(props))
 	for i := range props {
 		prop := &props[i]
@@ -154,9 +155,13 @@ func FromValues(values map[string]string) Config {
 // retains authentication only while the destination is unchanged. Secret values omitted from a
 // selected method, or sent back masked, are retained only for the same method and identity.
 // The caller owns the connection's storage and supplies the fields identifying its destination.
-func UpdateProperties(request *Authentication, stored []cmodels.Property, previousTarget, nextTarget []string,
-	supported []Type, normalizeUpdate, normalize func(Config) (Config, error),
-) ([]cmodels.Property, error) {
+func UpdateProperties(
+	request *tidservices.Authentication,
+	stored []providers.Property,
+	previousTarget, nextTarget []string,
+	supported []Type,
+	normalizeUpdate, normalize func(Config) (Config, error),
+) ([]providers.Property, error) {
 	current, err := FromProperties(stored)
 	if err != nil {
 		return nil, err
@@ -172,7 +177,7 @@ func UpdateProperties(request *Authentication, stored []cmodels.Property, previo
 		return ToProperties(Config{Type: TypeNone})
 	}
 
-	config := request.Config()
+	config := ConfigOf(request)
 	if normalizeUpdate != nil && config.Type == TypeAPIKey {
 		config, err = normalizeUpdate(config)
 		if err != nil {
@@ -199,7 +204,7 @@ func UpdateProperties(request *Authentication, stored []cmodels.Property, previo
 
 // AuthenticationFromProperties returns a response with every registered credential masked.
 // A secret is masked even if an older stored property was not marked secret.
-func AuthenticationFromProperties(properties []cmodels.Property) (Authentication, error) {
+func AuthenticationFromProperties(properties []providers.Property) (tidservices.Authentication, error) {
 	values := make(map[string]string, len(properties))
 	for _, property := range properties {
 		if !OwnsPropertyKey(property.GetName()) {
@@ -208,7 +213,7 @@ func AuthenticationFromProperties(properties []cmodels.Property) (Authentication
 		if property.GetName() == PropertyKeyType {
 			value, err := property.GetValue()
 			if err != nil {
-				return Authentication{}, err
+				return tidservices.Authentication{}, err
 			}
 			values[PropertyKeyType] = value
 		}
@@ -238,7 +243,7 @@ func AuthenticationFromProperties(properties []cmodels.Property) (Authentication
 		}
 		value, err := property.GetValue()
 		if err != nil {
-			return Authentication{}, err
+			return tidservices.Authentication{}, err
 		}
 		values[name] = value
 	}

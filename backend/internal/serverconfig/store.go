@@ -10,13 +10,14 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 )
 
 // serverConfigStoreInterface is the unified store contract. A read returns the section's layers; each
 // backing store fills the layers it owns (db → writable, file → readOnly, composite → both), and the
 // service derives the merged value. Writes target the writable layer; the file store rejects them.
 type serverConfigStoreInterface interface {
-	GetServerConfig(ctx context.Context, name ConfigName) (storeLayers, error)
+	GetServerConfig(ctx context.Context, name tidserverconfig.ConfigName) (storeLayers, error)
 	UpsertServerConfig(ctx context.Context, cfg ServerConfig) error
 	// ReplaceServerConfigIf writes the writable layer only while it still holds expected, as it was
 	// read, or, with expected nil, only while it is unset, and reports whether it wrote. Of two writes
@@ -52,7 +53,7 @@ func (s *serverConfigStore) getDBClient() (provider.DBClientInterface, error) {
 }
 
 // GetServerConfig returns the writable layer for a section, or an empty result when it is unset.
-func (s *serverConfigStore) GetServerConfig(ctx context.Context, name ConfigName) (storeLayers, error) {
+func (s *serverConfigStore) GetServerConfig(ctx context.Context, name tidserverconfig.ConfigName) (storeLayers, error) {
 	dbClient, err := s.getDBClient()
 	if err != nil {
 		return storeLayers{}, err

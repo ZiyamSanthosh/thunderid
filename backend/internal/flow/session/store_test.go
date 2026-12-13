@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	tidsession "github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
 )
 
@@ -36,11 +37,11 @@ func (s *StoreTestSuite) SetupTest() {
 	}
 }
 
-func (s *StoreTestSuite) sampleSession() Session {
+func (s *StoreTestSuite) sampleSession() tidsession.Session {
 	base := time.Date(2026, 6, 16, 10, 0, 0, 0, time.UTC)
-	return Session{
+	return tidsession.Session{
 		SessionID:       "sess-1",
-		Type:            TypeSSO,
+		Type:            tidsession.TypeSSO,
 		SubjectID:       "user-1",
 		FlowID:          "flow-1",
 		FlowVersion:     2,
@@ -51,11 +52,11 @@ func (s *StoreTestSuite) sampleSession() Session {
 		LastActiveAt:    base,
 		// IdleExpiresAt left zero on purpose to exercise the nullable path.
 		AbsoluteExpiresAt: base.Add(8 * time.Hour),
-		Properties: SessionProperties{
+		Properties: tidsession.SessionProperties{
 			UserAgent:    "Mozilla/5.0 (Macintosh) Chrome/140.0",
 			LastActiveIP: "203.0.113.24",
 		},
-		State:   StateActive,
+		State:   tidsession.StateActive,
 		Version: 1,
 	}
 }
@@ -74,7 +75,7 @@ func (s *StoreTestSuite) TestCreate_Success() {
 
 	s.mockDBProvider.On("GetRuntimePersistentDBClient").Return(s.mockDBClient, nil)
 	s.mockDBClient.On("ExecuteContext", context.Background(), queryCreateSession,
-		sess.SessionID, string(TypeSSO), sess.SubjectID, sess.FlowID, sess.FlowVersion,
+		sess.SessionID, string(tidsession.TypeSSO), sess.SubjectID, sess.FlowID, sess.FlowVersion,
 		sess.FlowExecutionID, sess.HandleID,
 		sess.AuthenticatedAt, sess.CreatedAt, sess.LastActiveAt,
 		nil, sess.AbsoluteExpiresAt, sampleProperties,
@@ -93,7 +94,7 @@ func (s *StoreTestSuite) TestCreate_DBError() {
 
 	s.mockDBProvider.On("GetRuntimePersistentDBClient").Return(s.mockDBClient, nil)
 	s.mockDBClient.On("ExecuteContext", context.Background(), queryCreateSession,
-		sess.SessionID, string(TypeSSO), sess.SubjectID, sess.FlowID, sess.FlowVersion,
+		sess.SessionID, string(tidsession.TypeSSO), sess.SubjectID, sess.FlowID, sess.FlowVersion,
 		sess.FlowExecutionID, sess.HandleID,
 		sess.AuthenticatedAt, sess.CreatedAt, sess.LastActiveAt,
 		nil, sess.AbsoluteExpiresAt, sampleProperties,
@@ -141,7 +142,7 @@ func (s *StoreTestSuite) TestGetByHandle_Hit() {
 	s.Equal("flow-1", got.FlowID)
 	s.Equal(2, got.FlowVersion)
 	s.Equal("handle-abc", got.HandleID)
-	s.Equal(StateActive, got.State)
+	s.Equal(tidsession.StateActive, got.State)
 	s.Equal(3, got.Version)
 	s.True(got.AbsoluteExpiresAt.Equal(base.Add(8 * time.Hour)))
 	s.True(got.IdleExpiresAt.IsZero())
@@ -162,7 +163,7 @@ func (s *StoreTestSuite) TestBuildSessionFromRow_Properties() {
 
 	got, err := buildSessionFromRow(row(nil))
 	s.Require().NoError(err)
-	s.Equal(SessionProperties{}, got.Properties, "a session recorded without properties has none")
+	s.Equal(tidsession.SessionProperties{}, got.Properties, "a session recorded without properties has none")
 
 	got, err = buildSessionFromRow(row(sampleProperties))
 	s.Require().NoError(err)
@@ -170,7 +171,7 @@ func (s *StoreTestSuite) TestBuildSessionFromRow_Properties() {
 
 	got, err = buildSessionFromRow(row("{not json"))
 	s.Require().NoError(err, "unreadable properties don't fail the session load")
-	s.Equal(SessionProperties{}, got.Properties)
+	s.Equal(tidsession.SessionProperties{}, got.Properties)
 }
 
 func (s *StoreTestSuite) TestGetByHandle_Miss() {
@@ -247,7 +248,7 @@ func (s *StoreTestSuite) TestGetByID_Hit() {
 	s.NoError(err)
 	s.Require().NotNil(got)
 	s.Equal("sess-1", got.SessionID)
-	s.Equal(TypeDirect, got.Type)
+	s.Equal(tidsession.TypeDirect, got.Type)
 	s.Equal(base.Add(2*time.Hour), got.IdleExpiresAt)
 	s.Equal(base.Add(8*time.Hour), got.AbsoluteExpiresAt)
 }
@@ -343,7 +344,13 @@ func (s *StoreTestSuite) TestTouchAuthenticatedAt_NoRowsIsNotAnError() {
 		authAt, authAt, nil, authAt, sess.SessionID, testDeploymentID).
 		Return(int64(0), nil)
 
-	err := s.store.TouchAuthenticatedAt(context.Background(), sess.SessionID, authAt, authAt, SessionProperties{})
+	err := s.store.TouchAuthenticatedAt(
+		context.Background(),
+		sess.SessionID,
+		authAt,
+		authAt,
+		tidsession.SessionProperties{},
+	)
 
 	s.NoError(err, "a vanished session must not fail the refresh")
 	s.mockDBClient.AssertExpectations(s.T())
@@ -371,9 +378,17 @@ func (s *StoreTestSuite) TestTouchAuthenticatedAt_IsMonotonic() {
 		Return(int64(0), nil)
 
 	s.Require().NoError(s.store.TouchAuthenticatedAt(context.Background(), sess.SessionID, newer, newer,
-		SessionProperties{}))
-	s.NoError(s.store.TouchAuthenticatedAt(context.Background(), sess.SessionID, older, older, SessionProperties{}),
-		"an out-of-order touch that changes nothing is still a success")
+		tidsession.SessionProperties{}))
+	s.NoError(
+		s.store.TouchAuthenticatedAt(
+			context.Background(),
+			sess.SessionID,
+			older,
+			older,
+			tidsession.SessionProperties{},
+		),
+		"an out-of-order touch that changes nothing is still a success",
+	)
 
 	s.mockDBClient.AssertExpectations(s.T())
 }
@@ -396,7 +411,13 @@ func (s *StoreTestSuite) TestTouchAuthenticatedAt_ExecuteError() {
 		authAt, authAt, nil, authAt, sess.SessionID, testDeploymentID).
 		Return(int64(0), errors.New("db down"))
 
-	err := s.store.TouchAuthenticatedAt(context.Background(), sess.SessionID, authAt, authAt, SessionProperties{})
+	err := s.store.TouchAuthenticatedAt(
+		context.Background(),
+		sess.SessionID,
+		authAt,
+		authAt,
+		tidsession.SessionProperties{},
+	)
 
 	s.Error(err)
 	s.mockDBClient.AssertExpectations(s.T())
@@ -418,7 +439,7 @@ func (s *StoreTestSuite) TestSlideIdleDeadline_Success() {
 
 	s.mockDBProvider.On("GetRuntimePersistentDBClient").Return(s.mockDBClient, nil)
 	s.mockDBClient.On("ExecuteContext", context.Background(), querySlideIdleDeadline,
-		now, idleAt, "sess-1", string(StateActive), cutoff, activeAfter, createdAfter, testDeploymentID).
+		now, idleAt, "sess-1", string(tidsession.StateActive), cutoff, activeAfter, createdAfter, testDeploymentID).
 		Return(int64(1), nil)
 
 	err := s.store.SlideIdleDeadline(context.Background(), "sess-1", idleSlide{
@@ -436,7 +457,7 @@ func (s *StoreTestSuite) TestSlideIdleDeadline_NoRowsIsNotAnError() {
 
 	s.mockDBProvider.On("GetRuntimePersistentDBClient").Return(s.mockDBClient, nil)
 	s.mockDBClient.On("ExecuteContext", context.Background(), querySlideIdleDeadline,
-		now, now, "sess-1", string(StateActive), now, now, now, testDeploymentID).
+		now, now, "sess-1", string(tidsession.StateActive), now, now, now, testDeploymentID).
 		Return(int64(0), nil)
 
 	s.NoError(s.store.SlideIdleDeadline(context.Background(), "sess-1", slideAllAt(now)))
@@ -447,7 +468,7 @@ func (s *StoreTestSuite) TestSlideIdleDeadline_ExecuteError() {
 
 	s.mockDBProvider.On("GetRuntimePersistentDBClient").Return(s.mockDBClient, nil)
 	s.mockDBClient.On("ExecuteContext", context.Background(), querySlideIdleDeadline,
-		now, now, "sess-1", string(StateActive), now, now, now, testDeploymentID).
+		now, now, "sess-1", string(tidsession.StateActive), now, now, now, testDeploymentID).
 		Return(int64(0), errors.New("db down"))
 
 	s.Error(s.store.SlideIdleDeadline(context.Background(), "sess-1", slideAllAt(now)))
@@ -696,12 +717,12 @@ func (s *StoreTestSuite) TestDeleteSession_PropagatesTheError() {
 // A direct session stores NULL for the flow execution and handle it doesn't have.
 func (s *StoreTestSuite) TestCreate_DirectSession() {
 	sess := s.sampleSession()
-	sess.Type = TypeDirect
+	sess.Type = tidsession.TypeDirect
 	sess.FlowExecutionID = ""
 	sess.HandleID = ""
 	s.mockDBProvider.On("GetRuntimePersistentDBClient").Return(s.mockDBClient, nil)
 	s.mockDBClient.On("ExecuteContext", context.Background(), queryCreateSession,
-		sess.SessionID, string(TypeDirect), sess.SubjectID, sess.FlowID, sess.FlowVersion,
+		sess.SessionID, string(tidsession.TypeDirect), sess.SubjectID, sess.FlowID, sess.FlowVersion,
 		nil, nil,
 		sess.AuthenticatedAt, sess.CreatedAt, sess.LastActiveAt,
 		nil, sess.AbsoluteExpiresAt, sampleProperties,
@@ -723,7 +744,7 @@ func (s *StoreTestSuite) TestBuildSessionFromRow_DirectSession() {
 	})
 
 	s.Require().NoError(err)
-	s.Equal(TypeDirect, got.Type)
+	s.Equal(tidsession.TypeDirect, got.Type)
 	s.Empty(got.FlowExecutionID)
 	s.Empty(got.HandleID)
 	s.Equal(2, got.FlowVersion)
@@ -754,7 +775,7 @@ func (s *StoreTestSuite) TestListLiveBySubject() {
 	s.Require().Len(got, 2)
 	s.Equal("sess-2", got[0].SessionID, "the query's order is kept")
 	s.Equal("sess-1", got[1].SessionID)
-	s.Equal(TypeSSO, got[0].Type)
+	s.Equal(tidsession.TypeSSO, got[0].Type)
 	s.mockDBClient.AssertExpectations(s.T())
 }
 

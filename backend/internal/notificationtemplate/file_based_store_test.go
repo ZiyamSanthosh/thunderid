@@ -12,6 +12,7 @@ import (
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 )
 
 // newTestFileStore creates a file store over an isolated in-memory backing store for tests.
@@ -39,22 +40,24 @@ func (s *FileBasedStoreTestSuite) SetupTest() {
 func (s *FileBasedStoreTestSuite) TestReadsBackWhatWasDeclared() {
 	loadDeclared(s.T(), s.fileStore, declaredEmailYAML)
 
-	got, err := s.fileStore.GetTemplateByHandle(s.ctx, ChannelTypeEmail, "welcome")
+	got, err := s.fileStore.GetTemplateByHandle(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "welcome")
 	s.Require().NoError(err)
 	s.Require().Equal("Welcome", got.DisplayName)
 	s.Require().Equal("Hi", got.Content.Subject)
 
-	exists, _ := s.fileStore.IsHandleExists(s.ctx, ChannelTypeEmail, "welcome")
+	exists, _ := s.fileStore.IsHandleExists(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "welcome")
 	s.Require().True(exists)
 
-	_, err = s.fileStore.GetTemplate(s.ctx, ChannelTypeSMS, got.ID)
+	_, err = s.fileStore.GetTemplate(s.ctx, tidnotificationtemplate.ChannelTypeSMS, got.ID)
 	s.Require().True(errors.Is(err, errTemplateNotFound), "expected not found for the wrong channel")
 }
 
 func (s *FileBasedStoreTestSuite) TestRefusesWrites() {
 	s.Require().True(errors.Is(s.fileStore.CreateTemplate(s.ctx, templateDAO{}), errDeclarativeTemplate))
 	s.Require().True(errors.Is(s.fileStore.UpdateTemplate(s.ctx, templateDAO{}), errDeclarativeTemplate))
-	s.Require().True(errors.Is(s.fileStore.DeleteTemplate(s.ctx, ChannelTypeEmail, "x"), errDeclarativeTemplate))
+	s.Require().
+		True(errors.Is(s.fileStore.DeleteTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "x"),
+			errDeclarativeTemplate))
 }
 
 // TestDeclaredTemplateIsFlaggedReadOnly verifies put marks every declared template read-only, so the
@@ -62,15 +65,15 @@ func (s *FileBasedStoreTestSuite) TestRefusesWrites() {
 func (s *FileBasedStoreTestSuite) TestDeclaredTemplateIsFlaggedReadOnly() {
 	loadDeclared(s.T(), s.fileStore, declaredEmailYAML)
 
-	byHandle, err := s.fileStore.GetTemplateByHandle(s.ctx, ChannelTypeEmail, "welcome")
+	byHandle, err := s.fileStore.GetTemplateByHandle(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "welcome")
 	s.Require().NoError(err)
 	s.Require().True(byHandle.IsReadOnly, "a declared template read by handle must be read-only")
 
-	byID, err := s.fileStore.GetTemplate(s.ctx, ChannelTypeEmail, byHandle.ID)
+	byID, err := s.fileStore.GetTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, byHandle.ID)
 	s.Require().NoError(err)
 	s.Require().True(byID.IsReadOnly, "a declared template read by id must be read-only")
 
-	listed, err := s.fileStore.ListTemplates(s.ctx, ChannelTypeEmail, 100, 0)
+	listed, err := s.fileStore.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 100, 0)
 	s.Require().NoError(err)
 	s.Require().Len(listed, 1)
 	s.Require().True(listed[0].IsReadOnly, "a declared template in a listing must be read-only")
@@ -94,11 +97,11 @@ func (s *FileBasedStoreTestSuite) TestListByChannelOrdersByHandleAndFiltersChann
 	loadDeclared(s.T(), s.fileStore, declaredAlphaYAML)
 	loadDeclared(s.T(), s.fileStore, declaredSMSYAML)
 
-	email, err := s.fileStore.ListTemplates(s.ctx, ChannelTypeEmail, 100, 0)
+	email, err := s.fileStore.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 100, 0)
 	s.Require().NoError(err)
 	s.Require().Equal([]string{"alpha", "zebra"}, handlesOf(email))
 
-	sms, err := s.fileStore.ListTemplates(s.ctx, ChannelTypeSMS, 100, 0)
+	sms, err := s.fileStore.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeSMS, 100, 0)
 	s.Require().NoError(err)
 	s.Require().Equal([]string{"otp"}, handlesOf(sms))
 }
@@ -109,17 +112,17 @@ func (s *FileBasedStoreTestSuite) TestListTemplatesPagination() {
 	loadDeclared(s.T(), s.fileStore, declaredZebraYAML)
 	loadDeclared(s.T(), s.fileStore, declaredAlphaYAML)
 
-	first, err := s.fileStore.ListTemplates(s.ctx, ChannelTypeEmail, 1, 0)
+	first, err := s.fileStore.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 1, 0)
 	s.Require().NoError(err)
 	s.Require().Equal([]string{"alpha"}, handlesOf(first))
 
 	// limit runs past the end: the window is clamped to what remains.
-	last, err := s.fileStore.ListTemplates(s.ctx, ChannelTypeEmail, 10, 1)
+	last, err := s.fileStore.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 10, 1)
 	s.Require().NoError(err)
 	s.Require().Equal([]string{"zebra"}, handlesOf(last))
 
 	// offset past the end returns an empty (non-nil) page.
-	beyond, err := s.fileStore.ListTemplates(s.ctx, ChannelTypeEmail, 10, 5)
+	beyond, err := s.fileStore.ListTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail, 10, 5)
 	s.Require().NoError(err)
 	s.Require().Empty(beyond)
 }
@@ -129,11 +132,11 @@ func (s *FileBasedStoreTestSuite) TestCountTemplatesByChannel() {
 	loadDeclared(s.T(), s.fileStore, declaredAlphaYAML)
 	loadDeclared(s.T(), s.fileStore, declaredSMSYAML)
 
-	emailCount, err := s.fileStore.CountTemplates(s.ctx, ChannelTypeEmail)
+	emailCount, err := s.fileStore.CountTemplates(s.ctx, tidnotificationtemplate.ChannelTypeEmail)
 	s.Require().NoError(err)
 	s.Require().Equal(1, emailCount)
 
-	smsCount, err := s.fileStore.CountTemplates(s.ctx, ChannelTypeSMS)
+	smsCount, err := s.fileStore.CountTemplates(s.ctx, tidnotificationtemplate.ChannelTypeSMS)
 	s.Require().NoError(err)
 	s.Require().Equal(1, smsCount)
 }
@@ -143,18 +146,18 @@ func (s *FileBasedStoreTestSuite) TestCountTemplatesByChannel() {
 func (s *FileBasedStoreTestSuite) TestLookupsMissOnUnknownKeys() {
 	loadDeclared(s.T(), s.fileStore, declaredAlphaYAML)
 
-	_, err := s.fileStore.GetTemplate(s.ctx, ChannelTypeEmail, "no-such-id")
+	_, err := s.fileStore.GetTemplate(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "no-such-id")
 	s.Require().True(errors.Is(err, errTemplateNotFound))
 
-	_, err = s.fileStore.GetTemplateByHandle(s.ctx, ChannelTypeEmail, "no-such-handle")
+	_, err = s.fileStore.GetTemplateByHandle(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "no-such-handle")
 	s.Require().True(errors.Is(err, errTemplateNotFound))
 
-	exists, err := s.fileStore.IsHandleExists(s.ctx, ChannelTypeEmail, "no-such-handle")
+	exists, err := s.fileStore.IsHandleExists(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "no-such-handle")
 	s.Require().NoError(err)
 	s.Require().False(exists)
 
 	// A declared handle checked against the wrong channel does not match.
-	exists, err = s.fileStore.IsHandleExists(s.ctx, ChannelTypeSMS, "alpha")
+	exists, err = s.fileStore.IsHandleExists(s.ctx, tidnotificationtemplate.ChannelTypeSMS, "alpha")
 	s.Require().NoError(err)
 	s.Require().False(exists)
 }
@@ -181,23 +184,29 @@ func (s *FileBasedStoreTestSuite) TestListTemplatesByOUIDs() {
 	loadDeclared(s.T(), s.fileStore, declaredSMSYAML)
 	ouID := testDeclaredOUID
 
-	all, err := s.fileStore.ListTemplatesByOUIDs(s.ctx, ChannelTypeEmail, []string{ouID}, 10, 0)
+	all, err := s.fileStore.ListTemplatesByOUIDs(s.ctx, tidnotificationtemplate.ChannelTypeEmail, []string{ouID}, 10, 0)
 	s.Require().NoError(err)
 	s.Require().Equal([]string{"alpha", "zebra"}, handlesOf(all))
 
-	page, err := s.fileStore.ListTemplatesByOUIDs(s.ctx, ChannelTypeEmail, []string{ouID}, 1, 1)
+	page, err := s.fileStore.ListTemplatesByOUIDs(s.ctx, tidnotificationtemplate.ChannelTypeEmail, []string{ouID}, 1, 1)
 	s.Require().NoError(err)
 	s.Require().Equal([]string{"zebra"}, handlesOf(page))
 
-	beyond, err := s.fileStore.ListTemplatesByOUIDs(s.ctx, ChannelTypeEmail, []string{ouID}, 10, 5)
+	beyond, err := s.fileStore.ListTemplatesByOUIDs(
+		s.ctx,
+		tidnotificationtemplate.ChannelTypeEmail,
+		[]string{ouID},
+		10,
+		5,
+	)
 	s.Require().NoError(err)
 	s.Require().Empty(beyond)
 
-	count, err := s.fileStore.CountTemplatesByOUIDs(s.ctx, ChannelTypeEmail, []string{ouID})
+	count, err := s.fileStore.CountTemplatesByOUIDs(s.ctx, tidnotificationtemplate.ChannelTypeEmail, []string{ouID})
 	s.Require().NoError(err)
 	s.Require().Equal(2, count)
 
-	count, err = s.fileStore.CountTemplatesByOUIDs(s.ctx, ChannelTypeEmail,
+	count, err = s.fileStore.CountTemplatesByOUIDs(s.ctx, tidnotificationtemplate.ChannelTypeEmail,
 		[]string{"01900000-0000-7000-8000-000000000002"})
 	s.Require().NoError(err)
 	s.Require().Equal(1, count)
@@ -220,20 +229,20 @@ func (s *FileBasedStoreTestSuite) TestListTemplatesByProject() {
 	loadDeclared(s.T(), s.fileStore, declaredAlphaYAML)
 	loadDeclared(s.T(), s.fileStore, declaredInProjectYAML)
 
-	list, err := s.fileStore.ListTemplatesByProject(s.ctx, ChannelTypeEmail, "proj-1", 10, 0)
+	list, err := s.fileStore.ListTemplatesByProject(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "proj-1", 10, 0)
 	s.Require().NoError(err)
 	s.Require().Equal([]string{"plum"}, handlesOf(list))
 	s.Require().Equal("proj-1", list[0].ProjectID)
 
-	beyond, err := s.fileStore.ListTemplatesByProject(s.ctx, ChannelTypeEmail, "proj-1", 10, 5)
+	beyond, err := s.fileStore.ListTemplatesByProject(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "proj-1", 10, 5)
 	s.Require().NoError(err)
 	s.Require().Empty(beyond)
 
-	count, err := s.fileStore.CountTemplatesByProject(s.ctx, ChannelTypeEmail, "proj-1")
+	count, err := s.fileStore.CountTemplatesByProject(s.ctx, tidnotificationtemplate.ChannelTypeEmail, "proj-1")
 	s.Require().NoError(err)
 	s.Require().Equal(1, count)
 
-	count, err = s.fileStore.CountTemplatesByProject(s.ctx, ChannelTypeSMS, "proj-1")
+	count, err = s.fileStore.CountTemplatesByProject(s.ctx, tidnotificationtemplate.ChannelTypeSMS, "proj-1")
 	s.Require().NoError(err)
 	s.Require().Zero(count)
 }

@@ -6,6 +6,7 @@ package outboundauth
 import (
 	"slices"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	i18nmgt "github.com/thunder-id/thunderid/internal/system/i18n/mgt"
@@ -143,7 +144,7 @@ func nonCredentialFieldKeys() []string {
 // SecretVariablePaths returns the template variable path of each credential an authentication holds, under
 // prefix. The paths follow the registered method rather than a fixed list, so a new method needs no change
 // to its callers. An empty credential has nothing to export and is left out.
-func SecretVariablePaths(auth *Authentication, prefix string) []string {
+func SecretVariablePaths(auth *tidservices.Authentication, prefix string) []string {
 	if auth == nil {
 		return nil
 	}

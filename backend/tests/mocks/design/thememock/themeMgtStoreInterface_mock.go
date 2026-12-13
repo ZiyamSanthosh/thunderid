@@ -9,6 +9,7 @@ import (
 
 	mock "github.com/stretchr/testify/mock"
 	"github.com/thunder-id/thunderid/internal/design/theme/mgt"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 )
 
 // newThemeMgtStoreInterfaceMock creates a new instance of themeMgtStoreInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -168,22 +169,22 @@ func (_c *themeMgtStoreInterfaceMock_DeleteTheme_Call) RunAndReturn(run func(ctx
 }
 
 // GetTheme provides a mock function for the type themeMgtStoreInterfaceMock
-func (_mock *themeMgtStoreInterfaceMock) GetTheme(ctx context.Context, id string) (thememgt.Theme, error) {
+func (_mock *themeMgtStoreInterfaceMock) GetTheme(ctx context.Context, id string) (theme.Theme, error) {
 	ret := _mock.Called(ctx, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetTheme")
 	}
 
-	var r0 thememgt.Theme
+	var r0 theme.Theme
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (thememgt.Theme, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (theme.Theme, error)); ok {
 		return returnFunc(ctx, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) thememgt.Theme); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) theme.Theme); ok {
 		r0 = returnFunc(ctx, id)
 	} else {
-		r0 = ret.Get(0).(thememgt.Theme)
+		r0 = ret.Get(0).(theme.Theme)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
 		r1 = returnFunc(ctx, id)
@@ -223,34 +224,34 @@ func (_c *themeMgtStoreInterfaceMock_GetTheme_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *themeMgtStoreInterfaceMock_GetTheme_Call) Return(theme thememgt.Theme, err error) *themeMgtStoreInterfaceMock_GetTheme_Call {
-	_c.Call.Return(theme, err)
+func (_c *themeMgtStoreInterfaceMock_GetTheme_Call) Return(theme1 theme.Theme, err error) *themeMgtStoreInterfaceMock_GetTheme_Call {
+	_c.Call.Return(theme1, err)
 	return _c
 }
 
-func (_c *themeMgtStoreInterfaceMock_GetTheme_Call) RunAndReturn(run func(ctx context.Context, id string) (thememgt.Theme, error)) *themeMgtStoreInterfaceMock_GetTheme_Call {
+func (_c *themeMgtStoreInterfaceMock_GetTheme_Call) RunAndReturn(run func(ctx context.Context, id string) (theme.Theme, error)) *themeMgtStoreInterfaceMock_GetTheme_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetThemeList provides a mock function for the type themeMgtStoreInterfaceMock
-func (_mock *themeMgtStoreInterfaceMock) GetThemeList(ctx context.Context, limit int, offset int) ([]thememgt.Theme, error) {
+func (_mock *themeMgtStoreInterfaceMock) GetThemeList(ctx context.Context, limit int, offset int) ([]theme.Theme, error) {
 	ret := _mock.Called(ctx, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetThemeList")
 	}
 
-	var r0 []thememgt.Theme
+	var r0 []theme.Theme
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int) ([]thememgt.Theme, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int) ([]theme.Theme, error)); ok {
 		return returnFunc(ctx, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int) []thememgt.Theme); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int) []theme.Theme); ok {
 		r0 = returnFunc(ctx, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]thememgt.Theme)
+			r0 = ret.Get(0).([]theme.Theme)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, int, int) error); ok {
@@ -297,34 +298,34 @@ func (_c *themeMgtStoreInterfaceMock_GetThemeList_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *themeMgtStoreInterfaceMock_GetThemeList_Call) Return(themes []thememgt.Theme, err error) *themeMgtStoreInterfaceMock_GetThemeList_Call {
+func (_c *themeMgtStoreInterfaceMock_GetThemeList_Call) Return(themes []theme.Theme, err error) *themeMgtStoreInterfaceMock_GetThemeList_Call {
 	_c.Call.Return(themes, err)
 	return _c
 }
 
-func (_c *themeMgtStoreInterfaceMock_GetThemeList_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int) ([]thememgt.Theme, error)) *themeMgtStoreInterfaceMock_GetThemeList_Call {
+func (_c *themeMgtStoreInterfaceMock_GetThemeList_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int) ([]theme.Theme, error)) *themeMgtStoreInterfaceMock_GetThemeList_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetThemeListByProject provides a mock function for the type themeMgtStoreInterfaceMock
-func (_mock *themeMgtStoreInterfaceMock) GetThemeListByProject(ctx context.Context, projectID string, limit int, offset int) ([]thememgt.Theme, error) {
+func (_mock *themeMgtStoreInterfaceMock) GetThemeListByProject(ctx context.Context, projectID string, limit int, offset int) ([]theme.Theme, error) {
 	ret := _mock.Called(ctx, projectID, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetThemeListByProject")
 	}
 
-	var r0 []thememgt.Theme
+	var r0 []theme.Theme
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]thememgt.Theme, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]theme.Theme, error)); ok {
 		return returnFunc(ctx, projectID, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []thememgt.Theme); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []theme.Theme); ok {
 		r0 = returnFunc(ctx, projectID, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]thememgt.Theme)
+			r0 = ret.Get(0).([]theme.Theme)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) error); ok {
@@ -377,12 +378,12 @@ func (_c *themeMgtStoreInterfaceMock_GetThemeListByProject_Call) Run(run func(ct
 	return _c
 }
 
-func (_c *themeMgtStoreInterfaceMock_GetThemeListByProject_Call) Return(themes []thememgt.Theme, err error) *themeMgtStoreInterfaceMock_GetThemeListByProject_Call {
+func (_c *themeMgtStoreInterfaceMock_GetThemeListByProject_Call) Return(themes []theme.Theme, err error) *themeMgtStoreInterfaceMock_GetThemeListByProject_Call {
 	_c.Call.Return(themes, err)
 	return _c
 }
 
-func (_c *themeMgtStoreInterfaceMock_GetThemeListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, limit int, offset int) ([]thememgt.Theme, error)) *themeMgtStoreInterfaceMock_GetThemeListByProject_Call {
+func (_c *themeMgtStoreInterfaceMock_GetThemeListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, limit int, offset int) ([]theme.Theme, error)) *themeMgtStoreInterfaceMock_GetThemeListByProject_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -709,16 +710,16 @@ func (_c *themeMgtStoreInterfaceMock_IsThemeHandleConflict_Call) RunAndReturn(ru
 }
 
 // UpdateTheme provides a mock function for the type themeMgtStoreInterfaceMock
-func (_mock *themeMgtStoreInterfaceMock) UpdateTheme(ctx context.Context, id string, theme thememgt.UpdateThemeRequest) error {
-	ret := _mock.Called(ctx, id, theme)
+func (_mock *themeMgtStoreInterfaceMock) UpdateTheme(ctx context.Context, id string, theme1 theme.UpdateThemeRequest) error {
+	ret := _mock.Called(ctx, id, theme1)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateTheme")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, thememgt.UpdateThemeRequest) error); ok {
-		r0 = returnFunc(ctx, id, theme)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, theme.UpdateThemeRequest) error); ok {
+		r0 = returnFunc(ctx, id, theme1)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -733,12 +734,12 @@ type themeMgtStoreInterfaceMock_UpdateTheme_Call struct {
 // UpdateTheme is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id string
-//   - theme thememgt.UpdateThemeRequest
-func (_e *themeMgtStoreInterfaceMock_Expecter) UpdateTheme(ctx any, id any, theme any) *themeMgtStoreInterfaceMock_UpdateTheme_Call {
-	return &themeMgtStoreInterfaceMock_UpdateTheme_Call{Call: _e.mock.On("UpdateTheme", ctx, id, theme)}
+//   - theme1 theme.UpdateThemeRequest
+func (_e *themeMgtStoreInterfaceMock_Expecter) UpdateTheme(ctx any, id any, theme1 any) *themeMgtStoreInterfaceMock_UpdateTheme_Call {
+	return &themeMgtStoreInterfaceMock_UpdateTheme_Call{Call: _e.mock.On("UpdateTheme", ctx, id, theme1)}
 }
 
-func (_c *themeMgtStoreInterfaceMock_UpdateTheme_Call) Run(run func(ctx context.Context, id string, theme thememgt.UpdateThemeRequest)) *themeMgtStoreInterfaceMock_UpdateTheme_Call {
+func (_c *themeMgtStoreInterfaceMock_UpdateTheme_Call) Run(run func(ctx context.Context, id string, theme1 theme.UpdateThemeRequest)) *themeMgtStoreInterfaceMock_UpdateTheme_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -748,9 +749,9 @@ func (_c *themeMgtStoreInterfaceMock_UpdateTheme_Call) Run(run func(ctx context.
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 thememgt.UpdateThemeRequest
+		var arg2 theme.UpdateThemeRequest
 		if args[2] != nil {
-			arg2 = args[2].(thememgt.UpdateThemeRequest)
+			arg2 = args[2].(theme.UpdateThemeRequest)
 		}
 		run(
 			arg0,
@@ -766,7 +767,7 @@ func (_c *themeMgtStoreInterfaceMock_UpdateTheme_Call) Return(err error) *themeM
 	return _c
 }
 
-func (_c *themeMgtStoreInterfaceMock_UpdateTheme_Call) RunAndReturn(run func(ctx context.Context, id string, theme thememgt.UpdateThemeRequest) error) *themeMgtStoreInterfaceMock_UpdateTheme_Call {
+func (_c *themeMgtStoreInterfaceMock_UpdateTheme_Call) RunAndReturn(run func(ctx context.Context, id string, theme1 theme.UpdateThemeRequest) error) *themeMgtStoreInterfaceMock_UpdateTheme_Call {
 	_c.Call.Return(run)
 	return _c
 }

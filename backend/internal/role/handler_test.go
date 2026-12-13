@@ -14,6 +14,9 @@ import (
 	"strings"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/mock"
@@ -21,7 +24,6 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/error/apierror"
-	"github.com/thunder-id/thunderid/internal/system/utils"
 )
 
 type RoleHandlerTestSuite struct {
@@ -43,15 +45,15 @@ func (suite *RoleHandlerTestSuite) SetupTest() {
 
 // HandleRoleListRequest Tests
 func (suite *RoleHandlerTestSuite) TestHandleRoleListRequest_Success() {
-	expectedResponse := &RoleList{
+	expectedResponse := &tidrole.RoleList{
 		TotalResults: 2,
 		StartIndex:   1,
 		Count:        2,
-		Roles: []Role{
+		Roles: []tidrole.Role{
 			{ID: "role1", Name: "Admin"},
 			{ID: "role2", Name: "User"},
 		},
-		Links: []utils.Link{},
+		Links: []tidservices.Link{},
 	}
 
 	suite.mockService.On("GetRoleList", mock.Anything, 10, 0, mock.Anything).Return(expectedResponse, nil)
@@ -73,9 +75,9 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleListRequest_Success() {
 // An organization unit filter reaches the service, and each role says whether that unit owns it.
 func (suite *RoleHandlerTestSuite) TestHandleRoleListRequest_OUFilter() {
 	suite.mockService.On("GetRoleList", mock.Anything, 10, 0, map[string]interface{}{"ouId": "ou-child"}).
-		Return(&RoleList{TotalResults: 1, StartIndex: 1, Count: 1, Roles: []Role{
+		Return(&tidrole.RoleList{TotalResults: 1, StartIndex: 1, Count: 1, Roles: []tidrole.Role{
 			{ID: "role1", OUID: "ou-child", IsReadOnly: true, IsOwnedByOU: false},
-		}, Links: []utils.Link{}}, nil)
+		}, Links: []tidservices.Link{}}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, `/roles?limit=10&offset=0&filter=ouId+eq+%22ou-child%22`, nil)
 	w := httptest.NewRecorder()
@@ -103,7 +105,7 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleListRequest_MalformedFilter() {
 // The ouId query parameter reads the role as that organization unit sees it.
 func (suite *RoleHandlerTestSuite) TestHandleRoleGetRequest_InOU() {
 	suite.mockService.On("GetRoleInOU", mock.Anything, "role1", "ou-child").
-		Return(&RoleWithPermissions{ID: "role1", OUID: "ou-child", IsOwnedByOU: false}, nil).Once()
+		Return(&tidrole.RoleWithPermissions{ID: "role1", OUID: "ou-child", IsOwnedByOU: false}, nil).Once()
 	suite.mockService.On("GetRoleInOU", mock.Anything, "role1", "stranger").
 		Return(nil, &ErrorRoleNotSharedToOU).Once()
 
@@ -124,9 +126,10 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleGetRequest_InOU() {
 // Assignments are listed across organization units unless a filter names one.
 func (suite *RoleHandlerTestSuite) TestHandleRoleAssignmentsGetRequest_OUFilter() {
 	suite.mockAssignmentService.On("GetRoleAssignments", mock.Anything, "role1", "ou-child", 30, 0, false).
-		Return(&AssignmentList{TotalResults: 1, StartIndex: 1, Count: 1, Assignments: []RoleAssignmentWithDisplay{
-			{ID: "user1", Type: AssigneeTypeUser, OUID: "ou-child"},
-		}}, nil)
+		Return(&tidrole.AssignmentList{TotalResults: 1, StartIndex: 1, Count: 1,
+			Assignments: []tidrole.RoleAssignmentWithDisplay{
+				{ID: "user1", Type: tidrole.AssigneeTypeUser, OUID: "ou-child"},
+			}}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, `/roles/role1/assignments?filter=ouId+eq+%22ou-child%22`, nil)
 	req.SetPathValue("id", "role1")
@@ -150,10 +153,11 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleAssignmentsGetRequest_OUFilter(
 // An assignment a sharing policy mandates is read-only, and a direct one omits the flag.
 func (suite *RoleHandlerTestSuite) TestHandleRoleAssignmentsGetRequest_MarksMandatedAssignmentsReadOnly() {
 	suite.mockAssignmentService.On("GetRoleAssignments", mock.Anything, "role1", "", 30, 0, false).
-		Return(&AssignmentList{TotalResults: 2, StartIndex: 1, Count: 2, Assignments: []RoleAssignmentWithDisplay{
-			{ID: "user1", Type: AssigneeTypeUser, OUID: "ou-child"},
-			{ID: "user1", Type: AssigneeTypeUser, OUID: "ou-child", PolicyID: "policy-1"},
-		}}, nil)
+		Return(&tidrole.AssignmentList{TotalResults: 2, StartIndex: 1, Count: 2,
+			Assignments: []tidrole.RoleAssignmentWithDisplay{
+				{ID: "user1", Type: tidrole.AssigneeTypeUser, OUID: "ou-child"},
+				{ID: "user1", Type: tidrole.AssigneeTypeUser, OUID: "ou-child", PolicyID: "policy-1"},
+			}}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/roles/role1/assignments", nil)
 	req.SetPathValue("id", "role1")
@@ -173,7 +177,7 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleAssignmentsGetRequest_MarksMand
 // The body's ouId names the organization unit the assignments are made in or taken from.
 func (suite *RoleHandlerTestSuite) TestHandleRoleAssignmentsRequest_InOU() {
 	body := `{"ouId":"ou-child","assignments":[{"id":"user1","type":"user"}]}`
-	assignments := []RoleAssignment{{ID: "user1", Type: AssigneeTypeUser}}
+	assignments := []tidrole.RoleAssignment{{ID: "user1", Type: tidrole.AssigneeTypeUser}}
 	suite.mockAssignmentService.On("AddAssignments", mock.Anything, "role1", "ou-child", assignments).
 		Return(&ErrorAssigneeNotInOU).Once()
 	suite.mockAssignmentService.On("RemoveAssignments", mock.Anything, "role1", "ou-child", assignments).
@@ -194,12 +198,12 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleAssignmentsRequest_InOU() {
 }
 
 func (suite *RoleHandlerTestSuite) TestHandleRoleListRequest_DefaultPagination() {
-	expectedResponse := &RoleList{
+	expectedResponse := &tidrole.RoleList{
 		TotalResults: 1,
 		StartIndex:   1,
 		Count:        1,
-		Roles:        []Role{{ID: "role1", Name: "Admin"}},
-		Links:        []utils.Link{},
+		Roles:        []tidrole.Role{{ID: "role1", Name: "Admin"}},
+		Links:        []tidservices.Link{},
 	}
 
 	suite.mockService.On("GetRoleList", mock.Anything, 30, 0, mock.Anything).Return(expectedResponse, nil)
@@ -229,15 +233,15 @@ func (suite *RoleHandlerTestSuite) TestHandleRolePostRequest_Success() {
 		Name:        "Test Role",
 		Description: "Description",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
-	expectedRole := &RoleWithPermissionsAndAssignments{
+	expectedRole := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:          "role1",
 		Name:        "Test Role",
 		Description: "Description",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
 	suite.mockService.On("CreateRole", mock.Anything, mock.AnythingOfType("RoleCreationDetail")).
@@ -265,7 +269,7 @@ func (suite *RoleHandlerTestSuite) TestHandleRolePostRequest_WithoutPermissions_
 		OUID: "ou1",
 	}
 
-	expectedRole := &RoleWithPermissionsAndAssignments{
+	expectedRole := &tidrole.RoleWithPermissionsAndAssignments{
 		ID:   "role1",
 		Name: "Test Role",
 		OUID: "ou1",
@@ -304,7 +308,7 @@ func (suite *RoleHandlerTestSuite) TestHandleRolePostRequest_ServiceError() {
 	request := CreateRoleRequest{
 		Name:        "Test Role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
 	suite.mockService.On("CreateRole", mock.Anything, mock.AnythingOfType("RoleCreationDetail")).
@@ -357,12 +361,12 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleAddAssignmentsRequest_Validatio
 
 // HandleRoleGetRequest Tests
 func (suite *RoleHandlerTestSuite) TestHandleRoleGetRequest_Success() {
-	expectedRole := &RoleWithPermissions{
+	expectedRole := &tidrole.RoleWithPermissions{
 		ID:          "role1",
 		Name:        "Admin",
 		Description: "Admin role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
 	suite.mockService.On("GetRoleInOU", mock.Anything, "role1", "").Return(expectedRole, nil)
@@ -410,14 +414,14 @@ func (suite *RoleHandlerTestSuite) TestHandleRolePutRequest_Success() {
 	request := UpdateRoleRequest{
 		Name:        "Updated Role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1", "perm2"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1", "perm2"}}},
 	}
 
-	updatedRole := &RoleWithPermissions{
+	updatedRole := &tidrole.RoleWithPermissions{
 		ID:          "role1",
 		Name:        "Updated Role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1", "perm2"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1", "perm2"}}},
 	}
 
 	suite.mockService.On("UpdateRoleWithPermissions", mock.Anything, "role1",
@@ -465,15 +469,15 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleDeleteRequest_Success() {
 
 // HandleRoleAssignmentsGetRequest Tests
 func (suite *RoleHandlerTestSuite) TestHandleRoleAssignmentsGetRequest_Success() {
-	expectedResponse := &AssignmentList{
+	expectedResponse := &tidrole.AssignmentList{
 		TotalResults: 2,
 		StartIndex:   1,
 		Count:        2,
-		Assignments: []RoleAssignmentWithDisplay{
-			{ID: "user1", Type: AssigneeTypeUser},
-			{ID: "group1", Type: AssigneeTypeGroup},
+		Assignments: []tidrole.RoleAssignmentWithDisplay{
+			{ID: "user1", Type: tidrole.AssigneeTypeUser},
+			{ID: "group1", Type: tidrole.AssigneeTypeGroup},
 		},
-		Links: []utils.Link{},
+		Links: []tidservices.Link{},
 	}
 
 	suite.mockAssignmentService.On("GetRoleAssignments", mock.Anything, "role1", "", 10, 0, false).
@@ -511,7 +515,7 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleAssignmentsGetRequest_RoleNotFo
 func (suite *RoleHandlerTestSuite) TestHandleRoleAddAssignmentsRequest_Success() {
 	request := AssignmentsRequest{
 		Assignments: []AssignmentRequest{
-			{ID: "user1", Type: AssigneeTypeUser},
+			{ID: "user1", Type: tidrole.AssigneeTypeUser},
 		},
 	}
 
@@ -544,7 +548,7 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleAddAssignmentsRequest_InvalidJS
 func (suite *RoleHandlerTestSuite) TestHandleRoleAddAssignmentsRequest_ServiceError() {
 	request := AssignmentsRequest{
 		Assignments: []AssignmentRequest{
-			{ID: "invalid_user", Type: AssigneeTypeUser},
+			{ID: "invalid_user", Type: tidrole.AssigneeTypeUser},
 		},
 	}
 
@@ -567,7 +571,7 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleAddAssignmentsRequest_ServiceEr
 func (suite *RoleHandlerTestSuite) TestHandleRoleRemoveAssignmentsRequest_Success() {
 	request := AssignmentsRequest{
 		Assignments: []AssignmentRequest{
-			{ID: "user1", Type: AssigneeTypeUser},
+			{ID: "user1", Type: tidrole.AssigneeTypeUser},
 		},
 	}
 
@@ -653,7 +657,7 @@ func (suite *RoleHandlerTestSuite) TestHandleRolePutRequest_MissingID() {
 	request := UpdateRoleRequest{
 		Name:        "Updated Role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
 	suite.mockService.On("UpdateRoleWithPermissions", mock.Anything, "", mock.AnythingOfType("RoleUpdateDetail")).
@@ -673,7 +677,7 @@ func (suite *RoleHandlerTestSuite) TestHandleRolePutRequest_RoleNotFound() {
 	request := UpdateRoleRequest{
 		Name:        "Updated Role",
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{"perm1"}}},
 	}
 
 	suite.mockService.On("UpdateRoleWithPermissions", mock.Anything, "nonexistent",
@@ -742,7 +746,7 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleAssignmentsGetRequest_InvalidPa
 func (suite *RoleHandlerTestSuite) TestHandleRoleAddAssignmentsRequest_MissingID() {
 	request := AssignmentsRequest{
 		Assignments: []AssignmentRequest{
-			{ID: "user1", Type: AssigneeTypeUser},
+			{ID: "user1", Type: tidrole.AssigneeTypeUser},
 		},
 	}
 
@@ -763,7 +767,7 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleAddAssignmentsRequest_MissingID
 func (suite *RoleHandlerTestSuite) TestHandleRoleAddAssignmentsRequest_RoleNotFound() {
 	request := AssignmentsRequest{
 		Assignments: []AssignmentRequest{
-			{ID: "user1", Type: AssigneeTypeUser},
+			{ID: "user1", Type: tidrole.AssigneeTypeUser},
 		},
 	}
 
@@ -786,7 +790,7 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleAddAssignmentsRequest_RoleNotFo
 func (suite *RoleHandlerTestSuite) TestHandleRoleRemoveAssignmentsRequest_MissingID() {
 	request := AssignmentsRequest{
 		Assignments: []AssignmentRequest{
-			{ID: "user1", Type: AssigneeTypeUser},
+			{ID: "user1", Type: tidrole.AssigneeTypeUser},
 		},
 	}
 
@@ -818,7 +822,7 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleRemoveAssignmentsRequest_Invali
 func (suite *RoleHandlerTestSuite) TestHandleRoleRemoveAssignmentsRequest_RoleNotFound() {
 	request := AssignmentsRequest{
 		Assignments: []AssignmentRequest{
-			{ID: "user1", Type: AssigneeTypeUser},
+			{ID: "user1", Type: tidrole.AssigneeTypeUser},
 		},
 	}
 
@@ -840,7 +844,7 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleRemoveAssignmentsRequest_RoleNo
 func (suite *RoleHandlerTestSuite) TestHandleRoleRemoveAssignmentsRequest_ServiceError() {
 	request := AssignmentsRequest{
 		Assignments: []AssignmentRequest{
-			{ID: "user1", Type: AssigneeTypeUser},
+			{ID: "user1", Type: tidrole.AssigneeTypeUser},
 		},
 	}
 
@@ -865,14 +869,14 @@ func (suite *RoleHandlerTestSuite) TestSanitizeCreateRoleRequest() {
 		Name:        "  Test Role  ",
 		Description: "  Description  ",
 		OUID:        "  ou1  ",
-		Permissions: []ResourcePermissions{
+		Permissions: []tidrole.ResourcePermissions{
 			{
 				ResourceServerID: "  rs1  ",
 				Permissions:      []string{"  perm1  ", "  perm2  "},
 			},
 		},
 		Assignments: []AssignmentRequest{
-			{ID: "  user1  ", Type: AssigneeTypeUser},
+			{ID: "  user1  ", Type: tidrole.AssigneeTypeUser},
 		},
 	}
 
@@ -890,7 +894,7 @@ func (suite *RoleHandlerTestSuite) TestSanitizeUpdateRoleRequest() {
 	request := &UpdateRoleRequest{
 		Name:        "  Updated Name  ",
 		OUID:        "  ou2  ",
-		Permissions: []ResourcePermissions{{ResourceServerID: "  rs2  ", Permissions: []string{"  perm3  "}}},
+		Permissions: []tidrole.ResourcePermissions{{ResourceServerID: "  rs2  ", Permissions: []string{"  perm3  "}}},
 	}
 
 	sanitized := suite.handler.sanitizeUpdateRoleRequest(request)
@@ -944,14 +948,14 @@ func (suite *RoleHandlerTestSuite) TestSanitizeUpdateRoleRequestIsIdempotentAcro
 func (suite *RoleHandlerTestSuite) TestSanitizeAssignmentsRequest() {
 	request := &AssignmentsRequest{
 		Assignments: []AssignmentRequest{
-			{ID: "  group1  ", Type: AssigneeTypeGroup},
+			{ID: "  group1  ", Type: tidrole.AssigneeTypeGroup},
 		},
 	}
 
 	sanitized := suite.handler.sanitizeAssignmentsRequest(request)
 
 	suite.Equal("group1", sanitized.Assignments[0].ID)
-	suite.Equal(AssigneeTypeGroup, sanitized.Assignments[0].Type)
+	suite.Equal(tidrole.AssigneeTypeGroup, sanitized.Assignments[0].Type)
 }
 
 // handleError coverage
@@ -1024,7 +1028,7 @@ func (suite *RoleHandlerTestSuite) TestSharingErrorsCarryTheirOwnStatus() {
 		suite.Run(tc.name, func() {
 			suite.SetupTest()
 			suite.mockService.EXPECT().GetSharingPolicy(mock.Anything, "role1", "p1").
-				Return(sharing.Policy{}, tc.svcErr)
+				Return(tidsharing.Policy{}, tc.svcErr)
 
 			w := httptest.NewRecorder()
 			suite.handler.HandleSharingPolicyGetRequest(w, sharingRequest(http.MethodGet,
@@ -1040,11 +1044,11 @@ func (suite *RoleHandlerTestSuite) TestSharingErrorsCarryTheirOwnStatus() {
 
 // A create answers 201 with the recorded policy, and names the issuer the body gives.
 func (suite *RoleHandlerTestSuite) TestSharingPolicyPostAnswersCreated() {
-	var recorded sharing.PolicyRequest
+	var recorded tidsharing.PolicyRequest
 	suite.mockService.EXPECT().CreateSharingPolicy(mock.Anything, "role1", mock.Anything).
-		Run(func(_ context.Context, _ string, req sharing.PolicyRequest) { recorded = req }).
-		Return(sharing.Policy{ID: "p1", Version: 1,
-			ChildUnits: &sharing.ChildUnits{Mode: sharing.ChildUnitsAll}}, nil)
+		Run(func(_ context.Context, _ string, req tidsharing.PolicyRequest) { recorded = req }).
+		Return(tidsharing.Policy{ID: "p1", Version: 1,
+			ChildUnits: &tidsharing.ChildUnits{Mode: tidsharing.ChildUnitsAll}}, nil)
 
 	w := httptest.NewRecorder()
 	suite.handler.HandleSharingPolicyPostRequest(w, sharingRequest(http.MethodPost, "/roles/role1/sharing-policies",
@@ -1064,10 +1068,10 @@ func (suite *RoleHandlerTestSuite) TestSharingPolicyPostAnswersCreated() {
 
 	suite.Equal("ou-owner", recorded.InitiatingOUID)
 	suite.Require().NotNil(recorded.ChildUnits)
-	suite.Equal(sharing.ChildUnitsSelected, recorded.ChildUnits.Mode)
+	suite.Equal(tidsharing.ChildUnitsSelected, recorded.ChildUnits.Mode)
 	suite.Require().Len(recorded.ChildUnits.Units, 1)
-	suite.Equal(sharing.ReachSubtree, recorded.ChildUnits.Units[0].Reach)
-	suite.Equal(map[string]sharing.OverlayRule{"assignments": {Editable: false}},
+	suite.Equal(tidsharing.ReachSubtree, recorded.ChildUnits.Units[0].Reach)
+	suite.Equal(map[string]tidsharing.OverlayRule{"assignments": {Editable: false}},
 		recorded.ChildUnits.Units[0].OverlayRules, "a policy may turn the role's assignments off")
 }
 
@@ -1136,10 +1140,10 @@ func (suite *RoleHandlerTestSuite) TestSharingPolicyPutRefusesAnIssuer() {
 
 // An edit may restate a deployment-wide section to move its exclusions.
 func (suite *RoleHandlerTestSuite) TestSharingPolicyPutPassesADeploymentWideSection() {
-	var recorded sharing.PolicyRequest
+	var recorded tidsharing.PolicyRequest
 	suite.mockService.EXPECT().UpdateSharingPolicy(mock.Anything, "role1", "p1", mock.Anything).
-		Run(func(_ context.Context, _, _ string, req sharing.PolicyRequest) { recorded = req }).
-		Return(sharing.Policy{ID: "p1", Version: 3}, nil)
+		Run(func(_ context.Context, _, _ string, req tidsharing.PolicyRequest) { recorded = req }).
+		Return(tidsharing.Policy{ID: "p1", Version: 3}, nil)
 
 	w := httptest.NewRecorder()
 	suite.handler.HandleSharingPolicyPutRequest(w, sharingRequest(http.MethodPut, "/roles/role1/sharing-policies/p1",
@@ -1167,8 +1171,8 @@ func (suite *RoleHandlerTestSuite) TestSharingPolicyDeleteAnswersNoContent() {
 // A listing pages the role's own policies and links within the role's own path.
 func (suite *RoleHandlerTestSuite) TestSharingPolicyListShapesThePage() {
 	suite.mockService.EXPECT().ListSharingPolicies(mock.Anything, "role1", 1, 0).
-		Return(sharing.PolicyList{TotalResults: 2, StartIndex: 1, Count: 1,
-			Policies: []sharing.Policy{{ID: "p1"}}}, nil)
+		Return(tidsharing.PolicyList{TotalResults: 2, StartIndex: 1, Count: 1,
+			Policies: []tidsharing.Policy{{ID: "p1"}}}, nil)
 
 	w := httptest.NewRecorder()
 	suite.handler.HandleSharingPolicyListRequest(w, sharingRequest(http.MethodGet,
@@ -1194,7 +1198,7 @@ func (suite *RoleHandlerTestSuite) TestSharingPolicyListRefusesABadLimit() {
 // The organization unit to resolve for travels as a query parameter.
 func (suite *RoleHandlerTestSuite) TestOverlayRulesReadsTheUnitFromTheQuery() {
 	suite.mockService.EXPECT().ResolveSharingOverlay(mock.Anything, "role1", "ou-child").
-		Return(sharing.ResolvedOverlay{OUID: "ou-child", Visible: true}, nil)
+		Return(tidsharing.ResolvedOverlay{OUID: "ou-child", Visible: true}, nil)
 
 	w := httptest.NewRecorder()
 	suite.handler.HandleOverlayRuleGetRequest(w, sharingRequest(http.MethodGet,
@@ -1210,10 +1214,14 @@ func (suite *RoleHandlerTestSuite) TestOverlayRulesReadsTheUnitFromTheQuery() {
 
 func (suite *RoleHandlerTestSuite) TestHandleRoleListRequest_ByProject() {
 	suite.mockService.On("GetRoleListByProject", mock.Anything, "project-1", 10, 0,
-		map[string]interface{}{"ouId": "ou1"}).Return(&RoleList{
-		TotalResults: 1, StartIndex: 1, Count: 1,
-		Roles: []Role{{ID: "role1", Name: "Shop Admin", OUID: "ou1", ProjectID: "project-1", IsOwnedByOU: true}},
-		Links: []utils.Link{},
+		map[string]interface{}{"ouId": "ou1"}).Return(&tidrole.RoleList{
+		TotalResults: 1,
+		StartIndex:   1,
+		Count:        1,
+		Roles: []tidrole.Role{
+			{ID: "role1", Name: "Shop Admin", OUID: "ou1", ProjectID: "project-1", IsOwnedByOU: true},
+		},
+		Links: []tidservices.Link{},
 	}, nil)
 
 	req := httptest.NewRequest(http.MethodGet,
@@ -1232,9 +1240,9 @@ func (suite *RoleHandlerTestSuite) TestHandleRoleListRequest_ByProject() {
 }
 
 func (suite *RoleHandlerTestSuite) TestHandleRolePostRequest_WithProject() {
-	suite.mockService.On("CreateRole", mock.Anything, mock.MatchedBy(func(r RoleCreationDetail) bool {
+	suite.mockService.On("CreateRole", mock.Anything, mock.MatchedBy(func(r tidrole.RoleCreationDetail) bool {
 		return r.ProjectID == "project-1" && r.OUID == ""
-	})).Return(&RoleWithPermissionsAndAssignments{
+	})).Return(&tidrole.RoleWithPermissionsAndAssignments{
 		ID: "role1", Name: "Shop Admin", OUID: "system-ou", ProjectID: "project-1",
 	}, nil)
 
@@ -1273,8 +1281,9 @@ func (suite *RoleHandlerTestSuite) TestHandleRolePostRequest_ProjectErrors() {
 
 func (suite *RoleHandlerTestSuite) TestHandleRolePutRequest_WithProject() {
 	suite.mockService.On("UpdateRoleWithPermissions", mock.Anything, "role1",
-		mock.MatchedBy(func(r RoleUpdateDetail) bool { return r.ProjectID == "project-1" && r.OUID == "" })).
-		Return(&RoleWithPermissions{ID: "role1", Name: "Shop Admin", OUID: "system-ou", ProjectID: "project-1"}, nil)
+		mock.MatchedBy(func(r tidrole.RoleUpdateDetail) bool { return r.ProjectID == "project-1" && r.OUID == "" })).
+		Return(&tidrole.RoleWithPermissions{ID: "role1", Name: "Shop Admin", OUID: "system-ou", ProjectID: "project-1"},
+			nil)
 
 	body, _ := json.Marshal(UpdateRoleRequest{Name: "Shop Admin", ProjectID: "project-1"})
 	req := httptest.NewRequest(http.MethodPut, "/roles/role1", bytes.NewBuffer(body))

@@ -9,6 +9,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/cache"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 )
 
 // cacheBackedStore caches runtime GetTemplateByHandle reads by (channel, handle).
@@ -29,7 +30,7 @@ func newCacheBackedStore(byHandle cache.CacheInterface[templateDAO],
 // cacheKey builds the by-handle cache key. Templates are addressed at runtime by (channel, handle); the
 // inner store scopes by deployment, and the cache is scoped to a single deployment, so the key needs no
 // deployment id.
-func cacheKey(channel ChannelType, handle string) cache.CacheKey {
+func cacheKey(channel tidnotificationtemplate.ChannelType, handle string) cache.CacheKey {
 	return cache.CacheKey{Key: string(channel) + ":" + handle}
 }
 
@@ -44,13 +45,17 @@ func (s *cacheBackedStore) CreateTemplate(ctx context.Context, t templateDAO) er
 
 // GetTemplate retrieves a template by id. This is the management path; it always delegates and is not
 // cached (the runtime hot path is GetTemplateByHandle).
-func (s *cacheBackedStore) GetTemplate(ctx context.Context, channel ChannelType, id string) (
+func (s *cacheBackedStore) GetTemplate(ctx context.Context, channel tidnotificationtemplate.ChannelType, id string) (
 	templateDAO, error) {
 	return s.inner.GetTemplate(ctx, channel, id)
 }
 
 // GetTemplateByHandle serves from cache on a hit, otherwise loads from the inner store and caches it.
-func (s *cacheBackedStore) GetTemplateByHandle(ctx context.Context, channel ChannelType, handle string) (
+func (s *cacheBackedStore) GetTemplateByHandle(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	handle string,
+) (
 	templateDAO, error) {
 	if cached, ok := s.byHandle.Get(ctx, cacheKey(channel, handle)); ok {
 		return cached, nil
@@ -64,36 +69,59 @@ func (s *cacheBackedStore) GetTemplateByHandle(ctx context.Context, channel Chan
 }
 
 // ListTemplates always delegates; the list is not cached.
-func (s *cacheBackedStore) ListTemplates(ctx context.Context, channel ChannelType, limit, offset int) (
+func (s *cacheBackedStore) ListTemplates(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	limit, offset int,
+) (
 	[]templateDAO, error) {
 	return s.inner.ListTemplates(ctx, channel, limit, offset)
 }
 
 // CountTemplates always delegates; the count is not cached.
-func (s *cacheBackedStore) CountTemplates(ctx context.Context, channel ChannelType) (int, error) {
+func (s *cacheBackedStore) CountTemplates(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+) (int, error) {
 	return s.inner.CountTemplates(ctx, channel)
 }
 
 // ListTemplatesByOUIDs always delegates; the list is not cached.
-func (s *cacheBackedStore) ListTemplatesByOUIDs(ctx context.Context, channel ChannelType, ouIDs []string,
-	limit, offset int) ([]templateDAO, error) {
+func (s *cacheBackedStore) ListTemplatesByOUIDs(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	ouIDs []string,
+	limit, offset int,
+) ([]templateDAO, error) {
 	return s.inner.ListTemplatesByOUIDs(ctx, channel, ouIDs, limit, offset)
 }
 
 // CountTemplatesByOUIDs always delegates; the count is not cached.
-func (s *cacheBackedStore) CountTemplatesByOUIDs(ctx context.Context, channel ChannelType, ouIDs []string) (
+func (s *cacheBackedStore) CountTemplatesByOUIDs(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	ouIDs []string,
+) (
 	int, error) {
 	return s.inner.CountTemplatesByOUIDs(ctx, channel, ouIDs)
 }
 
 // ListTemplatesByProject always delegates; the list is not cached.
-func (s *cacheBackedStore) ListTemplatesByProject(ctx context.Context, channel ChannelType, projectID string,
-	limit, offset int) ([]templateDAO, error) {
+func (s *cacheBackedStore) ListTemplatesByProject(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	projectID string,
+	limit, offset int,
+) ([]templateDAO, error) {
 	return s.inner.ListTemplatesByProject(ctx, channel, projectID, limit, offset)
 }
 
 // CountTemplatesByProject always delegates; the count is not cached.
-func (s *cacheBackedStore) CountTemplatesByProject(ctx context.Context, channel ChannelType, projectID string) (
+func (s *cacheBackedStore) CountTemplatesByProject(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	projectID string,
+) (
 	int, error) {
 	return s.inner.CountTemplatesByProject(ctx, channel, projectID)
 }
@@ -111,7 +139,11 @@ func (s *cacheBackedStore) UpdateTemplate(ctx context.Context, t templateDAO) er
 
 // DeleteTemplate resolves the handle, deletes the template, then invalidates the cache.
 // Missing rows are tolerated; other read errors abort before deletion.
-func (s *cacheBackedStore) DeleteTemplate(ctx context.Context, channel ChannelType, id string) error {
+func (s *cacheBackedStore) DeleteTemplate(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	id string,
+) error {
 	dao, getErr := s.inner.GetTemplate(ctx, channel, id)
 	if getErr != nil && !errors.Is(getErr, errTemplateNotFound) {
 		return getErr
@@ -126,13 +158,17 @@ func (s *cacheBackedStore) DeleteTemplate(ctx context.Context, channel ChannelTy
 }
 
 // IsHandleExists always delegates; uniqueness must be checked against the source of truth.
-func (s *cacheBackedStore) IsHandleExists(ctx context.Context, channel ChannelType, handle string) (
+func (s *cacheBackedStore) IsHandleExists(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	handle string,
+) (
 	bool, error) {
 	return s.inner.IsHandleExists(ctx, channel, handle)
 }
 
 // invalidate removes a template's cache entry, logging on failure without failing the operation.
-func (s *cacheBackedStore) invalidate(ctx context.Context, channel ChannelType, handle string) {
+func (s *cacheBackedStore) invalidate(ctx context.Context, channel tidnotificationtemplate.ChannelType, handle string) {
 	if handle == "" {
 		return
 	}

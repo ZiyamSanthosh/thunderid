@@ -14,47 +14,52 @@ import (
 	"strings"
 	"time"
 
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	tidauthzenpdp "github.com/thunder-id/thunderid/pkg/thunderid/services/authzenpdp"
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
+	tidresource "github.com/thunder-id/thunderid/pkg/thunderid/services/resource"
+	tidrevocation "github.com/thunder-id/thunderid/pkg/thunderid/services/revocation"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
-	agentmodel "github.com/thunder-id/thunderid/internal/agent/model"
 	"github.com/thunder-id/thunderid/internal/application"
 	appmodel "github.com/thunder-id/thunderid/internal/application/model"
 	"github.com/thunder-id/thunderid/internal/connection"
 	"github.com/thunder-id/thunderid/internal/connection/authzenpdp"
-	"github.com/thunder-id/thunderid/internal/connection/httpconnection"
-	layoutmgt "github.com/thunder-id/thunderid/internal/design/layout/mgt"
-	thememgt "github.com/thunder-id/thunderid/internal/design/theme/mgt"
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	flowmgt "github.com/thunder-id/thunderid/internal/flow/mgt"
-	"github.com/thunder-id/thunderid/internal/group"
 	"github.com/thunder-id/thunderid/internal/idp"
 	"github.com/thunder-id/thunderid/internal/inboundclient"
 	"github.com/thunder-id/thunderid/internal/notification"
-	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/notificationtemplate"
-	"github.com/thunder-id/thunderid/internal/ou"
-	"github.com/thunder-id/thunderid/internal/resource"
-	"github.com/thunder-id/thunderid/internal/revocation"
-	"github.com/thunder-id/thunderid/internal/role"
 	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/managedresource"
 	"github.com/thunder-id/thunderid/internal/system/secretresolver"
-	"github.com/thunder-id/thunderid/internal/vc/credential"
-	"github.com/thunder-id/thunderid/internal/vc/presentation"
 )
 
 type applicationAdapter interface {
-	CreateApplication(ctx context.Context, app *appmodel.ApplicationDTO) (
-		*appmodel.ApplicationDTO,
+	CreateApplication(ctx context.Context, app *tidapplication.ApplicationDTO) (
+		*tidapplication.ApplicationDTO,
 		*tidcommon.ServiceError,
 	)
 	GetApplication(ctx context.Context, appID string) (*providers.Application, *tidcommon.ServiceError)
-	UpdateApplication(ctx context.Context, appID string, app *appmodel.ApplicationDTO) (
-		*appmodel.ApplicationDTO,
+	UpdateApplication(ctx context.Context, appID string, app *tidapplication.ApplicationDTO) (
+		*tidapplication.ApplicationDTO,
 		*tidcommon.ServiceError,
 	)
 	DeleteApplication(ctx context.Context, appID string) *tidcommon.ServiceError
@@ -75,82 +80,85 @@ type idpAdapter interface {
 // senderAdapter is the subset of notification.NotificationSenderMgtSvcInterface the importer
 // needs to import a connection document that resolves to a message notification sender.
 type senderAdapter interface {
-	CreateSender(ctx context.Context, sender ncommon.NotificationSenderDTO) (
-		*ncommon.NotificationSenderDTO,
+	CreateSender(ctx context.Context, sender tidnotificationsender.NotificationSenderDTO) (
+		*tidnotificationsender.NotificationSenderDTO,
 		*tidcommon.ServiceError,
 	)
-	GetSender(ctx context.Context, id string) (*ncommon.NotificationSenderDTO, *tidcommon.ServiceError)
-	UpdateSender(ctx context.Context, id string, sender ncommon.NotificationSenderDTO) (
-		*ncommon.NotificationSenderDTO,
+	GetSender(ctx context.Context, id string) (*tidnotificationsender.NotificationSenderDTO, *tidcommon.ServiceError)
+	UpdateSender(ctx context.Context, id string, sender tidnotificationsender.NotificationSenderDTO) (
+		*tidnotificationsender.NotificationSenderDTO,
 		*tidcommon.ServiceError,
 	)
 	DeleteSender(ctx context.Context, id string) *tidcommon.ServiceError
-	ResolveSenderOU(ctx context.Context, sender *ncommon.NotificationSenderDTO) *tidcommon.ServiceError
+	ResolveSenderOU(ctx context.Context, sender *tidnotificationsender.NotificationSenderDTO) *tidcommon.ServiceError
 }
 
 // authZENPDPAdapter defines the AuthZEN PDP connection operations required by the importer.
 type authZENPDPAdapter interface {
 	CreateAuthZENPDPConnection(
 		ctx context.Context,
-		request authzenpdp.ConnectionRequest,
-	) (*authzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError)
-	GetAuthZENPDP(ctx context.Context, id string) (*authzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError)
+		request tidauthzenpdp.ConnectionRequest,
+	) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError)
+	GetAuthZENPDP(ctx context.Context, id string) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError)
 	UpdateAuthZENPDPConnection(
 		ctx context.Context,
 		id string,
-		request authzenpdp.ConnectionRequest,
-	) (*authzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError)
+		request tidauthzenpdp.ConnectionRequest,
+	) (*tidauthzenpdp.AuthZENPDPConnection, *tidcommon.ServiceError)
 	DeleteAuthZENPDPConnection(ctx context.Context, id string) *tidcommon.ServiceError
-	ResolveConnectionOU(ctx context.Context, connection *authzenpdp.AuthZENPDPConnection) *tidcommon.ServiceError
+	ResolveConnectionOU(ctx context.Context, connection *tidauthzenpdp.AuthZENPDPConnection) *tidcommon.ServiceError
 }
 
 // httpConnectionAdapter defines the HTTP connection operations required by the importer.
 type httpConnectionAdapter interface {
-	CreateHTTPConnection(ctx context.Context, connection httpconnection.HTTPConnection) (
-		*httpconnection.HTTPConnection, *tidcommon.ServiceError)
-	GetHTTPConnection(ctx context.Context, id string) (*httpconnection.HTTPConnection, *tidcommon.ServiceError)
-	UpdateHTTPConnection(ctx context.Context, existing *httpconnection.HTTPConnection,
-		connection httpconnection.HTTPConnection) (*httpconnection.HTTPConnection, *tidcommon.ServiceError)
+	CreateHTTPConnection(ctx context.Context, connection tidhttpconnection.HTTPConnection) (
+		*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError)
+	GetHTTPConnection(ctx context.Context, id string) (*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError)
+	UpdateHTTPConnection(ctx context.Context, existing *tidhttpconnection.HTTPConnection,
+		connection tidhttpconnection.HTTPConnection) (*tidhttpconnection.HTTPConnection, *tidcommon.ServiceError)
 	DeleteHTTPConnection(ctx context.Context, id string) *tidcommon.ServiceError
-	ResolveConnectionOU(ctx context.Context, connection *httpconnection.HTTPConnection) *tidcommon.ServiceError
-	ValidateHTTPConnectionCreate(ctx context.Context, connection *httpconnection.HTTPConnection) *tidcommon.ServiceError
-	ValidateHTTPConnectionUpdate(ctx context.Context, existing *httpconnection.HTTPConnection,
-		connection httpconnection.HTTPConnection) *tidcommon.ServiceError
+	ResolveConnectionOU(ctx context.Context, connection *tidhttpconnection.HTTPConnection) *tidcommon.ServiceError
+	ValidateHTTPConnectionCreate(
+		ctx context.Context,
+		connection *tidhttpconnection.HTTPConnection,
+	) *tidcommon.ServiceError
+	ValidateHTTPConnectionUpdate(ctx context.Context, existing *tidhttpconnection.HTTPConnection,
+		connection tidhttpconnection.HTTPConnection) *tidcommon.ServiceError
 }
 
 type flowAdapter interface {
-	CreateFlow(ctx context.Context, flowDef *flowmgt.FlowDefinition) (
+	CreateFlow(ctx context.Context, flowDef *tidflow.FlowDefinition) (
 		*providers.CompleteFlowDefinition,
 		*tidcommon.ServiceError,
 	)
 	GetFlow(ctx context.Context, flowID string) (*providers.CompleteFlowDefinition, *tidcommon.ServiceError)
 	GetFlowByHandle(ctx context.Context, handle string, flowType providers.FlowType) (*providers.CompleteFlowDefinition,
 		*tidcommon.ServiceError)
-	UpdateFlow(ctx context.Context, flowID string, flowDef *flowmgt.FlowDefinition) (*providers.CompleteFlowDefinition,
+	UpdateFlow(ctx context.Context, flowID string, flowDef *tidflow.FlowDefinition) (*providers.CompleteFlowDefinition,
 		*tidcommon.ServiceError)
 	UpdateFlowWithSharing(
-		ctx context.Context, flowID string, flowDef *flowmgt.FlowDefinition, policies []sharing.PolicyRequest,
+		ctx context.Context, flowID string, flowDef *tidflow.FlowDefinition, policies []tidsharing.PolicyRequest,
 	) (*providers.CompleteFlowDefinition, *tidcommon.ServiceError)
 	DeleteFlow(ctx context.Context, flowID string) *tidcommon.ServiceError
-	ResolveFlowOU(ctx context.Context, flowDef *flowmgt.FlowDefinition) *tidcommon.ServiceError
+	ResolveFlowOU(ctx context.Context, flowDef *tidflow.FlowDefinition) *tidcommon.ServiceError
 	ValidateSharingPolicies(
-		ctx context.Context, flowID string, policies []sharing.PolicyRequest) *tidcommon.ServiceError
-	SetVariables(ctx context.Context, flowID, ouID string, req flowmgt.SetVariablesRequest) (
-		*flowmgt.VariablesResponse, *tidcommon.ServiceError)
+		ctx context.Context, flowID string, policies []tidsharing.PolicyRequest) *tidcommon.ServiceError
+	SetVariables(ctx context.Context, flowID, ouID string, req tidflow.SetVariablesRequest) (
+		*tidflow.VariablesResponse, *tidcommon.ServiceError)
 }
 
 type ouAdapter interface {
-	CreateOrganizationUnit(ctx context.Context, request ou.OrganizationUnitRequestWithID) (
-		ou.OrganizationUnit,
+	CreateOrganizationUnit(ctx context.Context, request tidou.OrganizationUnitRequestWithID) (
+		tidou.OrganizationUnit,
 		*tidcommon.ServiceError,
 	)
-	GetOrganizationUnit(ctx context.Context, id string) (ou.OrganizationUnit, *tidcommon.ServiceError)
+	GetOrganizationUnit(ctx context.Context, id string) (tidou.OrganizationUnit, *tidcommon.ServiceError)
 	GetOrganizationUnitByPath(ctx context.Context, handlePath string) (
-		ou.OrganizationUnit,
+		tidou.OrganizationUnit,
 		*tidcommon.ServiceError,
 	)
-	UpdateOrganizationUnit(ctx context.Context, id string, request ou.OrganizationUnitRequestWithID) (
-		ou.OrganizationUnit,
+	UpdateOrganizationUnit(ctx context.Context, id string, request tidou.OrganizationUnitRequestWithID) (
+		tidou.OrganizationUnit,
 		*tidcommon.ServiceError)
 	DeleteOrganizationUnit(ctx context.Context, id string) *tidcommon.ServiceError
 	GetSystemOUID(ctx context.Context) (string, *tidcommon.ServiceError)
@@ -165,60 +173,68 @@ type ProjectAdapter interface {
 }
 
 type entityTypeAdapter interface {
-	CreateEntityType(ctx context.Context, category entitytype.TypeCategory,
-		request entitytype.CreateEntityTypeRequestWithID) (*entitytype.EntityType,
+	CreateEntityType(ctx context.Context, category tidentitytype.TypeCategory,
+		request tidentitytype.CreateEntityTypeRequestWithID) (*tidentitytype.EntityType,
 		*tidcommon.ServiceError)
-	GetEntityType(ctx context.Context, category entitytype.TypeCategory, schemaID string,
-		includeDisplay bool) (*entitytype.EntityType,
+	GetEntityType(ctx context.Context, category tidentitytype.TypeCategory, schemaID string,
+		includeDisplay bool) (*tidentitytype.EntityType,
 		*tidcommon.ServiceError)
-	GetEntityTypeByHandle(ctx context.Context, category entitytype.TypeCategory,
-		handle string) (*entitytype.EntityType, *tidcommon.ServiceError)
-	UpdateEntityType(ctx context.Context, category entitytype.TypeCategory, schemaID string,
-		request entitytype.UpdateEntityTypeRequest) (
-		*entitytype.EntityType,
+	GetEntityTypeByHandle(ctx context.Context, category tidentitytype.TypeCategory,
+		handle string) (*tidentitytype.EntityType, *tidcommon.ServiceError)
+	UpdateEntityType(ctx context.Context, category tidentitytype.TypeCategory, schemaID string,
+		request tidentitytype.UpdateEntityTypeRequest) (
+		*tidentitytype.EntityType,
 		*tidcommon.ServiceError)
-	DeleteEntityType(ctx context.Context, category entitytype.TypeCategory, schemaID string) *tidcommon.ServiceError
+	DeleteEntityType(ctx context.Context, category tidentitytype.TypeCategory, schemaID string) *tidcommon.ServiceError
 }
 
 type roleAdapter interface {
-	CreateRole(ctx context.Context, role role.RoleCreationDetail) (*role.RoleWithPermissionsAndAssignments,
+	CreateRole(ctx context.Context, role tidrole.RoleCreationDetail) (*tidrole.RoleWithPermissionsAndAssignments,
 		*tidcommon.ServiceError)
-	GetRoleWithPermissions(ctx context.Context, id string) (*role.RoleWithPermissions, *tidcommon.ServiceError)
-	UpdateRoleWithPermissions(ctx context.Context, id string, role role.RoleUpdateDetail) (*role.RoleWithPermissions,
+	GetRoleWithPermissions(ctx context.Context, id string) (*tidrole.RoleWithPermissions, *tidcommon.ServiceError)
+	UpdateRoleWithPermissions(
+		ctx context.Context,
+		id string,
+		role tidrole.RoleUpdateDetail,
+	) (*tidrole.RoleWithPermissions,
 		*tidcommon.ServiceError)
 	DeleteRole(ctx context.Context, id string) *tidcommon.ServiceError
 }
 
 type roleAssignmentAdapter interface {
-	AddAssigneesToRoles(ctx context.Context, assignments []role.RoleAssignment,
+	AddAssigneesToRoles(ctx context.Context, assignments []tidrole.RoleAssignment,
 		roleIDs []string) *tidcommon.ServiceError
 	GetDirectAssignment(ctx context.Context, id, ouID, assigneeID string) (
-		*role.RoleAssignmentWithDisplay, *tidcommon.ServiceError)
+		*tidrole.RoleAssignmentWithDisplay, *tidcommon.ServiceError)
 	ValidateRemoveAssignment(ctx context.Context, id, ouID, assigneeID string) (
-		*revocation.AccessRevocationTarget, *tidcommon.ServiceError)
-	RemoveAssignments(ctx context.Context, id, ouID string, assignments []role.RoleAssignment) *tidcommon.ServiceError
-	ResolveAssignmentOUs(ctx context.Context, assignments []role.RoleAssignment) (
-		[]role.RoleAssignment, *tidcommon.ServiceError)
+		*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError)
+	RemoveAssignments(
+		ctx context.Context,
+		id, ouID string,
+		assignments []tidrole.RoleAssignment,
+	) *tidcommon.ServiceError
+	ResolveAssignmentOUs(ctx context.Context, assignments []tidrole.RoleAssignment) (
+		[]tidrole.RoleAssignment, *tidcommon.ServiceError)
 }
 
 // sharingPolicyAdapter applies the sharing policies a document carries for one resource.
 type sharingPolicyAdapter interface {
-	ReplacePoliciesForResource(ctx context.Context, rt sharing.ResourceType, resourceID, owningOUID string,
-		requests []sharing.PolicyRequest) (sharing.PolicyReplay, *sharing.PolicyReplayError)
-	RemovePolicies(ctx context.Context, rt sharing.ResourceType, resourceID string,
+	ReplacePoliciesForResource(ctx context.Context, rt tidsharing.ResourceType, resourceID, owningOUID string,
+		requests []tidsharing.PolicyRequest) (sharing.PolicyReplay, *sharing.PolicyReplayError)
+	RemovePolicies(ctx context.Context, rt tidsharing.ResourceType, resourceID string,
 		initiatingOUIDs, stillNamed []string) (sharing.PolicyReplay, *sharing.PolicyReplayError)
 }
 
 type groupAdapter interface {
-	CreateGroup(ctx context.Context, request group.CreateGroupRequest) (*group.Group, *tidcommon.ServiceError)
-	GetGroup(ctx context.Context, groupID string, includeDisplay bool) (*group.Group, *tidcommon.ServiceError)
-	UpdateGroup(ctx context.Context, groupID string, request group.UpdateGroupRequest) (
-		*group.Group, *tidcommon.ServiceError)
-	AddGroupMembers(ctx context.Context, groupID string, members []group.Member) (
-		*group.Group, *tidcommon.ServiceError)
-	GetDirectGroupMember(ctx context.Context, groupID, memberID string) (*group.Member, *tidcommon.ServiceError)
-	RemoveGroupMembers(ctx context.Context, groupID string, members []group.Member) (
-		*group.Group, *tidcommon.ServiceError)
+	CreateGroup(ctx context.Context, request tidgroup.CreateGroupRequest) (*tidgroup.Group, *tidcommon.ServiceError)
+	GetGroup(ctx context.Context, groupID string, includeDisplay bool) (*tidgroup.Group, *tidcommon.ServiceError)
+	UpdateGroup(ctx context.Context, groupID string, request tidgroup.UpdateGroupRequest) (
+		*tidgroup.Group, *tidcommon.ServiceError)
+	AddGroupMembers(ctx context.Context, groupID string, members []tidgroup.Member) (
+		*tidgroup.Group, *tidcommon.ServiceError)
+	GetDirectGroupMember(ctx context.Context, groupID, memberID string) (*tidgroup.Member, *tidcommon.ServiceError)
+	RemoveGroupMembers(ctx context.Context, groupID string, members []tidgroup.Member) (
+		*tidgroup.Group, *tidcommon.ServiceError)
 	DeleteGroup(ctx context.Context, groupID string) *tidcommon.ServiceError
 }
 
@@ -231,13 +247,13 @@ type resourceServerAdapter interface {
 	CreateResource(ctx context.Context, resourceServerID string, res providers.Resource) (
 		*providers.Resource, *tidcommon.ServiceError)
 	GetResourceList(ctx context.Context, resourceServerID string, parentID *string, limit, offset int) (
-		*resource.ResourceList, *tidcommon.ServiceError)
+		*tidresource.ResourceList, *tidcommon.ServiceError)
 	CreateAction(ctx context.Context, resourceServerID string, resourceID *string, action providers.Action) (
 		*providers.Action, *tidcommon.ServiceError)
 	GetAllResourceList(ctx context.Context, resourceServerID string) ([]providers.Resource, *tidcommon.ServiceError)
 	GetActionList(
 		ctx context.Context, resourceServerID string, resourceID *string, kind providers.ActionKind, limit, offset int,
-	) (*resource.ActionList, *tidcommon.ServiceError)
+	) (*tidresource.ActionList, *tidcommon.ServiceError)
 	DeleteResource(ctx context.Context, resourceServerID, id string) *tidcommon.ServiceError
 	DeleteAction(ctx context.Context, resourceServerID string, resourceID *string, id string) *tidcommon.ServiceError
 	DeleteResourceServer(ctx context.Context, id string) *tidcommon.ServiceError
@@ -258,19 +274,19 @@ type authorizationDetailTypeAdapter interface {
 
 type themeAdapter interface {
 	CreateTheme(ctx context.Context,
-		theme thememgt.CreateThemeRequestWithID) (*thememgt.Theme, *tidcommon.ServiceError)
-	GetTheme(ctx context.Context, id string) (*thememgt.Theme, *tidcommon.ServiceError)
+		theme tidtheme.CreateThemeRequestWithID) (*tidtheme.Theme, *tidcommon.ServiceError)
+	GetTheme(ctx context.Context, id string) (*tidtheme.Theme, *tidcommon.ServiceError)
 	UpdateTheme(ctx context.Context,
-		id string, theme thememgt.UpdateThemeRequest) (*thememgt.Theme, *tidcommon.ServiceError)
+		id string, theme tidtheme.UpdateThemeRequest) (*tidtheme.Theme, *tidcommon.ServiceError)
 	DeleteTheme(ctx context.Context, id string) *tidcommon.ServiceError
 }
 
 type layoutAdapter interface {
 	CreateLayout(ctx context.Context,
-		layout layoutmgt.CreateLayoutRequestWithID) (*layoutmgt.Layout, *tidcommon.ServiceError)
-	GetLayout(ctx context.Context, id string) (*layoutmgt.Layout, *tidcommon.ServiceError)
+		layout tidlayout.CreateLayoutRequestWithID) (*tidlayout.Layout, *tidcommon.ServiceError)
+	GetLayout(ctx context.Context, id string) (*tidlayout.Layout, *tidcommon.ServiceError)
 	UpdateLayout(ctx context.Context,
-		id string, layout layoutmgt.UpdateLayoutRequest) (*layoutmgt.Layout, *tidcommon.ServiceError)
+		id string, layout tidlayout.UpdateLayoutRequest) (*tidlayout.Layout, *tidcommon.ServiceError)
 	DeleteLayout(ctx context.Context, id string) *tidcommon.ServiceError
 }
 
@@ -291,53 +307,58 @@ type translationAdapter interface {
 
 type agentAdapter interface {
 	CreateAgent(ctx context.Context, agent *providers.Agent) (
-		*agentmodel.AgentCompleteResponse, *tidcommon.ServiceError)
+		*tidagent.AgentCompleteResponse, *tidcommon.ServiceError)
 	GetAgent(ctx context.Context, agentID string, includeDisplay bool) (
-		*agentmodel.AgentGetResponse, *tidcommon.ServiceError)
-	UpdateAgent(ctx context.Context, agentID string, req *agentmodel.UpdateAgentRequest) (
-		*agentmodel.AgentCompleteResponse, *tidcommon.ServiceError)
+		*tidagent.AgentGetResponse, *tidcommon.ServiceError)
+	UpdateAgent(ctx context.Context, agentID string, req *tidagent.UpdateAgentRequest) (
+		*tidagent.AgentCompleteResponse, *tidcommon.ServiceError)
 	UpdateAgentCredentials(ctx context.Context, agentID string, credentials json.RawMessage) *tidcommon.ServiceError
 	DeleteAgent(ctx context.Context, agentID string) *tidcommon.ServiceError
 }
 
 type presentationDefinitionAdapter interface {
-	CreatePresentationDefinition(ctx context.Context, dto *presentation.PresentationDefinitionDTO) (
-		*presentation.PresentationDefinitionDTO, *tidcommon.ServiceError)
+	CreatePresentationDefinition(ctx context.Context, dto *tidpresentation.PresentationDefinitionDTO) (
+		*tidpresentation.PresentationDefinitionDTO, *tidcommon.ServiceError)
 	GetPresentationDefinition(ctx context.Context, id string) (
-		*presentation.PresentationDefinitionDTO, *tidcommon.ServiceError)
-	UpdatePresentationDefinition(ctx context.Context, id string, dto *presentation.PresentationDefinitionDTO) (
-		*presentation.PresentationDefinitionDTO, *tidcommon.ServiceError)
+		*tidpresentation.PresentationDefinitionDTO, *tidcommon.ServiceError)
+	UpdatePresentationDefinition(ctx context.Context, id string, dto *tidpresentation.PresentationDefinitionDTO) (
+		*tidpresentation.PresentationDefinitionDTO, *tidcommon.ServiceError)
 	DeletePresentationDefinition(ctx context.Context, id string) *tidcommon.ServiceError
 }
 
 type credentialConfigurationAdapter interface {
-	CreateCredentialConfiguration(ctx context.Context, dto *credential.CredentialConfigurationDTO) (
-		*credential.CredentialConfigurationDTO, *tidcommon.ServiceError)
+	CreateCredentialConfiguration(ctx context.Context, dto *tidcredential.CredentialConfigurationDTO) (
+		*tidcredential.CredentialConfigurationDTO, *tidcommon.ServiceError)
 	GetCredentialConfiguration(ctx context.Context, id string) (
-		*credential.CredentialConfigurationDTO, *tidcommon.ServiceError)
-	UpdateCredentialConfiguration(ctx context.Context, id string, dto *credential.CredentialConfigurationDTO) (
-		*credential.CredentialConfigurationDTO, *tidcommon.ServiceError)
+		*tidcredential.CredentialConfigurationDTO, *tidcommon.ServiceError)
+	UpdateCredentialConfiguration(ctx context.Context, id string, dto *tidcredential.CredentialConfigurationDTO) (
+		*tidcredential.CredentialConfigurationDTO, *tidcommon.ServiceError)
 	DeleteCredentialConfiguration(ctx context.Context, id string) *tidcommon.ServiceError
 }
 
 // notificationTemplateAdapter exposes the service methods needed by the importer.
 type notificationTemplateAdapter interface {
-	GetTemplateByHandle(ctx context.Context, channel notificationtemplate.ChannelType, handle string) (
-		*notificationtemplate.Template, *tidcommon.ServiceError)
-	ValidateTemplate(ctx context.Context, channel notificationtemplate.ChannelType,
-		request notificationtemplate.CreateTemplateRequest) *tidcommon.ServiceError
-	CreateTemplate(ctx context.Context, channel notificationtemplate.ChannelType,
-		request notificationtemplate.CreateTemplateRequest) (*notificationtemplate.Template, *tidcommon.ServiceError)
-	UpdateTemplate(ctx context.Context, channel notificationtemplate.ChannelType, id string,
-		request notificationtemplate.UpdateTemplateRequest) (*notificationtemplate.Template, *tidcommon.ServiceError)
-	DeleteTemplate(ctx context.Context, channel notificationtemplate.ChannelType, id string) *tidcommon.ServiceError
+	GetTemplateByHandle(ctx context.Context, channel tidnotificationtemplate.ChannelType, handle string) (
+		*tidnotificationtemplate.Template, *tidcommon.ServiceError)
+	ValidateTemplate(ctx context.Context, channel tidnotificationtemplate.ChannelType,
+		request tidnotificationtemplate.CreateTemplateRequest) *tidcommon.ServiceError
+	CreateTemplate(ctx context.Context, channel tidnotificationtemplate.ChannelType,
+		request tidnotificationtemplate.CreateTemplateRequest,
+	) (*tidnotificationtemplate.Template, *tidcommon.ServiceError)
+	UpdateTemplate(ctx context.Context, channel tidnotificationtemplate.ChannelType, id string,
+		request tidnotificationtemplate.UpdateTemplateRequest,
+	) (*tidnotificationtemplate.Template, *tidcommon.ServiceError)
+	DeleteTemplate(ctx context.Context, channel tidnotificationtemplate.ChannelType, id string) *tidcommon.ServiceError
 }
 
 // ImportServiceInterface defines runtime resource import and declarative resource deletion operations.
 type ImportServiceInterface interface {
-	ImportResources(ctx context.Context, request *ImportRequest) (*ImportResponse, *tidcommon.ServiceError)
-	DeleteResource(ctx context.Context, request *DeleteResourceRequest) (
-		*DeleteResourceResponse,
+	ImportResources(
+		ctx context.Context,
+		request *tidimporter.ImportRequest,
+	) (*tidimporter.ImportResponse, *tidcommon.ServiceError)
+	DeleteResource(ctx context.Context, request *tidimporter.DeleteResourceRequest) (
+		*tidimporter.DeleteResourceResponse,
 		*tidcommon.ServiceError,
 	)
 }
@@ -441,8 +462,8 @@ func newImportService(
 // resource is recorded by the service that writes it; the request itself is recorded once, as failed
 // when any of its items failed, and a dry run, which writes nothing, is recorded too.
 func (s *importService) ImportResources(
-	ctx context.Context, request *ImportRequest,
-) (*ImportResponse, *tidcommon.ServiceError) {
+	ctx context.Context, request *tidimporter.ImportRequest,
+) (*tidimporter.ImportResponse, *tidcommon.ServiceError) {
 	response, svcErr := s.importResources(ctx, request)
 	itemFailed := response != nil && response.Summary != nil && response.Summary.Failed > 0
 	dryRun := request != nil && request.DryRun
@@ -454,9 +475,9 @@ func (s *importService) ImportResources(
 // importResources imports the resources the request carries without publishing its audit event.
 // withImportDefaults returns the options of a request with what it leaves out filled in: upsert and continue on error
 // are on, and the target is the runtime.
-func withImportDefaults(options *ImportOptions) *ImportOptions {
+func withImportDefaults(options *tidimporter.ImportOptions) *tidimporter.ImportOptions {
 	if options == nil {
-		options = &ImportOptions{}
+		options = &tidimporter.ImportOptions{}
 	}
 	if options.Upsert == nil {
 		upsertEnabled := true
@@ -473,7 +494,7 @@ func withImportDefaults(options *ImportOptions) *ImportOptions {
 }
 
 // withForcedSharingEdits marks the context when the request asks for sharing edits the API refuses to be applied.
-func withForcedSharingEdits(ctx context.Context, options *ImportOptions) context.Context {
+func withForcedSharingEdits(ctx context.Context, options *tidimporter.ImportOptions) context.Context {
 	if options.ForceSharingEdits {
 		return sharing.WithForcedEdits(ctx)
 	}
@@ -481,19 +502,19 @@ func withForcedSharingEdits(ctx context.Context, options *ImportOptions) context
 }
 
 // listRemovedSharing lists on a successful outcome what the replays run for its document removed to match it.
-func listRemovedSharing(outcome *ImportItemOutcome, report *sharing.ReplayReport) {
+func listRemovedSharing(outcome *tidimporter.ImportItemOutcome, report *sharing.ReplayReport) {
 	if outcome.Status != statusSuccess {
 		return
 	}
 	for _, removed := range report.Removed() {
-		outcome.RemovedSharing = append(outcome.RemovedSharing, RemovedSharingPolicy{
+		outcome.RemovedSharing = append(outcome.RemovedSharing, tidimporter.RemovedSharingPolicy{
 			PolicyID: removed.PolicyID, InitiatingOUID: removed.InitiatingOUID, Reshare: removed.Reshare})
 	}
 }
 
 func (s *importService) importResources(
-	ctx context.Context, request *ImportRequest,
-) (*ImportResponse, *tidcommon.ServiceError) {
+	ctx context.Context, request *tidimporter.ImportRequest,
+) (*tidimporter.ImportResponse, *tidcommon.ServiceError) {
 	if request == nil || (request.Content == "" && len(request.Deletions) == 0) {
 		return nil, tidcommon.CustomServiceError(ErrorInvalidImportRequest,
 			tidcommon.I18nMessage{Key: "error.import.emptyContent", DefaultValue: "import content cannot be empty"})
@@ -530,7 +551,7 @@ func (s *importService) importResources(
 
 	plan := newRemovalPlan(request.SharingRemovals, docs, request.DryRun)
 
-	results := make([]ImportItemOutcome, 0, len(docs))
+	results := make([]tidimporter.ImportItemOutcome, 0, len(docs))
 	imported := 0
 	failed := 0
 	flowIDAliases := make(map[string]string)
@@ -624,8 +645,8 @@ func (s *importService) importResources(
 		failed += deleteFailures
 	}
 
-	return &ImportResponse{
-		Summary: &ImportSummary{
+	return &tidimporter.ImportResponse{
+		Summary: &tidimporter.ImportSummary{
 			TotalDocuments: len(docs),
 			Imported:       imported,
 			Deleted:        deleted,
@@ -648,15 +669,18 @@ func (s *importService) importResources(
 // A document that refers to a secret from a field that is not a credential is refused too, before
 // the store is read: resolved there, the secret would be stored as an ordinary value and could be
 // read back by whoever wrote the document.
-func (s *importService) resolveReferences(ctx context.Context, doc parsedDocument) (ImportItemOutcome, bool) {
+func (s *importService) resolveReferences(
+	ctx context.Context,
+	doc parsedDocument,
+) (tidimporter.ImportItemOutcome, bool) {
 	if s.references == nil {
-		return ImportItemOutcome{}, true
+		return tidimporter.ImportItemOutcome{}, true
 	}
 	err := s.references.ResolveDocument(ctx, doc.ResourceType, doc.Node)
 	if err == nil {
-		return ImportItemOutcome{}, true
+		return tidimporter.ImportItemOutcome{}, true
 	}
-	outcome := ImportItemOutcome{
+	outcome := tidimporter.ImportItemOutcome{
 		ResourceType: doc.ResourceType,
 		ResourceName: documentName(doc),
 		Status:       statusFailed,
@@ -689,8 +713,8 @@ func documentName(doc parsedDocument) string {
 
 // DeleteResource deletes the declarative resource file the request names.
 func (s *importService) DeleteResource(
-	ctx context.Context, request *DeleteResourceRequest,
-) (*DeleteResourceResponse, *tidcommon.ServiceError) {
+	ctx context.Context, request *tidimporter.DeleteResourceRequest,
+) (*tidimporter.DeleteResourceResponse, *tidcommon.ServiceError) {
 	response, svcErr := s.deleteResource(ctx, request)
 	s.publishConfigurationEvent(ctx, audit.EventConfigurationDelete, audit.ActionDelete, svcErr, false, nil)
 	return response, svcErr
@@ -699,8 +723,8 @@ func (s *importService) DeleteResource(
 // deleteResource deletes the declarative resource file the request names without publishing its audit
 // event.
 func (s *importService) deleteResource(
-	ctx context.Context, request *DeleteResourceRequest,
-) (*DeleteResourceResponse, *tidcommon.ServiceError) {
+	ctx context.Context, request *tidimporter.DeleteResourceRequest,
+) (*tidimporter.DeleteResourceResponse, *tidcommon.ServiceError) {
 	if request == nil || request.ResourceType == "" || request.ResourceKey == "" {
 		return nil, tidcommon.CustomServiceError(
 			ErrorInvalidImportRequest,
@@ -716,7 +740,7 @@ func (s *importService) deleteResource(
 		return nil, svcErr
 	}
 
-	return &DeleteResourceResponse{
+	return &tidimporter.DeleteResourceResponse{
 		ResourceType: request.ResourceType,
 		ResourceKey:  request.ResourceKey,
 		DeletedFile:  deletedFile,
@@ -733,9 +757,14 @@ func (s *importService) publishConfigurationEvent(ctx context.Context, name stri
 }
 
 func (s *importService) importDocument(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool, flowIDAliases map[string]string,
-	mandating *[]userSharingReplay, plan *removalPlan,
-) ImportItemOutcome {
+	ctx context.Context,
+	doc parsedDocument,
+	options *tidimporter.ImportOptions,
+	dryRun bool,
+	flowIDAliases map[string]string,
+	mandating *[]userSharingReplay,
+	plan *removalPlan,
+) tidimporter.ImportItemOutcome {
 	switch doc.ResourceType {
 	case resourceTypeApplication:
 		return s.importApplication(ctx, doc, options, dryRun, flowIDAliases)
@@ -780,7 +809,7 @@ func (s *importService) importDocument(
 	case resourceTypeNotificationTemplate:
 		return s.importNotificationTemplate(ctx, doc, options, dryRun)
 	default:
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: doc.ResourceType,
 			Status:       statusFailed,
 			Code:         ErrorInvalidImportRequest.Code,
@@ -793,11 +822,11 @@ func (s *importService) importDocument(
 // holds the DTO connection.ParseConnectionFromNode resolves. The sharing policies the document
 // carries are replayed once the connection is written.
 func (s *importService) importConnection(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool,
-) ImportItemOutcome {
+	ctx context.Context, doc parsedDocument, options *tidimporter.ImportOptions, dryRun bool,
+) tidimporter.ImportItemOutcome {
 	resource, err := connection.ParseConnectionFromNode(doc.Node)
 	if err != nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeConnection,
 			Status:       statusFailed,
 			Code:         ErrorInvalidYAMLContent.Code,
@@ -806,20 +835,20 @@ func (s *importService) importConnection(
 	}
 
 	switch dto := resource.(type) {
-	case *authzenpdp.AuthZENPDPConnection:
+	case *tidauthzenpdp.AuthZENPDPConnection:
 		outcome := s.importConnectionAuthZENPDP(ctx, dto, options, dryRun)
 		return s.applyConnectionSharing(ctx, doc, outcome, dto.OUID, dryRun)
-	case *httpconnection.HTTPConnection:
+	case *tidhttpconnection.HTTPConnection:
 		outcome := s.importConnectionHTTP(ctx, dto, options, dryRun)
 		return s.applyConnectionSharing(ctx, doc, outcome, dto.OUID, dryRun)
 	case *providers.IDPDTO:
 		outcome := s.importConnectionIDP(ctx, dto, options, dryRun)
 		return s.applyConnectionSharing(ctx, doc, outcome, dto.OUID, dryRun)
-	case *ncommon.NotificationSenderDTO:
+	case *tidnotificationsender.NotificationSenderDTO:
 		outcome := s.importConnectionSender(ctx, dto, options, dryRun)
 		return s.applyConnectionSharing(ctx, doc, outcome, dto.OUID, dryRun)
 	default:
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeConnection,
 			Status:       statusFailed,
 			Code:         ErrorInvalidImportRequest.Code,
@@ -833,8 +862,8 @@ func (s *importService) importConnection(
 // caller is told the document failed and gets no id back, so a connection left behind would hold the name
 // a retry needs. The owning organization unit is the one the import resolved on the connection.
 func (s *importService) applyConnectionSharing(
-	ctx context.Context, doc parsedDocument, outcome ImportItemOutcome, owningOUID string, dryRun bool,
-) ImportItemOutcome {
+	ctx context.Context, doc parsedDocument, outcome tidimporter.ImportItemOutcome, owningOUID string, dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if dryRun || outcome.Status != statusSuccess {
 		return outcome
 	}
@@ -858,8 +887,8 @@ func (s *importService) applyConnectionSharing(
 
 // importConnectionAuthZENPDP creates or updates an AuthZEN PDP connection from an import document.
 func (s *importService) importConnectionAuthZENPDP(
-	ctx context.Context, req *authzenpdp.AuthZENPDPConnection, options *ImportOptions, dryRun bool,
-) ImportItemOutcome {
+	ctx context.Context, req *tidauthzenpdp.AuthZENPDPConnection, options *tidimporter.ImportOptions, dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.authZENPDPService == nil {
 		return unsupportedAdapterOutcome(resourceTypeConnection, "AuthZEN PDP")
 	}
@@ -901,8 +930,8 @@ func (s *importService) importConnectionAuthZENPDP(
 // importConnectionHTTP creates or updates an HTTP connection from an import document. An update keeps
 // a stored secret the document omits under the same rule the connection API applies.
 func (s *importService) importConnectionHTTP(
-	ctx context.Context, req *httpconnection.HTTPConnection, options *ImportOptions, dryRun bool,
-) ImportItemOutcome {
+	ctx context.Context, req *tidhttpconnection.HTTPConnection, options *tidimporter.ImportOptions, dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.httpConnectionService == nil {
 		return unsupportedAdapterOutcome(resourceTypeConnection, "HTTP connection")
 	}
@@ -938,8 +967,8 @@ func (s *importService) importConnectionHTTP(
 }
 
 // dryRunHTTPConnectionOutcome reports the outcome the service's validation gave the connection.
-func dryRunHTTPConnectionOutcome(req *httpconnection.HTTPConnection, operation string,
-	svcErr *tidcommon.ServiceError) ImportItemOutcome {
+func dryRunHTTPConnectionOutcome(req *tidhttpconnection.HTTPConnection, operation string,
+	svcErr *tidcommon.ServiceError) tidimporter.ImportItemOutcome {
 	if svcErr != nil {
 		return serviceErrorOutcome(resourceTypeConnection, req.ID, req.Name, operation, svcErr)
 	}
@@ -947,8 +976,8 @@ func dryRunHTTPConnectionOutcome(req *httpconnection.HTTPConnection, operation s
 }
 
 // authZENPDPConnectionRequest converts an imported connection into the service request shape.
-func authZENPDPConnectionRequest(connection *authzenpdp.AuthZENPDPConnection) authzenpdp.ConnectionRequest {
-	return authzenpdp.ConnectionRequest{
+func authZENPDPConnectionRequest(connection *tidauthzenpdp.AuthZENPDPConnection) tidauthzenpdp.ConnectionRequest {
+	return tidauthzenpdp.ConnectionRequest{
 		ID:                       connection.ID,
 		Name:                     connection.Name,
 		Description:              connection.Description,
@@ -964,9 +993,9 @@ func authZENPDPConnectionRequest(connection *authzenpdp.AuthZENPDPConnection) au
 
 // authZENPDPImportServiceError converts a service error into an import outcome.
 func authZENPDPImportServiceError(
-	req *authzenpdp.AuthZENPDPConnection, operation string, svcErr *tidcommon.ServiceError,
-) ImportItemOutcome {
-	return ImportItemOutcome{
+	req *tidauthzenpdp.AuthZENPDPConnection, operation string, svcErr *tidcommon.ServiceError,
+) tidimporter.ImportItemOutcome {
+	return tidimporter.ImportItemOutcome{
 		ResourceType: resourceTypeConnection,
 		ResourceID:   req.ID,
 		ResourceName: req.Name,
@@ -978,10 +1007,10 @@ func authZENPDPImportServiceError(
 }
 
 func (s *importService) importConnectionIDP(
-	ctx context.Context, req *providers.IDPDTO, options *ImportOptions, dryRun bool,
-) ImportItemOutcome {
+	ctx context.Context, req *providers.IDPDTO, options *tidimporter.ImportOptions, dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.idpService == nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeConnection,
 			Status:       statusFailed,
 			Code:         ErrorInvalidImportRequest.Code,
@@ -1023,7 +1052,7 @@ func (s *importService) importConnectionIDP(
 			if updated, svcErr = s.idpService.UpdateIdentityProvider(ctx, req.ID, req); svcErr != nil {
 				return serviceErrorOutcome(resourceTypeConnection, req.ID, req.Name, operationUpdate, svcErr)
 			}
-			return ImportItemOutcome{
+			return tidimporter.ImportItemOutcome{
 				ResourceType: resourceTypeConnection,
 				ResourceID:   updated.ID,
 				ResourceName: updated.Name,
@@ -1033,7 +1062,7 @@ func (s *importService) importConnectionIDP(
 		}
 
 		if !isNotFoundServiceError(svcErr) {
-			return ImportItemOutcome{
+			return tidimporter.ImportItemOutcome{
 				ResourceType: resourceTypeConnection,
 				ResourceID:   req.ID,
 				ResourceName: req.Name,
@@ -1047,7 +1076,7 @@ func (s *importService) importConnectionIDP(
 
 	created, svcErr := s.idpService.CreateIdentityProvider(ctx, req)
 	if svcErr != nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeConnection,
 			ResourceID:   req.ID,
 			ResourceName: req.Name,
@@ -1058,7 +1087,7 @@ func (s *importService) importConnectionIDP(
 		}
 	}
 
-	return ImportItemOutcome{
+	return tidimporter.ImportItemOutcome{
 		ResourceType: resourceTypeConnection,
 		ResourceID:   created.ID,
 		ResourceName: created.Name,
@@ -1068,10 +1097,13 @@ func (s *importService) importConnectionIDP(
 }
 
 func (s *importService) importConnectionSender(
-	ctx context.Context, req *ncommon.NotificationSenderDTO, options *ImportOptions, dryRun bool,
-) ImportItemOutcome {
+	ctx context.Context,
+	req *tidnotificationsender.NotificationSenderDTO,
+	options *tidimporter.ImportOptions,
+	dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.senderService == nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeConnection,
 			Status:       statusFailed,
 			Code:         ErrorInvalidImportRequest.Code,
@@ -1116,7 +1148,7 @@ func (s *importService) importConnectionSender(
 	if exists {
 		updated, svcErr := s.senderService.UpdateSender(ctx, req.ID, *req)
 		if svcErr == nil {
-			return ImportItemOutcome{
+			return tidimporter.ImportItemOutcome{
 				ResourceType: resourceTypeConnection,
 				ResourceID:   updated.ID,
 				ResourceName: updated.Name,
@@ -1130,7 +1162,7 @@ func (s *importService) importConnectionSender(
 
 	created, svcErr := s.senderService.CreateSender(ctx, *req)
 	if svcErr != nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeConnection,
 			ResourceID:   req.ID,
 			ResourceName: req.Name,
@@ -1141,7 +1173,7 @@ func (s *importService) importConnectionSender(
 		}
 	}
 
-	return ImportItemOutcome{
+	return tidimporter.ImportItemOutcome{
 		ResourceType: resourceTypeConnection,
 		ResourceID:   created.ID,
 		ResourceName: created.Name,
@@ -1151,8 +1183,8 @@ func (s *importService) importConnectionSender(
 }
 
 func (s *importService) importFlow(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool, plan *removalPlan,
-) ImportItemOutcome {
+	ctx context.Context, doc parsedDocument, options *tidimporter.ImportOptions, dryRun bool, plan *removalPlan,
+) tidimporter.ImportItemOutcome {
 	policies, values, err := flowmgt.ParseFlowSharing(doc.Node)
 	if err != nil {
 		var head struct {
@@ -1182,13 +1214,13 @@ func (s *importService) importFlow(
 // gets no id back, so a flow left behind would hold the handle a retry needs. An update does not come through here,
 // as it applies the policies in the transaction that updates the flow.
 func (s *importService) applyFlowSharing(
-	ctx context.Context, outcome ImportItemOutcome, policies []sharing.PolicyRequest,
-) ImportItemOutcome {
+	ctx context.Context, outcome tidimporter.ImportItemOutcome, policies []tidsharing.PolicyRequest,
+) tidimporter.ImportItemOutcome {
 	if len(policies) == 0 {
 		return outcome
 	}
 
-	var refused *ImportItemOutcome
+	var refused *tidimporter.ImportItemOutcome
 	if svcErr := s.flowService.ValidateSharingPolicies(ctx, outcome.ResourceID, policies); svcErr != nil {
 		failed := serviceErrorOutcome(
 			resourceTypeFlow, outcome.ResourceID, outcome.ResourceName, outcome.Operation, svcErr)
@@ -1214,10 +1246,10 @@ func (s *importService) applyFlowSharing(
 // undoes a create, for the reason a refused policy does, and leaves an update as it was written: the flow and its
 // policies are already in.
 func (s *importService) applyFlowVariableValues(
-	ctx context.Context, outcome ImportItemOutcome, values []flowmgt.FlowUnitValues,
-) ImportItemOutcome {
+	ctx context.Context, outcome tidimporter.ImportItemOutcome, values []flowmgt.FlowUnitValues,
+) tidimporter.ImportItemOutcome {
 	for _, unit := range values {
-		_, svcErr := s.flowService.SetVariables(ctx, outcome.ResourceID, unit.OUID, flowmgt.SetVariablesRequest(unit))
+		_, svcErr := s.flowService.SetVariables(ctx, outcome.ResourceID, unit.OUID, tidflow.SetVariablesRequest(unit))
 		if svcErr == nil {
 			continue
 		}
@@ -1242,7 +1274,7 @@ func (s *importService) undoFlowCreate(ctx context.Context, flowID, reason strin
 // updateImportedFlow updates a flow from a document. The sharing policies the document carries go in with the flow, in
 // one transaction, and are checked against the new definition rather than against the policies the flow holds.
 func (s *importService) updateImportedFlow(
-	ctx context.Context, flowID string, flowDef *flowmgt.FlowDefinition, policies []sharing.PolicyRequest,
+	ctx context.Context, flowID string, flowDef *tidflow.FlowDefinition, policies []tidsharing.PolicyRequest,
 ) (*providers.CompleteFlowDefinition, *tidcommon.ServiceError) {
 	if len(policies) == 0 {
 		return s.flowService.UpdateFlow(ctx, flowID, flowDef)
@@ -1253,7 +1285,7 @@ func (s *importService) updateImportedFlow(
 // resolveFlowOU resolves the unit a flow is owned by. The same dry run creates the project first, as the real import
 // finds it, so a project it plans is left out of the check. A flow that names only the project is owned by the
 // system unit, which is then taken as the real resolution takes it.
-func (s *importService) resolveFlowOU(ctx context.Context, flowDef *flowmgt.FlowDefinition) *tidcommon.ServiceError {
+func (s *importService) resolveFlowOU(ctx context.Context, flowDef *tidflow.FlowDefinition) *tidcommon.ServiceError {
 	svcErr := s.flowService.ResolveFlowOU(ctx, flowDef)
 	if svcErr == nil || svcErr.Code != flowmgt.ErrorInvalidProject.Code || s.ouService == nil ||
 		!plannedUnitsOf(ctx).hasProject(flowDef.ProjectID) {
@@ -1275,11 +1307,15 @@ func (s *importService) resolveFlowOU(ctx context.Context, flowDef *flowmgt.Flow
 
 // importFlowDefinition creates or updates the flow a "flow" document describes.
 func (s *importService) importFlowDefinition(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool, policies []sharing.PolicyRequest,
+	ctx context.Context,
+	doc parsedDocument,
+	options *tidimporter.ImportOptions,
+	dryRun bool,
+	policies []tidsharing.PolicyRequest,
 	plan *removalPlan,
-) ImportItemOutcome {
+) tidimporter.ImportItemOutcome {
 	if s.flowService == nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeFlow,
 			Status:       statusFailed,
 			Code:         ErrorInvalidImportRequest.Code,
@@ -1289,7 +1325,7 @@ func (s *importService) importFlowDefinition(
 
 	var req providers.CompleteFlowDefinition
 	if err := doc.Node.Decode(&req); err != nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeFlow,
 			ResourceID:   req.ID,
 			ResourceName: req.Name,
@@ -1299,7 +1335,7 @@ func (s *importService) importFlowDefinition(
 		}
 	}
 
-	flowDef := &flowmgt.FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		ID:        req.ID,
 		Handle:    req.Handle,
 		Name:      req.Name,
@@ -1380,12 +1416,12 @@ func (s *importService) importFlowDefinition(
 		if existingID != "" {
 			// The policies the document dropped go before the flow is written. The write checks the policies the flow
 			// holds against its new definition, and one the document drops may no longer fit it.
-			var removed []RemovedSharingPolicy
+			var removed []tidimporter.RemovedSharingPolicy
 			if initiators := plan.initiators(resourceTypeFlow, req.ID, existingID); len(initiators) > 0 {
 				var failure *sharingRemovalFailure
 				if removed, failure = s.removeSharingOf(ctx, resourceTypeFlow, existingID, initiators,
 					plan.stillNamed(resourceTypeFlow, req.ID, existingID)); failure != nil {
-					return ImportItemOutcome{ResourceType: resourceTypeFlow, ResourceID: existingID,
+					return tidimporter.ImportItemOutcome{ResourceType: resourceTypeFlow, ResourceID: existingID,
 						ResourceName: req.Name, Operation: operationUpdate, Status: statusFailed, Code: failure.Code,
 						Message: failure.Message}
 				}
@@ -1396,7 +1432,7 @@ func (s *importService) importFlowDefinition(
 				failed.RemovedSharing = removed
 				return failed
 			}
-			return ImportItemOutcome{
+			return tidimporter.ImportItemOutcome{
 				ResourceType:   resourceTypeFlow,
 				ResourceID:     updated.ID,
 				ResourceName:   updated.Name,
@@ -1409,7 +1445,7 @@ func (s *importService) importFlowDefinition(
 
 	created, svcErr := s.flowService.CreateFlow(ctx, flowDef)
 	if svcErr != nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeFlow,
 			ResourceID:   req.ID,
 			ResourceName: req.Name,
@@ -1420,7 +1456,7 @@ func (s *importService) importFlowDefinition(
 		}
 	}
 
-	return ImportItemOutcome{
+	return tidimporter.ImportItemOutcome{
 		ResourceType: resourceTypeFlow,
 		ResourceID:   created.ID,
 		ResourceName: created.Name,
@@ -1508,11 +1544,15 @@ func orderDocumentsByDependencies(docs []parsedDocument) []parsedDocument {
 }
 
 func (s *importService) importApplication(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool, flowIDAliases map[string]string,
-) ImportItemOutcome {
+	ctx context.Context,
+	doc parsedDocument,
+	options *tidimporter.ImportOptions,
+	dryRun bool,
+	flowIDAliases map[string]string,
+) tidimporter.ImportItemOutcome {
 	var req appmodel.ApplicationRequestWithID
 	if err := doc.Node.Decode(&req); err != nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeApplication,
 			ResourceID:   req.ID,
 			ResourceName: req.Name,
@@ -1523,7 +1563,7 @@ func (s *importService) importApplication(
 	}
 
 	if s.applicationService == nil {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeApplication,
 			ResourceID:   req.ID,
 			ResourceName: req.Name,
@@ -1579,7 +1619,7 @@ func (s *importService) importApplication(
 				req.SharingPolicies, operationUpdate); outcome != nil {
 				return *outcome
 			}
-			return ImportItemOutcome{
+			return tidimporter.ImportItemOutcome{
 				ResourceType: resourceTypeApplication,
 				ResourceID:   updated.ID,
 				ResourceName: updated.Name,
@@ -1588,7 +1628,7 @@ func (s *importService) importApplication(
 			}
 		}
 
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeApplication,
 			ResourceID:   req.ID,
 			ResourceName: req.Name,
@@ -1634,7 +1674,7 @@ func (s *importService) importApplication(
 				"Application import failed due to invalid OAuth configuration", failureLogFields...)
 		}
 
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeApplication,
 			ResourceID:   req.ID,
 			ResourceName: req.Name,
@@ -1659,7 +1699,7 @@ func (s *importService) importApplication(
 		return *outcome
 	}
 
-	return ImportItemOutcome{
+	return tidimporter.ImportItemOutcome{
 		ResourceType: resourceTypeApplication,
 		ResourceID:   created.ID,
 		ResourceName: created.Name,
@@ -1668,8 +1708,8 @@ func (s *importService) importApplication(
 	}
 }
 
-func applicationRequestToDTO(req *appmodel.ApplicationRequestWithID) *appmodel.ApplicationDTO {
-	appDTO := &appmodel.ApplicationDTO{
+func applicationRequestToDTO(req *appmodel.ApplicationRequestWithID) *tidapplication.ApplicationDTO {
+	appDTO := &tidapplication.ApplicationDTO{
 		ID:          req.ID,
 		OUID:        req.OUID,
 		OUHandle:    req.OUHandle,
@@ -1748,7 +1788,7 @@ func applicationRequestToDTO(req *appmodel.ApplicationRequestWithID) *appmodel.A
 	return appDTO
 }
 
-func getOAuthConfigForImportLog(appDTO *appmodel.ApplicationDTO) *providers.OAuthConfigWithSecret {
+func getOAuthConfigForImportLog(appDTO *tidapplication.ApplicationDTO) *providers.OAuthConfigWithSecret {
 	if appDTO == nil {
 		return nil
 	}
@@ -1762,7 +1802,7 @@ func getOAuthConfigForImportLog(appDTO *appmodel.ApplicationDTO) *providers.OAut
 	return nil
 }
 
-func normalizeOAuthConfigForImport(ctx context.Context, appDTO *appmodel.ApplicationDTO) {
+func normalizeOAuthConfigForImport(ctx context.Context, appDTO *tidapplication.ApplicationDTO) {
 	oauthConfig := getOAuthConfigForImportLog(appDTO)
 	if oauthConfig == nil {
 		return

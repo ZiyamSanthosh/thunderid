@@ -17,6 +17,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -43,28 +45,55 @@ const (
 
 // NotificationTemplateServiceInterface defines the notification template management operations.
 type NotificationTemplateServiceInterface interface {
-	ListTemplates(ctx context.Context, channel ChannelType, limit, offset int) (
-		*TemplateListResponse, *tidcommon.ServiceError)
-	ListTemplatesByOUID(ctx context.Context, channel ChannelType, ouID string, limit, offset int) (
-		*TemplateListResponse, *tidcommon.ServiceError)
+	ListTemplates(ctx context.Context, channel tidnotificationtemplate.ChannelType, limit, offset int) (
+		*tidnotificationtemplate.TemplateListResponse, *tidcommon.ServiceError)
+	ListTemplatesByOUID(
+		ctx context.Context,
+		channel tidnotificationtemplate.ChannelType,
+		ouID string,
+		limit, offset int,
+	) (
+		*tidnotificationtemplate.TemplateListResponse, *tidcommon.ServiceError)
 	// ListTemplatesByProject lists a page of the templates of a channel in a project. A project that does not
 	// exist has none.
-	ListTemplatesByProject(ctx context.Context, channel ChannelType, projectID string, limit, offset int) (
-		*TemplateListResponse, *tidcommon.ServiceError)
+	ListTemplatesByProject(
+		ctx context.Context,
+		channel tidnotificationtemplate.ChannelType,
+		projectID string,
+		limit, offset int,
+	) (
+		*tidnotificationtemplate.TemplateListResponse, *tidcommon.ServiceError)
 	// ProjectHasTemplates reports whether a template of any channel belongs to the project.
 	ProjectHasTemplates(ctx context.Context, projectID string) (bool, *tidcommon.ServiceError)
-	CreateTemplate(ctx context.Context, channel ChannelType, request CreateTemplateRequest) (
-		*Template, *tidcommon.ServiceError)
-	GetTemplate(ctx context.Context, channel ChannelType, id string) (*Template, *tidcommon.ServiceError)
-	GetTemplateByHandle(ctx context.Context, channel ChannelType, handle string) (
-		*Template, *tidcommon.ServiceError)
-	ValidateTemplate(ctx context.Context, channel ChannelType, request CreateTemplateRequest) *tidcommon.ServiceError
-	UpdateTemplate(ctx context.Context, channel ChannelType, id string, request UpdateTemplateRequest) (
-		*Template, *tidcommon.ServiceError)
-	DeleteTemplate(ctx context.Context, channel ChannelType, id string) *tidcommon.ServiceError
+	CreateTemplate(
+		ctx context.Context,
+		channel tidnotificationtemplate.ChannelType,
+		request tidnotificationtemplate.CreateTemplateRequest,
+	) (
+		*tidnotificationtemplate.Template, *tidcommon.ServiceError)
+	GetTemplate(
+		ctx context.Context,
+		channel tidnotificationtemplate.ChannelType,
+		id string,
+	) (*tidnotificationtemplate.Template, *tidcommon.ServiceError)
+	GetTemplateByHandle(ctx context.Context, channel tidnotificationtemplate.ChannelType, handle string) (
+		*tidnotificationtemplate.Template, *tidcommon.ServiceError)
+	ValidateTemplate(
+		ctx context.Context,
+		channel tidnotificationtemplate.ChannelType,
+		request tidnotificationtemplate.CreateTemplateRequest,
+	) *tidcommon.ServiceError
+	UpdateTemplate(
+		ctx context.Context,
+		channel tidnotificationtemplate.ChannelType,
+		id string,
+		request tidnotificationtemplate.UpdateTemplateRequest,
+	) (
+		*tidnotificationtemplate.Template, *tidcommon.ServiceError)
+	DeleteTemplate(ctx context.Context, channel tidnotificationtemplate.ChannelType, id string) *tidcommon.ServiceError
 	SetDependencyRegistry(r resourcedependency.Registry)
 	GetResourceDependencies(ctx context.Context, resourceType, id string) (
-		[]resourcedependency.ResourceDependency, error)
+		[]tidservices.ResourceDependency, error)
 }
 
 // notificationTemplateService is the default implementation.
@@ -112,14 +141,22 @@ func newNotificationTemplateService(store notificationTemplateStoreInterface,
 }
 
 // ListTemplates lists a page of the templates of a channel the caller may list.
-func (ts *notificationTemplateService) ListTemplates(ctx context.Context, channel ChannelType, limit, offset int) (
-	*TemplateListResponse, *tidcommon.ServiceError) {
+func (ts *notificationTemplateService) ListTemplates(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	limit, offset int,
+) (
+	*tidnotificationtemplate.TemplateListResponse, *tidcommon.ServiceError) {
 	return ts.listTemplates(ctx, channel, "", "", limit, offset)
 }
 
 // ListTemplatesByOUID lists a page of the templates of a channel an organization unit owns.
-func (ts *notificationTemplateService) ListTemplatesByOUID(ctx context.Context, channel ChannelType, ouID string,
-	limit, offset int) (*TemplateListResponse, *tidcommon.ServiceError) {
+func (ts *notificationTemplateService) ListTemplatesByOUID(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	ouID string,
+	limit, offset int,
+) (*tidnotificationtemplate.TemplateListResponse, *tidcommon.ServiceError) {
 	if ouID == "" {
 		return nil, &ErrorInvalidOU
 	}
@@ -128,8 +165,12 @@ func (ts *notificationTemplateService) ListTemplatesByOUID(ctx context.Context, 
 
 // ListTemplatesByProject lists a page of the templates of a channel in a project. An empty project ID names
 // no project, so it lists none rather than every template.
-func (ts *notificationTemplateService) ListTemplatesByProject(ctx context.Context, channel ChannelType,
-	projectID string, limit, offset int) (*TemplateListResponse, *tidcommon.ServiceError) {
+func (ts *notificationTemplateService) ListTemplatesByProject(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	projectID string,
+	limit, offset int,
+) (*tidnotificationtemplate.TemplateListResponse, *tidcommon.ServiceError) {
 	if projectID == "" {
 		if svcErr := validateChannel(channel); svcErr != nil {
 			return nil, svcErr
@@ -137,9 +178,9 @@ func (ts *notificationTemplateService) ListTemplatesByProject(ctx context.Contex
 		if svcErr := validatePagination(limit, offset); svcErr != nil {
 			return nil, svcErr
 		}
-		return &TemplateListResponse{
+		return &tidnotificationtemplate.TemplateListResponse{
 			StartIndex: offset + 1,
-			Templates:  []TemplateSummary{},
+			Templates:  []tidnotificationtemplate.TemplateSummary{},
 			Links: utils.BuildPaginationLinks(buildCollectionSelf(channel), limit, offset, 0,
 				"&"+projectQueryParam+"="),
 		}, nil
@@ -170,8 +211,11 @@ func (ts *notificationTemplateService) ProjectHasTemplates(ctx context.Context, 
 
 // CreateTemplate creates a new template with a server-assigned id. The handle-uniqueness check and the
 // insert run in one transaction so a concurrent create cannot slip a duplicate past the check.
-func (ts *notificationTemplateService) CreateTemplate(ctx context.Context, channel ChannelType,
-	request CreateTemplateRequest) (*Template, *tidcommon.ServiceError) {
+func (ts *notificationTemplateService) CreateTemplate(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	request tidnotificationtemplate.CreateTemplateRequest,
+) (*tidnotificationtemplate.Template, *tidcommon.ServiceError) {
 	created, svcErr := ts.createTemplate(ctx, channel, request)
 	var templateID string
 	if svcErr == nil {
@@ -182,8 +226,11 @@ func (ts *notificationTemplateService) CreateTemplate(ctx context.Context, chann
 }
 
 // createTemplate creates a new template without publishing its audit event.
-func (ts *notificationTemplateService) createTemplate(ctx context.Context, channel ChannelType,
-	request CreateTemplateRequest) (*Template, *tidcommon.ServiceError) {
+func (ts *notificationTemplateService) createTemplate(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	request tidnotificationtemplate.CreateTemplateRequest,
+) (*tidnotificationtemplate.Template, *tidcommon.ServiceError) {
 	// In declarative-only mode the store is read-only: no handle can be created through the API.
 	if isDeclarativeModeEnabled() {
 		return nil, &ErrorDeclarativeModeCreateNotAllowed
@@ -230,8 +277,12 @@ func (ts *notificationTemplateService) createTemplate(ctx context.Context, chann
 }
 
 // GetTemplate retrieves a template by channel and id.
-func (ts *notificationTemplateService) GetTemplate(ctx context.Context, channel ChannelType, id string) (
-	*Template, *tidcommon.ServiceError) {
+func (ts *notificationTemplateService) GetTemplate(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	id string,
+) (
+	*tidnotificationtemplate.Template, *tidcommon.ServiceError) {
 	if svcErr := validateChannel(channel); svcErr != nil {
 		return nil, svcErr
 	}
@@ -266,8 +317,11 @@ func (ts *notificationTemplateService) GetTemplate(ctx context.Context, channel 
 
 // GetTemplateByHandle retrieves a template by channel and handle. Handles are immutable and unique per
 // channel, so this is the stable lookup key for callers that only know a template by its handle.
-func (ts *notificationTemplateService) GetTemplateByHandle(ctx context.Context, channel ChannelType,
-	handle string) (*Template, *tidcommon.ServiceError) {
+func (ts *notificationTemplateService) GetTemplateByHandle(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	handle string,
+) (*tidnotificationtemplate.Template, *tidcommon.ServiceError) {
 	if svcErr := validateChannel(channel); svcErr != nil {
 		return nil, svcErr
 	}
@@ -294,8 +348,11 @@ func (ts *notificationTemplateService) GetTemplateByHandle(ctx context.Context, 
 // ValidateTemplate runs the same channel, handle, OU, and content validation CreateTemplate performs,
 // without persisting. The importer uses it so a dry run predicts the validation failures a real apply
 // would hit, reusing the per-channel rules instead of duplicating them.
-func (ts *notificationTemplateService) ValidateTemplate(ctx context.Context, channel ChannelType,
-	request CreateTemplateRequest) *tidcommon.ServiceError {
+func (ts *notificationTemplateService) ValidateTemplate(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	request tidnotificationtemplate.CreateTemplateRequest,
+) *tidcommon.ServiceError {
 	if svcErr := validateChannel(channel); svcErr != nil {
 		return svcErr
 	}
@@ -313,16 +370,24 @@ func (ts *notificationTemplateService) ValidateTemplate(ctx context.Context, cha
 // UpdateTemplate updates an existing template. The handle is immutable, so it is not part of the
 // request; existence and the write run in one transaction, and the stored handle is preserved and
 // echoed on the response.
-func (ts *notificationTemplateService) UpdateTemplate(ctx context.Context, channel ChannelType, id string,
-	request UpdateTemplateRequest) (*Template, *tidcommon.ServiceError) {
+func (ts *notificationTemplateService) UpdateTemplate(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	id string,
+	request tidnotificationtemplate.UpdateTemplateRequest,
+) (*tidnotificationtemplate.Template, *tidcommon.ServiceError) {
 	updated, svcErr := ts.updateTemplate(ctx, channel, id, request)
 	ts.publishTemplateEvent(ctx, audit.EventNotificationTemplateUpdate, audit.ActionUpdate, id, svcErr)
 	return updated, svcErr
 }
 
 // updateTemplate updates an existing template without publishing its audit event.
-func (ts *notificationTemplateService) updateTemplate(ctx context.Context, channel ChannelType, id string,
-	request UpdateTemplateRequest) (*Template, *tidcommon.ServiceError) {
+func (ts *notificationTemplateService) updateTemplate(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	id string,
+	request tidnotificationtemplate.UpdateTemplateRequest,
+) (*tidnotificationtemplate.Template, *tidcommon.ServiceError) {
 	if svcErr := validateChannel(channel); svcErr != nil {
 		return nil, svcErr
 	}
@@ -407,7 +472,7 @@ func (ts *notificationTemplateService) updateTemplate(ctx context.Context, chann
 
 // DeleteTemplate deletes a template, rejecting the delete with a conflict if it is in use.
 func (ts *notificationTemplateService) DeleteTemplate(
-	ctx context.Context, channel ChannelType, id string,
+	ctx context.Context, channel tidnotificationtemplate.ChannelType, id string,
 ) *tidcommon.ServiceError {
 	svcErr := ts.deleteTemplate(ctx, channel, id)
 	// A delete that found nothing to remove succeeds without an event, so no caller can record a
@@ -421,7 +486,7 @@ func (ts *notificationTemplateService) DeleteTemplate(
 
 // deleteTemplate deletes a template without publishing its audit event.
 func (ts *notificationTemplateService) deleteTemplate(
-	ctx context.Context, channel ChannelType, id string,
+	ctx context.Context, channel tidnotificationtemplate.ChannelType, id string,
 ) *tidcommon.ServiceError {
 	if svcErr := validateChannel(channel); svcErr != nil {
 		return svcErr
@@ -517,8 +582,8 @@ func (ts *notificationTemplateService) SetDependencyRegistry(r resourcedependenc
 // template service, not the consumer, because template deletion is served on both planes while a
 // consumer runs on one.
 func (ts *notificationTemplateService) GetResourceDependencies(
-	ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error) {
-	usages := make([]resourcedependency.ResourceDependency, 0)
+	ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error) {
+	usages := make([]tidservices.ResourceDependency, 0)
 	if resourceType == resourcedependency.ResourceTypeOU {
 		return ts.organizationUnitUsages(ctx, id)
 	}
@@ -537,7 +602,7 @@ func (ts *notificationTemplateService) GetResourceDependencies(
 			return nil, err
 		}
 		if dao.ID == id {
-			usages = append(usages, resourcedependency.ResourceDependency{
+			usages = append(usages, tidservices.ResourceDependency{
 				ResourceType:     systemEndpointReferrer,
 				ID:               r.consumerID,
 				DisplayName:      r.displayName,
@@ -552,16 +617,17 @@ func (ts *notificationTemplateService) GetResourceDependencies(
 // organizationUnitUsages reports the templates of every channel an organization unit owns. The number scanned
 // for each channel is bounded by MaxCompositeStoreRecords.
 func (ts *notificationTemplateService) organizationUnitUsages(
-	ctx context.Context, ouID string) ([]resourcedependency.ResourceDependency, error) {
-	usages := make([]resourcedependency.ResourceDependency, 0)
-	for _, channel := range []ChannelType{ChannelTypeEmail, ChannelTypeSMS} {
+	ctx context.Context, ouID string) ([]tidservices.ResourceDependency, error) {
+	usages := make([]tidservices.ResourceDependency, 0)
+	for _, channel := range []tidnotificationtemplate.ChannelType{tidnotificationtemplate.ChannelTypeEmail,
+		tidnotificationtemplate.ChannelTypeSMS} {
 		templates, err := ts.store.ListTemplatesByOUIDs(
 			ctx, channel, []string{ouID}, serverconst.MaxCompositeStoreRecords, 0)
 		if err != nil {
 			return nil, err
 		}
 		for _, template := range templates {
-			usages = append(usages, resourcedependency.ResourceDependency{
+			usages = append(usages, tidservices.ResourceDependency{
 				ResourceType:     resourcedependency.ResourceTypeNotificationTemplate,
 				ID:               template.ID,
 				DisplayName:      template.DisplayName,
@@ -574,8 +640,12 @@ func (ts *notificationTemplateService) organizationUnitUsages(
 
 // listTemplates lists a page of templates of a channel, only the ones an organization unit owns when
 // an organization unit is given, or only the ones in a project when a project is given.
-func (ts *notificationTemplateService) listTemplates(ctx context.Context, channel ChannelType, ouID, projectID string,
-	limit, offset int) (*TemplateListResponse, *tidcommon.ServiceError) {
+func (ts *notificationTemplateService) listTemplates(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	ouID, projectID string,
+	limit, offset int,
+) (*tidnotificationtemplate.TemplateListResponse, *tidcommon.ServiceError) {
 	if svcErr := validateChannel(channel); svcErr != nil {
 		return nil, svcErr
 	}
@@ -598,9 +668,9 @@ func (ts *notificationTemplateService) listTemplates(ctx context.Context, channe
 			return nil, svcErr
 		}
 		if !all && len(ouIDs) == 0 {
-			return &TemplateListResponse{
+			return &tidnotificationtemplate.TemplateListResponse{
 				StartIndex: offset + 1,
-				Templates:  []TemplateSummary{},
+				Templates:  []tidnotificationtemplate.TemplateSummary{},
 				Links:      utils.BuildPaginationLinks(buildCollectionSelf(channel), limit, offset, 0, extraQuery),
 			}, nil
 		}
@@ -641,9 +711,9 @@ func (ts *notificationTemplateService) listTemplates(ctx context.Context, channe
 		return nil, &tidcommon.InternalServerError
 	}
 
-	summaries := make([]TemplateSummary, 0, len(templates))
+	summaries := make([]tidnotificationtemplate.TemplateSummary, 0, len(templates))
 	for _, t := range templates {
-		summaries = append(summaries, TemplateSummary{
+		summaries = append(summaries, tidnotificationtemplate.TemplateSummary{
 			ID:          t.ID,
 			Handle:      t.Handle,
 			DisplayName: t.DisplayName,
@@ -653,7 +723,7 @@ func (ts *notificationTemplateService) listTemplates(ctx context.Context, channe
 		})
 	}
 
-	return &TemplateListResponse{
+	return &tidnotificationtemplate.TemplateListResponse{
 		TotalResults: total,
 		StartIndex:   offset + 1,
 		Count:        len(summaries),
@@ -706,8 +776,12 @@ func (ts *notificationTemplateService) checkTemplateAccess(ctx context.Context, 
 // persistUniqueHandle runs write inside a transaction after checking that handle is free in the
 // channel. It maps a handle collision to ErrorTemplateHandleConflict and any other failure to an
 // internal error.
-func (ts *notificationTemplateService) persistUniqueHandle(ctx context.Context, channel ChannelType, handle string,
-	write func(txCtx context.Context) error) *tidcommon.ServiceError {
+func (ts *notificationTemplateService) persistUniqueHandle(
+	ctx context.Context,
+	channel tidnotificationtemplate.ChannelType,
+	handle string,
+	write func(txCtx context.Context) error,
+) *tidcommon.ServiceError {
 	var handleConflict bool
 	txErr := ts.transactioner.Transact(ctx, func(txCtx context.Context) error {
 		taken, err := ts.store.IsHandleExists(txCtx, channel, handle)
@@ -738,8 +812,12 @@ func (ts *notificationTemplateService) persistUniqueHandle(ctx context.Context, 
 
 // buildValidatedDAO validates and normalizes a template. Shared by the service and declarative loader;
 // the handle is validated and set separately by the caller.
-func buildValidatedDAO(channel ChannelType, id, displayName, description string,
-	content TemplateContent, design *TemplateDesign) (templateDAO, *tidcommon.ServiceError) {
+func buildValidatedDAO(
+	channel tidnotificationtemplate.ChannelType,
+	id, displayName, description string,
+	content tidnotificationtemplate.TemplateContent,
+	design *tidnotificationtemplate.TemplateDesign,
+) (templateDAO, *tidcommon.ServiceError) {
 	rules, svcErr := rulesFor(channel)
 	if svcErr != nil {
 		return templateDAO{}, svcErr
@@ -800,8 +878,8 @@ func validatePagination(limit, offset int) *tidcommon.ServiceError {
 // daoToTemplate maps a store DAO to the API representation. The design is surfaced exactly as stored;
 // the channel handler already dropped it for channels without a design. A self link is only included
 // on list items, not on the single-template representation.
-func daoToTemplate(dao templateDAO) *Template {
-	return &Template{
+func daoToTemplate(dao templateDAO) *tidnotificationtemplate.Template {
+	return &tidnotificationtemplate.Template{
 		ID:          dao.ID,
 		OUID:        dao.OUID,
 		ProjectID:   dao.ProjectID,
@@ -914,13 +992,13 @@ func (ts *notificationTemplateService) validateProjectOU(ctx context.Context, pr
 }
 
 // buildSelf builds the relative URL of a template resource.
-func buildSelf(channel ChannelType, id string) string {
+func buildSelf(channel tidnotificationtemplate.ChannelType, id string) string {
 	return fmt.Sprintf("/notification-templates/%s/templates/%s", channel, id)
 }
 
 // buildCollectionSelf builds the relative URL of a channel's template collection, used as the base for
 // pagination links.
-func buildCollectionSelf(channel ChannelType) string {
+func buildCollectionSelf(channel tidnotificationtemplate.ChannelType) string {
 	return fmt.Sprintf("/notification-templates/%s/templates", channel)
 }
 

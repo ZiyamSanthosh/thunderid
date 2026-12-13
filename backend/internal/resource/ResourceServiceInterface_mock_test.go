@@ -8,9 +8,11 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/revocation"
-	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/resource"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/revocation"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -696,23 +698,23 @@ func (_c *ResourceServiceInterfaceMock_GetAction_Call) RunAndReturn(run func(ctx
 }
 
 // GetActionList provides a mock function for the type ResourceServiceInterfaceMock
-func (_mock *ResourceServiceInterfaceMock) GetActionList(ctx context.Context, resourceServerID string, resourceID *string, kind providers.ActionKind, limit int, offset int) (*ActionList, *common.ServiceError) {
+func (_mock *ResourceServiceInterfaceMock) GetActionList(ctx context.Context, resourceServerID string, resourceID *string, kind providers.ActionKind, limit int, offset int) (*resource.ActionList, *common.ServiceError) {
 	ret := _mock.Called(ctx, resourceServerID, resourceID, kind, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetActionList")
 	}
 
-	var r0 *ActionList
+	var r0 *resource.ActionList
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, providers.ActionKind, int, int) (*ActionList, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, providers.ActionKind, int, int) (*resource.ActionList, *common.ServiceError)); ok {
 		return returnFunc(ctx, resourceServerID, resourceID, kind, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, providers.ActionKind, int, int) *ActionList); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, providers.ActionKind, int, int) *resource.ActionList); ok {
 		r0 = returnFunc(ctx, resourceServerID, resourceID, kind, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*ActionList)
+			r0 = ret.Get(0).(*resource.ActionList)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *string, providers.ActionKind, int, int) *common.ServiceError); ok {
@@ -779,12 +781,12 @@ func (_c *ResourceServiceInterfaceMock_GetActionList_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *ResourceServiceInterfaceMock_GetActionList_Call) Return(actionList *ActionList, serviceError *common.ServiceError) *ResourceServiceInterfaceMock_GetActionList_Call {
+func (_c *ResourceServiceInterfaceMock_GetActionList_Call) Return(actionList *resource.ActionList, serviceError *common.ServiceError) *ResourceServiceInterfaceMock_GetActionList_Call {
 	_c.Call.Return(actionList, serviceError)
 	return _c
 }
 
-func (_c *ResourceServiceInterfaceMock_GetActionList_Call) RunAndReturn(run func(ctx context.Context, resourceServerID string, resourceID *string, kind providers.ActionKind, limit int, offset int) (*ActionList, *common.ServiceError)) *ResourceServiceInterfaceMock_GetActionList_Call {
+func (_c *ResourceServiceInterfaceMock_GetActionList_Call) RunAndReturn(run func(ctx context.Context, resourceServerID string, resourceID *string, kind providers.ActionKind, limit int, offset int) (*resource.ActionList, *common.ServiceError)) *ResourceServiceInterfaceMock_GetActionList_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1001,8 +1003,8 @@ func (_c *ResourceServiceInterfaceMock_GetResource_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *ResourceServiceInterfaceMock_GetResource_Call) Return(resource *providers.Resource, serviceError *common.ServiceError) *ResourceServiceInterfaceMock_GetResource_Call {
-	_c.Call.Return(resource, serviceError)
+func (_c *ResourceServiceInterfaceMock_GetResource_Call) Return(resource1 *providers.Resource, serviceError *common.ServiceError) *ResourceServiceInterfaceMock_GetResource_Call {
+	_c.Call.Return(resource1, serviceError)
 	return _c
 }
 
@@ -1012,23 +1014,23 @@ func (_c *ResourceServiceInterfaceMock_GetResource_Call) RunAndReturn(run func(c
 }
 
 // GetResourceDependencies provides a mock function for the type ResourceServiceInterfaceMock
-func (_mock *ResourceServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error) {
+func (_mock *ResourceServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error) {
 	ret := _mock.Called(ctx, resourceType, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetResourceDependencies")
 	}
 
-	var r0 []resourcedependency.ResourceDependency
+	var r0 []services.ResourceDependency
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]resourcedependency.ResourceDependency, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]services.ResourceDependency, error)); ok {
 		return returnFunc(ctx, resourceType, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []resourcedependency.ResourceDependency); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []services.ResourceDependency); ok {
 		r0 = returnFunc(ctx, resourceType, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]resourcedependency.ResourceDependency)
+			r0 = ret.Get(0).([]services.ResourceDependency)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
@@ -1075,34 +1077,34 @@ func (_c *ResourceServiceInterfaceMock_GetResourceDependencies_Call) Run(run fun
 	return _c
 }
 
-func (_c *ResourceServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []resourcedependency.ResourceDependency, err error) *ResourceServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *ResourceServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []services.ResourceDependency, err error) *ResourceServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(resourceDependencys, err)
 	return _c
 }
 
-func (_c *ResourceServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error)) *ResourceServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *ResourceServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error)) *ResourceServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetResourceList provides a mock function for the type ResourceServiceInterfaceMock
-func (_mock *ResourceServiceInterfaceMock) GetResourceList(ctx context.Context, resourceServerID string, parentID *string, limit int, offset int) (*ResourceList, *common.ServiceError) {
+func (_mock *ResourceServiceInterfaceMock) GetResourceList(ctx context.Context, resourceServerID string, parentID *string, limit int, offset int) (*resource.ResourceList, *common.ServiceError) {
 	ret := _mock.Called(ctx, resourceServerID, parentID, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetResourceList")
 	}
 
-	var r0 *ResourceList
+	var r0 *resource.ResourceList
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, int, int) (*ResourceList, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, int, int) (*resource.ResourceList, *common.ServiceError)); ok {
 		return returnFunc(ctx, resourceServerID, parentID, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, int, int) *ResourceList); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *string, int, int) *resource.ResourceList); ok {
 		r0 = returnFunc(ctx, resourceServerID, parentID, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*ResourceList)
+			r0 = ret.Get(0).(*resource.ResourceList)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *string, int, int) *common.ServiceError); ok {
@@ -1163,12 +1165,12 @@ func (_c *ResourceServiceInterfaceMock_GetResourceList_Call) Run(run func(ctx co
 	return _c
 }
 
-func (_c *ResourceServiceInterfaceMock_GetResourceList_Call) Return(resourceList *ResourceList, serviceError *common.ServiceError) *ResourceServiceInterfaceMock_GetResourceList_Call {
+func (_c *ResourceServiceInterfaceMock_GetResourceList_Call) Return(resourceList *resource.ResourceList, serviceError *common.ServiceError) *ResourceServiceInterfaceMock_GetResourceList_Call {
 	_c.Call.Return(resourceList, serviceError)
 	return _c
 }
 
-func (_c *ResourceServiceInterfaceMock_GetResourceList_Call) RunAndReturn(run func(ctx context.Context, resourceServerID string, parentID *string, limit int, offset int) (*ResourceList, *common.ServiceError)) *ResourceServiceInterfaceMock_GetResourceList_Call {
+func (_c *ResourceServiceInterfaceMock_GetResourceList_Call) RunAndReturn(run func(ctx context.Context, resourceServerID string, parentID *string, limit int, offset int) (*resource.ResourceList, *common.ServiceError)) *ResourceServiceInterfaceMock_GetResourceList_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1314,23 +1316,23 @@ func (_c *ResourceServiceInterfaceMock_GetResourceServerByIdentifier_Call) RunAn
 }
 
 // GetResourceServerList provides a mock function for the type ResourceServiceInterfaceMock
-func (_mock *ResourceServiceInterfaceMock) GetResourceServerList(ctx context.Context, limit int, offset int) (*ResourceServerList, *common.ServiceError) {
+func (_mock *ResourceServiceInterfaceMock) GetResourceServerList(ctx context.Context, limit int, offset int) (*resource.ResourceServerList, *common.ServiceError) {
 	ret := _mock.Called(ctx, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetResourceServerList")
 	}
 
-	var r0 *ResourceServerList
+	var r0 *resource.ResourceServerList
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int) (*ResourceServerList, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int) (*resource.ResourceServerList, *common.ServiceError)); ok {
 		return returnFunc(ctx, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int) *ResourceServerList); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int, int) *resource.ResourceServerList); ok {
 		r0 = returnFunc(ctx, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*ResourceServerList)
+			r0 = ret.Get(0).(*resource.ResourceServerList)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, int, int) *common.ServiceError); ok {
@@ -1379,34 +1381,34 @@ func (_c *ResourceServiceInterfaceMock_GetResourceServerList_Call) Run(run func(
 	return _c
 }
 
-func (_c *ResourceServiceInterfaceMock_GetResourceServerList_Call) Return(resourceServerList *ResourceServerList, serviceError *common.ServiceError) *ResourceServiceInterfaceMock_GetResourceServerList_Call {
+func (_c *ResourceServiceInterfaceMock_GetResourceServerList_Call) Return(resourceServerList *resource.ResourceServerList, serviceError *common.ServiceError) *ResourceServiceInterfaceMock_GetResourceServerList_Call {
 	_c.Call.Return(resourceServerList, serviceError)
 	return _c
 }
 
-func (_c *ResourceServiceInterfaceMock_GetResourceServerList_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int) (*ResourceServerList, *common.ServiceError)) *ResourceServiceInterfaceMock_GetResourceServerList_Call {
+func (_c *ResourceServiceInterfaceMock_GetResourceServerList_Call) RunAndReturn(run func(ctx context.Context, limit int, offset int) (*resource.ResourceServerList, *common.ServiceError)) *ResourceServiceInterfaceMock_GetResourceServerList_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetResourceServerListByOUID provides a mock function for the type ResourceServiceInterfaceMock
-func (_mock *ResourceServiceInterfaceMock) GetResourceServerListByOUID(ctx context.Context, ouID string, limit int, offset int) (*ResourceServerList, *common.ServiceError) {
+func (_mock *ResourceServiceInterfaceMock) GetResourceServerListByOUID(ctx context.Context, ouID string, limit int, offset int) (*resource.ResourceServerList, *common.ServiceError) {
 	ret := _mock.Called(ctx, ouID, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetResourceServerListByOUID")
 	}
 
-	var r0 *ResourceServerList
+	var r0 *resource.ResourceServerList
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) (*ResourceServerList, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) (*resource.ResourceServerList, *common.ServiceError)); ok {
 		return returnFunc(ctx, ouID, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) *ResourceServerList); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) *resource.ResourceServerList); ok {
 		r0 = returnFunc(ctx, ouID, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*ResourceServerList)
+			r0 = ret.Get(0).(*resource.ResourceServerList)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) *common.ServiceError); ok {
@@ -1461,34 +1463,34 @@ func (_c *ResourceServiceInterfaceMock_GetResourceServerListByOUID_Call) Run(run
 	return _c
 }
 
-func (_c *ResourceServiceInterfaceMock_GetResourceServerListByOUID_Call) Return(resourceServerList *ResourceServerList, serviceError *common.ServiceError) *ResourceServiceInterfaceMock_GetResourceServerListByOUID_Call {
+func (_c *ResourceServiceInterfaceMock_GetResourceServerListByOUID_Call) Return(resourceServerList *resource.ResourceServerList, serviceError *common.ServiceError) *ResourceServiceInterfaceMock_GetResourceServerListByOUID_Call {
 	_c.Call.Return(resourceServerList, serviceError)
 	return _c
 }
 
-func (_c *ResourceServiceInterfaceMock_GetResourceServerListByOUID_Call) RunAndReturn(run func(ctx context.Context, ouID string, limit int, offset int) (*ResourceServerList, *common.ServiceError)) *ResourceServiceInterfaceMock_GetResourceServerListByOUID_Call {
+func (_c *ResourceServiceInterfaceMock_GetResourceServerListByOUID_Call) RunAndReturn(run func(ctx context.Context, ouID string, limit int, offset int) (*resource.ResourceServerList, *common.ServiceError)) *ResourceServiceInterfaceMock_GetResourceServerListByOUID_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetResourceServerListByProject provides a mock function for the type ResourceServiceInterfaceMock
-func (_mock *ResourceServiceInterfaceMock) GetResourceServerListByProject(ctx context.Context, projectID string, ouID string, limit int, offset int) (*ResourceServerList, *common.ServiceError) {
+func (_mock *ResourceServiceInterfaceMock) GetResourceServerListByProject(ctx context.Context, projectID string, ouID string, limit int, offset int) (*resource.ResourceServerList, *common.ServiceError) {
 	ret := _mock.Called(ctx, projectID, ouID, limit, offset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetResourceServerListByProject")
 	}
 
-	var r0 *ResourceServerList
+	var r0 *resource.ResourceServerList
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int, int) (*ResourceServerList, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int, int) (*resource.ResourceServerList, *common.ServiceError)); ok {
 		return returnFunc(ctx, projectID, ouID, limit, offset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int, int) *ResourceServerList); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int, int) *resource.ResourceServerList); ok {
 		r0 = returnFunc(ctx, projectID, ouID, limit, offset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*ResourceServerList)
+			r0 = ret.Get(0).(*resource.ResourceServerList)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, int, int) *common.ServiceError); ok {
@@ -1549,12 +1551,12 @@ func (_c *ResourceServiceInterfaceMock_GetResourceServerListByProject_Call) Run(
 	return _c
 }
 
-func (_c *ResourceServiceInterfaceMock_GetResourceServerListByProject_Call) Return(resourceServerList *ResourceServerList, serviceError *common.ServiceError) *ResourceServiceInterfaceMock_GetResourceServerListByProject_Call {
+func (_c *ResourceServiceInterfaceMock_GetResourceServerListByProject_Call) Return(resourceServerList *resource.ResourceServerList, serviceError *common.ServiceError) *ResourceServiceInterfaceMock_GetResourceServerListByProject_Call {
 	_c.Call.Return(resourceServerList, serviceError)
 	return _c
 }
 
-func (_c *ResourceServiceInterfaceMock_GetResourceServerListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, ouID string, limit int, offset int) (*ResourceServerList, *common.ServiceError)) *ResourceServiceInterfaceMock_GetResourceServerListByProject_Call {
+func (_c *ResourceServiceInterfaceMock_GetResourceServerListByProject_Call) RunAndReturn(run func(ctx context.Context, projectID string, ouID string, limit int, offset int) (*resource.ResourceServerList, *common.ServiceError)) *ResourceServiceInterfaceMock_GetResourceServerListByProject_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2239,8 +2241,8 @@ func (_c *ResourceServiceInterfaceMock_UpdateResource_Call) Run(run func(ctx con
 	return _c
 }
 
-func (_c *ResourceServiceInterfaceMock_UpdateResource_Call) Return(resource *providers.Resource, serviceError *common.ServiceError) *ResourceServiceInterfaceMock_UpdateResource_Call {
-	_c.Call.Return(resource, serviceError)
+func (_c *ResourceServiceInterfaceMock_UpdateResource_Call) Return(resource1 *providers.Resource, serviceError *common.ServiceError) *ResourceServiceInterfaceMock_UpdateResource_Call {
+	_c.Call.Return(resource1, serviceError)
 	return _c
 }
 

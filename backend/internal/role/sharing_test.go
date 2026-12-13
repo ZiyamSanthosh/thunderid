@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/sharing"
@@ -55,7 +57,7 @@ func (suite *RoleSharingTestSuite) TestDeclaration_NamesRolesAndDeclaresAssignme
 		Key:          "assignments",
 		Kind:         sharing.FieldReferenceSet,
 		EditableOnly: true,
-		Default:      &sharing.OverlayRule{Editable: true},
+		Default:      &tidsharing.OverlayRule{Editable: true},
 	}}, decl.Fields())
 }
 
@@ -63,7 +65,7 @@ func (suite *RoleSharingTestSuite) TestDeclaration_OwningOUID() {
 	decl := suite.decl
 
 	suite.mockService.EXPECT().GetRoleWithPermissions(mock.MatchedBy(security.IsRuntimeContext), "role1").
-		Return(&RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
+		Return(&tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
 	ouID, svcErr := decl.OwningOUID(suite.ctx, "role1")
 	suite.Nil(svcErr)
 	suite.Equal(testOwnerOU, ouID)
@@ -85,7 +87,7 @@ func (suite *RoleSharingTestSuite) TestDeclaration_OwningOUID() {
 func (suite *RoleSharingTestSuite) TestDeclaration_DeleteOverlayValuesDropsTheOUsAssignments() {
 	decl := suite.decl
 	suite.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", mock.Anything).
-		Return([]RoleAssignment{}, nil)
+		Return([]tidrole.RoleAssignment{}, nil)
 	suite.mockAssignmentService.EXPECT().DeleteAssignmentsInOU(mock.Anything, "role1", "ou-child").
 		Return([]string{"user-1"}, nil).Once()
 	holders, err := decl.DeleteOverlayValues(suite.ctx, "role1", "ou-child")
@@ -101,9 +103,10 @@ func (suite *RoleSharingTestSuite) TestDeclaration_DeleteOverlayValuesDropsTheOU
 // While a user sharing policy mandates the role in the organization unit, losing the role there is
 // refused through the framework, which answers the change with ErrorRoleMandatedInOU.
 func (suite *RoleSharingTestSuite) TestDeclaration_DeleteOverlayValuesRefusesWhileMandated() {
-	suite.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", "ou-child").Return([]RoleAssignment{
-		{ID: "user1", Type: assigneeTypeEntity, OUID: "ou-child", PolicyID: "user-policy"},
-	}, nil)
+	suite.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", "ou-child").
+		Return([]tidrole.RoleAssignment{
+			{ID: "user1", Type: tidrole.AssigneeTypeEntity, OUID: "ou-child", PolicyID: "user-policy"},
+		}, nil)
 	suite.mockOUService.EXPECT().IsOrganizationUnitExists(mock.Anything, "ou-child").Return(true, nil)
 
 	_, err := suite.decl.DeleteOverlayValues(suite.ctx, "role1", "ou-child")
@@ -118,9 +121,10 @@ func (suite *RoleSharingTestSuite) TestDeclaration_DeleteOverlayValuesRefusesWhi
 // An organization unit deleted since cannot keep the role, so its mandated assignments go with the rest
 // rather than leaving every later change to the role's sharing refused there.
 func (suite *RoleSharingTestSuite) TestDeclaration_DeleteOverlayValuesClearsADeletedOU() {
-	suite.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", "ou-gone").Return([]RoleAssignment{
-		{ID: "user1", Type: assigneeTypeEntity, OUID: "ou-gone", PolicyID: "user-policy"},
-	}, nil)
+	suite.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", "ou-gone").
+		Return([]tidrole.RoleAssignment{
+			{ID: "user1", Type: tidrole.AssigneeTypeEntity, OUID: "ou-gone", PolicyID: "user-policy"},
+		}, nil)
 	suite.mockOUService.EXPECT().IsOrganizationUnitExists(mock.Anything, "ou-gone").Return(false, nil)
 	suite.mockAssignmentService.EXPECT().DeleteAssignmentsInOU(mock.Anything, "role1", "ou-gone").
 		Return(nil, nil).Once()
@@ -133,9 +137,10 @@ func (suite *RoleSharingTestSuite) TestDeclaration_DeleteOverlayValuesClearsADel
 func (suite *RoleSharingTestSuite) TestDeclaration_DeleteOverlayValuesFailures() {
 	suite.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", "ou-a").
 		Return(nil, errors.New("db down"))
-	suite.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", "ou-b").Return([]RoleAssignment{
-		{ID: "user1", Type: assigneeTypeEntity, OUID: "ou-b", PolicyID: "user-policy"},
-	}, nil)
+	suite.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", "ou-b").
+		Return([]tidrole.RoleAssignment{
+			{ID: "user1", Type: tidrole.AssigneeTypeEntity, OUID: "ou-b", PolicyID: "user-policy"},
+		}, nil)
 	suite.mockOUService.EXPECT().IsOrganizationUnitExists(mock.Anything, "ou-b").
 		Return(false, &tidcommon.InternalServerError)
 

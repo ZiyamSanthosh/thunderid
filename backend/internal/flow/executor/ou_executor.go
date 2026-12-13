@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -255,10 +256,10 @@ func (o *ouExecutor) getDefaultOUID(ctx *providers.NodeContext) (string, error) 
 		return "", nil
 	}
 
-	selfRegEnabledSchemas := make([]entitytype.EntityType, 0)
+	selfRegEnabledSchemas := make([]tidentitytype.EntityType, 0)
 	for _, userType := range ctx.Application.AllowedUserTypes {
 		et, svcErr := o.entityTypeService.GetEntityTypeByHandle(ctx.Context,
-			entitytype.TypeCategoryUser, userType)
+			tidentitytype.TypeCategoryUser, userType)
 		if svcErr != nil {
 			return "", fmt.Errorf("failed to retrieve entity type for user type %q: %s",
 				userType, svcErr.ErrorDescription.DefaultValue)

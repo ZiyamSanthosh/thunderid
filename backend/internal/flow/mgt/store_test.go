@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -595,7 +596,7 @@ func (s *FlowStoreTestSuite) TestBuildBasicFlowDefinitionFromRowInvalidActiveVer
 	flow, err := s.store.buildBasicFlowDefinitionFromRow(row)
 
 	s.Error(err)
-	s.Equal(BasicFlowDefinition{}, flow)
+	s.Equal(tidflow.BasicFlowDefinition{}, flow)
 	s.Contains(err.Error(), "active_version field is missing or invalid")
 }
 
@@ -630,7 +631,7 @@ func (s *FlowStoreTestSuite) TestBuildBasicFlowVersionFromRowInvalidVersion() {
 	version, err := s.store.buildBasicFlowVersionFromRow(row)
 
 	s.Error(err)
-	s.Equal(BasicFlowVersion{}, version)
+	s.Equal(tidflow.BasicFlowVersion{}, version)
 	s.Contains(err.Error(), "version field is missing or invalid")
 }
 
@@ -645,7 +646,7 @@ func (s *FlowStoreTestSuite) TestBuildBasicFlowVersionFromRowInvalidActiveVersio
 	version, err := s.store.buildBasicFlowVersionFromRow(row)
 
 	s.Error(err)
-	s.Equal(BasicFlowVersion{}, version)
+	s.Equal(tidflow.BasicFlowVersion{}, version)
 	s.Contains(err.Error(), "active_version field is missing or invalid")
 }
 
@@ -687,7 +688,7 @@ func (s *FlowStoreTestSuite) TestBuildFlowVersionFromRowInvalidFlowID() {
 // Write Operation Tests
 
 func (s *FlowStoreTestSuite) TestCreateFlow_ExecError() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		OUID:     "ou-1",
 		Handle:   "login-handle",
 		Name:     "Login Flow",
@@ -954,7 +955,7 @@ func (s *FlowStoreTestSuite) TestGetConfigDBClientError() {
 }
 
 func (s *FlowStoreTestSuite) TestCreateFlow_InsertFlowVersionError() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		OUID:     "ou-1",
 		Handle:   "login-handle",
 		Name:     "Login Flow",
@@ -978,7 +979,7 @@ func (s *FlowStoreTestSuite) TestCreateFlow_InsertFlowVersionError() {
 
 // UpdateFlow - Flow Not Found: QueryContext returns empty results -> errFlowNotFound
 func (s *FlowStoreTestSuite) TestUpdateFlow_FlowNotFound() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "updated-handle",
 		Name:     "Updated Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -997,7 +998,7 @@ func (s *FlowStoreTestSuite) TestUpdateFlow_FlowNotFound() {
 }
 
 func (s *FlowStoreTestSuite) TestUpdateFlow_PushToVersionStackError() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		Handle:   "updated-handle",
 		Name:     "Updated Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -1339,7 +1340,7 @@ func (s *FlowStoreTestSuite) TestBuildFlowVersionFromRowInvalidInterceptorsJSON(
 }
 
 func (s *FlowStoreTestSuite) TestCreateFlowWithInterceptors() {
-	flowDef := &FlowDefinition{
+	flowDef := &tidflow.FlowDefinition{
 		OUID:     "ou-1",
 		Handle:   "login-handle",
 		Name:     "Login Flow",
@@ -1553,7 +1554,7 @@ func (s *FlowStoreTestSuite) TestCreateFlow_StoresTheOwner() {
 	s.mockDBClient.EXPECT().QueryContext(mock.Anything, queryGetFlow, "flow-1", "test-deployment").
 		Return([]map[string]interface{}{ownedFlowRow(providers.FlowTypeAuthentication, "ou-1")}, nil)
 
-	flow, err := s.store.CreateFlow(context.Background(), "flow-1", &FlowDefinition{
+	flow, err := s.store.CreateFlow(context.Background(), "flow-1", &tidflow.FlowDefinition{
 		Handle: "handle-1", Name: "Flow 1", FlowType: providers.FlowTypeAuthentication, OUID: "ou-1",
 		Nodes: []providers.NodeDefinition{{Type: "START", ID: "START"}},
 	})
@@ -1672,7 +1673,7 @@ func (s *FlowStoreTestSuite) TestCreateFlow_StoresTheProject() {
 	s.mockDBClient.EXPECT().QueryContext(mock.Anything, queryGetFlow, "flow-1", "test-deployment").
 		Return([]map[string]interface{}{row}, nil)
 
-	flow, err := s.store.CreateFlow(context.Background(), "flow-1", &FlowDefinition{
+	flow, err := s.store.CreateFlow(context.Background(), "flow-1", &tidflow.FlowDefinition{
 		Handle: "handle-1", Name: "Flow 1", FlowType: providers.FlowTypeAuthentication, OUID: "ou-1",
 		ProjectID: "project-1", Nodes: []providers.NodeDefinition{{Type: "START", ID: "START"}},
 	})
@@ -1698,7 +1699,7 @@ func (s *FlowStoreTestSuite) TestUpdateFlow_StoresTheProject() {
 	s.mockDBClient.EXPECT().QueryContext(mock.Anything, queryGetFlow, "flow-1", "test-deployment").
 		Return([]map[string]interface{}{updated}, nil).Once()
 
-	flow, err := s.store.UpdateFlow(context.Background(), "flow-1", &FlowDefinition{
+	flow, err := s.store.UpdateFlow(context.Background(), "flow-1", &tidflow.FlowDefinition{
 		Name: "Flow 1", ProjectID: "project-1", Nodes: []providers.NodeDefinition{{Type: "START", ID: "START"}},
 	})
 

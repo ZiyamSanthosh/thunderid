@@ -14,8 +14,9 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/idp/idpmock"
 	"github.com/thunder-id/thunderid/tests/mocks/notification/notificationmock"
 )
@@ -41,8 +42,8 @@ func (s *VonageTestSuite) TestToSenderDTOMapsFields() {
 		APIKey: "a1b2c3d4", APISecret: "sec", SenderID: "ThunderID",
 	})
 	s.Require().NoError(err)
-	s.Equal(ncommon.NotificationSenderTypeMessage, dto.Type)
-	s.Equal(ncommon.NotificationProviderTypeVonage, dto.Provider)
+	s.Equal(tidnotificationsender.NotificationSenderTypeMessage, dto.Type)
+	s.Equal(tidnotificationsender.NotificationProviderTypeVonage, dto.Provider)
 	s.Equal("OTP over SMS", dto.Description)
 
 	values, err := propertyValues(dto.Properties)
@@ -55,12 +56,12 @@ func (s *VonageTestSuite) TestToSenderDTOMapsFields() {
 //nolint:dupl // vonage's create/get tests mirror twilio's identical shape, kept distinct per vendor
 func (s *VonageTestSuite) TestCreateMasksSecret() {
 	s.mockNotif.On("CreateSender", mock.Anything, mock.Anything).
-		Return(&ncommon.NotificationSenderDTO{
+		Return(&tidnotificationsender.NotificationSenderDTO{
 			ID:       "vo-1",
 			Name:     "My Vonage",
-			Type:     ncommon.NotificationSenderTypeMessage,
-			Provider: ncommon.NotificationProviderTypeVonage,
-			Properties: []cmodels.Property{
+			Type:     tidnotificationsender.NotificationSenderTypeMessage,
+			Provider: tidnotificationsender.NotificationProviderTypeVonage,
+			Properties: []providers.Property{
 				mustProperty(s.T(), ncommon.VonagePropKeyAPIKey, "a1b2c3d4", false),
 				mustProperty(s.T(), ncommon.VonagePropKeyAPISecret, "sec", true),
 				mustProperty(s.T(), ncommon.VonagePropKeySenderID, "ThunderID", false),
@@ -86,12 +87,12 @@ func (s *VonageTestSuite) TestCreateMasksSecret() {
 
 func (s *VonageTestSuite) TestGetRoundTrip() {
 	s.mockNotif.On("GetSender", mock.Anything, "vo-1").
-		Return(&ncommon.NotificationSenderDTO{
+		Return(&tidnotificationsender.NotificationSenderDTO{
 			ID:       "vo-1",
 			Name:     "My Vonage",
-			Type:     ncommon.NotificationSenderTypeMessage,
-			Provider: ncommon.NotificationProviderTypeVonage,
-			Properties: []cmodels.Property{
+			Type:     tidnotificationsender.NotificationSenderTypeMessage,
+			Provider: tidnotificationsender.NotificationProviderTypeVonage,
+			Properties: []providers.Property{
 				mustProperty(s.T(), ncommon.VonagePropKeyAPIKey, "a1b2c3d4", false),
 				mustProperty(s.T(), ncommon.VonagePropKeyAPISecret, "sec", true),
 				mustProperty(s.T(), ncommon.VonagePropKeySenderID, "ThunderID", false),
@@ -101,8 +102,8 @@ func (s *VonageTestSuite) TestGetRoundTrip() {
 	req := httptest.NewRequest(http.MethodGet, "/connections/vonage/vo-1", nil)
 	req.SetPathValue("id", "vo-1")
 	rr := httptest.NewRecorder()
-	getSenderHandler(s.handler, ncommon.NotificationSenderTypeMessage,
-		ncommon.NotificationProviderTypeVonage, vonageFromSenderDTO)(rr, req)
+	getSenderHandler(s.handler, tidnotificationsender.NotificationSenderTypeMessage,
+		tidnotificationsender.NotificationProviderTypeVonage, vonageFromSenderDTO)(rr, req)
 
 	s.Equal(http.StatusOK, rr.Code)
 	var resp vonageConnectionResponse

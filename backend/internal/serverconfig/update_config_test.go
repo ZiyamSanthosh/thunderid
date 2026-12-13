@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -21,13 +22,13 @@ import (
 // when set, runs between a read and the write that follows it, as another node's write would.
 type memStore struct {
 	mu          sync.Mutex
-	layers      map[ConfigName]json.RawMessage
+	layers      map[tidserverconfig.ConfigName]json.RawMessage
 	readOnly    json.RawMessage
 	beforeWrite func()
 	writes      int
 }
 
-func (m *memStore) GetServerConfig(_ context.Context, name ConfigName) (storeLayers, error) {
+func (m *memStore) GetServerConfig(_ context.Context, name tidserverconfig.ConfigName) (storeLayers, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return storeLayers{ReadOnly: m.readOnly, Writable: m.layers[name]}, nil
@@ -105,22 +106,33 @@ type refuse struct{}
 func (refuse) Update(any) (any, error) { return nil, errors.New("no") }
 
 func newUpdateService(t *testing.T, store *memStore) ServerConfigService {
-	return newServerConfigService(store,
-		map[ConfigName]ServerConfigHandlerInterface{ConfigNameCORS: objectSection(t, nil)}, nil, discardingBus{}, nil,
-		false)
+	return newServerConfigService(
+		store,
+		map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{
+			tidserverconfig.ConfigNameCORS: objectSection(t, nil),
+		},
+		nil,
+		discardingBus{},
+		nil,
+		false,
+	)
 }
 
 // Updates to different keys of one section, from two nodes at once, all survive: one that loses the
 // conditional write reads the section again and writes over the other's.
 func TestConcurrentUpdatesToDifferentKeysBothSurvive(t *testing.T) {
-	store := &memStore{layers: map[ConfigName]json.RawMessage{}}
+	store := &memStore{layers: map[tidserverconfig.ConfigName]json.RawMessage{}}
 	nodes := []ServerConfigService{newUpdateService(t, store), newUpdateService(t, store)}
 	var wg sync.WaitGroup
 	for i, key := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"} {
 		wg.Add(1)
 		go func(node ServerConfigService, key string) {
 			defer wg.Done()
-			if svcErr := node.UpdateConfig(context.Background(), ConfigNameCORS, setKey{key, "on"}); svcErr != nil {
+			if svcErr := node.UpdateConfig(
+				context.Background(),
+				tidserverconfig.ConfigNameCORS,
+				setKey{key, "on"},
+			); svcErr != nil {
 				t.Errorf("update %s: %v", key, svcErr.Code)
 			}
 		}(nodes[i%2], key)
@@ -128,19 +140,26 @@ func TestConcurrentUpdatesToDifferentKeysBothSurvive(t *testing.T) {
 	wg.Wait()
 
 	var section map[string]any
-	require.NoError(t, json.Unmarshal(store.layers[ConfigNameCORS], &section))
+	require.NoError(t, json.Unmarshal(store.layers[tidserverconfig.ConfigNameCORS], &section))
 	assert.Len(t, section, 10, "an update was lost")
 }
 
 // A write that loses to one made after its read reads the section again and keeps that write.
 func TestAnUpdateThatLosesReadsAgain(t *testing.T) {
-	store := &memStore{layers: map[ConfigName]json.RawMessage{ConfigNameCORS: json.RawMessage(`{"a":"1"}`)}}
-	store.beforeWrite = func() { store.layers[ConfigNameCORS] = json.RawMessage(`{"a":"1","b":"2"}`) }
+	store := &memStore{
+		layers: map[tidserverconfig.ConfigName]json.RawMessage{
+			tidserverconfig.ConfigNameCORS: json.RawMessage(`{"a":"1"}`),
+		},
+	}
+	store.beforeWrite = func() { store.layers[tidserverconfig.ConfigNameCORS] = json.RawMessage(`{"a":"1","b":"2"}`) }
 
-	svcErr := newUpdateService(t, store).UpdateConfig(context.Background(), ConfigNameCORS, setKey{"c", "3"})
+	svcErr := newUpdateService(
+		t,
+		store,
+	).UpdateConfig(context.Background(), tidserverconfig.ConfigNameCORS, setKey{"c", "3"})
 
 	require.Nil(t, svcErr)
-	assert.JSONEq(t, `{"a":"1","b":"2","c":"3"}`, string(store.layers[ConfigNameCORS]))
+	assert.JSONEq(t, `{"a":"1","b":"2","c":"3"}`, string(store.layers[tidserverconfig.ConfigNameCORS]))
 	assert.Equal(t, 2, store.writes)
 }
 
@@ -148,26 +167,52 @@ func TestAnUpdateThatLosesReadsAgain(t *testing.T) {
 // section is locked, and an unknown section is refused.
 func TestUpdateRefusals(t *testing.T) {
 	ctx := context.Background()
-	busy := &busyStore{memStore: memStore{layers: map[ConfigName]json.RawMessage{}}}
-	svc := newServerConfigService(busy,
-		map[ConfigName]ServerConfigHandlerInterface{ConfigNameCORS: objectSection(t, nil)}, nil, discardingBus{},
-		allowingAuthz(t), false)
-	assert.Equal(t, &ErrorConfigWriteConflict, svc.UpdateConfig(ctx, ConfigNameCORS, setKey{"a", "1"}))
+	busy := &busyStore{memStore: memStore{layers: map[tidserverconfig.ConfigName]json.RawMessage{}}}
+	svc := newServerConfigService(
+		busy,
+		map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{
+			tidserverconfig.ConfigNameCORS: objectSection(t, nil),
+		},
+		nil,
+		discardingBus{},
+		allowingAuthz(t),
+		false,
+	)
+	assert.Equal(t, &ErrorConfigWriteConflict, svc.UpdateConfig(ctx, tidserverconfig.ConfigNameCORS, setKey{"a", "1"}))
 	assert.Equal(t, maxConfigUpdateAttempts, busy.writes)
 
-	store := &memStore{layers: map[ConfigName]json.RawMessage{}}
-	assert.Equal(t, &ErrorInvalidConfigValue, newUpdateService(t, store).UpdateConfig(ctx, ConfigNameCORS, refuse{}))
+	store := &memStore{layers: map[tidserverconfig.ConfigName]json.RawMessage{}}
+	assert.Equal(
+		t,
+		&ErrorInvalidConfigValue,
+		newUpdateService(t, store).UpdateConfig(ctx, tidserverconfig.ConfigNameCORS, refuse{}),
+	)
 	store.readOnly = json.RawMessage(`{"locked":"yes"}`)
-	assert.Equal(t, &ErrorDeclarativeConfig, newUpdateService(t, store).UpdateConfig(ctx, ConfigNameCORS,
-		setKey{"a", "1"}))
+	assert.Equal(
+		t,
+		&ErrorDeclarativeConfig,
+		newUpdateService(t, store).UpdateConfig(ctx, tidserverconfig.ConfigNameCORS,
+			setKey{"a", "1"}),
+	)
 	assert.Equal(t, &ErrorUnsupportedConfigName, newUpdateService(t, store).UpdateConfig(ctx, "nope", setKey{"a", "1"}))
 	assert.Empty(t, store.layers)
 
 	failing := &failingStore{}
-	svc = newServerConfigService(failing,
-		map[ConfigName]ServerConfigHandlerInterface{ConfigNameCORS: objectSection(t, nil)}, nil, discardingBus{},
-		allowingAuthz(t), false)
-	assert.Equal(t, &common.InternalServerError, svc.UpdateConfig(ctx, ConfigNameCORS, setKey{"a", "1"}))
+	svc = newServerConfigService(
+		failing,
+		map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{
+			tidserverconfig.ConfigNameCORS: objectSection(t, nil),
+		},
+		nil,
+		discardingBus{},
+		allowingAuthz(t),
+		false,
+	)
+	assert.Equal(
+		t,
+		&common.InternalServerError,
+		svc.UpdateConfig(ctx, tidserverconfig.ConfigNameCORS, setKey{"a", "1"}),
+	)
 }
 
 // busyStore loses every conditional write, as a section another node keeps writing does.
@@ -187,13 +232,20 @@ func (f *failingStore) ReplaceServerConfigIf(context.Context, ServerConfig, json
 
 // An update whose request ends while it waits to try again stops waiting and gives up.
 func TestAnUpdateStopsWaitingWhenItsRequestEnds(t *testing.T) {
-	busy := &busyStore{memStore: memStore{layers: map[ConfigName]json.RawMessage{}}}
-	svc := newServerConfigService(busy,
-		map[ConfigName]ServerConfigHandlerInterface{ConfigNameCORS: objectSection(t, nil)}, nil, discardingBus{},
-		allowingAuthz(t), false)
+	busy := &busyStore{memStore: memStore{layers: map[tidserverconfig.ConfigName]json.RawMessage{}}}
+	svc := newServerConfigService(
+		busy,
+		map[tidserverconfig.ConfigName]ServerConfigHandlerInterface{
+			tidserverconfig.ConfigNameCORS: objectSection(t, nil),
+		},
+		nil,
+		discardingBus{},
+		allowingAuthz(t),
+		false,
+	)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	assert.Equal(t, &ErrorConfigWriteConflict, svc.UpdateConfig(ctx, ConfigNameCORS, setKey{"a", "1"}))
+	assert.Equal(t, &ErrorConfigWriteConflict, svc.UpdateConfig(ctx, tidserverconfig.ConfigNameCORS, setKey{"a", "1"}))
 	assert.Equal(t, 1, busy.writes, "it tried again after its request ended")
 }

@@ -9,6 +9,7 @@ import (
 
 	mock "github.com/stretchr/testify/mock"
 	"github.com/thunder-id/thunderid/internal/variablestore"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -125,26 +126,26 @@ func (_c *StoreServiceInterfaceMock_CreateSecret_Call) RunAndReturn(run func(ctx
 }
 
 // CreateVariable provides a mock function for the type StoreServiceInterfaceMock
-func (_mock *StoreServiceInterfaceMock) CreateVariable(ctx context.Context, gatewayID string, req variablestore.VariableRequest) (*StoreAnswer[variablestore.Variable], *common.ServiceError) {
+func (_mock *StoreServiceInterfaceMock) CreateVariable(ctx context.Context, gatewayID string, req variable.VariableRequest) (*StoreAnswer[variable.Variable], *common.ServiceError) {
 	ret := _mock.Called(ctx, gatewayID, req)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateVariable")
 	}
 
-	var r0 *StoreAnswer[variablestore.Variable]
+	var r0 *StoreAnswer[variable.Variable]
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, variablestore.VariableRequest) (*StoreAnswer[variablestore.Variable], *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, variable.VariableRequest) (*StoreAnswer[variable.Variable], *common.ServiceError)); ok {
 		return returnFunc(ctx, gatewayID, req)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, variablestore.VariableRequest) *StoreAnswer[variablestore.Variable]); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, variable.VariableRequest) *StoreAnswer[variable.Variable]); ok {
 		r0 = returnFunc(ctx, gatewayID, req)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*StoreAnswer[variablestore.Variable])
+			r0 = ret.Get(0).(*StoreAnswer[variable.Variable])
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, variablestore.VariableRequest) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, variable.VariableRequest) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, gatewayID, req)
 	} else {
 		if ret.Get(1) != nil {
@@ -162,12 +163,12 @@ type StoreServiceInterfaceMock_CreateVariable_Call struct {
 // CreateVariable is a helper method to define mock.On call
 //   - ctx context.Context
 //   - gatewayID string
-//   - req variablestore.VariableRequest
+//   - req variable.VariableRequest
 func (_e *StoreServiceInterfaceMock_Expecter) CreateVariable(ctx any, gatewayID any, req any) *StoreServiceInterfaceMock_CreateVariable_Call {
 	return &StoreServiceInterfaceMock_CreateVariable_Call{Call: _e.mock.On("CreateVariable", ctx, gatewayID, req)}
 }
 
-func (_c *StoreServiceInterfaceMock_CreateVariable_Call) Run(run func(ctx context.Context, gatewayID string, req variablestore.VariableRequest)) *StoreServiceInterfaceMock_CreateVariable_Call {
+func (_c *StoreServiceInterfaceMock_CreateVariable_Call) Run(run func(ctx context.Context, gatewayID string, req variable.VariableRequest)) *StoreServiceInterfaceMock_CreateVariable_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -177,9 +178,9 @@ func (_c *StoreServiceInterfaceMock_CreateVariable_Call) Run(run func(ctx contex
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 variablestore.VariableRequest
+		var arg2 variable.VariableRequest
 		if args[2] != nil {
-			arg2 = args[2].(variablestore.VariableRequest)
+			arg2 = args[2].(variable.VariableRequest)
 		}
 		run(
 			arg0,
@@ -190,12 +191,12 @@ func (_c *StoreServiceInterfaceMock_CreateVariable_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *StoreServiceInterfaceMock_CreateVariable_Call) Return(storeAnswer *StoreAnswer[variablestore.Variable], serviceError *common.ServiceError) *StoreServiceInterfaceMock_CreateVariable_Call {
+func (_c *StoreServiceInterfaceMock_CreateVariable_Call) Return(storeAnswer *StoreAnswer[variable.Variable], serviceError *common.ServiceError) *StoreServiceInterfaceMock_CreateVariable_Call {
 	_c.Call.Return(storeAnswer, serviceError)
 	return _c
 }
 
-func (_c *StoreServiceInterfaceMock_CreateVariable_Call) RunAndReturn(run func(ctx context.Context, gatewayID string, req variablestore.VariableRequest) (*StoreAnswer[variablestore.Variable], *common.ServiceError)) *StoreServiceInterfaceMock_CreateVariable_Call {
+func (_c *StoreServiceInterfaceMock_CreateVariable_Call) RunAndReturn(run func(ctx context.Context, gatewayID string, req variable.VariableRequest) (*StoreAnswer[variable.Variable], *common.ServiceError)) *StoreServiceInterfaceMock_CreateVariable_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -429,23 +430,23 @@ func (_c *StoreServiceInterfaceMock_GetSecret_Call) RunAndReturn(run func(ctx co
 }
 
 // GetVariable provides a mock function for the type StoreServiceInterfaceMock
-func (_mock *StoreServiceInterfaceMock) GetVariable(ctx context.Context, gatewayID string, name string) (*StoreAnswer[variablestore.Variable], *common.ServiceError) {
+func (_mock *StoreServiceInterfaceMock) GetVariable(ctx context.Context, gatewayID string, name string) (*StoreAnswer[variable.Variable], *common.ServiceError) {
 	ret := _mock.Called(ctx, gatewayID, name)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetVariable")
 	}
 
-	var r0 *StoreAnswer[variablestore.Variable]
+	var r0 *StoreAnswer[variable.Variable]
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*StoreAnswer[variablestore.Variable], *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*StoreAnswer[variable.Variable], *common.ServiceError)); ok {
 		return returnFunc(ctx, gatewayID, name)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *StoreAnswer[variablestore.Variable]); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *StoreAnswer[variable.Variable]); ok {
 		r0 = returnFunc(ctx, gatewayID, name)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*StoreAnswer[variablestore.Variable])
+			r0 = ret.Get(0).(*StoreAnswer[variable.Variable])
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) *common.ServiceError); ok {
@@ -494,12 +495,12 @@ func (_c *StoreServiceInterfaceMock_GetVariable_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *StoreServiceInterfaceMock_GetVariable_Call) Return(storeAnswer *StoreAnswer[variablestore.Variable], serviceError *common.ServiceError) *StoreServiceInterfaceMock_GetVariable_Call {
+func (_c *StoreServiceInterfaceMock_GetVariable_Call) Return(storeAnswer *StoreAnswer[variable.Variable], serviceError *common.ServiceError) *StoreServiceInterfaceMock_GetVariable_Call {
 	_c.Call.Return(storeAnswer, serviceError)
 	return _c
 }
 
-func (_c *StoreServiceInterfaceMock_GetVariable_Call) RunAndReturn(run func(ctx context.Context, gatewayID string, name string) (*StoreAnswer[variablestore.Variable], *common.ServiceError)) *StoreServiceInterfaceMock_GetVariable_Call {
+func (_c *StoreServiceInterfaceMock_GetVariable_Call) RunAndReturn(run func(ctx context.Context, gatewayID string, name string) (*StoreAnswer[variable.Variable], *common.ServiceError)) *StoreServiceInterfaceMock_GetVariable_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -581,23 +582,23 @@ func (_c *StoreServiceInterfaceMock_ListSecrets_Call) RunAndReturn(run func(ctx 
 }
 
 // ListVariables provides a mock function for the type StoreServiceInterfaceMock
-func (_mock *StoreServiceInterfaceMock) ListVariables(ctx context.Context, gatewayID string, query StoreListQuery) (*StoreAnswer[variablestore.VariableListResponse], *common.ServiceError) {
+func (_mock *StoreServiceInterfaceMock) ListVariables(ctx context.Context, gatewayID string, query StoreListQuery) (*StoreAnswer[variable.VariableListResponse], *common.ServiceError) {
 	ret := _mock.Called(ctx, gatewayID, query)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListVariables")
 	}
 
-	var r0 *StoreAnswer[variablestore.VariableListResponse]
+	var r0 *StoreAnswer[variable.VariableListResponse]
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, StoreListQuery) (*StoreAnswer[variablestore.VariableListResponse], *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, StoreListQuery) (*StoreAnswer[variable.VariableListResponse], *common.ServiceError)); ok {
 		return returnFunc(ctx, gatewayID, query)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, StoreListQuery) *StoreAnswer[variablestore.VariableListResponse]); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, StoreListQuery) *StoreAnswer[variable.VariableListResponse]); ok {
 		r0 = returnFunc(ctx, gatewayID, query)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*StoreAnswer[variablestore.VariableListResponse])
+			r0 = ret.Get(0).(*StoreAnswer[variable.VariableListResponse])
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, StoreListQuery) *common.ServiceError); ok {
@@ -646,12 +647,12 @@ func (_c *StoreServiceInterfaceMock_ListVariables_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *StoreServiceInterfaceMock_ListVariables_Call) Return(storeAnswer *StoreAnswer[variablestore.VariableListResponse], serviceError *common.ServiceError) *StoreServiceInterfaceMock_ListVariables_Call {
+func (_c *StoreServiceInterfaceMock_ListVariables_Call) Return(storeAnswer *StoreAnswer[variable.VariableListResponse], serviceError *common.ServiceError) *StoreServiceInterfaceMock_ListVariables_Call {
 	_c.Call.Return(storeAnswer, serviceError)
 	return _c
 }
 
-func (_c *StoreServiceInterfaceMock_ListVariables_Call) RunAndReturn(run func(ctx context.Context, gatewayID string, query StoreListQuery) (*StoreAnswer[variablestore.VariableListResponse], *common.ServiceError)) *StoreServiceInterfaceMock_ListVariables_Call {
+func (_c *StoreServiceInterfaceMock_ListVariables_Call) RunAndReturn(run func(ctx context.Context, gatewayID string, query StoreListQuery) (*StoreAnswer[variable.VariableListResponse], *common.ServiceError)) *StoreServiceInterfaceMock_ListVariables_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -739,26 +740,26 @@ func (_c *StoreServiceInterfaceMock_SetSecret_Call) RunAndReturn(run func(ctx co
 }
 
 // SetVariable provides a mock function for the type StoreServiceInterfaceMock
-func (_mock *StoreServiceInterfaceMock) SetVariable(ctx context.Context, gatewayID string, name string, req variablestore.VariableUpdateRequest) (*StoreAnswer[variablestore.Variable], *common.ServiceError) {
+func (_mock *StoreServiceInterfaceMock) SetVariable(ctx context.Context, gatewayID string, name string, req variable.VariableUpdateRequest) (*StoreAnswer[variable.Variable], *common.ServiceError) {
 	ret := _mock.Called(ctx, gatewayID, name, req)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SetVariable")
 	}
 
-	var r0 *StoreAnswer[variablestore.Variable]
+	var r0 *StoreAnswer[variable.Variable]
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, variablestore.VariableUpdateRequest) (*StoreAnswer[variablestore.Variable], *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, variable.VariableUpdateRequest) (*StoreAnswer[variable.Variable], *common.ServiceError)); ok {
 		return returnFunc(ctx, gatewayID, name, req)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, variablestore.VariableUpdateRequest) *StoreAnswer[variablestore.Variable]); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, variable.VariableUpdateRequest) *StoreAnswer[variable.Variable]); ok {
 		r0 = returnFunc(ctx, gatewayID, name, req)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*StoreAnswer[variablestore.Variable])
+			r0 = ret.Get(0).(*StoreAnswer[variable.Variable])
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, variablestore.VariableUpdateRequest) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, variable.VariableUpdateRequest) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, gatewayID, name, req)
 	} else {
 		if ret.Get(1) != nil {
@@ -777,12 +778,12 @@ type StoreServiceInterfaceMock_SetVariable_Call struct {
 //   - ctx context.Context
 //   - gatewayID string
 //   - name string
-//   - req variablestore.VariableUpdateRequest
+//   - req variable.VariableUpdateRequest
 func (_e *StoreServiceInterfaceMock_Expecter) SetVariable(ctx any, gatewayID any, name any, req any) *StoreServiceInterfaceMock_SetVariable_Call {
 	return &StoreServiceInterfaceMock_SetVariable_Call{Call: _e.mock.On("SetVariable", ctx, gatewayID, name, req)}
 }
 
-func (_c *StoreServiceInterfaceMock_SetVariable_Call) Run(run func(ctx context.Context, gatewayID string, name string, req variablestore.VariableUpdateRequest)) *StoreServiceInterfaceMock_SetVariable_Call {
+func (_c *StoreServiceInterfaceMock_SetVariable_Call) Run(run func(ctx context.Context, gatewayID string, name string, req variable.VariableUpdateRequest)) *StoreServiceInterfaceMock_SetVariable_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -796,9 +797,9 @@ func (_c *StoreServiceInterfaceMock_SetVariable_Call) Run(run func(ctx context.C
 		if args[2] != nil {
 			arg2 = args[2].(string)
 		}
-		var arg3 variablestore.VariableUpdateRequest
+		var arg3 variable.VariableUpdateRequest
 		if args[3] != nil {
-			arg3 = args[3].(variablestore.VariableUpdateRequest)
+			arg3 = args[3].(variable.VariableUpdateRequest)
 		}
 		run(
 			arg0,
@@ -810,12 +811,12 @@ func (_c *StoreServiceInterfaceMock_SetVariable_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *StoreServiceInterfaceMock_SetVariable_Call) Return(storeAnswer *StoreAnswer[variablestore.Variable], serviceError *common.ServiceError) *StoreServiceInterfaceMock_SetVariable_Call {
+func (_c *StoreServiceInterfaceMock_SetVariable_Call) Return(storeAnswer *StoreAnswer[variable.Variable], serviceError *common.ServiceError) *StoreServiceInterfaceMock_SetVariable_Call {
 	_c.Call.Return(storeAnswer, serviceError)
 	return _c
 }
 
-func (_c *StoreServiceInterfaceMock_SetVariable_Call) RunAndReturn(run func(ctx context.Context, gatewayID string, name string, req variablestore.VariableUpdateRequest) (*StoreAnswer[variablestore.Variable], *common.ServiceError)) *StoreServiceInterfaceMock_SetVariable_Call {
+func (_c *StoreServiceInterfaceMock_SetVariable_Call) RunAndReturn(run func(ctx context.Context, gatewayID string, name string, req variable.VariableUpdateRequest) (*StoreAnswer[variable.Variable], *common.ServiceError)) *StoreServiceInterfaceMock_SetVariable_Call {
 	_c.Call.Return(run)
 	return _c
 }

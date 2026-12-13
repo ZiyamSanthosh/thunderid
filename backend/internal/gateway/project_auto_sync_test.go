@@ -14,6 +14,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/serverconfig"
 
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -26,12 +27,12 @@ type sectionStore struct {
 	err     *tidcommon.ServiceError
 }
 
-func (s *sectionStore) UpdateConfig(_ context.Context, name serverconfig.ConfigName,
-	updater serverconfig.ConfigUpdater) *tidcommon.ServiceError {
+func (s *sectionStore) UpdateConfig(_ context.Context, name tidserverconfig.ConfigName,
+	updater tidserverconfig.ConfigUpdater) *tidcommon.ServiceError {
 	if s.err != nil {
 		return s.err
 	}
-	if name != serverconfig.ConfigNameGateway {
+	if name != tidserverconfig.ConfigNameGateway {
 		return &serverconfig.ErrorUnsupportedConfigName
 	}
 	s.mu.Lock()

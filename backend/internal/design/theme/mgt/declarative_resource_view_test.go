@@ -10,6 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
+
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 )
 
 func viewThemeDocument(t *testing.T, content string) *yaml.Node {
@@ -32,7 +34,7 @@ func TestViewResourceShowsAnExportedThemeAsItsRead(t *testing.T) {
 	view, err := newThemeExporter(nil).ViewResource(context.Background(), viewThemeDocument(t, string(exported)))
 
 	require.NoError(t, err)
-	theme, ok := view.(Theme)
+	theme, ok := view.(tidtheme.Theme)
 	require.True(t, ok)
 	assert.Equal(t, "theme-1", theme.ID)
 	assert.Equal(t, "classic", theme.Handle)
@@ -50,7 +52,7 @@ func TestViewResourceShowsAThemeMapAsJSON(t *testing.T) {
 		viewThemeDocument(t, "id: theme-1\ndisplayName: Classic\ntheme:\n  a: 1\n"))
 
 	require.NoError(t, err)
-	theme, ok := view.(Theme)
+	theme, ok := view.(tidtheme.Theme)
 	require.True(t, ok)
 	assert.JSONEq(t, `{"a":1}`, string(theme.Theme))
 }
@@ -74,7 +76,7 @@ func TestViewResourceKeepsTheProjectOfATheme(t *testing.T) {
 	view, err := newThemeExporter(nil).ViewResource(context.Background(), viewThemeDocument(t, string(exported)))
 
 	require.NoError(t, err)
-	theme, ok := view.(Theme)
+	theme, ok := view.(tidtheme.Theme)
 	require.True(t, ok)
 	assert.Equal(t, "project-1", theme.ProjectID)
 }

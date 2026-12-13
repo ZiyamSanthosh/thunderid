@@ -21,6 +21,8 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
@@ -170,12 +172,12 @@ var (
 )
 
 // auditedMembers are a user, an agent and a nested group, the user named twice.
-func auditedMembers() []Member {
-	return []Member{
-		{ID: testAuditUserID, Type: MemberTypeUser},
-		{ID: testAuditAgentID, Type: MemberTypeAgent},
-		{ID: testAuditNestedID, Type: MemberTypeGroup},
-		{ID: testAuditUserID, Type: MemberTypeUser},
+func auditedMembers() []tidgroup.Member {
+	return []tidgroup.Member{
+		{ID: testAuditUserID, Type: tidgroup.MemberTypeUser},
+		{ID: testAuditAgentID, Type: tidgroup.MemberTypeAgent},
+		{ID: testAuditNestedID, Type: tidgroup.MemberTypeGroup},
+		{ID: testAuditUserID, Type: tidgroup.MemberTypeUser},
 	}
 }
 
@@ -231,7 +233,7 @@ func (s *GroupServiceAuditTestSuite) TestCreateGroup_PublishesTheGroupAndEachMem
 	service := s.newService()
 	s.arrangeCreate()
 
-	created, svcErr := service.CreateGroup(adminContext(), CreateGroupRequest{
+	created, svcErr := service.CreateGroup(adminContext(), tidgroup.CreateGroupRequest{
 		Name: testAuditGroupName, Description: testAuditDescription, OUID: testOUID1, Members: auditedMembers(),
 	})
 
@@ -243,10 +245,10 @@ func (s *GroupServiceAuditTestSuite) TestCreateGroup_PublishesTheGroupAndEachMem
 func (s *GroupServiceAuditTestSuite) TestCreateGroupByPath_PublishesTheGroupAndEachMember() {
 	service := s.newService()
 	s.ous.On("GetOrganizationUnitByPath", mock.Anything, "library").
-		Return(oupkg.OrganizationUnit{ID: testOUID1}, nil).Once()
+		Return(tidou.OrganizationUnit{ID: testOUID1}, nil).Once()
 	s.arrangeCreate()
 
-	created, svcErr := service.CreateGroupByPath(adminContext(), "library", CreateGroupByPathRequest{
+	created, svcErr := service.CreateGroupByPath(adminContext(), "library", tidgroup.CreateGroupByPathRequest{
 		Name: testAuditGroupName, Description: testAuditDescription, Members: auditedMembers(),
 	})
 
@@ -264,7 +266,7 @@ func (s *GroupServiceAuditTestSuite) TestCreateGroup_PublishesOneEventWhenItFail
 		{
 			name: "the request has no name",
 			create: func(service *groupService) *tidcommon.ServiceError {
-				_, svcErr := service.CreateGroup(adminContext(), CreateGroupRequest{OUID: testOUID1})
+				_, svcErr := service.CreateGroup(adminContext(), tidgroup.CreateGroupRequest{OUID: testOUID1})
 				return svcErr
 			},
 			outcome: audit.OutcomeFailed("grp_1001"),
@@ -273,9 +275,9 @@ func (s *GroupServiceAuditTestSuite) TestCreateGroup_PublishesOneEventWhenItFail
 			name: "the organization unit path does not exist",
 			create: func(service *groupService) *tidcommon.ServiceError {
 				s.ous.On("GetOrganizationUnitByPath", mock.Anything, "nowhere").
-					Return(oupkg.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound).Once()
+					Return(tidou.OrganizationUnit{}, &oupkg.ErrorOrganizationUnitNotFound).Once()
 				_, svcErr := service.CreateGroupByPath(adminContext(), "nowhere",
-					CreateGroupByPathRequest{Name: testAuditGroupName})
+					tidgroup.CreateGroupByPathRequest{Name: testAuditGroupName})
 				return svcErr
 			},
 			outcome: audit.OutcomeFailed("grp_1003"),
@@ -285,7 +287,7 @@ func (s *GroupServiceAuditTestSuite) TestCreateGroup_PublishesOneEventWhenItFail
 			create: func(service *groupService) *tidcommon.ServiceError {
 				s.ous.On("IsOrganizationUnitExists", mock.Anything, testOUID1).Return(true, nil).Once()
 				s.expectAccessChecks(false, 1)
-				_, svcErr := service.CreateGroup(adminContext(), CreateGroupRequest{
+				_, svcErr := service.CreateGroup(adminContext(), tidgroup.CreateGroupRequest{
 					Name: testAuditGroupName, OUID: testOUID1, Members: auditedMembers(),
 				})
 				return svcErr
@@ -311,7 +313,7 @@ func (s *GroupServiceAuditTestSuite) TestCreateGroup_PublishesOneEventWhenItFail
 // group the service found, so it is the subject; one that failed may name none.
 func (s *GroupServiceAuditTestSuite) TestUpdateAndDeleteGroup_PublishOneEventPerAttempt() {
 	update := func(service *groupService) *tidcommon.ServiceError {
-		_, svcErr := service.UpdateGroup(adminContext(), testAuditGroupID, UpdateGroupRequest{
+		_, svcErr := service.UpdateGroup(adminContext(), testAuditGroupID, tidgroup.UpdateGroupRequest{
 			Name: testAuditGroupName, Description: testAuditDescription, OUID: testOUID1,
 		})
 		return svcErr
@@ -411,13 +413,13 @@ func (s *GroupServiceAuditTestSuite) TestGroupMembers_PublishEachMember() {
 		name    string
 		store   string
 		arrange func()
-		call    func(service *groupService) (*Group, *tidcommon.ServiceError)
+		call    func(service *groupService) (*tidgroup.Group, *tidcommon.ServiceError)
 		event   string
 		action  audit.Action
 	}{
 		{
 			name: "add", store: "AddGroupMembers", arrange: s.nestedGroupInOU,
-			call: func(service *groupService) (*Group, *tidcommon.ServiceError) {
+			call: func(service *groupService) (*tidgroup.Group, *tidcommon.ServiceError) {
 				return service.AddGroupMembers(adminContext(), testAuditGroupID, auditedMembers())
 			},
 			event: audit.EventGroupMemberAdd, action: audit.ActionAdd,
@@ -429,7 +431,7 @@ func (s *GroupServiceAuditTestSuite) TestGroupMembers_PublishEachMember() {
 				s.store.On("ValidateGroupIDs", mock.Anything, []string{testAuditNestedID}).Return(nil, nil).Once()
 				s.store.On("IsGroupDeclarative", mock.Anything, testAuditGroupID).Return(false, nil).Once()
 			},
-			call: func(service *groupService) (*Group, *tidcommon.ServiceError) {
+			call: func(service *groupService) (*tidgroup.Group, *tidcommon.ServiceError) {
 				return service.RemoveGroupMembers(adminContext(), testAuditGroupID, auditedMembers())
 			},
 			event: audit.EventGroupMemberRemove, action: audit.ActionRemove,
@@ -544,7 +546,7 @@ func (s *GroupServiceAuditTestSuite) TestAddMembersToGroups_PublishesEachGroupAn
 	s.memberUser(2)
 
 	svcErr := service.AddMembersToGroups(adminContext(),
-		[]Member{{ID: testAuditUserID, Type: MemberTypeUser}}, []string{testAuditGroupID, "grp-003"})
+		[]tidgroup.Member{{ID: testAuditUserID, Type: tidgroup.MemberTypeUser}}, []string{testAuditGroupID, "grp-003"})
 
 	s.Require().Nil(svcErr)
 	events := s.published()
@@ -566,7 +568,7 @@ func (s *GroupServiceAuditTestSuite) TestAddMembersToGroups_PublishesEachGroupWh
 	s.store.On("GetGroup", mock.Anything, "grp-003").Return(GroupDAO{}, ErrGroupNotFound).Once()
 
 	svcErr := service.AddMembersToGroups(adminContext(),
-		[]Member{{ID: testAuditUserID, Type: MemberTypeUser}}, []string{testAuditGroupID, "grp-003"})
+		[]tidgroup.Member{{ID: testAuditUserID, Type: tidgroup.MemberTypeUser}}, []string{testAuditGroupID, "grp-003"})
 
 	s.Equal(&ErrorGroupNotFound, svcErr)
 	events := s.published()
@@ -586,7 +588,7 @@ func (s *GroupServiceAuditTestSuite) TestCreateGroup_SucceedsWhenTheBusRefusesTh
 	service.bus = failing
 	s.arrangeCreate()
 
-	created, svcErr := service.CreateGroup(adminContext(), CreateGroupRequest{
+	created, svcErr := service.CreateGroup(adminContext(), tidgroup.CreateGroupRequest{
 		Name: testAuditGroupName, OUID: testOUID1, Members: auditedMembers(),
 	})
 

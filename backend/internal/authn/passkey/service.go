@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"strings"
 
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -558,7 +559,7 @@ func (w *passkeyService) getEntity(
 // Returns a nil slice when the entity has no passkey credentials registered.
 func (w *passkeyService) getStoredPasskeyEntries(
 	ctx context.Context, entityID string,
-) ([]entity.StoredCredential, *tidcommon.ServiceError) {
+) ([]tidentity.StoredCredential, *tidcommon.ServiceError) {
 	logger := w.logger.With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
 	entries, err := w.entityService.GetCredentialsByType(ctx, entityID, CredentialType)
@@ -576,7 +577,7 @@ func (w *passkeyService) getStoredPasskeyEntries(
 // decodePasskeyCredentials converts stored passkey entries into decoded webauthnCredential
 // values, skipping any entries with empty or malformed values.
 func (w *passkeyService) decodePasskeyCredentials(ctx context.Context,
-	entityID string, entries []entity.StoredCredential,
+	entityID string, entries []tidentity.StoredCredential,
 ) []webauthnCredential {
 	logger := w.logger.With(log.String(log.LoggerKeyComponentName, loggerComponentName))
 
@@ -617,11 +618,11 @@ func (w *passkeyService) storePasskeyCredential(
 		return fmt.Errorf("failed to load existing passkey credentials: %s", svcErr.Error.DefaultValue)
 	}
 
-	existingEntries = append(existingEntries, entity.StoredCredential{
+	existingEntries = append(existingEntries, tidentity.StoredCredential{
 		Value: string(credentialJSON),
 	})
 
-	payload, err := json.Marshal(map[string][]entity.StoredCredential{
+	payload, err := json.Marshal(map[string][]tidentity.StoredCredential{
 		CredentialType: existingEntries,
 	})
 	if err != nil {
@@ -654,7 +655,7 @@ func (w *passkeyService) updatePasskeyCredential(
 	}
 
 	found := false
-	updatedEntries := make([]entity.StoredCredential, 0, len(existingEntries))
+	updatedEntries := make([]tidentity.StoredCredential, 0, len(existingEntries))
 
 	for _, entry := range existingEntries {
 		var credential webauthnCredential
@@ -674,7 +675,7 @@ func (w *passkeyService) updatePasskeyCredential(
 					log.Error(marshalErr))
 				return fmt.Errorf("failed to marshal updated credential: %w", marshalErr)
 			}
-			updatedEntries = append(updatedEntries, entity.StoredCredential{
+			updatedEntries = append(updatedEntries, tidentity.StoredCredential{
 				StorageAlgo:       entry.StorageAlgo,
 				StorageAlgoParams: entry.StorageAlgoParams,
 				Value:             string(credentialJSON),
@@ -697,7 +698,7 @@ func (w *passkeyService) updatePasskeyCredential(
 		return fmt.Errorf("credential not found for update")
 	}
 
-	payload, err := json.Marshal(map[string][]entity.StoredCredential{
+	payload, err := json.Marshal(map[string][]tidentity.StoredCredential{
 		CredentialType: updatedEntries,
 	})
 	if err != nil {

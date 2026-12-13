@@ -9,6 +9,7 @@ import (
 	"time"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 )
 
 // NewServiceMock creates a new instance of ServiceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -375,7 +376,7 @@ func (_c *ServiceMock_DetachApplication_Call) RunAndReturn(run func(ctx context.
 }
 
 // FindCheckpoint provides a mock function for the type ServiceMock
-func (_mock *ServiceMock) FindCheckpoint(ctx context.Context, sess *Session, checkpoint string) (*SessionContext, error) {
+func (_mock *ServiceMock) FindCheckpoint(ctx context.Context, sess *session.Session, checkpoint string) (*SessionContext, error) {
 	ret := _mock.Called(ctx, sess, checkpoint)
 
 	if len(ret) == 0 {
@@ -384,17 +385,17 @@ func (_mock *ServiceMock) FindCheckpoint(ctx context.Context, sess *Session, che
 
 	var r0 *SessionContext
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *Session, string) (*SessionContext, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *session.Session, string) (*SessionContext, error)); ok {
 		return returnFunc(ctx, sess, checkpoint)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *Session, string) *SessionContext); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *session.Session, string) *SessionContext); ok {
 		r0 = returnFunc(ctx, sess, checkpoint)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*SessionContext)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *Session, string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *session.Session, string) error); ok {
 		r1 = returnFunc(ctx, sess, checkpoint)
 	} else {
 		r1 = ret.Error(1)
@@ -409,21 +410,21 @@ type ServiceMock_FindCheckpoint_Call struct {
 
 // FindCheckpoint is a helper method to define mock.On call
 //   - ctx context.Context
-//   - sess *Session
+//   - sess *session.Session
 //   - checkpoint string
 func (_e *ServiceMock_Expecter) FindCheckpoint(ctx any, sess any, checkpoint any) *ServiceMock_FindCheckpoint_Call {
 	return &ServiceMock_FindCheckpoint_Call{Call: _e.mock.On("FindCheckpoint", ctx, sess, checkpoint)}
 }
 
-func (_c *ServiceMock_FindCheckpoint_Call) Run(run func(ctx context.Context, sess *Session, checkpoint string)) *ServiceMock_FindCheckpoint_Call {
+func (_c *ServiceMock_FindCheckpoint_Call) Run(run func(ctx context.Context, sess *session.Session, checkpoint string)) *ServiceMock_FindCheckpoint_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *Session
+		var arg1 *session.Session
 		if args[1] != nil {
-			arg1 = args[1].(*Session)
+			arg1 = args[1].(*session.Session)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -443,7 +444,7 @@ func (_c *ServiceMock_FindCheckpoint_Call) Return(sessionContext *SessionContext
 	return _c
 }
 
-func (_c *ServiceMock_FindCheckpoint_Call) RunAndReturn(run func(ctx context.Context, sess *Session, checkpoint string) (*SessionContext, error)) *ServiceMock_FindCheckpoint_Call {
+func (_c *ServiceMock_FindCheckpoint_Call) RunAndReturn(run func(ctx context.Context, sess *session.Session, checkpoint string) (*SessionContext, error)) *ServiceMock_FindCheckpoint_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -572,23 +573,23 @@ func (_c *ServiceMock_RecordActivity_Call) RunAndReturn(run func(ctx context.Con
 }
 
 // Resolve provides a mock function for the type ServiceMock
-func (_mock *ServiceMock) Resolve(ctx context.Context, handle string, flowID string, flowVersion int, now time.Time) (*Session, error) {
+func (_mock *ServiceMock) Resolve(ctx context.Context, handle string, flowID string, flowVersion int, now time.Time) (*session.Session, error) {
 	ret := _mock.Called(ctx, handle, flowID, flowVersion, now)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Resolve")
 	}
 
-	var r0 *Session
+	var r0 *session.Session
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int, time.Time) (*Session, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int, time.Time) (*session.Session, error)); ok {
 		return returnFunc(ctx, handle, flowID, flowVersion, now)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int, time.Time) *Session); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, int, time.Time) *session.Session); ok {
 		r0 = returnFunc(ctx, handle, flowID, flowVersion, now)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Session)
+			r0 = ret.Get(0).(*session.Session)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, int, time.Time) error); ok {
@@ -647,12 +648,12 @@ func (_c *ServiceMock_Resolve_Call) Run(run func(ctx context.Context, handle str
 	return _c
 }
 
-func (_c *ServiceMock_Resolve_Call) Return(session *Session, err error) *ServiceMock_Resolve_Call {
-	_c.Call.Return(session, err)
+func (_c *ServiceMock_Resolve_Call) Return(session1 *session.Session, err error) *ServiceMock_Resolve_Call {
+	_c.Call.Return(session1, err)
 	return _c
 }
 
-func (_c *ServiceMock_Resolve_Call) RunAndReturn(run func(ctx context.Context, handle string, flowID string, flowVersion int, now time.Time) (*Session, error)) *ServiceMock_Resolve_Call {
+func (_c *ServiceMock_Resolve_Call) RunAndReturn(run func(ctx context.Context, handle string, flowID string, flowVersion int, now time.Time) (*session.Session, error)) *ServiceMock_Resolve_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -724,23 +725,23 @@ func (_c *ServiceMock_SaveCheckpoint_Call) RunAndReturn(run func(ctx context.Con
 }
 
 // Terminate provides a mock function for the type ServiceMock
-func (_mock *ServiceMock) Terminate(ctx context.Context, handle string, flowID string) (*Session, error) {
+func (_mock *ServiceMock) Terminate(ctx context.Context, handle string, flowID string) (*session.Session, error) {
 	ret := _mock.Called(ctx, handle, flowID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Terminate")
 	}
 
-	var r0 *Session
+	var r0 *session.Session
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*Session, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*session.Session, error)); ok {
 		return returnFunc(ctx, handle, flowID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *Session); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *session.Session); ok {
 		r0 = returnFunc(ctx, handle, flowID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Session)
+			r0 = ret.Get(0).(*session.Session)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
@@ -787,12 +788,12 @@ func (_c *ServiceMock_Terminate_Call) Run(run func(ctx context.Context, handle s
 	return _c
 }
 
-func (_c *ServiceMock_Terminate_Call) Return(session *Session, err error) *ServiceMock_Terminate_Call {
-	_c.Call.Return(session, err)
+func (_c *ServiceMock_Terminate_Call) Return(session1 *session.Session, err error) *ServiceMock_Terminate_Call {
+	_c.Call.Return(session1, err)
 	return _c
 }
 
-func (_c *ServiceMock_Terminate_Call) RunAndReturn(run func(ctx context.Context, handle string, flowID string) (*Session, error)) *ServiceMock_Terminate_Call {
+func (_c *ServiceMock_Terminate_Call) RunAndReturn(run func(ctx context.Context, handle string, flowID string) (*session.Session, error)) *ServiceMock_Terminate_Call {
 	_c.Call.Return(run)
 	return _c
 }

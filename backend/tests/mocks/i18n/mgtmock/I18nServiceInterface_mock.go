@@ -8,7 +8,7 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/system/i18n/mgt"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/i18n"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -590,23 +590,23 @@ func (_c *I18nServiceInterfaceMock_ResolveTranslations_Call) RunAndReturn(run fu
 }
 
 // ResolveTranslationsForKey provides a mock function for the type I18nServiceInterfaceMock
-func (_mock *I18nServiceInterfaceMock) ResolveTranslationsForKey(ctx context.Context, language string, namespace string, key string) (*mgt.TranslationResponse, *common.ServiceError) {
+func (_mock *I18nServiceInterfaceMock) ResolveTranslationsForKey(ctx context.Context, language string, namespace string, key string) (*i18n.TranslationResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, language, namespace, key)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ResolveTranslationsForKey")
 	}
 
-	var r0 *mgt.TranslationResponse
+	var r0 *i18n.TranslationResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) (*mgt.TranslationResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) (*i18n.TranslationResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, language, namespace, key)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) *mgt.TranslationResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) *i18n.TranslationResponse); ok {
 		r0 = returnFunc(ctx, language, namespace, key)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*mgt.TranslationResponse)
+			r0 = ret.Get(0).(*i18n.TranslationResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, string) *common.ServiceError); ok {
@@ -661,34 +661,34 @@ func (_c *I18nServiceInterfaceMock_ResolveTranslationsForKey_Call) Run(run func(
 	return _c
 }
 
-func (_c *I18nServiceInterfaceMock_ResolveTranslationsForKey_Call) Return(translationResponse *mgt.TranslationResponse, serviceError *common.ServiceError) *I18nServiceInterfaceMock_ResolveTranslationsForKey_Call {
+func (_c *I18nServiceInterfaceMock_ResolveTranslationsForKey_Call) Return(translationResponse *i18n.TranslationResponse, serviceError *common.ServiceError) *I18nServiceInterfaceMock_ResolveTranslationsForKey_Call {
 	_c.Call.Return(translationResponse, serviceError)
 	return _c
 }
 
-func (_c *I18nServiceInterfaceMock_ResolveTranslationsForKey_Call) RunAndReturn(run func(ctx context.Context, language string, namespace string, key string) (*mgt.TranslationResponse, *common.ServiceError)) *I18nServiceInterfaceMock_ResolveTranslationsForKey_Call {
+func (_c *I18nServiceInterfaceMock_ResolveTranslationsForKey_Call) RunAndReturn(run func(ctx context.Context, language string, namespace string, key string) (*i18n.TranslationResponse, *common.ServiceError)) *I18nServiceInterfaceMock_ResolveTranslationsForKey_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // SetTranslationOverrideForKey provides a mock function for the type I18nServiceInterfaceMock
-func (_mock *I18nServiceInterfaceMock) SetTranslationOverrideForKey(ctx context.Context, language string, namespace string, key string, value string) (*mgt.TranslationResponse, *common.ServiceError) {
+func (_mock *I18nServiceInterfaceMock) SetTranslationOverrideForKey(ctx context.Context, language string, namespace string, key string, value string) (*i18n.TranslationResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, language, namespace, key, value)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SetTranslationOverrideForKey")
 	}
 
-	var r0 *mgt.TranslationResponse
+	var r0 *i18n.TranslationResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, string) (*mgt.TranslationResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, string) (*i18n.TranslationResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, language, namespace, key, value)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, string) *mgt.TranslationResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string, string) *i18n.TranslationResponse); ok {
 		r0 = returnFunc(ctx, language, namespace, key, value)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*mgt.TranslationResponse)
+			r0 = ret.Get(0).(*i18n.TranslationResponse)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, string, string) *common.ServiceError); ok {
@@ -749,12 +749,12 @@ func (_c *I18nServiceInterfaceMock_SetTranslationOverrideForKey_Call) Run(run fu
 	return _c
 }
 
-func (_c *I18nServiceInterfaceMock_SetTranslationOverrideForKey_Call) Return(translationResponse *mgt.TranslationResponse, serviceError *common.ServiceError) *I18nServiceInterfaceMock_SetTranslationOverrideForKey_Call {
+func (_c *I18nServiceInterfaceMock_SetTranslationOverrideForKey_Call) Return(translationResponse *i18n.TranslationResponse, serviceError *common.ServiceError) *I18nServiceInterfaceMock_SetTranslationOverrideForKey_Call {
 	_c.Call.Return(translationResponse, serviceError)
 	return _c
 }
 
-func (_c *I18nServiceInterfaceMock_SetTranslationOverrideForKey_Call) RunAndReturn(run func(ctx context.Context, language string, namespace string, key string, value string) (*mgt.TranslationResponse, *common.ServiceError)) *I18nServiceInterfaceMock_SetTranslationOverrideForKey_Call {
+func (_c *I18nServiceInterfaceMock_SetTranslationOverrideForKey_Call) RunAndReturn(run func(ctx context.Context, language string, namespace string, key string, value string) (*i18n.TranslationResponse, *common.ServiceError)) *I18nServiceInterfaceMock_SetTranslationOverrideForKey_Call {
 	_c.Call.Return(run)
 	return _c
 }

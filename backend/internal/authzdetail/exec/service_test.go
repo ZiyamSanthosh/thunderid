@@ -17,7 +17,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/authzdetail/common"
 	oauth2const "github.com/thunder-id/thunderid/internal/oauth/oauth2/constants"
 	oauth2utils "github.com/thunder-id/thunderid/internal/oauth/oauth2/utils"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -1048,8 +1047,8 @@ func (s *ServiceTestSuite) TestProcess_UnreadableProcessorCredential() {
 	failing.EXPECT().Encrypt(mock.Anything, mock.Anything).RunAndReturn(
 		func(_ context.Context, content []byte) ([]byte, error) { return content, nil }).Maybe()
 	failing.EXPECT().Decrypt(mock.Anything, mock.Anything).Return(nil, errors.New("key unavailable")).Maybe()
-	cmodels.SetConfigCryptoProvider(failing)
-	defer cmodels.SetConfigCryptoProvider(nil)
+	providers.SetConfigCryptoProvider(failing)
+	defer providers.SetConfigCryptoProvider(nil)
 	stored, err := outboundauth.ToProperties(outboundauth.Config{Type: outboundauth.TypeBearer,
 		Properties: map[string]string{outboundauth.FieldBearerToken: "token"}})
 	s.Require().NoError(err)

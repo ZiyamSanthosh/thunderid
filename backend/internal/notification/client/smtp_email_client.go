@@ -20,12 +20,13 @@ import (
 	"time"
 
 	"github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	syshttp "github.com/thunder-id/thunderid/internal/system/http"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth"
 	"github.com/thunder-id/thunderid/internal/system/outboundauth/smtpauth"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 const (
@@ -64,7 +65,7 @@ type smtpEmailClient struct {
 }
 
 // newSMTPEmailClient creates a new instance of smtpEmailClient.
-func newSMTPEmailClient(ctx context.Context, sender common.NotificationSenderDTO,
+func newSMTPEmailClient(ctx context.Context, sender tidnotificationsender.NotificationSenderDTO,
 	clients syshttp.OutboundClientFactoryInterface) (EmailClientInterface, error) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "SMTPEmailClient"))
 
@@ -300,7 +301,7 @@ func (c *smtpEmailClient) tlsConfig() *tls.Config {
 // ValidateSMTPProperties rejects SMTP sender properties that cannot produce a working client. It
 // is the one SMTP validator: the sender API runs it when a provider is written, and the client
 // runs the same checks when it is built.
-func ValidateSMTPProperties(properties []cmodels.Property) error {
+func ValidateSMTPProperties(properties []providers.Property) error {
 	_, err := parseSMTPConfig(properties)
 	return err
 }
@@ -308,7 +309,7 @@ func ValidateSMTPProperties(properties []cmodels.Property) error {
 // parseSMTPConfig reads the SMTP configuration out of the sender properties and validates it.
 // Every value is checked here rather than at send time, so a sender that cannot deliver is
 // rejected when it is configured instead of during a password reset.
-func parseSMTPConfig(properties []cmodels.Property) (smtpConfig, error) {
+func parseSMTPConfig(properties []providers.Property) (smtpConfig, error) {
 	values := make(map[string]string, len(properties))
 	for _, prop := range properties {
 		if prop.GetName() == "" {

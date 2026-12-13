@@ -13,7 +13,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/cryptolib"
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
@@ -21,6 +20,7 @@ import (
 	syshttp "github.com/thunder-id/thunderid/internal/system/http"
 	"github.com/thunder-id/thunderid/internal/system/log"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // ServiceInterface is the gateway management surface.
@@ -455,12 +455,12 @@ func allowPrivateAddresses() bool {
 
 // protect encrypts a management token for storage.
 func (s *service) protect(ctx context.Context, secret string) (string, *tidcommon.ServiceError) {
-	property, err := cmodels.NewProperty("key", secret, true)
+	property, err := providers.NewProperty("key", secret, true)
 	if err != nil {
 		s.logger.Error(ctx, "Failed to protect the gateway credential", log.Error(err))
 		return "", &tidcommon.InternalServerError
 	}
-	stored, err := cmodels.SerializePropertiesToJSONArray([]cmodels.Property{*property})
+	stored, err := providers.SerializePropertiesToJSONArray([]providers.Property{*property})
 	if err != nil {
 		s.logger.Error(ctx, "Failed to protect the gateway credential", log.Error(err))
 		return "", &tidcommon.InternalServerError

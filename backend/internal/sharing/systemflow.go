@@ -10,9 +10,10 @@ import (
 	"maps"
 	"slices"
 
-	flowcommon "github.com/thunder-id/thunderid/internal/flow/common"
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -33,7 +34,7 @@ const (
 
 // systemFlowProvider runs a system flow to completion. The flow engine implements it.
 type systemFlowProvider interface {
-	ExecuteSystemFlow(ctx context.Context, sysCtx *flowcommon.SystemFlowContext) (*flowcommon.SystemFlowResult,
+	ExecuteSystemFlow(ctx context.Context, sysCtx *tidflow.SystemFlowContext) (*tidflow.SystemFlowResult,
 		*tidcommon.ServiceError)
 }
 
@@ -44,8 +45,8 @@ func cachesReads(ctx context.Context) bool {
 	return c == nil || !c.dryRun
 }
 
-// key identifies the revocation by its flow and inputs; a map's keys are encoded in order.
-func (r Revocation) key() string {
+// revocationKey identifies the revocation by its flow and inputs; a map's keys are encoded in order.
+func revocationKey(r tidsharing.Revocation) string {
 	encoded, _ := json.Marshal(r)
 	return string(encoded)
 }
@@ -53,13 +54,13 @@ func (r Revocation) key() string {
 // requireRevocations records, during a sharing change that revokes, the revocations a resource type's hook answered
 // with for state it removed in a unit that keeps the resource. They run before the change is made, and a change
 // requiring one its first run did not is refused. Outside such a change nothing is recorded.
-func requireRevocations(ctx context.Context, revocations []Revocation) error {
+func requireRevocations(ctx context.Context, revocations []tidsharing.Revocation) error {
 	c, _ := ctx.Value(lossCollectorKey{}).(*lossCollector)
 	if c == nil {
 		return nil
 	}
 	for _, r := range revocations {
-		key := r.key()
+		key := revocationKey(r)
 		if c.plannedRequired != nil {
 			if _, ok := c.plannedRequired[key]; !ok {
 				c.unplanned = true
@@ -67,7 +68,7 @@ func requireRevocations(ctx context.Context, revocations []Revocation) error {
 			}
 		}
 		if c.required == nil {
-			c.required = map[string]Revocation{}
+			c.required = map[string]tidsharing.Revocation{}
 		}
 		c.required[key] = r
 	}
@@ -76,7 +77,7 @@ func requireRevocations(ctx context.Context, revocations []Revocation) error {
 
 // recordRemovedHolders records, with the collector the context carries, the entities whose access to the changed
 // policy's resource in ouID the change's cleanup took away.
-func recordRemovedHolders(ctx context.Context, changed Policy, ouID string, holders []string) {
+func recordRemovedHolders(ctx context.Context, changed tidsharing.Policy, ouID string, holders []string) {
 	c, _ := ctx.Value(lossCollectorKey{}).(*lossCollector)
 	if c == nil || len(holders) == 0 || c.rt != changed.ResourceType || c.resourceID != changed.ResourceID {
 		return
@@ -89,7 +90,7 @@ func recordRemovedHolders(ctx context.Context, changed Policy, ouID string, hold
 
 // recordLoss records that the changed policy's resource lost ouID with the collector the context carries, and
 // refuses a loss the collector did not plan for.
-func recordLoss(ctx context.Context, changed Policy, ouID string) error {
+func recordLoss(ctx context.Context, changed tidsharing.Policy, ouID string) error {
 	c, _ := ctx.Value(lossCollectorKey{}).(*lossCollector)
 	if c == nil || c.rt != changed.ResourceType || c.resourceID != changed.ResourceID {
 		return nil
@@ -120,7 +121,7 @@ type unshareRevocation struct {
 // refused if it takes the resource from a unit, or requires a revocation, the first run did not; then the post flows
 // run. change reports whether it was made, and keeps its own result and refusal. A type that revokes nothing, or a
 // server without system flows, runs change alone.
-func (s *sharingService) revokeAround(ctx context.Context, rt ResourceType, resourceID string,
+func (s *sharingService) revokeAround(ctx context.Context, rt tidsharing.ResourceType, resourceID string,
 	change func(context.Context) bool) *tidcommon.ServiceError {
 	revoker, ok := s.unshareRevoker(rt)
 	if !ok || s.systemFlows == nil {
@@ -160,16 +161,16 @@ func (s *sharingService) revokeAround(ctx context.Context, rt ResourceType, reso
 	if svcErr != nil {
 		return svcErr
 	}
-	pending := make([]Revocation, 0, len(held)+len(probe.required))
+	pending := make([]tidsharing.Revocation, 0, len(held)+len(probe.required))
 	switch {
 	case flow.EveryUnit && len(held) > 0:
 		// A list of strings always encodes.
 		encoded, _ := json.Marshal(held)
-		pending = append(pending, Revocation{PreFlow: flow.Handle,
+		pending = append(pending, tidsharing.Revocation{PreFlow: flow.Handle,
 			Inputs: map[string]string{flow.ResourceInput: resourceID, systemFlowInputOUs: string(encoded)}})
 	case !flow.EveryUnit:
 		for _, ouID := range held {
-			pending = append(pending, Revocation{PreFlow: flow.Handle,
+			pending = append(pending, tidsharing.Revocation{PreFlow: flow.Handle,
 				Inputs: map[string]string{flow.ResourceInput: resourceID, systemFlowInputOU: ouID}})
 		}
 	}
@@ -225,8 +226,12 @@ func (s *sharingService) revokeAround(ctx context.Context, rt ResourceType, reso
 
 // unitsThatSawResource returns, sorted, the units of ouIDs that see the resource as it stands. A unit deleted while
 // a policy still names it is kept, since what was issued there before is still to be revoked.
-func (s *sharingService) unitsThatSawResource(ctx context.Context, rt ResourceType, resourceID, owningOUID string,
-	ouIDs []string) ([]string, *tidcommon.ServiceError) {
+func (s *sharingService) unitsThatSawResource(
+	ctx context.Context,
+	rt tidsharing.ResourceType,
+	resourceID, owningOUID string,
+	ouIDs []string,
+) ([]string, *tidcommon.ServiceError) {
 	held := make([]string, 0, len(ouIDs))
 	for _, ouID := range ouIDs {
 		visible, _, svcErr := s.resolveVisibility(ctx, rt, resourceID, owningOUID, ouID)
@@ -244,7 +249,7 @@ func (s *sharingService) unitsThatSawResource(ctx context.Context, rt ResourceTy
 }
 
 // unshareRevoker returns the resource type's unshare revocation, when it has one.
-func (s *sharingService) unshareRevoker(rt ResourceType) (UnshareRevoker, bool) {
+func (s *sharingService) unshareRevoker(rt tidsharing.ResourceType) (UnshareRevoker, bool) {
 	decl, ok := s.registry.get(rt)
 	if !ok {
 		return nil, false
@@ -257,7 +262,7 @@ func (s *sharingService) unshareRevoker(rt ResourceType) (UnshareRevoker, bool) 
 // this run shared.
 func (s *sharingService) runSystemFlow(ctx context.Context, handle string,
 	inputs, runtimeData map[string]string) (map[string]string, *tidcommon.ServiceError) {
-	result, svcErr := s.systemFlows.ExecuteSystemFlow(ctx, &flowcommon.SystemFlowContext{
+	result, svcErr := s.systemFlows.ExecuteSystemFlow(ctx, &tidflow.SystemFlowContext{
 		Handle: handle, Inputs: inputs, RuntimeData: runtimeData})
 	if svcErr != nil {
 		return nil, svcErr

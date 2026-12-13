@@ -8,9 +8,11 @@ import (
 	"errors"
 	"testing"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 
-	"github.com/thunder-id/thunderid/internal/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/oumock"
 
@@ -19,22 +21,22 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/notification/common"
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 // stubDependencyRegistry is a minimal resourcedependency.Registry for tests.
 type stubDependencyRegistry struct {
-	resp *resourcedependency.DependenciesResponse
+	resp *tidservices.DependenciesResponse
 	err  error
 }
 
 func (r *stubDependencyRegistry) RegisterProvider(resourcedependency.Provider) {}
 
 func (r *stubDependencyRegistry) GetDependencies(
-	context.Context, string, string) (*resourcedependency.DependenciesResponse, error) {
+	context.Context, string, string) (*tidservices.DependenciesResponse, error) {
 	return r.resp, r.err
 }
 
@@ -59,9 +61,9 @@ func (r *stubDependencyRegistry) HasDependenciesInOU(_ context.Context, _, _, _ 
 // deletion is permitted by the blocking guard.
 func newNoBlockingDepsRegistry() *stubDependencyRegistry {
 	total := 0
-	return &stubDependencyRegistry{resp: &resourcedependency.DependenciesResponse{
+	return &stubDependencyRegistry{resp: &tidservices.DependenciesResponse{
 		TotalResults: &total,
-		Usages:       []resourcedependency.ResourceDependency{},
+		Usages:       []tidservices.ResourceDependency{},
 	}}
 }
 
@@ -108,7 +110,7 @@ func (suite *NotificationSenderMgtServiceTestSuite) SetupTest() {
 	suite.mockOU.On("ResolveOwner", mock.Anything, "ou-1", "", mock.Anything).Return("ou-1", nil).Maybe()
 	suite.mockOU.EXPECT().ResolveOwnerForUpdate(mock.Anything, "", "", mock.Anything, mock.Anything).
 		RunAndReturn(func(
-			_ context.Context, _, _, currentID string, _ ou.OwnerErrors,
+			_ context.Context, _, _, currentID string, _ tidou.OwnerErrors,
 		) (string, *tidcommon.ServiceError) {
 			return currentID, nil
 		}).Maybe()
@@ -128,9 +130,12 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestCreateSender() {
 	sender := suite.getValidTwilioSender()
 
 	suite.mockStore.EXPECT().getSenderByName(mock.Anything, sender.Name).Return(nil, nil).Once()
-	suite.mockStore.EXPECT().createSender(mock.Anything, mock.MatchedBy(func(s common.NotificationSenderDTO) bool {
-		return s.Name == sender.Name && s.ID != ""
-	})).Return(nil).Once()
+	suite.mockStore.EXPECT().
+		createSender(mock.Anything, mock.MatchedBy(func(s tidnotificationsender.NotificationSenderDTO) bool {
+			return s.Name == sender.Name && s.ID != ""
+		})).
+		Return(nil).
+		Once()
 
 	result, err := suite.service.CreateSender(context.Background(), sender)
 	suite.Nil(err)
@@ -145,9 +150,12 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestCreateSender_WithPresetI
 	sender.ID = presetID
 
 	suite.mockStore.EXPECT().getSenderByName(mock.Anything, sender.Name).Return(nil, nil).Once()
-	suite.mockStore.EXPECT().createSender(mock.Anything, mock.MatchedBy(func(s common.NotificationSenderDTO) bool {
-		return s.ID == presetID
-	})).Return(nil).Once()
+	suite.mockStore.EXPECT().
+		createSender(mock.Anything, mock.MatchedBy(func(s tidnotificationsender.NotificationSenderDTO) bool {
+			return s.ID == presetID
+		})).
+		Return(nil).
+		Once()
 
 	result, err := suite.service.CreateSender(context.Background(), sender)
 	suite.Nil(err)
@@ -177,16 +185,16 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestCreateSender_UUIDGenerat
 func (suite *NotificationSenderMgtServiceTestSuite) TestCreateSender_WithFailures() {
 	cases := []struct {
 		name            string
-		inputMod        func(common.NotificationSenderDTO) common.NotificationSenderDTO
-		setupMock       func(*notificationStoreInterfaceMock, common.NotificationSenderDTO)
+		inputMod        func(tidnotificationsender.NotificationSenderDTO) tidnotificationsender.NotificationSenderDTO
+		setupMock       func(*notificationStoreInterfaceMock, tidnotificationsender.NotificationSenderDTO)
 		expectedErrCode string
 	}{
 		{
 			name: "DuplicateName",
-			inputMod: func(s common.NotificationSenderDTO) common.NotificationSenderDTO {
+			inputMod: func(s tidnotificationsender.NotificationSenderDTO) tidnotificationsender.NotificationSenderDTO {
 				return s
 			},
-			setupMock: func(m *notificationStoreInterfaceMock, s common.NotificationSenderDTO) {
+			setupMock: func(m *notificationStoreInterfaceMock, s tidnotificationsender.NotificationSenderDTO) {
 				existing := s
 				existing.ID = "existing-id"
 				m.EXPECT().getSenderByName(mock.Anything, s.Name).Return(&existing, nil).Once()
@@ -195,20 +203,20 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestCreateSender_WithFailure
 		},
 		{
 			name: "StoreErrorOnNameCheck",
-			inputMod: func(s common.NotificationSenderDTO) common.NotificationSenderDTO {
+			inputMod: func(s tidnotificationsender.NotificationSenderDTO) tidnotificationsender.NotificationSenderDTO {
 				return s
 			},
-			setupMock: func(m *notificationStoreInterfaceMock, s common.NotificationSenderDTO) {
+			setupMock: func(m *notificationStoreInterfaceMock, s tidnotificationsender.NotificationSenderDTO) {
 				m.EXPECT().getSenderByName(mock.Anything, s.Name).Return(nil, errors.New("database error")).Once()
 			},
 			expectedErrCode: tidcommon.InternalServerError.Code,
 		},
 		{
 			name: "StoreErrorOnCreate",
-			inputMod: func(s common.NotificationSenderDTO) common.NotificationSenderDTO {
+			inputMod: func(s tidnotificationsender.NotificationSenderDTO) tidnotificationsender.NotificationSenderDTO {
 				return s
 			},
-			setupMock: func(m *notificationStoreInterfaceMock, s common.NotificationSenderDTO) {
+			setupMock: func(m *notificationStoreInterfaceMock, s tidnotificationsender.NotificationSenderDTO) {
 				m.EXPECT().getSenderByName(mock.Anything, s.Name).Return(nil, nil).Once()
 				m.EXPECT().createSender(mock.Anything, mock.Anything).Return(errors.New("database error")).Once()
 			},
@@ -216,20 +224,20 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestCreateSender_WithFailure
 		},
 		{
 			name: "InvalidName",
-			inputMod: func(s common.NotificationSenderDTO) common.NotificationSenderDTO {
+			inputMod: func(s tidnotificationsender.NotificationSenderDTO) tidnotificationsender.NotificationSenderDTO {
 				s.Name = ""
 				return s
 			},
-			setupMock:       func(m *notificationStoreInterfaceMock, s common.NotificationSenderDTO) {},
+			setupMock:       func(m *notificationStoreInterfaceMock, s tidnotificationsender.NotificationSenderDTO) {},
 			expectedErrCode: ErrorInvalidSenderName.Code,
 		},
 		{
 			name: "InvalidProvider",
-			inputMod: func(s common.NotificationSenderDTO) common.NotificationSenderDTO {
+			inputMod: func(s tidnotificationsender.NotificationSenderDTO) tidnotificationsender.NotificationSenderDTO {
 				s.Provider = "bad"
 				return s
 			},
-			setupMock:       func(m *notificationStoreInterfaceMock, s common.NotificationSenderDTO) {},
+			setupMock:       func(m *notificationStoreInterfaceMock, s tidnotificationsender.NotificationSenderDTO) {},
 			expectedErrCode: ErrorInvalidProvider.Code,
 		},
 	}
@@ -263,7 +271,7 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestCreateSender_WithFailure
 }
 
 func (suite *NotificationSenderMgtServiceTestSuite) TestListSenders() {
-	senders := []common.NotificationSenderDTO{
+	senders := []tidnotificationsender.NotificationSenderDTO{
 		suite.getValidTwilioSender(),
 		suite.getValidVonageSender(),
 	}
@@ -279,7 +287,10 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestListSenders() {
 }
 
 func (suite *NotificationSenderMgtServiceTestSuite) TestListSenders_EmptyList() {
-	suite.mockStore.EXPECT().listSenders(mock.Anything).Return([]common.NotificationSenderDTO{}, nil).Once()
+	suite.mockStore.EXPECT().
+		listSenders(mock.Anything).
+		Return([]tidnotificationsender.NotificationSenderDTO{}, nil).
+		Once()
 
 	result, err := suite.service.ListSenders(context.Background())
 	suite.Nil(err)
@@ -297,23 +308,29 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestListSenders_StoreError()
 }
 
 func (suite *NotificationSenderMgtServiceTestSuite) TestListSendersByType() {
-	senders := []common.NotificationSenderDTO{suite.getValidTwilioSender()}
+	senders := []tidnotificationsender.NotificationSenderDTO{suite.getValidTwilioSender()}
 	senders[0].ID = "id1"
 
-	suite.mockStore.EXPECT().listSendersByType(mock.Anything, common.NotificationSenderTypeMessage).
+	suite.mockStore.EXPECT().listSendersByType(mock.Anything, tidnotificationsender.NotificationSenderTypeMessage).
 		Return(senders, nil).Once()
 
-	result, err := suite.service.ListSendersByType(context.Background(), common.NotificationSenderTypeMessage)
+	result, err := suite.service.ListSendersByType(
+		context.Background(),
+		tidnotificationsender.NotificationSenderTypeMessage,
+	)
 	suite.Nil(err)
 	suite.NotNil(result)
 	suite.Len(result, 1)
 }
 
 func (suite *NotificationSenderMgtServiceTestSuite) TestListSendersByType_StoreError() {
-	suite.mockStore.EXPECT().listSendersByType(mock.Anything, common.NotificationSenderTypeMessage).
+	suite.mockStore.EXPECT().listSendersByType(mock.Anything, tidnotificationsender.NotificationSenderTypeMessage).
 		Return(nil, errors.New("database error")).Once()
 
-	result, err := suite.service.ListSendersByType(context.Background(), common.NotificationSenderTypeMessage)
+	result, err := suite.service.ListSendersByType(
+		context.Background(),
+		tidnotificationsender.NotificationSenderTypeMessage,
+	)
 	suite.Nil(result)
 	suite.NotNil(err)
 	suite.Equal(tidcommon.InternalServerError.Code, err.Code)
@@ -468,11 +485,11 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestGetSenderByName_WithFail
 func (suite *NotificationSenderMgtServiceTestSuite) TestUpdateSender() {
 	cases := []struct {
 		name      string
-		setupMock func(*notificationStoreInterfaceMock, common.NotificationSenderDTO)
+		setupMock func(*notificationStoreInterfaceMock, tidnotificationsender.NotificationSenderDTO)
 	}{
 		{
 			name: "NoNameChange",
-			setupMock: func(m *notificationStoreInterfaceMock, s common.NotificationSenderDTO) {
+			setupMock: func(m *notificationStoreInterfaceMock, s tidnotificationsender.NotificationSenderDTO) {
 				existing := s
 				existing.ID = testSenderID
 				m.EXPECT().getSenderByID(mock.Anything, testSenderID).Return(&existing, nil).Once()
@@ -481,7 +498,7 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestUpdateSender() {
 		},
 		{
 			name: "NameChange",
-			setupMock: func(m *notificationStoreInterfaceMock, s common.NotificationSenderDTO) {
+			setupMock: func(m *notificationStoreInterfaceMock, s tidnotificationsender.NotificationSenderDTO) {
 				existing := s
 				existing.ID = testSenderID
 				existing.Name = testSenderOldName
@@ -492,7 +509,7 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestUpdateSender() {
 		},
 		{
 			name: "NameChangeSameID",
-			setupMock: func(m *notificationStoreInterfaceMock, s common.NotificationSenderDTO) {
+			setupMock: func(m *notificationStoreInterfaceMock, s tidnotificationsender.NotificationSenderDTO) {
 				existing := s
 				existing.ID = testSenderID
 				existing.Name = testSenderOldName
@@ -535,17 +552,17 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestUpdateSender() {
 func (suite *NotificationSenderMgtServiceTestSuite) TestUpdateSender_WithFailure() {
 	cases := []struct {
 		name            string
-		inputMod        func(common.NotificationSenderDTO) common.NotificationSenderDTO
-		setupMock       func(*notificationStoreInterfaceMock, common.NotificationSenderDTO)
+		inputMod        func(tidnotificationsender.NotificationSenderDTO) tidnotificationsender.NotificationSenderDTO
+		setupMock       func(*notificationStoreInterfaceMock, tidnotificationsender.NotificationSenderDTO)
 		expectedErrCode string
 	}{
 		{
 			name: "DuplicateName",
-			inputMod: func(s common.NotificationSenderDTO) common.NotificationSenderDTO {
+			inputMod: func(s tidnotificationsender.NotificationSenderDTO) tidnotificationsender.NotificationSenderDTO {
 				s.Name = testSenderUpdatedName
 				return s
 			},
-			setupMock: func(m *notificationStoreInterfaceMock, s common.NotificationSenderDTO) {
+			setupMock: func(m *notificationStoreInterfaceMock, s tidnotificationsender.NotificationSenderDTO) {
 				existing := s
 				existing.ID = testSenderID
 				existing.Name = testSenderOldName
@@ -559,42 +576,42 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestUpdateSender_WithFailure
 		},
 		{
 			name: "SenderNotFound",
-			inputMod: func(s common.NotificationSenderDTO) common.NotificationSenderDTO {
+			inputMod: func(s tidnotificationsender.NotificationSenderDTO) tidnotificationsender.NotificationSenderDTO {
 				return s
 			},
-			setupMock: func(m *notificationStoreInterfaceMock, s common.NotificationSenderDTO) {
+			setupMock: func(m *notificationStoreInterfaceMock, s tidnotificationsender.NotificationSenderDTO) {
 				m.EXPECT().getSenderByID(mock.Anything, testSenderID).Return(nil, nil).Once()
 			},
 			expectedErrCode: ErrorSenderNotFound.Code,
 		},
 		{
 			name: "EmptyID",
-			inputMod: func(s common.NotificationSenderDTO) common.NotificationSenderDTO {
+			inputMod: func(s tidnotificationsender.NotificationSenderDTO) tidnotificationsender.NotificationSenderDTO {
 				return s
 			},
-			setupMock:       func(m *notificationStoreInterfaceMock, s common.NotificationSenderDTO) {},
+			setupMock:       func(m *notificationStoreInterfaceMock, s tidnotificationsender.NotificationSenderDTO) {},
 			expectedErrCode: ErrorInvalidSenderID.Code,
 		},
 		{
 			name: "TypeChangeNotAllowed",
-			inputMod: func(s common.NotificationSenderDTO) common.NotificationSenderDTO {
-				s.Type = common.NotificationSenderTypeMessage
+			inputMod: func(s tidnotificationsender.NotificationSenderDTO) tidnotificationsender.NotificationSenderDTO {
+				s.Type = tidnotificationsender.NotificationSenderTypeMessage
 				return s
 			},
-			setupMock: func(m *notificationStoreInterfaceMock, s common.NotificationSenderDTO) {
+			setupMock: func(m *notificationStoreInterfaceMock, s tidnotificationsender.NotificationSenderDTO) {
 				existing := s
 				existing.ID = testSenderID
-				existing.Type = common.NotificationSenderType("legacy-type")
+				existing.Type = tidnotificationsender.NotificationSenderType("legacy-type")
 				m.EXPECT().getSenderByID(mock.Anything, testSenderID).Return(&existing, nil).Once()
 			},
 			expectedErrCode: ErrorSenderTypeUpdateNotAllowed.Code,
 		},
 		{
 			name: "StoreErrorOnUpdate",
-			inputMod: func(s common.NotificationSenderDTO) common.NotificationSenderDTO {
+			inputMod: func(s tidnotificationsender.NotificationSenderDTO) tidnotificationsender.NotificationSenderDTO {
 				return s
 			},
-			setupMock: func(m *notificationStoreInterfaceMock, s common.NotificationSenderDTO) {
+			setupMock: func(m *notificationStoreInterfaceMock, s tidnotificationsender.NotificationSenderDTO) {
 				existing := s
 				existing.ID = testSenderID
 				m.EXPECT().getSenderByID(mock.Anything, testSenderID).Return(&existing, nil).Once()
@@ -604,21 +621,21 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestUpdateSender_WithFailure
 		},
 		{
 			name: "GetSenderByIDError",
-			inputMod: func(s common.NotificationSenderDTO) common.NotificationSenderDTO {
+			inputMod: func(s tidnotificationsender.NotificationSenderDTO) tidnotificationsender.NotificationSenderDTO {
 				return s
 			},
-			setupMock: func(m *notificationStoreInterfaceMock, s common.NotificationSenderDTO) {
+			setupMock: func(m *notificationStoreInterfaceMock, s tidnotificationsender.NotificationSenderDTO) {
 				m.EXPECT().getSenderByID(mock.Anything, testSenderID).Return(nil, errors.New("database error")).Once()
 			},
 			expectedErrCode: tidcommon.InternalServerError.Code,
 		},
 		{
 			name: "GetSenderByNameError",
-			inputMod: func(s common.NotificationSenderDTO) common.NotificationSenderDTO {
+			inputMod: func(s tidnotificationsender.NotificationSenderDTO) tidnotificationsender.NotificationSenderDTO {
 				s.Name = testSenderUpdatedName
 				return s
 			},
-			setupMock: func(m *notificationStoreInterfaceMock, s common.NotificationSenderDTO) {
+			setupMock: func(m *notificationStoreInterfaceMock, s tidnotificationsender.NotificationSenderDTO) {
 				existing := s
 				existing.ID = testSenderID
 				existing.Name = testSenderOldName
@@ -630,11 +647,11 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestUpdateSender_WithFailure
 		},
 		{
 			name: "InvalidValidation",
-			inputMod: func(s common.NotificationSenderDTO) common.NotificationSenderDTO {
+			inputMod: func(s tidnotificationsender.NotificationSenderDTO) tidnotificationsender.NotificationSenderDTO {
 				s.Provider = "bad"
 				return s
 			},
-			setupMock:       func(m *notificationStoreInterfaceMock, s common.NotificationSenderDTO) {},
+			setupMock:       func(m *notificationStoreInterfaceMock, s tidnotificationsender.NotificationSenderDTO) {},
 			expectedErrCode: ErrorInvalidProvider.Code,
 		},
 	}
@@ -678,7 +695,7 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestUpdateSender_WithFailure
 
 func (suite *NotificationSenderMgtServiceTestSuite) TestDeleteSender() {
 	suite.mockStore.EXPECT().getSenderByID(mock.Anything, testSenderID).
-		Return(&common.NotificationSenderDTO{ID: testSenderID}, nil).Once()
+		Return(&tidnotificationsender.NotificationSenderDTO{ID: testSenderID}, nil).Once()
 	suite.mockStore.EXPECT().deleteSender(mock.Anything, testSenderID).Return(nil).Once()
 	err := suite.service.DeleteSender(context.Background(), testSenderID)
 	suite.Nil(err)
@@ -693,10 +710,10 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestDeleteSender_EmptyID() {
 // TestDeleteSender_BlockedByFlow verifies deletion is refused when a flow references the sender.
 func (suite *NotificationSenderMgtServiceTestSuite) TestDeleteSender_BlockedByFlow() {
 	total := 1
-	suite.service.dependencyRegistry = &stubDependencyRegistry{resp: &resourcedependency.DependenciesResponse{
+	suite.service.dependencyRegistry = &stubDependencyRegistry{resp: &tidservices.DependenciesResponse{
 		TotalResults: &total,
 		Count:        1,
-		Usages: []resourcedependency.ResourceDependency{
+		Usages: []tidservices.ResourceDependency{
 			{ResourceType: resourcedependency.ResourceTypeFlow, ID: "flow-1",
 				DisplayName: "SMS OTP", BehaviorOnDelete: resourcedependency.BehaviorRestrict},
 		},
@@ -712,9 +729,9 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestDeleteSender_BlockedByFl
 // TestDeleteSender_RefusedWhenDependenciesUnknown verifies deletion fails closed when a provider
 // fails to report dependency data.
 func (suite *NotificationSenderMgtServiceTestSuite) TestDeleteSender_RefusedWhenDependenciesUnknown() {
-	suite.service.dependencyRegistry = &stubDependencyRegistry{resp: &resourcedependency.DependenciesResponse{
+	suite.service.dependencyRegistry = &stubDependencyRegistry{resp: &tidservices.DependenciesResponse{
 		TotalResults: nil,
-		Usages:       []resourcedependency.ResourceDependency{},
+		Usages:       []tidservices.ResourceDependency{},
 	}}
 
 	err := suite.service.DeleteSender(context.Background(), testSenderID)
@@ -738,16 +755,16 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestDeleteSender_RefusedWhen
 
 func (suite *NotificationSenderMgtServiceTestSuite) TestGetSenderUsages() {
 	total := 1
-	suite.service.dependencyRegistry = &stubDependencyRegistry{resp: &resourcedependency.DependenciesResponse{
+	suite.service.dependencyRegistry = &stubDependencyRegistry{resp: &tidservices.DependenciesResponse{
 		TotalResults: &total,
 		Count:        1,
-		Usages: []resourcedependency.ResourceDependency{
+		Usages: []tidservices.ResourceDependency{
 			{ResourceType: resourcedependency.ResourceTypeFlow, ID: "flow-1",
 				DisplayName: "SMS OTP", BehaviorOnDelete: resourcedependency.BehaviorRestrict},
 		},
 	}}
 	suite.mockStore.EXPECT().getSenderByID(mock.Anything, testSenderID).
-		Return(&common.NotificationSenderDTO{ID: testSenderID}, nil).Once()
+		Return(&tidnotificationsender.NotificationSenderDTO{ID: testSenderID}, nil).Once()
 
 	result, err := suite.service.GetSenderUsages(context.Background(), testSenderID)
 
@@ -792,7 +809,7 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestGetSenderUsages_StoreErr
 func (suite *NotificationSenderMgtServiceTestSuite) TestGetSenderUsages_RegistryUnset() {
 	suite.service.dependencyRegistry = nil
 	suite.mockStore.EXPECT().getSenderByID(mock.Anything, testSenderID).
-		Return(&common.NotificationSenderDTO{ID: testSenderID}, nil).Once()
+		Return(&tidnotificationsender.NotificationSenderDTO{ID: testSenderID}, nil).Once()
 
 	result, err := suite.service.GetSenderUsages(context.Background(), testSenderID)
 
@@ -805,7 +822,7 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestGetSenderUsages_Registry
 func (suite *NotificationSenderMgtServiceTestSuite) TestGetSenderUsages_RegistryError() {
 	suite.service.dependencyRegistry = &stubDependencyRegistry{err: errors.New("registry error")}
 	suite.mockStore.EXPECT().getSenderByID(mock.Anything, testSenderID).
-		Return(&common.NotificationSenderDTO{ID: testSenderID}, nil).Once()
+		Return(&tidnotificationsender.NotificationSenderDTO{ID: testSenderID}, nil).Once()
 
 	result, err := suite.service.GetSenderUsages(context.Background(), testSenderID)
 
@@ -816,7 +833,7 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestGetSenderUsages_Registry
 
 func (suite *NotificationSenderMgtServiceTestSuite) TestDeleteSender_StoreError() {
 	suite.mockStore.EXPECT().getSenderByID(context.Background(), testSenderID).
-		Return(&common.NotificationSenderDTO{ID: testSenderID}, nil).Once()
+		Return(&tidnotificationsender.NotificationSenderDTO{ID: testSenderID}, nil).Once()
 	suite.mockStore.EXPECT().deleteSender(context.Background(), testSenderID).
 		Return(errors.New("database error")).Once()
 	err := suite.service.DeleteSender(context.Background(), testSenderID)
@@ -879,19 +896,19 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestDeleteSender_Declarative
 	suite.Equal("DCR-1003", err.Code)
 }
 
-func createTestProperty(name, value string, isSecret bool) cmodels.Property {
-	prop, _ := cmodels.NewProperty(name, value, isSecret)
+func createTestProperty(name, value string, isSecret bool) providers.Property {
+	prop, _ := providers.NewProperty(name, value, isSecret)
 	return *prop
 }
 
-func (suite *NotificationSenderMgtServiceTestSuite) getValidTwilioSender() common.NotificationSenderDTO {
-	return common.NotificationSenderDTO{
+func (suite *NotificationSenderMgtServiceTestSuite) getValidTwilioSender() tidnotificationsender.NotificationSenderDTO {
+	return tidnotificationsender.NotificationSenderDTO{
 		Name:        "Test Twilio Sender",
 		OUID:        "ou-1",
 		Description: "Test Description",
-		Type:        common.NotificationSenderTypeMessage,
-		Provider:    common.NotificationProviderTypeTwilio,
-		Properties: []cmodels.Property{
+		Type:        tidnotificationsender.NotificationSenderTypeMessage,
+		Provider:    tidnotificationsender.NotificationProviderTypeTwilio,
+		Properties: []providers.Property{
 			createTestProperty("account_sid", "AC00112233445566778899aabbccddeeff", true),
 			createTestProperty("auth_token", "test-auth-token", true),
 			createTestProperty("sender_id", "+15551234567", false),
@@ -900,14 +917,14 @@ func (suite *NotificationSenderMgtServiceTestSuite) getValidTwilioSender() commo
 	}
 }
 
-func (suite *NotificationSenderMgtServiceTestSuite) getValidVonageSender() common.NotificationSenderDTO {
-	return common.NotificationSenderDTO{
+func (suite *NotificationSenderMgtServiceTestSuite) getValidVonageSender() tidnotificationsender.NotificationSenderDTO {
+	return tidnotificationsender.NotificationSenderDTO{
 		Name:        "Test Vonage Sender",
 		OUID:        "ou-1",
 		Description: "Test Vonage Description",
-		Type:        common.NotificationSenderTypeMessage,
-		Provider:    common.NotificationProviderTypeVonage,
-		Properties: []cmodels.Property{
+		Type:        tidnotificationsender.NotificationSenderTypeMessage,
+		Provider:    tidnotificationsender.NotificationProviderTypeVonage,
+		Properties: []providers.Property{
 			createTestProperty("api_key", "test-api-key", true),
 			createTestProperty("api_secret", "test-api-secret", true),
 			createTestProperty("sender_id", "TestSender", false),
@@ -976,7 +993,10 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestCreateSender_OUHandling(
 			if tc.wantErrCode == "" {
 				suite.mockStore.EXPECT().getSenderByName(mock.Anything, sender.Name).Return(nil, nil).Once()
 				suite.mockStore.EXPECT().createSender(mock.Anything,
-					mock.MatchedBy(func(s common.NotificationSenderDTO) bool { return s.OUID == tc.wantOU })).
+					mock.MatchedBy(func(s tidnotificationsender.NotificationSenderDTO) bool {
+						return s.OUID == tc.wantOU
+					}),
+				).
 					Return(nil).Once()
 			}
 
@@ -1019,7 +1039,10 @@ func (suite *NotificationSenderMgtServiceTestSuite) TestUpdateSender_OUHandling(
 					Return("", &ErrorSenderOUUpdateNotAllowed).Once()
 			} else {
 				suite.mockStore.EXPECT().updateSender(mock.Anything, testSenderID,
-					mock.MatchedBy(func(s common.NotificationSenderDTO) bool { return s.OUID == tc.wantStoredOU })).
+					mock.MatchedBy(func(s tidnotificationsender.NotificationSenderDTO) bool {
+						return s.OUID == tc.wantStoredOU
+					}),
+				).
 					Return(nil).Once()
 			}
 

@@ -10,14 +10,6 @@ type LanguageListResponse struct {
 	Languages []string `json:"languages"`
 }
 
-// TranslationResponse represents a single translation.
-type TranslationResponse struct {
-	Language  string `json:"language"`
-	Namespace string `json:"namespace"`
-	Key       string `json:"key"`
-	Value     string `json:"value"`
-}
-
 // SetTranslationRequest represents the request body for setting a single translation override.
 type SetTranslationRequest struct {
 	Value string `json:"value"`

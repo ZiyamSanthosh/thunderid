@@ -17,8 +17,10 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/executor"
 	"github.com/thunder-id/thunderid/internal/flow/executormeta"
 	"github.com/thunder-id/thunderid/internal/flow/interceptor"
-	"github.com/thunder-id/thunderid/internal/group"
-	"github.com/thunder-id/thunderid/internal/role"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidhttpconnection "github.com/thunder-id/thunderid/pkg/thunderid/services/httpconnection"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/flow/executormock"
@@ -43,8 +45,8 @@ func minimalValidNodes() []providers.NodeDefinition {
 }
 
 // minimalValidFlow returns a minimal valid FlowDefinition.
-func minimalValidFlow() *FlowDefinition {
-	return &FlowDefinition{
+func minimalValidFlow() *tidflow.FlowDefinition {
+	return &tidflow.FlowDefinition{
 		Handle:   "test-flow",
 		Name:     "Test Flow",
 		FlowType: providers.FlowTypeRecovery,
@@ -1248,7 +1250,7 @@ func (s *ValidatorTestSuite) TestValidateFlowDefinition_Valid() {
 }
 
 // extensionFlow returns a minimal flow whose task is an extension step with the given properties.
-func extensionFlow(properties map[string]interface{}) *FlowDefinition {
+func extensionFlow(properties map[string]interface{}) *tidflow.FlowDefinition {
 	fd := minimalValidFlow()
 	fd.Nodes[1].Executor = &providers.ExecutorDefinition{Name: executormeta.ExecutorNameExtension}
 	fd.Nodes[1].Properties = properties
@@ -1269,7 +1271,7 @@ func (s *ValidatorTestSuite) TestValidateFlowDefinition_ExtensionStepWithAnExist
 			s.SetupTest()
 			s.expectExtensionMeta()
 			s.mockConnections.EXPECT().GetHTTPConnection(mock.Anything, "conn-1").
-				Return(&httpconnection.HTTPConnection{ID: "conn-1"}, nil)
+				Return(&tidhttpconnection.HTTPConnection{ID: "conn-1"}, nil)
 			s.mockGraphBuilder.EXPECT().ValidateGraph(mock.Anything, mock.Anything).Return(nil)
 
 			err := s.v.ValidateFlowDefinition(context.Background(), extensionFlow(map[string]interface{}{
@@ -1368,7 +1370,7 @@ func (s *ValidatorTestSuite) TestValidateFlowDefinition_LinkingWithoutOnIncomple
 	s.mockExecutorRegistry.EXPECT().IsRegistered(mock.Anything).Return(true)
 	s.mockExecutorRegistry.EXPECT().GetExecutorMeta(mock.Anything).Return(nil, nil)
 
-	fd := &FlowDefinition{
+	fd := &tidflow.FlowDefinition{
 		Handle:   "verified-linking-flow",
 		Name:     "Verified Linking Flow",
 		FlowType: providers.FlowTypeAuthentication,
@@ -1414,7 +1416,7 @@ func (s *ValidatorTestSuite) TestValidateFlowDefinition_RejectsConstantPromptInp
 		{ID: "end", Type: string(common.NodeTypeEnd)},
 	}
 
-	err := s.v.ValidateFlowDefinition(context.Background(), &FlowDefinition{
+	err := s.v.ValidateFlowDefinition(context.Background(), &tidflow.FlowDefinition{
 		Handle: "test-flow", Name: "Test Flow", FlowType: providers.FlowTypeRecovery, Nodes: nodes,
 	})
 	s.Require().NotNil(err)
@@ -1449,7 +1451,7 @@ func (s *ValidatorTestSuite) TestValidateFlowDefinition_RejectsPromptInputHeldCo
 		{ID: "end", Type: string(common.NodeTypeEnd)},
 	}
 
-	err := s.v.ValidateFlowDefinition(context.Background(), &FlowDefinition{
+	err := s.v.ValidateFlowDefinition(context.Background(), &tidflow.FlowDefinition{
 		Handle: "test-flow", Name: "Test Flow", FlowType: providers.FlowTypeRecovery, Nodes: nodes,
 	})
 	s.Require().NotNil(err)
@@ -3248,13 +3250,13 @@ func ouResolver(id, next string) providers.NodeDefinition {
 }
 
 // linearFlow is START -> OU resolver -> a -> b -> c -> END with the given steps in place of a, b and c.
-func linearFlow(steps ...providers.NodeDefinition) *FlowDefinition {
+func linearFlow(steps ...providers.NodeDefinition) *tidflow.FlowDefinition {
 	nodes := make([]providers.NodeDefinition, 0, len(steps)+3)
 	nodes = append(nodes, providers.NodeDefinition{ID: "start", Type: "START", OnSuccess: "ou"})
 	nodes = append(nodes, ouResolver("ou", steps[0].ID))
 	nodes = append(nodes, steps...)
 	nodes = append(nodes, providers.NodeDefinition{ID: endNode, Type: "END"})
-	return &FlowDefinition{Nodes: nodes}
+	return &tidflow.FlowDefinition{Nodes: nodes}
 }
 
 type ValidatorVariablesTestSuite struct {
@@ -3276,7 +3278,7 @@ func (s *ValidatorVariablesTestSuite) TestValidateVariables() {
 	ctx := context.Background()
 
 	s.Run("a flow with no variables is valid", func() {
-		s.Nil(v.validateVariables(ctx, &FlowDefinition{Nodes: []providers.NodeDefinition{
+		s.Nil(v.validateVariables(ctx, &tidflow.FlowDefinition{Nodes: []providers.NodeDefinition{
 			{ID: "start", Type: "START", OnSuccess: "end"}, {ID: "end", Type: "END"}}}))
 	})
 	s.Run("declared variables and a step that uses one later", func() {
@@ -3309,7 +3311,7 @@ func (s *ValidatorVariablesTestSuite) TestValidateVariables() {
 		s.Contains(s.reasonOf(v.validateVariables(ctx, flow)), "without passing that node")
 	})
 	s.Run("a step that one route reaches around the node", func() {
-		flow := &FlowDefinition{Nodes: []providers.NodeDefinition{
+		flow := &tidflow.FlowDefinition{Nodes: []providers.NodeDefinition{
 			{ID: "start", Type: "START", OnSuccess: "ou"},
 			ouResolver("ou", "choose"),
 			{
@@ -3326,7 +3328,7 @@ func (s *ValidatorVariablesTestSuite) TestValidateVariables() {
 		s.Contains(s.reasonOf(v.validateVariables(ctx, flow)), "without passing that node")
 	})
 	s.Run("a step on every branch after the node", func() {
-		flow := &FlowDefinition{Nodes: []providers.NodeDefinition{
+		flow := &tidflow.FlowDefinition{Nodes: []providers.NodeDefinition{
 			{ID: "start", Type: "START", OnSuccess: "ou"},
 			ouResolver("ou", "vars"),
 			variablesNode("vars", "choose", booleanVariable("allowSignup")),
@@ -3359,7 +3361,7 @@ func (s *ValidatorVariablesTestSuite) TestValidateVariables() {
 		s.Contains(s.reasonOf(v.validateVariables(ctx, later)), "without passing that node")
 	})
 	s.Run("a VARIABLES node needs an organization unit resolver before it", func() {
-		bare := &FlowDefinition{Nodes: []providers.NodeDefinition{
+		bare := &tidflow.FlowDefinition{Nodes: []providers.NodeDefinition{
 			{ID: "start", Type: "START", OnSuccess: "vars"},
 			variablesNode("vars", "end", booleanVariable("allowSignup")),
 			{ID: "end", Type: "END"},
@@ -3373,7 +3375,7 @@ func (s *ValidatorVariablesTestSuite) TestValidateVariables() {
 			"a resolver after the node does not count")
 	})
 	s.Run("one route around the organization unit resolver is enough to refuse", func() {
-		flow := &FlowDefinition{Nodes: []providers.NodeDefinition{
+		flow := &tidflow.FlowDefinition{Nodes: []providers.NodeDefinition{
 			{ID: "start", Type: "START", OnSuccess: "choose"},
 			{
 				ID: "choose", Type: "PROMPT",
@@ -3409,7 +3411,7 @@ func (s *ValidatorVariablesTestSuite) TestValidateVariablesNodeShape() {
 	v := &flowValidator{}
 	ctx := context.Background()
 	reason := func(node providers.NodeDefinition) string {
-		return s.reasonOf(v.validateVariables(ctx, &FlowDefinition{Nodes: []providers.NodeDefinition{node}}))
+		return s.reasonOf(v.validateVariables(ctx, &tidflow.FlowDefinition{Nodes: []providers.NodeDefinition{node}}))
 	}
 	valid := func() providers.NodeDefinition { return variablesNode("vars", "end", booleanVariable("x")) }
 
@@ -3436,7 +3438,7 @@ func (s *ValidatorVariablesTestSuite) TestValidateVariablesNodeShape() {
 	s.Run("its onFailure may be set", func() {
 		node := valid()
 		node.OnFailure = endNode
-		s.Nil(v.validateVariables(ctx, &FlowDefinition{Nodes: []providers.NodeDefinition{node}}))
+		s.Nil(v.validateVariables(ctx, &tidflow.FlowDefinition{Nodes: []providers.NodeDefinition{node}}))
 	})
 	s.Run("it shows and runs nothing", func() {
 		node := valid()
@@ -3475,7 +3477,7 @@ func (s *ValidatorVariablesTestSuite) TestValidateVariablesConnectionInputs() {
 			Category: category, ConnectionTypes: types,
 		}
 	}
-	flowWith := func(def providers.VariableDefinition) *FlowDefinition {
+	flowWith := func(def providers.VariableDefinition) *tidflow.FlowDefinition {
 		return linearFlow(variablesNode("vars", "end", def))
 	}
 
@@ -3825,9 +3827,9 @@ func provisioningNodes(properties map[string]interface{}) []providers.NodeDefini
 
 func (s *ValidatorTestSuite) TestValidateProvisioningSteps_ExistingGroupsAndRoles() {
 	s.mockGroups.EXPECT().GetGroupsByIDs(mock.Anything, []string{"group-1", "group-2"}).
-		Return(map[string]*group.Group{"group-1": {ID: "group-1"}, "group-2": {ID: "group-2"}}, nil)
+		Return(map[string]*tidgroup.Group{"group-1": {ID: "group-1"}, "group-2": {ID: "group-2"}}, nil)
 	s.mockRoles.EXPECT().GetRolesByIDs(mock.Anything, []string{"role-1"}).
-		Return(map[string]*role.Role{"role-1": {ID: "role-1"}}, nil)
+		Return(map[string]*tidrole.Role{"role-1": {ID: "role-1"}}, nil)
 
 	err := s.v.validateProvisioningSteps(context.Background(), provisioningNodes(map[string]interface{}{
 		common.NodePropertyAssignGroup: " group-1, group-2,group-1 ,",
@@ -3839,7 +3841,7 @@ func (s *ValidatorTestSuite) TestValidateProvisioningSteps_ExistingGroupsAndRole
 
 func (s *ValidatorTestSuite) TestValidateProvisioningSteps_MissingGroupIsRefused() {
 	s.mockGroups.EXPECT().GetGroupsByIDs(mock.Anything, []string{"group-1", "group-gone"}).
-		Return(map[string]*group.Group{"group-1": {ID: "group-1"}}, nil)
+		Return(map[string]*tidgroup.Group{"group-1": {ID: "group-1"}}, nil)
 
 	err := s.v.validateProvisioningSteps(context.Background(), provisioningNodes(map[string]interface{}{
 		common.NodePropertyAssignGroup: "group-1,group-gone",
@@ -3853,7 +3855,7 @@ func (s *ValidatorTestSuite) TestValidateProvisioningSteps_MissingGroupIsRefused
 
 func (s *ValidatorTestSuite) TestValidateProvisioningSteps_MissingRolesAreRefused() {
 	s.mockRoles.EXPECT().GetRolesByIDs(mock.Anything, []string{"role-gone", "role-1", "role-old"}).
-		Return(map[string]*role.Role{"role-1": {ID: "role-1"}}, nil)
+		Return(map[string]*tidrole.Role{"role-1": {ID: "role-1"}}, nil)
 
 	err := s.v.validateProvisioningSteps(context.Background(), provisioningNodes(map[string]interface{}{
 		common.NodePropertyAssignRole: "role-gone, role-1, role-old",
@@ -3925,7 +3927,7 @@ func (s *ValidatorTestSuite) TestValidateProvisioningSteps_IgnoresOtherExecutors
 // The IDs a step assigns beside a placeholder are still looked up, and the placeholder is resolved when it runs.
 func (s *ValidatorTestSuite) TestValidateProvisioningSteps_ChecksPlainIDsBesidePlaceholders() {
 	s.mockGroups.EXPECT().GetGroupsByIDs(mock.Anything, []string{"group-gone"}).
-		Return(map[string]*group.Group{}, nil)
+		Return(map[string]*tidgroup.Group{}, nil)
 
 	err := s.v.validateProvisioningSteps(context.Background(), provisioningNodes(map[string]interface{}{
 		common.NodePropertyAssignGroup: "{{var(groupID)}},group-gone",
@@ -3939,7 +3941,7 @@ func (s *ValidatorTestSuite) TestValidateProvisioningSteps_ChecksPlainIDsBesideP
 // Only a variable placeholder is resolved when the step runs, so any other one reaches the step as a literal ID.
 func (s *ValidatorTestSuite) TestValidateProvisioningSteps_ChecksAnIDThatIsNotAVariablePlaceholder() {
 	s.mockGroups.EXPECT().GetGroupsByIDs(mock.Anything, []string{"{{ctx(groupID)}}"}).
-		Return(map[string]*group.Group{}, nil)
+		Return(map[string]*tidgroup.Group{}, nil)
 
 	err := s.v.validateProvisioningSteps(context.Background(), provisioningNodes(map[string]interface{}{
 		common.NodePropertyAssignGroup: "{{ctx(groupID)}}",
@@ -3955,7 +3957,7 @@ func (s *ValidatorTestSuite) TestValidateFlowDefinition_ProvisioningStepWithAMis
 	s.mockExecutorRegistry.EXPECT().IsRegistered(executormeta.ExecutorNameProvisioning).Return(true)
 	s.mockExecutorRegistry.EXPECT().GetExecutorMeta(executormeta.ExecutorNameProvisioning).Return(&meta, nil)
 	s.mockGroups.EXPECT().GetGroupsByIDs(mock.Anything, []string{"group-gone"}).
-		Return(map[string]*group.Group{}, nil)
+		Return(map[string]*tidgroup.Group{}, nil)
 	fd := minimalValidFlow()
 	fd.FlowType = providers.FlowTypeAdministration
 	fd.Nodes = provisioningNodes(map[string]interface{}{common.NodePropertyAssignGroup: "group-gone"})

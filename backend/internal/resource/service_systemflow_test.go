@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/mock"
 
-	flowcommon "github.com/thunder-id/thunderid/internal/flow/common"
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -29,7 +29,7 @@ func (suite *ResourceServiceTestSuite) existingAction() {
 
 // isHandle matches a run of the named system flow.
 func isHandle(handle string) interface{} {
-	return mock.MatchedBy(func(c *flowcommon.SystemFlowContext) bool { return c.Handle == handle })
+	return mock.MatchedBy(func(c *tidflow.SystemFlowContext) bool { return c.Handle == handle })
 }
 
 func (suite *ResourceServiceTestSuite) TestSetSystemFlowProvider() {
@@ -49,13 +49,13 @@ func (suite *ResourceServiceTestSuite) TestDeleteAction_RunsThePreAndPostFlowsAr
 	inputs := map[string]string{systemFlowInputResourceServer: "rs-123", systemFlowInputAction: "action-123"}
 	shared := map[string]string{"revocationPlan": "plan"}
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything,
-		&flowcommon.SystemFlowContext{Handle: systemFlowActionDeletePre, Inputs: inputs}).
-		Run(func(context.Context, *flowcommon.SystemFlowContext) { order = append(order, "pre") }).
-		Return(&flowcommon.SystemFlowResult{RuntimeData: shared}, nil).Once()
+		&tidflow.SystemFlowContext{Handle: systemFlowActionDeletePre, Inputs: inputs}).
+		Run(func(context.Context, *tidflow.SystemFlowContext) { order = append(order, "pre") }).
+		Return(&tidflow.SystemFlowResult{RuntimeData: shared}, nil).Once()
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything,
-		&flowcommon.SystemFlowContext{Handle: systemFlowRevocationPost, Inputs: inputs, RuntimeData: shared}).
-		Run(func(context.Context, *flowcommon.SystemFlowContext) { order = append(order, "post") }).
-		Return(&flowcommon.SystemFlowResult{}, nil).Once()
+		&tidflow.SystemFlowContext{Handle: systemFlowRevocationPost, Inputs: inputs, RuntimeData: shared}).
+		Run(func(context.Context, *tidflow.SystemFlowContext) { order = append(order, "post") }).
+		Return(&tidflow.SystemFlowResult{}, nil).Once()
 	suite.mockStore.On("DeleteAction", mock.Anything, "action-123", "rs-123", (*string)(nil)).Return(nil).
 		Run(func(mock.Arguments) { order = append(order, "delete") })
 
@@ -70,7 +70,7 @@ func (suite *ResourceServiceTestSuite) TestDeleteAction_FailedPostFlowIsReported
 	flows := suite.expectSystemFlows()
 	suite.existingAction()
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything, isHandle(systemFlowActionDeletePre)).
-		Return(&flowcommon.SystemFlowResult{}, nil).Once()
+		Return(&tidflow.SystemFlowResult{}, nil).Once()
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything, isHandle(systemFlowRevocationPost)).
 		Return(nil, &tidcommon.InternalServerError).Once()
 	suite.mockStore.On("DeleteAction", mock.Anything, "action-123", "rs-123", (*string)(nil)).Return(nil)
@@ -90,11 +90,11 @@ func (suite *ResourceServiceTestSuite) TestDeleteAction_UnderAResourceNamesTheRe
 		systemFlowInputAction: "action-123",
 	}
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything,
-		&flowcommon.SystemFlowContext{Handle: systemFlowActionDeletePre, Inputs: inputs}).
-		Return(&flowcommon.SystemFlowResult{}, nil).Once()
+		&tidflow.SystemFlowContext{Handle: systemFlowActionDeletePre, Inputs: inputs}).
+		Return(&tidflow.SystemFlowResult{}, nil).Once()
 	flows.EXPECT().ExecuteSystemFlow(mock.Anything,
-		&flowcommon.SystemFlowContext{Handle: systemFlowRevocationPost, Inputs: inputs}).
-		Return(&flowcommon.SystemFlowResult{}, nil).Once()
+		&tidflow.SystemFlowContext{Handle: systemFlowRevocationPost, Inputs: inputs}).
+		Return(&tidflow.SystemFlowResult{}, nil).Once()
 	suite.mockStore.On("IsResourceServerDeclarative", "rs-123").Return(false)
 	suite.mockStore.On("GetResourceServer", mock.Anything, "rs-123").Return(providers.ResourceServer{}, nil)
 	suite.mockStore.On("GetResource", mock.Anything, resourceID, "rs-123").Return(providers.Resource{}, nil)

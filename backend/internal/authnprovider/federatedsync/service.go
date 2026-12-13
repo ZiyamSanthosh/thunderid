@@ -11,6 +11,9 @@ import (
 	"maps"
 	"slices"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -190,7 +193,7 @@ func (s *federatedSyncService) syncAttributes(ctx context.Context, ref providers
 		(created || mode != providers.SyncModeOverrideReceived || account == nil || account.IsReadOnly) {
 		return nil, nil
 	}
-	schemaAttrs, svcErr := s.entityTypeService.GetAttributes(ctx, entitytype.TypeCategoryUser, ref.EntityType,
+	schemaAttrs, svcErr := s.entityTypeService.GetAttributes(ctx, tidentitytype.TypeCategoryUser, ref.EntityType,
 		entitytype.AttributeFilter{AllowNonCredential: true})
 	if svcErr != nil {
 		s.logger.Error(ctx, "Failed to get the user type's attributes", log.String("errorCode", svcErr.Code))
@@ -305,7 +308,7 @@ func (s *federatedSyncService) updateAttributes(ctx context.Context, entityID st
 // group's. Writes use the runtime's authority, since a sign-in has no caller allowed to make them.
 func (s *federatedSyncService) syncGroups(ctx context.Context, ref providers.EntityReference,
 	groupIDs, ambiguousIDs []string, replace bool) *tidcommon.ServiceError {
-	member := group.Member{ID: ref.EntityID, Type: groupMemberType(providers.EntityCategory(ref.EntityCategory))}
+	member := tidgroup.Member{ID: ref.EntityID, Type: groupMemberType(providers.EntityCategory(ref.EntityCategory))}
 	var current []string
 	if replace {
 		var svcErr *tidcommon.ServiceError
@@ -325,7 +328,7 @@ func (s *federatedSyncService) syncGroups(ctx context.Context, ref providers.Ent
 		if slices.Contains(groupIDs, id) || slices.Contains(ambiguousIDs, id) {
 			continue
 		}
-		if _, svcErr := s.groupService.RemoveGroupMembers(writeCtx, id, []group.Member{member}); svcErr != nil {
+		if _, svcErr := s.groupService.RemoveGroupMembers(writeCtx, id, []tidgroup.Member{member}); svcErr != nil {
 			if svcErr.Code != group.ErrorGroupNotFound.Code && svcErr.Code != group.ErrorManagedGroupMember.Code &&
 				svcErr.Code != group.ErrorImmutableGroup.Code {
 				return s.syncFailure(ctx, "Failed to remove the account from an unmapped group", svcErr)
@@ -343,7 +346,7 @@ func (s *federatedSyncService) syncGroups(ctx context.Context, ref providers.Ent
 // control plane's, or one of a role no longer shared with the unit. Writes use the runtime's authority.
 func (s *federatedSyncService) syncRoles(ctx context.Context, ref providers.EntityReference,
 	roleIDs, ambiguousIDs []string, replace bool) *tidcommon.ServiceError {
-	assignee := role.RoleAssignment{ID: ref.EntityID,
+	assignee := tidrole.RoleAssignment{ID: ref.EntityID,
 		Type: roleAssigneeType(providers.EntityCategory(ref.EntityCategory)), OUID: ref.OUID}
 	var current []string
 	if replace {
@@ -366,7 +369,7 @@ func (s *federatedSyncService) syncRoles(ctx context.Context, ref providers.Enti
 			continue
 		}
 		if svcErr := s.roleAssignmentService.RemoveAssignments(writeCtx, id, ref.OUID,
-			[]role.RoleAssignment{assignee}); svcErr != nil {
+			[]tidrole.RoleAssignment{assignee}); svcErr != nil {
 			if svcErr.Code != role.ErrorRoleNotFound.Code && svcErr.Code != role.ErrorRoleNotSharedToOU.Code &&
 				svcErr.Code != role.ErrorAssignmentMandated.Code &&
 				svcErr.Code != role.ErrorManagedRoleAssignment.Code {

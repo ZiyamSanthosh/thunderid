@@ -19,6 +19,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
 	"github.com/thunder-id/thunderid/tests/mocks/sysauthzmock"
 )
@@ -124,8 +125,8 @@ func adminContext() context.Context {
 }
 
 // auditedRequest is a request for a unit whose name, handle and description no event may carry.
-func auditedRequest() OrganizationUnitRequestWithID {
-	return OrganizationUnitRequestWithID{
+func auditedRequest() tidou.OrganizationUnitRequestWithID {
+	return tidou.OrganizationUnitRequestWithID{
 		Handle:      testAuditOUHandle,
 		Name:        testAuditOUName,
 		Description: testAuditDescription,
@@ -133,8 +134,8 @@ func auditedRequest() OrganizationUnitRequestWithID {
 }
 
 // existingUnit is the stored unit an update or a delete finds.
-func existingUnit() OrganizationUnit {
-	return OrganizationUnit{ID: testAuditOUID, Handle: testAuditOUHandle, Name: testAuditOUName}
+func existingUnit() tidou.OrganizationUnit {
+	return tidou.OrganizationUnit{ID: testAuditOUID, Handle: testAuditOUHandle, Name: testAuditOUName}
 }
 
 // requireOnlyEvent checks that exactly one event was published, named name, for an attempt by the admin
@@ -195,7 +196,7 @@ func (s *OUServiceAuditTestSuite) TestCreateOrganizationUnit_PublishesOneEventPe
 	cases := []struct {
 		name    string
 		arrange func()
-		request func() OrganizationUnitRequestWithID
+		request func() tidou.OrganizationUnitRequestWithID
 		outcome audit.Outcome
 	}{
 		{
@@ -207,7 +208,7 @@ func (s *OUServiceAuditTestSuite) TestCreateOrganizationUnit_PublishesOneEventPe
 		{
 			name:    "the request has no name",
 			arrange: func() {},
-			request: func() OrganizationUnitRequestWithID {
+			request: func() tidou.OrganizationUnitRequestWithID {
 				request := auditedRequest()
 				request.Name = ""
 				return request
@@ -256,7 +257,7 @@ func (s *OUServiceAuditTestSuite) TestUpdateOrganizationUnit_PublishesOneEventPe
 			arrange: func() {
 				s.allow(true)
 				s.store.On("GetOrganizationUnit", mock.Anything, testAuditOUID).
-					Return(OrganizationUnit{}, ErrOrganizationUnitNotFound)
+					Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound)
 			},
 			outcome: audit.OutcomeFailed("ou_1003"),
 		},
@@ -312,7 +313,7 @@ func (s *OUServiceAuditTestSuite) TestUpdateOrganizationUnitByPath_NamesTheUnitT
 			path: testAuditPath,
 			arrange: func() {
 				s.store.On("GetOrganizationUnitByPath", mock.Anything, []string{testAuditPath}).
-					Return(OrganizationUnit{}, ErrOrganizationUnitNotFound)
+					Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound)
 			},
 			outcome: audit.OutcomeFailed("ou_1003"),
 		},
@@ -405,7 +406,7 @@ func (s *OUServiceAuditTestSuite) TestDeleteOrganizationUnitByPath_NamesTheUnitT
 			name: "the path resolves to no unit",
 			arrange: func() {
 				s.store.On("GetOrganizationUnitByPath", mock.Anything, []string{testAuditPath}).
-					Return(OrganizationUnit{}, ErrOrganizationUnitNotFound)
+					Return(tidou.OrganizationUnit{}, ErrOrganizationUnitNotFound)
 			},
 			outcome: audit.OutcomeFailed("ou_1003"),
 		},

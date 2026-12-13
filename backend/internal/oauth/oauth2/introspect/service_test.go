@@ -15,6 +15,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/oauth/oauth2/revocation"
 	"github.com/thunder-id/thunderid/internal/oauth/oauth2/tokenservice"
 	"github.com/thunder-id/thunderid/internal/system/jose/jwt"
+	tidtoken "github.com/thunder-id/thunderid/pkg/thunderid/services/token"
 	"github.com/thunder-id/thunderid/tests/mocks/oauth/oauth2/tokenservicemock"
 
 	"github.com/stretchr/testify/assert"
@@ -71,7 +72,7 @@ func refreshTokenFor(id string) string { return tokenWithTyp(jwt.TokenTypeRefres
 // stubAccessToken makes the token resolve as a valid access token carrying the given raw claims.
 func (s *TokenIntrospectionServiceTestSuite) stubAccessToken(token string, claims map[string]interface{}) {
 	s.tokenValidatorMock.On("ValidateAccessToken", mock.Anything, token).
-		Return(&tokenservice.AccessTokenClaims{Claims: claims}, nil)
+		Return(&tidtoken.AccessTokenClaims{Claims: claims}, nil)
 }
 
 // stubAccessTokenError makes an at+jwt fixture fail validation. Only the access-token validator is
@@ -198,7 +199,7 @@ func (s *TokenIntrospectionServiceTestSuite) TestIntrospectToken_ExpBoundary() {
 
 			assert.NoError(s.T(), err)
 			if !tc.active {
-				assert.Equal(s.T(), &IntrospectResponse{Active: false}, response)
+				assert.Equal(s.T(), &tidtoken.IntrospectResponse{Active: false}, response)
 				return
 			}
 			assert.True(s.T(), response.Active)

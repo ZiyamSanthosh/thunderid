@@ -16,13 +16,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/security"
-	"github.com/thunder-id/thunderid/internal/variablestore"
+	tidvariable "github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
 type captureFixture struct {
@@ -46,13 +46,13 @@ type captureFixture struct {
 // default, each with its own sealed key.
 func newCaptureFixture(t *testing.T) *captureFixture {
 	t.Helper()
-	cmodels.SetConfigCryptoProvider(reversingCrypto{})
-	t.Cleanup(func() { cmodels.SetConfigCryptoProvider(nil) })
+	providers.SetConfigCryptoProvider(reversingCrypto{})
+	t.Cleanup(func() { providers.SetConfigCryptoProvider(nil) })
 
 	seal := func(key string) string {
-		property, err := cmodels.NewProperty("key", key, true)
+		property, err := providers.NewProperty("key", key, true)
 		require.NoError(t, err)
-		sealed, err := cmodels.SerializePropertiesToJSONArray([]cmodels.Property{*property})
+		sealed, err := providers.SerializePropertiesToJSONArray([]providers.Property{*property})
 		require.NoError(t, err)
 		return sealed
 	}
@@ -78,9 +78,9 @@ func newCaptureFixture(t *testing.T) *captureFixture {
 				w.WriteHeader(http.StatusBadRequest)
 				_, _ = w.Write([]byte(`{"code":"VAR-1001"}`))
 			case r.Method == http.MethodGet:
-				listing := variablestore.VariableListResponse{Variables: []variablestore.Variable{}}
+				listing := tidvariable.VariableListResponse{Variables: []tidvariable.Variable{}}
 				for _, name := range held {
-					listing.Variables = append(listing.Variables, variablestore.Variable{Name: name})
+					listing.Variables = append(listing.Variables, tidvariable.Variable{Name: name})
 				}
 				w.WriteHeader(http.StatusOK)
 				_ = json.NewEncoder(w).Encode(listing)

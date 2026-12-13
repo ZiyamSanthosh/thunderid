@@ -9,8 +9,8 @@ import (
 
 	mock "github.com/stretchr/testify/mock"
 	"github.com/thunder-id/thunderid/internal/notification/client"
-	"github.com/thunder-id/thunderid/internal/notification/common"
-	common0 "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
 // NewClientFactoryInterfaceMock creates a new instance of ClientFactoryInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -50,7 +50,7 @@ func (_m *ClientFactoryInterfaceMock) EXPECT() *ClientFactoryInterfaceMock_Expec
 }
 
 // GetClient provides a mock function for the type ClientFactoryInterfaceMock
-func (_mock *ClientFactoryInterfaceMock) GetClient(ctx context.Context, sender common.NotificationSenderDTO) (client.NotificationClientInterface, *common0.ServiceError) {
+func (_mock *ClientFactoryInterfaceMock) GetClient(ctx context.Context, sender notificationsender.NotificationSenderDTO) (client.NotificationClientInterface, *common.ServiceError) {
 	ret := _mock.Called(ctx, sender)
 
 	if len(ret) == 0 {
@@ -58,22 +58,22 @@ func (_mock *ClientFactoryInterfaceMock) GetClient(ctx context.Context, sender c
 	}
 
 	var r0 client.NotificationClientInterface
-	var r1 *common0.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, common.NotificationSenderDTO) (client.NotificationClientInterface, *common0.ServiceError)); ok {
+	var r1 *common.ServiceError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationsender.NotificationSenderDTO) (client.NotificationClientInterface, *common.ServiceError)); ok {
 		return returnFunc(ctx, sender)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, common.NotificationSenderDTO) client.NotificationClientInterface); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, notificationsender.NotificationSenderDTO) client.NotificationClientInterface); ok {
 		r0 = returnFunc(ctx, sender)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(client.NotificationClientInterface)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, common.NotificationSenderDTO) *common0.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, notificationsender.NotificationSenderDTO) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, sender)
 	} else {
 		if ret.Get(1) != nil {
-			r1 = ret.Get(1).(*common0.ServiceError)
+			r1 = ret.Get(1).(*common.ServiceError)
 		}
 	}
 	return r0, r1
@@ -86,20 +86,20 @@ type ClientFactoryInterfaceMock_GetClient_Call struct {
 
 // GetClient is a helper method to define mock.On call
 //   - ctx context.Context
-//   - sender common.NotificationSenderDTO
+//   - sender notificationsender.NotificationSenderDTO
 func (_e *ClientFactoryInterfaceMock_Expecter) GetClient(ctx any, sender any) *ClientFactoryInterfaceMock_GetClient_Call {
 	return &ClientFactoryInterfaceMock_GetClient_Call{Call: _e.mock.On("GetClient", ctx, sender)}
 }
 
-func (_c *ClientFactoryInterfaceMock_GetClient_Call) Run(run func(ctx context.Context, sender common.NotificationSenderDTO)) *ClientFactoryInterfaceMock_GetClient_Call {
+func (_c *ClientFactoryInterfaceMock_GetClient_Call) Run(run func(ctx context.Context, sender notificationsender.NotificationSenderDTO)) *ClientFactoryInterfaceMock_GetClient_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 common.NotificationSenderDTO
+		var arg1 notificationsender.NotificationSenderDTO
 		if args[1] != nil {
-			arg1 = args[1].(common.NotificationSenderDTO)
+			arg1 = args[1].(notificationsender.NotificationSenderDTO)
 		}
 		run(
 			arg0,
@@ -109,12 +109,12 @@ func (_c *ClientFactoryInterfaceMock_GetClient_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *ClientFactoryInterfaceMock_GetClient_Call) Return(notificationClientInterface client.NotificationClientInterface, serviceError *common0.ServiceError) *ClientFactoryInterfaceMock_GetClient_Call {
+func (_c *ClientFactoryInterfaceMock_GetClient_Call) Return(notificationClientInterface client.NotificationClientInterface, serviceError *common.ServiceError) *ClientFactoryInterfaceMock_GetClient_Call {
 	_c.Call.Return(notificationClientInterface, serviceError)
 	return _c
 }
 
-func (_c *ClientFactoryInterfaceMock_GetClient_Call) RunAndReturn(run func(ctx context.Context, sender common.NotificationSenderDTO) (client.NotificationClientInterface, *common0.ServiceError)) *ClientFactoryInterfaceMock_GetClient_Call {
+func (_c *ClientFactoryInterfaceMock_GetClient_Call) RunAndReturn(run func(ctx context.Context, sender notificationsender.NotificationSenderDTO) (client.NotificationClientInterface, *common.ServiceError)) *ClientFactoryInterfaceMock_GetClient_Call {
 	_c.Call.Return(run)
 	return _c
 }

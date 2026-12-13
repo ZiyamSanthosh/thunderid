@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"testing"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
@@ -23,7 +25,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/authn/passkey"
 	authnprovidercm "github.com/thunder-id/thunderid/internal/authnprovider/common"
 	authnprovidermgr "github.com/thunder-id/thunderid/internal/authnprovider/manager"
-	"github.com/thunder-id/thunderid/internal/entitytype"
 	notifcommon "github.com/thunder-id/thunderid/internal/notification/common"
 	"github.com/thunder-id/thunderid/internal/notificationtemplate"
 	oauth2const "github.com/thunder-id/thunderid/internal/oauth/oauth2/constants"
@@ -129,8 +130,8 @@ func (suite *AuthenticationServiceTestSuite) SetupTest() {
 	suite.mockGoogleService = &googlemock.GoogleOIDCAuthnServiceInterfaceMock{}
 	suite.mockGithubService = &githubmock.GithubOAuthAuthnServiceInterfaceMock{}
 	suite.mockEntityTypeSvc = entitytypemock.NewEntityTypeServiceInterfaceMock(suite.T())
-	suite.mockEntityTypeSvc.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, testUserType).
-		Return(&entitytype.EntityType{Handle: testUserType, DisplayName: testUserTypeName}, nil).Maybe()
+	suite.mockEntityTypeSvc.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, testUserType).
+		Return(&tidentitytype.EntityType{Handle: testUserType, DisplayName: testUserTypeName}, nil).Maybe()
 
 	suite.service = &authenticationService{
 		idpService:             suite.mockIDPService,
@@ -496,7 +497,7 @@ func (suite *AuthenticationServiceTestSuite) TestSendOTPSuccess() {
 	suite.mockOTPService.On("GenerateOTP", mock.Anything, recipient, "mobile_number", mock.Anything).
 		Return(testSessionTkn, "123456", int64(300), nil)
 	suite.mockTemplateRenderer.On("Resolve",
-		mock.Anything, notificationtemplate.ChannelTypeSMS, otpTemplateHandle, mock.Anything).
+		mock.Anything, tidnotificationtemplate.ChannelTypeSMS, otpTemplateHandle, mock.Anything).
 		Return(&notificationtemplate.ResolvedContent{Body: "Your OTP is 123456"}, nil)
 	suite.mockNotifSenderSvc.On("SendMessage",
 		mock.Anything, notifcommon.ChannelTypeSMS, senderID, mock.Anything).
@@ -544,7 +545,7 @@ func (suite *AuthenticationServiceTestSuite) TestSendOTPSendError() {
 	suite.mockOTPService.On("GenerateOTP", mock.Anything, recipient, "mobile_number", mock.Anything).
 		Return(testSessionTkn, "123456", int64(300), nil)
 	suite.mockTemplateRenderer.On("Resolve",
-		mock.Anything, notificationtemplate.ChannelTypeSMS, otpTemplateHandle, mock.Anything).
+		mock.Anything, tidnotificationtemplate.ChannelTypeSMS, otpTemplateHandle, mock.Anything).
 		Return(&notificationtemplate.ResolvedContent{Body: "Your OTP is 123456"}, nil)
 	suite.mockNotifSenderSvc.On("SendMessage",
 		mock.Anything, notifcommon.ChannelTypeSMS, senderID, mock.Anything).
@@ -1726,8 +1727,8 @@ func (suite *AuthenticationServiceTestSuite) TestValidateAndAppendAuthAssertionU
 	for _, tc := range testCases {
 		suite.Run(tc.name, func() {
 			suite.SetupTest()
-			suite.mockEntityTypeSvc.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser,
-				"no-display-type").Return(&entitytype.EntityType{Handle: "no-display-type"}, nil).Maybe()
+			suite.mockEntityTypeSvc.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser,
+				"no-display-type").Return(&tidentitytype.EntityType{Handle: "no-display-type"}, nil).Maybe()
 			testUser := &providers.Entity{
 				ID:       testUserID,
 				Category: tc.category,
@@ -1773,8 +1774,8 @@ func (suite *AuthenticationServiceTestSuite) TestValidateAndAppendAuthAssertionU
 		OUID: testUser.OUID,
 	}
 
-	suite.mockEntityTypeSvc.On("GetEntityTypeByHandle", mock.Anything, entitytype.TypeCategoryUser, "unknown-type").
-		Return((*entitytype.EntityType)(nil), &tidcommon.ServiceError{
+	suite.mockEntityTypeSvc.On("GetEntityTypeByHandle", mock.Anything, tidentitytype.TypeCategoryUser, "unknown-type").
+		Return((*tidentitytype.EntityType)(nil), &tidcommon.ServiceError{
 			ErrorDescription: tidcommon.I18nMessage{DefaultValue: "not found"},
 		})
 

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/stretchr/testify/mock"
@@ -680,7 +681,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnitChil
 		limit   int
 		offset  int
 		setup   func(parent string, limit, offset int)
-		assert  func(children []OrganizationUnitBasic)
+		assert  func(children []tidou.OrganizationUnitBasic)
 		wantErr string
 	}{
 		{
@@ -700,7 +701,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnitChil
 					}, nil).
 					Once()
 			},
-			assert: func(children []OrganizationUnitBasic) {
+			assert: func(children []tidou.OrganizationUnitBasic) {
 				suite.Len(children, 2)
 				suite.Equal("child1", children[0].ID)
 			},
@@ -802,15 +803,15 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnitChil
 func (suite *OrganizationUnitStoreTestSuite) TestOUStore_UpdateOrganizationUnit() {
 	tests := []struct {
 		name    string
-		ou      OrganizationUnit
-		setup   func(ou OrganizationUnit)
+		ou      tidou.OrganizationUnit
+		setup   func(ou tidou.OrganizationUnit)
 		wantErr string
 	}{
 		{
 			name: "success",
-			ou: func() OrganizationUnit {
+			ou: func() tidou.OrganizationUnit {
 				parent := "parent1"
-				return OrganizationUnit{
+				return tidou.OrganizationUnit{
 					ID:          "ou1",
 					Parent:      &parent,
 					Handle:      "root",
@@ -818,7 +819,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_UpdateOrganizationUnit(
 					Description: "desc",
 				}
 			}(),
-			setup: func(ou OrganizationUnit) {
+			setup: func(ou tidou.OrganizationUnit) {
 				suite.expectDBClient()
 				suite.dbClientMock.
 					On(
@@ -843,9 +844,9 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_UpdateOrganizationUnit(
 		},
 		{
 			name: "success with design fields",
-			ou: func() OrganizationUnit {
+			ou: func() tidou.OrganizationUnit {
 				parent := "parent1"
-				return OrganizationUnit{
+				return tidou.OrganizationUnit{
 					ID:                        "ou1",
 					Parent:                    &parent,
 					Handle:                    "root",
@@ -862,7 +863,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_UpdateOrganizationUnit(
 					LogoURL:                   "https://example.com/logo.png",
 				}
 			}(),
-			setup: func(ou OrganizationUnit) {
+			setup: func(ou tidou.OrganizationUnit) {
 				suite.expectDBClient()
 				suite.dbClientMock.
 					On(
@@ -890,8 +891,8 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_UpdateOrganizationUnit(
 		},
 		{
 			name: "execute error",
-			ou:   OrganizationUnit{ID: "ou1"},
-			setup: func(ou OrganizationUnit) {
+			ou:   tidou.OrganizationUnit{ID: "ou1"},
+			setup: func(ou tidou.OrganizationUnit) {
 				suite.expectDBClient()
 				suite.dbClientMock.
 					On(
@@ -917,8 +918,8 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_UpdateOrganizationUnit(
 		},
 		{
 			name: "db client error",
-			ou:   OrganizationUnit{ID: "ou1"},
-			setup: func(ou OrganizationUnit) {
+			ou:   tidou.OrganizationUnit{ID: "ou1"},
+			setup: func(ou tidou.OrganizationUnit) {
 				suite.providerMock.
 					On("GetEntityDBClient").
 					Return(nil, errors.New("db err")).
@@ -1111,7 +1112,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnitByPa
 		name          string
 		path          []string
 		setup         func(path []string)
-		assert        func(ou OrganizationUnit)
+		assert        func(ou tidou.OrganizationUnit)
 		wantErr       error
 		wantErrString string
 		after         func()
@@ -1139,7 +1140,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnitByPa
 					}, nil).
 					Once()
 			},
-			assert: func(ou OrganizationUnit) {
+			assert: func(ou tidou.OrganizationUnit) {
 				suite.Equal("child-id", ou.ID)
 				suite.NotNil(ou.Parent)
 				suite.Equal("root-id", *ou.Parent)
@@ -1260,7 +1261,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnit() {
 		name          string
 		id            string
 		setup         func(id string)
-		assert        func(ou OrganizationUnit)
+		assert        func(ou tidou.OrganizationUnit)
 		wantErr       error
 		wantErrString string
 	}{
@@ -1277,7 +1278,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnit() {
 					Return([]map[string]interface{}{row}, nil).
 					Once()
 			},
-			assert: func(ou OrganizationUnit) {
+			assert: func(ou tidou.OrganizationUnit) {
 				suite.Equal("ou1", ou.ID)
 				suite.NotNil(ou.Parent)
 				suite.Equal(testParentID, *ou.Parent)
@@ -1366,7 +1367,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnitByHa
 		handle        string
 		parent        *string
 		setup         func(handle string, parent *string)
-		assert        func(ou OrganizationUnit)
+		assert        func(ou tidou.OrganizationUnit)
 		wantErr       error
 		wantErrString string
 	}{
@@ -1383,7 +1384,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnitByHa
 					Return([]map[string]interface{}{row}, nil).
 					Once()
 			},
-			assert: func(ou OrganizationUnit) {
+			assert: func(ou tidou.OrganizationUnit) {
 				suite.Equal("ou1", ou.ID)
 				suite.Equal("root", ou.Handle)
 				suite.Nil(ou.Parent)
@@ -1402,7 +1403,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnitByHa
 					Return([]map[string]interface{}{row}, nil).
 					Once()
 			},
-			assert: func(ou OrganizationUnit) {
+			assert: func(ou tidou.OrganizationUnit) {
 				suite.Equal("ou2", ou.ID)
 				suite.Equal("child", ou.Handle)
 			},
@@ -1490,19 +1491,19 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnitByHa
 func (suite *OrganizationUnitStoreTestSuite) TestOUStore_CreateOrganizationUnit() {
 	tests := []struct {
 		name    string
-		ou      OrganizationUnit
-		setup   func(ou OrganizationUnit)
+		ou      tidou.OrganizationUnit
+		setup   func(ou tidou.OrganizationUnit)
 		wantErr string
 	}{
 		{
 			name: "success",
-			ou: OrganizationUnit{
+			ou: tidou.OrganizationUnit{
 				ID:          "ou1",
 				Handle:      "root",
 				Name:        "Root",
 				Description: "desc",
 			},
-			setup: func(ou OrganizationUnit) {
+			setup: func(ou tidou.OrganizationUnit) {
 				suite.expectDBClient()
 				suite.dbClientMock.
 					On(
@@ -1528,7 +1529,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_CreateOrganizationUnit(
 		},
 		{
 			name: "success with design fields",
-			ou: OrganizationUnit{
+			ou: tidou.OrganizationUnit{
 				ID:                        "ou1",
 				Handle:                    "root",
 				Name:                      "Root",
@@ -1543,7 +1544,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_CreateOrganizationUnit(
 				SignOutFlowID:             "signout-flow-123",
 				LogoURL:                   "https://example.com/logo.png",
 			},
-			setup: func(ou OrganizationUnit) {
+			setup: func(ou tidou.OrganizationUnit) {
 				suite.expectDBClient()
 				suite.dbClientMock.
 					On(
@@ -1572,13 +1573,13 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_CreateOrganizationUnit(
 		},
 		{
 			name: "execute error",
-			ou: OrganizationUnit{
+			ou: tidou.OrganizationUnit{
 				ID:          "ou-err",
 				Handle:      "root",
 				Name:        "Root",
 				Description: "desc",
 			},
-			setup: func(ou OrganizationUnit) {
+			setup: func(ou tidou.OrganizationUnit) {
 				suite.expectDBClient()
 				suite.dbClientMock.
 					On(
@@ -1605,8 +1606,8 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_CreateOrganizationUnit(
 		},
 		{
 			name: "db client error",
-			ou:   OrganizationUnit{ID: "ou1"},
-			setup: func(ou OrganizationUnit) {
+			ou:   tidou.OrganizationUnit{ID: "ou1"},
+			setup: func(ou tidou.OrganizationUnit) {
 				suite.providerMock.
 					On("GetEntityDBClient").
 					Return(nil, errors.New("db init failed")).
@@ -1643,7 +1644,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnitList
 		limit         int
 		offset        int
 		setup         func(limit, offset int)
-		assert        func(ous []OrganizationUnitBasic)
+		assert        func(ous []tidou.OrganizationUnitBasic)
 		wantErrString string
 	}{
 		{
@@ -1664,7 +1665,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnitList
 					Return(rows, nil).
 					Once()
 			},
-			assert: func(ous []OrganizationUnitBasic) {
+			assert: func(ous []tidou.OrganizationUnitBasic) {
 				suite.Len(ous, 2)
 				suite.Equal("root", ous[0].ID)
 				suite.Equal("https://example.com/root-logo.png", ous[0].LogoURL)
@@ -1874,7 +1875,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnitsByI
 		name          string
 		ids           []string
 		setup         func(ids []string)
-		assert        func(ous []OrganizationUnitBasic)
+		assert        func(ous []tidou.OrganizationUnitBasic)
 		wantErrString string
 	}{
 		{
@@ -1894,7 +1895,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnitsByI
 					Return(rows, nil).
 					Once()
 			},
-			assert: func(ous []OrganizationUnitBasic) {
+			assert: func(ous []tidou.OrganizationUnitBasic) {
 				suite.Len(ous, 2)
 				suite.Equal("ou1", ous[0].ID)
 				suite.Equal("https://example.com/ou1-logo.png", ous[0].LogoURL)
@@ -1919,7 +1920,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnitsByI
 					Return(rows, nil).
 					Once()
 			},
-			assert: func(ous []OrganizationUnitBasic) {
+			assert: func(ous []tidou.OrganizationUnitBasic) {
 				suite.Require().Len(ous, 2)
 				suite.Require().NotNil(ous[0].Parent)
 				suite.Equal(testCoverageParentOUID, *ous[0].Parent)
@@ -1929,7 +1930,7 @@ func (suite *OrganizationUnitStoreTestSuite) TestOUStore_GetOrganizationUnitsByI
 		{
 			name: "empty ids",
 			ids:  []string{},
-			assert: func(ous []OrganizationUnitBasic) {
+			assert: func(ous []tidou.OrganizationUnitBasic) {
 				suite.Len(ous, 0)
 			},
 		},

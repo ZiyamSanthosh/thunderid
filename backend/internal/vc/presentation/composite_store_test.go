@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
+
+	tidpresentation "github.com/thunder-id/thunderid/pkg/thunderid/services/presentation"
 )
 
 type CompositeDefinitionStoreTestSuite struct {
@@ -35,13 +37,13 @@ func (s *CompositeDefinitionStoreTestSuite) SetupTest() {
 
 func (s *CompositeDefinitionStoreTestSuite) seedFile(id, handle, vct string) {
 	storer := &definitionStorer{store: s.fileStore}
-	s.Require().NoError(storer.Create(id, &PresentationDefinitionDTO{
+	s.Require().NoError(storer.Create(id, &tidpresentation.PresentationDefinitionDTO{
 		ID: id, Handle: handle, VCT: vct, Format: DefaultCredentialFormat,
 	}))
 }
 
 func (s *CompositeDefinitionStoreTestSuite) seedDB(id, handle, vct string) {
-	s.Require().NoError(s.dbStore.CreatePresentationDefinition(s.ctx, PresentationDefinitionDTO{
+	s.Require().NoError(s.dbStore.CreatePresentationDefinition(s.ctx, tidpresentation.PresentationDefinitionDTO{
 		ID: id, Handle: handle, VCT: vct, Format: DefaultCredentialFormat,
 	}))
 }
@@ -86,7 +88,7 @@ func (s *CompositeDefinitionStoreTestSuite) TestListMergesAndDeduplicates() {
 	s.Require().NoError(err)
 	s.Len(defs, 3)
 
-	byID := make(map[string]PresentationDefinitionDTO, len(defs))
+	byID := make(map[string]tidpresentation.PresentationDefinitionDTO, len(defs))
 	for _, d := range defs {
 		byID[d.ID] = d
 	}
@@ -95,7 +97,10 @@ func (s *CompositeDefinitionStoreTestSuite) TestListMergesAndDeduplicates() {
 }
 
 func (s *CompositeDefinitionStoreTestSuite) TestCreateRoutesToDBStore() {
-	err := s.composite.CreatePresentationDefinition(s.ctx, PresentationDefinitionDTO{ID: "new", Handle: "h", VCT: "v"})
+	err := s.composite.CreatePresentationDefinition(
+		s.ctx,
+		tidpresentation.PresentationDefinitionDTO{ID: "new", Handle: "h", VCT: "v"},
+	)
 	s.Require().NoError(err)
 
 	_, err = s.dbStore.GetPresentationDefinitionByID(s.ctx, "new")
@@ -105,7 +110,7 @@ func (s *CompositeDefinitionStoreTestSuite) TestCreateRoutesToDBStore() {
 func (s *CompositeDefinitionStoreTestSuite) TestUpdateRoutesToDBStore() {
 	s.seedDB("db-1", "h", "v")
 
-	err := s.composite.UpdatePresentationDefinition(s.ctx, PresentationDefinitionDTO{
+	err := s.composite.UpdatePresentationDefinition(s.ctx, tidpresentation.PresentationDefinitionDTO{
 		ID: "db-1", Handle: "h", VCT: "v2",
 	})
 	s.Require().NoError(err)
@@ -117,7 +122,7 @@ func (s *CompositeDefinitionStoreTestSuite) TestUpdateRoutesToDBStore() {
 func (s *CompositeDefinitionStoreTestSuite) TestUpdateImmutableDefinition() {
 	s.seedFile("file-1", "file-handle", "v")
 
-	err := s.composite.UpdatePresentationDefinition(s.ctx, PresentationDefinitionDTO{
+	err := s.composite.UpdatePresentationDefinition(s.ctx, tidpresentation.PresentationDefinitionDTO{
 		ID: "file-1", Handle: "x", VCT: "v",
 	})
 	s.ErrorIs(err, ErrDefinitionIsImmutable)
@@ -150,7 +155,7 @@ func (s *CompositeDefinitionStoreTestSuite) TestListSummariesMergesAndDeduplicat
 	s.Require().NoError(err)
 	s.Len(summaries, 3)
 
-	byID := make(map[string]PresentationDefinitionList, len(summaries))
+	byID := make(map[string]tidpresentation.PresentationDefinitionList, len(summaries))
 	for _, sm := range summaries {
 		byID[sm.ID] = sm
 	}
@@ -224,14 +229,14 @@ func (s *CompositeDefinitionStoreTestSuite) TestIsDeclarative() {
 
 func (s *CompositeDefinitionStoreTestSuite) TestListSummariesByOUIDMergesAndDeduplicates() {
 	storer := &definitionStorer{store: s.fileStore}
-	for _, dto := range []PresentationDefinitionDTO{
+	for _, dto := range []tidpresentation.PresentationDefinitionDTO{
 		{ID: "db-1", Handle: "db-1", VCT: "v", OUID: "ou-1"},
 		{ID: "dup", Handle: "db-dup", VCT: "v", OUID: "ou-1"},
 		{ID: "db-2", Handle: "db-2", VCT: "v", OUID: "ou-2"},
 	} {
 		s.Require().NoError(s.dbStore.CreatePresentationDefinition(s.ctx, dto))
 	}
-	for _, dto := range []PresentationDefinitionDTO{
+	for _, dto := range []tidpresentation.PresentationDefinitionDTO{
 		{ID: "file-1", Handle: "file-1", VCT: "v", OUID: "ou-1"},
 		{ID: "dup", Handle: "file-dup", VCT: "v", OUID: "ou-1"},
 		{ID: "file-2", Handle: "file-2", VCT: "v", OUID: "ou-2"},
@@ -242,7 +247,7 @@ func (s *CompositeDefinitionStoreTestSuite) TestListSummariesByOUIDMergesAndDedu
 	summaries, err := s.composite.ListPresentationDefinitionSummariesByOUID(s.ctx, "ou-1")
 	s.Require().NoError(err)
 	s.Require().Len(summaries, 3)
-	byID := make(map[string]PresentationDefinitionList, len(summaries))
+	byID := make(map[string]tidpresentation.PresentationDefinitionList, len(summaries))
 	for _, summary := range summaries {
 		byID[summary.ID] = summary
 	}
@@ -269,9 +274,23 @@ func (s *CompositeDefinitionStoreTestSuite) TestListSummariesByOUIDStoreErrors()
 
 // A project's definitions merge across both stores, and a failing store fails the list.
 func (s *CompositeDefinitionStoreTestSuite) TestListSummariesByProject() {
-	s.Require().NoError(s.dbStore.CreatePresentationDefinition(s.ctx,
-		PresentationDefinitionDTO{ID: "db-1", Handle: "db-1", VCT: "v", OUID: "ou-1", ProjectID: "proj-1"}))
-	fileDTO := PresentationDefinitionDTO{ID: "file-1", Handle: "file-1", VCT: "v", OUID: "ou-1", ProjectID: "proj-1"}
+	s.Require().NoError(s.dbStore.CreatePresentationDefinition(
+		s.ctx,
+		tidpresentation.PresentationDefinitionDTO{
+			ID:        "db-1",
+			Handle:    "db-1",
+			VCT:       "v",
+			OUID:      "ou-1",
+			ProjectID: "proj-1",
+		},
+	))
+	fileDTO := tidpresentation.PresentationDefinitionDTO{
+		ID:        "file-1",
+		Handle:    "file-1",
+		VCT:       "v",
+		OUID:      "ou-1",
+		ProjectID: "proj-1",
+	}
 	s.Require().NoError((&definitionStorer{store: s.fileStore}).Create(fileDTO.ID, &fileDTO))
 
 	summaries, err := s.composite.ListPresentationDefinitionSummariesByProject(s.ctx, "proj-1")
@@ -291,9 +310,23 @@ func (s *CompositeDefinitionStoreTestSuite) TestListSummariesByProject() {
 
 // A project's definitions are counted across both stores, and a failing store fails the count.
 func (s *CompositeDefinitionStoreTestSuite) TestCountByProject() {
-	s.Require().NoError(s.dbStore.CreatePresentationDefinition(s.ctx,
-		PresentationDefinitionDTO{ID: "db-1", Handle: "db-1", VCT: "v", OUID: "ou-1", ProjectID: "proj-1"}))
-	fileDTO := PresentationDefinitionDTO{ID: "file-1", Handle: "file-1", VCT: "v", OUID: "ou-1", ProjectID: "proj-1"}
+	s.Require().NoError(s.dbStore.CreatePresentationDefinition(
+		s.ctx,
+		tidpresentation.PresentationDefinitionDTO{
+			ID:        "db-1",
+			Handle:    "db-1",
+			VCT:       "v",
+			OUID:      "ou-1",
+			ProjectID: "proj-1",
+		},
+	))
+	fileDTO := tidpresentation.PresentationDefinitionDTO{
+		ID:        "file-1",
+		Handle:    "file-1",
+		VCT:       "v",
+		OUID:      "ou-1",
+		ProjectID: "proj-1",
+	}
 	s.Require().NoError((&definitionStorer{store: s.fileStore}).Create(fileDTO.ID, &fileDTO))
 
 	count, err := s.composite.CountPresentationDefinitionsByProject(s.ctx, "proj-1")

@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/system/cache"
@@ -16,16 +17,16 @@ import (
 // cacheBackedOUStore wraps an organizationUnitStoreInterface with in-memory caching
 // for individual OU lookups by ID and by handle+parent.
 type cacheBackedOUStore struct {
-	ouByIDCache           cache.CacheInterface[*OrganizationUnit]
-	ouByHandleParentCache cache.CacheInterface[*OrganizationUnit]
+	ouByIDCache           cache.CacheInterface[*tidou.OrganizationUnit]
+	ouByHandleParentCache cache.CacheInterface[*tidou.OrganizationUnit]
 	store                 organizationUnitStoreInterface
 	logger                *log.Logger
 }
 
 // newCacheBackedOUStore creates a cache-backed wrapper around the given store.
 func newCacheBackedOUStore(store organizationUnitStoreInterface,
-	ouByIDCache cache.CacheInterface[*OrganizationUnit],
-	ouByHandleParentCache cache.CacheInterface[*OrganizationUnit]) organizationUnitStoreInterface {
+	ouByIDCache cache.CacheInterface[*tidou.OrganizationUnit],
+	ouByHandleParentCache cache.CacheInterface[*tidou.OrganizationUnit]) organizationUnitStoreInterface {
 	return &cacheBackedOUStore{
 		ouByIDCache:           ouByIDCache,
 		ouByHandleParentCache: ouByHandleParentCache,
@@ -35,7 +36,7 @@ func newCacheBackedOUStore(store organizationUnitStoreInterface,
 	}
 }
 
-func (s *cacheBackedOUStore) CreateOrganizationUnit(ctx context.Context, ou OrganizationUnit) error {
+func (s *cacheBackedOUStore) CreateOrganizationUnit(ctx context.Context, ou tidou.OrganizationUnit) error {
 	if err := s.store.CreateOrganizationUnit(ctx, ou); err != nil {
 		return err
 	}
@@ -44,7 +45,7 @@ func (s *cacheBackedOUStore) CreateOrganizationUnit(ctx context.Context, ou Orga
 	return nil
 }
 
-func (s *cacheBackedOUStore) GetOrganizationUnit(ctx context.Context, id string) (OrganizationUnit, error) {
+func (s *cacheBackedOUStore) GetOrganizationUnit(ctx context.Context, id string) (tidou.OrganizationUnit, error) {
 	cacheKey := cache.CacheKey{Key: id}
 	if cached, ok := s.ouByIDCache.Get(ctx, cacheKey); ok && cached != nil {
 		return *cached, nil
@@ -60,7 +61,7 @@ func (s *cacheBackedOUStore) GetOrganizationUnit(ctx context.Context, id string)
 }
 
 func (s *cacheBackedOUStore) GetOrganizationUnitByHandle(
-	ctx context.Context, handle string, parent *string) (OrganizationUnit, error) {
+	ctx context.Context, handle string, parent *string) (tidou.OrganizationUnit, error) {
 	cacheKey := cache.CacheKey{Key: handleParentCacheKey(handle, parent)}
 	if cached, ok := s.ouByHandleParentCache.Get(ctx, cacheKey); ok && cached != nil {
 		return *cached, nil
@@ -76,7 +77,7 @@ func (s *cacheBackedOUStore) GetOrganizationUnitByHandle(
 	return ou, nil
 }
 
-func (s *cacheBackedOUStore) UpdateOrganizationUnit(ctx context.Context, ou OrganizationUnit) error {
+func (s *cacheBackedOUStore) UpdateOrganizationUnit(ctx context.Context, ou tidou.OrganizationUnit) error {
 	// Capture old handle+parent key before the store call so we can invalidate it on success.
 	oldHandleParentKey := s.getHandleParentKey(ctx, ou.ID)
 
@@ -140,7 +141,7 @@ func (s *cacheBackedOUStore) GetOrganizationUnitListCount(
 }
 
 func (s *cacheBackedOUStore) GetOrganizationUnitList(
-	ctx context.Context, limit, offset int, f *tidcommon.FilterGroup) ([]OrganizationUnitBasic, error) {
+	ctx context.Context, limit, offset int, f *tidcommon.FilterGroup) ([]tidou.OrganizationUnitBasic, error) {
 	return s.store.GetOrganizationUnitList(ctx, limit, offset, f)
 }
 
@@ -151,17 +152,17 @@ func (s *cacheBackedOUStore) GetOrganizationUnitListCountByProject(
 
 func (s *cacheBackedOUStore) GetOrganizationUnitListByProject(
 	ctx context.Context, projectID string, limit, offset int, f *tidcommon.FilterGroup,
-) ([]OrganizationUnitBasic, error) {
+) ([]tidou.OrganizationUnitBasic, error) {
 	return s.store.GetOrganizationUnitListByProject(ctx, projectID, limit, offset, f)
 }
 
 func (s *cacheBackedOUStore) GetOrganizationUnitsByIDs(
-	ctx context.Context, ids []string) ([]OrganizationUnitBasic, error) {
+	ctx context.Context, ids []string) ([]tidou.OrganizationUnitBasic, error) {
 	return s.store.GetOrganizationUnitsByIDs(ctx, ids)
 }
 
 func (s *cacheBackedOUStore) GetOrganizationUnitByPath(
-	ctx context.Context, handles []string) (OrganizationUnit, error) {
+	ctx context.Context, handles []string) (tidou.OrganizationUnit, error) {
 	return s.store.GetOrganizationUnitByPath(ctx, handles)
 }
 
@@ -196,7 +197,7 @@ func (s *cacheBackedOUStore) GetOrganizationUnitChildrenList(
 	id string,
 	limit, offset int,
 	f *tidcommon.FilterGroup,
-) ([]OrganizationUnitBasic, error) {
+) ([]tidou.OrganizationUnitBasic, error) {
 	return s.store.GetOrganizationUnitChildrenList(ctx, id, limit, offset, f)
 }
 
@@ -210,7 +211,7 @@ func (s *cacheBackedOUStore) GetOrganizationUnitChildrenCountInProject(
 // GetOrganizationUnitChildrenListInProject delegates to the underlying store.
 func (s *cacheBackedOUStore) GetOrganizationUnitChildrenListInProject(
 	ctx context.Context, id, projectID string, limit, offset int,
-) ([]OrganizationUnitBasic, error) {
+) ([]tidou.OrganizationUnitBasic, error) {
 	return s.store.GetOrganizationUnitChildrenListInProject(ctx, id, projectID, limit, offset)
 }
 
@@ -225,7 +226,7 @@ func handleParentCacheKey(handle string, parent *string) string {
 	return handle + ":" + *parent
 }
 
-func (s *cacheBackedOUStore) cacheOUByID(ctx context.Context, ou *OrganizationUnit) {
+func (s *cacheBackedOUStore) cacheOUByID(ctx context.Context, ou *tidou.OrganizationUnit) {
 	if ou == nil || ou.ID == "" {
 		return
 	}
@@ -235,7 +236,7 @@ func (s *cacheBackedOUStore) cacheOUByID(ctx context.Context, ou *OrganizationUn
 	}
 }
 
-func (s *cacheBackedOUStore) cacheOUByHandleParent(ctx context.Context, ou *OrganizationUnit) {
+func (s *cacheBackedOUStore) cacheOUByHandleParent(ctx context.Context, ou *tidou.OrganizationUnit) {
 	if ou == nil || ou.Handle == "" {
 		return
 	}
@@ -262,7 +263,7 @@ func (s *cacheBackedOUStore) getHandleParentKey(ctx context.Context, id string) 
 	if id == "" {
 		return ""
 	}
-	var ou *OrganizationUnit
+	var ou *tidou.OrganizationUnit
 	if cached, ok := s.ouByIDCache.Get(ctx, cache.CacheKey{Key: id}); ok && cached != nil {
 		ou = cached
 	} else {

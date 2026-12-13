@@ -8,8 +8,9 @@ import (
 	"context"
 
 	mock "github.com/stretchr/testify/mock"
-	"github.com/thunder-id/thunderid/internal/sharing"
-	"github.com/thunder-id/thunderid/internal/system/resourcedependency"
+	sharing0 "github.com/thunder-id/thunderid/internal/sharing"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -423,23 +424,23 @@ func (_c *SharingServiceInterfaceMock_DeletePolicy_Call) RunAndReturn(run func(c
 }
 
 // ExportPolicies provides a mock function for the type SharingServiceInterfaceMock
-func (_mock *SharingServiceInterfaceMock) ExportPolicies(ctx context.Context, rt sharing.ResourceType, resourceID string) ([]sharing.ReplayablePolicy, *common.ServiceError) {
+func (_mock *SharingServiceInterfaceMock) ExportPolicies(ctx context.Context, rt sharing.ResourceType, resourceID string) ([]sharing0.ReplayablePolicy, *common.ServiceError) {
 	ret := _mock.Called(ctx, rt, resourceID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ExportPolicies")
 	}
 
-	var r0 []sharing.ReplayablePolicy
+	var r0 []sharing0.ReplayablePolicy
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string) ([]sharing.ReplayablePolicy, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string) ([]sharing0.ReplayablePolicy, *common.ServiceError)); ok {
 		return returnFunc(ctx, rt, resourceID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string) []sharing.ReplayablePolicy); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string) []sharing0.ReplayablePolicy); ok {
 		r0 = returnFunc(ctx, rt, resourceID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]sharing.ReplayablePolicy)
+			r0 = ret.Get(0).([]sharing0.ReplayablePolicy)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, sharing.ResourceType, string) *common.ServiceError); ok {
@@ -488,12 +489,12 @@ func (_c *SharingServiceInterfaceMock_ExportPolicies_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_ExportPolicies_Call) Return(replayablePolicys []sharing.ReplayablePolicy, serviceError *common.ServiceError) *SharingServiceInterfaceMock_ExportPolicies_Call {
+func (_c *SharingServiceInterfaceMock_ExportPolicies_Call) Return(replayablePolicys []sharing0.ReplayablePolicy, serviceError *common.ServiceError) *SharingServiceInterfaceMock_ExportPolicies_Call {
 	_c.Call.Return(replayablePolicys, serviceError)
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_ExportPolicies_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string) ([]sharing.ReplayablePolicy, *common.ServiceError)) *SharingServiceInterfaceMock_ExportPolicies_Call {
+func (_c *SharingServiceInterfaceMock_ExportPolicies_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string) ([]sharing0.ReplayablePolicy, *common.ServiceError)) *SharingServiceInterfaceMock_ExportPolicies_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -653,23 +654,23 @@ func (_c *SharingServiceInterfaceMock_GetPolicyList_Call) RunAndReturn(run func(
 }
 
 // GetResourceDependencies provides a mock function for the type SharingServiceInterfaceMock
-func (_mock *SharingServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error) {
+func (_mock *SharingServiceInterfaceMock) GetResourceDependencies(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error) {
 	ret := _mock.Called(ctx, resourceType, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetResourceDependencies")
 	}
 
-	var r0 []resourcedependency.ResourceDependency
+	var r0 []services.ResourceDependency
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]resourcedependency.ResourceDependency, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ([]services.ResourceDependency, error)); ok {
 		return returnFunc(ctx, resourceType, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []resourcedependency.ResourceDependency); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) []services.ResourceDependency); ok {
 		r0 = returnFunc(ctx, resourceType, id)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]resourcedependency.ResourceDependency)
+			r0 = ret.Get(0).([]services.ResourceDependency)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
@@ -716,12 +717,12 @@ func (_c *SharingServiceInterfaceMock_GetResourceDependencies_Call) Run(run func
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []resourcedependency.ResourceDependency, err error) *SharingServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *SharingServiceInterfaceMock_GetResourceDependencies_Call) Return(resourceDependencys []services.ResourceDependency, err error) *SharingServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(resourceDependencys, err)
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]resourcedependency.ResourceDependency, error)) *SharingServiceInterfaceMock_GetResourceDependencies_Call {
+func (_c *SharingServiceInterfaceMock_GetResourceDependencies_Call) RunAndReturn(run func(ctx context.Context, resourceType string, id string) ([]services.ResourceDependency, error)) *SharingServiceInterfaceMock_GetResourceDependencies_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1191,7 +1192,7 @@ func (_c *SharingServiceInterfaceMock_ListVisibleResourceIDs_Call) RunAndReturn(
 }
 
 // LoadDeclarativeResources provides a mock function for the type SharingServiceInterfaceMock
-func (_mock *SharingServiceInterfaceMock) LoadDeclarativeResources(ctx context.Context, cfg sharing.DeclarativeLoaderConfig) error {
+func (_mock *SharingServiceInterfaceMock) LoadDeclarativeResources(ctx context.Context, cfg sharing0.DeclarativeLoaderConfig) error {
 	ret := _mock.Called(ctx, cfg)
 
 	if len(ret) == 0 {
@@ -1199,7 +1200,7 @@ func (_mock *SharingServiceInterfaceMock) LoadDeclarativeResources(ctx context.C
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.DeclarativeLoaderConfig) error); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing0.DeclarativeLoaderConfig) error); ok {
 		r0 = returnFunc(ctx, cfg)
 	} else {
 		r0 = ret.Error(0)
@@ -1214,20 +1215,20 @@ type SharingServiceInterfaceMock_LoadDeclarativeResources_Call struct {
 
 // LoadDeclarativeResources is a helper method to define mock.On call
 //   - ctx context.Context
-//   - cfg sharing.DeclarativeLoaderConfig
+//   - cfg sharing0.DeclarativeLoaderConfig
 func (_e *SharingServiceInterfaceMock_Expecter) LoadDeclarativeResources(ctx any, cfg any) *SharingServiceInterfaceMock_LoadDeclarativeResources_Call {
 	return &SharingServiceInterfaceMock_LoadDeclarativeResources_Call{Call: _e.mock.On("LoadDeclarativeResources", ctx, cfg)}
 }
 
-func (_c *SharingServiceInterfaceMock_LoadDeclarativeResources_Call) Run(run func(ctx context.Context, cfg sharing.DeclarativeLoaderConfig)) *SharingServiceInterfaceMock_LoadDeclarativeResources_Call {
+func (_c *SharingServiceInterfaceMock_LoadDeclarativeResources_Call) Run(run func(ctx context.Context, cfg sharing0.DeclarativeLoaderConfig)) *SharingServiceInterfaceMock_LoadDeclarativeResources_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 sharing.DeclarativeLoaderConfig
+		var arg1 sharing0.DeclarativeLoaderConfig
 		if args[1] != nil {
-			arg1 = args[1].(sharing.DeclarativeLoaderConfig)
+			arg1 = args[1].(sharing0.DeclarativeLoaderConfig)
 		}
 		run(
 			arg0,
@@ -1242,13 +1243,13 @@ func (_c *SharingServiceInterfaceMock_LoadDeclarativeResources_Call) Return(err 
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_LoadDeclarativeResources_Call) RunAndReturn(run func(ctx context.Context, cfg sharing.DeclarativeLoaderConfig) error) *SharingServiceInterfaceMock_LoadDeclarativeResources_Call {
+func (_c *SharingServiceInterfaceMock_LoadDeclarativeResources_Call) RunAndReturn(run func(ctx context.Context, cfg sharing0.DeclarativeLoaderConfig) error) *SharingServiceInterfaceMock_LoadDeclarativeResources_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // RegisterResourceType provides a mock function for the type SharingServiceInterfaceMock
-func (_mock *SharingServiceInterfaceMock) RegisterResourceType(decl sharing.ResourceOverlayFieldDeclaration) {
+func (_mock *SharingServiceInterfaceMock) RegisterResourceType(decl sharing0.ResourceOverlayFieldDeclaration) {
 	_mock.Called(decl)
 	return
 }
@@ -1259,16 +1260,16 @@ type SharingServiceInterfaceMock_RegisterResourceType_Call struct {
 }
 
 // RegisterResourceType is a helper method to define mock.On call
-//   - decl sharing.ResourceOverlayFieldDeclaration
+//   - decl sharing0.ResourceOverlayFieldDeclaration
 func (_e *SharingServiceInterfaceMock_Expecter) RegisterResourceType(decl any) *SharingServiceInterfaceMock_RegisterResourceType_Call {
 	return &SharingServiceInterfaceMock_RegisterResourceType_Call{Call: _e.mock.On("RegisterResourceType", decl)}
 }
 
-func (_c *SharingServiceInterfaceMock_RegisterResourceType_Call) Run(run func(decl sharing.ResourceOverlayFieldDeclaration)) *SharingServiceInterfaceMock_RegisterResourceType_Call {
+func (_c *SharingServiceInterfaceMock_RegisterResourceType_Call) Run(run func(decl sharing0.ResourceOverlayFieldDeclaration)) *SharingServiceInterfaceMock_RegisterResourceType_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 sharing.ResourceOverlayFieldDeclaration
+		var arg0 sharing0.ResourceOverlayFieldDeclaration
 		if args[0] != nil {
-			arg0 = args[0].(sharing.ResourceOverlayFieldDeclaration)
+			arg0 = args[0].(sharing0.ResourceOverlayFieldDeclaration)
 		}
 		run(
 			arg0,
@@ -1282,7 +1283,7 @@ func (_c *SharingServiceInterfaceMock_RegisterResourceType_Call) Return() *Shari
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_RegisterResourceType_Call) RunAndReturn(run func(decl sharing.ResourceOverlayFieldDeclaration)) *SharingServiceInterfaceMock_RegisterResourceType_Call {
+func (_c *SharingServiceInterfaceMock_RegisterResourceType_Call) RunAndReturn(run func(decl sharing0.ResourceOverlayFieldDeclaration)) *SharingServiceInterfaceMock_RegisterResourceType_Call {
 	_c.Run(run)
 	return _c
 }
@@ -1359,28 +1360,28 @@ func (_c *SharingServiceInterfaceMock_RemoveField_Call) RunAndReturn(run func(ct
 }
 
 // RemovePolicies provides a mock function for the type SharingServiceInterfaceMock
-func (_mock *SharingServiceInterfaceMock) RemovePolicies(ctx context.Context, rt sharing.ResourceType, resourceID string, initiatingOUIDs []string, stillNamed []string) (sharing.PolicyReplay, *sharing.PolicyReplayError) {
+func (_mock *SharingServiceInterfaceMock) RemovePolicies(ctx context.Context, rt sharing.ResourceType, resourceID string, initiatingOUIDs []string, stillNamed []string) (sharing0.PolicyReplay, *sharing0.PolicyReplayError) {
 	ret := _mock.Called(ctx, rt, resourceID, initiatingOUIDs, stillNamed)
 
 	if len(ret) == 0 {
 		panic("no return value specified for RemovePolicies")
 	}
 
-	var r0 sharing.PolicyReplay
-	var r1 *sharing.PolicyReplayError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, []string, []string) (sharing.PolicyReplay, *sharing.PolicyReplayError)); ok {
+	var r0 sharing0.PolicyReplay
+	var r1 *sharing0.PolicyReplayError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, []string, []string) (sharing0.PolicyReplay, *sharing0.PolicyReplayError)); ok {
 		return returnFunc(ctx, rt, resourceID, initiatingOUIDs, stillNamed)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, []string, []string) sharing.PolicyReplay); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, []string, []string) sharing0.PolicyReplay); ok {
 		r0 = returnFunc(ctx, rt, resourceID, initiatingOUIDs, stillNamed)
 	} else {
-		r0 = ret.Get(0).(sharing.PolicyReplay)
+		r0 = ret.Get(0).(sharing0.PolicyReplay)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, sharing.ResourceType, string, []string, []string) *sharing.PolicyReplayError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, sharing.ResourceType, string, []string, []string) *sharing0.PolicyReplayError); ok {
 		r1 = returnFunc(ctx, rt, resourceID, initiatingOUIDs, stillNamed)
 	} else {
 		if ret.Get(1) != nil {
-			r1 = ret.Get(1).(*sharing.PolicyReplayError)
+			r1 = ret.Get(1).(*sharing0.PolicyReplayError)
 		}
 	}
 	return r0, r1
@@ -1434,30 +1435,30 @@ func (_c *SharingServiceInterfaceMock_RemovePolicies_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_RemovePolicies_Call) Return(policyReplay sharing.PolicyReplay, policyReplayError *sharing.PolicyReplayError) *SharingServiceInterfaceMock_RemovePolicies_Call {
+func (_c *SharingServiceInterfaceMock_RemovePolicies_Call) Return(policyReplay sharing0.PolicyReplay, policyReplayError *sharing0.PolicyReplayError) *SharingServiceInterfaceMock_RemovePolicies_Call {
 	_c.Call.Return(policyReplay, policyReplayError)
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_RemovePolicies_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, initiatingOUIDs []string, stillNamed []string) (sharing.PolicyReplay, *sharing.PolicyReplayError)) *SharingServiceInterfaceMock_RemovePolicies_Call {
+func (_c *SharingServiceInterfaceMock_RemovePolicies_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, initiatingOUIDs []string, stillNamed []string) (sharing0.PolicyReplay, *sharing0.PolicyReplayError)) *SharingServiceInterfaceMock_RemovePolicies_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ReplaceOverlayValues provides a mock function for the type SharingServiceInterfaceMock
-func (_mock *SharingServiceInterfaceMock) ReplaceOverlayValues(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKeys []string, values map[string][]string) *sharing.OverlayReplaceError {
+func (_mock *SharingServiceInterfaceMock) ReplaceOverlayValues(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKeys []string, values map[string][]string) *sharing0.OverlayReplaceError {
 	ret := _mock.Called(ctx, rt, resourceID, ouID, fieldKeys, values)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ReplaceOverlayValues")
 	}
 
-	var r0 *sharing.OverlayReplaceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string, []string, map[string][]string) *sharing.OverlayReplaceError); ok {
+	var r0 *sharing0.OverlayReplaceError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string, []string, map[string][]string) *sharing0.OverlayReplaceError); ok {
 		r0 = returnFunc(ctx, rt, resourceID, ouID, fieldKeys, values)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*sharing.OverlayReplaceError)
+			r0 = ret.Get(0).(*sharing0.OverlayReplaceError)
 		}
 	}
 	return r0
@@ -1517,39 +1518,39 @@ func (_c *SharingServiceInterfaceMock_ReplaceOverlayValues_Call) Run(run func(ct
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_ReplaceOverlayValues_Call) Return(overlayReplaceError *sharing.OverlayReplaceError) *SharingServiceInterfaceMock_ReplaceOverlayValues_Call {
+func (_c *SharingServiceInterfaceMock_ReplaceOverlayValues_Call) Return(overlayReplaceError *sharing0.OverlayReplaceError) *SharingServiceInterfaceMock_ReplaceOverlayValues_Call {
 	_c.Call.Return(overlayReplaceError)
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_ReplaceOverlayValues_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKeys []string, values map[string][]string) *sharing.OverlayReplaceError) *SharingServiceInterfaceMock_ReplaceOverlayValues_Call {
+func (_c *SharingServiceInterfaceMock_ReplaceOverlayValues_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKeys []string, values map[string][]string) *sharing0.OverlayReplaceError) *SharingServiceInterfaceMock_ReplaceOverlayValues_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ReplacePoliciesForResource provides a mock function for the type SharingServiceInterfaceMock
-func (_mock *SharingServiceInterfaceMock) ReplacePoliciesForResource(ctx context.Context, rt sharing.ResourceType, resourceID string, owningOUID string, requests []sharing.PolicyRequest) (sharing.PolicyReplay, *sharing.PolicyReplayError) {
+func (_mock *SharingServiceInterfaceMock) ReplacePoliciesForResource(ctx context.Context, rt sharing.ResourceType, resourceID string, owningOUID string, requests []sharing.PolicyRequest) (sharing0.PolicyReplay, *sharing0.PolicyReplayError) {
 	ret := _mock.Called(ctx, rt, resourceID, owningOUID, requests)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ReplacePoliciesForResource")
 	}
 
-	var r0 sharing.PolicyReplay
-	var r1 *sharing.PolicyReplayError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string, []sharing.PolicyRequest) (sharing.PolicyReplay, *sharing.PolicyReplayError)); ok {
+	var r0 sharing0.PolicyReplay
+	var r1 *sharing0.PolicyReplayError
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string, []sharing.PolicyRequest) (sharing0.PolicyReplay, *sharing0.PolicyReplayError)); ok {
 		return returnFunc(ctx, rt, resourceID, owningOUID, requests)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string, []sharing.PolicyRequest) sharing.PolicyReplay); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string, []sharing.PolicyRequest) sharing0.PolicyReplay); ok {
 		r0 = returnFunc(ctx, rt, resourceID, owningOUID, requests)
 	} else {
-		r0 = ret.Get(0).(sharing.PolicyReplay)
+		r0 = ret.Get(0).(sharing0.PolicyReplay)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, sharing.ResourceType, string, string, []sharing.PolicyRequest) *sharing.PolicyReplayError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, sharing.ResourceType, string, string, []sharing.PolicyRequest) *sharing0.PolicyReplayError); ok {
 		r1 = returnFunc(ctx, rt, resourceID, owningOUID, requests)
 	} else {
 		if ret.Get(1) != nil {
-			r1 = ret.Get(1).(*sharing.PolicyReplayError)
+			r1 = ret.Get(1).(*sharing0.PolicyReplayError)
 		}
 	}
 	return r0, r1
@@ -1603,33 +1604,33 @@ func (_c *SharingServiceInterfaceMock_ReplacePoliciesForResource_Call) Run(run f
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_ReplacePoliciesForResource_Call) Return(policyReplay sharing.PolicyReplay, policyReplayError *sharing.PolicyReplayError) *SharingServiceInterfaceMock_ReplacePoliciesForResource_Call {
+func (_c *SharingServiceInterfaceMock_ReplacePoliciesForResource_Call) Return(policyReplay sharing0.PolicyReplay, policyReplayError *sharing0.PolicyReplayError) *SharingServiceInterfaceMock_ReplacePoliciesForResource_Call {
 	_c.Call.Return(policyReplay, policyReplayError)
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_ReplacePoliciesForResource_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, owningOUID string, requests []sharing.PolicyRequest) (sharing.PolicyReplay, *sharing.PolicyReplayError)) *SharingServiceInterfaceMock_ReplacePoliciesForResource_Call {
+func (_c *SharingServiceInterfaceMock_ReplacePoliciesForResource_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, owningOUID string, requests []sharing.PolicyRequest) (sharing0.PolicyReplay, *sharing0.PolicyReplayError)) *SharingServiceInterfaceMock_ReplacePoliciesForResource_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ResolveFieldRule provides a mock function for the type SharingServiceInterfaceMock
-func (_mock *SharingServiceInterfaceMock) ResolveFieldRule(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKey string) (sharing.FieldRule, *common.ServiceError) {
+func (_mock *SharingServiceInterfaceMock) ResolveFieldRule(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKey string) (sharing0.FieldRule, *common.ServiceError) {
 	ret := _mock.Called(ctx, rt, resourceID, ouID, fieldKey)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ResolveFieldRule")
 	}
 
-	var r0 sharing.FieldRule
+	var r0 sharing0.FieldRule
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string, string) (sharing.FieldRule, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string, string) (sharing0.FieldRule, *common.ServiceError)); ok {
 		return returnFunc(ctx, rt, resourceID, ouID, fieldKey)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string, string) sharing.FieldRule); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string, string) sharing0.FieldRule); ok {
 		r0 = returnFunc(ctx, rt, resourceID, ouID, fieldKey)
 	} else {
-		r0 = ret.Get(0).(sharing.FieldRule)
+		r0 = ret.Get(0).(sharing0.FieldRule)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, sharing.ResourceType, string, string, string) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, rt, resourceID, ouID, fieldKey)
@@ -1689,34 +1690,34 @@ func (_c *SharingServiceInterfaceMock_ResolveFieldRule_Call) Run(run func(ctx co
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_ResolveFieldRule_Call) Return(fieldRule sharing.FieldRule, serviceError *common.ServiceError) *SharingServiceInterfaceMock_ResolveFieldRule_Call {
+func (_c *SharingServiceInterfaceMock_ResolveFieldRule_Call) Return(fieldRule sharing0.FieldRule, serviceError *common.ServiceError) *SharingServiceInterfaceMock_ResolveFieldRule_Call {
 	_c.Call.Return(fieldRule, serviceError)
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_ResolveFieldRule_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKey string) (sharing.FieldRule, *common.ServiceError)) *SharingServiceInterfaceMock_ResolveFieldRule_Call {
+func (_c *SharingServiceInterfaceMock_ResolveFieldRule_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKey string) (sharing0.FieldRule, *common.ServiceError)) *SharingServiceInterfaceMock_ResolveFieldRule_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ResolveFieldRules provides a mock function for the type SharingServiceInterfaceMock
-func (_mock *SharingServiceInterfaceMock) ResolveFieldRules(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKeys []string) (map[string]sharing.FieldRule, *common.ServiceError) {
+func (_mock *SharingServiceInterfaceMock) ResolveFieldRules(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKeys []string) (map[string]sharing0.FieldRule, *common.ServiceError) {
 	ret := _mock.Called(ctx, rt, resourceID, ouID, fieldKeys)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ResolveFieldRules")
 	}
 
-	var r0 map[string]sharing.FieldRule
+	var r0 map[string]sharing0.FieldRule
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string, []string) (map[string]sharing.FieldRule, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string, []string) (map[string]sharing0.FieldRule, *common.ServiceError)); ok {
 		return returnFunc(ctx, rt, resourceID, ouID, fieldKeys)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string, []string) map[string]sharing.FieldRule); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string, []string) map[string]sharing0.FieldRule); ok {
 		r0 = returnFunc(ctx, rt, resourceID, ouID, fieldKeys)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[string]sharing.FieldRule)
+			r0 = ret.Get(0).(map[string]sharing0.FieldRule)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, sharing.ResourceType, string, string, []string) *common.ServiceError); ok {
@@ -1777,12 +1778,12 @@ func (_c *SharingServiceInterfaceMock_ResolveFieldRules_Call) Run(run func(ctx c
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_ResolveFieldRules_Call) Return(stringToFieldRule map[string]sharing.FieldRule, serviceError *common.ServiceError) *SharingServiceInterfaceMock_ResolveFieldRules_Call {
+func (_c *SharingServiceInterfaceMock_ResolveFieldRules_Call) Return(stringToFieldRule map[string]sharing0.FieldRule, serviceError *common.ServiceError) *SharingServiceInterfaceMock_ResolveFieldRules_Call {
 	_c.Call.Return(stringToFieldRule, serviceError)
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_ResolveFieldRules_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKeys []string) (map[string]sharing.FieldRule, *common.ServiceError)) *SharingServiceInterfaceMock_ResolveFieldRules_Call {
+func (_c *SharingServiceInterfaceMock_ResolveFieldRules_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string, fieldKeys []string) (map[string]sharing0.FieldRule, *common.ServiceError)) *SharingServiceInterfaceMock_ResolveFieldRules_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1868,22 +1869,22 @@ func (_c *SharingServiceInterfaceMock_ResolveOverlayRules_Call) RunAndReturn(run
 }
 
 // ResolveOverlayValues provides a mock function for the type SharingServiceInterfaceMock
-func (_mock *SharingServiceInterfaceMock) ResolveOverlayValues(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string) (sharing.ResolvedValues, *common.ServiceError) {
+func (_mock *SharingServiceInterfaceMock) ResolveOverlayValues(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string) (sharing0.ResolvedValues, *common.ServiceError) {
 	ret := _mock.Called(ctx, rt, resourceID, ouID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ResolveOverlayValues")
 	}
 
-	var r0 sharing.ResolvedValues
+	var r0 sharing0.ResolvedValues
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string) (sharing.ResolvedValues, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string) (sharing0.ResolvedValues, *common.ServiceError)); ok {
 		return returnFunc(ctx, rt, resourceID, ouID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string) sharing.ResolvedValues); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, sharing.ResourceType, string, string) sharing0.ResolvedValues); ok {
 		r0 = returnFunc(ctx, rt, resourceID, ouID)
 	} else {
-		r0 = ret.Get(0).(sharing.ResolvedValues)
+		r0 = ret.Get(0).(sharing0.ResolvedValues)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, sharing.ResourceType, string, string) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, rt, resourceID, ouID)
@@ -1937,12 +1938,12 @@ func (_c *SharingServiceInterfaceMock_ResolveOverlayValues_Call) Run(run func(ct
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_ResolveOverlayValues_Call) Return(resolvedValues sharing.ResolvedValues, serviceError *common.ServiceError) *SharingServiceInterfaceMock_ResolveOverlayValues_Call {
+func (_c *SharingServiceInterfaceMock_ResolveOverlayValues_Call) Return(resolvedValues sharing0.ResolvedValues, serviceError *common.ServiceError) *SharingServiceInterfaceMock_ResolveOverlayValues_Call {
 	_c.Call.Return(resolvedValues, serviceError)
 	return _c
 }
 
-func (_c *SharingServiceInterfaceMock_ResolveOverlayValues_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string) (sharing.ResolvedValues, *common.ServiceError)) *SharingServiceInterfaceMock_ResolveOverlayValues_Call {
+func (_c *SharingServiceInterfaceMock_ResolveOverlayValues_Call) RunAndReturn(run func(ctx context.Context, rt sharing.ResourceType, resourceID string, ouID string) (sharing0.ResolvedValues, *common.ServiceError)) *SharingServiceInterfaceMock_ResolveOverlayValues_Call {
 	_c.Call.Return(run)
 	return _c
 }

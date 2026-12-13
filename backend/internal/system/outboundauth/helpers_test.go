@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/crypto/cryptomock"
 )
 
@@ -30,7 +30,7 @@ func setUpCryptoProvider(t *testing.T) {
 		func(_ context.Context, content []byte) ([]byte, error) {
 			return bytes.TrimPrefix(content, encryptedPrefix), nil
 		}).Maybe()
-	cmodels.SetConfigCryptoProvider(provider)
+	providers.SetConfigCryptoProvider(provider)
 }
 
 func basicConfig() Config {
@@ -48,7 +48,7 @@ func allTypes() []Type {
 }
 
 // propertyMap resolves a property slice to a name/value map for assertions.
-func propertyMap(t *testing.T, props []cmodels.Property) map[string]string {
+func propertyMap(t *testing.T, props []providers.Property) map[string]string {
 	values := make(map[string]string, len(props))
 	for i := range props {
 		value, err := props[i].GetValue()

@@ -6,6 +6,8 @@ package session
 import (
 	"context"
 	"time"
+
+	tidsession "github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 )
 
 // Resolver loads a session from an opaque handle and returns it only when it is live. It does
@@ -14,7 +16,7 @@ type Resolver interface {
 	// Resolve returns the session referenced by handleID when it is ACTIVE and within its
 	// deadlines at now. It returns (nil, nil) for every "no live session" case (absent,
 	// ended/revoked, expired), and a non-nil error only on a store failure.
-	Resolve(ctx context.Context, handleID string, now time.Time) (*Session, error)
+	Resolve(ctx context.Context, handleID string, now time.Time) (*tidsession.Session, error)
 }
 
 type resolver struct {
@@ -31,7 +33,7 @@ func newResolver(store sessionStore, timeouts timeoutsSource) Resolver {
 // Resolve implements Resolver. A session is live while it is within the deadlines stored with it and
 // within the timeouts in effect now, so a shorter timeout also ends an existing session that has gone
 // past it, while a longer one never stretches a stored deadline.
-func (r *resolver) Resolve(ctx context.Context, handleID string, now time.Time) (*Session, error) {
+func (r *resolver) Resolve(ctx context.Context, handleID string, now time.Time) (*tidsession.Session, error) {
 	if handleID == "" {
 		return nil, nil
 	}
@@ -54,8 +56,13 @@ func (r *resolver) Resolve(ctx context.Context, handleID string, now time.Time) 
 // in effect at now. When it is, it also returns the session's absolute deadline: the stored one or its start plus the
 // absolute timeout, whichever comes first. The timeouts are read only for a session its state and stored deadlines
 // leave live.
-func liveDeadline(ctx context.Context, s *Session, timeouts timeoutsSource, now time.Time) (time.Time, bool) {
-	if !s.live(now) {
+func liveDeadline(
+	ctx context.Context,
+	s *tidsession.Session,
+	timeouts timeoutsSource,
+	now time.Time,
+) (time.Time, bool) {
+	if !sessionLive(s, now) {
 		return time.Time{}, false
 	}
 	current := timeouts.current(ctx)

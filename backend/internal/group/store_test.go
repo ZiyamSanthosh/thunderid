@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
 	"github.com/thunder-id/thunderid/tests/mocks/database/providermock"
@@ -533,7 +534,7 @@ func (suite *GroupStoreTestSuite) TestGroupStore_GetGroupMembers() {
 		offset     int
 		setup      func(*providermock.DBProviderInterfaceMock, *providermock.DBClientInterfaceMock)
 		expectErr  string
-		assertList func([]Member)
+		assertList func([]tidgroup.Member)
 	}{
 		{
 			name:    "success",
@@ -557,9 +558,9 @@ func (suite *GroupStoreTestSuite) TestGroupStore_GetGroupMembers() {
 					}, nil).
 					Once()
 			},
-			assertList: func(members []Member) {
+			assertList: func(members []tidgroup.Member) {
 				suite.Require().Len(members, 2)
-				suite.Require().Equal(memberTypeEntity, members[0].Type)
+				suite.Require().Equal(tidgroup.MemberTypeEntity, members[0].Type)
 				suite.Require().Equal("grp-2", members[1].ID)
 			},
 		},
@@ -634,13 +635,13 @@ func (suite *GroupStoreTestSuite) TestGroupStore_GetGroupMember() {
 		rows      []map[string]interface{}
 		queryErr  error
 		clientErr error
-		expect    *Member
+		expect    *tidgroup.Member
 		expectErr string
 	}{
 		{
 			name:   "found",
 			rows:   []map[string]interface{}{{"member_id": "grp-2", "member_type": "group"}},
-			expect: &Member{ID: "grp-2", Type: MemberTypeGroup},
+			expect: &tidgroup.Member{ID: "grp-2", Type: tidgroup.MemberTypeGroup},
 		},
 		{name: "not a member", rows: []map[string]interface{}{}},
 		{name: "invalid result format", rows: []map[string]interface{}{{"member_id": 1, "member_type": "group"}}},
@@ -1877,7 +1878,7 @@ func (suite *GroupStoreTestSuite) TestGroupStore_AddMembersToGroupReturnsError()
 		context.Background(),
 		dbClientMock,
 		"grp-001",
-		[]Member{{ID: "usr-1", Type: memberTypeEntity}},
+		[]tidgroup.Member{{ID: "usr-1", Type: tidgroup.MemberTypeEntity}},
 		testDeploymentID,
 	)
 
@@ -2035,11 +2036,11 @@ func (suite *GroupStoreTestSuite) TestDeleteMembershipsByMember() {
 		dbClientMock := providermock.NewDBClientInterfaceMock(suite.T())
 		providerMock.On("GetEntityDBClient").Return(dbClientMock, nil).Once()
 		dbClientMock.On("ExecuteContext", mock.Anything, QueryDeleteGroupMembershipsByMember,
-			string(memberTypeEntity), "user-1", testDeploymentID).Return(int64(2), nil).Once()
+			string(tidgroup.MemberTypeEntity), "user-1", testDeploymentID).Return(int64(2), nil).Once()
 
 		store := &groupStore{dbProvider: providerMock}
 		deleted, err := store.DeleteMembershipsByMember(
-			context.Background(), string(memberTypeEntity), "user-1")
+			context.Background(), string(tidgroup.MemberTypeEntity), "user-1")
 
 		require.NoError(suite.T(), err)
 		require.Equal(suite.T(), int64(2), deleted)
@@ -2049,12 +2050,20 @@ func (suite *GroupStoreTestSuite) TestDeleteMembershipsByMember() {
 		providerMock := providermock.NewDBProviderInterfaceMock(suite.T())
 		dbClientMock := providermock.NewDBClientInterfaceMock(suite.T())
 		providerMock.On("GetEntityDBClient").Return(dbClientMock, nil).Once()
-		dbClientMock.On("ExecuteContext", mock.Anything, QueryDeleteGroupMembershipsByMember,
-			string(memberTypeEntity), "user-1", testDeploymentID).Return(int64(0), errors.New("db error")).Once()
+		dbClientMock.On(
+			"ExecuteContext",
+			mock.Anything,
+			QueryDeleteGroupMembershipsByMember,
+			string(
+				tidgroup.MemberTypeEntity,
+			),
+			"user-1",
+			testDeploymentID,
+		).Return(int64(0), errors.New("db error")).Once()
 
 		store := &groupStore{dbProvider: providerMock}
 		deleted, err := store.DeleteMembershipsByMember(
-			context.Background(), string(memberTypeEntity), "user-1")
+			context.Background(), string(tidgroup.MemberTypeEntity), "user-1")
 
 		require.Error(suite.T(), err)
 		require.Equal(suite.T(), int64(0), deleted)
@@ -2171,11 +2180,11 @@ func (suite *GroupStoreTestSuite) TestGetMemberGroupIDs() {
 		dbClientMock := providermock.NewDBClientInterfaceMock(suite.T())
 		providerMock.On("GetEntityDBClient").Return(dbClientMock, nil).Once()
 		dbClientMock.On("QueryContext", mock.Anything, QueryGetMemberGroupIDs,
-			string(memberTypeEntity), "user-1", testDeploymentID).
+			string(tidgroup.MemberTypeEntity), "user-1", testDeploymentID).
 			Return([]map[string]interface{}{{"group_id": "grp-1"}, {"group_id": "grp-2"}}, nil).Once()
 
 		store := &groupStore{dbProvider: providerMock}
-		groupIDs, err := store.GetMemberGroupIDs(context.Background(), string(memberTypeEntity), "user-1")
+		groupIDs, err := store.GetMemberGroupIDs(context.Background(), string(tidgroup.MemberTypeEntity), "user-1")
 
 		require.NoError(suite.T(), err)
 		require.Equal(suite.T(), []string{"grp-1", "grp-2"}, groupIDs)
@@ -2186,10 +2195,10 @@ func (suite *GroupStoreTestSuite) TestGetMemberGroupIDs() {
 		dbClientMock := providermock.NewDBClientInterfaceMock(suite.T())
 		providerMock.On("GetEntityDBClient").Return(dbClientMock, nil).Once()
 		dbClientMock.On("QueryContext", mock.Anything, QueryGetMemberGroupIDs,
-			string(memberTypeEntity), "user-1", testDeploymentID).Return(nil, errors.New("db error")).Once()
+			string(tidgroup.MemberTypeEntity), "user-1", testDeploymentID).Return(nil, errors.New("db error")).Once()
 
 		store := &groupStore{dbProvider: providerMock}
-		_, err := store.GetMemberGroupIDs(context.Background(), string(memberTypeEntity), "user-1")
+		_, err := store.GetMemberGroupIDs(context.Background(), string(tidgroup.MemberTypeEntity), "user-1")
 
 		require.Error(suite.T(), err)
 	})
@@ -2199,11 +2208,11 @@ func (suite *GroupStoreTestSuite) TestGetMemberGroupIDs() {
 		dbClientMock := providermock.NewDBClientInterfaceMock(suite.T())
 		providerMock.On("GetEntityDBClient").Return(dbClientMock, nil).Once()
 		dbClientMock.On("QueryContext", mock.Anything, QueryGetMemberGroupIDs,
-			string(memberTypeEntity), "user-1", testDeploymentID).
+			string(tidgroup.MemberTypeEntity), "user-1", testDeploymentID).
 			Return([]map[string]interface{}{{"group_id": 1}}, nil).Once()
 
 		store := &groupStore{dbProvider: providerMock}
-		_, err := store.GetMemberGroupIDs(context.Background(), string(memberTypeEntity), "user-1")
+		_, err := store.GetMemberGroupIDs(context.Background(), string(tidgroup.MemberTypeEntity), "user-1")
 
 		require.Error(suite.T(), err)
 	})
@@ -2213,7 +2222,7 @@ func (suite *GroupStoreTestSuite) TestGetMemberGroupIDs() {
 		providerMock.On("GetEntityDBClient").Return(nil, errors.New("no client")).Once()
 
 		store := &groupStore{dbProvider: providerMock}
-		_, err := store.GetMemberGroupIDs(context.Background(), string(memberTypeEntity), "user-1")
+		_, err := store.GetMemberGroupIDs(context.Background(), string(tidgroup.MemberTypeEntity), "user-1")
 
 		require.Error(suite.T(), err)
 	})

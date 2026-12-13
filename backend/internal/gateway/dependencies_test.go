@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/thunder-id/thunderid/internal/system/config"
-	"github.com/thunder-id/thunderid/internal/system/export"
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
 )
 
 // DependenciesTestSuite covers what a resource needs, read from the version, and how an apply brings it
@@ -39,10 +39,10 @@ func (s *DependenciesTestSuite) TearDownTest() {
 }
 
 // documents is an export of the given documents.
-func documents(docs ...string) *export.ExportResponse {
-	response := &export.ExportResponse{}
+func documents(docs ...string) *tidexport.ExportResponse {
+	response := &tidexport.ExportResponse{}
 	for _, doc := range docs {
-		response.Files = append(response.Files, export.ExportFile{Content: doc})
+		response.Files = append(response.Files, tidexport.ExportFile{Content: doc})
 	}
 	return response
 }

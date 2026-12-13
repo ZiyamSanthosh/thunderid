@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	ncommon "github.com/thunder-id/thunderid/internal/notification/common"
+	tidnotificationsender "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationsender"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -21,26 +21,26 @@ func TestUtilsTestSuite(t *testing.T) {
 }
 
 func (s *UtilsTestSuite) TestSMSVendorName() {
-	name, ok := smsVendorName(ncommon.NotificationProviderTypeTwilio)
+	name, ok := smsVendorName(tidnotificationsender.NotificationProviderTypeTwilio)
 	s.True(ok)
 	s.Equal("twilio", name)
 }
 
 func (s *UtilsTestSuite) TestSMSVendorNameUnregisteredProviderReturnsFalse() {
-	name, ok := smsVendorName(ncommon.NotificationProviderType("unregistered-provider"))
+	name, ok := smsVendorName(tidnotificationsender.NotificationProviderType("unregistered-provider"))
 	s.False(ok)
 	s.Empty(name)
 }
 
 func (s *UtilsTestSuite) TestEmailVendorName() {
-	name, ok := emailVendorName(ncommon.NotificationProviderTypeSMTP)
+	name, ok := emailVendorName(tidnotificationsender.NotificationProviderTypeSMTP)
 	s.True(ok)
 	s.Equal(emailSMTPVendorName, name)
 }
 
 // A message provider must not resolve to an email vendor.
 func (s *UtilsTestSuite) TestEmailVendorNameUnregisteredProviderReturnsFalse() {
-	name, ok := emailVendorName(ncommon.NotificationProviderTypeTwilio)
+	name, ok := emailVendorName(tidnotificationsender.NotificationProviderTypeTwilio)
 	s.False(ok)
 	s.Empty(name)
 }

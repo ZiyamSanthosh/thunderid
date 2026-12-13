@@ -17,6 +17,7 @@ import (
 	flowconfig "github.com/thunder-id/thunderid/internal/flow/config"
 	"github.com/thunder-id/thunderid/internal/system/mcp/tool"
 	"github.com/thunder-id/thunderid/internal/system/security"
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -131,7 +132,7 @@ func (t *flowTools) onboard(purpose onboardingFlow) func(context.Context, *mcp.C
 	onboardMCPInput) (*mcp.CallToolResult, *onboardMCPResponse, error) {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, input onboardMCPInput) (
 		*mcp.CallToolResult, *onboardMCPResponse, error) {
-		var step *FlowStep
+		var step *tidflowexec.FlowStep
 		var svcErr *tidcommon.ServiceError
 		if input.ExecutionID == "" {
 			flowID, err := t.onboardingFlowID(ctx, purpose)
@@ -221,7 +222,11 @@ func (t *flowTools) checkOnboardingExecution(ctx context.Context, executionID st
 
 // onlyActionAtSameStep returns the step's one action when the run is still paused at the node it was
 // paused at before the call, and nothing otherwise.
-func (t *flowTools) onlyActionAtSameStep(ctx context.Context, executionID, pausedAt string, step *FlowStep) string {
+func (t *flowTools) onlyActionAtSameStep(
+	ctx context.Context,
+	executionID, pausedAt string,
+	step *tidflowexec.FlowStep,
+) string {
 	if pausedAt == "" || step.Status != providers.FlowStatusIncomplete {
 		return ""
 	}
@@ -237,7 +242,7 @@ func (t *flowTools) onlyActionAtSameStep(ctx context.Context, executionID, pause
 }
 
 // stepActions lists a step's distinct action refs.
-func stepActions(step *FlowStep) []string {
+func stepActions(step *tidflowexec.FlowStep) []string {
 	actions := []string{}
 	for _, action := range step.Data.Actions {
 		if action.Ref != "" && !slices.Contains(actions, action.Ref) {
@@ -248,7 +253,7 @@ func stepActions(step *FlowStep) []string {
 }
 
 // describeFlowStep turns a flow step into an onboarding tool result.
-func describeFlowStep(step *FlowStep) *onboardMCPResponse {
+func describeFlowStep(step *tidflowexec.FlowStep) *onboardMCPResponse {
 	result := &onboardMCPResponse{Data: step.Data.AdditionalData}
 	notices := []string{}
 	if _, ok := step.Data.AdditionalData[common.DataAgentClientSecret]; ok {

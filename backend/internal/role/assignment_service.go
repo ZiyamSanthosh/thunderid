@@ -12,6 +12,11 @@ import (
 	"slices"
 	"strings"
 
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidrevocation "github.com/thunder-id/thunderid/pkg/thunderid/services/revocation"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -21,7 +26,6 @@ import (
 	"github.com/thunder-id/thunderid/internal/group"
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
 	resourcepkg "github.com/thunder-id/thunderid/internal/resource"
-	"github.com/thunder-id/thunderid/internal/revocation"
 	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
@@ -42,47 +46,51 @@ const assignmentLoggerComponentName = "RoleAssignmentService"
 // Writes take the organization unit to make them in, and an empty one means the role's owner.
 type RoleAssignmentServiceInterface interface {
 	GetRoleAssignments(ctx context.Context, id, ouID string, limit, offset int,
-		includeDisplay bool) (*AssignmentList, *tidcommon.ServiceError)
+		includeDisplay bool) (*tidrole.AssignmentList, *tidcommon.ServiceError)
 	GetRoleAssignmentsByType(ctx context.Context, id, ouID string, limit, offset int,
-		includeDisplay bool, assigneeType string) (*AssignmentList, *tidcommon.ServiceError)
-	AddAssignments(ctx context.Context, id, ouID string, assignments []RoleAssignment) *tidcommon.ServiceError
-	RemoveAssignments(ctx context.Context, id, ouID string, assignments []RoleAssignment) *tidcommon.ServiceError
+		includeDisplay bool, assigneeType string) (*tidrole.AssignmentList, *tidcommon.ServiceError)
+	AddAssignments(ctx context.Context, id, ouID string, assignments []tidrole.RoleAssignment) *tidcommon.ServiceError
+	RemoveAssignments(
+		ctx context.Context,
+		id, ouID string,
+		assignments []tidrole.RoleAssignment,
+	) *tidcommon.ServiceError
 	// GetDirectAssignment returns the assignee's direct assignment of the role in the organization unit, or
 	// nil when it holds none there. An assignment a sharing policy mandates is not direct.
 	GetDirectAssignment(ctx context.Context, id, ouID, assigneeID string) (
-		*RoleAssignmentWithDisplay, *tidcommon.ServiceError)
+		*tidrole.RoleAssignmentWithDisplay, *tidcommon.ServiceError)
 	// ValidateRemoveAssignment reports whether the assignee may be unassigned in the organization unit
 	// named in ouID, or in the role's owner when it is empty, and what that revokes.
 	ValidateRemoveAssignment(ctx context.Context, id, ouID, assigneeID string) (
-		*revocation.AccessRevocationTarget, *tidcommon.ServiceError)
+		*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError)
 	// ListAssignableRoles lists the roles the caller may assign in the organization unit: the ones it owns
 	// and the ones shared with it whose assignments it may change, as far as the caller may grant them.
-	ListAssignableRoles(ctx context.Context, ouID string) ([]Role, *tidcommon.ServiceError)
+	ListAssignableRoles(ctx context.Context, ouID string) ([]tidrole.Role, *tidcommon.ServiceError)
 	// AddAssigneeToExistingRoles assigns the roles that exist and can be assigned in the assignee's
 	// organization unit, skipping the rest.
-	AddAssigneeToExistingRoles(ctx context.Context, assignment RoleAssignment,
+	AddAssigneeToExistingRoles(ctx context.Context, assignment tidrole.RoleAssignment,
 		roleIDs []string) *tidcommon.ServiceError
 	// FilterRolesAssignableInOU returns the roles in roleIDs that still exist and can be assigned in the
 	// organization unit.
 	FilterRolesAssignableInOU(ctx context.Context, ouID string, roleIDs []string) ([]string, *tidcommon.ServiceError)
 	// AddAssigneesToRoles assigns each assignee to the roles in the organization unit it names, or in
 	// the one owning it when it names none. All are added or none is.
-	AddAssigneesToRoles(ctx context.Context, assignments []RoleAssignment,
+	AddAssigneesToRoles(ctx context.Context, assignments []tidrole.RoleAssignment,
 		roleIDs []string) *tidcommon.ServiceError
 	// DeleteAssignmentsInOU removes every assignment of the role made in the organization unit, and returns the
 	// entities that held the role through them, a group's members included.
 	DeleteAssignmentsInOU(ctx context.Context, id, ouID string) ([]string, error)
 	// ApplyMandatedAssignments syncs a sharing policy's mandated assignments to desired (unit to role IDs), and
 	// returns the revocations the roles it dropped need.
-	ApplyMandatedAssignments(ctx context.Context, policyID string, assignee RoleAssignment,
-		desired map[string][]string) ([]sharing.Revocation, *tidcommon.ServiceError)
+	ApplyMandatedAssignments(ctx context.Context, policyID string, assignee tidrole.RoleAssignment,
+		desired map[string][]string) ([]tidsharing.Revocation, *tidcommon.ServiceError)
 	// RemoveMandatedAssignments removes every assignment a sharing policy mandates, and returns the revocations the
 	// roles it dropped need.
-	RemoveMandatedAssignments(ctx context.Context, policyID string) ([]sharing.Revocation, *tidcommon.ServiceError)
+	RemoveMandatedAssignments(ctx context.Context, policyID string) ([]tidsharing.Revocation, *tidcommon.ServiceError)
 	// GetMandateRemovalRevocationTarget returns what a sharing policy revokes when it stops mandating the role for
 	// the assignee in the organization unit.
 	GetMandateRemovalRevocationTarget(ctx context.Context, id, ouID, assigneeID string) (
-		*revocation.AccessRevocationTarget, *tidcommon.ServiceError)
+		*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError)
 	// GetDirectRoleIDs returns the IDs of the roles assigned directly to the assignee in the organization
 	// unit. It performs no authorization check of its own.
 	GetDirectRoleIDs(ctx context.Context, assigneeID, ouID string) ([]string, *tidcommon.ServiceError)
@@ -90,14 +98,14 @@ type RoleAssignmentServiceInterface interface {
 	// assignments.
 	IsDeclarativeOnly() bool
 	GetResourceDependencies(
-		ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error)
+		ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error)
 	CascadeDeleteDependencies(ctx context.Context, resourceType, id string) (int, error)
 	// HasGroupRoleAssignments reports whether the group is assigned any role.
 	HasGroupRoleAssignments(ctx context.Context, groupID string) (bool, *tidcommon.ServiceError)
 	// ResolveAssignmentOUs returns the assignments each with the organization unit AddAssigneesToRoles
 	// makes it in.
-	ResolveAssignmentOUs(ctx context.Context, assignments []RoleAssignment) (
-		[]RoleAssignment, *tidcommon.ServiceError)
+	ResolveAssignmentOUs(ctx context.Context, assignments []tidrole.RoleAssignment) (
+		[]tidrole.RoleAssignment, *tidcommon.ServiceError)
 }
 
 // roleAssignmentService is the default implementation of RoleAssignmentServiceInterface.
@@ -147,13 +155,13 @@ func newRoleAssignmentService(
 
 // GetRoleAssignments retrieves assignments for a role with pagination.
 func (as *roleAssignmentService) GetRoleAssignments(ctx context.Context, id, ouID string, limit, offset int,
-	includeDisplay bool) (*AssignmentList, *tidcommon.ServiceError) {
+	includeDisplay bool) (*tidrole.AssignmentList, *tidcommon.ServiceError) {
 	return as.GetRoleAssignmentsByType(ctx, id, ouID, limit, offset, includeDisplay, "")
 }
 
 // GetRoleAssignmentsByType retrieves assignments for a role filtered by assignee type with pagination.
 func (as *roleAssignmentService) GetRoleAssignmentsByType(ctx context.Context, id, ouID string, limit, offset int,
-	includeDisplay bool, assigneeType string) (*AssignmentList, *tidcommon.ServiceError) {
+	includeDisplay bool, assigneeType string) (*tidrole.AssignmentList, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, assignmentLoggerComponentName))
 
 	if err := validatePaginationParams(limit, offset); err != nil {
@@ -193,7 +201,7 @@ func (as *roleAssignmentService) GetRoleAssignmentsByType(ctx context.Context, i
 
 	// For no filter or 'group' filter, use DB-level pagination directly.
 	var totalCount int
-	var assignments []RoleAssignment
+	var assignments []tidrole.RoleAssignment
 	if assigneeType != "" {
 		totalCount, err = as.roleStore.GetRoleAssignmentsCountByType(ctx, id, ouID, assigneeType)
 	} else {
@@ -233,7 +241,7 @@ func (as *roleAssignmentService) GetRoleAssignmentsByType(ctx context.Context, i
 	}
 	links := utils.BuildPaginationLinks(baseURL, limit, offset, totalCount, extraQuery)
 
-	return &AssignmentList{
+	return &tidrole.AssignmentList{
 		TotalResults: totalCount,
 		Assignments:  serviceAssignments,
 		StartIndex:   offset + 1,
@@ -248,8 +256,13 @@ func (as *roleAssignmentService) GetRoleAssignmentsByType(ctx context.Context, i
 func (as *roleAssignmentService) getAssignmentsByEntityCategory(
 	ctx context.Context, id, ouID string, limit, offset int,
 	includeDisplay bool, category string, logger *log.Logger,
-) (*AssignmentList, *tidcommon.ServiceError) {
-	totalEntityCount, err := as.roleStore.GetRoleAssignmentsCountByType(ctx, id, ouID, string(assigneeTypeEntity))
+) (*tidrole.AssignmentList, *tidcommon.ServiceError) {
+	totalEntityCount, err := as.roleStore.GetRoleAssignmentsCountByType(
+		ctx,
+		id,
+		ouID,
+		string(tidrole.AssigneeTypeEntity),
+	)
 	if err != nil {
 		if errors.Is(err, errResultLimitExceededInCompositeMode) {
 			return nil, &ResultLimitExceededInCompositeMode
@@ -258,10 +271,10 @@ func (as *roleAssignmentService) getAssignmentsByEntityCategory(
 		return nil, &tidcommon.InternalServerError
 	}
 
-	var allEntityAssignments []RoleAssignment
+	var allEntityAssignments []tidrole.RoleAssignment
 	if totalEntityCount > 0 {
 		allEntityAssignments, err = as.roleStore.GetRoleAssignmentsByType(
-			ctx, id, ouID, totalEntityCount, 0, string(assigneeTypeEntity))
+			ctx, id, ouID, totalEntityCount, 0, string(tidrole.AssigneeTypeEntity))
 		if err != nil {
 			if errors.Is(err, errResultLimitExceededInCompositeMode) {
 				return nil, &ResultLimitExceededInCompositeMode
@@ -289,7 +302,7 @@ func (as *roleAssignmentService) getAssignmentsByEntityCategory(
 	}
 
 	// Filter to matching category and paginate in memory.
-	var filtered []RoleAssignment
+	var filtered []tidrole.RoleAssignment
 	for _, a := range allEntityAssignments {
 		if entityCategoryMap[a.ID] == category {
 			filtered = append(filtered, a)
@@ -317,7 +330,7 @@ func (as *roleAssignmentService) getAssignmentsByEntityCategory(
 	extraQuery := assignmentFilterQuery(ouID) + utils.DisplayQueryParam(includeDisplay) + "&type=" + category
 	links := utils.BuildPaginationLinks(baseURL, limit, offset, totalCount, extraQuery)
 
-	return &AssignmentList{
+	return &tidrole.AssignmentList{
 		TotalResults: totalCount,
 		Assignments:  serviceAssignments,
 		StartIndex:   offset + 1,
@@ -329,7 +342,7 @@ func (as *roleAssignmentService) getAssignmentsByEntityCategory(
 // AddAssignments adds assignments to a role in an organization unit.
 // Assignments can be added to both mutable (DB-backed) and declarative (file-backed) roles.
 func (as *roleAssignmentService) AddAssignments(
-	ctx context.Context, id, ouID string, assignments []RoleAssignment) *tidcommon.ServiceError {
+	ctx context.Context, id, ouID string, assignments []tidrole.RoleAssignment) *tidcommon.ServiceError {
 	svcErr := as.modifyAssignments(ctx, id, ouID, assignments, true, true,
 		as.roleStore.AddAssignments,
 		"add assignments to role", "added assignments to role")
@@ -339,7 +352,7 @@ func (as *roleAssignmentService) AddAssignments(
 
 // addAssignments adds assignments to a role in an organization unit without publishing their audit events.
 func (as *roleAssignmentService) addAssignments(
-	ctx context.Context, id, ouID string, assignments []RoleAssignment) *tidcommon.ServiceError {
+	ctx context.Context, id, ouID string, assignments []tidrole.RoleAssignment) *tidcommon.ServiceError {
 	return as.modifyAssignments(ctx, id, ouID, assignments, true, false,
 		as.roleStore.AddAssignments,
 		"add assignments to role", "added assignments to role")
@@ -348,7 +361,7 @@ func (as *roleAssignmentService) addAssignments(
 // RemoveAssignments removes assignments from a role in an organization unit.
 // Assignments can be removed from both mutable (DB-backed) and declarative (file-backed) roles.
 func (as *roleAssignmentService) RemoveAssignments(
-	ctx context.Context, id, ouID string, assignments []RoleAssignment) *tidcommon.ServiceError {
+	ctx context.Context, id, ouID string, assignments []tidrole.RoleAssignment) *tidcommon.ServiceError {
 	svcErr := as.modifyAssignments(ctx, id, ouID, assignments, false, true,
 		as.roleStore.RemoveAssignments,
 		"remove assignments from role", "removed assignments from role")
@@ -362,7 +375,7 @@ func (as *roleAssignmentService) RemoveAssignments(
 // publishAssignmentEvents publishes the audit events of an attempt to add assignees to the role with
 // roleID, or remove them, after the change committed or was refused.
 func publishAssignmentEvents(ctx context.Context, bus eventbus.EventBusInterface, name string,
-	action audit.Action, roleID string, assignments []RoleAssignment, svcErr *tidcommon.ServiceError) {
+	action audit.Action, roleID string, assignments []tidrole.RoleAssignment, svcErr *tidcommon.ServiceError) {
 	assignees := make([]audit.Ref, 0, len(assignments))
 	for _, a := range assignments {
 		assignees = append(assignees, audit.PrincipalRef(ctx, string(a.Type), a.ID))
@@ -375,7 +388,7 @@ func publishAssignmentEvents(ctx context.Context, bus eventbus.EventBusInterface
 
 // ValidateRemoveAssignment runs the checks RemoveAssignments runs.
 func (as *roleAssignmentService) ValidateRemoveAssignment(ctx context.Context, id, ouID, assigneeID string) (
-	*revocation.AccessRevocationTarget, *tidcommon.ServiceError) {
+	*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, assignmentLoggerComponentName))
 
 	if assigneeID == "" {
@@ -410,7 +423,7 @@ func (as *roleAssignmentService) ValidateRemoveAssignment(ctx context.Context, i
 	}
 
 	if svcErr := as.refuseManagedAssignments(
-		ctx, id, []RoleAssignment{{ID: assigneeID, OUID: ouID}}, logger); svcErr != nil {
+		ctx, id, []tidrole.RoleAssignment{{ID: assigneeID, OUID: ouID}}, logger); svcErr != nil {
 		return nil, svcErr
 	}
 
@@ -431,13 +444,13 @@ func (as *roleAssignmentService) ValidateRemoveAssignment(ctx context.Context, i
 		return nil, &ErrorRoleAssignmentNotFound
 	}
 	if _, svcErr := as.prepareAssignments(
-		ctx, id, ouID, []RoleAssignment{{ID: assignment.ID, Type: assignment.Type}}, false, false,
+		ctx, id, ouID, []tidrole.RoleAssignment{{ID: assignment.ID, Type: assignment.Type}}, false, false,
 	); svcErr != nil {
 		return nil, svcErr
 	}
 	// The assignee keeps the role through the mandate, so removing the direct assignment revokes nothing.
 	if keptByMandate {
-		return &revocation.AccessRevocationTarget{AssigneeType: string(assignment.Type)}, nil
+		return &tidrevocation.AccessRevocationTarget{AssigneeType: string(assignment.Type)}, nil
 	}
 
 	// Losing the role loses everything it granted, including the permissions beneath them.
@@ -445,11 +458,11 @@ func (as *roleAssignmentService) ValidateRemoveAssignment(ctx context.Context, i
 	if svcErr != nil {
 		return nil, svcErr
 	}
-	entityIDs, svcErr := expandPrincipal(ctx, as.groupService, assigneeID, assignment.Type == AssigneeTypeGroup)
+	entityIDs, svcErr := expandPrincipal(ctx, as.groupService, assigneeID, assignment.Type == tidrole.AssigneeTypeGroup)
 	if svcErr != nil {
 		return nil, svcErr
 	}
-	return &revocation.AccessRevocationTarget{
+	return &tidrevocation.AccessRevocationTarget{
 		EntityIDs: entityIDs, Scopes: scopes, AssigneeType: string(assignment.Type),
 	}, nil
 }
@@ -460,9 +473,9 @@ func (as *roleAssignmentService) ValidateRemoveAssignment(ctx context.Context, i
 func (as *roleAssignmentService) modifyAssignments(
 	ctx context.Context,
 	id, ouID string,
-	assignments []RoleAssignment,
+	assignments []tidrole.RoleAssignment,
 	adding, checkCaller bool,
-	storeOp func(context.Context, string, []RoleAssignment) error,
+	storeOp func(context.Context, string, []tidrole.RoleAssignment) error,
 	action, successAction string,
 ) *tidcommon.ServiceError {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, assignmentLoggerComponentName))
@@ -544,7 +557,7 @@ type assignmentRevocation struct {
 // revokeRemovedAssignments runs the removal pre flow for each named assignee holding the role directly
 // and returns the revocations whose post flows run once the removal is written.
 func (as *roleAssignmentService) revokeRemovedAssignments(ctx context.Context, id string,
-	normalized []RoleAssignment, direct map[string]bool) ([]assignmentRevocation, *tidcommon.ServiceError) {
+	normalized []tidrole.RoleAssignment, direct map[string]bool) ([]assignmentRevocation, *tidcommon.ServiceError) {
 	if as.systemFlows == nil {
 		return nil, nil
 	}
@@ -572,7 +585,7 @@ func (as *roleAssignmentService) revokeRemovedAssignments(ctx context.Context, i
 // A single failure rolls back all role assignments.
 func (as *roleAssignmentService) AddAssigneesToRoles(
 	ctx context.Context,
-	assignments []RoleAssignment,
+	assignments []tidrole.RoleAssignment,
 	roleIDs []string,
 ) *tidcommon.ServiceError {
 	svcErr := as.addAssigneesToRoles(ctx, assignments, roleIDs)
@@ -589,7 +602,7 @@ func (as *roleAssignmentService) AddAssigneesToRoles(
 // audit events.
 func (as *roleAssignmentService) addAssigneesToRoles(
 	ctx context.Context,
-	assignments []RoleAssignment,
+	assignments []tidrole.RoleAssignment,
 	roleIDs []string,
 ) *tidcommon.ServiceError {
 	if len(roleIDs) == 0 || len(assignments) == 0 {
@@ -608,14 +621,14 @@ func (as *roleAssignmentService) addAssigneesToRoles(
 // the one owning its assignee when it names none. ouIDs lists the units in the order they first
 // appear.
 func (as *roleAssignmentService) assignmentsByOU(
-	ctx context.Context, assignments []RoleAssignment,
-) ([]string, map[string][]RoleAssignment, *tidcommon.ServiceError) {
+	ctx context.Context, assignments []tidrole.RoleAssignment,
+) ([]string, map[string][]tidrole.RoleAssignment, *tidcommon.ServiceError) {
 	var entityIDs, groupIDs []string
 	for _, a := range assignments {
 		if a.OUID != "" {
 			continue
 		}
-		if a.Type == AssigneeTypeGroup {
+		if a.Type == tidrole.AssigneeTypeGroup {
 			groupIDs = append(groupIDs, a.ID)
 		} else {
 			entityIDs = append(entityIDs, a.ID)
@@ -645,7 +658,7 @@ func (as *roleAssignmentService) assignmentsByOU(
 		}
 	}
 
-	byOU := make(map[string][]RoleAssignment)
+	byOU := make(map[string][]tidrole.RoleAssignment)
 	ouIDs := make([]string, 0)
 	for _, a := range assignments {
 		ouID := a.OUID
@@ -666,7 +679,7 @@ func (as *roleAssignmentService) assignmentsByOU(
 // addInEachOU adds each organization unit's assignments to every role in one transaction, so a
 // single refusal adds none.
 func (as *roleAssignmentService) addInEachOU(
-	ctx context.Context, roleIDs, ouIDs []string, byOU map[string][]RoleAssignment,
+	ctx context.Context, roleIDs, ouIDs []string, byOU map[string][]tidrole.RoleAssignment,
 ) *tidcommon.ServiceError {
 	var capturedSvcErr *tidcommon.ServiceError
 	err := as.transactioner.Transact(ctx, func(txCtx context.Context) error {
@@ -694,12 +707,12 @@ func (as *roleAssignmentService) addInEachOU(
 // its organization unit, skipping the rest. Nothing is written when roles are declarative-only, since the
 // declarative store holds no writable assignments.
 func (as *roleAssignmentService) AddAssigneeToExistingRoles(
-	ctx context.Context, assignment RoleAssignment, roleIDs []string,
+	ctx context.Context, assignment tidrole.RoleAssignment, roleIDs []string,
 ) *tidcommon.ServiceError {
 	if len(roleIDs) == 0 || isDeclarativeModeEnabled() {
 		return nil
 	}
-	ouIDs, _, svcErr := as.assignmentsByOU(ctx, []RoleAssignment{assignment})
+	ouIDs, _, svcErr := as.assignmentsByOU(ctx, []tidrole.RoleAssignment{assignment})
 	if svcErr != nil {
 		return svcErr
 	}
@@ -712,7 +725,7 @@ func (as *roleAssignmentService) AddAssigneeToExistingRoles(
 	}
 	// The unit is already resolved, so the write doesn't look the assignee up again.
 	assignment.OUID = ouIDs[0]
-	return as.AddAssigneesToRoles(ctx, []RoleAssignment{assignment}, assignable)
+	return as.AddAssigneesToRoles(ctx, []tidrole.RoleAssignment{assignment}, assignable)
 }
 
 // FilterRolesAssignableInOU returns the roles in roleIDs that still exist and can be assigned in the
@@ -770,8 +783,8 @@ func (as *roleAssignmentService) IsDeclarativeOnly() bool {
 // Unlike the previous role service implementation, this allows modifying assignments for
 // both mutable and declarative (file-backed) roles.
 func (as *roleAssignmentService) prepareAssignments(
-	ctx context.Context, id, ouID string, assignments []RoleAssignment, adding, checkCaller bool,
-) ([]RoleAssignment, *tidcommon.ServiceError) {
+	ctx context.Context, id, ouID string, assignments []tidrole.RoleAssignment, adding, checkCaller bool,
+) ([]tidrole.RoleAssignment, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, assignmentLoggerComponentName))
 
 	if id == "" {
@@ -853,7 +866,7 @@ func (as *roleAssignmentService) requireAssignableInOU(
 // ListAssignableRoles lists the roles the caller may assign in the organization unit.
 func (as *roleAssignmentService) ListAssignableRoles(
 	ctx context.Context, ouID string,
-) ([]Role, *tidcommon.ServiceError) {
+) ([]tidrole.Role, *tidcommon.ServiceError) {
 	// A caller who may not change role assignments in the unit may assign none there.
 	if svcErr := checkRoleAccess(ctx, as.authzService, as.logger, security.ActionUpdateRole, ouID); svcErr != nil {
 		if svcErr.Type == tidcommon.ServerErrorType {
@@ -865,7 +878,7 @@ func (as *roleAssignmentService) ListAssignableRoles(
 	if err != nil {
 		return nil, as.listError(ctx, ouID, err)
 	}
-	var roles []Role
+	var roles []tidrole.Role
 	if ownedCount > 0 {
 		if roles, err = as.roleStore.GetRoleListByOUID(ctx, ouID, ownedCount, 0); err != nil {
 			return nil, as.listError(ctx, ouID, err)
@@ -905,7 +918,7 @@ func (as *roleAssignmentService) ListAssignableRoles(
 	if svcErr != nil {
 		return nil, svcErr
 	}
-	assignable := make([]Role, 0, len(grantable))
+	assignable := make([]tidrole.Role, 0, len(grantable))
 	for _, r := range roles {
 		if slices.Contains(grantable, r.ID) {
 			assignable = append(assignable, r)
@@ -925,7 +938,7 @@ func (as *roleAssignmentService) listError(ctx context.Context, ouID string, err
 
 // requireDirectRemoval refuses a removal naming an assignee who holds the role in the unit only through a mandate.
 func (as *roleAssignmentService) requireDirectRemoval(
-	ctx context.Context, id string, normalized []RoleAssignment, direct map[string]bool,
+	ctx context.Context, id string, normalized []tidrole.RoleAssignment, direct map[string]bool,
 ) *tidcommon.ServiceError {
 	ouID := normalized[0].OUID
 	mandated, svcErr := as.mandatedAssignments(ctx, id, ouID)
@@ -941,14 +954,14 @@ func (as *roleAssignmentService) requireDirectRemoval(
 }
 
 // mandatesAssignee reports whether the mandated assignments include the assignee, named by ID as removals name it.
-func mandatesAssignee(mandated []RoleAssignment, assigneeID string) bool {
-	return slices.ContainsFunc(mandated, func(m RoleAssignment) bool { return m.ID == assigneeID })
+func mandatesAssignee(mandated []tidrole.RoleAssignment, assigneeID string) bool {
+	return slices.ContainsFunc(mandated, func(m tidrole.RoleAssignment) bool { return m.ID == assigneeID })
 }
 
 // mandatedAssignments lists the assignments sharing policies mandate for the role in the organization unit.
 func (as *roleAssignmentService) mandatedAssignments(
 	ctx context.Context, id, ouID string,
-) ([]RoleAssignment, *tidcommon.ServiceError) {
+) ([]tidrole.RoleAssignment, *tidcommon.ServiceError) {
 	mandated, err := as.roleStore.ListMandatedAssignmentsForRole(ctx, id, ouID)
 	if err != nil {
 		as.logger.Error(ctx, "Failed to list the mandated assignments of the role", log.String("id", id),
@@ -961,7 +974,7 @@ func (as *roleAssignmentService) mandatedAssignments(
 // directAssignees returns which of the named assignees hold a direct assignment of the role in the
 // organization unit the assignments are removed from.
 func (as *roleAssignmentService) directAssignees(
-	ctx context.Context, id string, normalized []RoleAssignment,
+	ctx context.Context, id string, normalized []tidrole.RoleAssignment,
 ) (map[string]bool, *tidcommon.ServiceError) {
 	assigneeIDs := make([]string, 0, len(normalized))
 	for _, a := range normalized {
@@ -984,13 +997,13 @@ func (as *roleAssignmentService) directAssignees(
 // validateAssignmentsRequest validates the assignments request.
 // Accepts public types 'user', 'app', 'agent', 'group'.
 func (as *roleAssignmentService) validateAssignmentsRequest(
-	assignments []RoleAssignment) *tidcommon.ServiceError {
+	assignments []tidrole.RoleAssignment) *tidcommon.ServiceError {
 	if len(assignments) == 0 {
 		return &ErrorEmptyAssignments
 	}
 
 	for _, assignment := range assignments {
-		if !assignment.Type.IsEntityType() && assignment.Type != AssigneeTypeGroup {
+		if !assignment.Type.IsEntityType() && assignment.Type != tidrole.AssigneeTypeGroup {
 			return &ErrorInvalidAssigneeType
 		}
 		if assignment.ID == "" {
@@ -1007,7 +1020,7 @@ func (as *roleAssignmentService) validateAssignmentsRequest(
 // cannot be assigned roles.
 func validateAssignmentIDs(
 	ctx context.Context,
-	assignments []RoleAssignment,
+	assignments []tidrole.RoleAssignment,
 	ouID string,
 	isAddingOp bool,
 	entitySvc entity.EntityServiceInterface,
@@ -1017,7 +1030,7 @@ func validateAssignmentIDs(
 ) *tidcommon.ServiceError {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, loggerComponent))
 
-	typeByID := make(map[string]AssigneeType)
+	typeByID := make(map[string]tidrole.AssigneeType)
 	var groupIDs []string
 
 	for _, a := range assignments {
@@ -1026,7 +1039,7 @@ func validateAssignmentIDs(
 				return &ErrorInvalidAssignmentID
 			}
 			typeByID[a.ID] = a.Type
-		} else if a.Type == AssigneeTypeGroup {
+		} else if a.Type == tidrole.AssigneeTypeGroup {
 			groupIDs = append(groupIDs, a.ID)
 		}
 	}
@@ -1051,7 +1064,7 @@ func validateAssignmentIDs(
 
 		for _, e := range entities {
 			claimed := typeByID[e.ID]
-			actual := AssigneeType(e.Category)
+			actual := tidrole.AssigneeType(e.Category)
 			if claimed != actual {
 				logger.Debug(ctx, "Assignment type mismatch", log.String("id", e.ID),
 					log.String("claimed", string(claimed)), log.String("actual", string(actual)))
@@ -1118,17 +1131,17 @@ func isEntitySharedWithOU(
 // resolveAssignments resolves the public types and optionally display names for role assignments.
 func (as *roleAssignmentService) resolveAssignments(
 	ctx context.Context,
-	assignments []RoleAssignment,
+	assignments []tidrole.RoleAssignment,
 	includeDisplay bool,
-) ([]RoleAssignmentWithDisplay, *tidcommon.ServiceError) {
+) ([]tidrole.RoleAssignmentWithDisplay, *tidcommon.ServiceError) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, assignmentLoggerComponentName))
 
 	var entityIDs, groupIDs []string
 	for _, a := range assignments {
 		switch a.Type {
-		case assigneeTypeEntity:
+		case tidrole.AssigneeTypeEntity:
 			entityIDs = append(entityIDs, a.ID)
-		case AssigneeTypeGroup:
+		case tidrole.AssigneeTypeGroup:
 			groupIDs = append(groupIDs, a.ID)
 		}
 	}
@@ -1151,7 +1164,7 @@ func (as *roleAssignmentService) resolveAssignments(
 		}
 	}
 
-	var groupsMap map[string]*group.Group
+	var groupsMap map[string]*tidgroup.Group
 	if includeDisplay && len(groupIDs) > 0 {
 		var svcErr *tidcommon.ServiceError
 		groupsMap, svcErr = as.groupService.GetGroupsByIDs(ctx, groupIDs)
@@ -1161,17 +1174,17 @@ func (as *roleAssignmentService) resolveAssignments(
 	}
 
 	// Build the result slice, skipping orphaned entity assignments.
-	result := make([]RoleAssignmentWithDisplay, 0, len(assignments))
+	result := make([]tidrole.RoleAssignmentWithDisplay, 0, len(assignments))
 	for _, a := range assignments {
-		ra := RoleAssignmentWithDisplay{ID: a.ID, OUID: a.OUID, PolicyID: a.PolicyID}
+		ra := tidrole.RoleAssignmentWithDisplay{ID: a.ID, OUID: a.OUID, PolicyID: a.PolicyID}
 		switch a.Type {
-		case assigneeTypeEntity:
+		case tidrole.AssigneeTypeEntity:
 			e, ok := entityMap[a.ID]
 			if !ok {
 				logger.Warn(ctx, "Skipping orphaned entity assignment", log.String("id", a.ID))
 				continue
 			}
-			ra.Type = AssigneeType(e.Category)
+			ra.Type = tidrole.AssigneeType(e.Category)
 			if includeDisplay {
 				switch e.Category {
 				case providers.EntityCategoryUser, providers.EntityCategoryAgent:
@@ -1180,8 +1193,8 @@ func (as *roleAssignmentService) resolveAssignments(
 					ra.Display = resolveAppDisplay(*e)
 				}
 			}
-		case AssigneeTypeGroup:
-			ra.Type = AssigneeTypeGroup
+		case tidrole.AssigneeTypeGroup:
+			ra.Type = tidrole.AssigneeTypeGroup
 			if includeDisplay {
 				if groupsMap != nil {
 					if g, ok := groupsMap[a.ID]; ok {
@@ -1205,7 +1218,7 @@ func (as *roleAssignmentService) resolveAssignments(
 // GetDirectAssignment returns the assignee's direct assignment of the role in the organization unit, or nil
 // when it holds none there.
 func (as *roleAssignmentService) GetDirectAssignment(ctx context.Context, id, ouID, assigneeID string) (
-	*RoleAssignmentWithDisplay, *tidcommon.ServiceError) {
+	*tidrole.RoleAssignmentWithDisplay, *tidcommon.ServiceError) {
 	if id == "" {
 		return nil, &ErrorMissingRoleID
 	}
@@ -1222,7 +1235,7 @@ func (as *roleAssignmentService) GetDirectAssignment(ctx context.Context, id, ou
 
 // directAssignment returns the role's direct assignment to the assignee, or nil when there is none.
 func (as *roleAssignmentService) directAssignment(ctx context.Context, id, ouID, assigneeID string) (
-	*RoleAssignmentWithDisplay, *tidcommon.ServiceError) {
+	*tidrole.RoleAssignmentWithDisplay, *tidcommon.ServiceError) {
 	assignments, err := as.roleStore.GetDirectAssignments(ctx, id, ouID, []string{assigneeID})
 	if err != nil {
 		as.logger.Error(ctx, "Failed to get the direct assignments of the role", log.String("id", id),
@@ -1253,14 +1266,14 @@ func resolveAppDisplay(e providers.Entity) string {
 }
 
 // normalizeAssignments converts public 'user'/'app'/'agent' types to the internal 'entity' type.
-func normalizeAssignments(assignments []RoleAssignment) []RoleAssignment {
-	normalized := make([]RoleAssignment, len(assignments))
+func normalizeAssignments(assignments []tidrole.RoleAssignment) []tidrole.RoleAssignment {
+	normalized := make([]tidrole.RoleAssignment, len(assignments))
 	for i, a := range assignments {
 		t := a.Type
 		if t.IsEntityType() {
-			t = assigneeTypeEntity
+			t = tidrole.AssigneeTypeEntity
 		}
-		normalized[i] = RoleAssignment{ID: a.ID, Type: t, OUID: a.OUID}
+		normalized[i] = tidrole.RoleAssignment{ID: a.ID, Type: t, OUID: a.OUID}
 	}
 	return normalized
 }
@@ -1284,8 +1297,8 @@ func (as *roleAssignmentService) DeleteAssignmentsInOU(ctx context.Context, id, 
 
 // ApplyMandatedAssignments syncs a policy's mandated rows to desired, regardless of the roles' assignments rule.
 func (as *roleAssignmentService) ApplyMandatedAssignments(ctx context.Context, policyID string,
-	assignee RoleAssignment, desired map[string][]string) ([]sharing.Revocation, *tidcommon.ServiceError) {
-	if svcErr := as.validateAssignmentsRequest([]RoleAssignment{assignee}); svcErr != nil {
+	assignee tidrole.RoleAssignment, desired map[string][]string) ([]tidsharing.Revocation, *tidcommon.ServiceError) {
+	if svcErr := as.validateAssignmentsRequest([]tidrole.RoleAssignment{assignee}); svcErr != nil {
 		return nil, svcErr
 	}
 	wanted := make(map[string][]string, len(desired))
@@ -1302,9 +1315,9 @@ func (as *roleAssignmentService) ApplyMandatedAssignments(ctx context.Context, p
 		return nil, nil
 	}
 
-	normalized := normalizeAssignments([]RoleAssignment{assignee})[0]
+	normalized := normalizeAssignments([]tidrole.RoleAssignment{assignee})[0]
 	var refusal *tidcommon.ServiceError
-	var revocations []sharing.Revocation
+	var revocations []tidsharing.Revocation
 	if err := as.transactioner.Transact(ctx, func(txCtx context.Context) error {
 		for _, ouID := range slices.Sorted(maps.Keys(wanted)) {
 			for _, roleID := range wanted[ouID] {
@@ -1335,7 +1348,7 @@ func (as *roleAssignmentService) ApplyMandatedAssignments(ctx context.Context, p
 
 // RemoveMandatedAssignments removes every assignment a sharing policy mandates.
 func (as *roleAssignmentService) RemoveMandatedAssignments(
-	ctx context.Context, policyID string) ([]sharing.Revocation, *tidcommon.ServiceError) {
+	ctx context.Context, policyID string) ([]tidsharing.Revocation, *tidcommon.ServiceError) {
 	// Roles that load only from resource files hold no mandated assignments.
 	if isDeclarativeModeEnabled() {
 		return nil, nil
@@ -1344,7 +1357,7 @@ func (as *roleAssignmentService) RemoveMandatedAssignments(
 	if err == nil {
 		err = as.roleStore.DeleteMandatedAssignments(ctx, policyID, MandatedFilter{})
 	}
-	var revocations []sharing.Revocation
+	var revocations []tidsharing.Revocation
 	for _, m := range existing {
 		if err != nil {
 			break
@@ -1362,8 +1375,8 @@ func (as *roleAssignmentService) RemoveMandatedAssignments(
 // appendDropRevocation appends the revocation of the role's scopes from the assignee in the organization unit, once
 // a mandate of the role is dropped there, unless the assignee still holds the role there directly or through another
 // mandate. It runs once the mandate is gone, so a change dropping two mandates of the role revokes with the last.
-func (as *roleAssignmentService) appendDropRevocation(ctx context.Context, revocations []sharing.Revocation,
-	roleID, ouID, assigneeID string) ([]sharing.Revocation, error) {
+func (as *roleAssignmentService) appendDropRevocation(ctx context.Context, revocations []tidsharing.Revocation,
+	roleID, ouID, assigneeID string) ([]tidsharing.Revocation, error) {
 	direct, err := as.roleStore.GetDirectAssignments(ctx, roleID, ouID, []string{assigneeID})
 	if err != nil || len(direct) > 0 {
 		return revocations, err
@@ -1372,7 +1385,7 @@ func (as *roleAssignmentService) appendDropRevocation(ctx context.Context, revoc
 	if err != nil || len(mandated) > 0 {
 		return revocations, err
 	}
-	return append(revocations, sharing.Revocation{
+	return append(revocations, tidsharing.Revocation{
 		PreFlow: systemFlowMandateRemovalPre,
 		Inputs: map[string]string{
 			systemFlowInputRole: roleID, systemFlowInputAssignee: assigneeID, systemFlowInputAssignmentOU: ouID,
@@ -1384,7 +1397,7 @@ func (as *roleAssignmentService) appendDropRevocation(ctx context.Context, revoc
 // unit once a sharing policy stops mandating the role there. The sharing change asks for it only when the assignee
 // holds the role there no other way.
 func (as *roleAssignmentService) GetMandateRemovalRevocationTarget(ctx context.Context, id, _, assigneeID string) (
-	*revocation.AccessRevocationTarget, *tidcommon.ServiceError) {
+	*tidrevocation.AccessRevocationTarget, *tidcommon.ServiceError) {
 	role, err := as.roleStore.GetRole(ctx, id)
 	if err != nil {
 		if errors.Is(err, ErrRoleNotFound) {
@@ -1397,8 +1410,8 @@ func (as *roleAssignmentService) GetMandateRemovalRevocationTarget(ctx context.C
 	if svcErr != nil {
 		return nil, svcErr
 	}
-	return &revocation.AccessRevocationTarget{
-		EntityIDs: []string{assigneeID}, Scopes: scopes, AssigneeType: string(AssigneeTypeUser),
+	return &tidrevocation.AccessRevocationTarget{
+		EntityIDs: []string{assigneeID}, Scopes: scopes, AssigneeType: string(tidrole.AssigneeTypeUser),
 	}, nil
 }
 
@@ -1486,8 +1499,8 @@ func (as *roleAssignmentService) requireRoleInOU(ctx context.Context, roleID, ou
 // syncMandatedAssignments rewrites the policy's rows per unit, first refusing a new role the caller may not grant, and
 // returns the revocations the roles it dropped need.
 func (as *roleAssignmentService) syncMandatedAssignments(
-	ctx context.Context, policyID string, assignee RoleAssignment, wanted map[string][]string,
-) ([]sharing.Revocation, *tidcommon.ServiceError, error) {
+	ctx context.Context, policyID string, assignee tidrole.RoleAssignment, wanted map[string][]string,
+) ([]tidsharing.Revocation, *tidcommon.ServiceError, error) {
 	existing, err := as.roleStore.ListMandatedAssignments(ctx, policyID)
 	if err != nil {
 		return nil, nil, err
@@ -1517,7 +1530,7 @@ func (as *roleAssignmentService) syncMandatedAssignments(
 		}
 	}
 
-	var revocations []sharing.Revocation
+	var revocations []tidsharing.Revocation
 	for _, ouID := range ouIDs {
 		toAdd := added[ouID]
 		dropped := slices.DeleteFunc(slices.Clone(held[ouID]), func(r string) bool {
@@ -1548,8 +1561,8 @@ func (as *roleAssignmentService) syncMandatedAssignments(
 // GetResourceDependencies implements resourcedependency.Provider. Role assignments are cleaned up
 // via cascade rather than surfaced as blocking usages, so no dependencies are reported here.
 func (as *roleAssignmentService) GetResourceDependencies(
-	_ context.Context, _, _ string) ([]resourcedependency.ResourceDependency, error) {
-	return []resourcedependency.ResourceDependency{}, nil
+	_ context.Context, _, _ string) ([]tidservices.ResourceDependency, error) {
+	return []tidservices.ResourceDependency{}, nil
 }
 
 // CascadeDeleteDependencies implements resourcedependency.CascadeDeleter. It removes the role
@@ -1557,14 +1570,14 @@ func (as *roleAssignmentService) GetResourceDependencies(
 // principals (stored as entity assignees) are handled; other resource types have no assignments.
 func (as *roleAssignmentService) CascadeDeleteDependencies(
 	ctx context.Context, resourceType, id string) (int, error) {
-	var assigneeType AssigneeType
+	var assigneeType tidrole.AssigneeType
 	switch resourceType {
 	case resourcedependency.ResourceTypeUser,
 		resourcedependency.ResourceTypeApplication,
 		resourcedependency.ResourceTypeAgent:
-		assigneeType = assigneeTypeEntity
+		assigneeType = tidrole.AssigneeTypeEntity
 	case resourcedependency.ResourceTypeGroup:
-		assigneeType = AssigneeTypeGroup
+		assigneeType = tidrole.AssigneeTypeGroup
 	default:
 		return 0, nil
 	}
@@ -1579,7 +1592,7 @@ func (as *roleAssignmentService) CascadeDeleteDependencies(
 // HasGroupRoleAssignments reports whether the group is assigned any role.
 func (as *roleAssignmentService) HasGroupRoleAssignments(
 	ctx context.Context, groupID string) (bool, *tidcommon.ServiceError) {
-	found, err := as.roleStore.HasAssigneeAssignments(ctx, string(AssigneeTypeGroup), groupID)
+	found, err := as.roleStore.HasAssigneeAssignments(ctx, string(tidrole.AssigneeTypeGroup), groupID)
 	if err != nil {
 		as.logger.Error(ctx, "Failed to check the group's role assignments",
 			log.String("groupID", groupID), log.Error(err))
@@ -1599,17 +1612,17 @@ func assignmentFilterQuery(ouID string) string {
 
 // AssignmentKey is how an assignment of a role is named among the entries a control plane deployed to
 // it: the organization unit it is made in, and its assignee's type and id.
-func AssignmentKey(assignment RoleAssignment) string {
+func AssignmentKey(assignment tidrole.RoleAssignment) string {
 	return assignment.OUID + "/" + string(assignment.Type) + "/" + assignment.ID
 }
 
 // ParseAssignmentKey reads an assignment back from its AssignmentKey.
-func ParseAssignmentKey(key string) (RoleAssignment, bool) {
+func ParseAssignmentKey(key string) (tidrole.RoleAssignment, bool) {
 	parts := strings.SplitN(key, "/", 3)
 	if len(parts) != 3 {
-		return RoleAssignment{}, false
+		return tidrole.RoleAssignment{}, false
 	}
-	return RoleAssignment{OUID: parts[0], Type: AssigneeType(parts[1]), ID: parts[2]}, true
+	return tidrole.RoleAssignment{OUID: parts[0], Type: tidrole.AssigneeType(parts[1]), ID: parts[2]}, true
 }
 
 // holdsManagedAssignment reports whether the keys name the assignee's assignment in the organization
@@ -1626,12 +1639,12 @@ func holdsManagedAssignment(keys []string, ouID, assigneeID string) bool {
 // ResolveAssignmentOUs returns the assignments each with the organization unit it is made in: the one
 // it names, or the one owning its assignee when it names none, as AddAssigneesToRoles places it.
 func (as *roleAssignmentService) ResolveAssignmentOUs(
-	ctx context.Context, assignments []RoleAssignment) ([]RoleAssignment, *tidcommon.ServiceError) {
+	ctx context.Context, assignments []tidrole.RoleAssignment) ([]tidrole.RoleAssignment, *tidcommon.ServiceError) {
 	ouIDs, byOU, svcErr := as.assignmentsByOU(ctx, assignments)
 	if svcErr != nil {
 		return nil, svcErr
 	}
-	resolved := make([]RoleAssignment, 0, len(assignments))
+	resolved := make([]tidrole.RoleAssignment, 0, len(assignments))
 	for _, ouID := range ouIDs {
 		for _, a := range byOU[ouID] {
 			a.OUID = ouID
@@ -1645,7 +1658,7 @@ func (as *roleAssignmentService) ResolveAssignmentOUs(
 // the managed import removes it. Each assignment names the organization unit it is made in.
 // Assignments made here stay removable, even on a deployed role.
 func (as *roleAssignmentService) refuseManagedAssignments(ctx context.Context, roleID string,
-	assignments []RoleAssignment, logger *log.Logger) *tidcommon.ServiceError {
+	assignments []tidrole.RoleAssignment, logger *log.Logger) *tidcommon.ServiceError {
 	if as.managed == nil || managedresource.IsManagedImport(ctx) {
 		return nil
 	}
@@ -1665,7 +1678,7 @@ func (as *roleAssignmentService) refuseManagedAssignments(ctx context.Context, r
 
 // markManagedAssignments reports the listed assignments a control plane deployed as read only.
 func (as *roleAssignmentService) markManagedAssignments(
-	ctx context.Context, roleID string, assignments []RoleAssignmentWithDisplay) {
+	ctx context.Context, roleID string, assignments []tidrole.RoleAssignmentWithDisplay) {
 	if as.managed == nil || len(assignments) == 0 {
 		return
 	}

@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/sharing"
@@ -54,7 +55,7 @@ func (rh *roleHandler) HandleRoleListRequest(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	var roleList *RoleList
+	var roleList *tidrole.RoleList
 	if query := r.URL.Query(); query.Has(projectIDQueryParam) {
 		roleList, svcErr = rh.roleService.GetRoleListByProject(
 			ctx, sysutils.SanitizeString(query.Get(projectIDQueryParam)), limit, offset, filters)
@@ -163,7 +164,7 @@ func (rh *roleHandler) HandleRolePutRequest(w http.ResponseWriter, r *http.Reque
 	sanitizedRequest := rh.sanitizeUpdateRoleRequest(updateRequest)
 
 	// Convert HTTP request to service request
-	serviceRequest := RoleUpdateDetail(sanitizedRequest)
+	serviceRequest := tidrole.RoleUpdateDetail(sanitizedRequest)
 
 	serviceRole, svcErr := rh.roleService.UpdateRoleWithPermissions(ctx, id, serviceRequest)
 	if svcErr != nil {
@@ -212,8 +213,10 @@ func (rh *roleHandler) HandleRoleAssignmentsGetRequest(w http.ResponseWriter, r 
 
 	// Parse optional type parameter to filter assignments by assignee type.
 	assigneeType := r.URL.Query().Get("type")
-	if assigneeType != "" && assigneeType != string(AssigneeTypeUser) && assigneeType != string(AssigneeTypeGroup) &&
-		assigneeType != string(AssigneeTypeApp) && assigneeType != string(AssigneeTypeAgent) {
+	if assigneeType != "" && assigneeType != string(tidrole.AssigneeTypeUser) &&
+		assigneeType != string(tidrole.AssigneeTypeGroup) &&
+		assigneeType != string(tidrole.AssigneeTypeApp) &&
+		assigneeType != string(tidrole.AssigneeTypeAgent) {
 		handleError(ctx, w, &ErrorInvalidAssigneeType)
 		return
 	}
@@ -230,7 +233,7 @@ func (rh *roleHandler) HandleRoleAssignmentsGetRequest(w http.ResponseWriter, r 
 		return
 	}
 
-	var serviceResponse *AssignmentList
+	var serviceResponse *tidrole.AssignmentList
 	if assigneeType != "" {
 		serviceResponse, svcErr = rh.assignmentService.GetRoleAssignmentsByType(
 			ctx, id, ouID, limit, offset, includeDisplay, assigneeType)
@@ -369,13 +372,13 @@ func (rh *roleHandler) sanitizeCreateRoleRequest(request *CreateRoleRequest) Cre
 	}
 
 	if request.Permissions != nil {
-		sanitized.Permissions = make([]ResourcePermissions, len(request.Permissions))
+		sanitized.Permissions = make([]tidrole.ResourcePermissions, len(request.Permissions))
 		for i, resPerm := range request.Permissions {
 			sanitizedPerms := make([]string, len(resPerm.Permissions))
 			for j, perm := range resPerm.Permissions {
 				sanitizedPerms[j] = sysutils.SanitizeString(perm)
 			}
-			sanitized.Permissions[i] = ResourcePermissions{
+			sanitized.Permissions[i] = tidrole.ResourcePermissions{
 				ResourceServerID: sysutils.SanitizeString(resPerm.ResourceServerID),
 				Permissions:      sanitizedPerms,
 			}
@@ -405,13 +408,13 @@ func (rh *roleHandler) sanitizeUpdateRoleRequest(request *UpdateRoleRequest) Upd
 	}
 
 	if request.Permissions != nil {
-		sanitized.Permissions = make([]ResourcePermissions, len(request.Permissions))
+		sanitized.Permissions = make([]tidrole.ResourcePermissions, len(request.Permissions))
 		for i, resPerm := range request.Permissions {
 			sanitizedPerms := make([]string, len(resPerm.Permissions))
 			for j, perm := range resPerm.Permissions {
 				sanitizedPerms[j] = sysutils.SanitizeString(perm)
 			}
-			sanitized.Permissions[i] = ResourcePermissions{
+			sanitized.Permissions[i] = tidrole.ResourcePermissions{
 				ResourceServerID: sysutils.SanitizeString(resPerm.ResourceServerID),
 				Permissions:      sanitizedPerms,
 			}
@@ -467,13 +470,13 @@ func parsePaginationParams(query url.Values) (int, int, *tidcommon.ServiceError)
 }
 
 // toRoleCreationDetail converts HTTP CreateRoleRequest to service layer RoleCreationDetail.
-func (rh *roleHandler) toRoleCreationDetail(req CreateRoleRequest) RoleCreationDetail {
-	serviceAssignments := make([]RoleAssignment, len(req.Assignments))
+func (rh *roleHandler) toRoleCreationDetail(req CreateRoleRequest) tidrole.RoleCreationDetail {
+	serviceAssignments := make([]tidrole.RoleAssignment, len(req.Assignments))
 	for i, a := range req.Assignments {
-		serviceAssignments[i] = RoleAssignment{ID: a.ID, Type: a.Type}
+		serviceAssignments[i] = tidrole.RoleAssignment{ID: a.ID, Type: a.Type}
 	}
 
-	return RoleCreationDetail{
+	return tidrole.RoleCreationDetail{
 		Name:        req.Name,
 		Description: req.Description,
 		OUID:        req.OUID,
@@ -484,13 +487,13 @@ func (rh *roleHandler) toRoleCreationDetail(req CreateRoleRequest) RoleCreationD
 }
 
 // toHTTPRole converts service layer RoleWithPermissions to HTTP Role.
-func (rh *roleHandler) toHTTPRoleResponse(role *RoleWithPermissions) *RoleResponse {
+func (rh *roleHandler) toHTTPRoleResponse(role *tidrole.RoleWithPermissions) *RoleResponse {
 	r := RoleResponse(*role)
 	return &r
 }
 
 // toHTTPCreateRoleResponse converts service layer RoleDetails to HTTP CreateRoleResponse.
-func (rh *roleHandler) toHTTPCreateRoleResponse(role *RoleWithPermissionsAndAssignments) *CreateRoleResponse {
+func (rh *roleHandler) toHTTPCreateRoleResponse(role *tidrole.RoleWithPermissionsAndAssignments) *CreateRoleResponse {
 	httpAssignments := make([]AssignmentResponse, len(role.Assignments))
 	for i, sa := range role.Assignments {
 		// A role is created in its owner, so that is where these assignments are made.
@@ -502,7 +505,7 @@ func (rh *roleHandler) toHTTPCreateRoleResponse(role *RoleWithPermissionsAndAssi
 	}
 	permissions := role.Permissions
 	if permissions == nil {
-		permissions = make([]ResourcePermissions, 0)
+		permissions = make([]tidrole.ResourcePermissions, 0)
 	}
 
 	return &CreateRoleResponse{
@@ -518,10 +521,10 @@ func (rh *roleHandler) toHTTPCreateRoleResponse(role *RoleWithPermissionsAndAssi
 }
 
 // toRoleAssignments converts HTTP AssignmentsRequest to service layer RoleAssignments.
-func (rh *roleHandler) toRoleAssignments(req AssignmentsRequest) []RoleAssignment {
-	serviceAssignments := make([]RoleAssignment, len(req.Assignments))
+func (rh *roleHandler) toRoleAssignments(req AssignmentsRequest) []tidrole.RoleAssignment {
+	serviceAssignments := make([]tidrole.RoleAssignment, len(req.Assignments))
 	for i, a := range req.Assignments {
-		serviceAssignments[i] = RoleAssignment{ID: a.ID, Type: a.Type}
+		serviceAssignments[i] = tidrole.RoleAssignment{ID: a.ID, Type: a.Type}
 	}
 	return serviceAssignments
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/config"
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 )
 
@@ -108,7 +109,7 @@ func (s *InitTestSuite) TestDeclarativeModeRejectsCreate() {
 	s.Require().NoError(err)
 
 	svc := newCredentialConfigurationService(fileStore, ouSvc, allowAllAuthz(s.T()), nil, false)
-	_, svcErr := svc.CreateCredentialConfiguration(context.Background(), &CredentialConfigurationDTO{
+	_, svcErr := svc.CreateCredentialConfiguration(context.Background(), &tidcredential.CredentialConfigurationDTO{
 		Handle: "decl-mode-create",
 		OUID:   "ou-1",
 		VCT:    "urn:example:vct",

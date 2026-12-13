@@ -11,6 +11,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/session"
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -64,7 +65,7 @@ func (h *flowExecutionHandler) HandleFlowExecutionRequest(w http.ResponseWriter,
 	ouID := sysutils.SanitizeString(flowR.OUID)
 	flowSecret := sysutils.SanitizeString(r.Header.Get(serverconst.FlowSecretHeaderName))
 	attestationToken := sysutils.SanitizeString(r.Header.Get(serverconst.AttestationTokenHeaderName))
-	sessionData := make([]SessionData, 0, len(flowR.SessionData))
+	sessionData := make([]tidflowexec.SessionData, 0, len(flowR.SessionData))
 	for _, entry := range flowR.SessionData {
 		flowIdentifier := sysutils.SanitizeString(entry.FlowIdentifier)
 		sessionHandle := sysutils.SanitizeString(entry.SessionHandle)
@@ -72,7 +73,10 @@ func (h *flowExecutionHandler) HandleFlowExecutionRequest(w http.ResponseWriter,
 			sysutils.WriteErrorResponse(r.Context(), w, http.StatusBadRequest, APIErrorInvalidSessionData)
 			return
 		}
-		sessionData = append(sessionData, SessionData{FlowIdentifier: flowIdentifier, SessionHandle: sessionHandle})
+		sessionData = append(
+			sessionData,
+			tidflowexec.SessionData{FlowIdentifier: flowIdentifier, SessionHandle: sessionHandle},
+		)
 	}
 
 	// An organization unit is named only to start a sign-in; a flow selected by ID is an administration flow.
@@ -109,7 +113,7 @@ func (h *flowExecutionHandler) HandleFlowExecutionRequest(w http.ResponseWriter,
 		QueryParams: sysutils.FilterSensitiveQueryParams(r.URL.Query()),
 	})
 
-	var flowStep *FlowStep
+	var flowStep *tidflowexec.FlowStep
 	var flowErr *tidcommon.ServiceError
 	if flowID != "" {
 		flowStep, flowErr = h.flowExecService.ExecuteByID(
@@ -176,13 +180,13 @@ func (h *flowExecutionHandler) HandleFlowExecutionRequest(w http.ResponseWriter,
 // OAuth callback so the failure reaches the waiting authorization request.
 type flowErrorResponse struct {
 	apierror.ErrorResponse
-	ErrorAssertion string    `json:"errorAssertion,omitempty"`
-	Data           *FlowData `json:"data,omitempty"`
+	ErrorAssertion string                `json:"errorAssertion,omitempty"`
+	Data           *tidflowexec.FlowData `json:"data,omitempty"`
 }
 
 // handleFlowError handles errors that occur during flow execution as an API error response.
 func handleFlowError(ctx context.Context, w http.ResponseWriter, flowErr *tidcommon.ServiceError,
-	flowStep *FlowStep) {
+	flowStep *tidflowexec.FlowStep) {
 	errResp := apierror.ErrorResponse{
 		Code:        flowErr.Code,
 		Message:     flowErr.Error,

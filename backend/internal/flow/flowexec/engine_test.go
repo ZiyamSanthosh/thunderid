@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	tidflow "github.com/thunder-id/thunderid/pkg/thunderid/services/flow"
+	tidflowexec "github.com/thunder-id/thunderid/pkg/thunderid/services/flowexec"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
@@ -286,8 +288,8 @@ func (s *EngineTestSuite) TestResolveStepForRedirection_WithAdditionalData() {
 		RedirectURL: "https://example.com/auth",
 	}
 
-	flowStep := &FlowStep{
-		Data: FlowData{},
+	flowStep := &tidflowexec.FlowStep{
+		Data: tidflowexec.FlowData{},
 	}
 
 	err := fe.resolveStepForRedirection(ctx, nodeResp, flowStep)
@@ -308,8 +310,8 @@ func (s *EngineTestSuite) TestResolveStepForRedirection_NoAdditionalData() {
 		RedirectURL: "https://example.com/auth",
 	}
 
-	flowStep := &FlowStep{
-		Data: FlowData{},
+	flowStep := &tidflowexec.FlowStep{
+		Data: tidflowexec.FlowData{},
 	}
 
 	err := fe.resolveStepForRedirection(ctx, nodeResp, flowStep)
@@ -322,7 +324,7 @@ func (s *EngineTestSuite) TestResolveStepForRedirection_NoAdditionalData() {
 func (s *EngineTestSuite) TestResolveStepForRedirection_NilNodeResponse() {
 	fe := &flowEngine{}
 	ctx := &EngineContext{}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 
 	err := fe.resolveStepForRedirection(ctx, nil, flowStep)
 
@@ -336,7 +338,7 @@ func (s *EngineTestSuite) TestResolveStepForRedirection_EmptyRedirectURL() {
 	nodeResp := &common.NodeResponse{
 		RedirectURL: "",
 	}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 
 	err := fe.resolveStepForRedirection(ctx, nodeResp, flowStep)
 
@@ -359,8 +361,8 @@ func (s *EngineTestSuite) TestResolveStepDetailsForPrompt_WithAdditionalData() {
 		},
 	}
 
-	flowStep := &FlowStep{
-		Data: FlowData{},
+	flowStep := &tidflowexec.FlowStep{
+		Data: tidflowexec.FlowData{},
 	}
 
 	err := fe.resolveStepDetailsForPrompt(ctx, nodeResp, flowStep)
@@ -376,13 +378,13 @@ func (s *EngineTestSuite) TestResolveStepDetailsForPrompt_WithActions() {
 	ctx := &EngineContext{}
 
 	nodeResp := &common.NodeResponse{
-		Actions: []common.Action{
+		Actions: []tidflow.Action{
 			{Ref: "submit-action", NextNode: "next-node"},
 		},
 	}
 
-	flowStep := &FlowStep{
-		Data: FlowData{},
+	flowStep := &tidflowexec.FlowStep{
+		Data: tidflowexec.FlowData{},
 	}
 
 	err := fe.resolveStepDetailsForPrompt(ctx, nodeResp, flowStep)
@@ -395,7 +397,7 @@ func (s *EngineTestSuite) TestResolveStepDetailsForPrompt_WithActions() {
 func (s *EngineTestSuite) TestResolveStepDetailsForPrompt_NilNodeResponse() {
 	fe := &flowEngine{}
 	ctx := &EngineContext{}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 
 	err := fe.resolveStepDetailsForPrompt(ctx, nil, flowStep)
 
@@ -407,7 +409,7 @@ func (s *EngineTestSuite) TestResolveStepDetailsForPrompt_NoInputsOrActions() {
 	fe := &flowEngine{}
 	ctx := &EngineContext{}
 	nodeResp := &common.NodeResponse{}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 
 	err := fe.resolveStepDetailsForPrompt(ctx, nodeResp, flowStep)
 
@@ -609,8 +611,8 @@ func (s *EngineTestSuite) TestResolveStepForRedirection_WithInputs() {
 		},
 	}
 
-	flowStep := &FlowStep{
-		Data: FlowData{},
+	flowStep := &tidflowexec.FlowStep{
+		Data: tidflowexec.FlowData{},
 	}
 
 	err := fe.resolveStepForRedirection(ctx, nodeResp, flowStep)
@@ -619,7 +621,7 @@ func (s *EngineTestSuite) TestResolveStepForRedirection_WithInputs() {
 	s.Len(flowStep.Data.Inputs, 1)
 	s.Equal("code", flowStep.Data.Inputs[0].Identifier)
 	s.Equal(providers.FlowStatusIncomplete, flowStep.Status)
-	s.Equal(common.StepTypeRedirection, flowStep.Type)
+	s.Equal(tidflow.StepTypeRedirection, flowStep.Type)
 }
 
 func (s *EngineTestSuite) TestResolveStepForRedirection_AppendsInputs() {
@@ -634,8 +636,8 @@ func (s *EngineTestSuite) TestResolveStepForRedirection_AppendsInputs() {
 		},
 	}
 
-	flowStep := &FlowStep{
-		Data: FlowData{
+	flowStep := &tidflowexec.FlowStep{
+		Data: tidflowexec.FlowData{
 			Inputs: []providers.Input{
 				{Identifier: "state", Type: "string", Required: true},
 			},
@@ -808,8 +810,8 @@ func (s *EngineTestSuite) TestResolveStepDetailsForPrompt_WithMeta() {
 		},
 	}
 
-	flowStep := &FlowStep{
-		Data: FlowData{},
+	flowStep := &tidflowexec.FlowStep{
+		Data: tidflowexec.FlowData{},
 	}
 
 	err := fe.resolveStepDetailsForPrompt(ctx, nodeResp, flowStep)
@@ -840,8 +842,8 @@ func (s *EngineTestSuite) TestResolveStepDetailsForPrompt_WithError() {
 		},
 	}
 
-	flowStep := &FlowStep{
-		Data: FlowData{},
+	flowStep := &tidflowexec.FlowStep{
+		Data: tidflowexec.FlowData{},
 	}
 
 	err := fe.resolveStepDetailsForPrompt(ctx, nodeResp, flowStep)
@@ -851,7 +853,7 @@ func (s *EngineTestSuite) TestResolveStepDetailsForPrompt_WithError() {
 	s.Equal("FET-1008", flowStep.Error.Code)
 	s.Equal("Invalid OTP provided", flowStep.Error.Error.DefaultValue)
 	s.Equal(providers.FlowStatusIncomplete, flowStep.Status)
-	s.Equal(common.StepTypeView, flowStep.Type)
+	s.Equal(tidflow.StepTypeView, flowStep.Type)
 }
 
 func (s *EngineTestSuite) TestResolveStepDetailsForPrompt_AppendsInputs() {
@@ -865,8 +867,8 @@ func (s *EngineTestSuite) TestResolveStepDetailsForPrompt_AppendsInputs() {
 		},
 	}
 
-	flowStep := &FlowStep{
-		Data: FlowData{
+	flowStep := &tidflowexec.FlowStep{
+		Data: tidflowexec.FlowData{
 			Inputs: []providers.Input{
 				{Identifier: "username", Type: "string", Required: true},
 			},
@@ -885,14 +887,14 @@ func (s *EngineTestSuite) TestResolveStepDetailsForPrompt_ExistingActions() {
 	ctx := &EngineContext{}
 
 	nodeResp := &common.NodeResponse{
-		Actions: []common.Action{
+		Actions: []tidflow.Action{
 			{Ref: "submit-action"},
 		},
 	}
 
-	flowStep := &FlowStep{
-		Data: FlowData{
-			Actions: []common.Action{
+	flowStep := &tidflowexec.FlowStep{
+		Data: tidflowexec.FlowData{
+			Actions: []tidflow.Action{
 				{Ref: "existing-action"},
 			},
 		},
@@ -1088,7 +1090,7 @@ func (s *EngineTestSuite) interceptorUnit(name string, scope providers.Intercept
 }
 
 // dropUnusedInputsAtPause drops the unused inputs the way the engine does when the flow pauses on flowStep.
-func dropUnusedInputsAtPause(ctx *EngineContext, flowStep *FlowStep) {
+func dropUnusedInputsAtPause(ctx *EngineContext, flowStep *tidflowexec.FlowStep) {
 	fe := &flowEngine{logger: log.GetLogger()}
 	fe.dropUnusedInputs(ctx, fe.pausedStepInputs(ctx, flowStep))
 }
@@ -1123,8 +1125,8 @@ func (s *EngineTestSuite) TestDropUnusedInputs_KeepsInputsThePausedStepAsksFor()
 			"username": "alice", "password": "secret", "given_name": "Alice", "nickname": "al"},
 		additionalInputs: submitted("password", "given_name", "nickname"),
 	}
-	flowStep := &FlowStep{Type: common.StepTypeView,
-		Data: FlowData{Inputs: []providers.Input{{Identifier: "given_name", Type: "TEXT_INPUT"}}}}
+	flowStep := &tidflowexec.FlowStep{Type: tidflow.StepTypeView,
+		Data: tidflowexec.FlowData{Inputs: []providers.Input{{Identifier: "given_name", Type: "TEXT_INPUT"}}}}
 
 	dropUnusedInputsAtPause(ctx, flowStep)
 
@@ -1148,7 +1150,7 @@ func (s *EngineTestSuite) TestDropUnusedInputs_KeepsApplicableInterceptorInputs(
 		additionalInputs: submitted("captcha_token", "other_node_input", "email"),
 	}
 
-	dropUnusedInputsAtPause(ctx, &FlowStep{Type: common.StepTypeView})
+	dropUnusedInputsAtPause(ctx, &tidflowexec.FlowStep{Type: tidflow.StepTypeView})
 
 	s.Equal(map[string]string{"captcha_token": "c", "email": "a@example.com"}, ctx.UserInputs)
 }
@@ -1169,7 +1171,7 @@ func (s *EngineTestSuite) TestDropUnusedInputs_DropsInputsNoNodeUsed() {
 	}
 	ran(ctx, identifyNode)
 
-	dropUnusedInputsAtPause(ctx, &FlowStep{Type: common.StepTypeView})
+	dropUnusedInputsAtPause(ctx, &tidflowexec.FlowStep{Type: tidflow.StepTypeView})
 
 	s.Equal(map[string]string{"username": "alice", "given_name": "Alice"}, ctx.UserInputs)
 }
@@ -1189,7 +1191,7 @@ func (s *EngineTestSuite) TestDropUnusedInputs_PromptThatRanCountsOnlyConsumedIn
 	}
 	ran(ctx, signInPrompt)
 
-	dropUnusedInputsAtPause(ctx, &FlowStep{Type: common.StepTypeView})
+	dropUnusedInputsAtPause(ctx, &tidflowexec.FlowStep{Type: tidflow.StepTypeView})
 
 	s.Equal(map[string]string{"username": "alice"}, ctx.UserInputs)
 }
@@ -1219,11 +1221,11 @@ func (s *EngineTestSuite) TestDropUnusedInputs_SkippedNodeDoesNotKeepItsInputs()
 		ExecutionHistory: map[string]*providers.NodeExecutionRecord{},
 	}
 
-	nextNode, exit, svcErr := fe.executeNodePackage(ctx, skippedNode, &FlowStep{}, 0)
+	nextNode, exit, svcErr := fe.executeNodePackage(ctx, skippedNode, &tidflowexec.FlowStep{}, 0)
 	s.Require().Nil(svcErr)
 	s.Require().False(exit)
 	s.Require().Equal(otpPrompt, nextNode)
-	dropUnusedInputsAtPause(ctx, &FlowStep{Type: common.StepTypeView})
+	dropUnusedInputsAtPause(ctx, &tidflowexec.FlowStep{Type: tidflow.StepTypeView})
 
 	s.Empty(ctx.UserInputs)
 }
@@ -1244,7 +1246,7 @@ func (s *EngineTestSuite) TestDropUnusedInputs_KeepsInputsOfACallingFlowNode() {
 	}
 	ran(ctx, callerNode)
 
-	dropUnusedInputsAtPause(ctx, &FlowStep{Type: common.StepTypeView})
+	dropUnusedInputsAtPause(ctx, &tidflowexec.FlowStep{Type: tidflow.StepTypeView})
 
 	s.Equal(map[string]string{"username": "alice"}, ctx.UserInputs)
 }
@@ -1264,7 +1266,7 @@ func (s *EngineTestSuite) TestDropUnusedInputs_KeepsAuthorizationParams() {
 			"nickname"),
 	}
 
-	dropUnusedInputsAtPause(ctx, &FlowStep{Type: common.StepTypeView})
+	dropUnusedInputsAtPause(ctx, &tidflowexec.FlowStep{Type: tidflow.StepTypeView})
 
 	s.Equal(map[string]string{common.RuntimeKeyRequestedPermissions: "read",
 		common.RuntimeKeyResourceServerIdentifier: "docs"}, ctx.UserInputs)
@@ -1288,7 +1290,7 @@ func (s *EngineTestSuite) TestDropUnusedInputs_RedirectionKeepsOnlyDeclaredInput
 		additionalInputs: submitted("code", "password"),
 	}
 
-	dropUnusedInputsAtPause(ctx, &FlowStep{Type: common.StepTypeRedirection})
+	dropUnusedInputsAtPause(ctx, &tidflowexec.FlowStep{Type: tidflow.StepTypeRedirection})
 
 	s.Equal(map[string]string{"code": "c"}, ctx.UserInputs)
 }
@@ -1298,19 +1300,19 @@ func (s *EngineTestSuite) TestRecordRequestedInputs() {
 	tests := []struct {
 		name     string
 		flowType providers.FlowType
-		stepType common.FlowStepType
+		stepType tidflow.FlowStepType
 		expected map[string]struct{}
 	}{
-		{"recovery records the paused step's inputs", providers.FlowTypeRecovery, common.StepTypeView, requested},
+		{"recovery records the paused step's inputs", providers.FlowTypeRecovery, tidflow.StepTypeView, requested},
 		{"authentication records the paused step's inputs", providers.FlowTypeAuthentication,
-			common.StepTypeView, requested},
-		{"a redirection is not limited", providers.FlowTypeRegistration, common.StepTypeRedirection, nil},
+			tidflow.StepTypeView, requested},
+		{"a redirection is not limited", providers.FlowTypeRegistration, tidflow.StepTypeRedirection, nil},
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			ctx := &EngineContext{FlowType: tt.flowType, requestedInputs: map[string]struct{}{"email": {}}}
 
-			(&flowEngine{}).recordRequestedInputs(ctx, &FlowStep{Type: tt.stepType}, requested)
+			(&flowEngine{}).recordRequestedInputs(ctx, &tidflowexec.FlowStep{Type: tt.stepType}, requested)
 
 			s.Equal(tt.expected, ctx.requestedInputs)
 		})
@@ -1332,7 +1334,7 @@ func (s *EngineTestSuite) TestRecordRequestedInputs_TakesCallingFlowInterceptorI
 		})}},
 	}
 
-	(&flowEngine{}).recordRequestedInputs(ctx, &FlowStep{Type: common.StepTypeView},
+	(&flowEngine{}).recordRequestedInputs(ctx, &tidflowexec.FlowStep{Type: tidflow.StepTypeView},
 		map[string]struct{}{"otp": {}})
 
 	s.Equal(map[string]struct{}{"captcha_token": {}, "exit_token": {}, "otp": {}}, ctx.requestedInputs)
@@ -1349,7 +1351,7 @@ func (s *EngineTestSuite) TestRecordRequestedInputs_TakesNodeInterceptorInputs()
 		}),
 	}
 
-	(&flowEngine{}).recordRequestedInputs(ctx, &FlowStep{Type: common.StepTypeView},
+	(&flowEngine{}).recordRequestedInputs(ctx, &tidflowexec.FlowStep{Type: tidflow.StepTypeView},
 		map[string]struct{}{"password": {}})
 
 	s.Equal(map[string]struct{}{"captcha_token": {}, "password": {}}, ctx.requestedInputs)
@@ -1410,7 +1412,7 @@ func (s *EngineTestSuite) TestDropUnusedInputs_NodeInterceptorInputCountsWhenCon
 			}
 			ran(ctx, signInPrompt)
 
-			dropUnusedInputsAtPause(ctx, &FlowStep{Type: common.StepTypeView})
+			dropUnusedInputsAtPause(ctx, &tidflowexec.FlowStep{Type: tidflow.StepTypeView})
 
 			s.Equal(tt.expected, ctx.UserInputs)
 		})
@@ -1423,7 +1425,7 @@ func (s *EngineTestSuite) TestDropUnusedInputs_NothingSubmittedKeepsInputs() {
 		UserInputs: map[string]string{"email": "alice@example.com"},
 	}
 
-	dropUnusedInputsAtPause(ctx, &FlowStep{Type: common.StepTypeView})
+	dropUnusedInputsAtPause(ctx, &tidflowexec.FlowStep{Type: tidflow.StepTypeView})
 
 	s.Equal(map[string]string{"email": "alice@example.com"}, ctx.UserInputs)
 }
@@ -1446,7 +1448,7 @@ func (s *EngineTestSuite) TestDropUnusedInputs_KeepsExecutorDefaultInputs() {
 		additionalInputs: submitted("inviteToken", "password"),
 	}
 
-	dropUnusedInputsAtPause(ctx, &FlowStep{Type: common.StepTypeView})
+	dropUnusedInputsAtPause(ctx, &tidflowexec.FlowStep{Type: tidflow.StepTypeView})
 
 	s.Equal(map[string]string{"inviteToken": "t"}, ctx.UserInputs)
 }
@@ -1468,7 +1470,7 @@ func (s *EngineTestSuite) TestDropUnusedInputs_NodeWithoutExecutorKeepsDeclaredI
 		additionalInputs: submitted("inviteToken", "password"),
 	}
 
-	dropUnusedInputsAtPause(ctx, &FlowStep{Type: common.StepTypeView})
+	dropUnusedInputsAtPause(ctx, &tidflowexec.FlowStep{Type: tidflow.StepTypeView})
 
 	s.Equal(map[string]string{"inviteToken": "t"}, ctx.UserInputs)
 }
@@ -1756,8 +1758,8 @@ func (s *EngineTestSuite) TestHandleDisplayOnlyPromptResponse_ForwardToNextNode(
 		AdditionalData: map[string]string{"ctx_key": "ctx_value"},
 	}
 
-	flowStep := &FlowStep{
-		Data: FlowData{},
+	flowStep := &tidflowexec.FlowStep{
+		Data: tidflowexec.FlowData{},
 	}
 
 	nodeResp := &common.NodeResponse{
@@ -1772,7 +1774,7 @@ func (s *EngineTestSuite) TestHandleDisplayOnlyPromptResponse_ForwardToNextNode(
 	s.False(complete)
 	s.Nil(nextNode)
 	s.Equal(providers.FlowStatusIncomplete, flowStep.Status)
-	s.Equal(common.StepTypeView, flowStep.Type)
+	s.Equal(tidflow.StepTypeView, flowStep.Type)
 	s.Equal(map[string]interface{}{"components": []interface{}{}}, flowStep.Data.Meta)
 	s.Contains(flowStep.Data.AdditionalData, "ctx_key")
 	s.Contains(flowStep.Data.AdditionalData, "msg_key")
@@ -1803,8 +1805,8 @@ func (s *EngineTestSuite) TestHandleDisplayOnlyPromptResponse_ForwardToEndNode()
 		AdditionalData: map[string]string{"key": "value"},
 	}
 
-	flowStep := &FlowStep{
-		Data: FlowData{},
+	flowStep := &tidflowexec.FlowStep{
+		Data: tidflowexec.FlowData{},
 	}
 
 	nodeResp := &common.NodeResponse{
@@ -1837,7 +1839,7 @@ func (s *EngineTestSuite) TestHandleDisplayOnlyPromptResponse_DeviceGrantPromptC
 	graph := coremock.NewGraphInterfaceMock(t)
 	graph.On("GetNode", "end").Return(end, true)
 	ctx := &EngineContext{CurrentNode: prompt, Graph: graph, FlowType: providers.FlowTypeDeviceGrant}
-	step := &FlowStep{Data: FlowData{}}
+	step := &tidflowexec.FlowStep{Data: tidflowexec.FlowData{}}
 	meta := map[string]interface{}{"components": []interface{}{"failure message"}}
 
 	next, continueExecution, err := (&flowEngine{}).handleDisplayOnlyPromptResponse(ctx,
@@ -1906,8 +1908,8 @@ func (s *EngineTestSuite) TestHandleDisplayOnlyPromptResponse_MergesAdditionalDa
 		AdditionalData: map[string]string{"existing_key": "existing_value"},
 	}
 
-	flowStep := &FlowStep{
-		Data: FlowData{
+	flowStep := &tidflowexec.FlowStep{
+		Data: tidflowexec.FlowData{
 			AdditionalData: map[string]string{"flow_key": "flow_value"},
 		},
 	}
@@ -2068,7 +2070,7 @@ func (s *EngineTestSuite) TestHandleDisplayOnlyPromptResponse_ForwardToNextNode_
 
 	_, complete, err := fe.handleDisplayOnlyPromptResponse(ctx, &common.NodeResponse{
 		Status: common.NodeStatusComplete,
-	}, &FlowStep{Data: FlowData{}}, nil)
+	}, &tidflowexec.FlowStep{Data: tidflowexec.FlowData{}}, nil)
 
 	s.Nil(err)
 	s.False(complete)
@@ -2100,7 +2102,7 @@ func (s *EngineTestSuite) TestHandleDisplayOnlyPromptResponse_ForwardToNextNode_
 
 	_, complete, err := fe.handleDisplayOnlyPromptResponse(ctx, &common.NodeResponse{
 		Status: common.NodeStatusComplete,
-	}, &FlowStep{Data: FlowData{}}, nil)
+	}, &tidflowexec.FlowStep{Data: tidflowexec.FlowData{}}, nil)
 
 	s.Nil(err)
 	s.False(complete)
@@ -2527,7 +2529,7 @@ func (s *EngineTestSuite) TestHandleCompletedResponse_WithNextNode() {
 
 func (s *EngineTestSuite) TestHandleIncompleteResponse_RedirectionType() {
 	fe := &flowEngine{logger: log.GetLogger()}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	ctx := &EngineContext{Context: context.Background()}
 	nodeResp := &common.NodeResponse{
 		Status:      common.NodeStatusIncomplete,
@@ -2537,12 +2539,12 @@ func (s *EngineTestSuite) TestHandleIncompleteResponse_RedirectionType() {
 	err := fe.handleIncompleteResponse(ctx, nodeResp, flowStep, log.GetLogger())
 	s.Nil(err)
 	s.Equal(providers.FlowStatusIncomplete, flowStep.Status)
-	s.Equal(common.StepTypeRedirection, flowStep.Type)
+	s.Equal(tidflow.StepTypeRedirection, flowStep.Type)
 }
 
 func (s *EngineTestSuite) TestHandleIncompleteResponse_UnsupportedType() {
 	fe := &flowEngine{logger: log.GetLogger()}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	ctx := &EngineContext{Context: context.Background()}
 	nodeResp := &common.NodeResponse{
 		Status: common.NodeStatusIncomplete,
@@ -2646,7 +2648,7 @@ func (s *EngineTestSuite) TestProcessNodeResponse_EmptyStatus() {
 	fe := &flowEngine{logger: log.GetLogger()}
 	ctx := &EngineContext{Context: context.Background()}
 	nodeResp := &common.NodeResponse{Status: ""}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	_, _, err := fe.processNodeResponse(ctx, nodeResp, flowStep, log.GetLogger())
 	s.NotNil(err)
 }
@@ -2659,7 +2661,7 @@ func (s *EngineTestSuite) TestProcessNodeResponse_FailureStatus() {
 		Status: common.NodeStatusFailure,
 		Error:  svcErr,
 	}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	next, continueExec, err := fe.processNodeResponse(ctx, nodeResp, flowStep, log.GetLogger())
 	s.Nil(err)
 	s.False(continueExec)
@@ -2688,7 +2690,7 @@ func (s *EngineTestSuite) TestProcessNodeResponse_CompleteStatus() {
 		Status:     common.NodeStatusComplete,
 		NextNodeID: "next-node",
 	}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	next, continueExec, err := fe.processNodeResponse(ctx, nodeResp, flowStep, log.GetLogger())
 	s.Nil(err)
 	s.True(continueExec)
@@ -2729,7 +2731,7 @@ func (s *EngineTestSuite) TestProcessNodeResponse_LiftsSessionHandleOntoStep() {
 				CurrentNode: coremock.NewNodeInterfaceMock(t),
 				SSOHandleIn: tc.presented,
 			}
-			flowStep := &FlowStep{}
+			flowStep := &tidflowexec.FlowStep{}
 
 			for _, e := range tc.emitted {
 				engineData := map[string]string{common.RuntimeKeySSOSessionHandle: e.handle}
@@ -2767,7 +2769,7 @@ func (s *EngineTestSuite) TestProcessNodeResponse_IncompleteViewStatus() {
 		Type:        common.NodeResponseTypeRedirection,
 		RedirectURL: "https://example.com",
 	}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	next, continueExec, err := fe.processNodeResponse(ctx, nodeResp, flowStep, log.GetLogger())
 	s.Nil(err)
 	s.False(continueExec)
@@ -2786,7 +2788,7 @@ func (s *EngineTestSuite) TestProcessNodeResponse_UnsupportedStatus() {
 	nodeResp := &common.NodeResponse{
 		Status: "UNKNOWN_STATUS",
 	}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	_, _, err := fe.processNodeResponse(ctx, nodeResp, flowStep, log.GetLogger())
 	s.NotNil(err)
 }
@@ -2954,7 +2956,7 @@ func (s *EngineTestSuite) TestHandleIncompleteResponse_ViewType() {
 		Context:     context.Background(),
 		CurrentNode: mockCurrentNode,
 	}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	nodeResp := &common.NodeResponse{
 		Status: common.NodeStatusIncomplete,
 		Type:   common.NodeResponseTypeView,
@@ -2971,7 +2973,7 @@ func (s *EngineTestSuite) TestHandleIncompleteResponse_ViewType() {
 
 func (s *EngineTestSuite) TestHandleIncompleteResponse_RedirectionError() {
 	fe := &flowEngine{logger: log.GetLogger()}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	ctx := &EngineContext{Context: context.Background()}
 	// Empty RedirectURL will cause resolveStepForRedirection to return an error.
 	nodeResp := &common.NodeResponse{
@@ -2992,7 +2994,7 @@ func (s *EngineTestSuite) TestHandleIncompleteResponse_ViewTypeError() {
 		Context:     context.Background(),
 		CurrentNode: mockCurrentNode,
 	}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	// Empty Inputs and Actions will cause resolveStepDetailsForPrompt to return an error.
 	nodeResp := &common.NodeResponse{
 		Status:  common.NodeStatusIncomplete,
@@ -3045,7 +3047,7 @@ func (s *EngineTestSuite) TestProcessNodeResponse_ForwardStatus() {
 		Status:     common.NodeStatusForward,
 		NextNodeID: "forward-node",
 	}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	next, continueExec, err := fe.processNodeResponse(ctx, nodeResp, flowStep, log.GetLogger())
 	s.Nil(err)
 	s.True(continueExec)
@@ -3172,7 +3174,7 @@ func (s *EngineTestSuite) TestExecuteNodePackage_SkipsNodeWhenShouldExecuteFalse
 		ExecutionHistory: map[string]*providers.NodeExecutionRecord{},
 	}
 
-	nextNode, exit, err := fe.executeNodePackage(ctx, mockNode, &FlowStep{}, 0)
+	nextNode, exit, err := fe.executeNodePackage(ctx, mockNode, &tidflowexec.FlowStep{}, 0)
 
 	s.Nil(nextNode)
 	s.False(exit)
@@ -3208,7 +3210,7 @@ func (s *EngineTestSuite) executeNodePackageCapturingContext(flowType providers.
 	}
 	ctx.RequiredSubjectID = requiredSubjectID
 
-	_, _, err := fe.executeNodePackage(ctx, mockNode, &FlowStep{}, 0)
+	_, _, err := fe.executeNodePackage(ctx, mockNode, &tidflowexec.FlowStep{}, 0)
 	s.Nil(err)
 	s.Require().NotNil(captured)
 	return captured
@@ -3291,7 +3293,7 @@ func (s *EngineTestSuite) TestExecuteNodePackage_CompletesAndReturnsNilNextNode(
 		ExecutionHistory: map[string]*providers.NodeExecutionRecord{},
 	}
 
-	nextNode, exit, err := fe.executeNodePackage(ctx, mockNode, &FlowStep{}, 0)
+	nextNode, exit, err := fe.executeNodePackage(ctx, mockNode, &tidflowexec.FlowStep{}, 0)
 
 	s.Nil(err)
 	s.False(exit)
@@ -3320,7 +3322,7 @@ func (s *EngineTestSuite) TestExecuteNodePackage_NodeExecuteErrorPropagates() {
 		ExecutionHistory: map[string]*providers.NodeExecutionRecord{},
 	}
 
-	nextNode, exit, err := fe.executeNodePackage(ctx, mockNode, &FlowStep{}, 0)
+	nextNode, exit, err := fe.executeNodePackage(ctx, mockNode, &tidflowexec.FlowStep{}, 0)
 
 	s.Nil(nextNode)
 	s.False(exit)
@@ -3385,7 +3387,7 @@ func (s *EngineTestSuite) TestExecuteNodePackage_IncompleteExitClearsNodeScopeBe
 		ExecutionHistory: map[string]*providers.NodeExecutionRecord{},
 	}
 
-	nextNode, exit, err := fe.executeNodePackage(ctx, mockNode, &FlowStep{}, 0)
+	nextNode, exit, err := fe.executeNodePackage(ctx, mockNode, &tidflowexec.FlowStep{}, 0)
 
 	s.Nil(err)
 	s.True(exit, "incomplete node response must signal flow exit")
@@ -3427,7 +3429,7 @@ func (s *EngineTestSuite) TestExecuteNodePackage_BoundSubjectIsReadOnlyForNodes(
 		CurrentNode: mockNode, UserInputs: map[string]string{},
 		ExecutionHistory: map[string]*providers.NodeExecutionRecord{}, boundSubject: "user-1"}
 
-	_, _, err := fe.executeNodePackage(ctx, mockNode, &FlowStep{}, 0)
+	_, _, err := fe.executeNodePackage(ctx, mockNode, &tidflowexec.FlowStep{}, 0)
 
 	s.Nil(err)
 	s.Equal("user-1", seen)
@@ -3743,7 +3745,7 @@ func (s *EngineTestSuite) TestRunInterceptors_RecordsConsumedInputs() {
 		UserInputs:  map[string]string{"captcha_token": "t"},
 	}
 
-	continueExec, err := fe.runInterceptors(providers.InterceptorModePreRequest, ctx, nil, &FlowStep{})
+	continueExec, err := fe.runInterceptors(providers.InterceptorModePreRequest, ctx, nil, &tidflowexec.FlowStep{})
 
 	s.True(continueExec)
 	s.Nil(err)
@@ -3759,7 +3761,7 @@ func (s *EngineTestSuite) TestRunInterceptors_NilGraph() {
 		Graph: nil,
 	}
 
-	continueExec, err := fe.runInterceptors(providers.InterceptorModePreRequest, ctx, nil, &FlowStep{})
+	continueExec, err := fe.runInterceptors(providers.InterceptorModePreRequest, ctx, nil, &tidflowexec.FlowStep{})
 
 	s.True(continueExec)
 	s.Nil(err)
@@ -3804,7 +3806,7 @@ func (s *EngineTestSuite) TestRunInterceptors_PreRequest_Success() {
 			EngineOutputs: map[string]string{"outputKey": "outputValue"},
 		}, nil)
 
-	continueExec, err := fe.runInterceptors(providers.InterceptorModePreRequest, ctx, nil, &FlowStep{})
+	continueExec, err := fe.runInterceptors(providers.InterceptorModePreRequest, ctx, nil, &tidflowexec.FlowStep{})
 
 	s.True(continueExec)
 	s.Nil(err)
@@ -3886,7 +3888,7 @@ func (s *EngineTestSuite) TestRunInterceptors_ReturnsError() {
 				mock.AnythingOfType("*flowexec.InterceptorRunnerContext")).
 				Return((*common.InterceptorResponse)(nil), svcErr)
 
-			continueExec, err := fe.runInterceptors(tc.mode, ctx, nil, &FlowStep{})
+			continueExec, err := fe.runInterceptors(tc.mode, ctx, nil, &tidflowexec.FlowStep{})
 
 			s.False(continueExec)
 			s.NotNil(err)
@@ -3938,7 +3940,12 @@ func (s *EngineTestSuite) TestRunInterceptors_PreNode_UsesProvidedNode() {
 		}).
 		Return(&common.InterceptorResponse{Status: common.InterceptorStatusComplete}, nil)
 
-	continueExec, err := fe.runInterceptors(providers.InterceptorModePreNode, ctx, mockTargetNode, &FlowStep{})
+	continueExec, err := fe.runInterceptors(
+		providers.InterceptorModePreNode,
+		ctx,
+		mockTargetNode,
+		&tidflowexec.FlowStep{},
+	)
 
 	s.True(continueExec)
 	s.Nil(err)
@@ -3986,7 +3993,12 @@ func (s *EngineTestSuite) TestRunInterceptors_PostNode_UsesProvidedNode() {
 		}).
 		Return(&common.InterceptorResponse{Status: common.InterceptorStatusComplete}, nil)
 
-	continueExec, err := fe.runInterceptors(providers.InterceptorModePostNode, ctx, mockTargetNode, &FlowStep{})
+	continueExec, err := fe.runInterceptors(
+		providers.InterceptorModePostNode,
+		ctx,
+		mockTargetNode,
+		&tidflowexec.FlowStep{},
+	)
 
 	s.True(continueExec)
 	s.Nil(err)
@@ -4029,7 +4041,7 @@ func (s *EngineTestSuite) TestRunInterceptors_PostRequest_Success() {
 			EngineOutputs: map[string]string{"challengeToken": "rotated-token"},
 		}, nil)
 
-	continueExec, err := fe.runInterceptors(providers.InterceptorModePostRequest, ctx, nil, &FlowStep{})
+	continueExec, err := fe.runInterceptors(providers.InterceptorModePostRequest, ctx, nil, &tidflowexec.FlowStep{})
 
 	s.True(continueExec)
 	s.Nil(err)
@@ -4069,7 +4081,7 @@ func (s *EngineTestSuite) TestRunInterceptors_NoOutputs_RuntimeDataUnchanged() {
 		mock.AnythingOfType("*flowexec.InterceptorRunnerContext")).
 		Return(&common.InterceptorResponse{Status: common.InterceptorStatusComplete}, nil)
 
-	continueExec, err := fe.runInterceptors(providers.InterceptorModePreRequest, ctx, nil, &FlowStep{})
+	continueExec, err := fe.runInterceptors(providers.InterceptorModePreRequest, ctx, nil, &tidflowexec.FlowStep{})
 
 	s.True(continueExec)
 	s.Nil(err)
@@ -4114,7 +4126,7 @@ func (s *EngineTestSuite) TestRunInterceptors_NilSharedData_InitializesEmptyMap(
 		}).
 		Return(&common.InterceptorResponse{Status: common.InterceptorStatusComplete}, nil)
 
-	continueExec, err := fe.runInterceptors(providers.InterceptorModePreNode, ctx, mockNode, &FlowStep{})
+	continueExec, err := fe.runInterceptors(providers.InterceptorModePreNode, ctx, mockNode, &tidflowexec.FlowStep{})
 
 	s.True(continueExec)
 	s.Nil(err)
@@ -4170,7 +4182,7 @@ func (s *EngineTestSuite) TestRunInterceptors_ClonesContextFields() {
 		}).
 		Return(&common.InterceptorResponse{Status: common.InterceptorStatusComplete}, nil)
 
-	continueExec, err := fe.runInterceptors(providers.InterceptorModePreRequest, ctx, nil, &FlowStep{})
+	continueExec, err := fe.runInterceptors(providers.InterceptorModePreRequest, ctx, nil, &tidflowexec.FlowStep{})
 
 	s.True(continueExec)
 	s.Nil(err)
@@ -4261,7 +4273,7 @@ func (s *EngineTestSuite) TestRunInterceptors_NodeFailure_ReturnsError() {
 				mock.AnythingOfType("*flowexec.InterceptorRunnerContext")).
 				Return((*common.InterceptorResponse)(nil), svcErr)
 
-			continueExec, err := fe.runInterceptors(tc.mode, ctx, mockNode, &FlowStep{})
+			continueExec, err := fe.runInterceptors(tc.mode, ctx, mockNode, &tidflowexec.FlowStep{})
 
 			s.False(continueExec)
 			s.NotNil(err)
@@ -4314,7 +4326,7 @@ func (s *EngineTestSuite) TestRunInterceptors_Failure_NilRuntimeData_NoMergeAtte
 		mock.AnythingOfType("*flowexec.InterceptorRunnerContext")).
 		Return((*common.InterceptorResponse)(nil), svcErr)
 
-	continueExec, err := fe.runInterceptors(providers.InterceptorModePostRequest, ctx, nil, &FlowStep{})
+	continueExec, err := fe.runInterceptors(providers.InterceptorModePostRequest, ctx, nil, &tidflowexec.FlowStep{})
 
 	s.False(continueExec)
 	s.NotNil(err)
@@ -4366,7 +4378,7 @@ func (s *EngineTestSuite) TestRunInterceptors_Failure_PreservesFullErrorDetails(
 		mock.AnythingOfType("*flowexec.InterceptorRunnerContext")).
 		Return((*common.InterceptorResponse)(nil), svcErr)
 
-	continueExec, err := fe.runInterceptors(providers.InterceptorModePreNode, ctx, mockNode, &FlowStep{})
+	continueExec, err := fe.runInterceptors(providers.InterceptorModePreNode, ctx, mockNode, &tidflowexec.FlowStep{})
 
 	s.False(continueExec)
 	s.NotNil(err)
@@ -4432,7 +4444,7 @@ func (s *EngineTestSuite) TestRunInterceptors_Failure_AllModes() {
 				mock.AnythingOfType("*flowexec.InterceptorRunnerContext")).
 				Return((*common.InterceptorResponse)(nil), svcErr)
 
-			continueExec, err := fe.runInterceptors(mode, ctx, mockNode, &FlowStep{})
+			continueExec, err := fe.runInterceptors(mode, ctx, mockNode, &tidflowexec.FlowStep{})
 
 			s.False(continueExec)
 			s.NotNil(err)
@@ -4476,7 +4488,7 @@ func (s *EngineTestSuite) TestRunPostRequestInterceptorsOnExit_Success_Continues
 		RuntimeData: map[string]string{"key": "value"},
 	}
 
-	flowStep := &FlowStep{Status: providers.FlowStatusComplete}
+	flowStep := &tidflowexec.FlowStep{Status: providers.FlowStatusComplete}
 
 	mockInterceptorSvc.On("runInterceptors", providers.InterceptorModePostRequest,
 		mock.AnythingOfType("*flowexec.InterceptorRunnerContext")).
@@ -4535,7 +4547,7 @@ func (s *EngineTestSuite) TestRunPostRequestInterceptorsOnExit_InterceptorError_
 		AppID:       "app-001",
 	}
 
-	flowStep := &FlowStep{Status: providers.FlowStatusIncomplete}
+	flowStep := &tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}
 
 	mockInterceptorSvc.On("runInterceptors", providers.InterceptorModePostRequest,
 		mock.AnythingOfType("*flowexec.InterceptorRunnerContext")).
@@ -4581,7 +4593,7 @@ func (s *EngineTestSuite) TestRunPostRequestInterceptorsOnExit_Incomplete_StopsE
 		Graph:       mockGraph,
 	}
 
-	flowStep := &FlowStep{Status: providers.FlowStatusComplete}
+	flowStep := &tidflowexec.FlowStep{Status: providers.FlowStatusComplete}
 
 	mockInterceptorSvc.On("runInterceptors", providers.InterceptorModePostRequest,
 		mock.AnythingOfType("*flowexec.InterceptorRunnerContext")).
@@ -4643,7 +4655,7 @@ func (s *EngineTestSuite) TestRunPostRequestInterceptorsOnExit_Fail_PublishesFlo
 		AppID:       "app-002",
 	}
 
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 
 	mockInterceptorSvc.On("runInterceptors", providers.InterceptorModePostRequest,
 		mock.AnythingOfType("*flowexec.InterceptorRunnerContext")).
@@ -4696,7 +4708,7 @@ func (s *EngineTestSuite) TestRunPostRequestInterceptorsOnExit_Incomplete_NoEven
 		Graph:       mockGraph,
 	}
 
-	flowStep := &FlowStep{Status: providers.FlowStatusIncomplete}
+	flowStep := &tidflowexec.FlowStep{Status: providers.FlowStatusIncomplete}
 
 	mockInterceptorSvc.On("runInterceptors", providers.InterceptorModePostRequest,
 		mock.AnythingOfType("*flowexec.InterceptorRunnerContext")).
@@ -4744,14 +4756,14 @@ func (s *EngineTestSuite) TestRunPostRequestInterceptorsOnExit_UpdatesFlowStepFi
 		Graph:       mockGraph,
 	}
 
-	flowStep := &FlowStep{Status: providers.FlowStatusComplete}
+	flowStep := &tidflowexec.FlowStep{Status: providers.FlowStatusComplete}
 
 	mockInterceptorSvc.On("runInterceptors", providers.InterceptorModePostRequest,
 		mock.AnythingOfType("*flowexec.InterceptorRunnerContext")).
 		Return(&common.InterceptorResponse{
 			Status:         common.InterceptorStatusComplete,
 			ChallengeToken: "new-challenge-token",
-			FieldErrors: []common.FieldError{
+			FieldErrors: []tidflow.FieldError{
 				{Identifier: "email", Message: "invalid format"},
 			},
 		}, nil)
@@ -4780,7 +4792,7 @@ func (s *EngineTestSuite) TestRunPostRequestInterceptorsOnExit_NilGraph_SkipsInt
 		Graph:       nil,
 	}
 
-	flowStep := &FlowStep{Status: providers.FlowStatusComplete}
+	flowStep := &tidflowexec.FlowStep{Status: providers.FlowStatusComplete}
 
 	continueExec, svcErr := fe.runPostRequestInterceptorsOnExit(ctx, flowStep, 1000)
 
@@ -4821,7 +4833,7 @@ func (s *EngineTestSuite) TestRunPostRequestInterceptorsOnExit_MergesEngineOutpu
 		RuntimeData: map[string]string{"existing": "data"},
 	}
 
-	flowStep := &FlowStep{Status: providers.FlowStatusComplete}
+	flowStep := &tidflowexec.FlowStep{Status: providers.FlowStatusComplete}
 
 	mockInterceptorSvc.On("runInterceptors", providers.InterceptorModePostRequest,
 		mock.AnythingOfType("*flowexec.InterceptorRunnerContext")).
@@ -4871,7 +4883,7 @@ func (s *EngineTestSuite) TestRunPostRequestInterceptorsOnExit_PassesFlowStatusT
 		Graph:       mockGraph,
 	}
 
-	flowStep := &FlowStep{Status: providers.FlowStatusComplete}
+	flowStep := &tidflowexec.FlowStep{Status: providers.FlowStatusComplete}
 
 	mockInterceptorSvc.On("runInterceptors", providers.InterceptorModePostRequest,
 		mock.AnythingOfType("*flowexec.InterceptorRunnerContext")).
@@ -5263,7 +5275,7 @@ func (s *EngineTestSuite) TestHandleCalleeFailure_NoOnFailure() {
 	mockCallNode.On("GetOnFailure").Return("")
 
 	fe := &flowEngine{logger: log.GetLogger()}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 
 	callerErr := &tidcommon.ServiceError{Code: "callee-failed"}
 	nodeResp := &common.NodeResponse{
@@ -5294,7 +5306,7 @@ func (s *EngineTestSuite) TestHandleCalleeFailure_WithOnFailure() {
 	mockCallerGraph.On("GetNode", "failure-node").Return(mockFailureNode, true)
 
 	fe := &flowEngine{logger: log.GetLogger()}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 
 	callerErr := &tidcommon.ServiceError{Code: "callee-failed"}
 	nodeResp := &common.NodeResponse{
@@ -5331,7 +5343,7 @@ func (s *EngineTestSuite) TestHandleCalleeFailure_DeviceGrantRoutesToConfiguredF
 	ctx.pushFrame("call-app")
 	ctx.Graph = coremock.NewGraphInterfaceMock(t)
 	ctx.FlowType = providers.FlowTypeAuthentication
-	step := &FlowStep{}
+	step := &tidflowexec.FlowStep{}
 	denied := &tidcommon.ServiceError{Code: "consent-denied"}
 
 	next, continueExecution, err := (&flowEngine{}).handleCalleeFailure(ctx,
@@ -5349,7 +5361,7 @@ func (s *EngineTestSuite) TestHandleCalleeFailure_CallNodeNotFound() {
 	mockCallerGraph.On("GetNode", "call-node-1").Return(nil, false)
 
 	fe := &flowEngine{logger: log.GetLogger()}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	nodeResp := &common.NodeResponse{Status: common.NodeStatusFailure}
 
 	ctx := &EngineContext{Context: context.Background(), Graph: mockCallerGraph}
@@ -5392,7 +5404,7 @@ func (s *EngineTestSuite) TestHandleCalleeReturn_EmptyOnSuccess() {
 
 func (s *EngineTestSuite) TestHandleCalleeFailure_FrameUnderflow() {
 	fe := &flowEngine{logger: log.GetLogger()}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	nodeResp := &common.NodeResponse{Status: common.NodeStatusFailure}
 	ctx := &EngineContext{Context: context.Background()}
 
@@ -5409,7 +5421,7 @@ func (s *EngineTestSuite) TestHandleCalleeFailure_CallerResumeNodeNotCallNode() 
 	mockCallerGraph.On("GetNode", "call-node-1").Return(mockNonCallNode, true)
 
 	fe := &flowEngine{logger: log.GetLogger()}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	nodeResp := &common.NodeResponse{Status: common.NodeStatusFailure}
 
 	ctx := &EngineContext{Context: context.Background(), Graph: mockCallerGraph}
@@ -5432,7 +5444,7 @@ func (s *EngineTestSuite) TestHandleCalleeFailure_OnFailureNodeNotFound() {
 	mockCallerGraph.On("GetNode", "missing-node").Return(nil, false)
 
 	fe := &flowEngine{logger: log.GetLogger()}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	nodeResp := &common.NodeResponse{Status: common.NodeStatusFailure}
 
 	ctx := &EngineContext{Context: context.Background(), Graph: mockCallerGraph}
@@ -5462,7 +5474,7 @@ func (s *EngineTestSuite) TestProcessNodeResponse_CallStatus_DepthExceeded() {
 		Status:           common.NodeStatusCall,
 		CallTargetFlowID: "target-flow",
 	}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	next, continueExec, svcErr := fe.processNodeResponse(ctx, nodeResp, flowStep, log.GetLogger())
 	s.Nil(next)
 	s.False(continueExec)
@@ -5489,7 +5501,7 @@ func (s *EngineTestSuite) TestProcessNodeResponse_FailureStatus_WithFrameStack()
 		Status: common.NodeStatusFailure,
 		Error:  callerErr,
 	}
-	flowStep := &FlowStep{}
+	flowStep := &tidflowexec.FlowStep{}
 	next, continueExec, svcErr := fe.processNodeResponse(ctx, nodeResp, flowStep, log.GetLogger())
 	s.Nil(svcErr)
 	s.True(continueExec)
@@ -6040,7 +6052,7 @@ func (s *EngineTestSuite) captureStepContext(ctx *EngineContext) context.Context
 	}
 
 	fe := &flowEngine{logger: log.GetLogger()}
-	_, _, _ = fe.executeNodePackage(ctx, node, &FlowStep{}, 0)
+	_, _, _ = fe.executeNodePackage(ctx, node, &tidflowexec.FlowStep{}, 0)
 	s.NotNil(stepCtx)
 	return stepCtx
 }
@@ -6206,12 +6218,12 @@ func (s *EngineTestSuite) callSignIn() *signInCallee {
 }
 
 // end runs the callee's END node after the callee signed the user in with an assertion and a session handle.
-func (c *signInCallee) end(t *testing.T) (core.NodeInterface, bool, *FlowStep, *tidcommon.ServiceError) {
+func (c *signInCallee) end(t *testing.T) (core.NodeInterface, bool, *tidflowexec.FlowStep, *tidcommon.ServiceError) {
 	endNode := coremock.NewNodeInterfaceMock(t)
 	endNode.On("GetType").Return(common.NodeTypeEnd)
 	c.ctx.CurrentNode = endNode
 	c.ctx.Assertion = "callee-assertion"
-	step := &FlowStep{SSOHandleOut: "callee-handle", SSOFlowID: "sign-in-flow"}
+	step := &tidflowexec.FlowStep{SSOHandleOut: "callee-handle", SSOFlowID: "sign-in-flow"}
 	next, cont, svcErr := c.engine.processNodeResponse(c.ctx,
 		&common.NodeResponse{Status: common.NodeStatusComplete}, step, log.GetLogger())
 	return next, cont, step, svcErr
@@ -6303,10 +6315,10 @@ func (s *EngineTestSuite) TestSwitchContextToCallee_SignInCallersOUDoesNotBindAN
 // refuseAtAssertion fails the callee's assertion node with refusal after the callee signed the user in with an
 // assertion and a session handle.
 func (c *signInCallee) refuseAtAssertion(t *testing.T, refusal *tidcommon.ServiceError) (
-	core.NodeInterface, bool, *FlowStep, *tidcommon.ServiceError) {
+	core.NodeInterface, bool, *tidflowexec.FlowStep, *tidcommon.ServiceError) {
 	c.ctx.CurrentNode = coremock.NewNodeInterfaceMock(t)
 	c.ctx.Assertion = "callee-assertion"
-	step := &FlowStep{SSOHandleOut: "callee-handle", SSOFlowID: "sign-in-flow"}
+	step := &tidflowexec.FlowStep{SSOHandleOut: "callee-handle", SSOFlowID: "sign-in-flow"}
 	next, cont, svcErr := c.engine.processNodeResponse(c.ctx,
 		&common.NodeResponse{Status: common.NodeStatusFailure, Error: refusal}, step, log.GetLogger())
 	return next, cont, step, svcErr
@@ -6356,7 +6368,7 @@ func (s *EngineTestSuite) TestProcessNodeResponse_RefusedSignInDropsItsUserAndSe
 				CurrentNode:   sessionNode,
 				AuthUser:      signedInAuthUser(),
 			}
-			step := &FlowStep{}
+			step := &tidflowexec.FlowStep{}
 
 			next, cont, svcErr := fe.processNodeResponse(ctx, &common.NodeResponse{
 				Status:     common.NodeStatusComplete,

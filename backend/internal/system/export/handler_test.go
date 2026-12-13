@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
+	tidexport "github.com/thunder-id/thunderid/pkg/thunderid/services/export"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -57,7 +59,7 @@ func (suite *HandlerTestSuite) SetupTest() {
 		application.NewApplicationExporterForTest(suite.mockAppService, entitiesWithNoFlowSecrets(suite.T()),
 			sharingWithNoPolicies(suite.T())),
 		connection.NewConnectionExporterForTest(suite.mockIDPService, suite.mockNotificationService, nil, nil),
-		entitytype.NewEntityTypeExporterForTest(suite.mockEntityTypeService, entitytype.TypeCategoryUser),
+		entitytype.NewEntityTypeExporterForTest(suite.mockEntityTypeService, tidentitytype.TypeCategoryUser),
 	}
 	parameterizer := newParameterizer(templatingRules{}, TemplatePlaceholders)
 	suite.exportService = newExportService(exporters, parameterizer, discardingBus{})
@@ -82,7 +84,7 @@ func TestNewExportHandler(t *testing.T) {
 		application.NewApplicationExporterForTest(mockAppService, entitiesWithNoFlowSecrets(t),
 			sharingWithNoPolicies(t)),
 		connection.NewConnectionExporterForTest(mockIDPService, mockNotificationService, nil, nil),
-		entitytype.NewEntityTypeExporterForTest(mockEntityTypeService, entitytype.TypeCategoryUser),
+		entitytype.NewEntityTypeExporterForTest(mockEntityTypeService, tidentitytype.TypeCategoryUser),
 	}
 	parameterizer := newParameterizer(templatingRules{}, TemplatePlaceholders)
 	exportService := newExportService(exporters, parameterizer, discardingBus{})
@@ -106,9 +108,9 @@ func (suite *HandlerTestSuite) TestHandleExportRequest_Success() {
 	}, nil).Once()
 
 	// Create request body
-	requestBody := &ExportRequest{
+	requestBody := &tidexport.ExportRequest{
 		Applications: []string{"app1"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format:          "yaml",
 			IncludeMetadata: true,
 		},
@@ -166,7 +168,7 @@ func (suite *HandlerTestSuite) testServiceErrorResponse(
 	suite.mockAppService.EXPECT().GetApplication(mock.Anything, appID).Return(nil, serviceError).Once()
 
 	// Create request body
-	requestBody := &ExportRequest{
+	requestBody := &tidexport.ExportRequest{
 		Applications: []string{appID},
 	}
 	requestJSON, _ := json.Marshal(requestBody)
@@ -209,7 +211,7 @@ func (suite *HandlerTestSuite) TestHandleExportRequest_MultipleFiles() {
 	}, nil).Once()
 
 	// Create request body
-	requestBody := &ExportRequest{
+	requestBody := &tidexport.ExportRequest{
 		Applications: []string{"app1", "app2"},
 	}
 	requestJSON, _ := json.Marshal(requestBody)
@@ -250,9 +252,9 @@ func (suite *HandlerTestSuite) TestHandleExportJSONRequest_Success() {
 	}, nil).Once()
 
 	// Create request body
-	requestBody := &ExportRequest{
+	requestBody := &tidexport.ExportRequest{
 		Applications: []string{"app1"},
-		Options: &ExportOptions{
+		Options: &tidexport.ExportOptions{
 			Format: "json", // Note: JSON format currently falls back to YAML
 		},
 	}
@@ -375,7 +377,7 @@ func (suite *HandlerTestSuite) TestHandleExportRequest_NilOptions() {
 	}, nil).Once()
 
 	// Create request body with nil options
-	requestBody := &ExportRequest{
+	requestBody := &tidexport.ExportRequest{
 		Applications: []string{"app1"},
 		Options:      nil, // Test nil options
 	}
@@ -397,7 +399,7 @@ func (suite *HandlerTestSuite) TestHandleExportRequest_NilOptions() {
 // TestHandleExportJSONRequest_EmptyFiles tests JSON export with no files.
 func (suite *HandlerTestSuite) TestHandleExportJSONRequest_EmptyFiles() {
 	// Create request body with empty applications
-	requestBody := &ExportRequest{
+	requestBody := &tidexport.ExportRequest{
 		Applications: []string{}, // No applications
 	}
 	requestJSON, _ := json.Marshal(requestBody)
@@ -439,7 +441,7 @@ func setupBenchmarkTest(b *testing.B) (*exportHandler, []byte) {
 		application.NewApplicationExporterForTest(mockAppService, entitiesWithNoFlowSecrets(b),
 			sharingWithNoPolicies(b)),
 		connection.NewConnectionExporterForTest(mockIDPService, mockNotificationService, nil, nil),
-		entitytype.NewEntityTypeExporterForTest(mockEntityTypeService, entitytype.TypeCategoryUser),
+		entitytype.NewEntityTypeExporterForTest(mockEntityTypeService, tidentitytype.TypeCategoryUser),
 	}
 	parameterizer := newParameterizer(templatingRules{}, TemplatePlaceholders)
 	exportService := newExportService(exporters, parameterizer, discardingBus{})
@@ -452,7 +454,7 @@ func setupBenchmarkTest(b *testing.B) (*exportHandler, []byte) {
 	}, nil).Times(b.N)
 
 	// Create request body
-	requestBody := &ExportRequest{
+	requestBody := &tidexport.ExportRequest{
 		Applications: []string{"benchmark-app"},
 	}
 	requestJSON, _ := json.Marshal(requestBody)

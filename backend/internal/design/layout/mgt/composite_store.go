@@ -8,6 +8,7 @@ import (
 
 	serverconst "github.com/thunder-id/thunderid/internal/system/constants"
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
+	tidlayout "github.com/thunder-id/thunderid/pkg/thunderid/services/layout"
 )
 
 // compositeLayoutStore implements a composite store that combines file-based (immutable) and
@@ -39,12 +40,12 @@ func (c *compositeLayoutStore) GetLayoutListCount(ctx context.Context) (int, err
 // GetLayoutList retrieves layouts from both stores with pagination.
 // Applies the 1000-record limit in composite mode to prevent memory exhaustion.
 // Returns errResultLimitExceededInCompositeMode if the limit is exceeded.
-func (c *compositeLayoutStore) GetLayoutList(ctx context.Context, limit, offset int) ([]Layout, error) {
+func (c *compositeLayoutStore) GetLayoutList(ctx context.Context, limit, offset int) ([]tidlayout.Layout, error) {
 	items, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		func() (int, error) { return c.dbStore.GetLayoutListCount(ctx) },
 		func() (int, error) { return c.fileStore.GetLayoutListCount(ctx) },
-		func(count int) ([]Layout, error) { return c.dbStore.GetLayoutList(ctx, count, 0) },
-		func(count int) ([]Layout, error) { return c.fileStore.GetLayoutList(ctx, count, 0) },
+		func(count int) ([]tidlayout.Layout, error) { return c.dbStore.GetLayoutList(ctx, count, 0) },
+		func(count int) ([]tidlayout.Layout, error) { return c.fileStore.GetLayoutList(ctx, count, 0) },
 		mergeAndDeduplicateLayouts,
 		limit,
 		offset,
@@ -72,12 +73,16 @@ func (c *compositeLayoutStore) GetLayoutListCountByProject(ctx context.Context, 
 // GetLayoutListByProject retrieves a page of the layouts of a project from both stores, applying the same
 // record limit as GetLayoutList.
 func (c *compositeLayoutStore) GetLayoutListByProject(ctx context.Context, projectID string, limit, offset int) (
-	[]Layout, error) {
+	[]tidlayout.Layout, error) {
 	items, limitExceeded, err := declarativeresource.CompositeMergeListHelperWithLimit(
 		func() (int, error) { return c.dbStore.GetLayoutListCountByProject(ctx, projectID) },
 		func() (int, error) { return c.fileStore.GetLayoutListCountByProject(ctx, projectID) },
-		func(count int) ([]Layout, error) { return c.dbStore.GetLayoutListByProject(ctx, projectID, count, 0) },
-		func(count int) ([]Layout, error) { return c.fileStore.GetLayoutListByProject(ctx, projectID, count, 0) },
+		func(count int) ([]tidlayout.Layout, error) {
+			return c.dbStore.GetLayoutListByProject(ctx, projectID, count, 0)
+		},
+		func(count int) ([]tidlayout.Layout, error) {
+			return c.fileStore.GetLayoutListByProject(ctx, projectID, count, 0)
+		},
 		mergeAndDeduplicateLayouts,
 		limit,
 		offset,
@@ -100,20 +105,20 @@ func (c *compositeLayoutStore) CreateLayout(ctx context.Context, id string, layo
 
 // GetLayout retrieves a layout by ID from either store.
 // Checks database store first, then falls back to file store (declarative).
-func (c *compositeLayoutStore) GetLayout(ctx context.Context, id string) (Layout, error) {
+func (c *compositeLayoutStore) GetLayout(ctx context.Context, id string) (tidlayout.Layout, error) {
 	layout, err := declarativeresource.CompositeGetHelper(
-		func() (Layout, error) {
+		func() (tidlayout.Layout, error) {
 			layout, err := c.dbStore.GetLayout(ctx, id)
 			if err != nil {
-				return Layout{}, err
+				return tidlayout.Layout{}, err
 			}
 			layout.IsReadOnly = false
 			return layout, nil
 		},
-		func() (Layout, error) {
+		func() (tidlayout.Layout, error) {
 			layout, err := c.fileStore.GetLayout(ctx, id)
 			if err != nil {
-				return Layout{}, err
+				return tidlayout.Layout{}, err
 			}
 			layout.IsReadOnly = true
 			return layout, nil
@@ -140,12 +145,16 @@ func (c *compositeLayoutStore) IsLayoutExist(ctx context.Context, id string) (bo
 
 // UpdateLayout updates a layout in the database store only.
 // Returns an error if the layout is declarative (immutable).
-func (c *compositeLayoutStore) UpdateLayout(ctx context.Context, id string, layout UpdateLayoutRequest) error {
+func (c *compositeLayoutStore) UpdateLayout(
+	ctx context.Context,
+	id string,
+	layout tidlayout.UpdateLayoutRequest,
+) error {
 	return declarativeresource.CompositeUpdateHelper(
 		layout,
-		func(UpdateLayoutRequest) string { return id },
+		func(tidlayout.UpdateLayoutRequest) string { return id },
 		func(id string) (bool, error) { return c.fileStore.IsLayoutExist(ctx, id) },
-		func(UpdateLayoutRequest) error { return c.dbStore.UpdateLayout(ctx, id, layout) },
+		func(tidlayout.UpdateLayoutRequest) error { return c.dbStore.UpdateLayout(ctx, id, layout) },
 		errCannotUpdateDeclarativeLayout,
 	)
 }
@@ -184,10 +193,10 @@ func (c *compositeLayoutStore) IsLayoutHandleConflict(ctx context.Context, handl
 
 // mergeAndDeduplicateLayouts merges layouts from DB and file stores, removing duplicates.
 // File store (declarative) layouts take precedence over DB layouts with the same ID.
-func mergeAndDeduplicateLayouts(dbLayouts, fileLayouts []Layout) []Layout {
+func mergeAndDeduplicateLayouts(dbLayouts, fileLayouts []tidlayout.Layout) []tidlayout.Layout {
 	// Create a map to track IDs we've seen
 	seen := make(map[string]bool)
-	merged := make([]Layout, 0, len(dbLayouts)+len(fileLayouts))
+	merged := make([]tidlayout.Layout, 0, len(dbLayouts)+len(fileLayouts))
 
 	// Add file-based (declarative) layouts first (they take precedence)
 	for i := range fileLayouts {

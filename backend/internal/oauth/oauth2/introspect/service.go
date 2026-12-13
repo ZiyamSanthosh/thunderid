@@ -17,11 +17,12 @@ import (
 	"github.com/thunder-id/thunderid/internal/oauth/oauth2/tokenservice"
 	"github.com/thunder-id/thunderid/internal/system/jose/jwt"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidtoken "github.com/thunder-id/thunderid/pkg/thunderid/services/token"
 )
 
 // TokenIntrospectionServiceInterface defines the interface for OAuth 2.0 token introspection.
 type TokenIntrospectionServiceInterface interface {
-	IntrospectToken(ctx context.Context, token, tokenTypeHint string) (*IntrospectResponse, error)
+	IntrospectToken(ctx context.Context, token, tokenTypeHint string) (*tidtoken.IntrospectResponse, error)
 }
 
 // tokenIntrospectionService implements the TokenIntrospectionServiceInterface.
@@ -42,7 +43,7 @@ func newTokenIntrospectionService(
 // All other failures are treated as inactive token as defined in the RFC 7662.
 func (s *tokenIntrospectionService) IntrospectToken(
 	ctx context.Context, token, tokenTypeHint string,
-) (*IntrospectResponse, error) {
+) (*tidtoken.IntrospectResponse, error) {
 	logger := log.GetLogger().With(log.String(log.LoggerKeyComponentName, "TokenIntrospectionService"))
 
 	if token == "" {
@@ -58,7 +59,7 @@ func (s *tokenIntrospectionService) IntrospectToken(
 			return nil, err
 		}
 		logger.Debug(ctx, "Token is inactive", log.Error(err))
-		return &IntrospectResponse{
+		return &tidtoken.IntrospectResponse{
 			Active: false,
 		}, nil
 	}
@@ -66,7 +67,7 @@ func (s *tokenIntrospectionService) IntrospectToken(
 	// A token is inactive from its exp by the server's own clock, without the validator's clock-skew leeway.
 	if exp, ok := payload[constants.ClaimExp].(float64); ok && time.Now().Unix() >= int64(exp) {
 		logger.Debug(ctx, "Token is inactive: expired")
-		return &IntrospectResponse{
+		return &tidtoken.IntrospectResponse{
 			Active: false,
 		}, nil
 	}
@@ -124,14 +125,14 @@ func (s *tokenIntrospectionService) validateByType(
 }
 
 // prepareValidResponse prepares the response for a valid token introspection.
-func (s *tokenIntrospectionService) prepareValidResponse(payload map[string]interface{}) *IntrospectResponse {
-	response := &IntrospectResponse{
+func (s *tokenIntrospectionService) prepareValidResponse(payload map[string]interface{}) *tidtoken.IntrospectResponse {
+	response := &tidtoken.IntrospectResponse{
 		Active:    true,
 		TokenType: constants.TokenTypeBearer,
 	}
 
 	if jkt, _ := dpop.ExtractCnfJkt(payload); jkt != "" {
-		response.Cnf = &CnfClaim{Jkt: jkt}
+		response.Cnf = &tidtoken.CnfClaim{Jkt: jkt}
 		response.TokenType = constants.TokenTypeDPoP
 	}
 

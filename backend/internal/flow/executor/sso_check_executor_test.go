@@ -17,6 +17,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/session"
 	"github.com/thunder-id/thunderid/internal/system/cache"
 	"github.com/thunder-id/thunderid/internal/system/config"
+	tidsession "github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/flow/sessionmock"
 )
@@ -45,7 +46,7 @@ func (suite *SSOCheckExecutorTestSuite) newExecutor(sso session.Service) *ssoChe
 // resolvedSession matches the session liveSession resolves to.
 func resolvedSession() any {
 	want := liveSession().SessionID
-	return mock.MatchedBy(func(sess *session.Session) bool { return sess != nil && sess.SessionID == want })
+	return mock.MatchedBy(func(sess *tidsession.Session) bool { return sess != nil && sess.SessionID == want })
 }
 
 func ssoNodeContext() *providers.NodeContext {
@@ -60,13 +61,13 @@ func ssoNodeContext() *providers.NodeContext {
 	}
 }
 
-func liveSession() *session.Session {
-	return &session.Session{
+func liveSession() *tidsession.Session {
+	return &tidsession.Session{
 		SessionID:   "sess-1",
 		HandleID:    "handle-abc",
 		FlowID:      "flow-1",
 		FlowVersion: 3,
-		State:       session.StateActive,
+		State:       tidsession.StateActive,
 	}
 }
 
@@ -102,7 +103,7 @@ func (suite *SSOCheckExecutorTestSuite) TestPresent() {
 	suite.Equal("handle-abc", resp.RuntimeData[common.RuntimeKeySSOSessionHandle])
 	// Both rows this node read are forwarded to the paired Session node so the load path does not read
 	// them again. Losing this makes the reuse correct but two queries more expensive.
-	forwardedSession, ok := resp.ForwardedData[common.ForwardedDataKeySSOSession].(*session.Session)
+	forwardedSession, ok := resp.ForwardedData[common.ForwardedDataKeySSOSession].(*tidsession.Session)
 	suite.Require().True(ok, "the resolved session must be forwarded to the Session node")
 	suite.Equal("sess-1", forwardedSession.SessionID)
 	forwardedContext, ok := resp.ForwardedData[common.ForwardedDataKeySSOSessionContext].(*session.SessionContext)

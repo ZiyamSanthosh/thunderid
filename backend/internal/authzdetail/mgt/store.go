@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	dbmodel "github.com/thunder-id/thunderid/internal/system/database/model"
 	"github.com/thunder-id/thunderid/internal/system/database/provider"
 	"github.com/thunder-id/thunderid/internal/system/deployment"
@@ -231,7 +230,7 @@ func buildTypeProperties(t providers.AuthorizationDetailType) ([]byte, error) {
 	if t.Processor != nil {
 		processor = &storedProcessor{Endpoint: t.Processor.Endpoint}
 		if len(t.Processor.AuthenticationProperties) > 0 {
-			authentication, err := cmodels.SerializePropertiesToJSONArray(t.Processor.AuthenticationProperties)
+			authentication, err := providers.SerializePropertiesToJSONArray(t.Processor.AuthenticationProperties)
 			if err != nil {
 				return nil, fmt.Errorf("failed to encode processor authentication: %w", err)
 			}
@@ -274,7 +273,7 @@ func buildTypeFromRow(row map[string]interface{}) (providers.AuthorizationDetail
 		if props.Processor != nil {
 			t.Processor = &providers.AuthorizationDetailProcessor{Endpoint: props.Processor.Endpoint}
 			if len(props.Processor.AuthenticationProperties) > 0 {
-				authentication, err := cmodels.DeserializePropertiesFromJSON(
+				authentication, err := providers.DeserializePropertiesFromJSON(
 					string(props.Processor.AuthenticationProperties))
 				if err != nil {
 					return providers.AuthorizationDetailType{},

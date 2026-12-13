@@ -9,6 +9,7 @@ import (
 
 	declarativeresource "github.com/thunder-id/thunderid/internal/system/declarative_resource"
 	"github.com/thunder-id/thunderid/internal/system/declarative_resource/entity"
+	tidtheme "github.com/thunder-id/thunderid/pkg/thunderid/services/theme"
 )
 
 type themeFileBasedStore struct {
@@ -19,7 +20,7 @@ type themeFileBasedStore struct {
 func (f *themeFileBasedStore) Create(id string, data interface{}) error {
 	// The declarative loader has no request behind it, so the configured identifier applies.
 	ctx := context.Background()
-	theme, ok := data.(*Theme)
+	theme, ok := data.(*tidtheme.Theme)
 	if !ok {
 		declarativeresource.LogTypeAssertionError("theme", id)
 		return errors.New("invalid data type: expected *Theme")
@@ -36,7 +37,7 @@ func (f *themeFileBasedStore) Create(id string, data interface{}) error {
 
 // CreateTheme implements themeMgtStoreInterface.
 func (f *themeFileBasedStore) CreateTheme(ctx context.Context, id string, theme CreateThemeRequest) error {
-	themeData := &Theme{
+	themeData := &tidtheme.Theme{
 		ID:          id,
 		Handle:      theme.Handle,
 		DisplayName: theme.DisplayName,
@@ -55,27 +56,27 @@ func (f *themeFileBasedStore) DeleteTheme(ctx context.Context, id string) error 
 }
 
 // GetTheme implements themeMgtStoreInterface.
-func (f *themeFileBasedStore) GetTheme(ctx context.Context, id string) (Theme, error) {
+func (f *themeFileBasedStore) GetTheme(ctx context.Context, id string) (tidtheme.Theme, error) {
 	data, err := f.GenericFileBasedStore.Get(id)
 	if err != nil {
-		return Theme{}, errThemeNotFound
+		return tidtheme.Theme{}, errThemeNotFound
 	}
-	theme, ok := data.(*Theme)
+	theme, ok := data.(*tidtheme.Theme)
 	if !ok {
 		declarativeresource.LogTypeAssertionError("theme", id)
-		return Theme{}, errors.New("theme data corrupted")
+		return tidtheme.Theme{}, errors.New("theme data corrupted")
 	}
 	return *theme, nil
 }
 
 // GetThemeList implements themeMgtStoreInterface.
-func (f *themeFileBasedStore) GetThemeList(ctx context.Context, limit, offset int) ([]Theme, error) {
+func (f *themeFileBasedStore) GetThemeList(ctx context.Context, limit, offset int) ([]tidtheme.Theme, error) {
 	// Validate input parameters to prevent panics
 	if offset < 0 {
 		offset = 0
 	}
 	if limit <= 0 {
-		return []Theme{}, nil
+		return []tidtheme.Theme{}, nil
 	}
 
 	list, err := f.GenericFileBasedStore.List()
@@ -83,9 +84,9 @@ func (f *themeFileBasedStore) GetThemeList(ctx context.Context, limit, offset in
 		return nil, err
 	}
 
-	themeList := make([]Theme, 0)
+	themeList := make([]tidtheme.Theme, 0)
 	for _, item := range list {
-		if theme, ok := item.Data.(*Theme); ok {
+		if theme, ok := item.Data.(*tidtheme.Theme); ok {
 			themeList = append(themeList, *theme)
 		}
 	}
@@ -93,7 +94,7 @@ func (f *themeFileBasedStore) GetThemeList(ctx context.Context, limit, offset in
 	// Apply pagination
 	start := offset
 	if start >= len(themeList) {
-		return []Theme{}, nil
+		return []tidtheme.Theme{}, nil
 	}
 
 	end := start + limit
@@ -114,7 +115,7 @@ func (f *themeFileBasedStore) GetThemeListCount(ctx context.Context) (int, error
 
 // GetThemeListByProject implements themeMgtStoreInterface.
 func (f *themeFileBasedStore) GetThemeListByProject(ctx context.Context, projectID string, limit, offset int) (
-	[]Theme, error) {
+	[]tidtheme.Theme, error) {
 	themes, err := f.themesByProject(projectID)
 	if err != nil {
 		return nil, err
@@ -122,7 +123,7 @@ func (f *themeFileBasedStore) GetThemeListByProject(ctx context.Context, project
 
 	start := max(offset, 0)
 	if start >= len(themes) {
-		return []Theme{}, nil
+		return []tidtheme.Theme{}, nil
 	}
 	end := min(start+max(limit, 0), len(themes))
 	return themes[start:end], nil
@@ -138,15 +139,15 @@ func (f *themeFileBasedStore) GetThemeListCountByProject(ctx context.Context, pr
 }
 
 // themesByProject returns the declarative themes of a project.
-func (f *themeFileBasedStore) themesByProject(projectID string) ([]Theme, error) {
+func (f *themeFileBasedStore) themesByProject(projectID string) ([]tidtheme.Theme, error) {
 	list, err := f.GenericFileBasedStore.List()
 	if err != nil {
 		return nil, err
 	}
 
-	themes := make([]Theme, 0, len(list))
+	themes := make([]tidtheme.Theme, 0, len(list))
 	for _, item := range list {
-		if theme, ok := item.Data.(*Theme); ok && theme.ProjectID == projectID {
+		if theme, ok := item.Data.(*tidtheme.Theme); ok && theme.ProjectID == projectID {
 			themes = append(themes, *theme)
 		}
 	}
@@ -163,7 +164,7 @@ func (f *themeFileBasedStore) IsThemeExist(ctx context.Context, id string) (bool
 }
 
 // UpdateTheme implements themeMgtStoreInterface.
-func (f *themeFileBasedStore) UpdateTheme(ctx context.Context, id string, theme UpdateThemeRequest) error {
+func (f *themeFileBasedStore) UpdateTheme(ctx context.Context, id string, theme tidtheme.UpdateThemeRequest) error {
 	return errors.New("updateTheme is not supported in file-based store")
 }
 
@@ -180,7 +181,7 @@ func (f *themeFileBasedStore) IsThemeHandleConflict(ctx context.Context, handle 
 		return false, err
 	}
 	for _, item := range list {
-		if theme, ok := item.Data.(*Theme); ok {
+		if theme, ok := item.Data.(*tidtheme.Theme); ok {
 			if theme.Handle == handle && theme.ID != excludeID {
 				return true, nil
 			}

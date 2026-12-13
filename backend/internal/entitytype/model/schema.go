@@ -14,6 +14,7 @@ import (
 
 	"github.com/thunder-id/thunderid/internal/system/log"
 	systemutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
 
@@ -247,7 +248,7 @@ func CanonicalContactValue(attrType, value string) string {
 // VerificationClaims returns the verification claims the server issues for a type's attributes, mapped to
 // their contact attribute: <attribute>_verified for each email or mobile attribute, unless the schema
 // declares that name itself.
-func VerificationClaims(attributes []AttributeInfo) map[string]string {
+func VerificationClaims(attributes []tidentitytype.AttributeInfo) map[string]string {
 	declared := make(map[string]bool, len(attributes))
 	for _, attribute := range attributes {
 		declared[attribute.Attribute] = true
@@ -269,41 +270,9 @@ func IsVerificationClaimName(name string) bool {
 	return strings.HasSuffix(name, verificationClaimSuffix)
 }
 
-// AttributeInfo holds an attribute name, its required and credential status, and its human-readable
-// display label. DisplayName may be empty when the schema definition omits the `displayName` field;
-// callers should fall back to Attribute when rendering a label.
-type AttributeInfo struct {
-	Attribute   string
-	DisplayName string
-	Type        string
-	Required    bool
-	Credential  bool
-	Unique      bool
-	// Enum holds the permitted values in schema order when the property constrains them, and is
-	// empty otherwise.
-	Enum []string
-	// DisplayOrder is the attribute's position among the others when it is collected, lower first
-	// and attribute name for the same order, and nil when the schema does not set one.
-	DisplayOrder *int
-	// HiddenOnCreate is true when an optional attribute is not asked for when an account is created.
-	HiddenOnCreate bool
-}
-
-// AttributeFilter selects top-level schema properties by their characteristics. Credential and
-// non-credential properties are included independently via AllowCredential / AllowNonCredential.
-// RequiredOnly and UniqueOnly further restrict the result to required / unique properties, and Type
-// (when non-empty) restricts to properties of that type (e.g. "string").
-type AttributeFilter struct {
-	AllowCredential    bool
-	AllowNonCredential bool
-	RequiredOnly       bool
-	UniqueOnly         bool
-	Type               string
-}
-
 // GetAttributes returns top-level properties matching the given filter.
-func (cs *Schema) GetAttributes(filter AttributeFilter) []AttributeInfo {
-	result := make([]AttributeInfo, 0, len(cs.properties))
+func (cs *Schema) GetAttributes(filter tidentitytype.AttributeFilter) []tidentitytype.AttributeInfo {
+	result := make([]tidentitytype.AttributeInfo, 0, len(cs.properties))
 	for attr, prop := range cs.properties {
 		isCredential := prop.isCredential()
 		if isCredential && !filter.AllowCredential {
@@ -322,7 +291,7 @@ func (cs *Schema) GetAttributes(filter AttributeFilter) []AttributeInfo {
 			continue
 		}
 		attrHints := cs.hints[attr]
-		result = append(result, AttributeInfo{
+		result = append(result, tidentitytype.AttributeInfo{
 			Attribute:      attr,
 			DisplayName:    prop.getDisplayName(),
 			Type:           prop.getType(),

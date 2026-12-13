@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	tidresource "github.com/thunder-id/thunderid/pkg/thunderid/services/resource"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	engineconfig "github.com/thunder-id/thunderid/pkg/thunderidengine/config"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
@@ -94,7 +96,7 @@ func (s *ResourceServerExporterTestSuite) TestGetParameterizerType() {
 
 func (s *ResourceServerExporterTestSuite) TestGetAllResourceIDs_Success() {
 	ctx := context.Background()
-	expectedList := &ResourceServerList{
+	expectedList := &tidresource.ResourceServerList{
 		TotalResults: 2,
 		ResourceServers: []providers.ResourceServer{
 			{ID: "rs1", Name: "Resource Server 1"},
@@ -116,7 +118,7 @@ func (s *ResourceServerExporterTestSuite) TestGetAllResourceIDs_Success() {
 
 func (s *ResourceServerExporterTestSuite) TestGetAllResourceIDs_FilterDeclarative() {
 	ctx := context.Background()
-	expectedList := &ResourceServerList{
+	expectedList := &tidresource.ResourceServerList{
 		TotalResults: 3,
 		ResourceServers: []providers.ResourceServer{
 			{ID: "rs1", Name: "Mutable Server"},
@@ -185,7 +187,7 @@ func (s *ResourceServerExporterTestSuite) TestGetResourceByID_Success() {
 		},
 	}
 
-	actions := &ActionList{
+	actions := &tidresource.ActionList{
 		TotalResults: 1,
 		Actions: []providers.Action{
 			{
@@ -199,7 +201,7 @@ func (s *ResourceServerExporterTestSuite) TestGetResourceByID_Success() {
 		},
 	}
 
-	serverActions := &ActionList{
+	serverActions := &tidresource.ActionList{
 		TotalResults: 1,
 		Actions: []providers.Action{
 			{ID: "act0", Name: "Read All", Handle: "read_all", Description: "Read everything", Permission: "read_all"},
@@ -264,10 +266,12 @@ func (s *ResourceServerExporterTestSuite) TestGetResourceByID_PagesServerActions
 		Return([]sharing.ReplayablePolicy(nil), nil)
 	s.mockService.EXPECT().
 		GetActionList(ctx, serverID, (*string)(nil), providers.ActionKind(""), serverconst.MaxPageSize, 0).
-		Return(&ActionList{TotalResults: 2, Actions: []providers.Action{{Name: "Read", Handle: "read"}}}, nil)
+		Return(&tidresource.ActionList{TotalResults: 2, Actions: []providers.Action{{Name: "Read", Handle: "read"}}},
+			nil)
 	s.mockService.EXPECT().
 		GetActionList(ctx, serverID, (*string)(nil), providers.ActionKind(""), serverconst.MaxPageSize, 1).
-		Return(&ActionList{TotalResults: 2, Actions: []providers.Action{{Name: "Write", Handle: "write"}}}, nil)
+		Return(&tidresource.ActionList{TotalResults: 2, Actions: []providers.Action{{Name: "Write", Handle: "write"}}},
+			nil)
 	s.mockService.EXPECT().GetAllResourceList(ctx, serverID).Return([]providers.Resource{}, nil)
 
 	result, _, err := s.exporter.GetResourceByID(ctx, serverID)
@@ -320,7 +324,7 @@ func (s *ResourceServerExporterTestSuite) TestGetResourceByID_MCPExportImportRou
 		},
 	}
 
-	actions := &ActionList{
+	actions := &tidresource.ActionList{
 		TotalResults: 1,
 		Actions: []providers.Action{
 			{
@@ -333,7 +337,7 @@ func (s *ResourceServerExporterTestSuite) TestGetResourceByID_MCPExportImportRou
 		},
 	}
 
-	serverActions := &ActionList{
+	serverActions := &tidresource.ActionList{
 		TotalResults: 1,
 		Actions: []providers.Action{
 			{ID: "act0", Name: "List Bookings", Handle: "list_bookings", Permission: "list_bookings",
@@ -402,7 +406,7 @@ func (s *ResourceServerExporterTestSuite) TestGetResourceByID_ExportsParentPath(
 	s.mockService.EXPECT().GetAllResourceList(ctx, serverID).Return(resources, nil)
 	s.mockService.EXPECT().
 		GetActionList(ctx, serverID, mock.Anything, providers.ActionKind(""), serverconst.MaxPageSize, 0).
-		Return(&ActionList{}, nil)
+		Return(&tidresource.ActionList{}, nil)
 
 	result, _, err := s.exporter.GetResourceByID(ctx, serverID)
 
@@ -1552,14 +1556,14 @@ func (s *ResourceServerExporterTestSuite) TestGetResourceByID_CarriesSharingPoli
 	server := &providers.ResourceServer{
 		ID: serverID, Name: "Test Server", Identifier: "test-server", OUID: "ou1", Delimiter: ":",
 	}
-	policy := sharing.PolicyRequest{
-		ID: "to-children", ChildUnits: &sharing.ChildUnitsRequest{Mode: sharing.ChildUnitsAll},
+	policy := tidsharing.PolicyRequest{
+		ID: "to-children", ChildUnits: &tidsharing.ChildUnitsRequest{Mode: tidsharing.ChildUnitsAll},
 	}
 
 	s.mockService.EXPECT().GetResourceServer(ctx, serverID).Return(server, nil)
 	s.mockService.EXPECT().
 		GetActionList(ctx, serverID, (*string)(nil), providers.ActionKind(""), serverconst.MaxPageSize, 0).
-		Return(&ActionList{}, nil)
+		Return(&tidresource.ActionList{}, nil)
 	s.mockService.EXPECT().GetAllResourceList(ctx, serverID).Return([]providers.Resource{}, nil)
 	s.mockSharing.On("ExportPolicies", ctx, ResourceServerSharingType, serverID).
 		Return([]sharing.ReplayablePolicy{{InitiatingOUID: "ou1", Request: policy}}, nil)
@@ -1569,7 +1573,7 @@ func (s *ResourceServerExporterTestSuite) TestGetResourceByID_CarriesSharingPoli
 	s.Require().Nil(err)
 	exported, ok := result.(*resourceServerDeclarativeResource)
 	s.Require().True(ok)
-	s.Equal([]sharing.PolicyRequest{policy}, exported.SharingPolicies)
+	s.Equal([]tidsharing.PolicyRequest{policy}, exported.SharingPolicies)
 	s.Equal(serverID, s.exporter.GetResourceID(result))
 
 	yamlBytes, marshalErr := yaml.Marshal(exported)
@@ -1580,7 +1584,7 @@ func (s *ResourceServerExporterTestSuite) TestGetResourceByID_CarriesSharingPoli
 	s.mockService.On("ResolveResourceServerOUHandle", mock.Anything, mock.Anything).Return(nil)
 	declared, parseErr := makeResourceServerSharingParser(s.mockService)(yamlBytes)
 	s.Require().NoError(parseErr)
-	s.Equal([]sharing.PolicyRequest{policy}, declared.Policies)
+	s.Equal([]tidsharing.PolicyRequest{policy}, declared.Policies)
 }
 
 func (s *ResourceServerExporterTestSuite) TestGetResourceByID_SharingExportError() {
@@ -1591,7 +1595,7 @@ func (s *ResourceServerExporterTestSuite) TestGetResourceByID_SharingExportError
 	s.mockService.EXPECT().GetResourceServer(ctx, serverID).Return(server, nil)
 	s.mockService.EXPECT().
 		GetActionList(ctx, serverID, (*string)(nil), providers.ActionKind(""), serverconst.MaxPageSize, 0).
-		Return(&ActionList{}, nil)
+		Return(&tidresource.ActionList{}, nil)
 	s.mockService.EXPECT().GetAllResourceList(ctx, serverID).Return([]providers.Resource{}, nil)
 	s.mockSharing.On("ExportPolicies", ctx, ResourceServerSharingType, serverID).
 		Return(nil, &tidcommon.InternalServerError)

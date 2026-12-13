@@ -10,9 +10,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/system/cmodels"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
+	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/eventbusmock"
 )
 
@@ -38,7 +38,7 @@ func TestServiceAuditTestSuite(t *testing.T) {
 func (s *ServiceAuditTestSuite) SetupTest() {
 	config.ResetServerRuntime()
 	configureGatewayBound(shippedGatewayBound)
-	cmodels.SetConfigCryptoProvider(reversingCrypto{})
+	providers.SetConfigCryptoProvider(reversingCrypto{})
 	s.store = &fakeStore{}
 }
 
@@ -47,7 +47,7 @@ func (s *ServiceAuditTestSuite) SetupSubTest() {
 }
 
 func (s *ServiceAuditTestSuite) TearDownTest() {
-	cmodels.SetConfigCryptoProvider(nil)
+	providers.SetConfigCryptoProvider(nil)
 	config.ResetServerRuntime()
 	configureGatewayBound(shippedGatewayBound)
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/flow/common"
 	"github.com/thunder-id/thunderid/internal/flow/core"
 	"github.com/thunder-id/thunderid/internal/system/log"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -131,7 +132,7 @@ func (e *accountLinkingExecutor) resolveIdentity(ctx *providers.NodeContext,
 		logger.Debug(ctx.Context, "Failed to match the account linking attributes",
 			log.String("errorCode", svcErr.Code))
 		execResp.Status = providers.ExecFailure
-		execResp.Error = errForEntityCategory(ErrFailedToIdentifyEntity, entitytype.TypeCategoryUser)
+		execResp.Error = errForEntityCategory(ErrFailedToIdentifyEntity, tidentitytype.TypeCategoryUser)
 		return execResp, nil
 	}
 	if candidates == nil || len(candidates.EntityIDs) == 0 {
@@ -341,7 +342,7 @@ func (e *accountLinkingExecutor) attributeDisplayNames(ctx *providers.NodeContex
 	logger *log.Logger) map[string]string {
 	labels := map[string]string{}
 	for _, entityType := range entityTypes {
-		attrs, svcErr := e.entityTypeService.GetAttributes(ctx.Context, entitytype.TypeCategoryUser, entityType,
+		attrs, svcErr := e.entityTypeService.GetAttributes(ctx.Context, tidentitytype.TypeCategoryUser, entityType,
 			entitytype.AttributeFilter{AllowNonCredential: true})
 		if svcErr != nil {
 			logger.Debug(ctx.Context, "Could not read the attribute display names",

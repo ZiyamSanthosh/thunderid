@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/system/security"
@@ -333,7 +334,7 @@ func newGrantRefusingAuthz(t *testing.T) *sysauthzmock.SystemAuthorizationServic
 
 func TestModifyGroupMembers_RefusesDisallowedGrant(t *testing.T) {
 	ctx := context.Background()
-	member := []Member{{ID: "bob", Type: MemberTypeUser}}
+	member := []tidgroup.Member{{ID: "bob", Type: tidgroup.MemberTypeUser}}
 
 	// An actor authorized to manage groups adds a member to a group conferring permissions the
 	// actor does not hold. The write must not reach the store.
@@ -394,7 +395,7 @@ func TestModifyGroupMembers_RefusesDisallowedGrant(t *testing.T) {
 		}
 
 		grp, svcErr := svc.AddGroupMembers(ctx, "librarianGroup",
-			[]Member{{ID: "actorControlledGroup", Type: MemberTypeGroup}})
+			[]tidgroup.Member{{ID: "actorControlledGroup", Type: tidgroup.MemberTypeGroup}})
 
 		require.NotNil(t, svcErr)
 		assert.Equal(t, sysauthz.ErrorGrantNotPermitted.Code, svcErr.Code)

@@ -12,10 +12,12 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	oupkg "github.com/thunder-id/thunderid/internal/ou"
-	"github.com/thunder-id/thunderid/internal/sharing"
 	"github.com/thunder-id/thunderid/internal/system/filter"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/oumock"
 	"github.com/thunder-id/thunderid/tests/mocks/sharingmock"
@@ -64,7 +66,7 @@ func (s *RoleAuthzTestSuite) SetupTest() {
 	s.store = newRoleStoreInterfaceMock(s.T())
 	s.sharing = sharingmock.NewSharingServiceInterfaceMock(s.T())
 	ous := oumock.NewOrganizationUnitServiceInterfaceMock(s.T())
-	ous.On("GetOrganizationUnit", mock.Anything, mock.Anything).Return(oupkg.OrganizationUnit{}, nil).Maybe()
+	ous.On("GetOrganizationUnit", mock.Anything, mock.Anything).Return(tidou.OrganizationUnit{}, nil).Maybe()
 	ous.On("GetOrganizationUnitHandlesByIDs", mock.Anything, mock.Anything).Return(map[string]string{}, nil).Maybe()
 	authz := s.authz
 	authz.On("CanGrantPermissions", mock.Anything, mock.Anything).Return((*tidcommon.ServiceError)(nil)).Maybe()
@@ -83,7 +85,7 @@ func (s *RoleAuthzTestSuite) boundary(b sysauthz.Boundary) {
 
 func (s *RoleAuthzTestSuite) storedRole(ouID string) {
 	s.store.On("GetRole", mock.Anything, authzRoleID).
-		Return(RoleWithPermissions{ID: authzRoleID, Name: "role", OUID: ouID}, nil).Maybe()
+		Return(tidrole.RoleWithPermissions{ID: authzRoleID, Name: "role", OUID: ouID}, nil).Maybe()
 }
 
 func (s *RoleAuthzTestSuite) TestGetRoleInOU_OtherOU() {
@@ -112,7 +114,7 @@ func (s *RoleAuthzTestSuite) TestUpdateRole_MoveToOtherOU() {
 	s.storedRole(authzOwnOU)
 
 	_, svcErr := s.service.UpdateRoleWithPermissions(context.Background(), authzRoleID,
-		RoleUpdateDetail{Name: "role", OUID: authzOtherOU})
+		tidrole.RoleUpdateDetail{Name: "role", OUID: authzOtherOU})
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
 	s.store.AssertNotCalled(s.T(), "UpdateRole", mock.Anything, mock.Anything, mock.Anything)
@@ -134,7 +136,7 @@ func (s *RoleAuthzTestSuite) TestCreateSharingPolicy_InitiatedByOtherOU() {
 	s.storedRole(authzOwnOU)
 
 	_, svcErr := s.service.CreateSharingPolicy(context.Background(), authzRoleID,
-		sharing.PolicyRequest{InitiatingOUID: authzOtherOU})
+		tidsharing.PolicyRequest{InitiatingOUID: authzOtherOU})
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
 }
@@ -153,7 +155,7 @@ func (s *RoleAuthzTestSuite) TestAddAssignments_InOtherOU() {
 	s.storedRole(authzOwnOU)
 
 	svcErr := s.assignments.AddAssignments(context.Background(), authzRoleID, authzOtherOU,
-		[]RoleAssignment{{ID: "user-1", Type: AssigneeTypeUser}})
+		[]tidrole.RoleAssignment{{ID: "user-1", Type: tidrole.AssigneeTypeUser}})
 	s.Require().NotNil(svcErr)
 	s.Equal(tidcommon.ErrorUnauthorized.Code, svcErr.Code)
 	s.store.AssertNotCalled(s.T(), "AddAssignments", mock.Anything, mock.Anything, mock.Anything)
@@ -188,11 +190,11 @@ func (s *RoleAuthzTestSuite) TestGetRoleList_OwnOUOnly() {
 	expectOwnOUOnly(s.authz, security.ActionListRoles)
 	s.store.On("GetRoleListCountByOUID", mock.Anything, authzOwnOU).Return(1, nil)
 	s.store.On("GetRoleListByOUID", mock.Anything, authzOwnOU, mock.Anything, 0).
-		Return([]Role{{ID: "role-own", OUID: authzOwnOU}}, nil)
+		Return([]tidrole.Role{{ID: "role-own", OUID: authzOwnOU}}, nil)
 	s.sharing.On("ListVisibleResourceIDs", mock.Anything, RoleSharingType, authzOwnOU).
 		Return([]string{"role-shared"}, (*tidcommon.ServiceError)(nil))
 	s.store.On("GetRolesByIDs", mock.Anything, []string{"role-shared"}).
-		Return([]Role{{ID: "role-shared", OUID: authzOtherOU}}, nil)
+		Return([]tidrole.Role{{ID: "role-shared", OUID: authzOtherOU}}, nil)
 
 	list, svcErr := s.service.GetRoleList(context.Background(), 10, 0, nil)
 	s.Require().Nil(svcErr)
@@ -205,7 +207,7 @@ func (s *RoleAuthzTestSuite) TestGetRoleList_OwnOUOnly() {
 
 func (s *RoleAuthzTestSuite) TestGetRolesByPermission_OnlyReadable() {
 	expectOwnOUOnly(s.authz, security.ActionReadRole)
-	s.store.On("GetRolesByPermission", mock.Anything, "rs-1", "orders:read").Return([]Role{
+	s.store.On("GetRolesByPermission", mock.Anything, "rs-1", "orders:read").Return([]tidrole.Role{
 		{ID: "role-own", OUID: authzOwnOU}, {ID: "role-other", OUID: authzOtherOU},
 	}, nil)
 
@@ -217,7 +219,7 @@ func (s *RoleAuthzTestSuite) TestGetRolesByPermission_OnlyReadable() {
 
 func (s *RoleAuthzTestSuite) TestGetRolesByNames_OnlyReadable() {
 	expectOwnOUOnly(s.authz, security.ActionReadRole)
-	s.store.On("GetRolesByNames", mock.Anything, []string{"support"}).Return([]Role{
+	s.store.On("GetRolesByNames", mock.Anything, []string{"support"}).Return([]tidrole.Role{
 		{ID: "role-own", Name: "support", OUID: authzOwnOU}, {ID: "role-other", Name: "support", OUID: authzOtherOU},
 	}, nil)
 
@@ -277,7 +279,7 @@ func (s *RoleAuthzTestSuite) TestChangeRole_SharedIntoCallersOU() {
 	}{
 		"update": {action: security.ActionUpdateRole, write: func(svc RoleServiceInterface) *tidcommon.ServiceError {
 			_, svcErr := svc.UpdateRoleWithPermissions(context.Background(), authzRoleID,
-				RoleUpdateDetail{Name: "renamed"})
+				tidrole.RoleUpdateDetail{Name: "renamed"})
 			return svcErr
 		}},
 		"delete": {action: security.ActionDeleteRole, write: func(svc RoleServiceInterface) *tidcommon.ServiceError {

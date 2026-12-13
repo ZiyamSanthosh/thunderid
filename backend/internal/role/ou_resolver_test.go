@@ -9,9 +9,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
-
-	oupkg "github.com/thunder-id/thunderid/internal/ou"
 )
 
 func TestOURoleResolver_GetRoleListByOUID(t *testing.T) {
@@ -20,9 +20,9 @@ func TestOURoleResolver_GetRoleListByOUID(t *testing.T) {
 	t.Run("owned roles come first, then shared ones", func(t *testing.T) {
 		service := NewRoleServiceInterfaceMock(t)
 		service.On("GetRoleList", context.Background(), 10, 0, ouFilter).
-			Return(&RoleList{
+			Return(&tidrole.RoleList{
 				TotalResults: 7,
-				Roles: []Role{
+				Roles: []tidrole.Role{
 					{ID: "r1", Name: "Admin", Description: "Admin role", IsOwnedByOU: true},
 					{ID: "r2", Name: "Viewer", Description: "Viewer role", IsReadOnly: true, IsOwnedByOU: true},
 					{ID: "r3", Name: "Shared", IsReadOnly: true, IsOwnedByOU: false},
@@ -34,7 +34,7 @@ func TestOURoleResolver_GetRoleListByOUID(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Equal(t, 7, total)
-		require.Equal(t, []oupkg.Role{
+		require.Equal(t, []tidou.Role{
 			{ID: "r1", Name: "Admin", Description: "Admin role", IsOwnedByOU: true},
 			{ID: "r2", Name: "Viewer", Description: "Viewer role", IsReadOnly: true, IsOwnedByOU: true},
 			{ID: "r3", Name: "Shared", IsReadOnly: true, IsOwnedByOU: false},
@@ -44,7 +44,7 @@ func TestOURoleResolver_GetRoleListByOUID(t *testing.T) {
 	t.Run("service error", func(t *testing.T) {
 		service := NewRoleServiceInterfaceMock(t)
 		service.On("GetRoleList", context.Background(), 10, 0, ouFilter).
-			Return((*RoleList)(nil), &tidcommon.InternalServerError).Once()
+			Return((*tidrole.RoleList)(nil), &tidcommon.InternalServerError).Once()
 
 		resolver := newOURoleResolver(service)
 		roles, _, err := resolver.GetRoleListByOUID(context.Background(), "ou-1", 10, 0)
@@ -56,7 +56,7 @@ func TestOURoleResolver_GetRoleListByOUID(t *testing.T) {
 	t.Run("empty results", func(t *testing.T) {
 		service := NewRoleServiceInterfaceMock(t)
 		service.On("GetRoleList", context.Background(), 10, 0, ouFilter).
-			Return(&RoleList{Roles: []Role{}}, (*tidcommon.ServiceError)(nil)).Once()
+			Return(&tidrole.RoleList{Roles: []tidrole.Role{}}, (*tidcommon.ServiceError)(nil)).Once()
 
 		resolver := newOURoleResolver(service)
 		roles, total, err := resolver.GetRoleListByOUID(context.Background(), "ou-1", 10, 0)

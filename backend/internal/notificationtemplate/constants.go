@@ -3,7 +3,11 @@
 
 package notificationtemplate
 
-import "regexp"
+import (
+	"regexp"
+
+	tidnotificationtemplate "github.com/thunder-id/thunderid/pkg/thunderid/services/notificationtemplate"
+)
 
 // handleFormatRegex matches a lowercase kebab/snake identifier (e.g. otp-verification): starts and
 // ends with an alphanumeric, with dashes/underscores allowed inside. Matches the flow handle
@@ -12,15 +16,6 @@ var handleFormatRegex = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*[a-z0-9]$|^[a-z0
 
 // translationNamespace is the translation namespace that {{t(...)}} keys resolve under.
 const translationNamespace = "notification"
-
-// ChannelType is the notification channel a template belongs to.
-type ChannelType string
-
-// Notification channels.
-const (
-	ChannelTypeEmail ChannelType = "email"
-	ChannelTypeSMS   ChannelType = "sms"
-)
 
 // Color theme variants.
 const (
@@ -42,7 +37,7 @@ const systemEndpointReferrer = "systemEndpoint"
 // systemReservedTemplates are the templates required by built-in out-of-flow endpoints.
 var systemReservedTemplates = []reservedTemplate{
 	{
-		channel:     ChannelTypeSMS,
+		channel:     tidnotificationtemplate.ChannelTypeSMS,
 		handle:      "otp",
 		consumerID:  "sms-otp-authentication",
 		displayName: "SMS OTP authentication",

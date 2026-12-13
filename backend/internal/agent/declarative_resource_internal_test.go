@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"testing"
 
+	tidagent "github.com/thunder-id/thunderid/pkg/thunderid/services/agent"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 
@@ -369,7 +371,7 @@ func (s *MakeAgentSharingParserTestSuite) TestADocumentWithoutPoliciesDeclaresNo
 func (s *MakeAgentSharingParserTestSuite) TestReadsThePoliciesAgainstTheAgentsUnit() {
 	mockSvc := agentmock.NewAgentServiceInterfaceMock(s.T())
 	mockSvc.EXPECT().GetAgent(asRuntime, "agent-1", true).
-		Return(&model.AgentGetResponse{ID: "agent-1", OUID: "ou-1", Display: "Agent One"}, nil).Once()
+		Return(&tidagent.AgentGetResponse{ID: "agent-1", OUID: "ou-1", Display: "Agent One"}, nil).Once()
 	doc := `
 id: agent-1
 ouHandle: engineering
@@ -389,15 +391,15 @@ sharingPolicies:
 		ResourceID:   "agent-1",
 		ResourceName: "Agent One",
 		OwningOUID:   "ou-1",
-		Policies: []sharing.PolicyRequest{{ID: "agent-1-policy-1", OtherTreeRoots: &sharing.OtherTreeRootsRequest{
-			Mode: sharing.OtherTreeRootsSelected, Units: []sharing.RootUnitRequest{{OUID: "ou-2"}}}}},
+		Policies: []tidsharing.PolicyRequest{{ID: "agent-1-policy-1", OtherTreeRoots: &tidsharing.OtherTreeRootsRequest{
+			Mode: tidsharing.OtherTreeRootsSelected, Units: []tidsharing.RootUnitRequest{{OUID: "ou-2"}}}}},
 	}, declared)
 }
 
 func (s *MakeAgentSharingParserTestSuite) TestNamesTheAgentByIDWithoutADisplayName() {
 	mockSvc := agentmock.NewAgentServiceInterfaceMock(s.T())
 	mockSvc.EXPECT().GetAgent(asRuntime, "agent-1", true).
-		Return(&model.AgentGetResponse{ID: "agent-1", OUID: "ou-1"}, nil).Once()
+		Return(&tidagent.AgentGetResponse{ID: "agent-1", OUID: "ou-1"}, nil).Once()
 	doc := "id: agent-1\nouId: ou-1\nsharingPolicies:\n  - id: p1\n    allUnits: {}\n"
 
 	declared, err := makeAgentSharingParser(mockSvc)([]byte(doc))

@@ -21,11 +21,12 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/oauth/oauth2/tokenservice"
 	"github.com/thunder-id/thunderid/internal/system/cryptolib"
 	"github.com/thunder-id/thunderid/internal/system/kmprovider/defaultkm"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/vc/credential"
+	tidcredential "github.com/thunder-id/thunderid/pkg/thunderid/services/credential"
+	tidtoken "github.com/thunder-id/thunderid/pkg/thunderid/services/token"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/actorprovidermock"
@@ -92,7 +93,7 @@ func (s *ServiceTestSuite) TestGetMetadata() {
 	s.Run("Success", func() {
 		creds := credentialmock.NewCredentialConfigurationServiceInterfaceMock(s.T())
 		creds.EXPECT().ListCredentialConfigurations(inRuntimeContext).
-			Return([]credential.CredentialConfigurationDTO{{Handle: "h", VCT: "v"}}, nil)
+			Return([]tidcredential.CredentialConfigurationDTO{{Handle: "h", VCT: "v"}}, nil)
 		svc := &openid4vciService{cfg: serviceConfig{CredentialIssuer: testIssuer, BaseURL: "https://i"}, creds: creds}
 
 		md := svc.GetMetadata(context.Background())
@@ -157,17 +158,17 @@ func (s *MetadataTestSuite) TestBuildMetadataFull() {
 		AuthorizationServers: []string{"https://as.example"},
 		BatchSize:            5,
 	}
-	creds := []credential.CredentialConfigurationDTO{
+	creds := []tidcredential.CredentialConfigurationDTO{
 		{
 			Handle: "eudi-pid",
 			VCT:    "urn:eudi:pid:1",
 			Format: "",
 			Name:   "PID",
-			Claims: []credential.ClaimMapping{
+			Claims: []tidcredential.ClaimMapping{
 				{Name: "given_name", DisplayName: "Given Name"},
 				{Name: "no_display"},
 			},
-			Display: &credential.CredentialDisplay{Locale: "en", LogoURI: "https://logo"},
+			Display: &tidcredential.CredentialDisplay{Locale: "en", LogoURI: "https://logo"},
 		},
 	}
 
@@ -189,7 +190,7 @@ func (s *MetadataTestSuite) TestBuildMetadataFull() {
 
 func (s *MetadataTestSuite) TestBuildMetadataMinimal() {
 	cfg := serviceConfig{CredentialIssuer: testIssuer, BaseURL: "https://i", BatchSize: 1}
-	creds := []credential.CredentialConfigurationDTO{
+	creds := []tidcredential.CredentialConfigurationDTO{
 		{Handle: "h", VCT: "v", Format: "dc+sd-jwt"},
 	}
 	md := buildMetadata(cfg, creds)
@@ -207,7 +208,7 @@ func (s *MetadataTestSuite) TestBuildMetadataMinimal() {
 }
 
 func (s *MetadataTestSuite) TestCredentialClaims() {
-	out := credentialClaims([]credential.ClaimMapping{
+	out := credentialClaims([]tidcredential.ClaimMapping{
 		{Name: "given_name", DisplayName: "Given Name"},
 		{Name: "no_display"},
 	})
@@ -224,16 +225,16 @@ func (s *MetadataTestSuite) TestCredentialClaims() {
 	s.NotContains(second, "display")
 
 	// A claim with no name cannot be pointed at, so it is dropped.
-	s.Nil(credentialClaims([]credential.ClaimMapping{{DisplayName: "orphan"}}))
+	s.Nil(credentialClaims([]tidcredential.ClaimMapping{{DisplayName: "orphan"}}))
 	s.Nil(credentialClaims(nil))
 }
 
 func (s *MetadataTestSuite) TestCredentialDisplay() {
 	s.Nil(credentialDisplay("", "", nil))
-	s.Nil(credentialDisplay("", "", &credential.CredentialDisplay{}))
+	s.Nil(credentialDisplay("", "", &tidcredential.CredentialDisplay{}))
 
 	out := credentialDisplay(
-		"PID", "A PID credential", &credential.CredentialDisplay{Locale: "en", LogoURI: "https://logo"},
+		"PID", "A PID credential", &tidcredential.CredentialDisplay{Locale: "en", LogoURI: "https://logo"},
 	)
 	s.Require().Len(out, 1)
 	entry := out[0].(map[string]interface{})
@@ -272,7 +273,7 @@ func (s *OfferTestSuite) TestGenerateCredentialOfferSuccess() {
 	store := s.newOfferStore()
 	creds := credentialmock.NewCredentialConfigurationServiceInterfaceMock(s.T())
 	creds.EXPECT().GetCredentialConfigurationByHandle(inRuntimeContext, "eudi-pid").
-		Return(&credential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
+		Return(&tidcredential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
 	svc := &openid4vciService{
 		cfg:   serviceConfig{CredentialIssuer: testIssuer, BaseURL: "https://issuer.example"},
 		store: store,
@@ -304,7 +305,7 @@ func (s *OfferTestSuite) TestGenerateCredentialOfferStoreError() {
 	store.EXPECT().SaveOffer(mock.Anything, mock.Anything, mock.Anything).Return(errors.New("store failed"))
 	creds := credentialmock.NewCredentialConfigurationServiceInterfaceMock(s.T())
 	creds.EXPECT().GetCredentialConfigurationByHandle(inRuntimeContext, "eudi-pid").
-		Return(&credential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
+		Return(&tidcredential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
 	svc := &openid4vciService{
 		cfg:   serviceConfig{CredentialIssuer: testIssuer, BaseURL: "https://i"},
 		store: store,
@@ -439,7 +440,7 @@ func stubAccessToken(t *testing.T, ctx context.Context, clientID string, scopes 
 	const token = "access-token"
 	tv := tokenservicemock.NewTokenValidatorInterfaceMock(t)
 	tv.EXPECT().ValidateAccessToken(ctx, token).
-		Return(&tokenservice.AccessTokenClaims{Sub: testSubject, ClientID: clientID, Scopes: scopes}, nil)
+		Return(&tidtoken.AccessTokenClaims{Sub: testSubject, ClientID: clientID, Scopes: scopes}, nil)
 	return token, tv
 }
 
@@ -495,10 +496,10 @@ func (s *CredentialTestSuite) TestScopeString() {
 
 func (s *CredentialTestSuite) TestDtoToCredentialConfig() {
 	validity := 3600
-	cfg := dtoToCredentialConfig(credential.CredentialConfigurationDTO{
+	cfg := dtoToCredentialConfig(tidcredential.CredentialConfigurationDTO{
 		Format:          "",
 		VCT:             "urn:v",
-		Claims:          []credential.ClaimMapping{{Name: "given_name"}, {Name: "family_name"}},
+		Claims:          []tidcredential.ClaimMapping{{Name: "given_name"}, {Name: "family_name"}},
 		ValiditySeconds: &validity,
 	})
 	s.Equal(credential.DefaultCredentialFormat, cfg.Format)
@@ -506,7 +507,7 @@ func (s *CredentialTestSuite) TestDtoToCredentialConfig() {
 	s.Equal([]string{"given_name", "family_name"}, cfg.SDClaims)
 	s.Equal(time.Hour, cfg.Validity)
 
-	cfg = dtoToCredentialConfig(credential.CredentialConfigurationDTO{Format: "custom", VCT: "v"})
+	cfg = dtoToCredentialConfig(tidcredential.CredentialConfigurationDTO{Format: "custom", VCT: "v"})
 	s.Equal("custom", cfg.Format)
 	s.Zero(cfg.Validity)
 }
@@ -517,7 +518,7 @@ func (s *CredentialTestSuite) TestAuthorizedCredentialByConfigID() {
 	s.Run("Success", func() {
 		creds := credentialmock.NewCredentialConfigurationServiceInterfaceMock(s.T())
 		creds.EXPECT().GetCredentialConfigurationByHandle(inRuntimeContext, "eudi-pid").
-			Return(&credential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
+			Return(&tidcredential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
 		svc := &openid4vciService{cfg: serviceConfig{}, creds: creds}
 		cfg, err := svc.authorizedCredential(ctx, "eudi-pid", nil)
 		s.Require().NoError(err)
@@ -536,7 +537,7 @@ func (s *CredentialTestSuite) TestAuthorizedCredentialByConfigID() {
 	s.Run("ScopeEnforcedNotAuthorized", func() {
 		creds := credentialmock.NewCredentialConfigurationServiceInterfaceMock(s.T())
 		creds.EXPECT().GetCredentialConfigurationByHandle(inRuntimeContext, "eudi-pid").
-			Return(&credential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
+			Return(&tidcredential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
 		svc := &openid4vciService{cfg: serviceConfig{EnforceScope: true}, creds: creds}
 		_, err := svc.authorizedCredential(ctx, "eudi-pid", []string{"other"})
 		s.ErrorIs(err, ErrInvalidToken)
@@ -545,7 +546,7 @@ func (s *CredentialTestSuite) TestAuthorizedCredentialByConfigID() {
 	s.Run("ScopeEnforcedAuthorized", func() {
 		creds := credentialmock.NewCredentialConfigurationServiceInterfaceMock(s.T())
 		creds.EXPECT().GetCredentialConfigurationByHandle(inRuntimeContext, "eudi-pid").
-			Return(&credential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
+			Return(&tidcredential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
 		svc := &openid4vciService{cfg: serviceConfig{EnforceScope: true}, creds: creds}
 		cfg, err := svc.authorizedCredential(ctx, "eudi-pid", []string{"eudi-pid"})
 		s.Require().NoError(err)
@@ -558,7 +559,7 @@ func (s *CredentialTestSuite) TestAuthorizedCredentialByScope() {
 
 	s.Run("MatchesScope", func() {
 		creds := credentialmock.NewCredentialConfigurationServiceInterfaceMock(s.T())
-		creds.EXPECT().ListCredentialConfigurations(inRuntimeContext).Return([]credential.CredentialConfigurationDTO{
+		creds.EXPECT().ListCredentialConfigurations(inRuntimeContext).Return([]tidcredential.CredentialConfigurationDTO{
 			{Handle: "a", VCT: "va"},
 			{Handle: "b", VCT: "vb"},
 		}, nil)
@@ -570,7 +571,7 @@ func (s *CredentialTestSuite) TestAuthorizedCredentialByScope() {
 
 	s.Run("NoScopeMatch", func() {
 		creds := credentialmock.NewCredentialConfigurationServiceInterfaceMock(s.T())
-		creds.EXPECT().ListCredentialConfigurations(inRuntimeContext).Return([]credential.CredentialConfigurationDTO{
+		creds.EXPECT().ListCredentialConfigurations(inRuntimeContext).Return([]tidcredential.CredentialConfigurationDTO{
 			{Handle: "a", VCT: "va"},
 		}, nil)
 		svc := &openid4vciService{cfg: serviceConfig{}, creds: creds}
@@ -610,7 +611,7 @@ func (s *CredentialTestSuite) TestIssueCredentialErrors() {
 	// no credential is issued for it and no user is looked up.
 	s.Run("ExternalSubject", func() {
 		tokenVal := tokenservicemock.NewTokenValidatorInterfaceMock(s.T())
-		tokenVal.EXPECT().ValidateAccessToken(ctx, "tok").Return(&tokenservice.AccessTokenClaims{
+		tokenVal.EXPECT().ValidateAccessToken(ctx, "tok").Return(&tidtoken.AccessTokenClaims{
 			Sub: testSubject, ClientID: testWalletClientID, Scopes: []string{"eudi-pid"},
 			Claims: map[string]interface{}{"idp": "https://partner.example.com"},
 		}, nil)
@@ -643,7 +644,7 @@ func (s *CredentialTestSuite) TestIssueCredentialErrors() {
 		token, tokenVal := stubAccessToken(s.T(), ctx, testWalletClientID, "eudi-pid")
 		creds := credentialmock.NewCredentialConfigurationServiceInterfaceMock(s.T())
 		creds.EXPECT().GetCredentialConfigurationByHandle(inRuntimeContext, "eudi-pid").
-			Return(&credential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
+			Return(&tidcredential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
 		svc := &openid4vciService{
 			cfg: serviceConfig{BatchSize: 5}, tokenValidator: tokenVal, creds: creds, actors: walletApps(s.T(), ctx),
 		}
@@ -656,7 +657,7 @@ func (s *CredentialTestSuite) TestIssueCredentialErrors() {
 		token, tokenVal := stubAccessToken(s.T(), ctx, testWalletClientID, "eudi-pid")
 		creds := credentialmock.NewCredentialConfigurationServiceInterfaceMock(s.T())
 		creds.EXPECT().GetCredentialConfigurationByHandle(inRuntimeContext, "eudi-pid").
-			Return(&credential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
+			Return(&tidcredential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
 		svc := &openid4vciService{
 			cfg: serviceConfig{BatchSize: 1}, tokenValidator: tokenVal, creds: creds, actors: walletApps(s.T(), ctx),
 		}
@@ -709,7 +710,7 @@ func (s *CredentialTestSuite) TestIssueCredentialNonWalletClient() {
 			}, nil)
 		creds := credentialmock.NewCredentialConfigurationServiceInterfaceMock(s.T())
 		creds.EXPECT().GetCredentialConfigurationByHandle(inRuntimeContext, "eudi-pid").
-			Return(&credential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
+			Return(&tidcredential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
 		svc := &openid4vciService{
 			cfg: serviceConfig{BatchSize: 5}, tokenValidator: tokenVal, creds: creds, actors: apps,
 		}
@@ -740,7 +741,7 @@ func (s *CredentialTestSuite) TestIssueCredentialVerifyProofsError() {
 	token, tokenVal := stubAccessToken(s.T(), ctx, testWalletClientID, "eudi-pid")
 	creds := credentialmock.NewCredentialConfigurationServiceInterfaceMock(s.T())
 	creds.EXPECT().GetCredentialConfigurationByHandle(inRuntimeContext, "eudi-pid").
-		Return(&credential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
+		Return(&tidcredential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
 	svc := &openid4vciService{
 		cfg:            serviceConfig{CredentialIssuer: testIssuer, ProofMaxAge: time.Minute, BatchSize: 5},
 		store:          store,
@@ -768,7 +769,7 @@ func (s *CredentialTestSuite) TestIssueCredentialResolveClaimsError() {
 	token, tokenVal := stubAccessToken(s.T(), ctx, testWalletClientID, "eudi-pid")
 	creds := credentialmock.NewCredentialConfigurationServiceInterfaceMock(s.T())
 	creds.EXPECT().GetCredentialConfigurationByHandle(inRuntimeContext, "eudi-pid").
-		Return(&credential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
+		Return(&tidcredential.CredentialConfigurationDTO{Handle: "eudi-pid", VCT: "v"}, nil)
 	userSvc := usermock.NewUserServiceInterfaceMock(s.T())
 	userSvc.EXPECT().GetUser(ctx, "u1", false).Return(nil, &tidcommon.ServiceError{Code: "x"})
 	svc := &openid4vciService{
@@ -801,7 +802,7 @@ func (s *CredentialTestSuite) TestIssueCredentialSignError() {
 	validity := 3600
 	creds := credentialmock.NewCredentialConfigurationServiceInterfaceMock(s.T())
 	creds.EXPECT().GetCredentialConfigurationByHandle(inRuntimeContext, "eudi-pid").
-		Return(&credential.CredentialConfigurationDTO{
+		Return(&tidcredential.CredentialConfigurationDTO{
 			Handle: "eudi-pid", VCT: "urn:v", Format: credential.DefaultCredentialFormat,
 			ValiditySeconds: &validity,
 		}, nil)
@@ -853,9 +854,9 @@ func (s *CredentialTestSuite) TestIssueCredentialSuccess() {
 
 	creds := credentialmock.NewCredentialConfigurationServiceInterfaceMock(s.T())
 	creds.EXPECT().GetCredentialConfigurationByHandle(inRuntimeContext, "eudi-pid").
-		Return(&credential.CredentialConfigurationDTO{
+		Return(&tidcredential.CredentialConfigurationDTO{
 			Handle: "eudi-pid", VCT: "urn:v", Format: credential.DefaultCredentialFormat,
-			Claims: []credential.ClaimMapping{{Name: "given_name"}},
+			Claims: []tidcredential.ClaimMapping{{Name: "given_name"}},
 		}, nil)
 
 	userSvc := usermock.NewUserServiceInterfaceMock(s.T())

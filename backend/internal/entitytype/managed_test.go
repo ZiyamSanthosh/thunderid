@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/thunder-id/thunderid/internal/system/managedresource"
+	tidentitytype "github.com/thunder-id/thunderid/pkg/thunderid/services/entitytype"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/tests/mocks/managedresourcemock"
 )
@@ -24,21 +25,21 @@ func TestAManagedResourceIsChangedOnlyByTheManagedImport(t *testing.T) {
 	svc := &entityTypeService{managed: store}
 
 	store.EXPECT().IsManaged(ctx, "id-1", managedresource.TypeAgentType).Return(true, nil).Once()
-	svcErr := svc.refuseManaged(ctx, TypeCategoryAgent, "id-1")
+	svcErr := svc.refuseManaged(ctx, tidentitytype.TypeCategoryAgent, "id-1")
 	require.NotNil(t, svcErr)
 	assert.Equal(t, ErrorManagedEntityType.Code, svcErr.Code)
 
 	importCtx := managedresource.WithManagedImport(ctx)
-	assert.Nil(t, svc.refuseManaged(importCtx, TypeCategoryAgent, "id-1"))
+	assert.Nil(t, svc.refuseManaged(importCtx, tidentitytype.TypeCategoryAgent, "id-1"))
 
 	store.EXPECT().IsManaged(ctx, "id-1", managedresource.TypeAgentType).
 		Return(false, errors.New("marker store unavailable")).Once()
-	svcErr = svc.refuseManaged(ctx, TypeCategoryAgent, "id-1")
+	svcErr = svc.refuseManaged(ctx, tidentitytype.TypeCategoryAgent, "id-1")
 	require.NotNil(t, svcErr)
 	assert.Equal(t, tidcommon.InternalServerError.Code, svcErr.Code)
 
 	store.EXPECT().IsManaged(ctx, "id-1", managedresource.TypeAgentType).Return(false, nil).Once()
-	assert.Nil(t, svc.refuseManaged(ctx, TypeCategoryAgent, "id-1"))
+	assert.Nil(t, svc.refuseManaged(ctx, tidentitytype.TypeCategoryAgent, "id-1"))
 }
 
 // A deployed type reads as read only, and a user type and an agent type are marked under their own types.
@@ -46,17 +47,17 @@ func TestADeployedTypeReadsAsReadOnly(t *testing.T) {
 	ctx := context.Background()
 	store := managedresourcemock.NewStoreInterfaceMock(t)
 	svc := &entityTypeService{managed: store}
-	assert.Equal(t, managedresource.TypeUserType, managedType(TypeCategoryUser))
+	assert.Equal(t, managedresource.TypeUserType, managedType(tidentitytype.TypeCategoryUser))
 
 	store.EXPECT().IsManaged(ctx, "ut-1", managedresource.TypeUserType).Return(true, nil).Once()
-	deployed := &EntityType{ID: "ut-1"}
-	svc.withManaged(ctx, TypeCategoryUser, deployed)
+	deployed := &tidentitytype.EntityType{ID: "ut-1"}
+	svc.withManaged(ctx, tidentitytype.TypeCategoryUser, deployed)
 	assert.True(t, deployed.IsReadOnly)
 
 	store.EXPECT().IsManaged(ctx, "ut-1", managedresource.TypeUserType).
 		Return(false, errors.New("marker store unavailable")).Once()
-	unflagged := &EntityType{ID: "ut-1"}
-	svc.withManaged(ctx, TypeCategoryUser, unflagged)
+	unflagged := &tidentitytype.EntityType{ID: "ut-1"}
+	svc.withManaged(ctx, tidentitytype.TypeCategoryUser, unflagged)
 	assert.False(t, unflagged.IsReadOnly)
 
 	other := &entityTypeService{}

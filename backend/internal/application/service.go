@@ -38,6 +38,11 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
 	sysutils "github.com/thunder-id/thunderid/internal/system/utils"
+	tidservices "github.com/thunder-id/thunderid/pkg/thunderid/services"
+	tidapplication "github.com/thunder-id/thunderid/pkg/thunderid/services/application"
+	tidentity "github.com/thunder-id/thunderid/pkg/thunderid/services/entity"
+	tidserverconfig "github.com/thunder-id/thunderid/pkg/thunderid/services/serverconfig"
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 )
@@ -45,41 +50,45 @@ import (
 // ApplicationServiceInterface defines the interface for the application service.
 type ApplicationServiceInterface interface {
 	CreateApplication(
-		ctx context.Context, app *model.ApplicationDTO) (*model.ApplicationDTO, *tidcommon.ServiceError)
-	ValidateApplication(ctx context.Context, app *model.ApplicationDTO) (
+		ctx context.Context, app *tidapplication.ApplicationDTO,
+	) (*tidapplication.ApplicationDTO, *tidcommon.ServiceError)
+	ValidateApplication(ctx context.Context, app *tidapplication.ApplicationDTO) (
 		*model.ApplicationProcessedDTO, *providers.InboundAuthConfigWithSecret, *tidcommon.ServiceError)
 	GetApplicationList(ctx context.Context, filters map[string]interface{}) (
-		*model.ApplicationListResponse, *tidcommon.ServiceError)
+		*tidapplication.ApplicationListResponse, *tidcommon.ServiceError)
 	GetApplicationListByProject(ctx context.Context, projectID string, filters map[string]interface{}) (
-		*model.ApplicationListResponse, *tidcommon.ServiceError)
+		*tidapplication.ApplicationListResponse, *tidcommon.ServiceError)
 	GetOAuthApplication(
 		ctx context.Context, clientID string) (*providers.OAuthClient, *tidcommon.ServiceError)
 	GetApplication(ctx context.Context, appID string) (*providers.Application, *tidcommon.ServiceError)
 	UpdateApplication(
-		ctx context.Context, appID string, app *model.ApplicationDTO) (
-		*model.ApplicationDTO, *tidcommon.ServiceError)
+		ctx context.Context, appID string, app *tidapplication.ApplicationDTO) (
+		*tidapplication.ApplicationDTO, *tidcommon.ServiceError)
 	DeleteApplication(ctx context.Context, appID string) *tidcommon.ServiceError
 	ValidateDeleteApplication(ctx context.Context, appID string) (
 		*model.ApplicationArtifactProfile, *tidcommon.ServiceError)
 	ValidateClientSecretRegeneration(ctx context.Context, appID string) *tidcommon.ServiceError
-	RegenerateClientSecret(ctx context.Context, appID string) (*model.ClientSecretResponse, *tidcommon.ServiceError)
+	RegenerateClientSecret(
+		ctx context.Context,
+		appID string,
+	) (*tidapplication.ClientSecretResponse, *tidcommon.ServiceError)
 	GetResourceDependencies(
-		ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error)
+		ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error)
 	SetDependencyRegistry(r resourcedependency.Registry)
 
 	// Sharing policies. Each resolves the application first, so a policy is only ever reached
 	// through the application it governs.
-	CreateSharingPolicy(ctx context.Context, appID string, req sharing.PolicyRequest) (
-		sharing.Policy, *tidcommon.ServiceError)
+	CreateSharingPolicy(ctx context.Context, appID string, req tidsharing.PolicyRequest) (
+		tidsharing.Policy, *tidcommon.ServiceError)
 	GetSharingPolicy(ctx context.Context, appID, policyID string) (
-		sharing.Policy, *tidcommon.ServiceError)
+		tidsharing.Policy, *tidcommon.ServiceError)
 	ListSharingPolicies(ctx context.Context, appID string, limit, offset int) (
-		sharing.PolicyList, *tidcommon.ServiceError)
-	UpdateSharingPolicy(ctx context.Context, appID, policyID string, req sharing.PolicyRequest) (
-		sharing.Policy, *tidcommon.ServiceError)
+		tidsharing.PolicyList, *tidcommon.ServiceError)
+	UpdateSharingPolicy(ctx context.Context, appID, policyID string, req tidsharing.PolicyRequest) (
+		tidsharing.Policy, *tidcommon.ServiceError)
 	DeleteSharingPolicy(ctx context.Context, appID, policyID string) *tidcommon.ServiceError
 	ResolveSharingOverlay(ctx context.Context, appID, ouID string) (
-		sharing.ResolvedOverlay, *tidcommon.ServiceError)
+		tidsharing.ResolvedOverlay, *tidcommon.ServiceError)
 }
 
 // artifactLifetimeResolver reports how long an artifact issued to the given OAuth client can remain
@@ -163,7 +172,10 @@ func (as *applicationService) deleteEntityCompensation(ctx context.Context, appI
 }
 
 // CreateApplication creates the application.
-func (as *applicationService) CreateApplication(ctx context.Context, app *model.ApplicationDTO) (*model.ApplicationDTO,
+func (as *applicationService) CreateApplication(
+	ctx context.Context,
+	app *tidapplication.ApplicationDTO,
+) (*tidapplication.ApplicationDTO,
 	*tidcommon.ServiceError) {
 	created, svcErr := as.createApplication(ctx, app)
 	var appID string
@@ -175,8 +187,8 @@ func (as *applicationService) CreateApplication(ctx context.Context, app *model.
 }
 
 // createApplication creates the application without publishing its audit event.
-func (as *applicationService) createApplication(ctx context.Context, app *model.ApplicationDTO) (
-	*model.ApplicationDTO, *tidcommon.ServiceError) {
+func (as *applicationService) createApplication(ctx context.Context, app *tidapplication.ApplicationDTO) (
+	*tidapplication.ApplicationDTO, *tidcommon.ServiceError) {
 	if app == nil {
 		return nil, &ErrorApplicationNil
 	}
@@ -303,7 +315,7 @@ func (as *applicationService) createApplication(ctx context.Context, app *model.
 }
 
 // ValidateApplication validates the application data transfer object.
-func (as *applicationService) ValidateApplication(ctx context.Context, app *model.ApplicationDTO) (
+func (as *applicationService) ValidateApplication(ctx context.Context, app *tidapplication.ApplicationDTO) (
 	*model.ApplicationProcessedDTO, *providers.InboundAuthConfigWithSecret, *tidcommon.ServiceError) {
 	if app == nil {
 		return nil, nil, &ErrorApplicationNil
@@ -382,7 +394,9 @@ func (as *applicationService) ValidateApplication(ctx context.Context, app *mode
 // unit owns, followed by the ones shared into it, as does a list without the filter by a caller confined to
 // an organization unit.
 func (as *applicationService) GetApplicationList(
-	ctx context.Context, filters map[string]interface{}) (*model.ApplicationListResponse, *tidcommon.ServiceError) {
+	ctx context.Context,
+	filters map[string]interface{},
+) (*tidapplication.ApplicationListResponse, *tidcommon.ServiceError) {
 	requestedOUID, rest, err := filter.SplitOUIDFilter(filters)
 	if err != nil || len(rest) > 0 {
 		return nil, &ErrorInvalidFilter
@@ -417,7 +431,7 @@ func (as *applicationService) GetApplicationList(
 // GetApplicationListByProject lists the applications of a project, narrowed to those an organization
 // unit owns when the filter names one. A project that does not exist has none.
 func (as *applicationService) GetApplicationListByProject(ctx context.Context, projectID string,
-	filters map[string]interface{}) (*model.ApplicationListResponse, *tidcommon.ServiceError) {
+	filters map[string]interface{}) (*tidapplication.ApplicationListResponse, *tidcommon.ServiceError) {
 	ouID, rest, err := filter.SplitOUIDFilter(filters)
 	if err != nil || len(rest) > 0 {
 		return nil, &ErrorInvalidFilter
@@ -488,9 +502,9 @@ func (as *applicationService) validateProjectOU(ctx context.Context, projectID, 
 // listApplicationsInOU lists the applications an organization unit owns, followed by the ones shared
 // into it.
 func (as *applicationService) listApplicationsInOU(
-	ctx context.Context, ouID string) (*model.ApplicationListResponse, *tidcommon.ServiceError) {
+	ctx context.Context, ouID string) (*tidapplication.ApplicationListResponse, *tidcommon.ServiceError) {
 	page, err := as.entityService.GetEntityPageInOU(ctx, providers.EntityCategoryApp, ouID,
-		entity.OUEntityScopeAll, serverconst.MaxCompositeStoreRecords, 0, nil)
+		tidentity.OUEntityScopeAll, serverconst.MaxCompositeStoreRecords, 0, nil)
 	if err != nil {
 		as.logger.Error(ctx, "Failed to list application entities in organization unit",
 			log.String("ouID", ouID), log.Error(err))
@@ -503,12 +517,12 @@ func (as *applicationService) listApplicationsInOU(
 // buildApplicationList builds the list response for application entities, of which the first
 // ownedCount are owned by the listed organization unit and the rest are shared into it.
 func (as *applicationService) buildApplicationList(ctx context.Context, entities []providers.Entity,
-	ownedCount, totalResults int) (*model.ApplicationListResponse, *tidcommon.ServiceError) {
+	ownedCount, totalResults int) (*tidapplication.ApplicationListResponse, *tidcommon.ServiceError) {
 	if len(entities) == 0 {
-		return &model.ApplicationListResponse{
+		return &tidapplication.ApplicationListResponse{
 			TotalResults: totalResults,
 			Count:        0,
-			Applications: []model.BasicApplicationResponse{},
+			Applications: []tidapplication.BasicApplicationResponse{},
 		}, nil
 	}
 
@@ -534,7 +548,7 @@ func (as *applicationService) buildApplicationList(ctx context.Context, entities
 	}
 
 	statuses := as.accessStatuses(ctx, entities)
-	applicationList := make([]model.BasicApplicationResponse, 0, len(entities))
+	applicationList := make([]tidapplication.BasicApplicationResponse, 0, len(entities))
 	for i := range entities {
 		cfg := configMap[entities[i].ID]
 		if cfg == nil {
@@ -555,15 +569,15 @@ func (as *applicationService) buildApplicationList(ctx context.Context, entities
 	}
 
 	if err := managedresource.MarkDeployed(ctx, as.managed, applicationList,
-		func(a *model.BasicApplicationResponse) string { return a.ID },
-		func(a *model.BasicApplicationResponse) { a.IsReadOnly = true },
+		func(a *tidapplication.BasicApplicationResponse) string { return a.ID },
+		func(a *tidapplication.BasicApplicationResponse) { a.IsReadOnly = true },
 		managedresource.TypeApplication); err != nil {
 		// Every write to such an application is refused whatever the list says, so it is served without the
 		// flag.
 		as.logger.Error(ctx, "Failed to read which applications a control plane deployed", log.Error(err))
 	}
 
-	return &model.ApplicationListResponse{
+	return &tidapplication.ApplicationListResponse{
 		TotalResults: totalResults,
 		Count:        len(applicationList),
 		Applications: applicationList,
@@ -712,16 +726,16 @@ func (as *applicationService) refuseManaged(ctx context.Context, appID string) *
 }
 
 // UpdateApplication update the application for given app id.
-func (as *applicationService) UpdateApplication(ctx context.Context, appID string, app *model.ApplicationDTO) (
-	*model.ApplicationDTO, *tidcommon.ServiceError) {
+func (as *applicationService) UpdateApplication(ctx context.Context, appID string, app *tidapplication.ApplicationDTO) (
+	*tidapplication.ApplicationDTO, *tidcommon.ServiceError) {
 	updated, svcErr := as.updateApplication(ctx, appID, app)
 	as.publishApplicationEvent(ctx, audit.EventApplicationUpdate, audit.ActionUpdate, appID, svcErr)
 	return updated, svcErr
 }
 
 // updateApplication updates the application for the given app id without publishing its audit event.
-func (as *applicationService) updateApplication(ctx context.Context, appID string, app *model.ApplicationDTO) (
-	*model.ApplicationDTO, *tidcommon.ServiceError) {
+func (as *applicationService) updateApplication(ctx context.Context, appID string, app *tidapplication.ApplicationDTO) (
+	*tidapplication.ApplicationDTO, *tidcommon.ServiceError) {
 	if appID == "" {
 		return nil, &ErrorInvalidApplicationID
 	}
@@ -824,7 +838,7 @@ func (as *applicationService) updateApplication(ctx context.Context, appID strin
 
 func (as *applicationService) updateEntityDataForApplicationUpdate(ctx context.Context,
 	appID string,
-	app *model.ApplicationDTO,
+	app *tidapplication.ApplicationDTO,
 	inboundAuthConfig *providers.InboundAuthConfigWithSecret,
 	writeClientSecret bool,
 ) *tidcommon.ServiceError {
@@ -908,7 +922,7 @@ func (as *applicationService) updateEntityDataForApplicationUpdate(ctx context.C
 
 // flowSecretToSet returns the Flow Secret an update sets: the one supplied, when the application may
 // hold one, and empty otherwise.
-func flowSecretToSet(app *model.ApplicationDTO,
+func flowSecretToSet(app *tidapplication.ApplicationDTO,
 	inboundAuthConfig *providers.InboundAuthConfigWithSecret) string {
 	if app.FlowSecret == "" || !isFlowSecretEligible(app.Type, inboundAuthConfig) {
 		return ""
@@ -920,10 +934,10 @@ func flowSecretToSet(app *model.ApplicationDTO,
 // redirect), mobile (attestation), and m2m (direct token) apps never hold one. Full-stack, custom,
 // and mcp apps derive eligibility from the OAuth config shape: only confidential, flow-native
 // clients (or embedded apps with no OAuth config) are eligible.
-func isFlowSecretEligible(appType model.ApplicationType,
+func isFlowSecretEligible(appType tidapplication.ApplicationType,
 	inboundAuthConfig *providers.InboundAuthConfigWithSecret) bool {
 	switch appType {
-	case model.ApplicationTypeBrowser, model.ApplicationTypeMobile, model.ApplicationTypeM2M:
+	case tidapplication.ApplicationTypeBrowser, tidapplication.ApplicationTypeMobile, tidapplication.ApplicationTypeM2M:
 		return false
 	default:
 		if inboundAuthConfig == nil || inboundAuthConfig.OAuthConfig == nil {
@@ -1177,7 +1191,7 @@ func (as *applicationService) ValidateClientSecretRegeneration(ctx context.Conte
 // returns it. This return is the only time it is readable: it is hashed on write and no read path
 // returns it. The entity service generates and stores it, revoking what the old secret issued.
 func (as *applicationService) RegenerateClientSecret(ctx context.Context, appID string) (
-	*model.ClientSecretResponse, *tidcommon.ServiceError) {
+	*tidapplication.ClientSecretResponse, *tidcommon.ServiceError) {
 	regenerated, svcErr := as.entityService.RegenerateClientSecret(ctx, providers.EntityCategoryApp, appID)
 	// A failed revocation after the write is audited as the failure it is, but the secret is still
 	// returned: it is already stored, and nobody could read it again, so withholding it would leave the
@@ -1192,7 +1206,7 @@ func (as *applicationService) RegenerateClientSecret(ctx context.Context, appID 
 		return nil, svcErr
 	}
 	as.captureRegeneratedSecret(ctx, appID, regenerated.ClientSecret)
-	return &model.ClientSecretResponse{ClientSecret: regenerated.ClientSecret,
+	return &tidapplication.ClientSecretResponse{ClientSecret: regenerated.ClientSecret,
 		RevocationIncomplete: regenerated.RevocationError != nil, Revoked: regenerated.Revoked}, nil
 }
 
@@ -1347,7 +1361,7 @@ func clientIDFromEntity(e *providers.Entity) (string, error) {
 // number of referencing entities is bounded by MaxCompositeStoreRecords (the inbound-client store
 // limit).
 func (as *applicationService) GetResourceDependencies(
-	ctx context.Context, resourceType, id string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, resourceType, id string) ([]tidservices.ResourceDependency, error) {
 	if resourceType == resourcedependency.ResourceTypeOU {
 		return as.organizationUnitUsages(ctx, id)
 	}
@@ -1358,7 +1372,7 @@ func (as *applicationService) GetResourceDependencies(
 		return nil, err
 	}
 	if len(ids) == 0 {
-		return []resourcedependency.ResourceDependency{}, nil
+		return []tidservices.ResourceDependency{}, nil
 	}
 
 	entities, entErr := as.entityService.GetEntitiesByIDs(ctx, ids)
@@ -1371,13 +1385,13 @@ func (as *applicationService) GetResourceDependencies(
 	if resourceType == resourcedependency.ResourceTypeAgentType {
 		behavior = resourcedependency.BehaviorRestrict
 	}
-	usages := make([]resourcedependency.ResourceDependency, 0, len(entities))
+	usages := make([]tidservices.ResourceDependency, 0, len(entities))
 	for _, e := range entities {
 		// Applications and agents share the inbound-client store; only report applications.
 		if e.Category != providers.EntityCategoryApp {
 			continue
 		}
-		usages = append(usages, resourcedependency.ResourceDependency{
+		usages = append(usages, tidservices.ResourceDependency{
 			ResourceType:     resourcedependency.ResourceTypeApplication,
 			ID:               e.ID,
 			DisplayName:      applicationName(e),
@@ -1390,16 +1404,16 @@ func (as *applicationService) GetResourceDependencies(
 // organizationUnitUsages reports the applications an organization unit owns, which block its deletion. The
 // number scanned is bounded by MaxCompositeStoreRecords.
 func (as *applicationService) organizationUnitUsages(
-	ctx context.Context, ouID string) ([]resourcedependency.ResourceDependency, error) {
+	ctx context.Context, ouID string) ([]tidservices.ResourceDependency, error) {
 	entities, err := as.entityService.GetEntityListByOUIDs(
 		ctx, providers.EntityCategoryApp, []string{ouID}, serverconst.MaxCompositeStoreRecords, 0, nil)
 	if err != nil {
 		as.logger.Error(ctx, "Failed to list applications in organization unit", log.Error(err))
 		return nil, err
 	}
-	usages := make([]resourcedependency.ResourceDependency, 0, len(entities))
+	usages := make([]tidservices.ResourceDependency, 0, len(entities))
 	for _, e := range entities {
-		usages = append(usages, resourcedependency.ResourceDependency{
+		usages = append(usages, tidservices.ResourceDependency{
 			ResourceType:     resourcedependency.ResourceTypeApplication,
 			ID:               e.ID,
 			DisplayName:      applicationName(e),
@@ -1671,7 +1685,7 @@ func toProcessedDTO(
 			}
 		}
 		if t, ok := dao.Properties[propType].(string); ok {
-			dto.Type = model.ApplicationType(t)
+			dto.Type = tidapplication.ApplicationType(t)
 		}
 		if template, ok := dao.Properties[propTemplate].(string); ok {
 			dto.Template = template
@@ -1750,7 +1764,7 @@ func buildOAuthProfileFromProcessed(inboundAuth inboundmodel.InboundAuthConfigPr
 }
 
 // buildSystemAttributes builds the system attributes JSON for the entity.
-func buildSystemAttributes(app *model.ApplicationDTO, clientID string) (json.RawMessage, error) {
+func buildSystemAttributes(app *tidapplication.ApplicationDTO, clientID string) (json.RawMessage, error) {
 	sysAttrs := map[string]interface{}{
 		fieldName: app.Name,
 	}
@@ -1764,7 +1778,7 @@ func buildSystemAttributes(app *model.ApplicationDTO, clientID string) (json.Raw
 }
 
 // buildAppEntity constructs an entity and system credentials for entity creation.
-func buildAppEntity(appID string, app *model.ApplicationDTO, clientID string, plaintextSecret string,
+func buildAppEntity(appID string, app *tidapplication.ApplicationDTO, clientID string, plaintextSecret string,
 	flowSecret string) (*providers.Entity, json.RawMessage, error) {
 	sysAttrsJSON, err := buildSystemAttributes(app, clientID)
 	if err != nil {
@@ -1835,7 +1849,7 @@ func getOAuthInboundAuthConfigProcessedDTO(
 }
 
 func (as *applicationService) validateApplicationForUpdate(
-	ctx context.Context, appID string, app *model.ApplicationDTO) (
+	ctx context.Context, appID string, app *tidapplication.ApplicationDTO) (
 	*model.ApplicationProcessedDTO, *providers.InboundAuthConfigWithSecret, *tidcommon.ServiceError) {
 	if appID == "" {
 		return nil, nil, &ErrorInvalidApplicationID
@@ -1920,7 +1934,7 @@ func (as *applicationService) validateApplicationForUpdate(
 
 // validateApplicationFields validates application fields that are common to both create and update operations.
 func (as *applicationService) validateApplicationFields(
-	ctx context.Context, app *model.ApplicationDTO) *tidcommon.ServiceError {
+	ctx context.Context, app *tidapplication.ApplicationDTO) *tidcommon.ServiceError {
 	// Resolve ou_handle to an ID when the direct ID is absent.
 	// If both are provided, ou_id wins and a warning is logged.
 	if app.OUID != "" && app.OUHandle != "" {
@@ -1973,9 +1987,9 @@ func (as *applicationService) validateApplicationFields(
 	// Reject an unrecognized application type. Requiring a type (create) and enforcing
 	// immutability (update) are handled by the respective callers.
 	switch app.Type {
-	case "", model.ApplicationTypeBrowser, model.ApplicationTypeFullStack,
-		model.ApplicationTypeMobile, model.ApplicationTypeM2M, model.ApplicationTypeMCP,
-		model.ApplicationTypeCustom:
+	case "", tidapplication.ApplicationTypeBrowser, tidapplication.ApplicationTypeFullStack,
+		tidapplication.ApplicationTypeMobile, tidapplication.ApplicationTypeM2M, tidapplication.ApplicationTypeMCP,
+		tidapplication.ApplicationTypeCustom:
 	default:
 		return &ErrorInvalidApplicationType
 	}
@@ -2003,7 +2017,7 @@ func (as *applicationService) validateApplicationFields(
 }
 
 // validateConsentConfig validates the consent configuration for the application.
-func (as *applicationService) validateConsentConfig(appDTO *model.ApplicationDTO) {
+func (as *applicationService) validateConsentConfig(appDTO *tidapplication.ApplicationDTO) {
 	if appDTO.LoginConsent == nil {
 		appDTO.LoginConsent = &inboundmodel.LoginConsentConfig{
 			ValidityPeriod: 0,
@@ -2018,7 +2032,7 @@ func (as *applicationService) validateConsentConfig(appDTO *model.ApplicationDTO
 }
 
 // validateOAuthParamsForCreateAndUpdate validates the OAuth parameters for creating or updating an application.
-func validateOAuthParamsForCreateAndUpdate(app *model.ApplicationDTO) (*providers.InboundAuthConfigWithSecret,
+func validateOAuthParamsForCreateAndUpdate(app *tidapplication.ApplicationDTO) (*providers.InboundAuthConfigWithSecret,
 	*tidcommon.ServiceError) {
 	if len(app.InboundAuthConfig) == 0 {
 		return nil, nil
@@ -2489,7 +2503,7 @@ func (as *applicationService) translateCertOperationError(ctx context.Context,
 	})
 }
 
-func (as *applicationService) processInboundAuthConfig(ctx context.Context, app *model.ApplicationDTO,
+func (as *applicationService) processInboundAuthConfig(ctx context.Context, app *tidapplication.ApplicationDTO,
 	existingApp *model.ApplicationProcessedDTO) (
 	*providers.InboundAuthConfigWithSecret, *tidcommon.ServiceError) {
 	inboundAuthConfig, err := validateOAuthParamsForCreateAndUpdate(app)
@@ -2739,8 +2753,8 @@ func buildApplicationResponse(dto *model.ApplicationProcessedDTO) *providers.App
 // buildBasicApplicationResponse builds a BasicApplicationResponse by merging config + entity data.
 func buildBasicApplicationResponse(
 	cfg inboundmodel.InboundClient, e *providers.Entity,
-) model.BasicApplicationResponse {
-	resp := model.BasicApplicationResponse{
+) tidapplication.BasicApplicationResponse {
+	resp := tidapplication.BasicApplicationResponse{
 		ID:                        cfg.ID,
 		AuthFlowID:                cfg.AuthFlowID,
 		DeviceGrantFlowID:         cfg.DeviceGrantFlowID,
@@ -2755,7 +2769,7 @@ func buildBasicApplicationResponse(
 	}
 	if cfg.Properties != nil {
 		if t, ok := cfg.Properties[propType].(string); ok {
-			resp.Type = model.ApplicationType(t)
+			resp.Type = tidapplication.ApplicationType(t)
 		}
 		if t, ok := cfg.Properties[propTemplate].(string); ok {
 			resp.Template = t
@@ -2788,7 +2802,7 @@ func buildBasicApplicationResponse(
 
 // buildBaseApplicationProcessedDTO constructs an ApplicationProcessedDTO with the common base fields.
 // Callers are responsible for setting InboundAuthConfig on the returned DTO.
-func buildBaseApplicationProcessedDTO(appID string, app *model.ApplicationDTO,
+func buildBaseApplicationProcessedDTO(appID string, app *tidapplication.ApplicationDTO,
 	assertion *inboundmodel.AssertionConfig) *model.ApplicationProcessedDTO {
 	return &model.ApplicationProcessedDTO{
 		ID:          appID,
@@ -2827,7 +2841,7 @@ func buildBaseApplicationProcessedDTO(appID string, app *model.ApplicationDTO,
 
 // buildProcessedDTOForUpdate constructs the ApplicationProcessedDTO for an application
 // update operation.
-func (as *applicationService) buildProcessedDTOForUpdate(appID string, app *model.ApplicationDTO,
+func (as *applicationService) buildProcessedDTOForUpdate(appID string, app *tidapplication.ApplicationDTO,
 	inboundAuthConfig *providers.InboundAuthConfigWithSecret) *model.ApplicationProcessedDTO {
 	processedDTO := buildBaseApplicationProcessedDTO(appID, app, app.Assertion)
 
@@ -2877,11 +2891,11 @@ func buildOAuthInboundAuthConfigProcessedDTO(
 
 // buildReturnApplicationDTO constructs the ApplicationDTO returned from create and update operations.
 func buildReturnApplicationDTO(
-	appID string, app *model.ApplicationDTO, assertion *inboundmodel.AssertionConfig,
+	appID string, app *tidapplication.ApplicationDTO, assertion *inboundmodel.AssertionConfig,
 	metadata map[string]any, inboundAuthConfig *providers.InboundAuthConfigWithSecret,
 	oauthToken *providers.OAuthTokenConfig, userInfo *providers.UserInfoConfig,
-	scopeClaims map[string][]string) *model.ApplicationDTO {
-	returnApp := &model.ApplicationDTO{
+	scopeClaims map[string][]string) *tidapplication.ApplicationDTO {
+	returnApp := &tidapplication.ApplicationDTO{
 		ID:          appID,
 		OUID:        app.OUID,
 		ProjectID:   app.ProjectID,
@@ -2985,7 +2999,7 @@ func (as *applicationService) deleteLocalizedVariants(ctx context.Context, appID
 // Returns an internal server error if any deletion fails.
 func (as *applicationService) cleanupStaleI18nKeys(
 	ctx context.Context, appID string,
-	existing *model.ApplicationProcessedDTO, updated *model.ApplicationDTO,
+	existing *model.ApplicationProcessedDTO, updated *tidapplication.ApplicationDTO,
 ) *tidcommon.ServiceError {
 	if as.i18nService == nil {
 		return nil
@@ -3026,7 +3040,7 @@ func (as *applicationService) syncPasskeyOriginsToCORS(ctx context.Context, orig
 		return
 	}
 
-	writableAny, svcErr := as.serverConfigService.GetWritableConfig(ctx, string(serverconfig.ConfigNameCORS))
+	writableAny, svcErr := as.serverConfigService.GetWritableConfig(ctx, string(tidserverconfig.ConfigNameCORS))
 	if svcErr != nil {
 		as.logger.Warn(ctx, "Failed to read CORS writable config for passkey origin sync",
 			log.String("error", svcErr.ErrorDescription.DefaultValue))
@@ -3081,7 +3095,7 @@ func (as *applicationService) syncPasskeyOriginsToCORS(ctx context.Context, orig
 		return
 	}
 	if svcErr := as.serverConfigService.SetConfig(
-		security.WithRuntimeContext(ctx), serverconfig.ConfigNameCORS, json.RawMessage(newConfigJSON),
+		security.WithRuntimeContext(ctx), tidserverconfig.ConfigNameCORS, json.RawMessage(newConfigJSON),
 	); svcErr != nil {
 		as.logger.Warn(ctx, "Failed to update CORS config with passkey allowed origins",
 			log.String("error", svcErr.ErrorDescription.DefaultValue))
@@ -3125,17 +3139,17 @@ func (as *applicationService) requireSharing(
 // policy id alone would reach any policy in the deployment through any application's path.
 func (as *applicationService) requireOwnPolicy(
 	ctx context.Context, appID, policyID string,
-) (string, sharing.Policy, *tidcommon.ServiceError) {
+) (string, tidsharing.Policy, *tidcommon.ServiceError) {
 	owningOUID, svcErr := as.requireSharing(ctx, appID)
 	if svcErr != nil {
-		return "", sharing.Policy{}, svcErr
+		return "", tidsharing.Policy{}, svcErr
 	}
 	policy, svcErr := as.sharingService.GetPolicy(ctx, policyID)
 	if svcErr != nil {
-		return "", sharing.Policy{}, translateSharingError(svcErr)
+		return "", tidsharing.Policy{}, translateSharingError(svcErr)
 	}
 	if policy.ResourceType != ApplicationSharingType || policy.ResourceID != appID {
-		return "", sharing.Policy{}, &ErrorSharingPolicyNotFound
+		return "", tidsharing.Policy{}, &ErrorSharingPolicyNotFound
 	}
 	return owningOUID, policy, nil
 }
@@ -3144,8 +3158,8 @@ func (as *applicationService) requireOwnPolicy(
 // initiating organization unit's decision, so that unit is the one the caller must be allowed to act
 // for.
 func (as *applicationService) CreateSharingPolicy(
-	ctx context.Context, appID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, appID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	policy, svcErr := as.createSharingPolicy(ctx, appID, req)
 	var policyID string
 	if svcErr == nil {
@@ -3158,27 +3172,27 @@ func (as *applicationService) CreateSharingPolicy(
 
 // createSharingPolicy records a sharing policy of an application without publishing its audit event.
 func (as *applicationService) createSharingPolicy(
-	ctx context.Context, appID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, appID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	owningOUID, svcErr := as.requireSharing(ctx, appID)
 	if svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	initiatingOUID := req.InitiatingOUID
 	if initiatingOUID == "" {
 		initiatingOUID = owningOUID
 	}
 	if svcErr := as.checkApplicationAccess(ctx, security.ActionUpdateApplication, initiatingOUID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	// Applications that load from resource files only have all their sharing declared there.
 	if isDeclarativeModeEnabled() {
-		return sharing.Policy{}, &ErrorCannotModifyDeclarativeResource
+		return tidsharing.Policy{}, &ErrorCannotModifyDeclarativeResource
 	}
 	// A declared application's own sharing is declared with it.
 	if req.InitiatingOUID == "" || req.InitiatingOUID == owningOUID {
 		if svcErr := as.checkApplicationMutable(ctx, appID); svcErr != nil {
-			return sharing.Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 	}
 	// The framework drops the caller's id and version on an interactive create, so a request
@@ -3191,14 +3205,14 @@ func (as *applicationService) createSharingPolicy(
 // about its application; any other organization unit sees its own.
 func (as *applicationService) GetSharingPolicy(
 	ctx context.Context, appID, policyID string,
-) (sharing.Policy, *tidcommon.ServiceError) {
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	owningOUID, policy, svcErr := as.requireOwnPolicy(ctx, appID, policyID)
 	if svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if svcErr := sysauthz.CheckActionInAnyOU(ctx, as.authzService, as.logger, security.ActionReadApplication,
 		security.ResourceTypeApplication, owningOUID, policy.InitiatingOUID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	return policy, nil
 }
@@ -3208,10 +3222,10 @@ func (as *applicationService) GetSharingPolicy(
 // organization units made.
 func (as *applicationService) ListSharingPolicies(
 	ctx context.Context, appID string, limit, offset int,
-) (sharing.PolicyList, *tidcommon.ServiceError) {
+) (tidsharing.PolicyList, *tidcommon.ServiceError) {
 	owningOUID, svcErr := as.requireSharing(ctx, appID)
 	if svcErr != nil {
-		return sharing.PolicyList{}, svcErr
+		return tidsharing.PolicyList{}, svcErr
 	}
 	return sharing.ListReadablePolicies(ctx, as.sharingService, ApplicationSharingType, appID, owningOUID, limit,
 		offset, func(ouID string) *tidcommon.ServiceError {
@@ -3222,8 +3236,8 @@ func (as *applicationService) ListSharingPolicies(
 // UpdateSharingPolicy replaces a sharing policy's contents. Only the organization unit whose decision
 // it is may change it.
 func (as *applicationService) UpdateSharingPolicy(
-	ctx context.Context, appID, policyID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, appID, policyID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	updated, svcErr := as.updateSharingPolicy(ctx, appID, policyID, req)
 	as.publishSharingPolicyEvent(ctx, audit.EventApplicationSharingPolicyUpdate, audit.ActionUpdate, appID,
 		policyID, svcErr)
@@ -3232,23 +3246,23 @@ func (as *applicationService) UpdateSharingPolicy(
 
 // updateSharingPolicy replaces a sharing policy of an application without publishing its audit event.
 func (as *applicationService) updateSharingPolicy(
-	ctx context.Context, appID, policyID string, req sharing.PolicyRequest,
-) (sharing.Policy, *tidcommon.ServiceError) {
+	ctx context.Context, appID, policyID string, req tidsharing.PolicyRequest,
+) (tidsharing.Policy, *tidcommon.ServiceError) {
 	owningOUID, policy, svcErr := as.requireOwnPolicy(ctx, appID, policyID)
 	if svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if svcErr := as.checkApplicationAccess(ctx, security.ActionUpdateApplication,
 		policy.InitiatingOUID); svcErr != nil {
-		return sharing.Policy{}, svcErr
+		return tidsharing.Policy{}, svcErr
 	}
 	if isDeclarativeModeEnabled() {
-		return sharing.Policy{}, &ErrorCannotModifyDeclarativeResource
+		return tidsharing.Policy{}, &ErrorCannotModifyDeclarativeResource
 	}
 	// A deployed application's own sharing is deployed with it; a unit it is shared into may still reshare.
 	if policy.InitiatingOUID == owningOUID {
 		if svcErr := as.refuseManaged(ctx, appID); svcErr != nil {
-			return sharing.Policy{}, svcErr
+			return tidsharing.Policy{}, svcErr
 		}
 	}
 	updated, svcErr := as.sharingService.UpdatePolicy(ctx, policyID, req)
@@ -3318,30 +3332,30 @@ func (as *applicationService) publishSharingPolicyEvent(ctx context.Context, nam
 // application declares no overlay fields, so the answer is visibility.
 func (as *applicationService) ResolveSharingOverlay(
 	ctx context.Context, appID, ouID string,
-) (sharing.ResolvedOverlay, *tidcommon.ServiceError) {
+) (tidsharing.ResolvedOverlay, *tidcommon.ServiceError) {
 	owningOUID, svcErr := as.requireSharing(ctx, appID)
 	if svcErr != nil {
-		return sharing.ResolvedOverlay{}, svcErr
+		return tidsharing.ResolvedOverlay{}, svcErr
 	}
 	if ouID == "" {
-		return sharing.ResolvedOverlay{}, &ErrorMissingOUIDParameter
+		return tidsharing.ResolvedOverlay{}, &ErrorMissingOUIDParameter
 	}
 	if svcErr := sysauthz.CheckActionInAnyOU(ctx, as.authzService, as.logger, security.ActionReadApplication,
 		security.ResourceTypeApplication, owningOUID, ouID); svcErr != nil {
-		return sharing.ResolvedOverlay{}, svcErr
+		return tidsharing.ResolvedOverlay{}, svcErr
 	}
 	overlay, svcErr := as.sharingService.ResolveOverlayRules(ctx, ApplicationSharingType, appID, ouID)
 	if svcErr != nil {
 		// An id naming no organization unit leaves nothing to resolve either, and answering it as
 		// a malformed policy would describe a mistake the caller did not make.
 		if svcErr.Code == oupkg.ErrorOrganizationUnitNotFound.Code {
-			return sharing.ResolvedOverlay{}, &ErrorApplicationNotSharedToOU
+			return tidsharing.ResolvedOverlay{}, &ErrorApplicationNotSharedToOU
 		}
-		return sharing.ResolvedOverlay{}, translateSharingError(svcErr)
+		return tidsharing.ResolvedOverlay{}, translateSharingError(svcErr)
 	}
 	// An organization unit the application never reached holds no terms to answer with.
 	if !overlay.Visible {
-		return sharing.ResolvedOverlay{}, &ErrorApplicationNotSharedToOU
+		return tidsharing.ResolvedOverlay{}, &ErrorApplicationNotSharedToOU
 	}
 	return overlay, nil
 }

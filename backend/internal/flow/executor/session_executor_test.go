@@ -22,6 +22,7 @@ import (
 	"github.com/thunder-id/thunderid/internal/system/cache"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	sysContext "github.com/thunder-id/thunderid/internal/system/context"
+	tidsession "github.com/thunder-id/thunderid/pkg/thunderid/services/session"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/authnprovider/managermock"
@@ -532,7 +533,7 @@ func (suite *SessionExecutorTestSuite) TestSSOLoad_PassesClientInfo() {
 	sso.EXPECT().LoadCheckpoint(mock.Anything, mock.MatchedBy(func(in session.LoadCheckpointInput) bool {
 		return in.ClientInfo == client
 	})).Return(session.LoadCheckpointResult{
-		Session: &session.Session{SessionID: "sess-1", SubjectID: "user-2", HandleID: "handle-abc"},
+		Session: &tidsession.Session{SessionID: "sess-1", SubjectID: "user-2", HandleID: "handle-abc"},
 		Context: &session.SessionContext{
 			SessionID: "sess-1",
 			AuthUser: json.RawMessage(
@@ -556,7 +557,7 @@ func (suite *SessionExecutorTestSuite) TestSSOLoad_PassesClientInfo() {
 func (suite *SessionExecutorTestSuite) TestSSOLoadThenSave_MarksTheSignIn() {
 	sso := sessionmock.NewServiceMock(suite.T())
 	sso.EXPECT().LoadCheckpoint(mock.Anything, mock.Anything).Return(session.LoadCheckpointResult{
-		Session: &session.Session{
+		Session: &tidsession.Session{
 			SessionID: "sess-1", SubjectID: "user-1", HandleID: "handle-abc",
 			AuthenticatedAt: time.Unix(1600000000, 0).UTC(),
 		},
@@ -599,7 +600,7 @@ func (suite *SessionExecutorTestSuite) TestSSOLoad() {
 	sso.EXPECT().LoadCheckpoint(mock.Anything, mock.MatchedBy(func(in session.LoadCheckpointInput) bool {
 		return in.Handle == "handle-abc" && in.Checkpoint == "session" && in.AppID == "app-456"
 	})).Return(session.LoadCheckpointResult{
-		Session: &session.Session{
+		Session: &tidsession.Session{
 			SessionID: "sess-1", SubjectID: "user-2", HandleID: "handle-abc",
 			AuthenticatedAt:   time.Unix(1700000000, 0).UTC(),
 			AbsoluteExpiresAt: time.Unix(1700028800, 0).UTC(),
@@ -649,7 +650,7 @@ func (suite *SessionExecutorTestSuite) TestSSOLoad() {
 // TestSSOLoad_PassesForwardedReadsToService is the executor half of the reuse-path read reduction: the
 // rows the SSO-Check node put on ForwardedData must reach the service, which then skips both reads.
 func (suite *SessionExecutorTestSuite) TestSSOLoad_PassesForwardedReadsToService() {
-	forwardedSession := &session.Session{SessionID: "sess-1", HandleID: "handle-abc"}
+	forwardedSession := &tidsession.Session{SessionID: "sess-1", HandleID: "handle-abc"}
 	forwardedContext := &session.SessionContext{
 		SessionID: "sess-1", CheckpointID: "session", AuthUser: json.RawMessage("{}"),
 	}
@@ -682,7 +683,7 @@ func (suite *SessionExecutorTestSuite) TestSSOLoad_ForwardsNothingWhenAbsent() {
 	sso.EXPECT().LoadCheckpoint(mock.Anything, mock.MatchedBy(func(in session.LoadCheckpointInput) bool {
 		return in.Session == nil && in.Context == nil
 	})).Return(session.LoadCheckpointResult{
-		Session: &session.Session{SessionID: "sess-1", HandleID: "handle-abc"},
+		Session: &tidsession.Session{SessionID: "sess-1", HandleID: "handle-abc"},
 		Context: &session.SessionContext{
 			SessionID: "sess-1", CheckpointID: "session", AuthUser: json.RawMessage("{}"),
 		},
@@ -717,7 +718,7 @@ func (suite *SessionExecutorTestSuite) TestSSOLoad_ErrorFailsFlow() {
 func (suite *SessionExecutorTestSuite) TestSSOLoad_RehydrateErrorFailsFlow() {
 	sso := sessionmock.NewServiceMock(suite.T())
 	sso.EXPECT().LoadCheckpoint(mock.Anything, mock.Anything).Return(session.LoadCheckpointResult{
-		Session:       &session.Session{SessionID: "sess-1", HandleID: "handle-abc"},
+		Session:       &tidsession.Session{SessionID: "sess-1", HandleID: "handle-abc"},
 		Context:       &session.SessionContext{SessionID: "sess-1", AuthUser: json.RawMessage("not-json")},
 		TokenFamilyID: "tfid-1",
 	}, nil)
@@ -808,7 +809,7 @@ func (suite *SessionExecutorTestSuite) TestSSOLoad_PublishesSessionIDFromSession
 		`"attributes":{"attributes":{"email":{"value":"bob@example.com"}}}}}`
 	sso := sessionmock.NewServiceMock(suite.T())
 	sso.EXPECT().LoadCheckpoint(mock.Anything, mock.Anything).Return(session.LoadCheckpointResult{
-		Session: &session.Session{
+		Session: &tidsession.Session{
 			SessionID: "sess-live", SubjectID: "user-2", HandleID: "handle-abc",
 			AuthenticatedAt: time.Unix(1700000000, 0).UTC(),
 		},
@@ -914,7 +915,7 @@ func (suite *SessionExecutorTestSuite) TestSSOLoad_PublishesTheParticipantsToken
 	sso.EXPECT().LoadCheckpoint(mock.Anything, mock.MatchedBy(func(in session.LoadCheckpointInput) bool {
 		return in.TokenFamilyID != ""
 	})).Return(session.LoadCheckpointResult{
-		Session: &session.Session{SessionID: "sess-1", SubjectID: "user-2", HandleID: "handle-abc"},
+		Session: &tidsession.Session{SessionID: "sess-1", SubjectID: "user-2", HandleID: "handle-abc"},
 		Context: &session.SessionContext{
 			SessionID:      "sess-1",
 			RuntimeData:    map[string]string{common.RuntimeKeyTokenFamilyID: "tfid-stale"},

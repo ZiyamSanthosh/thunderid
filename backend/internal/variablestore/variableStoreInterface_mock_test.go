@@ -9,6 +9,7 @@ import (
 	"time"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 )
 
 // newVariableStoreInterfaceMock creates a new instance of variableStoreInterfaceMock. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -188,23 +189,23 @@ func (_c *variableStoreInterfaceMock_DeleteVariables_Call) RunAndReturn(run func
 }
 
 // GetVariable provides a mock function for the type variableStoreInterfaceMock
-func (_mock *variableStoreInterfaceMock) GetVariable(ctx context.Context, name string) (*Variable, error) {
+func (_mock *variableStoreInterfaceMock) GetVariable(ctx context.Context, name string) (*variable.Variable, error) {
 	ret := _mock.Called(ctx, name)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetVariable")
 	}
 
-	var r0 *Variable
+	var r0 *variable.Variable
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*Variable, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*variable.Variable, error)); ok {
 		return returnFunc(ctx, name)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *Variable); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *variable.Variable); ok {
 		r0 = returnFunc(ctx, name)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Variable)
+			r0 = ret.Get(0).(*variable.Variable)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
@@ -245,18 +246,18 @@ func (_c *variableStoreInterfaceMock_GetVariable_Call) Run(run func(ctx context.
 	return _c
 }
 
-func (_c *variableStoreInterfaceMock_GetVariable_Call) Return(variable *Variable, err error) *variableStoreInterfaceMock_GetVariable_Call {
-	_c.Call.Return(variable, err)
+func (_c *variableStoreInterfaceMock_GetVariable_Call) Return(variable1 *variable.Variable, err error) *variableStoreInterfaceMock_GetVariable_Call {
+	_c.Call.Return(variable1, err)
 	return _c
 }
 
-func (_c *variableStoreInterfaceMock_GetVariable_Call) RunAndReturn(run func(ctx context.Context, name string) (*Variable, error)) *variableStoreInterfaceMock_GetVariable_Call {
+func (_c *variableStoreInterfaceMock_GetVariable_Call) RunAndReturn(run func(ctx context.Context, name string) (*variable.Variable, error)) *variableStoreInterfaceMock_GetVariable_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // InsertVariable provides a mock function for the type variableStoreInterfaceMock
-func (_mock *variableStoreInterfaceMock) InsertVariable(ctx context.Context, v Variable) (bool, error) {
+func (_mock *variableStoreInterfaceMock) InsertVariable(ctx context.Context, v variable.Variable) (bool, error) {
 	ret := _mock.Called(ctx, v)
 
 	if len(ret) == 0 {
@@ -265,15 +266,15 @@ func (_mock *variableStoreInterfaceMock) InsertVariable(ctx context.Context, v V
 
 	var r0 bool
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, Variable) (bool, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, variable.Variable) (bool, error)); ok {
 		return returnFunc(ctx, v)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, Variable) bool); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, variable.Variable) bool); ok {
 		r0 = returnFunc(ctx, v)
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, Variable) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, variable.Variable) error); ok {
 		r1 = returnFunc(ctx, v)
 	} else {
 		r1 = ret.Error(1)
@@ -288,20 +289,20 @@ type variableStoreInterfaceMock_InsertVariable_Call struct {
 
 // InsertVariable is a helper method to define mock.On call
 //   - ctx context.Context
-//   - v Variable
+//   - v variable.Variable
 func (_e *variableStoreInterfaceMock_Expecter) InsertVariable(ctx any, v any) *variableStoreInterfaceMock_InsertVariable_Call {
 	return &variableStoreInterfaceMock_InsertVariable_Call{Call: _e.mock.On("InsertVariable", ctx, v)}
 }
 
-func (_c *variableStoreInterfaceMock_InsertVariable_Call) Run(run func(ctx context.Context, v Variable)) *variableStoreInterfaceMock_InsertVariable_Call {
+func (_c *variableStoreInterfaceMock_InsertVariable_Call) Run(run func(ctx context.Context, v variable.Variable)) *variableStoreInterfaceMock_InsertVariable_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 Variable
+		var arg1 variable.Variable
 		if args[1] != nil {
-			arg1 = args[1].(Variable)
+			arg1 = args[1].(variable.Variable)
 		}
 		run(
 			arg0,
@@ -316,38 +317,38 @@ func (_c *variableStoreInterfaceMock_InsertVariable_Call) Return(b bool, err err
 	return _c
 }
 
-func (_c *variableStoreInterfaceMock_InsertVariable_Call) RunAndReturn(run func(ctx context.Context, v Variable) (bool, error)) *variableStoreInterfaceMock_InsertVariable_Call {
+func (_c *variableStoreInterfaceMock_InsertVariable_Call) RunAndReturn(run func(ctx context.Context, v variable.Variable) (bool, error)) *variableStoreInterfaceMock_InsertVariable_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListVariables provides a mock function for the type variableStoreInterfaceMock
-func (_mock *variableStoreInterfaceMock) ListVariables(ctx context.Context, q listQuery) ([]Variable, int, error) {
+func (_mock *variableStoreInterfaceMock) ListVariables(ctx context.Context, q variable.ListQuery) ([]variable.Variable, int, error) {
 	ret := _mock.Called(ctx, q)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListVariables")
 	}
 
-	var r0 []Variable
+	var r0 []variable.Variable
 	var r1 int
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, listQuery) ([]Variable, int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, variable.ListQuery) ([]variable.Variable, int, error)); ok {
 		return returnFunc(ctx, q)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, listQuery) []Variable); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, variable.ListQuery) []variable.Variable); ok {
 		r0 = returnFunc(ctx, q)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]Variable)
+			r0 = ret.Get(0).([]variable.Variable)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, listQuery) int); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, variable.ListQuery) int); ok {
 		r1 = returnFunc(ctx, q)
 	} else {
 		r1 = ret.Get(1).(int)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, listQuery) error); ok {
+	if returnFunc, ok := ret.Get(2).(func(context.Context, variable.ListQuery) error); ok {
 		r2 = returnFunc(ctx, q)
 	} else {
 		r2 = ret.Error(2)
@@ -362,20 +363,20 @@ type variableStoreInterfaceMock_ListVariables_Call struct {
 
 // ListVariables is a helper method to define mock.On call
 //   - ctx context.Context
-//   - q listQuery
+//   - q variable.ListQuery
 func (_e *variableStoreInterfaceMock_Expecter) ListVariables(ctx any, q any) *variableStoreInterfaceMock_ListVariables_Call {
 	return &variableStoreInterfaceMock_ListVariables_Call{Call: _e.mock.On("ListVariables", ctx, q)}
 }
 
-func (_c *variableStoreInterfaceMock_ListVariables_Call) Run(run func(ctx context.Context, q listQuery)) *variableStoreInterfaceMock_ListVariables_Call {
+func (_c *variableStoreInterfaceMock_ListVariables_Call) Run(run func(ctx context.Context, q variable.ListQuery)) *variableStoreInterfaceMock_ListVariables_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 listQuery
+		var arg1 variable.ListQuery
 		if args[1] != nil {
-			arg1 = args[1].(listQuery)
+			arg1 = args[1].(variable.ListQuery)
 		}
 		run(
 			arg0,
@@ -385,18 +386,18 @@ func (_c *variableStoreInterfaceMock_ListVariables_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *variableStoreInterfaceMock_ListVariables_Call) Return(variables []Variable, n int, err error) *variableStoreInterfaceMock_ListVariables_Call {
+func (_c *variableStoreInterfaceMock_ListVariables_Call) Return(variables []variable.Variable, n int, err error) *variableStoreInterfaceMock_ListVariables_Call {
 	_c.Call.Return(variables, n, err)
 	return _c
 }
 
-func (_c *variableStoreInterfaceMock_ListVariables_Call) RunAndReturn(run func(ctx context.Context, q listQuery) ([]Variable, int, error)) *variableStoreInterfaceMock_ListVariables_Call {
+func (_c *variableStoreInterfaceMock_ListVariables_Call) RunAndReturn(run func(ctx context.Context, q variable.ListQuery) ([]variable.Variable, int, error)) *variableStoreInterfaceMock_ListVariables_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UpsertVariable provides a mock function for the type variableStoreInterfaceMock
-func (_mock *variableStoreInterfaceMock) UpsertVariable(ctx context.Context, v Variable) (bool, error) {
+func (_mock *variableStoreInterfaceMock) UpsertVariable(ctx context.Context, v variable.Variable) (bool, error) {
 	ret := _mock.Called(ctx, v)
 
 	if len(ret) == 0 {
@@ -405,15 +406,15 @@ func (_mock *variableStoreInterfaceMock) UpsertVariable(ctx context.Context, v V
 
 	var r0 bool
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, Variable) (bool, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, variable.Variable) (bool, error)); ok {
 		return returnFunc(ctx, v)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, Variable) bool); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, variable.Variable) bool); ok {
 		r0 = returnFunc(ctx, v)
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, Variable) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, variable.Variable) error); ok {
 		r1 = returnFunc(ctx, v)
 	} else {
 		r1 = ret.Error(1)
@@ -428,20 +429,20 @@ type variableStoreInterfaceMock_UpsertVariable_Call struct {
 
 // UpsertVariable is a helper method to define mock.On call
 //   - ctx context.Context
-//   - v Variable
+//   - v variable.Variable
 func (_e *variableStoreInterfaceMock_Expecter) UpsertVariable(ctx any, v any) *variableStoreInterfaceMock_UpsertVariable_Call {
 	return &variableStoreInterfaceMock_UpsertVariable_Call{Call: _e.mock.On("UpsertVariable", ctx, v)}
 }
 
-func (_c *variableStoreInterfaceMock_UpsertVariable_Call) Run(run func(ctx context.Context, v Variable)) *variableStoreInterfaceMock_UpsertVariable_Call {
+func (_c *variableStoreInterfaceMock_UpsertVariable_Call) Run(run func(ctx context.Context, v variable.Variable)) *variableStoreInterfaceMock_UpsertVariable_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 Variable
+		var arg1 variable.Variable
 		if args[1] != nil {
-			arg1 = args[1].(Variable)
+			arg1 = args[1].(variable.Variable)
 		}
 		run(
 			arg0,
@@ -456,7 +457,7 @@ func (_c *variableStoreInterfaceMock_UpsertVariable_Call) Return(created bool, e
 	return _c
 }
 
-func (_c *variableStoreInterfaceMock_UpsertVariable_Call) RunAndReturn(run func(ctx context.Context, v Variable) (bool, error)) *variableStoreInterfaceMock_UpsertVariable_Call {
+func (_c *variableStoreInterfaceMock_UpsertVariable_Call) RunAndReturn(run func(ctx context.Context, v variable.Variable) (bool, error)) *variableStoreInterfaceMock_UpsertVariable_Call {
 	_c.Call.Return(run)
 	return _c
 }

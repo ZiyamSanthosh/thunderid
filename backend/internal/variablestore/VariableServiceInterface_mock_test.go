@@ -9,6 +9,7 @@ import (
 	"time"
 
 	mock "github.com/stretchr/testify/mock"
+	"github.com/thunder-id/thunderid/pkg/thunderid/services/variable"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -49,26 +50,26 @@ func (_m *VariableServiceInterfaceMock) EXPECT() *VariableServiceInterfaceMock_E
 }
 
 // CreateVariable provides a mock function for the type VariableServiceInterfaceMock
-func (_mock *VariableServiceInterfaceMock) CreateVariable(ctx context.Context, request VariableRequest) (*Variable, *common.ServiceError) {
+func (_mock *VariableServiceInterfaceMock) CreateVariable(ctx context.Context, request variable.VariableRequest) (*variable.Variable, *common.ServiceError) {
 	ret := _mock.Called(ctx, request)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateVariable")
 	}
 
-	var r0 *Variable
+	var r0 *variable.Variable
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, VariableRequest) (*Variable, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, variable.VariableRequest) (*variable.Variable, *common.ServiceError)); ok {
 		return returnFunc(ctx, request)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, VariableRequest) *Variable); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, variable.VariableRequest) *variable.Variable); ok {
 		r0 = returnFunc(ctx, request)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Variable)
+			r0 = ret.Get(0).(*variable.Variable)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, VariableRequest) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, variable.VariableRequest) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, request)
 	} else {
 		if ret.Get(1) != nil {
@@ -85,20 +86,20 @@ type VariableServiceInterfaceMock_CreateVariable_Call struct {
 
 // CreateVariable is a helper method to define mock.On call
 //   - ctx context.Context
-//   - request VariableRequest
+//   - request variable.VariableRequest
 func (_e *VariableServiceInterfaceMock_Expecter) CreateVariable(ctx any, request any) *VariableServiceInterfaceMock_CreateVariable_Call {
 	return &VariableServiceInterfaceMock_CreateVariable_Call{Call: _e.mock.On("CreateVariable", ctx, request)}
 }
 
-func (_c *VariableServiceInterfaceMock_CreateVariable_Call) Run(run func(ctx context.Context, request VariableRequest)) *VariableServiceInterfaceMock_CreateVariable_Call {
+func (_c *VariableServiceInterfaceMock_CreateVariable_Call) Run(run func(ctx context.Context, request variable.VariableRequest)) *VariableServiceInterfaceMock_CreateVariable_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 VariableRequest
+		var arg1 variable.VariableRequest
 		if args[1] != nil {
-			arg1 = args[1].(VariableRequest)
+			arg1 = args[1].(variable.VariableRequest)
 		}
 		run(
 			arg0,
@@ -108,12 +109,12 @@ func (_c *VariableServiceInterfaceMock_CreateVariable_Call) Run(run func(ctx con
 	return _c
 }
 
-func (_c *VariableServiceInterfaceMock_CreateVariable_Call) Return(variable *Variable, serviceError *common.ServiceError) *VariableServiceInterfaceMock_CreateVariable_Call {
-	_c.Call.Return(variable, serviceError)
+func (_c *VariableServiceInterfaceMock_CreateVariable_Call) Return(variable1 *variable.Variable, serviceError *common.ServiceError) *VariableServiceInterfaceMock_CreateVariable_Call {
+	_c.Call.Return(variable1, serviceError)
 	return _c
 }
 
-func (_c *VariableServiceInterfaceMock_CreateVariable_Call) RunAndReturn(run func(ctx context.Context, request VariableRequest) (*Variable, *common.ServiceError)) *VariableServiceInterfaceMock_CreateVariable_Call {
+func (_c *VariableServiceInterfaceMock_CreateVariable_Call) RunAndReturn(run func(ctx context.Context, request variable.VariableRequest) (*variable.Variable, *common.ServiceError)) *VariableServiceInterfaceMock_CreateVariable_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -254,23 +255,23 @@ func (_c *VariableServiceInterfaceMock_DeleteVariables_Call) RunAndReturn(run fu
 }
 
 // GetVariable provides a mock function for the type VariableServiceInterfaceMock
-func (_mock *VariableServiceInterfaceMock) GetVariable(ctx context.Context, name string) (*Variable, *common.ServiceError) {
+func (_mock *VariableServiceInterfaceMock) GetVariable(ctx context.Context, name string) (*variable.Variable, *common.ServiceError) {
 	ret := _mock.Called(ctx, name)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetVariable")
 	}
 
-	var r0 *Variable
+	var r0 *variable.Variable
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*Variable, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*variable.Variable, *common.ServiceError)); ok {
 		return returnFunc(ctx, name)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *Variable); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *variable.Variable); ok {
 		r0 = returnFunc(ctx, name)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Variable)
+			r0 = ret.Get(0).(*variable.Variable)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) *common.ServiceError); ok {
@@ -313,37 +314,37 @@ func (_c *VariableServiceInterfaceMock_GetVariable_Call) Run(run func(ctx contex
 	return _c
 }
 
-func (_c *VariableServiceInterfaceMock_GetVariable_Call) Return(variable *Variable, serviceError *common.ServiceError) *VariableServiceInterfaceMock_GetVariable_Call {
-	_c.Call.Return(variable, serviceError)
+func (_c *VariableServiceInterfaceMock_GetVariable_Call) Return(variable1 *variable.Variable, serviceError *common.ServiceError) *VariableServiceInterfaceMock_GetVariable_Call {
+	_c.Call.Return(variable1, serviceError)
 	return _c
 }
 
-func (_c *VariableServiceInterfaceMock_GetVariable_Call) RunAndReturn(run func(ctx context.Context, name string) (*Variable, *common.ServiceError)) *VariableServiceInterfaceMock_GetVariable_Call {
+func (_c *VariableServiceInterfaceMock_GetVariable_Call) RunAndReturn(run func(ctx context.Context, name string) (*variable.Variable, *common.ServiceError)) *VariableServiceInterfaceMock_GetVariable_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListVariables provides a mock function for the type VariableServiceInterfaceMock
-func (_mock *VariableServiceInterfaceMock) ListVariables(ctx context.Context, q listQuery) (*VariableListResponse, *common.ServiceError) {
+func (_mock *VariableServiceInterfaceMock) ListVariables(ctx context.Context, q variable.ListQuery) (*variable.VariableListResponse, *common.ServiceError) {
 	ret := _mock.Called(ctx, q)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListVariables")
 	}
 
-	var r0 *VariableListResponse
+	var r0 *variable.VariableListResponse
 	var r1 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, listQuery) (*VariableListResponse, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, variable.ListQuery) (*variable.VariableListResponse, *common.ServiceError)); ok {
 		return returnFunc(ctx, q)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, listQuery) *VariableListResponse); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, variable.ListQuery) *variable.VariableListResponse); ok {
 		r0 = returnFunc(ctx, q)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*VariableListResponse)
+			r0 = ret.Get(0).(*variable.VariableListResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, listQuery) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, variable.ListQuery) *common.ServiceError); ok {
 		r1 = returnFunc(ctx, q)
 	} else {
 		if ret.Get(1) != nil {
@@ -360,20 +361,20 @@ type VariableServiceInterfaceMock_ListVariables_Call struct {
 
 // ListVariables is a helper method to define mock.On call
 //   - ctx context.Context
-//   - q listQuery
+//   - q variable.ListQuery
 func (_e *VariableServiceInterfaceMock_Expecter) ListVariables(ctx any, q any) *VariableServiceInterfaceMock_ListVariables_Call {
 	return &VariableServiceInterfaceMock_ListVariables_Call{Call: _e.mock.On("ListVariables", ctx, q)}
 }
 
-func (_c *VariableServiceInterfaceMock_ListVariables_Call) Run(run func(ctx context.Context, q listQuery)) *VariableServiceInterfaceMock_ListVariables_Call {
+func (_c *VariableServiceInterfaceMock_ListVariables_Call) Run(run func(ctx context.Context, q variable.ListQuery)) *VariableServiceInterfaceMock_ListVariables_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 listQuery
+		var arg1 variable.ListQuery
 		if args[1] != nil {
-			arg1 = args[1].(listQuery)
+			arg1 = args[1].(variable.ListQuery)
 		}
 		run(
 			arg0,
@@ -383,43 +384,43 @@ func (_c *VariableServiceInterfaceMock_ListVariables_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *VariableServiceInterfaceMock_ListVariables_Call) Return(variableListResponse *VariableListResponse, serviceError *common.ServiceError) *VariableServiceInterfaceMock_ListVariables_Call {
+func (_c *VariableServiceInterfaceMock_ListVariables_Call) Return(variableListResponse *variable.VariableListResponse, serviceError *common.ServiceError) *VariableServiceInterfaceMock_ListVariables_Call {
 	_c.Call.Return(variableListResponse, serviceError)
 	return _c
 }
 
-func (_c *VariableServiceInterfaceMock_ListVariables_Call) RunAndReturn(run func(ctx context.Context, q listQuery) (*VariableListResponse, *common.ServiceError)) *VariableServiceInterfaceMock_ListVariables_Call {
+func (_c *VariableServiceInterfaceMock_ListVariables_Call) RunAndReturn(run func(ctx context.Context, q variable.ListQuery) (*variable.VariableListResponse, *common.ServiceError)) *VariableServiceInterfaceMock_ListVariables_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UpdateVariable provides a mock function for the type VariableServiceInterfaceMock
-func (_mock *VariableServiceInterfaceMock) UpdateVariable(ctx context.Context, name string, request VariableUpdateRequest) (*Variable, bool, *common.ServiceError) {
+func (_mock *VariableServiceInterfaceMock) UpdateVariable(ctx context.Context, name string, request variable.VariableUpdateRequest) (*variable.Variable, bool, *common.ServiceError) {
 	ret := _mock.Called(ctx, name, request)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateVariable")
 	}
 
-	var r0 *Variable
+	var r0 *variable.Variable
 	var r1 bool
 	var r2 *common.ServiceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, VariableUpdateRequest) (*Variable, bool, *common.ServiceError)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, variable.VariableUpdateRequest) (*variable.Variable, bool, *common.ServiceError)); ok {
 		return returnFunc(ctx, name, request)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, VariableUpdateRequest) *Variable); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, variable.VariableUpdateRequest) *variable.Variable); ok {
 		r0 = returnFunc(ctx, name, request)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*Variable)
+			r0 = ret.Get(0).(*variable.Variable)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, VariableUpdateRequest) bool); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, variable.VariableUpdateRequest) bool); ok {
 		r1 = returnFunc(ctx, name, request)
 	} else {
 		r1 = ret.Get(1).(bool)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, string, VariableUpdateRequest) *common.ServiceError); ok {
+	if returnFunc, ok := ret.Get(2).(func(context.Context, string, variable.VariableUpdateRequest) *common.ServiceError); ok {
 		r2 = returnFunc(ctx, name, request)
 	} else {
 		if ret.Get(2) != nil {
@@ -437,12 +438,12 @@ type VariableServiceInterfaceMock_UpdateVariable_Call struct {
 // UpdateVariable is a helper method to define mock.On call
 //   - ctx context.Context
 //   - name string
-//   - request VariableUpdateRequest
+//   - request variable.VariableUpdateRequest
 func (_e *VariableServiceInterfaceMock_Expecter) UpdateVariable(ctx any, name any, request any) *VariableServiceInterfaceMock_UpdateVariable_Call {
 	return &VariableServiceInterfaceMock_UpdateVariable_Call{Call: _e.mock.On("UpdateVariable", ctx, name, request)}
 }
 
-func (_c *VariableServiceInterfaceMock_UpdateVariable_Call) Run(run func(ctx context.Context, name string, request VariableUpdateRequest)) *VariableServiceInterfaceMock_UpdateVariable_Call {
+func (_c *VariableServiceInterfaceMock_UpdateVariable_Call) Run(run func(ctx context.Context, name string, request variable.VariableUpdateRequest)) *VariableServiceInterfaceMock_UpdateVariable_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -452,9 +453,9 @@ func (_c *VariableServiceInterfaceMock_UpdateVariable_Call) Run(run func(ctx con
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 VariableUpdateRequest
+		var arg2 variable.VariableUpdateRequest
 		if args[2] != nil {
-			arg2 = args[2].(VariableUpdateRequest)
+			arg2 = args[2].(variable.VariableUpdateRequest)
 		}
 		run(
 			arg0,
@@ -465,12 +466,12 @@ func (_c *VariableServiceInterfaceMock_UpdateVariable_Call) Run(run func(ctx con
 	return _c
 }
 
-func (_c *VariableServiceInterfaceMock_UpdateVariable_Call) Return(variable *Variable, b bool, serviceError *common.ServiceError) *VariableServiceInterfaceMock_UpdateVariable_Call {
-	_c.Call.Return(variable, b, serviceError)
+func (_c *VariableServiceInterfaceMock_UpdateVariable_Call) Return(variable1 *variable.Variable, b bool, serviceError *common.ServiceError) *VariableServiceInterfaceMock_UpdateVariable_Call {
+	_c.Call.Return(variable1, b, serviceError)
 	return _c
 }
 
-func (_c *VariableServiceInterfaceMock_UpdateVariable_Call) RunAndReturn(run func(ctx context.Context, name string, request VariableUpdateRequest) (*Variable, bool, *common.ServiceError)) *VariableServiceInterfaceMock_UpdateVariable_Call {
+func (_c *VariableServiceInterfaceMock_UpdateVariable_Call) RunAndReturn(run func(ctx context.Context, name string, request variable.VariableUpdateRequest) (*variable.Variable, bool, *common.ServiceError)) *VariableServiceInterfaceMock_UpdateVariable_Call {
 	_c.Call.Return(run)
 	return _c
 }

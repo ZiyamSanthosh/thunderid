@@ -15,13 +15,14 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"github.com/thunder-id/thunderid/internal/group"
-	oupkg "github.com/thunder-id/thunderid/internal/ou"
 	"github.com/thunder-id/thunderid/internal/system/config"
 	"github.com/thunder-id/thunderid/internal/system/eventbus"
 	"github.com/thunder-id/thunderid/internal/system/eventbus/audit"
 	"github.com/thunder-id/thunderid/internal/system/security"
 	"github.com/thunder-id/thunderid/internal/system/sysauthz"
+	tidgroup "github.com/thunder-id/thunderid/pkg/thunderid/services/group"
+	tidou "github.com/thunder-id/thunderid/pkg/thunderid/services/ou"
+	tidrole "github.com/thunder-id/thunderid/pkg/thunderid/services/role"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/providers"
 	"github.com/thunder-id/thunderid/tests/mocks/entitymock"
@@ -94,17 +95,19 @@ func adminContext() context.Context {
 }
 
 // auditedRoleRequest is a role created with a user, a group and an agent assigned, the user twice.
-func auditedRoleRequest() RoleCreationDetail {
-	return RoleCreationDetail{
+func auditedRoleRequest() tidrole.RoleCreationDetail {
+	return tidrole.RoleCreationDetail{
 		Name:        testAuditRoleName,
 		Description: testAuditDescription,
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{testAuditPermission}}},
-		Assignments: []RoleAssignment{
-			{ID: testUserID1, Type: AssigneeTypeUser},
-			{ID: testAuditGroupID, Type: AssigneeTypeGroup},
-			{ID: testAuditAgentID, Type: AssigneeTypeAgent},
-			{ID: testUserID1, Type: AssigneeTypeUser},
+		Permissions: []tidrole.ResourcePermissions{
+			{ResourceServerID: "rs1", Permissions: []string{testAuditPermission}},
+		},
+		Assignments: []tidrole.RoleAssignment{
+			{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
+			{ID: testAuditGroupID, Type: tidrole.AssigneeTypeGroup},
+			{ID: testAuditAgentID, Type: tidrole.AssigneeTypeAgent},
+			{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
 		},
 	}
 }
@@ -204,14 +207,14 @@ func (s *RoleServiceAuditTestSuite) arrangeAuditedRoleCreate() {
 	s.mockResourceService.On("ValidatePermissions", mock.Anything, "rs1", []string{testAuditPermission}).
 		Return([]string{}, nil).Once()
 	s.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-		Return(oupkg.OrganizationUnit{ID: "ou1", Handle: "default"}, nil).Once()
+		Return(tidou.OrganizationUnit{ID: "ou1", Handle: "default"}, nil).Once()
 	s.mockEntityService.On("GetEntitiesByIDs", mock.Anything, mock.Anything).Return([]providers.Entity{
 		{ID: testUserID1, Category: providers.EntityCategoryUser, OUID: "ou1"},
 		{ID: testAuditAgentID, Category: providers.EntityCategoryAgent, OUID: "ou1"},
 	}, nil).Once()
 	s.mockGroupService.On("ValidateGroupIDs", mock.Anything, []string{testAuditGroupID}).Return(nil).Once()
 	s.mockGroupService.On("GetGroupsByIDs", mock.Anything, []string{testAuditGroupID}).
-		Return(map[string]*group.Group{testAuditGroupID: {ID: testAuditGroupID, OUID: "ou1"}}, nil).Once()
+		Return(map[string]*tidgroup.Group{testAuditGroupID: {ID: testAuditGroupID, OUID: "ou1"}}, nil).Once()
 	s.mockStore.On("CheckRoleNameExists", mock.Anything, "ou1", testAuditRoleName).Return(false, nil).Once()
 	s.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, "ou1").
 		Return(nil, nil).Once()
@@ -245,13 +248,13 @@ func (s *RoleServiceAuditTestSuite) TestCreateRole_PublishesTheRoleAndEachAssign
 func (s *RoleServiceAuditTestSuite) TestCreateRole_PublishesOneEventWhenItFails() {
 	cases := []struct {
 		name    string
-		request func() RoleCreationDetail
+		request func() tidrole.RoleCreationDetail
 		arrange func()
 		outcome audit.Outcome
 	}{
 		{
 			name: "the request has no name",
-			request: func() RoleCreationDetail {
+			request: func() tidrole.RoleCreationDetail {
 				request := auditedRoleRequest()
 				request.Name = ""
 				return request
@@ -293,7 +296,7 @@ func (s *RoleServiceAuditTestSuite) TestCreateRole_PublishesARefusedGrantAsDenie
 	s.mockResourceService.On("ValidatePermissions", mock.Anything, "rs1", []string{testAuditPermission}).
 		Return([]string{}, nil).Once()
 	s.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-		Return(oupkg.OrganizationUnit{ID: "ou1"}, nil).Once()
+		Return(tidou.OrganizationUnit{ID: "ou1"}, nil).Once()
 
 	_, svcErr := service.CreateRole(adminContext(), auditedRoleRequest())
 
@@ -305,11 +308,13 @@ func (s *RoleServiceAuditTestSuite) TestCreateRole_PublishesARefusedGrantAsDenie
 }
 
 func (s *RoleServiceAuditTestSuite) TestUpdateRoleWithPermissions_PublishesOneEventPerAttempt() {
-	request := RoleUpdateDetail{
+	request := tidrole.RoleUpdateDetail{
 		Name:        testAuditRoleName,
 		Description: testAuditDescription,
 		OUID:        "ou1",
-		Permissions: []ResourcePermissions{{ResourceServerID: "rs1", Permissions: []string{testAuditPermission}}},
+		Permissions: []tidrole.ResourcePermissions{
+			{ResourceServerID: "rs1", Permissions: []string{testAuditPermission}},
+		},
 	}
 	role1 := audit.Ref{Type: audit.TargetTypeRole, ID: "role1"}
 	cases := []struct {
@@ -324,9 +329,9 @@ func (s *RoleServiceAuditTestSuite) TestUpdateRoleWithPermissions_PublishesOneEv
 				s.mockResourceService.On("ValidatePermissions", mock.Anything, "rs1",
 					[]string{testAuditPermission}).Return([]string{}, nil).Once()
 				s.mockStore.On("GetRole", mock.Anything, "role1").
-					Return(RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil).Once()
+					Return(tidrole.RoleWithPermissions{ID: "role1", OUID: "ou1"}, nil).Once()
 				s.mockOUService.On("GetOrganizationUnit", mock.Anything, "ou1").
-					Return(oupkg.OrganizationUnit{ID: "ou1"}, nil).Once()
+					Return(tidou.OrganizationUnit{ID: "ou1"}, nil).Once()
 				s.mockStore.On("CheckRoleNameExistsExcludingID", mock.Anything, "ou1", testAuditRoleName,
 					"role1").Return(false, nil).Once()
 				s.mockSharingService.EXPECT().ListVisibleResourceIDs(mock.Anything, RoleSharingType, "ou1").
@@ -342,7 +347,7 @@ func (s *RoleServiceAuditTestSuite) TestUpdateRoleWithPermissions_PublishesOneEv
 			name: "the role does not exist",
 			arrange: func() {
 				s.mockStore.On("GetRole", mock.Anything, "role1").
-					Return(RoleWithPermissions{}, ErrRoleNotFound).Once()
+					Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound).Once()
 			},
 			outcome: audit.OutcomeFailed("rol_1003"),
 		},
@@ -374,10 +379,10 @@ func (s *RoleServiceAuditTestSuite) TestDeleteRole_PublishesOneEventPerAttempt()
 			name: "the role is deleted with its assignments",
 			arrange: func() {
 				s.mockStore.On("GetRole", mock.Anything, "role1").
-					Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
+					Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
 				s.expectMembershipGrants("role1", nil, 1)
 				s.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", "").
-					Return([]RoleAssignment{}, nil).Once()
+					Return([]tidrole.RoleAssignment{}, nil).Once()
 				s.mockSharingService.EXPECT().DeletePoliciesForResource(mock.Anything, RoleSharingType,
 					"role1").Return(nil).Once()
 				s.mockStore.On("DeleteAssignmentsByRoleID", mock.Anything, "role1").Return(nil, nil).Once()
@@ -390,7 +395,7 @@ func (s *RoleServiceAuditTestSuite) TestDeleteRole_PublishesOneEventPerAttempt()
 			name: "the role cannot be read",
 			arrange: func() {
 				s.mockStore.On("GetRole", mock.Anything, "role1").
-					Return(RoleWithPermissions{}, errors.New("store failure")).Once()
+					Return(tidrole.RoleWithPermissions{}, errors.New("store failure")).Once()
 			},
 			outcome: audit.OutcomeFailed("sse_5000"),
 		},
@@ -412,7 +417,7 @@ func (s *RoleServiceAuditTestSuite) TestDeleteRole_PublishesOneEventPerAttempt()
 // A delete of a role that does not exist succeeds without an event, so no caller can record the deletion
 // of an ID it made up.
 func (s *RoleServiceAuditTestSuite) TestDeleteRole_PublishesNothingWhenTheRoleIsMissing() {
-	s.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{}, ErrRoleNotFound).Once()
+	s.mockStore.On("GetRole", mock.Anything, "role1").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound).Once()
 
 	svcErr := s.service.DeleteRole(adminContext(), "role1")
 
@@ -437,16 +442,16 @@ func (s *RoleServiceAuditTestSuite) TestCreateRole_SucceedsWhenTheBusRefusesTheE
 // The addition of several assignees is one event per assignee, each naming who gained the role.
 func (s *RoleServiceAuditTestSuite) TestAddAssignments_PublishesEachAddedAssignee() {
 	s.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
 	s.mockEntityService.On("GetEntitiesByIDs", mock.Anything, mock.Anything).Return([]providers.Entity{
 		ownedUser(), {ID: testAuditAgentID, Category: providers.EntityCategoryAgent, OUID: testOwnerOU},
 	}, nil).Once()
 	s.mockStore.On("AddAssignments", mock.Anything, "role1", mock.Anything).Return(nil).Once()
 	s.expectMembershipGrants("role1", nil, 2)
 
-	svcErr := s.assignmentService.AddAssignments(adminContext(), "role1", "", []RoleAssignment{
-		{ID: testUserID1, Type: AssigneeTypeUser},
-		{ID: testAuditAgentID, Type: AssigneeTypeAgent},
+	svcErr := s.assignmentService.AddAssignments(adminContext(), "role1", "", []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
+		{ID: testAuditAgentID, Type: tidrole.AssigneeTypeAgent},
 	})
 
 	s.Require().Nil(svcErr)
@@ -461,7 +466,10 @@ func (s *RoleServiceAuditTestSuite) TestAddAssignments_PublishesEachAddedAssigne
 // An addition that fails or is refused is one event for the call, naming the role only: no assignee
 // gained it.
 func (s *RoleServiceAuditTestSuite) TestAddAssignments_PublishesOneEventWhenItFails() {
-	two := []RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser}, {ID: "user2", Type: AssigneeTypeUser}}
+	two := []tidrole.RoleAssignment{
+		{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
+		{ID: "user2", Type: tidrole.AssigneeTypeUser},
+	}
 	cases := []struct {
 		name    string
 		arrange func() RoleAssignmentServiceInterface
@@ -470,7 +478,9 @@ func (s *RoleServiceAuditTestSuite) TestAddAssignments_PublishesOneEventWhenItFa
 		{
 			name: "the role does not exist",
 			arrange: func() RoleAssignmentServiceInterface {
-				s.mockStore.On("GetRole", mock.Anything, "role1").Return(RoleWithPermissions{}, ErrRoleNotFound).Once()
+				s.mockStore.On("GetRole", mock.Anything, "role1").
+					Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound).
+					Once()
 				s.expectMembershipGrants("role1", nil, 1)
 				return s.assignmentService
 			},
@@ -480,7 +490,7 @@ func (s *RoleServiceAuditTestSuite) TestAddAssignments_PublishesOneEventWhenItFa
 			name: "the store fails",
 			arrange: func() RoleAssignmentServiceInterface {
 				s.mockStore.On("GetRole", mock.Anything, "role1").
-					Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
+					Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
 				s.mockEntityService.On("GetEntitiesByIDs", mock.Anything, mock.Anything).Return(
 					[]providers.Entity{ownedUser(), {ID: "user2", Category: providers.EntityCategoryUser,
 						OUID: testOwnerOU}}, nil).Once()
@@ -517,18 +527,19 @@ func (s *RoleServiceAuditTestSuite) TestAddAssignments_PublishesOneEventWhenItFa
 
 func (s *RoleServiceAuditTestSuite) TestRemoveAssignments_PublishesEachRemovedAssignee() {
 	s.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
 	s.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).
 		Return([]providers.Entity{ownedUser()}, nil).Once()
 	s.mockStore.On("GetDirectAssignments", mock.Anything, "role1", testOwnerOU, []string{testUserID1}).
-		Return([]RoleAssignment{{ID: testUserID1, Type: assigneeTypeEntity, OUID: testOwnerOU}}, nil).Once()
+		Return([]tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeEntity, OUID: testOwnerOU}}, nil).
+		Once()
 	s.mockStore.On("ListMandatedAssignmentsForRole", mock.Anything, "role1", testOwnerOU).
-		Return([]RoleAssignment{}, nil).Once()
+		Return([]tidrole.RoleAssignment{}, nil).Once()
 	s.mockStore.On("RemoveAssignments", mock.Anything, "role1", mock.Anything).Return(nil).Once()
 	s.expectMembershipGrants("role1", nil, 2)
 
 	svcErr := s.assignmentService.RemoveAssignments(adminContext(), "role1", "",
-		[]RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser}})
+		[]tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeUser}})
 
 	s.Require().Nil(svcErr)
 	events := s.published()
@@ -555,9 +566,9 @@ func (s *RoleServiceAuditTestSuite) TestAddAssigneesToRoles_PublishesEachRoleAnd
 	// A role named twice is assigned twice. The assignee is looked up once to place it in its
 	// organization unit and again for each assignment, which is checked before and inside the transaction.
 	s.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Times(2)
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Times(2)
 	s.mockStore.On("GetRole", mock.Anything, "role2").
-		Return(RoleWithPermissions{ID: "role2", OUID: testOwnerOU}, nil).Once()
+		Return(tidrole.RoleWithPermissions{ID: "role2", OUID: testOwnerOU}, nil).Once()
 	s.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).
 		Return([]providers.Entity{ownedUser()}, nil).Times(4)
 	s.mockStore.On("AddAssignments", mock.Anything, "role1", mock.Anything).Return(nil).Times(2)
@@ -565,8 +576,13 @@ func (s *RoleServiceAuditTestSuite) TestAddAssigneesToRoles_PublishesEachRoleAnd
 	s.expectMembershipGrants("role1", nil, 4)
 	s.expectMembershipGrants("role2", nil, 2)
 
-	svcErr := s.assignmentService.AddAssigneesToRoles(adminContext(),
-		[]RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser}}, []string{"role1", "role2", "role1"})
+	svcErr := s.assignmentService.AddAssigneesToRoles(
+		adminContext(),
+		[]tidrole.RoleAssignment{
+			{ID: testUserID1, Type: tidrole.AssigneeTypeUser},
+		},
+		[]string{"role1", "role2", "role1"},
+	)
 
 	s.Require().Nil(svcErr)
 	events := s.published()
@@ -581,8 +597,8 @@ func (s *RoleServiceAuditTestSuite) TestAddAssigneesToRoles_PublishesEachRoleAnd
 // A refusal for one role rolls back every role, so each is recorded as failed and no assignee as added.
 func (s *RoleServiceAuditTestSuite) TestAddAssigneesToRoles_PublishesEachRoleWhenItFails() {
 	s.mockStore.On("GetRole", mock.Anything, "role1").
-		Return(RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
-	s.mockStore.On("GetRole", mock.Anything, "role2").Return(RoleWithPermissions{}, ErrRoleNotFound).Once()
+		Return(tidrole.RoleWithPermissions{ID: "role1", OUID: testOwnerOU}, nil).Once()
+	s.mockStore.On("GetRole", mock.Anything, "role2").Return(tidrole.RoleWithPermissions{}, ErrRoleNotFound).Once()
 	s.mockEntityService.On("GetEntitiesByIDs", mock.Anything, []string{testUserID1}).
 		Return([]providers.Entity{ownedUser()}, nil).Times(2)
 	s.mockStore.On("AddAssignments", mock.Anything, "role1", mock.Anything).Return(nil).Once()
@@ -590,7 +606,7 @@ func (s *RoleServiceAuditTestSuite) TestAddAssigneesToRoles_PublishesEachRoleWhe
 	s.expectMembershipGrants("role2", nil, 1)
 
 	svcErr := s.assignmentService.AddAssigneesToRoles(adminContext(),
-		[]RoleAssignment{{ID: testUserID1, Type: AssigneeTypeUser}}, []string{"role1", "role2"})
+		[]tidrole.RoleAssignment{{ID: testUserID1, Type: tidrole.AssigneeTypeUser}}, []string{"role1", "role2"})
 
 	s.Equal(&ErrorRoleNotFound, svcErr)
 	events := s.published()

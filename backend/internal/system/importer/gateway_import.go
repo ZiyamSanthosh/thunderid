@@ -7,6 +7,7 @@ import (
 	"context"
 
 	"github.com/thunder-id/thunderid/internal/gateway"
+	tidimporter "github.com/thunder-id/thunderid/pkg/thunderid/services/importer"
 	"github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 )
 
@@ -35,7 +36,11 @@ type gatewayDeclarativeYAML struct {
 // is the difference from a gateway declared in config/resources/gateways, which is held in memory
 // and reconciled from its file on every start.
 func (s *importService) importGateway(
-	ctx context.Context, doc parsedDocument, options *ImportOptions, dryRun bool) ImportItemOutcome {
+	ctx context.Context,
+	doc parsedDocument,
+	options *tidimporter.ImportOptions,
+	dryRun bool,
+) tidimporter.ImportItemOutcome {
 	if s.gatewayService == nil {
 		return unsupportedAdapterOutcome(resourceTypeGateway, "gateway")
 	}
@@ -45,7 +50,7 @@ func (s *importService) importGateway(
 		return decodeErrorOutcome(resourceTypeGateway, "", req.Name, err)
 	}
 	if req.Name == "" || req.BaseURL == "" {
-		return ImportItemOutcome{
+		return tidimporter.ImportItemOutcome{
 			ResourceType: resourceTypeGateway,
 			ResourceName: req.Name,
 			Status:       statusFailed,
@@ -68,7 +73,7 @@ func (s *importService) importGateway(
 
 	if existing != nil {
 		if !options.IsUpsertEnabled() {
-			return ImportItemOutcome{
+			return tidimporter.ImportItemOutcome{
 				ResourceType: resourceTypeGateway,
 				ResourceID:   existing.ID,
 				ResourceName: req.Name,
@@ -100,7 +105,7 @@ func (s *importService) importGateway(
 // A field the document omits is left as it is, which matters most for the key: re-running bootstrap
 // over a file that names no key must not rotate the credential and leave the gateway unreachable.
 func (s *importService) updateImportedGateway(
-	ctx context.Context, id string, req gatewayDeclarativeYAML) ImportItemOutcome {
+	ctx context.Context, id string, req gatewayDeclarativeYAML) tidimporter.ImportItemOutcome {
 	update := gateway.UpdateRequest{Name: &req.Name, BaseURL: &req.BaseURL}
 	if req.Key != "" {
 		update.Key = &req.Key

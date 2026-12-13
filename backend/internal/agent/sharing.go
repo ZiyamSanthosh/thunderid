@@ -6,6 +6,7 @@ package agent
 import (
 	"context"
 
+	tidsharing "github.com/thunder-id/thunderid/pkg/thunderid/services/sharing"
 	tidcommon "github.com/thunder-id/thunderid/pkg/thunderidengine/common"
 
 	"github.com/thunder-id/thunderid/internal/sharing"
@@ -13,7 +14,7 @@ import (
 )
 
 // agentSharingType is the sharing framework's identifier for agents.
-const agentSharingType sharing.ResourceType = resourceTypeAgent
+const agentSharingType tidsharing.ResourceType = resourceTypeAgent
 
 // agentSharingDeclaration is how an agent participates in sharing. An agent is shared only through the
 // resource file that declares it.
@@ -27,7 +28,7 @@ func newAgentSharingDeclaration(service AgentServiceInterface) *agentSharingDecl
 }
 
 // ResourceType identifies agents to the sharing framework.
-func (d *agentSharingDeclaration) ResourceType() sharing.ResourceType {
+func (d *agentSharingDeclaration) ResourceType() tidsharing.ResourceType {
 	return agentSharingType
 }
 
